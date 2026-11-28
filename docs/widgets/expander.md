@@ -52,8 +52,8 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Click, Space, and mnemonic toggle
-- [ ] Children hidden and shown
+- [x] Click, Space, and mnemonic toggle
+- [x] Children hidden and shown
 
 ## Depends on
 

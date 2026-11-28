@@ -26,6 +26,7 @@ mod boxed_label;
 mod button;
 mod check_box;
 mod dialogs;
+mod expander;
 mod focus;
 mod form_layout;
 mod frame;
@@ -65,6 +66,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(glyph_button::GlyphButtonPage);
     registry.register(slider::SliderPage);
     registry.register(table_view::TableViewPage);
+    registry.register(expander::ExpanderPage);
     registry.register(image_widget::ImageWidgetPage);
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);

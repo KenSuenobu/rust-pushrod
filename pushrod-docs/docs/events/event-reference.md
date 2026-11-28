@@ -64,7 +64,7 @@ Positions are `Point`s in window coordinates.
 | Event | Emitted when |
 |---|---|
 | `Activated { id }` | A widget is activated. |
-| `Toggled { id, checked }` | A checkable widget changes state; `checked` is the new state. |
+| `Toggled { id, checked }` | A checkable widget changes state, or an [Expander](../widgets/expander.md) opens or closes; `checked` is the new state (for an expander, the new expanded state). |
 | `ValueChanged { id }` | A slider, spinner, or similar changes value. |
 | `SelectionChanged { id }` | A selection changes, such as a [List View](../widgets/list-view.md) row being selected a [Table View](../widgets/table-view.md) row being selected, or a [Tab View](../widgets/tab-view.md) page being shown. |
 | `TextChanged { id }` | An editor's text changes. |

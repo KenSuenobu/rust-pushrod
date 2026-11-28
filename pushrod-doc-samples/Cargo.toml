@@ -14,9 +14,9 @@ name = "pushrod_doc_samples"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod = { path = "..", version = "0.3.15" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.15" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.3.15" }
+pushrod = { path = "..", version = "0.3.16" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.16" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.3.16" }
 
 [dependencies.sdl2]
 version = "0.38"
