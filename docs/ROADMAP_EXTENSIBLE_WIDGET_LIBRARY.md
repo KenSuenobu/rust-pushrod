@@ -811,6 +811,8 @@ Like every widget, it can also receive application-defined custom events in `han
 - A replacement library registers standard type names and a form loads with its look
 - Docs page explains extending and replacing
 
+**Status:** done (#131). Example crate `examples/widget-library/` (`acme-widgets`, depends on `pushrod` alone): `acme_widgets::register` adds `acme.rating` (`Rating`: focusable, arrow, Home and End keys and clicks, emits `ValueChanged`); `acme_widgets::register_replacements` registers `ShadowButton` (drop shadow, gradient, rounded corners) as `pushrod.button`, so standard forms load with its look; `register_form_types` saves both. Tests in `examples/widget-library/tests/form.rs` load a form mixing standard and library widgets. Docs: `pushrod-docs/docs/concepts/widget-libraries.md`.
+
 **Parallelism / Dependencies.** Parallelizable. Requires 1.21 (#130), 6.1 (#60).
 
 **Technical Stack.** Rust
