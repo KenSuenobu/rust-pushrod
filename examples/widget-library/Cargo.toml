@@ -1,7 +1,6 @@
 [package]
 name = "acme-widgets"
 version = "0.1.0"
-authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "Example Pushrod widget library: one new widget and one restyled standard widget"
 publish = false
 edition.workspace = true
