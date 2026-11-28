@@ -698,7 +698,7 @@ fn preferred_width(own: u32, added: u32) -> u32 {
 /// * `id` - The `Widget`'s ID.
 /// * `flag` - The flag.
 /// * `on` - Whether the flag is set.
-fn set_flag(cache: &mut WidgetCache, id: WidgetId, flag: Behavior, on: bool) {
+pub(crate) fn set_flag(cache: &mut WidgetCache, id: WidgetId, flag: Behavior, on: bool) {
     if let Some(widget) = cache.get_mut(id) {
         let mut behavior = widget.behavior();
 

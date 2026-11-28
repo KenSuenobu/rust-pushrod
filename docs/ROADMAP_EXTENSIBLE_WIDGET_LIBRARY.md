@@ -1055,6 +1055,8 @@ Menu bar with drop-down menus, separators, check marks, submenus, shortcuts, and
 
 Choose a file or directory with a consistent look on every platform. **Widget roadmap:** [`docs/widgets/file-chooser.md`](widgets/file-chooser.md) (look, behavior, events, acceptance criteria).
 
+**Status:** done (#38). `pushrod_widgets::file_chooser`: `ui.file_chooser(FileChooserMode::{Open, Save}, start, filter, |state, ui, Option<PathBuf>| ..)` (the `FileChooserExt` trait on `Ui`) builds a `FileChooser` composite, centers it, opens it with `ui.open_modal`, and removes it before the completion closure gets the path (`None` on Cancel or Escape). The default button, Return, or a double-click enters a folder or chooses a file; Open needs an existing file, Save only a name (overwriting is the application's decision). The filter is comma-separated `*`/`?` patterns. Parts: `FileChooserParts { folder, filter, list, name, buttons }` plus `title`, the labels, and `filter_choice:N`; `add_button` (lower left), `add_filter_choice` (a button beside the Filter field), `reload`. Folder mode is not included. Tests in `pushrod-widgets/tests/file_chooser.rs`; example `pushrod-sdl2/examples/file_chooser.rs`; a showcase page. Docs: `pushrod-docs/docs/widgets/file-chooser.md`.
+
 **Dependencies.** Requires 2.6 (#32), 4.5 (#52), 6.7 (#66), 5.2 (#57).
 
 ### 2.13 (#77): Tooltips
