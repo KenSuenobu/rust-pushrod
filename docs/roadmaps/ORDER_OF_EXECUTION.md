@@ -129,7 +129,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 90 | [#51](https://github.com/KenSuenobu/rust-pushrod/issues/51) | pushrod: [4.4] Tab view |
 | ✅ 91 | [#92](https://github.com/KenSuenobu/rust-pushrod/issues/92) | pushrod: [4.9] Table view |
 | ✅ 92 | [#90](https://github.com/KenSuenobu/rust-pushrod/issues/90) | pushrod: [3.10] Expander (collapsible section) |
-| 93 | [#37](https://github.com/KenSuenobu/rust-pushrod/issues/37) | pushrod: [2.11] Menu bar and drop-down menus (drawn by Pushrod) |
+| ✅ 93 | [#37](https://github.com/KenSuenobu/rust-pushrod/issues/37) | pushrod: [2.11] Menu bar and drop-down menus (drawn by Pushrod) |
 | 94 | [#125](https://github.com/KenSuenobu/rust-pushrod/issues/125) | pushrod: [2.21] Image button |
 | 95 | [#84](https://github.com/KenSuenobu/rust-pushrod/issues/84) | pushrod: [2.15] Toolbar |
 | 96 | [#85](https://github.com/KenSuenobu/rust-pushrod/issues/85) | pushrod: [2.16] Status bar |
@@ -1720,11 +1720,11 @@ The main window, three panes, Designer/Code tabs, commands, and the project draw
 
 **Show on video:**
 
-- [ ] Menus open, track, select, and close correctly
-- [ ] Submenus and keyboard navigation
-- [ ] No OS-native menu APIs on any platform
-- [ ] Parts are retrievable and modifiable as described
-- [ ] Emits the corresponding `EngineEvent` (9.10)
+- [x] Menus open, track, select, and close correctly
+- [x] Submenus and keyboard navigation
+- [x] No OS-native menu APIs on any platform
+- [x] Parts are retrievable and modifiable as described
+- [x] Emits the corresponding `EngineEvent` (9.10)
 
 ### Step 94: Image button
 

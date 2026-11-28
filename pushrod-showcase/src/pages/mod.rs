@@ -33,6 +33,7 @@ mod frame;
 mod glyph_button;
 mod group_box;
 mod image_widget;
+mod menu;
 mod panel;
 mod progress_bar;
 mod radio_button;
@@ -67,6 +68,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(slider::SliderPage);
     registry.register(table_view::TableViewPage);
     registry.register(expander::ExpanderPage);
+    registry.register(menu::MenuPage);
     registry.register(image_widget::ImageWidgetPage);
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);

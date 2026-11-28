@@ -52,11 +52,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Menus open, track, select, and close correctly
-- [ ] Submenus and keyboard navigation
-- [ ] No OS-native menu APIs on any platform
-- [ ] Parts are retrievable and modifiable as described
-- [ ] Emits the corresponding `EngineEvent` ([9.10](https://github.com/KenSuenobu/rust-pushrod/issues/109))
+- [x] Menus open, track, select, and close correctly
+- [x] Submenus and keyboard navigation
+- [x] No OS-native menu APIs on any platform
+- [x] Parts are retrievable and modifiable as described
+- [x] Emits the corresponding `EngineEvent` ([9.10](https://github.com/KenSuenobu/rust-pushrod/issues/109))
 
 ## Depends on
 

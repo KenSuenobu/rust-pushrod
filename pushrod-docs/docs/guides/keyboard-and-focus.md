@@ -59,6 +59,12 @@ A dialog's default and cancel buttons usually also have `Behavior::DISMISSES_DIA
 
 An [alert](../widgets/alert.md) opened with `ui.alert(..)` follows the same rules: Return chooses its default button and Escape the last of the buttons it was given.
 
+## Menus and pop-ups
+
+While a [menu](../widgets/menu-bar-and-menus.md) is open, key presses go to the top open menu (the last one opened) instead of the focused widget, and bubble from it to its parents. The focus itself does not move, so when the menu closes the same widget has the keyboard again. The menu uses the arrow keys, Return, Space, Escape, and its items' mnemonics, and keeps every other key from the rest of the window.
+
+Any widget can do the same: `ui.open_popup(popup, owner)` shows a hidden `Behavior::OVERLAY` widget above the others and sends it the keys, and `ui.close_popup(popup)` (or a mouse press outside the pop-up and its owner) closes it. Opening emits `EngineEvent::MenuOpened` and closing emits `EngineEvent::MenuClosed`.
+
 ## Events
 
 Focus changes deliver `Event::FocusLost` to the old widget, then `Event::FocusGained` to the new one. Both are also sent to the application, so `engine.on_focus_change(id, |state, ui, gained| ...)` works. A widget receives them when `EventMask::FOCUS` is in its mask. Every change also emits `EngineEvent::FocusChanged { old, new }`, and Return or Escape emit `EngineEvent::ActionTriggered { id, cancel }`; see [Engine events](../events/engine-events.md).

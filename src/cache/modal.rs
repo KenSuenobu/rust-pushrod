@@ -34,6 +34,7 @@ use crate::error::{Error, Result};
 use crate::event::{EngineEvent, Event};
 use crate::geometry::Rect;
 use crate::widget::{Behavior, ROOT_WIDGET_ID, WidgetId};
+use std::collections::VecDeque;
 
 /// How open modal dialogs are drawn: the backdrop laid over everything beneath each dialog, and
 /// the border drawn around it.
@@ -216,6 +217,9 @@ impl WidgetCache {
             return Err(Error::tree(root, "already open as a modal dialog"));
         }
 
+        // A menu left open would draw over the dialog and take its keys.
+        self.close_popups();
+
         if self.get(root).is_some_and(|w| w.is_hidden()) {
             self.show_subtree(root);
         }
@@ -241,7 +245,7 @@ impl WidgetCache {
     /// # Arguments
     ///
     /// * `root` - The dialog's root `Widget`.
-    fn show_subtree(&mut self, root: WidgetId) {
+    pub(super) fn show_subtree(&mut self, root: WidgetId) {
         for id in self.subtree(root) {
             if let Some(widget) = self.get_mut(id) {
                 if id == root {
@@ -307,6 +311,12 @@ impl WidgetCache {
     /// siblings in stacking order), leaving out hidden subtrees and the subtrees of other open
     /// dialogs.
     ///
+    /// **Overlay layer.**  A `Widget` with [`Behavior::OVERLAY`] (a menu, a pop-up) is taken out
+    /// of its place in the tree and listed, with its subtree, after every `Widget` that is not
+    /// an overlay, so it is drawn above them all and is found first by
+    /// [`WidgetCache::widget_at`].  Overlays keep their tree order among themselves, and an
+    /// overlay inside another overlay (a submenu) comes after it.
+    ///
     /// # Arguments
     ///
     /// * `top` - Where to start; it is included.
@@ -317,19 +327,29 @@ impl WidgetCache {
     /// The IDs in drawing order.
     fn visible_subtree(&self, top: WidgetId, dialogs: &[WidgetId]) -> Vec<WidgetId> {
         let mut order = Vec::new();
-        let mut stack = vec![top];
+        // The overlays found so far, each drawn with its subtree once everything before it is.
+        let mut overlays = VecDeque::from([top]);
 
-        while let Some(id) = stack.pop() {
-            let Some(widget) = self.get(id) else {
-                continue;
-            };
+        while let Some(start) = overlays.pop_front() {
+            let mut stack = vec![start];
 
-            if widget.is_hidden() || (id != top && dialogs.contains(&id)) {
-                continue;
+            while let Some(id) = stack.pop() {
+                let Some(widget) = self.get(id) else {
+                    continue;
+                };
+
+                if widget.is_hidden() || (id != top && dialogs.contains(&id)) {
+                    continue;
+                }
+
+                if id != start && widget.behavior().contains(Behavior::OVERLAY) {
+                    overlays.push_back(id);
+                    continue;
+                }
+
+                order.push(id);
+                stack.extend(self.children_of(id).iter().rev());
             }
-
-            order.push(id);
-            stack.extend(self.children_of(id).iter().rev());
         }
 
         order

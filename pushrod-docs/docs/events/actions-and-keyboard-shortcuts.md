@@ -132,7 +132,9 @@ See [Engine events](./engine-events.md). The existing `ActionTriggered { id, can
 
 ## Menus and toolbars
 
-The menu bar and toolbar widgets are separate work items. They will bind to actions the same way, with `bind_widget`. Until then, bind any widget that has the properties above (`Button`, `CheckBox`, ...).
+A [menu item](../widgets/menu-bar-and-menus.md) binds to an action like any other control. `MenuItem::from_action(&action)` builds the item from the action's label, shortcut, check state, and enabled state; `bind_widget(action, item)` then keeps the two in step, and choosing the item runs the action's `on_action` callback. A checkable action makes a check item, or a radio item when the action is in a group. `menu::shortcut_label(&shortcut)` formats a `Shortcut` the way a menu shows it (`Ctrl+S`).
+
+The toolbar widget is a separate work item. It will bind to actions the same way.
 
 ## Example
 
