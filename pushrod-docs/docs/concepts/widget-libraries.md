@@ -12,7 +12,7 @@ Pushrod separates the core from the widgets:
 | `pushrod` | The core: engine, widget tree and IDs, events and callbacks, input types, the `Backend` and `Painter` traits, and the `paint` helpers. It has no SDL dependency. The only widget it contains is the window's `RootWidget`. |
 | `pushrod-widgets` | The standard widget set: simple, flat, and predictable, following the [design philosophy](../design-philosophy.md). |
 | `pushrod-sdl2` | The SDL2 [backend](../platforms/backends.md). A widget library never depends on it; only applications do. |
-| `pushrod-extra-widgets` | Larger and compound widgets (pickers, tree view, property grid, panels, dialogs), built only on the public APIs above. Planned: see [Extra widgets](../extra-widgets). |
+| `pushrod-extra-widgets` | Larger and compound widgets (pickers, tree view, property grid, panels, dialogs), built only on the public APIs of `pushrod` and `pushrod-widgets`. `pushrod_extra_widgets::register` adds them under the `extra.` prefix. In the workspace, not released yet: see [The pushrod-extra-widgets crate](../extra-widgets/crate.md). |
 
 `pushrod-widgets` uses only the core's public API. Anything it does, another crate can do too, so the look of an application isn't fixed by the core.
 

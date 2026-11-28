@@ -1,0 +1,25 @@
+[package]
+name = "pushrod-extra-widgets"
+version = "0.3.25"
+description = "Extra widgets for the Pushrod UI library: larger and compound widgets, built on the public APIs"
+readme = "README.md"
+documentation = "https://docs.rs/pushrod-extra-widgets"
+keywords = ["pushrod", "ui", "gui", "widgets"]
+categories = ["gui", "graphics"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+# The first crates.io release is the extra-widgets MVP (milestones X1 and X2), not this crate's
+# creation; until then it is built, tested, and documented in the workspace only.
+publish = false
+
+[lib]
+name = "pushrod_extra_widgets"
+path = "src/lib.rs"
+
+# Only the public APIs of the core and the standard widgets; never a backend.
+[dependencies]
+pushrod = { path = "..", version = "0.3.25" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.25" }

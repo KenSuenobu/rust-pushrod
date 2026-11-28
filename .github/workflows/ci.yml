@@ -198,7 +198,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Every widget module has a page
+      - name: Every standard and extra widget module has a page
         run: python3 scripts/check_widget_pages.py
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
