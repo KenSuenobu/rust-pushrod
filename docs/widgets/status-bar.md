@@ -52,9 +52,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Timed messages clear themselves
-- [ ] Hovered action status text appears
-- [ ] Parts are retrievable and modifiable as described
+- [x] Timed messages clear themselves
+- [x] Hovered action status text appears
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 

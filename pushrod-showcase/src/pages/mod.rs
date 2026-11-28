@@ -43,6 +43,7 @@ mod resources_by_id;
 mod row_and_column;
 mod separator;
 mod slider;
+mod status_bar;
 mod table_view;
 mod text;
 mod text_field;
@@ -79,6 +80,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(resource_form::ResourceFormPage);
     registry.register(resources_by_id::ResourcesByIdPage);
     registry.register(text_field::TextFieldPage);
+    registry.register(status_bar::StatusBarPage);
     registry.register(toolbar::ToolbarPage);
 }
 

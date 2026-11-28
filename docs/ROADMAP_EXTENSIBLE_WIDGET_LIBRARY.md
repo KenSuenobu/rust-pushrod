@@ -1081,6 +1081,8 @@ A row of icon/text buttons bound to actions. **Widget roadmap:** [`docs/widgets/
 
 A strip at the bottom of the window for messages and status fields. **Widget roadmap:** [`docs/widgets/status-bar.md`](widgets/status-bar.md) (look, behavior, events, acceptance criteria).
 
+**Status:** done (#85). `pushrod_widgets::status_bar::{StatusBar, StatusBarParts}`: `StatusBar::new().at(x, y).size(w, h).message(text).field(text, width)`; parts are a `message` `Text` and `field:N` `Text`s; `StatusBar::show_message(cache, bar, text, timeout)` (timed messages clear themselves on animation ticks), `clear_message`; `set_hint` / `set_action_hint` with `follow_hover` (from `Engine::on_event`) show a hovered widget's or action's status text; `fields`, `add_field`, `remove_field`, `set_field_text`. Displays only, so it emits no events. Tests in `pushrod-widgets/tests/status_bar.rs`; an example and a showcase page. Docs: `pushrod-docs/docs/widgets/status-bar.md`.
+
 **Dependencies.** Requires 1.5 (#21), 5.2 (#57).
 
 ### 2.17 (#86): Switch (on/off slide toggle)
