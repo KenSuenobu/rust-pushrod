@@ -51,6 +51,12 @@
 //! [`Toolbar::bindings`] lists the pairs.  Clicking a bound button triggers the action, so
 //! `Engine::on_action` runs and every other control bound to it (a menu item, say) follows.
 //!
+//! # Separators
+//!
+//! [`Toolbar::separator`] draws a gray line before the next button, to group the buttons
+//! (New, Open, Save | Bold, Italic | Paste).  [`Toolbar::set_separator`] adds or removes one
+//! later.  Separators are drawn by the toolbar itself, so they are not parts.
+//!
 //! # Overflow
 //!
 //! When the toolbar is too narrow for every button, the buttons that do not fit are hidden and a
@@ -81,7 +87,7 @@
 //!
 //! let bar = engine.add_widget(
 //!     Toolbar::new()
-//!         .size(400, 28)
+//!         .size(400, 36)
 //!         .action(&engine.action(new).unwrap().clone())
 //!         .action(&engine.action(bold).unwrap().clone())
 //!         .action(&engine.action(paste).unwrap().clone()),
@@ -113,7 +119,7 @@ use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 use crate::image_button::{GAP, ImageButton, ImagePosition, PADDING};
 
 /// The default height of a toolbar, in pixels.
-pub const TOOLBAR_HEIGHT: u32 = 28;
+pub const TOOLBAR_HEIGHT: u32 = 36;
 
 /// The name of the list of tool-button parts: `"item:0"`, `"item:1"`, and so on.
 pub const ITEM_LIST: &str = "item";
@@ -126,6 +132,24 @@ pub const OVERFLOW_MENU_PART: &str = "overflow_menu";
 
 /// The width of the border drawn around the toolbar, in pixels.
 const BORDER: u32 = 1;
+
+/// The space left of the first button and right of the last, in pixels.
+const MARGIN_X: u32 = 6;
+
+/// The space above and below the buttons, border included, in pixels.
+const MARGIN_Y: u32 = 5;
+
+/// The space between two buttons, in pixels.
+const BUTTON_GAP: u32 = 6;
+
+/// The extra space a separator takes between two buttons, in pixels.
+const SEPARATOR_WIDTH: u32 = 8;
+
+/// The color of a separator line.
+const SEPARATOR_COLOR: Color = Color::RGB(150, 150, 150);
+
+/// The space around a button's text, left and right together, in pixels.
+const TEXT_PADDING: u32 = 18;
 
 /// The assumed width and height of an icon, in pixels.
 const ICON_SIZE: u32 = 16;
@@ -196,6 +220,8 @@ struct ToolItem {
     name: String,
     /// The icon file; empty for none.
     icon: String,
+    /// Whether a separator line comes before the button.
+    separator: bool,
 }
 
 impl ToolItem {
@@ -213,6 +239,7 @@ impl ToolItem {
             action: action.id,
             name: paint::parse_mnemonic(&action.label).0,
             icon: action.icon.clone().unwrap_or_default(),
+            separator: false,
         }
     }
 }
@@ -273,7 +300,13 @@ fn wanted_width(button: &ImageButton, height: u32) -> u32 {
     let gap = if has_image && text > 0 { GAP } else { 0 };
     let image = if has_image { ICON_SIZE } else { 0 };
 
-    (2 * PADDING + image + gap + text + if text > 0 { PADDING } else { 0 }).max(height)
+    let wanted = if text > 0 {
+        TEXT_PADDING + image + gap + text
+    } else {
+        2 * PADDING + image
+    };
+
+    wanted.max(height)
 }
 
 /// Makes a tool button from an action.
@@ -352,7 +385,7 @@ fn apply_style(button: &mut ImageButton, icon: &str, style: ToolButtonStyle) {
 ///
 /// let bar = engine.add_widget(
 ///     Toolbar::new()
-///         .size(400, 28)
+///         .size(400, 36)
 ///         .button_style(ToolButtonStyle::TextOnly)
 ///         .action(&save),
 /// );
@@ -364,7 +397,9 @@ pub struct Toolbar {
     core: WidgetCore,
     parts: PartList,
     /// The actions given to the builder, until the toolbar is added to a cache.
-    pending: Vec<Action>,
+    pending: Vec<(Action, bool)>,
+    /// Whether the next action given to the builder starts after a separator.
+    pending_separator: bool,
     /// What the toolbar knows about each tool button, in the same order as the buttons.
     items: Vec<ToolItem>,
     style: ToolButtonStyle,
@@ -431,6 +466,22 @@ impl Widget for Toolbar {
             style.border_color.unwrap_or(Color::BLACK),
             style.border_width.unwrap_or(BORDER as u8),
         );
+
+        // A separator is a gray line between two buttons, inside the margins.
+        let lefts = self.lefts();
+        let bottom = self.get_size().h.saturating_sub(MARGIN_Y + 1) as i32;
+
+        for (i, item) in self.items.iter().enumerate().take(self.shown) {
+            if item.separator && i > 0 {
+                let x = lefts[i] - (BUTTON_GAP as i32);
+
+                p.line(
+                    point(x, MARGIN_Y as i32 + 1),
+                    point(x, bottom),
+                    SEPARATOR_COLOR,
+                );
+            }
+        }
     }
 
     /// Returns the toolbar as a [`Composite`].
@@ -461,8 +512,11 @@ impl Composite for Toolbar {
     fn build(&mut self, parts: &mut PartsBuilder) {
         let height = self.button_height();
 
-        for action in std::mem::take(&mut self.pending) {
-            self.items.push(ToolItem::of(&action));
+        for (action, separator) in std::mem::take(&mut self.pending) {
+            let mut item = ToolItem::of(&action);
+
+            item.separator = separator;
+            self.items.push(item);
             parts.add(
                 format!("{ITEM_LIST}:{}", self.items.len() - 1),
                 tool_button(&action, self.style, height),
@@ -555,26 +609,25 @@ impl Composite for Toolbar {
     /// Each visible part and its rectangle, relative to the toolbar.
     fn layout_parts(&self) -> Vec<(WidgetId, Rect)> {
         let height = self.button_height();
-        let mut x = BORDER as i32;
+        let lefts = self.lefts();
         let mut placed = Vec::new();
 
         for (i, id) in self.parts.list(ITEM_LIST).into_iter().enumerate() {
             let width = self.widths.get(i).copied().unwrap_or(0);
 
             if i < self.shown {
-                placed.push((id, Rect::new(x, BORDER as i32, width, height)));
-                x += width as i32;
+                placed.push((id, Rect::new(lefts[i], MARGIN_Y as i32, width, height)));
             }
         }
 
         if let Some(id) = self.parts.get(OVERFLOW_PART) {
-            let at = (self.get_size().w.saturating_sub(BORDER + OVERFLOW_WIDTH)) as i32;
+            let at = (self.get_size().w.saturating_sub(MARGIN_X + OVERFLOW_WIDTH)) as i32;
 
-            placed.push((id, Rect::new(at, BORDER as i32, OVERFLOW_WIDTH, height)));
+            placed.push((id, Rect::new(at, MARGIN_Y as i32, OVERFLOW_WIDTH, height)));
         }
 
         if let Some(id) = self.parts.get(OVERFLOW_MENU_PART) {
-            let at = (self.get_size().w.saturating_sub(BORDER + self.menu_width)) as i32;
+            let at = (self.get_size().w.saturating_sub(MARGIN_X + self.menu_width)) as i32;
             let rows = self.items.len().saturating_sub(self.shown) as u32;
 
             placed.push((
@@ -668,6 +721,7 @@ impl Toolbar {
             core: WidgetCore::new(point(0, 0), size(400, TOOLBAR_HEIGHT)),
             parts: PartList::new(),
             pending: Vec::new(),
+            pending_separator: false,
             items: Vec::new(),
             style: ToolButtonStyle::Auto,
             requests: Vec::new(),
@@ -738,8 +792,54 @@ impl Toolbar {
     /// The toolbar, for chaining.
     #[must_use]
     pub fn action(mut self, action: &Action) -> Self {
-        self.pending.push(action.clone());
+        let separator = std::mem::take(&mut self.pending_separator);
+
+        self.pending.push((action.clone(), separator));
         self
+    }
+
+    /// Puts a separator line before the next action added with [`Toolbar::action`], to group the
+    /// buttons.  A separator before the first button is ignored.
+    ///
+    /// # Returns
+    ///
+    /// The toolbar, for chaining.
+    #[must_use]
+    pub fn separator(mut self) -> Self {
+        self.pending_separator = true;
+        self
+    }
+
+    /// Puts a separator line before a tool button, or takes it away.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache the toolbar is in.
+    /// * `bar` - The toolbar.
+    /// * `index` - The position of the button the separator comes before.
+    /// * `separator` - `true` for a separator, `false` for none.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if `bar` does not exist; [`Error::Composite`] if it is not a
+    /// `Toolbar` or has no button at `index`.
+    pub fn set_separator(
+        cache: &mut WidgetCache,
+        bar: WidgetId,
+        index: usize,
+        separator: bool,
+    ) -> Result<()> {
+        if index >= Self::checked(cache, bar)?.items.len() {
+            return Err(Error::composite(bar, format!("has no item {index}")));
+        }
+
+        if let Some(owner) = cache.get_as_mut::<Toolbar>(bar) {
+            owner.items[index].separator = separator;
+            owner.set_invalidated(true);
+        }
+
+        cache.arrange_parts(bar)?;
+        Ok(())
     }
 
     /// Returns the tool buttons, left to right.
@@ -931,7 +1031,29 @@ impl Toolbar {
     ///
     /// The height in pixels.
     fn button_height(&self) -> u32 {
-        self.get_size().h.saturating_sub(2 * BORDER)
+        self.get_size().h.saturating_sub(2 * MARGIN_Y)
+    }
+
+    /// Works out where each tool button starts, as if all of them were shown: a margin, then
+    /// each button followed by a gap, with extra room before a button that has a separator.
+    ///
+    /// # Returns
+    ///
+    /// The left edge of each button, relative to the toolbar.
+    fn lefts(&self) -> Vec<i32> {
+        let mut x = MARGIN_X as i32;
+        let mut lefts = Vec::with_capacity(self.widths.len());
+
+        for (i, width) in self.widths.iter().enumerate() {
+            if i > 0 && self.items.get(i).is_some_and(|item| item.separator) {
+                x += SEPARATOR_WIDTH as i32;
+            }
+
+            lefts.push(x);
+            x += (*width + BUTTON_GAP) as i32;
+        }
+
+        lefts
     }
 
     /// Counts the tool buttons that fit.  If they do not all fit, the `>>` button takes room too.
@@ -940,22 +1062,17 @@ impl Toolbar {
     ///
     /// The number of buttons shown, from the left.
     fn count_shown(&self) -> usize {
-        let room = self.get_size().w.saturating_sub(2 * BORDER);
+        let lefts = self.lefts();
+        let right = |i: usize| lefts[i] + self.widths[i] as i32;
+        let room = self.get_size().w as i32 - MARGIN_X as i32;
 
-        if self.widths.iter().sum::<u32>() <= room {
-            return self.widths.len();
+        match lefts.len() {
+            0 => 0,
+            n if right(n - 1) <= room => n,
+            _ => (0..lefts.len())
+                .take_while(|&i| right(i) <= room - OVERFLOW_WIDTH as i32 - BUTTON_GAP as i32)
+                .count(),
         }
-
-        let room = room.saturating_sub(OVERFLOW_WIDTH);
-        let mut used = 0;
-
-        self.widths
-            .iter()
-            .take_while(|&&width| {
-                used += width;
-                used <= room
-            })
-            .count()
     }
 
     /// Carries out a request.

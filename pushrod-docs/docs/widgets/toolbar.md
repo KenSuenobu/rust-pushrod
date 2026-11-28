@@ -10,7 +10,7 @@ description: A row of tool buttons made from actions, with toggles, disabled sta
 
 The toolbar is a [composite widget](../guides/composite-widgets.md), and every tool button is an [Image Button](image-button.md) part, so each one can be retrieved and restyled.
 
-![The Toolbar page of the showcase: a toolbar of New, Open, Save, Bold (pressed), Italic, and Paste (grayed out); a toolbar of three icons; and a narrow toolbar with New, Open, Save, and a >> button](/img/screenshots/showcase-page-toolbar.png)
+![The Toolbar page of the showcase: a toolbar of New, Open, Save, B (pressed), I, and Paste (grayed out) with gray separators between the groups; a toolbar of three icons; and a narrow toolbar with New, Open, Save, and a >> button](/img/screenshots/showcase-page-toolbar.png)
 
 ```mermaid
 stateDiagram-v2
@@ -36,7 +36,7 @@ pub fn build_toolbar(engine: &mut Engine) -> WidgetId {
     let bold = engine.add_action(Action::new("Bold").icon("assets/bold.png").checkable(false));
     let paste = engine.add_action(Action::new("Paste").icon("assets/paste.png").enabled(false));
 
-    let mut toolbar = Toolbar::new().size(640, 28).button_style(ToolButtonStyle::Auto);
+    let mut toolbar = Toolbar::new().size(640, 36).button_style(ToolButtonStyle::Auto);
 
     for id in [new, bold, paste] {
         if let Some(action) = engine.action(id) {
@@ -67,10 +67,11 @@ A button starts with the action's icon, label, tooltip, enabled and checked stat
 
 | Setter | Type | Default | Meaning |
 |---|---|---|---|
-| `Toolbar::new()` | none | required | An empty toolbar, 400 pixels wide and 28 high. |
+| `Toolbar::new()` | none | required | An empty toolbar, 400 pixels wide and 36 high. |
 | `at(x, y)` | `i32`, `i32` | `0, 0` | Upper left-hand corner, relative to the parent. |
-| `size(w, h)` | `u32`, `u32` | `400, 28` | Width and height in pixels; the buttons fill the height inside the border. |
+| `size(w, h)` | `u32`, `u32` | `400, 36` | Width and height in pixels. Buttons are 5 pixels in from the top and bottom, 6 from the left, and 6 apart. |
 | `action(&action)` | `&Action` | none | Adds a tool button for the action at the end. |
+| `separator()` | none | none | Draws a gray line before the next action added, to group the buttons. |
 | `button_style(style)` | `ToolButtonStyle` | `Auto` | What the buttons show (below). |
 
 `ToolButtonStyle`:
@@ -94,6 +95,7 @@ A button starts with the action's icon, label, tooltip, enabled and checked stat
 | `Toolbar::add_action(cache, bar, &action)` | Adds a button at the end; returns its ID. |
 | `Toolbar::insert_action(cache, bar, index, &action)` | Inserts a button; an index past the end appends. |
 | `Toolbar::remove_item(cache, bar, index)` | Removes a button; returns its ID. |
+| `Toolbar::set_separator(cache, bar, index, on)` | Adds or removes the separator before a button. |
 | `typed_parts()` | The `ToolbarParts { items, overflow, overflow_menu }`. |
 
 The functions that take a `cache` return an `Error` if `bar` does not exist, is not a toolbar, or (for `remove_item`) has no button at `index`.
@@ -146,6 +148,7 @@ An action's own label overwrites the button's text again the next time the actio
 
 ## Notes
 
+- Drawn as in the design mockup: a white bar with a one-pixel border, 26-pixel buttons, 6 pixels between them, and a separator as a gray line 8 pixels wide in all. A text button is as wide as its label plus 18 pixels; an icon-only button is square.
 - A button's width is estimated from its label (about nine pixels per character at the default font size) plus an assumed 16 by 16 icon; the toolbar decides again each time it is resized, or buttons are added or removed.
 - The `>>` button takes room only when some buttons do not fit. A button is never split: the buttons that fit stay in order from the left, and every other button is in the menu.
 - Pressing `>>` while the menu is open closes it, as does a press outside it. Making the toolbar wide enough for every button closes it too.
@@ -154,5 +157,4 @@ An action's own label overwrites the button's text again the next time the actio
 
 ## Planned
 
-- Separators between groups of buttons.
 - Vertical toolbars.

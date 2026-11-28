@@ -85,7 +85,7 @@ fn main() {
         engine.add_action(Action::new("Find")),
     ];
     let mut toolbar = Toolbar::new()
-        .size(480, 28)
+        .size(480, 36)
         .button_style(ToolButtonStyle::TextOnly);
 
     for id in actions {
@@ -130,7 +130,7 @@ fn main() {
 
     // Too narrow for every button: the last ones move into the >> menu.
     if let Some(bar) = engine.widgets().get_mut(bar) {
-        bar.set_size(size(150, 28));
+        bar.set_size(size(150, 36));
     }
 
     frame(&mut engine, &mut backend, &mut log);

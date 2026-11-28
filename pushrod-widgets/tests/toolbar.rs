@@ -55,7 +55,7 @@ impl Fixture {
         let bold = engine.add_action(Action::new("Bold").icon("bold.png").checkable(false));
         let paste = engine.add_action(Action::new("Paste").icon("paste.png").enabled(false));
         let find = engine.add_action(Action::new("Find").icon("find.png"));
-        let mut toolbar = Toolbar::new().size(width, 28).button_style(style);
+        let mut toolbar = Toolbar::new().size(width, 36).button_style(style);
 
         for id in [new, bold, paste, find] {
             toolbar = toolbar.action(&engine.action(id).unwrap().clone());
@@ -164,8 +164,13 @@ impl Fixture {
             .widgets()
             .get_mut(self.bar)
             .unwrap()
-            .set_size(size(width, 28));
+            .set_size(size(width, 36));
         self.frame();
+    }
+
+    /// Where a widget is.
+    fn left(&mut self, id: WidgetId) -> i32 {
+        self.engine.widgets().get(id).unwrap().get_origin().x
     }
 
     /// Whether a widget is hidden.
@@ -211,10 +216,11 @@ fn buttons_are_placed_left_to_right_inside_the_border() {
         })
         .collect();
 
-    assert_eq!(rects[0].0, point(1, 1));
+    assert_eq!(rects[0].0, point(6, 5));
+    assert_eq!(rects[0].1.h, 26);
 
     for pair in rects.windows(2) {
-        assert_eq!(pair[1].0.x, pair[0].0.x + pair[0].1.w as i32);
+        assert_eq!(pair[1].0.x, pair[0].0.x + pair[0].1.w as i32 + 6);
     }
 }
 
@@ -456,7 +462,7 @@ fn shown_buttons_never_reach_the_overflow_button() {
     let overflow = f.engine.widgets().get(parts.overflow).unwrap();
 
     assert!(at + wide <= overflow.get_origin().x);
-    assert_eq!(overflow.get_origin().x + overflow.get_size().w as i32, 99);
+    assert_eq!(overflow.get_origin().x + overflow.get_size().w as i32, 94);
 }
 
 #[test]
@@ -723,7 +729,7 @@ fn an_empty_toolbar_is_fine() {
 fn it_paints_a_background_and_border() {
     use pushrod::backend::headless::{PaintCall, RecordingPainter};
 
-    let toolbar = Toolbar::new().size(200, 28);
+    let toolbar = Toolbar::new().size(200, 36);
     let mut painter = RecordingPainter::default();
 
     toolbar.paint(&mut painter);
@@ -738,4 +744,80 @@ fn it_paints_a_background_and_border() {
 #[test]
 fn is_registered_in_the_prelude() {
     let _ = pushrod_widgets::prelude::Toolbar::new();
+}
+
+#[test]
+fn a_separator_adds_room_and_draws_a_gray_line() {
+    use pushrod::backend::headless::{PaintCall, RecordingPainter};
+
+    let mut engine: Engine<Log> = Engine::new(size(400, 300), 60);
+    let a = engine.add_action(Action::new("New"));
+    let b = engine.add_action(Action::new("Bold"));
+    let c = engine.add_action(Action::new("Paste"));
+    let bar = engine.add_widget(
+        Toolbar::new()
+            .action(&engine.action(a).unwrap().clone())
+            .separator()
+            .action(&engine.action(b).unwrap().clone())
+            .action(&engine.action(c).unwrap().clone()),
+    );
+    let mut backend = HeadlessBackend::new(size(400, 300));
+
+    engine.widgets().draw_loop(&mut backend);
+
+    let items = engine.widgets().get_as::<Toolbar>(bar).unwrap().items();
+    let (first, second, third) = {
+        let mut w = |id| {
+            let w = engine.widgets().get(id).unwrap();
+
+            (w.get_origin().x, w.get_size().w as i32)
+        };
+
+        (w(items[0]), w(items[1]), w(items[2]))
+    };
+
+    // A gap of 6 between buttons, and 8 more where the separator is.
+    assert_eq!(second.0, first.0 + first.1 + 6 + 8);
+    assert_eq!(third.0, second.0 + second.1 + 6);
+
+    let mut painter = RecordingPainter::default();
+
+    engine.widgets().get(bar).unwrap().paint(&mut painter);
+
+    let lines: Vec<_> = painter
+        .calls
+        .iter()
+        .filter(|call| matches!(call, PaintCall::Line(..)))
+        .collect();
+
+    assert_eq!(lines.len(), 1);
+}
+
+#[test]
+fn a_separator_can_be_added_and_removed_later() {
+    let mut f = Fixture::new(400, ToolButtonStyle::Auto);
+    let second = f.items()[1];
+    let before = f.left(second);
+
+    Toolbar::set_separator(f.engine.widgets(), f.bar, 1, true).unwrap();
+    f.frame();
+    assert_eq!(f.left(second), before + 8);
+
+    Toolbar::set_separator(f.engine.widgets(), f.bar, 1, false).unwrap();
+    f.frame();
+    assert_eq!(f.left(second), before);
+    assert!(Toolbar::set_separator(f.engine.widgets(), f.bar, 9, true).is_err());
+}
+
+#[test]
+fn the_default_toolbar_matches_the_mockup() {
+    // A 36 pixel bar with 26 pixel buttons, 5 pixels in from the top and 6 from the left.
+    let mut f = Fixture::new(400, ToolButtonStyle::TextOnly);
+    let first = f.items()[0];
+    let first = f.engine.widgets().get(first).unwrap();
+
+    assert_eq!(Toolbar::new().get_size().h, 36);
+    assert_eq!((first.get_origin(), first.get_size().h), (point(6, 5), 26));
+    // "New" is its text plus 18 pixels.
+    assert_eq!(first.get_size().w, 3 * 9 + 18);
 }

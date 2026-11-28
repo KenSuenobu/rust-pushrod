@@ -55,24 +55,21 @@ impl Page for ToolbarPage {
             10,
             10,
             500,
-            "Bold is checked and Paste is disabled",
+            "Bold is toggled on and Paste is disabled",
         );
 
-        let mut text = Toolbar::new()
+        let text = Toolbar::new()
             .at(10, 34)
-            .size(500, 32)
-            .button_style(ToolButtonStyle::TextOnly);
-
-        for action in [
-            Action::new("New"),
-            Action::new("Open"),
-            Action::new("Save"),
-            Action::new("Bold").checkable(true),
-            Action::new("Italic").checkable(false),
-            Action::new("Paste").enabled(false),
-        ] {
-            text = text.action(&action);
-        }
+            .size(420, 36)
+            .button_style(ToolButtonStyle::TextOnly)
+            .action(&Action::new("New"))
+            .action(&Action::new("Open"))
+            .action(&Action::new("Save"))
+            .separator()
+            .action(&Action::new("B").checkable(true))
+            .action(&Action::new("I").checkable(false))
+            .separator()
+            .action(&Action::new("Paste").enabled(false));
 
         ui.widgets().add_child(root, Box::new(text));
 
@@ -80,7 +77,7 @@ impl Page for ToolbarPage {
 
         let mut icons = Toolbar::new()
             .at(10, 114)
-            .size(500, 32)
+            .size(420, 36)
             .button_style(ToolButtonStyle::IconOnly);
 
         for name in ["New", "Open", "Save"] {
@@ -93,7 +90,7 @@ impl Page for ToolbarPage {
 
         let mut narrow = Toolbar::new()
             .at(10, 194)
-            .size(200, 32)
+            .size(220, 36)
             .button_style(ToolButtonStyle::TextOnly);
 
         for name in ["New", "Open", "Save", "Print", "Find"] {
