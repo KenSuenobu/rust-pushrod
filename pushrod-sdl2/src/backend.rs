@@ -285,6 +285,10 @@ impl Sdl2Backend {
             .build()
             .map_err(|e| e.to_string())?;
 
+        // Without this, macOS scales the last frame to fit while the window is being resized,
+        // and the contents bounce between that and the frames drawn mid-drag.
+        crate::drawable::pin();
+
         canvas.set_draw_color(to_sdl_color(Color::WHITE));
         canvas.clear();
         canvas.present();

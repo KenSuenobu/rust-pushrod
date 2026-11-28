@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.13] - 2026-11-28
+
+### Fixed
+
+- [0] Window contents no longer bounce during a live resize on macOS: the last frame keeps its size, anchored top left, instead of being scaled to fit until the next frame arrives [kenji]
+
 ## [0.3.12] - 2026-11-28
 
 ### Added
