@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-extra-widgets"
-version = "0.3.25"
+version = "0.3.26"
 description = "Extra widgets for the Pushrod UI library: larger and compound widgets, built on the public APIs"
 readme = "README.md"
 documentation = "https://docs.rs/pushrod-extra-widgets"
@@ -21,5 +21,5 @@ path = "src/lib.rs"
 
 # Only the public APIs of the core and the standard widgets; never a backend.
 [dependencies]
-pushrod = { path = "..", version = "0.3.25" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.25" }
+pushrod = { path = "..", version = "0.3.26" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.26" }

@@ -273,6 +273,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
+**Status:** done (#254), except its Showcase page, which comes with 1.2 (#253). `pushrod-extra-widgets/src/popover.rs`: `Popover::new(content)` (any `Box<dyn Widget>`, the `"content"` part), `.anchor`, `.modal`, `Popover::open` / `Popover::close` on the `WidgetCache`, `request_close` from content, `place` (below, then above, right, left, else clamped), a notch pointing at the anchor, `PopoverOpened` / `PopoverClosed { reason }` custom events with `on_open` / `on_close` (`PopoverCallbacks`), registered as `extra.popover`. Core additions: modal pop-ups (`WidgetCache::open_modal_popup`, `Ui::open_modal_popup`, `top_modal_popup`), keys to the focused widget inside the top pop-up, pop-ups close when their owner is hidden, and `PartsBuilder::add_boxed`. Tests: `pushrod-extra-widgets/tests/popover.rs`, `tests/register.rs`, `tests/popup.rs`. Docs: `pushrod-docs/docs/extra-widgets/popover.md`.
+
 **Documentation.** `pushrod-docs/docs/extra-widgets/popover.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
 ## Epic 2: Buttons and value controls ([#247](https://github.com/KenSuenobu/rust-pushrod/issues/247))

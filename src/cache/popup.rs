@@ -39,6 +39,8 @@
 //!   window: an outside press closes nothing and reaches no `Widget`, and only the pop-up's
 //!   own `Widget`s take focus.  It draws no backdrop; it closes only when it is closed
 //!   explicitly (for example on Escape).
+//! - **Hiding the owner** (or one of its ancestors) closes the pop-up at the start of the next
+//!   frame.
 //! - **Closing** asks both the owner and the pop-up itself to arrange their parts again, so a
 //!   composite pop-up notices in `sync_parts` that it was closed by an outside press.
 //!
@@ -317,6 +319,27 @@ impl WidgetCache {
         // A modal pop-up is closed only explicitly; the press is blocked by `is_inert` instead.
         if !inside && self.top_modal_popup().is_none() {
             self.close_popups();
+        }
+    }
+
+    /// Closes each pop-up whose owner, or one of the owner's ancestors, is hidden: a pop-up
+    /// never outlives the control it belongs to.  The cache calls this at the start of every
+    /// frame; with no pop-up open it does nothing.
+    pub(crate) fn close_popups_of_hidden_owners(&mut self) {
+        let hidden = self.popups.iter().map(|frame| frame.owner).find(|&owner| {
+            std::iter::once(owner)
+                .chain(self.ancestors(owner))
+                .any(|id| self.get(id).is_some_and(|widget| widget.is_hidden()))
+        });
+
+        if let Some(owner) = hidden
+            && let Some(frame) = self.popups.iter().find(|frame| frame.owner == owner)
+        {
+            let popup = frame.popup;
+
+            self.close_popup(popup);
+            // Closing may have revealed another frame whose owner is hidden too.
+            self.close_popups_of_hidden_owners();
         }
     }
 

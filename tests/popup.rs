@@ -3,6 +3,7 @@
 //
 // Headless: raw input events are built by hand and given to the cache.
 
+use pushrod::backend::headless::HeadlessBackend;
 use pushrod::cache::WidgetCache;
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
@@ -416,4 +417,26 @@ fn keys_still_go_to_the_popup_when_the_focus_is_outside_it() {
     f.key(Key::Down);
 
     assert_eq!(f.take_log(), vec![format!("key {0} for {0}", f.menu)]);
+}
+
+#[test]
+fn hiding_the_owner_closes_its_popup_on_the_next_frame() {
+    let mut f = Fixture::new();
+    let mut backend = HeadlessBackend::new(size(400, 300));
+
+    f.cache.open_popup(f.menu, f.bar).unwrap();
+    f.cache.draw_loop(&mut backend);
+    f.popup_events();
+
+    // Still shown: nothing closes while the owner is visible.
+    assert!(f.cache.is_popup_open(f.menu));
+
+    f.cache.get_mut(f.bar).unwrap().set_hidden(true);
+    f.cache.draw_loop(&mut backend);
+
+    assert!(!f.cache.is_popup_open(f.menu));
+    assert_eq!(
+        f.popup_events(),
+        vec![EngineEvent::MenuClosed { id: f.menu }]
+    );
 }

@@ -43,8 +43,12 @@
 //! assert!(registry.contains("pushrod.button"));
 //! ```
 //!
-//! Every extra widget is registered under the `extra.` type-name prefix (`extra.tree_view`), so it
+//! Every extra widget is registered under the `extra.` type-name prefix (`extra.popover`), so it
 //! never replaces a standard widget.
+//!
+//! | Widget | Type name | Module |
+//! |---|---|---|
+//! | [`Popover`] | `extra.popover` | [`popover`] |
 
 #![warn(
     missing_docs,
@@ -54,23 +58,32 @@
 )]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod popover;
+
+pub use popover::Popover;
+
 use pushrod::registry::WidgetRegistry;
-// Compound widgets build on the standard widgets as parts; until the first one does, this keeps
-// the dependency linked (and `cargo` from reporting it as unused).
-use pushrod_widgets as _;
+use pushrod_widgets::panel::Panel;
 
 /// Registers every extra widget with a registry, under the `extra.` type-name prefix, so form
 /// files and Chassis can load them by type name.
 ///
 /// Call it after `pushrod_widgets::register`.  It only adds `extra.` names, so it never replaces a
-/// standard widget or one registered by another library.  No widgets are registered yet: each
-/// one is added here as it is implemented (see the extra widgets roadmap).
+/// standard widget or one registered by another library.
+///
+/// | Type name | Built from | Properties |
+/// |---|---|---|
+/// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 ///
 /// # Arguments
 ///
 /// * `registry` - The registry to add the extra widgets to, usually
 ///   `engine.widget_registry()`.
 pub fn register(registry: &mut WidgetRegistry) {
-    // Each extra widget adds its `registry.register_with_events("extra.<name>", ...)` call here.
-    let _ = registry;
+    registry.register_with_events("extra.popover", popover::POPOVER_EVENTS, |p| {
+        let popover =
+            Popover::new(Box::new(Panel::new())).modal(p.get_bool("modal").unwrap_or(false));
+
+        Ok(Box::new(popover))
+    });
 }

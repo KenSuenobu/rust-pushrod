@@ -43,8 +43,8 @@ flowchart TD
 | `ModalOpened { root }` | A [modal dialog](../forms/modal-dialogs.md) opened with `open_modal`; only its subtree receives input now. |
 | `DialogDismissRequested { id }` | A `DISMISSES_DIALOG` widget was clicked or activated. Inside the top modal dialog it closes the dialog; elsewhere it changes nothing. |
 | `ModalClosed { root, dismissed_by }` | A modal dialog closed because `dismissed_by` was chosen. Its root is hidden again and its `open_modal` callback has run. |
-| `MenuOpened { id, owner }` | A [menu](../widgets/menu-bar-and-menus.md) or other pop-up opened with `open_popup`. It is drawn above every other widget and receives the keys. `owner` is the widget that opened it (a menu bar, or the menu a submenu belongs to). |
-| `MenuClosed { id }` | A menu or other pop-up closed and is hidden again: an item was chosen, Escape was pressed, the mouse was pressed outside it, or `close_popup` was called. |
+| `MenuOpened { id, owner }` | A [menu](../widgets/menu-bar-and-menus.md) or other pop-up opened with `open_popup` or `open_modal_popup`. It is drawn above every other widget and receives the keys. `owner` is the widget that opened it (a menu bar, or the menu a submenu belongs to). |
+| `MenuClosed { id }` | A menu or other pop-up closed and is hidden again: an item was chosen, Escape was pressed, the mouse was pressed outside it (not for a modal pop-up), its owner was hidden, or `close_popup` was called. |
 | `PropertyChanged { id, name }` | A widget's property was changed by name with `set_widget_property` and the value really changed. See [Property introspection](../forms/property-introspection.md). |
 | `TimerFired { id, repeat }` | A timer's callback ran. See [Timers and idle callbacks](../concepts/timers-and-idle-callbacks.md). |
 | `TimerCancelled { id }` | A waiting timer was cancelled with `cancel_timer`. |

@@ -571,7 +571,7 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.open_popup(popup, owner)
     }
 
-    /// Opens a modal pop-up: like [`Engine::open_popup`], but the rest of the window is blocked
+    /// Opens a modal pop-up: like [`Ui::open_popup`], but the rest of the window is blocked
     /// until it closes, and an outside press does not close it.  Emits
     /// [`EngineEvent::MenuOpened`].  See
     /// [`WidgetCache::open_modal_popup`](crate::cache::WidgetCache::open_modal_popup).

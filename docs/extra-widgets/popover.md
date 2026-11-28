@@ -50,11 +50,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Placement flips to stay inside the window
-- [ ] Escape and an outside click close it; focus returns to the anchor
-- [ ] Any widget tree can be the content
-- [ ] Modal and modeless modes
-- [ ] Registered as `extra.popover` with a page in the Pushrod Showcase (1.2)
+- [x] Placement flips to stay inside the window
+- [x] Escape and an outside click close it; focus returns to the anchor
+- [x] Any widget tree can be the content
+- [x] Modal and modeless modes
+- [ ] Registered as `extra.popover` with a page in the Pushrod Showcase (1.2) (registered; the Showcase page comes with #253)
 
 ## Depends on
 

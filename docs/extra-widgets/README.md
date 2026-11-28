@@ -8,7 +8,7 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 |---|---|---|---|
 | ✅ [Create the pushrod-extra-widgets crate](crate.md) | The crate, its registration function, its docs section, and its place in CI. (done) | [#252](https://github.com/KenSuenobu/rust-pushrod/issues/252) | X1 (MVP) |
 | [Extra widgets in the Pushrod Showcase](gallery.md) | Every extra widget gets its page in the Pushrod Showcase, with the property panel, event log, and source view. | [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | X1 (MVP) |
-| [Popover: a floating panel anchored to a control](popover.md) | A borderless panel that opens next to a control, holds any widgets, and closes on Escape or a click outside. | [#254](https://github.com/KenSuenobu/rust-pushrod/issues/254) | X1 (MVP) |
+| ✅ [Popover: a floating panel anchored to a control](popover.md) | A borderless panel that opens next to a control, holds any widgets, and closes on Escape or a click outside. (done) | [#254](https://github.com/KenSuenobu/rust-pushrod/issues/254) | X1 (MVP) |
 
 ## Buttons and value controls
 

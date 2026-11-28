@@ -15,12 +15,14 @@
 
 //! Tests that `pushrod_extra_widgets::register` works beside the standard widgets: it adds only
 //! `extra.` type names, replaces no standard widget, and leaves forms of standard widgets loading
-//! as before.  A test that loads a form using an extra widget comes with the first one (#254).
+//! as before, and that a form mixing standard and extra widgets loads.
 
 use pushrod::engine::Engine;
 use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, WidgetRegistry};
+use pushrod::widget::Widget;
+use pushrod_extra_widgets::popover::{Popover, Side};
 
 /// The prefix every extra widget's type name starts with.
 const PREFIX: &str = "extra.";
@@ -103,4 +105,66 @@ fn a_form_of_standard_widgets_loads_beside_the_extra_widgets() {
     let form = engine.load_form(&file, "main").unwrap();
 
     assert!(form.id(ok_number).is_some());
+}
+
+#[test]
+fn register_adds_the_popover() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    assert_eq!(names(&registry), vec!["extra.popover"]);
+    assert_eq!(
+        registry.default_event("extra.popover").map(|e| e.name),
+        Some("PopoverClosed")
+    );
+}
+
+#[test]
+fn a_form_using_an_extra_widget_loads_and_the_popover_opens() {
+    let mut file = FormFile::new();
+    let mut panel = ObjectRecord::new("pushrod.panel");
+
+    (panel.width, panel.height) = (320, 200);
+    let root = file.add_object(None, panel);
+    let mut due = ObjectRecord::new("pushrod.button");
+
+    (due.x, due.y, due.width, due.height) = (20, 20, 120, 24);
+    due.properties
+        .push(Property::named("text", FormValue::Text("Due".into())));
+    let due_number = file.add_object(Some(root), due);
+    let mut popover = ObjectRecord::new("extra.popover");
+
+    (popover.width, popover.height) = (180, 100);
+    popover
+        .properties
+        .push(Property::named("modal", FormValue::Bool(true)));
+    let popover_number = file.add_object(Some(root), popover);
+    file.add_form("main", root);
+
+    let mut engine: Engine<()> = Engine::new(size(320, 200), 30);
+    let registry = engine.widget_registry();
+
+    pushrod_widgets::register(registry);
+    pushrod_extra_widgets::register(registry);
+
+    let form = engine.load_form(&file, "main").unwrap();
+    let (due, popover) = (
+        form.id(due_number).unwrap(),
+        form.id(popover_number).unwrap(),
+    );
+    let loaded = engine.widgets().get_as_mut::<Popover>(popover).unwrap();
+
+    assert!(loaded.is_modal());
+    assert!(loaded.is_hidden());
+    assert!(loaded.content().is_some());
+
+    loaded.set_anchor(due);
+    Popover::open(engine.widgets(), popover).unwrap();
+
+    let opened = engine.widgets().get_as::<Popover>(popover).unwrap();
+
+    assert!(opened.is_open());
+    assert_eq!(opened.side(), Side::Below);
+    assert_eq!(engine.widgets().top_modal_popup(), Some(popover));
 }

@@ -63,7 +63,20 @@ An [alert](../widgets/alert.md) opened with `ui.alert(..)` follows the same rule
 
 While a [menu](../widgets/menu-bar-and-menus.md) is open, key presses go to the top open menu (the last one opened) instead of the focused widget, and bubble from it to its parents. The focus itself does not move, so when the menu closes the same widget has the keyboard again. The menu uses the arrow keys, Return, Space, Escape, and its items' mnemonics, and keeps every other key from the rest of the window.
 
-Any widget can do the same: `ui.open_popup(popup, owner)` shows a hidden `Behavior::OVERLAY` widget above the others and sends it the keys, and `ui.close_popup(popup)` (or a mouse press outside the pop-up and its owner) closes it. Opening emits `EngineEvent::MenuOpened` and closing emits `EngineEvent::MenuClosed`.
+Any widget can do the same: `ui.open_popup(popup, owner)` shows a hidden `Behavior::OVERLAY` widget above the others and sends it the keys, and `ui.close_popup(popup)` (or a mouse press outside the pop-up and its owner) closes it. Hiding the owner, or one of its ancestors, closes it too, at the start of the next frame. Opening emits `EngineEvent::MenuOpened` and closing emits `EngineEvent::MenuClosed`.
+
+When the focused widget is **inside** the top pop-up, such as a text field in a [popover](../extra-widgets/popover.md), the keys go to that widget instead and bubble up to the pop-up, so typing works and Escape still reaches the pop-up.
+
+`ui.open_modal_popup(popup, owner)` opens a **modal pop-up**: until it closes, the rest of the window is blocked. A mouse press outside it closes nothing and reaches no widget, and only widgets inside it can take focus, so Tab stays inside. No backdrop is drawn. It closes only through `close_popup` or `close_popups`.
+
+```mermaid
+flowchart TD
+    Press[Mouse press] --> Inside{Inside a pop-up or its owner?}
+    Inside -- yes --> Deliver[Delivered as usual]
+    Inside -- no --> Modal{Modal pop-up open?}
+    Modal -- yes --> Blocked[Ignored: the window is blocked]
+    Modal -- no --> Close[Every pop-up closes, then the press is delivered]
+```
 
 ## Events
 
