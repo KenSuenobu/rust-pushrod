@@ -53,9 +53,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Image only, and image with label in each position
-- [ ] Per-state images or automatic pressed/disabled looks
-- [ ] All button behaviors and mnemonics work
+- [x] Image only, and image with label in each position
+- [x] Per-state images or automatic pressed/disabled looks
+- [x] All button behaviors and mnemonics work
 
 ## Depends on
 

@@ -32,6 +32,7 @@ mod form_layout;
 mod frame;
 mod glyph_button;
 mod group_box;
+mod image_button;
 mod image_widget;
 mod menu;
 mod panel;
@@ -69,6 +70,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(table_view::TableViewPage);
     registry.register(expander::ExpanderPage);
     registry.register(menu::MenuPage);
+    registry.register(image_button::ImageButtonPage);
     registry.register(image_widget::ImageWidgetPage);
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);

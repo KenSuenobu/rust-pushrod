@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.18] - 2026-11-28
+
+### Added
+
+- [#125] Image button with five picture positions and per-state pictures [kenji]
+
 ## [0.3.17] - 2026-11-28
 
 ### Added
