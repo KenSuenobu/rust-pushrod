@@ -1,0 +1,27 @@
+[package]
+name = "pushrod-extra-showcase"
+version = "0.3.26"
+description = "The Pushrod Extra Showcase: an interactive demo of every extra widget"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "pushrod_extra_showcase"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pushrod-extra-showcase"
+path = "src/main.rs"
+
+# The showcase shell (page list, page area, event log, property panel, source view) comes from
+# pushrod-showcase; the pages come from this crate.
+[dependencies]
+pushrod = { path = "..", version = "0.3.26" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.26" }
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.3.26" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.3.26" }
+pushrod-showcase = { path = "../pushrod-showcase", version = "0.3.26" }

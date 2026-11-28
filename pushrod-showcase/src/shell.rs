@@ -262,6 +262,30 @@ pub(crate) fn add_scroller(
 ///
 /// The application state to run the engine with.
 pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>) -> ShowcaseState {
+    let mut registry = Registry::new();
+
+    pages::register_all(&mut registry);
+    build_with(engine, settings_path, registry)
+}
+
+/// Builds the shell around a page registry of the caller's own: the same page list, page area,
+/// event log, property panel, and source view, showing other pages.  Another demo application,
+/// such as the extra widgets showcase, uses this to reuse the shell.
+///
+/// # Arguments
+///
+/// * `engine` - The engine that owns the widget tree.
+/// * `settings_path` - Where the last page is remembered; `None` to not remember it.
+/// * `registry` - The pages to list.
+///
+/// # Returns
+///
+/// The application state to run the engine with.
+pub fn build_with(
+    engine: &mut Engine<ShowcaseState>,
+    settings_path: Option<PathBuf>,
+    registry: Registry,
+) -> ShowcaseState {
     let cache = engine.widgets();
 
     if let Some(root) = cache.get_mut(ROOT_WIDGET_ID) {
@@ -369,10 +393,6 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         copy,
         page_area,
     };
-    let mut registry = Registry::new();
-
-    pages::register_all(&mut registry);
-
     let mut state = ShowcaseState {
         registry,
         shell,

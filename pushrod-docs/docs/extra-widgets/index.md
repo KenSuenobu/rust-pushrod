@@ -34,7 +34,7 @@ flowchart BT
 
 ## Planned widgets
 
-Every widget will have a live page in the Pushrod Showcase, the interactive demo of everything Pushrod provides.
+Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo run -p pushrod-extra-showcase`), where it can be tried and tested.
 
 ### Crate and foundations
 

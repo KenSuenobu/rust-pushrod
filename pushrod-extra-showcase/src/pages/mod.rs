@@ -1,0 +1,75 @@
+// Pushrod Extra Showcase Pages
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! The extra showcase's pages, one per extra widget, and the helpers they share.
+
+pub mod popover;
+
+use pushrod::geometry::Size;
+use pushrod::widget::WidgetId;
+use pushrod_showcase::property_panel::PageRoot;
+use pushrod_showcase::registry::Registry;
+use pushrod_showcase::shell::ShowcaseUi;
+use pushrod_widgets::text::Text;
+
+/// Adds every page to the registry, in list order.
+///
+/// # Arguments
+///
+/// * `registry` - The page registry.
+pub fn register_all(registry: &mut Registry) {
+    registry.register(popover::PopoverPage);
+}
+
+/// Adds a page's root: a transparent panel that lets the property panel pick the widget under
+/// the pointer.
+///
+/// # Arguments
+///
+/// * `ui` - The callback handle.
+/// * `page_size` - The page's width and height.
+///
+/// # Returns
+///
+/// The root's ID.
+pub fn page_root(ui: &mut ShowcaseUi<'_>, page_size: Size) -> WidgetId {
+    ui.widgets().add(Box::new(PageRoot::new(page_size)))
+}
+
+/// Adds a one-line label.
+///
+/// # Arguments
+///
+/// * `ui` - The callback handle.
+/// * `parent` - The widget to add it to.
+/// * `x` - Left edge, relative to the parent.
+/// * `y` - Top edge, relative to the parent.
+/// * `width` - Width in pixels.
+/// * `text` - The label.
+///
+/// # Returns
+///
+/// The label's ID.
+pub fn label(
+    ui: &mut ShowcaseUi<'_>,
+    parent: WidgetId,
+    x: i32,
+    y: i32,
+    width: u32,
+    text: &str,
+) -> WidgetId {
+    ui.widgets()
+        .add_child(parent, Box::new(Text::new(text).at(x, y).size(width, 18)))
+}

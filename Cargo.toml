@@ -21,7 +21,7 @@ include = [
 ]
 
 [workspace]
-members = ["pushrod-widgets", "pushrod-extra-widgets", "pushrod-sdl2", "pushrod-doc-samples", "pushrod-showcase", "chassis", "examples/widget-library"]
+members = ["pushrod-widgets", "pushrod-extra-widgets", "pushrod-sdl2", "pushrod-doc-samples", "pushrod-showcase", "pushrod-extra-showcase", "chassis", "examples/widget-library"]
 
 [workspace.package]
 edition = "2024"

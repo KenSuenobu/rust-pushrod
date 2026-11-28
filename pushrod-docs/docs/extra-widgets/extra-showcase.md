@@ -1,0 +1,65 @@
+---
+sidebar_position: 2.5
+title: The Extra Showcase
+description: "pushrod-extra-showcase: an interactive demo of every extra widget, with the Pushrod Showcase's page list, event log, property panel, and source view."
+---
+
+# The Extra Showcase
+
+`pushrod-extra-showcase` is an interactive demo of the widgets in `pushrod-extra-widgets`, so you can try each one and watch what it does. It looks and works like [the Pushrod Showcase](../guides/showcase.md): a searchable page list on the left, the selected page on the right, the event log under the page, and the property panel at the far right.
+
+Run it from the repository root:
+
+```bash
+cargo run -p pushrod-extra-showcase
+```
+
+```mermaid
+flowchart LR
+    subgraph Window["Pushrod Extra Showcase"]
+        direction LR
+        List["Search field<br/>Extra widgets<br/>• Popover"]
+        subgraph Right[" "]
+            direction TB
+            Page["Title, description, Source<br/>the selected page"]
+            Log["Event log"]
+        end
+        Props["Property panel"]
+    end
+    List --> Page
+```
+
+## Using it
+
+- **Pick a page** in the list on the left, or type in **Search** to filter it by name or description. The last page you opened comes back the next time; it is stored apart from the Pushrod Showcase's.
+- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason.
+- **Click a widget** to show its properties in the **property panel**, and change them live.
+- **Source** shows the page's `build` function: the code that made what you see.
+
+## Pages
+
+| Page | What to try |
+|---|---|
+| [Popover](popover.md) | Click a **▼** button to open its popover; close it with **Escape**, a **click outside**, the **▼** button again, or **Done**. Tick **Modal** and outside clicks do nothing until it closes. The lower field's taller popover opens **above** its button when the window has no room below; make the window shorter to see it flip. The line at the bottom of the page says where each popover opened and why it closed. |
+
+## How it fits together
+
+The extra showcase reuses the Pushrod Showcase's shell instead of copying it. `pushrod_showcase::shell::build_with` builds the same window around any page registry; the extra showcase passes its own pages, registers the standard and extra widgets, and sends the extra widgets' custom events to the event log.
+
+```mermaid
+flowchart TD
+    Main["pushrod-extra-showcase<br/>main.rs"] --> Build["pushrod_extra_showcase::build"]
+    Build --> Pages["pages::register_all<br/>(one page per extra widget)"]
+    Build --> Shell["pushrod_showcase::shell::build_with"]
+    Build --> Log["on_custom: PopoverOpened, PopoverClosed<br/>to the event log"]
+    Pages --> Shell
+```
+
+## Adding a page
+
+Every new extra widget adds its page in the same pull request:
+
+1. Add `pushrod-extra-showcase/src/pages/<widget>.rs` with a type that implements `pushrod_showcase::page::Page`: its `name`, `group` (`Group::Extra`), `description`, `widget_types` (such as `["extra.popover"]`), `build`, and, for interaction, `handle_event`.
+2. Add one line to `pages::register_all` in `pushrod-extra-showcase/src/pages/mod.rs`.
+
+The test `every_extra_widget_has_a_page` fails while a type that `pushrod_extra_widgets::register` adds has no page, and `every_page_is_in_the_extra_group_and_carries_source` checks that each page shows its source.
