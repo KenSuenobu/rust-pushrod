@@ -582,6 +582,7 @@ impl WidgetCache {
             self.engine_filters.remove(&current);
             self.layout_hints.remove(&current);
             self.forget_modal(current);
+            self.forget_popup(current);
 
             if self.captured_widget_id == Some(current) {
                 self.captured_widget_id = None;

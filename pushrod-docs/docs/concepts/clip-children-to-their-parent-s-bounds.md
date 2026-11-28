@@ -22,6 +22,7 @@ flowchart LR
 - **Input.** `WidgetCache::widget_at(x, y)` tests the visible rectangle, so the cropped part of a child does not catch the pointer, and whatever is underneath it does.
 - **Scrolled children.** A widget that scrolls its children, such as a [Container](../widgets/container.md)'s content, crops them the same way: each child is drawn at its origin less the [child offset](widget-tree-and-ids.md#content-coordinates), and only the part inside the viewport is copied or can be clicked.
 - **Overlays opt out.** A widget with `Behavior::OVERLAY` (menus, tooltips, pop-ups) is not clipped by its ancestors. Its own children are still clipped to it.
+- **Overlays are drawn last.** An overlay is also taken out of its place in the drawing order: it is drawn, with its children, after every widget that is not an overlay, and `widget_at` finds it first. So an open [menu](../widgets/menu-bar-and-menus.md) covers widgets that were added after its menu bar. Overlays keep their order among themselves, and an overlay inside another (a submenu) is above it. Inside a [modal dialog](../forms/modal-dialogs.md), overlays are above the rest of that dialog.
 
 ## Asking for the visible rectangle
 

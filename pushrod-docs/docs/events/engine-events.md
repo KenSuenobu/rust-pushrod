@@ -43,6 +43,8 @@ flowchart TD
 | `ModalOpened { root }` | A [modal dialog](../forms/modal-dialogs.md) opened with `open_modal`; only its subtree receives input now. |
 | `DialogDismissRequested { id }` | A `DISMISSES_DIALOG` widget was clicked or activated. Inside the top modal dialog it closes the dialog; elsewhere it changes nothing. |
 | `ModalClosed { root, dismissed_by }` | A modal dialog closed because `dismissed_by` was chosen. Its root is hidden again and its `open_modal` callback has run. |
+| `MenuOpened { id, owner }` | A [menu](../widgets/menu-bar-and-menus.md) or other pop-up opened with `open_popup`. It is drawn above every other widget and receives the keys. `owner` is the widget that opened it (a menu bar, or the menu a submenu belongs to). |
+| `MenuClosed { id }` | A menu or other pop-up closed and is hidden again: an item was chosen, Escape was pressed, the mouse was pressed outside it, or `close_popup` was called. |
 | `PropertyChanged { id, name }` | A widget's property was changed by name with `set_widget_property` and the value really changed. See [Property introspection](../forms/property-introspection.md). |
 | `TimerFired { id, repeat }` | A timer's callback ran. See [Timers and idle callbacks](../concepts/timers-and-idle-callbacks.md). |
 | `TimerCancelled { id }` | A waiting timer was cancelled with `cancel_timer`. |
@@ -70,7 +72,7 @@ flowchart TD
 | `FilesDropped { target, count }` | Files were dropped on the window from the OS; `target` is the accepting widget, if any. |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
 
-More variants are added by the features that need them (menus, windows, drawing modes, ...). `EngineEvent` is `#[non_exhaustive]`, so always include a `_` arm when you `match` on it.
+More variants are added by the features that need them (windows, drawing modes, ...). `EngineEvent` is `#[non_exhaustive]`, so always include a `_` arm when you `match` on it.
 
 ## Receiving engine events
 

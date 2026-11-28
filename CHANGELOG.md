@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.17] - 2026-11-28
+
+### Added
+
+- [#37] Menu bar and drop-down menus, drawn in a new overlay layer [kenji]
+
 ## [0.3.16] - 2026-11-28
 
 ### Added

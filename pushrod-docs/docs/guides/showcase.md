@@ -65,7 +65,7 @@ Under the page is the **Events** log. Pushrod's widgets are driven by events, an
 ![The event log under a Check Box page (the design mockup)](/img/screenshots/showcase-event-log.png)
 
 - **Click or type on the page.** `Clicked`, `Activated`, `Toggled`, `ValueChanged`, `SelectionChanged`, `TextChanged`, `EditingFinished`, `FocusGained`, `FocusLost`, `KeyPressed`, `TextEntered`, `Triggered`, and `PropertyChanged` are recorded. Pointer movement is not, and neither are events from the showcase's own controls.
-- **Tick *Engine events*** to add the engine events that follow from what you do on the page: `FocusChanged`, `PropertyChanged`, `ActionTriggered`, `MnemonicActivated`, the three `Composition...` events, `ModalOpened`, `ModalClosed`, and `Error`. They are drawn in gray. Events the log causes itself (a widget added, layout changed, idle ran) are never offered, because they would fill the log with its own lines.
+- **Tick *Engine events*** to add the engine events that follow from what you do on the page: `FocusChanged`, `PropertyChanged`, `ActionTriggered`, `MnemonicActivated`, the three `Composition...` events, `ModalOpened`, `ModalClosed`, `MenuOpened`, `MenuClosed`, and `Error`. They are drawn in gray. Events the log causes itself (a widget added, layout changed, idle ran) are never offered, because they would fill the log with its own lines.
 - **Click *Kind*** to step through the filter: *All*, one kind of event, and *Engine*. The events are kept, so going back to *All* shows them again.
 - **Tick *Pause*** to stop recording. Events that happen while paused are dropped, not saved.
 - **Click *Clear*** to empty the log.

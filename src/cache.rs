@@ -54,6 +54,7 @@ mod focus;
 mod layout;
 mod modal;
 mod parts;
+mod popup;
 mod scroll;
 mod tree;
 
@@ -111,6 +112,8 @@ pub struct WidgetCache {
     layout_hints: HashMap<WidgetId, SizeHint>,
     modals: Vec<modal::ModalFrame>,
     modal_style: ModalStyle,
+    /// The open pop-ups (menus), first opened first.  See [`WidgetCache::open_popup`].
+    popups: Vec<popup::PopupFrame>,
     dnd: dnd::DndState,
 }
 
@@ -166,6 +169,7 @@ impl WidgetCache {
             layout_hints: HashMap::new(),
             modals: Vec::new(),
             modal_style: ModalStyle::default(),
+            popups: Vec::new(),
             dnd: dnd::DndState::default(),
         }
     }
@@ -1120,9 +1124,12 @@ impl WidgetCache {
     ///   [`WidgetCache::propagate_with`]); hover events go to one `Widget`.
     /// - A mouse button press first focuses the nearest focusable `Widget` at or above the one
     ///   pressed.
+    /// - A mouse button press outside every open pop-up and its owner closes the pop-ups first
+    ///   (see [`WidgetCache::open_popup`]); the press is still delivered.
     /// - The wheel sends `Scrolled` to the `Widget` under the pointer (as of the last mouse
     ///   event); it bubbles, so a scrolling container sees scrolls over its children.
-    /// - Key presses and releases go to the focused `Widget` (or the root with no focus), then
+    /// - Key presses and releases go to the top open pop-up if there is one, otherwise to the
+    ///   focused `Widget` (or the root with no focus), then
     ///   Tab, the arrow keys, Return, and Escape act as described in [`WidgetCache::focus_next`],
     ///   [`WidgetCache::focus_in_group`], and [`WidgetCache::set_focus`].  Typed text goes to the
     ///   focused `Widget`.
@@ -1170,6 +1177,8 @@ impl WidgetCache {
                 self.current_widget_id = self.widget_at(x, y);
 
                 let target = self.current_widget_id;
+
+                self.close_popups_for_press(target);
 
                 if mouse_btn == crate::input::MouseButton::Left {
                     self.dnd_pointer_down(target, point(x, y));

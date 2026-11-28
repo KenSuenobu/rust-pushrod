@@ -75,7 +75,7 @@ pub const FILTERS: [&str; 15] = [
 
 /// The engine events the log can show.  The rest (widget added or removed, layout, idle, ...)
 /// are caused by the log's own lines, so showing them would never end.
-pub const ENGINE_KINDS: [EngineEventKind; 10] = [
+pub const ENGINE_KINDS: [EngineEventKind; 12] = [
     EngineEventKind::FocusChanged,
     EngineEventKind::PropertyChanged,
     EngineEventKind::ActionTriggered,
@@ -85,6 +85,8 @@ pub const ENGINE_KINDS: [EngineEventKind; 10] = [
     EngineEventKind::CompositionEnded,
     EngineEventKind::ModalOpened,
     EngineEventKind::ModalClosed,
+    EngineEventKind::MenuOpened,
+    EngineEventKind::MenuClosed,
     EngineEventKind::Error,
 ];
 
@@ -268,6 +270,8 @@ pub fn describe_engine(event: &EngineEvent) -> Option<Described> {
         EngineEvent::ModalClosed { root, dismissed_by } => {
             (vec![*root], format!("dismissed_by: {dismissed_by}"))
         }
+        EngineEvent::MenuOpened { id, owner } => (vec![*id], format!("owner: {owner}")),
+        EngineEvent::MenuClosed { id } => (vec![*id], String::new()),
         EngineEvent::Error { error } => (Vec::new(), format!("error: {error}")),
         _ => return None,
     };

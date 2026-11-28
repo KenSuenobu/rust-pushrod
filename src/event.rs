@@ -360,6 +360,10 @@ pub enum EngineEventKind {
     ModalOpened,
     /// See [`EngineEvent::ModalClosed`].
     ModalClosed,
+    /// See [`EngineEvent::MenuOpened`].
+    MenuOpened,
+    /// See [`EngineEvent::MenuClosed`].
+    MenuClosed,
     /// See [`EngineEvent::PropertyChanged`].
     PropertyChanged,
     /// See [`EngineEvent::TimerFired`].
@@ -558,6 +562,21 @@ pub enum EngineEvent {
         /// The [`Behavior::DISMISSES_DIALOG`](crate::widget::Behavior::DISMISSES_DIALOG)
         /// `Widget` that closed it.
         dismissed_by: WidgetId,
+    },
+    /// A menu (or any other pop-up) opened with `WidgetCache::open_popup`: it is shown in the
+    /// overlay layer above every other `Widget`, and receives the keys until it closes.
+    MenuOpened {
+        /// The pop-up that opened.
+        id: WidgetId,
+        /// The `Widget` that owns it (a menu bar, or the menu a submenu belongs to).  A press
+        /// inside the owner does not close the pop-up.
+        owner: WidgetId,
+    },
+    /// A menu (or any other pop-up) closed and is hidden again: an item was chosen, Escape was
+    /// pressed, the mouse was pressed outside it, or `WidgetCache::close_popup` was called.
+    MenuClosed {
+        /// The pop-up that closed.
+        id: WidgetId,
     },
     /// A widget's property was changed by name with `Engine::set_widget_property`.  Not sent
     /// when the value was already the one given.
@@ -769,6 +788,8 @@ impl EngineEvent {
             EngineEvent::DialogDismissRequested { .. } => EngineEventKind::DialogDismissRequested,
             EngineEvent::ModalOpened { .. } => EngineEventKind::ModalOpened,
             EngineEvent::ModalClosed { .. } => EngineEventKind::ModalClosed,
+            EngineEvent::MenuOpened { .. } => EngineEventKind::MenuOpened,
+            EngineEvent::MenuClosed { .. } => EngineEventKind::MenuClosed,
             EngineEvent::PropertyChanged { .. } => EngineEventKind::PropertyChanged,
             EngineEvent::TimerFired { .. } => EngineEventKind::TimerFired,
             EngineEvent::TimerCancelled { .. } => EngineEventKind::TimerCancelled,

@@ -547,6 +547,54 @@ impl<'a, S> Ui<'a, S> {
         Ok(())
     }
 
+    /// Opens a pop-up such as a menu: shows it in the overlay layer above every other `Widget`
+    /// and sends it the keys until it closes.  A mouse press outside every open pop-up and its
+    /// owner closes it.  Emits [`EngineEvent::MenuOpened`].  See
+    /// [`WidgetCache::open_popup`](crate::cache::WidgetCache::open_popup).
+    ///
+    /// # Arguments
+    ///
+    /// * `popup` - The `Widget` to open, usually hidden until now, with
+    ///   [`Behavior::OVERLAY`](crate::widget::Behavior::OVERLAY).
+    /// * `owner` - The `Widget` that owns it; a press inside the owner leaves the pop-up open.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the pop-up is open.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if `popup` or `owner` does
+    /// not exist; [`Error::Tree`](crate::error::Error::Tree) if `popup` is the window's root or
+    /// is already open.
+    pub fn open_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()> {
+        self.widgets.open_popup(popup, owner)
+    }
+
+    /// Closes a pop-up and every pop-up opened after it (its submenus).  Each emits
+    /// [`EngineEvent::MenuClosed`].
+    ///
+    /// # Arguments
+    ///
+    /// * `popup` - The pop-up to close.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the pop-up was open.
+    pub fn close_popup(&mut self, popup: WidgetId) -> bool {
+        self.widgets.close_popup(popup)
+    }
+
+    /// Closes every open pop-up, for example every open menu.  Each emits
+    /// [`EngineEvent::MenuClosed`].
+    ///
+    /// # Returns
+    ///
+    /// `true` if any pop-up was open.
+    pub fn close_popups(&mut self) -> bool {
+        self.widgets.close_popups()
+    }
+
     /// Cancels a timer started with [`Engine::on_timer`].
     ///
     /// Safe to call from any callback, including the timer's own: a timer cancelled while the

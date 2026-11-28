@@ -71,7 +71,7 @@ Positions are `Point`s in window coordinates.
 | `EditingFinished { id }` | Editing is confirmed or the editor loses focus. |
 | `AccessoryClicked { id, which }` | A search or custom accessory inside an editor is clicked; `which` is `AccessorySide::Leading` or `Trailing`. |
 | `Dropped { id, payload }` | A payload was dropped on target `id`, by a [drag](./drag-and-drop-within-the-application.md) or as files from the OS. |
-| `Triggered { id, action }` | A named action is triggered. |
+| `Triggered { id, action }` | A named action is triggered: a [menu item](../widgets/menu-bar-and-menus.md) was chosen, and `action` is its action name. |
 | `ContextMenuRequested { id, position }` | The user asks for a context menu. |
 | `PropertyChanged { id, name }` | A named property changes. |
 | `ViewportChanged { id, offset }` | A scrolling widget's visible area moves or changes size, such as a [Container](../widgets/container.md) panned or resized. |

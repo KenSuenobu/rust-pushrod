@@ -221,9 +221,14 @@ impl WidgetCache {
     ///
     /// # Returns
     ///
-    /// The focused `Widget`, or with no focus the root of the top modal dialog (the window's
-    /// root when no dialog is open).
+    /// The top open pop-up (see [`WidgetCache::open_popup`]) if there is one; otherwise the
+    /// focused `Widget`, or with no focus the root of the top modal dialog (the window's root
+    /// when no dialog is open).
     pub(super) fn key_target(&self) -> WidgetId {
+        if let Some(popup) = self.top_popup() {
+            return popup;
+        }
+
         self.focused_widget_id
             .filter(|&id| self.can_focus(id))
             .unwrap_or_else(|| self.input_root())
