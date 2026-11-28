@@ -10,7 +10,7 @@ description: A multi-column list with a header row, resizable columns, click-to-
 
 It is a [composite widget](../guides/composite-widgets.md). It keeps a header cell for each column, a small pool of row widgets (enough to fill its height) that it rebinds to the model as it scrolls, and a [scroll bar](scroll-bar.md). A table of 10,000 rows (or 10,000,000) costs as much as a table of ten, and a row only asks the model for the columns that are in view.
 
-![A table view with columns Name, Size, and Modified; the Size header has a down arrow and the rows are sorted by it, with the second row selected in black and a scroll bar on the right](/img/screenshots/table-view.png)
+![The Table View page of the showcase: columns Name, Size, and Modified, sorted by Size descending with an arrow on its header, and a row selected in black](/img/screenshots/showcase-page-table-view.png)
 
 ```mermaid
 flowchart LR
@@ -326,4 +326,4 @@ The header and row widgets are recycled or bound to a column: a header you resty
 
 ## Try it
 
-`cargo run -p pushrod-widgets --example table_view` drives a 10,000-row table headlessly and prints what it does. The gallery has a Table View tile: `cargo run -p pushrod-sdl2 --example gallery`.
+`cargo run -p pushrod-widgets --example table_view` drives a 10,000-row table headlessly and prints what it does. The Pushrod Showcase has a Table View page: `cargo run -p pushrod-showcase`.

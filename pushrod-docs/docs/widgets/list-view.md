@@ -250,4 +250,4 @@ pub fn styled() -> Engine<()> {
 
 ## Try it
 
-`cargo run -p pushrod-widgets --example list_view` drives a 10,000-row list headlessly and prints what it does. The gallery has a List View tile: `cargo run -p pushrod-sdl2 --example gallery`.
+`cargo run -p pushrod-widgets --example list_view` drives a 10,000-row list headlessly and prints what it does.

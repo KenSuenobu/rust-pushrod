@@ -27,14 +27,14 @@ of five runs), so there is no extra dependency.
 | `form_load_us` | A form of 40 label and field rows, built and drawn once |
 | `texture_bytes_per_widget` | Average texture memory per widget in a full frame, at four bytes per pixel |
 | `gallery_widgets` | The widgets in the benchmark tree (keeps the per-widget figures honest) |
-| `gallery_binary_bytes` | The size of the release build of the `gallery` example |
+| `showcase_binary_bytes` | The size of the release build of the `pushrod-showcase` binary |
 
 ## The baseline and the tolerance
 
 ```mermaid
 flowchart LR
     A[cargo bench] --> B[scripts/check_benchmarks.py]
-    C[gallery release size] --> B
+    C[showcase release size] --> B
     D[benches/baseline.json] --> B
     B --> E{Budget over 10%?}
     E -- yes --> F[CI fails]
@@ -46,7 +46,7 @@ flowchart LR
 [`benches/baseline.json`](https://github.com/KenSuenobu/rust-pushrod/blob/main/benches/baseline.json)
 stores the numbers per platform, because timings and binary sizes differ between operating systems.
 
-- **Budgets** (`texture_bytes_per_widget`, `gallery_widgets`, `gallery_binary_bytes`) are stable from
+- **Budgets** (`texture_bytes_per_widget`, `gallery_widgets`, `showcase_binary_bytes`) are stable from
   run to run. Growing more than 10% **fails** the check.
 - **Timings** vary with the machine, so getting more than 2.5 times slower than the baseline only
   **warns**, as a GitHub annotation on the run.

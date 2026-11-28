@@ -21,7 +21,7 @@ Run the example from the repository root:
 cargo run -p pushrod-sdl2 --example base
 ```
 
-`--example gallery` shows every widget on a labeled tile.
+`cargo run -p pushrod-showcase` has a page for each widget, with a source view.
 
 Each widget has a page on the [documentation site](https://pushrod.nobudata.com/widgets). The API
 reference is on [docs.rs](https://docs.rs/pushrod-widgets).

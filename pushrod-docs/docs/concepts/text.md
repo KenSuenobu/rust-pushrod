@@ -232,6 +232,6 @@ The layout engine and the rasterizer pass the gate, but Parley adds a sizable de
 
 ## See also
 
-- The widget gallery shows the truncation and wrapping modes on `Text` (`cargo run -p pushrod-sdl2 --example gallery`).
+- The Text page of the Pushrod Showcase shows the truncation and wrapping modes on `Text` (`cargo run -p pushrod-showcase`).
 - [Drawing](drawing.md) for how widgets paint into cached textures.
 - [Backend-neutral paint API](../platforms/backend-neutral-paint-api.md) for the `Painter` trait.
