@@ -36,7 +36,10 @@ pub mod pages;
 
 use std::path::PathBuf;
 
+use pushrod::action::{Action, Shortcut};
 use pushrod::engine::Engine;
+use pushrod::input::{Key, Modifiers};
+use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -46,7 +49,8 @@ use pushrod_showcase::shell::{self, ShowcaseState};
 pub const TITLE: &str = "Pushrod Extra Showcase";
 
 /// Builds the extra showcase: the showcase shell listing the extra widget pages, with the extra
-/// widgets registered and their events shown in the event log.
+/// widgets registered, their events shown in the event log, and the "Toggle drawers" action
+/// (Ctrl+D), which collapses or expands every drawer on the page shown.
 ///
 /// # Arguments
 ///
@@ -81,15 +85,56 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         );
     });
 
+    engine.on_custom::<DrawerCollapsed, _>(|state, ui, _source, collapsed| {
+        event_log::record(
+            state,
+            ui,
+            logged("DrawerCollapsed", collapsed.id, None),
+            false,
+        );
+    });
+    engine.on_custom::<DrawerExpanded, _>(|state, ui, _source, expanded| {
+        event_log::record(
+            state,
+            ui,
+            logged("DrawerExpanded", expanded.id, None),
+            false,
+        );
+    });
+    engine.on_custom::<DrawerResized, _>(|state, ui, _source, resized| {
+        let mut entry = logged("DrawerResized", resized.id, None);
+
+        entry.payload = format!("width: {}", resized.width);
+        event_log::record(state, ui, entry, false);
+    });
+
+    // Ctrl+D toggles the drawers on the page shown, through an action, as an application would.
+    let toggle = engine.add_action(
+        Action::new("Toggle drawers").shortcut(Shortcut::new(Key::Char('d'), Modifiers::CTRL)),
+    );
+
+    engine.on_action(toggle, |state: &mut ShowcaseState, ui| {
+        let Some(root) = state.page_root else {
+            return;
+        };
+        let children = ui.widgets().children_of(root).to_vec();
+
+        for id in children {
+            if ui.get::<Drawer>(id).is_some() {
+                drawer::post_toggle(ui, id);
+            }
+        }
+    });
+
     state
 }
 
-/// Describes a popover event for the event log.
+/// Describes a popover or drawer event for the event log.
 ///
 /// # Arguments
 ///
 /// * `kind` - The event's name.
-/// * `id` - The popover.
+/// * `id` - The popover or drawer.
 /// * `reason` - Why it closed, for `PopoverClosed`.
 ///
 /// # Returns

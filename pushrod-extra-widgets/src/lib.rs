@@ -48,6 +48,7 @@
 //!
 //! | Widget | Type name | Module |
 //! |---|---|---|
+//! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 
 #![warn(
@@ -58,10 +59,14 @@
 )]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod drawer;
 pub mod popover;
 
+pub use drawer::Drawer;
 pub use popover::Popover;
 
+use drawer::DrawerSide;
+use pushrod::error::Error;
 use pushrod::registry::WidgetRegistry;
 use pushrod_widgets::panel::Panel;
 
@@ -73,6 +78,7 @@ use pushrod_widgets::panel::Panel;
 ///
 /// | Type name | Built from | Properties |
 /// |---|---|---|
+/// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 ///
 /// # Arguments
@@ -80,6 +86,25 @@ use pushrod_widgets::panel::Panel;
 /// * `registry` - The registry to add the extra widgets to, usually
 ///   `engine.widget_registry()`.
 pub fn register(registry: &mut WidgetRegistry) {
+    registry.register_with_events("extra.drawer", drawer::DRAWER_EVENTS, |p| {
+        let side = match p.get_text("side") {
+            Some(name) => DrawerSide::from_name(name)
+                .ok_or_else(|| Error::property("side", "must be left, right, or bottom"))?,
+            None => DrawerSide::Left,
+        };
+        let width = p.get_int("width").map_or(drawer::DEFAULT_WIDTH, |w| {
+            w.clamp(0, i64::from(u32::MAX)) as u32
+        });
+        let drawer = Drawer::new(
+            side,
+            p.get_text("title").unwrap_or_default(),
+            Box::new(Panel::new()),
+        )
+        .width(width)
+        .collapsed(p.get_bool("collapsed").unwrap_or(false));
+
+        Ok(Box::new(drawer))
+    });
     registry.register_with_events("extra.popover", popover::POPOVER_EVENTS, |p| {
         let popover =
             Popover::new(Box::new(Panel::new())).modal(p.get_bool("modal").unwrap_or(false));
