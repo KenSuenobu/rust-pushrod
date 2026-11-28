@@ -1,5 +1,9 @@
 # Pushrod Agents
 
+## Implementing new widgets
+
+- Demo those new widgets in pushrod-showcase
+
 ## When work completes
 
 - Mark the item complete in any roadmap files that reference the issue.

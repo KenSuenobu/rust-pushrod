@@ -1229,6 +1229,8 @@ Two or more panes side by side or stacked, separated by dividers the user drags 
 
 ### 3.10 (#90): Expander (collapsible section)
 
+**Status:** done (#90). `pushrod_widgets::expander::{Expander, HEADER_HEIGHT, CONTENT_PART}`: `Expander::new(title)` with `at`, `size` (the expanded height), `expanded`, `font`, and `font_color`; a `Composite` with one `"content"` `Panel` part for the controls. A click on the header, Space, or the title's mnemonic toggles it, resizes it (header only, or header plus content; a parent `Column` moves the siblings after it), hides or shows the content, and emits `Toggled { id, checked }` (`on_toggle`). `is_expanded`, `set_expanded`, `content`, `content_height`, `set_content_height`, and the `title` and `expanded` properties. Tests in `pushrod-widgets/tests/expander.rs`; example `pushrod-widgets/examples/expander.rs`; a showcase page. Docs: `pushrod-docs/docs/widgets/expander.md`.
+
 A titled section that shows or hides its contents when clicked. **Widget roadmap:** [`docs/widgets/expander.md`](widgets/expander.md) (look, behavior, events, acceptance criteria).
 
 **Dependencies.** Requires 1.1 (#19), 5.4 (#59).
