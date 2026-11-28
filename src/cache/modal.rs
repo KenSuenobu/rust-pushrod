@@ -413,14 +413,13 @@ impl WidgetCache {
     ///
     /// # Returns
     ///
-    /// `true` if a dialog is open and `id` is neither its root nor one of its descendants;
-    /// `false` when no dialog is open.
+    /// `true` if a dialog is open and `id` is neither its root nor one of its descendants, or
+    /// if a modal pop-up (see [`WidgetCache::open_modal_popup`]) is open and `id` is neither the
+    /// pop-up nor inside it; `false` when neither is open.
     pub fn is_inert(&self, id: WidgetId) -> bool {
-        let Some(top) = self.top_modal() else {
-            return false;
-        };
+        let outside = |top: WidgetId| id != top && !self.ancestors(id).contains(&top);
 
-        id != top && !self.ancestors(id).contains(&top)
+        self.top_modal().is_some_and(outside) || self.top_modal_popup().is_some_and(outside)
     }
 
     /// Returns the `Widget` whose subtree receives input.
