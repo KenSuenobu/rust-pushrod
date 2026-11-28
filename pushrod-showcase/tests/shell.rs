@@ -323,3 +323,25 @@ fn copy_places_the_shown_code_on_the_clipboard() {
         Some(code)
     );
 }
+
+#[test]
+fn each_application_on_the_shell_remembers_its_own_page() {
+    assert_eq!(
+        settings::default_path(),
+        settings::path_for("pushrod-showcase")
+    );
+
+    if let Some(path) = settings::path_for("pushrod-extra-showcase") {
+        assert!(path.ends_with("pushrod-extra-showcase/last_page"));
+        assert_ne!(Some(path), settings::default_path());
+    }
+}
+
+#[test]
+fn build_with_lists_only_the_pages_it_is_given() {
+    let mut engine: Engine<ShowcaseState> = Engine::new(size(900, 1400), 30);
+    let state = shell::build_with(&mut engine, None, Registry::new());
+
+    assert!(state.registry.is_empty());
+    assert!(state.buttons.is_empty());
+}

@@ -10,6 +10,8 @@ The showcase is one window that shows what Pushrod can do. The left side has a s
 
 ![The showcase: the page list with a search field on the left and the Button page on the right](/img/screenshots/showcase.png)
 
+The widgets in `pushrod-extra-widgets` have a showcase of their own, built on this one's shell: see [The Extra Showcase](../extra-widgets/extra-showcase.md).
+
 Run it from the repository root:
 
 ```sh

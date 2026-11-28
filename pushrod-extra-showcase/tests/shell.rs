@@ -1,0 +1,318 @@
+// Extra Showcase Tests
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Tests for the extra showcase, headless: every extra widget has a page, the shell opens on
+//! one, and the Popover page opens, closes, and logs its popovers.
+
+use std::time::Instant;
+
+use pushrod::backend::headless::HeadlessBackend;
+use pushrod::engine::Engine;
+use pushrod::geometry::{Point, point, size};
+use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::registry::WidgetRegistry;
+use pushrod::widget::WidgetId;
+use pushrod_extra_widgets::popover::Popover;
+use pushrod_showcase::page::Group;
+use pushrod_showcase::registry::Registry;
+use pushrod_showcase::shell::ShowcaseState;
+use pushrod_widgets::button::Button;
+use pushrod_widgets::check_box::CheckBox;
+use pushrod_widgets::glyph_button::GlyphButton;
+use pushrod_widgets::text::Text;
+
+/// The test window's size: tall enough that both popovers open below their buttons.
+const WINDOW: (u32, u32) = (1180, 1400);
+
+/// Builds the extra showcase and lets it open its first page.
+fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
+    let mut engine: Engine<ShowcaseState> = Engine::new(size(WINDOW.0, WINDOW.1), 30);
+    let mut state = pushrod_extra_showcase::build(&mut engine, None);
+
+    engine.run_idle(&mut state);
+    settle(&mut engine, &mut state);
+    (engine, state)
+}
+
+/// Draws a few frames and delivers what they queued, as `Engine::run` does.
+fn settle(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState) {
+    let mut backend = HeadlessBackend::new(size(WINDOW.0, WINDOW.1));
+
+    for _ in 0..3 {
+        engine.widgets().draw_loop(&mut backend);
+        engine.advance(Instant::now(), state);
+    }
+}
+
+/// Returns the center of a widget, in window coordinates.
+fn center(engine: &mut Engine<ShowcaseState>, id: WidgetId) -> Point {
+    let origin = engine.widgets().absolute_origin(id);
+    let extent = engine.widgets().get(id).unwrap().get_size();
+
+    point(
+        origin.x + extent.w as i32 / 2,
+        origin.y + extent.h as i32 / 2,
+    )
+}
+
+/// Clicks the left button at a window position, then settles.
+fn click_at(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, position: Point) {
+    engine.dispatch(InputEvent::MouseMove { position }, state);
+
+    for event in [
+        InputEvent::MouseDown {
+            position,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        InputEvent::MouseUp {
+            position,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+    ] {
+        engine.dispatch(event, state);
+    }
+
+    settle(engine, state);
+}
+
+/// Clicks the middle of a widget.
+fn click(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, id: WidgetId) {
+    let position = center(engine, id);
+
+    click_at(engine, state, position);
+}
+
+/// The Popover page's widgets.
+struct PopoverPage {
+    /// The ▼ buttons, top first.
+    anchors: Vec<WidgetId>,
+    /// The popovers, top first.
+    popovers: Vec<WidgetId>,
+    /// The modal check box.
+    modal: WidgetId,
+    /// The status line.
+    status: WidgetId,
+}
+
+/// Finds the Popover page's widgets.
+fn popover_page(engine: &mut Engine<ShowcaseState>, state: &ShowcaseState) -> PopoverPage {
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let cache = engine.widgets();
+    let anchors = children
+        .iter()
+        .copied()
+        .filter(|&id| cache.get_as::<GlyphButton>(id).is_some())
+        .collect();
+    let popovers = children
+        .iter()
+        .copied()
+        .filter(|&id| cache.get_as::<Popover>(id).is_some())
+        .collect();
+    let modal = children
+        .iter()
+        .copied()
+        .find(|&id| cache.get_as::<CheckBox>(id).is_some())
+        .unwrap();
+    let status = children
+        .iter()
+        .copied()
+        .rev()
+        .find(|&id| cache.get_as::<Text>(id).is_some())
+        .unwrap();
+
+    PopoverPage {
+        anchors,
+        popovers,
+        modal,
+        status,
+    }
+}
+
+/// Returns whether a popover is open.
+fn is_open(engine: &mut Engine<ShowcaseState>, popover: WidgetId) -> bool {
+    engine
+        .widgets()
+        .get_as::<Popover>(popover)
+        .unwrap()
+        .is_open()
+}
+
+/// Returns the text of a `Text` widget.
+fn text(engine: &mut Engine<ShowcaseState>, id: WidgetId) -> String {
+    engine.widgets().get_as::<Text>(id).unwrap().get_text()
+}
+
+/// Returns the event log's lines.
+fn log(state: &ShowcaseState) -> Vec<String> {
+    state.log.entries.iter().map(|entry| entry.text()).collect()
+}
+
+/// Returns the Done button inside a popover.
+fn done_in(engine: &mut Engine<ShowcaseState>, popover: WidgetId) -> WidgetId {
+    let content = engine
+        .widgets()
+        .get_as::<Popover>(popover)
+        .and_then(Popover::content)
+        .unwrap();
+    let children = engine.widgets().children_of(content).to_vec();
+
+    children
+        .into_iter()
+        .find(|&id| engine.widgets().get_as::<Button>(id).is_some())
+        .unwrap()
+}
+
+#[test]
+fn every_extra_widget_has_a_page() {
+    let mut widgets = WidgetRegistry::new();
+    let mut pages = Registry::new();
+
+    pushrod_extra_widgets::register(&mut widgets);
+    pushrod_extra_showcase::pages::register_all(&mut pages);
+
+    assert!(pages.missing_pages(&widgets.names()).is_empty());
+}
+
+#[test]
+fn every_page_is_in_the_extra_group_and_carries_source() {
+    let mut pages = Registry::new();
+
+    pushrod_extra_showcase::pages::register_all(&mut pages);
+
+    assert!(!pages.is_empty());
+
+    for index in 0..pages.len() {
+        let page = pages.get(index).unwrap();
+
+        assert_eq!(page.group(), Group::Extra, "{}", page.name());
+        assert!(
+            page.source().contains("fn build"),
+            "{} has no source",
+            page.name()
+        );
+    }
+}
+
+#[test]
+fn the_shell_opens_on_the_popover_page() {
+    let (mut engine, state) = start();
+
+    assert!(state.page_root.is_some());
+    assert_eq!(text(&mut engine, state.shell.title), "Popover");
+
+    let page = popover_page(&mut engine, &state);
+
+    assert_eq!(page.anchors.len(), 2);
+    assert_eq!(page.popovers.len(), 2);
+}
+
+#[test]
+fn the_arrow_button_opens_the_popover_and_done_closes_it() {
+    let (mut engine, mut state) = start();
+    let page = popover_page(&mut engine, &state);
+
+    click(&mut engine, &mut state, page.anchors[0]);
+
+    assert!(is_open(&mut engine, page.popovers[0]));
+    assert!(text(&mut engine, page.status).contains("opened Below"));
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("PopoverOpened"))
+    );
+
+    let done = done_in(&mut engine, page.popovers[0]);
+
+    click(&mut engine, &mut state, done);
+
+    assert!(!is_open(&mut engine, page.popovers[0]));
+    assert!(text(&mut engine, page.status).contains("Programmatic"));
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("PopoverClosed") && line.contains("Programmatic"))
+    );
+    assert_eq!(engine.widgets().focused(), Some(page.anchors[0]));
+}
+
+#[test]
+fn the_arrow_button_toggles_and_a_click_outside_closes() {
+    let (mut engine, mut state) = start();
+    let page = popover_page(&mut engine, &state);
+
+    click(&mut engine, &mut state, page.anchors[0]);
+    click(&mut engine, &mut state, page.anchors[0]);
+
+    assert!(!is_open(&mut engine, page.popovers[0]));
+
+    click(&mut engine, &mut state, page.anchors[0]);
+    // The status line, far from the popover.
+    click(&mut engine, &mut state, page.status);
+
+    assert!(!is_open(&mut engine, page.popovers[0]));
+    assert!(text(&mut engine, page.status).contains("Outside"));
+}
+
+#[test]
+fn escape_closes_the_popover() {
+    let (mut engine, mut state) = start();
+    let page = popover_page(&mut engine, &state);
+
+    click(&mut engine, &mut state, page.anchors[1]);
+    assert!(is_open(&mut engine, page.popovers[1]));
+
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Escape,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    assert!(!is_open(&mut engine, page.popovers[1]));
+    assert!(text(&mut engine, page.status).contains("Escape"));
+}
+
+#[test]
+fn the_modal_check_box_makes_outside_clicks_do_nothing() {
+    let (mut engine, mut state) = start();
+    let page = popover_page(&mut engine, &state);
+
+    click(&mut engine, &mut state, page.modal);
+
+    assert!(
+        page.popovers
+            .iter()
+            .all(|&p| engine.widgets().get_as::<Popover>(p).unwrap().is_modal())
+    );
+
+    click(&mut engine, &mut state, page.anchors[0]);
+    click(&mut engine, &mut state, page.status);
+
+    assert!(is_open(&mut engine, page.popovers[0]));
+    assert!(engine.widgets().is_inert(page.modal));
+
+    let done = done_in(&mut engine, page.popovers[0]);
+
+    click(&mut engine, &mut state, done);
+
+    assert!(!is_open(&mut engine, page.popovers[0]));
+    assert!(!engine.widgets().is_inert(page.modal));
+}

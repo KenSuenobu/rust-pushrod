@@ -23,12 +23,27 @@ use std::path::{Path, PathBuf};
 /// `$XDG_CONFIG_HOME/pushrod-showcase/last_page` or `$HOME/.config/pushrod-showcase/last_page`,
 /// or `None` when neither variable is set.
 pub fn default_path() -> Option<PathBuf> {
+    path_for("pushrod-showcase")
+}
+
+/// Where an application built on the showcase shell stores its last page, so two demo
+/// applications do not share one setting.
+///
+/// # Arguments
+///
+/// * `app` - The application's folder name, such as `"pushrod-extra-showcase"`.
+///
+/// # Returns
+///
+/// `$XDG_CONFIG_HOME/<app>/last_page` or `$HOME/.config/<app>/last_page`, or `None` when neither
+/// variable is set.
+pub fn path_for(app: &str) -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
 
-    Some(base.join("pushrod-showcase").join("last_page"))
+    Some(base.join(app).join("last_page"))
 }
 
 /// Reads the remembered page name.

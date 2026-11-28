@@ -152,6 +152,10 @@ Like every Pushrod widget, it can also receive application-defined custom events
 - **Modal:** `.modal(true)` uses a [modal pop-up](../guides/keyboard-and-focus.md#menus-and-pop-ups): presses outside are ignored, only the popover's widgets take focus, and no backdrop is drawn. Escape, `close`, and `request_close` still close it.
 - **Drawing:** it is drawn in the overlay layer, above every other widget and clipped to the window, not to its parent. Add it as a child of the window's root. The strip around the notch takes the color of the anchor's parent, so the notch stands on what the popover opened over.
 
+## Try it
+
+Run `cargo run -p pushrod-extra-showcase` and pick **Popover**: see [The Extra Showcase](extra-showcase.md).
+
 ## Planned
 
 - A live page in the Pushrod Showcase, with golden screenshots from its tour: [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253).
