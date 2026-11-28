@@ -1,0 +1,23 @@
+[package]
+name = "acme-widgets"
+version = "0.1.0"
+authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
+description = "Example Pushrod widget library: one new widget and one restyled standard widget"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "acme_widgets"
+path = "src/lib.rs"
+
+# A widget library depends on the core alone; it never depends on a backend.
+[dependencies]
+pushrod = { path = "../.." }
+
+# The tests load a form that mixes the standard widgets with this library's.
+[dev-dependencies]
+pushrod-widgets = { path = "../../pushrod-widgets" }
