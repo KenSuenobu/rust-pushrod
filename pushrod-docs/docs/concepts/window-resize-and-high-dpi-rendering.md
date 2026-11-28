@@ -160,6 +160,8 @@ The canvas presents with vsync. Without it, frames drawn mid-drag reach the scre
 
 On macOS the window's contents live in a layer, and the system scales whatever the layer last showed to fit the window's new size until a new frame replaces it. The frames drawn mid-drag arrive slightly out of step with the window's edge, so the contents would be scaled, snap back, and be scaled again: they would bounce. `Sdl2Backend` therefore tells the view to keep its contents at their natural size, anchored at the top left corner. Between frames a growing window shows a blank strip at its new edge, and a shrinking one is clipped.
 
+This applies to every renderer: `OpenGL`, which Pushrod asks for by default, Metal (`SDL_RENDER_DRIVER=metal`), and software (`SDL_RENDER_DRIVER=software`).
+
 ```mermaid
 flowchart LR
     A[Window edge moves] --> B{New frame presented yet?}
