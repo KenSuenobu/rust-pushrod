@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.23] - 2026-11-28
+
+### Added
+
+- [#47] Split view: draggable dividers, collapsible panes, outline mode [kenji]
+
 ## [0.3.22] - 2026-11-28
 
 ### Added
