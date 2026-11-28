@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.14] - 2026-11-28
+
+### Fixed
+
+- [0] Window contents no longer bounce during a live resize on macOS with the Metal and software renderers, as already fixed for OpenGL [kenji]
+
 ## [0.3.13] - 2026-11-28
 
 ### Fixed
