@@ -157,3 +157,13 @@ sequenceDiagram
 Other backends keep the default `poll_events_live`, which simply calls `poll_events`.
 
 The canvas presents with vsync. Without it, frames drawn mid-drag reach the screen a few resize events late, and the operating system stretches them to fit, so the window appears to zoom in and out slightly.
+
+On macOS the window's contents live in a layer, and the system scales whatever the layer last showed to fit the window's new size until a new frame replaces it. The frames drawn mid-drag arrive slightly out of step with the window's edge, so the contents would be scaled, snap back, and be scaled again: they would bounce. `Sdl2Backend` therefore tells the view to keep its contents at their natural size, anchored at the top left corner. Between frames a growing window shows a blank strip at its new edge, and a shrinking one is clipped.
+
+```mermaid
+flowchart LR
+    A[Window edge moves] --> B{New frame presented yet?}
+    B -- no --> C[Old frame stays at its own size, top left]
+    B -- yes --> D[New frame fills the window]
+    C --> B
+```

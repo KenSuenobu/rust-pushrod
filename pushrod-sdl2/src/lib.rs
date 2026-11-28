@@ -65,6 +65,7 @@
 
 mod backend;
 mod compositor;
+mod drawable;
 pub mod font;
 pub mod image_cache;
 mod input;
