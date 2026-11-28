@@ -22,6 +22,7 @@ use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
+use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::{Popover, Side};
 
 /// The prefix every extra widget's type name starts with.
@@ -108,16 +109,66 @@ fn a_form_of_standard_widgets_loads_beside_the_extra_widgets() {
 }
 
 #[test]
-fn register_adds_the_popover() {
+fn register_adds_the_drawer_and_the_popover() {
     let mut registry = WidgetRegistry::new();
 
     pushrod_extra_widgets::register(&mut registry);
 
-    assert_eq!(names(&registry), vec!["extra.popover"]);
+    assert_eq!(names(&registry), vec!["extra.drawer", "extra.popover"]);
     assert_eq!(
         registry.default_event("extra.popover").map(|e| e.name),
         Some("PopoverClosed")
     );
+    assert_eq!(
+        registry.default_event("extra.drawer").map(|e| e.name),
+        Some("DrawerCollapsed")
+    );
+}
+
+#[test]
+fn a_form_using_a_drawer_loads_its_side_title_width_and_state() {
+    let mut file = FormFile::new();
+    let mut drawer = ObjectRecord::new("extra.drawer");
+
+    (drawer.width, drawer.height) = (400, 200);
+    for (name, value) in [
+        ("side", FormValue::Text("right".into())),
+        ("title", FormValue::Text("Inspector".into())),
+        ("width", FormValue::Int(180)),
+        ("collapsed", FormValue::Bool(true)),
+    ] {
+        drawer.properties.push(Property::named(name, value));
+    }
+
+    let drawer_number = file.add_object(None, drawer);
+    file.add_form("main", drawer_number);
+
+    let mut engine: Engine<()> = Engine::new(size(400, 200), 30);
+    let registry = engine.widget_registry();
+
+    pushrod_widgets::register(registry);
+    pushrod_extra_widgets::register(registry);
+
+    let form = engine.load_form(&file, "main").unwrap();
+    let id = form.id(drawer_number).unwrap();
+    let loaded = engine.widgets().get_as::<Drawer>(id).unwrap();
+
+    assert_eq!(loaded.side(), DrawerSide::Right);
+    assert_eq!(loaded.get_title(), "Inspector");
+    assert_eq!(loaded.get_width(), 180);
+    assert!(loaded.is_collapsed());
+    assert!(loaded.work_area().is_some());
+}
+
+#[test]
+fn a_drawer_with_an_unknown_side_is_refused() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry.create("extra.drawer", &Properties::new().with_text("side", "top"));
+
+    assert!(made.is_err());
 }
 
 #[test]

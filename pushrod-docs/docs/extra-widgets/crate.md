@@ -9,7 +9,7 @@ description: "Adding pushrod-extra-widgets to an application, registering its wi
 `pushrod-extra-widgets` (crate `pushrod_extra_widgets`) holds Pushrod's larger and compound widgets. It sits beside the [standard widgets](../widgets) and depends only on the public APIs of `pushrod` and `pushrod-widgets`, like any third-party [widget library](../concepts/widget-libraries.md). Its one function, `register`, adds every extra widget to the widget registry under the `extra.` type-name prefix, so form files and Chassis load them by type name.
 
 :::note Not released yet
-The crate is in the workspace, built, tested, and documented, but not on crates.io: its first release is the extra-widgets MVP. Widgets are added one at a time, each with its own page in this section. The first is the [popover](popover.md) (`extra.popover`).
+The crate is in the workspace, built, tested, and documented, but not on crates.io: its first release is the extra-widgets MVP. Widgets are added one at a time, each with its own page in this section. So far: the [popover](popover.md) (`extra.popover`) and the [drawer](drawer.md) (`extra.drawer`).
 :::
 
 ![Left: the application depends on pushrod-widgets and pushrod-extra-widgets, which both depend on the pushrod core. Right: a widget registry listing pushrod.button and pushrod.list_view next to extra.tree_view, extra.property_grid, and extra.drawer](/img/screenshots/extra-widgets-crate.png)
@@ -73,7 +73,7 @@ pub fn load_main<S>(engine: &mut Engine<S>, file: &FormFile) -> Result<FormHandl
 
 | Function | What it does |
 |---|---|
-| `pushrod_extra_widgets::register(&mut WidgetRegistry)` | Adds every extra widget under the `extra.` prefix: today [`extra.popover`](popover.md); later `extra.tree_view`, `extra.property_grid`, and the rest. It never adds a `pushrod.` name, so it never replaces a standard widget, and calling it twice is harmless. |
+| `pushrod_extra_widgets::register(&mut WidgetRegistry)` | Adds every extra widget under the `extra.` prefix: today [`extra.popover`](popover.md) and [`extra.drawer`](drawer.md); later `extra.tree_view`, `extra.property_grid`, and the rest. It never adds a `pushrod.` name, so it never replaces a standard widget, and calling it twice is harmless. |
 
 ## Events and callbacks
 

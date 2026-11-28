@@ -14,7 +14,8 @@
 // limitations under the License.
 
 //! Tests for the extra showcase, headless: every extra widget has a page, the shell opens on
-//! one, and the Popover page opens, closes, and logs its popovers.
+//! one, the Popover page opens, closes, and logs its popovers, and the Drawer page's drawers
+//! collapse, expand, and resize by click, drag, and the Ctrl+D action.
 
 use std::time::Instant;
 
@@ -24,6 +25,7 @@ use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::WidgetRegistry;
 use pushrod::widget::WidgetId;
+use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -43,6 +45,21 @@ fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
 
     engine.run_idle(&mut state);
     settle(&mut engine, &mut state);
+    (engine, state)
+}
+
+/// Builds the extra showcase and opens a page by clicking its button in the page list.
+fn start_on(name: &str) -> (Engine<ShowcaseState>, ShowcaseState) {
+    let (mut engine, mut state) = start();
+    let index = state.registry.find(name).unwrap();
+    let (button, _) = state
+        .buttons
+        .iter()
+        .copied()
+        .find(|(_, i)| *i == index)
+        .unwrap();
+
+    click(&mut engine, &mut state, button);
     (engine, state)
 }
 
@@ -209,10 +226,14 @@ fn every_page_is_in_the_extra_group_and_carries_source() {
 }
 
 #[test]
-fn the_shell_opens_on_the_popover_page() {
+fn the_shell_opens_on_the_first_page_and_the_list_opens_the_popover_page() {
     let (mut engine, state) = start();
 
     assert!(state.page_root.is_some());
+    assert_eq!(text(&mut engine, state.shell.title), "Drawer");
+
+    let (mut engine, state) = start_on("Popover");
+
     assert_eq!(text(&mut engine, state.shell.title), "Popover");
 
     let page = popover_page(&mut engine, &state);
@@ -223,7 +244,7 @@ fn the_shell_opens_on_the_popover_page() {
 
 #[test]
 fn the_arrow_button_opens_the_popover_and_done_closes_it() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Popover");
     let page = popover_page(&mut engine, &state);
 
     click(&mut engine, &mut state, page.anchors[0]);
@@ -252,7 +273,7 @@ fn the_arrow_button_opens_the_popover_and_done_closes_it() {
 
 #[test]
 fn the_arrow_button_toggles_and_a_click_outside_closes() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Popover");
     let page = popover_page(&mut engine, &state);
 
     click(&mut engine, &mut state, page.anchors[0]);
@@ -270,7 +291,7 @@ fn the_arrow_button_toggles_and_a_click_outside_closes() {
 
 #[test]
 fn escape_closes_the_popover() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Popover");
     let page = popover_page(&mut engine, &state);
 
     click(&mut engine, &mut state, page.anchors[1]);
@@ -292,7 +313,7 @@ fn escape_closes_the_popover() {
 
 #[test]
 fn the_modal_check_box_makes_outside_clicks_do_nothing() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Popover");
     let page = popover_page(&mut engine, &state);
 
     click(&mut engine, &mut state, page.modal);
@@ -315,4 +336,132 @@ fn the_modal_check_box_makes_outside_clicks_do_nothing() {
 
     assert!(!is_open(&mut engine, page.popovers[0]));
     assert!(!engine.widgets().is_inert(page.modal));
+}
+
+/// Returns the drawers on the Drawer page: left, right, then bottom.
+fn drawers(engine: &mut Engine<ShowcaseState>, state: &ShowcaseState) -> Vec<WidgetId> {
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+
+    children
+        .into_iter()
+        .filter(|&id| engine.widgets().get_as::<Drawer>(id).is_some())
+        .collect()
+}
+
+/// Returns whether a drawer is collapsed.
+fn is_collapsed(engine: &mut Engine<ShowcaseState>, drawer: WidgetId) -> bool {
+    engine
+        .widgets()
+        .get_as::<Drawer>(drawer)
+        .unwrap()
+        .is_collapsed()
+}
+
+#[test]
+fn the_drawer_page_shows_a_drawer_on_each_side() {
+    let (mut engine, state) = start();
+    let found = drawers(&mut engine, &state);
+    let sides: Vec<DrawerSide> = found
+        .iter()
+        .map(|&id| engine.widgets().get_as::<Drawer>(id).unwrap().side())
+        .collect();
+
+    assert_eq!(
+        sides,
+        vec![DrawerSide::Left, DrawerSide::Right, DrawerSide::Bottom]
+    );
+}
+
+#[test]
+fn the_drawer_arrow_collapses_and_expands_and_logs_it() {
+    let (mut engine, mut state) = start();
+    let project = drawers(&mut engine, &state)[0];
+    let toggle = engine
+        .widgets()
+        .get_as::<Drawer>(project)
+        .and_then(Drawer::toggle_button)
+        .unwrap();
+
+    click(&mut engine, &mut state, toggle);
+    assert!(is_collapsed(&mut engine, project));
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("DrawerCollapsed"))
+    );
+
+    click(&mut engine, &mut state, toggle);
+    assert!(!is_collapsed(&mut engine, project));
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("DrawerExpanded"))
+    );
+}
+
+#[test]
+fn dragging_the_project_divider_resizes_the_drawer_and_logs_it() {
+    let (mut engine, mut state) = start();
+    let project = drawers(&mut engine, &state)[0];
+    let divider = engine
+        .widgets()
+        .get_as::<Drawer>(project)
+        .and_then(Drawer::divider)
+        .unwrap();
+    let from = center(&mut engine, divider);
+    let to = point(from.x + 30, from.y);
+
+    engine.dispatch(InputEvent::MouseMove { position: from }, &mut state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: from,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    engine.dispatch(InputEvent::MouseMove { position: to }, &mut state);
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: to,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    let width = engine
+        .widgets()
+        .get_as::<Drawer>(project)
+        .unwrap()
+        .get_width();
+
+    assert_eq!(width, 180);
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("DrawerResized") && line.contains("width: 180"))
+    );
+}
+
+#[test]
+fn ctrl_d_toggles_every_drawer_on_the_page() {
+    let (mut engine, mut state) = start();
+    let found = drawers(&mut engine, &state);
+
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Char('d'),
+            modifiers: Modifiers::CTRL,
+            repeat: false,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    for &drawer in &found {
+        assert!(is_collapsed(&mut engine, drawer));
+    }
 }

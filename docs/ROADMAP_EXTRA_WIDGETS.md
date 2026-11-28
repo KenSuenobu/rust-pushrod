@@ -1547,6 +1547,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
+**Status:** done (#257). `pushrod-extra-widgets/src/drawer.rs`: `Drawer::new(side, title, content)` with `.width`, `.min_width`, `.collapsed`; parts `header` (`DrawerHeader`: title bar, or the strip with the title drawn letter by letter), `toggle` (`GlyphButton` ← → ↓ ↑), `content`, `divider` (the split view's `SplitDivider`), and `work` (the work-area `Panel`); `DrawerSide::Left` / `Right` / `Bottom`; `get_width` / `set_width` / `is_collapsed` / `set_collapsed` to save and restore without events; `DrawerCollapsed` / `DrawerExpanded` / `DrawerResized { width }` custom events plus the standard `Toggled` (so `Engine::on_toggle` works), `DrawerCallbacks::on_resize` and `toggle_on_action`, `request_toggle` and `post_toggle`; registered as `extra.drawer` (`side`, `title`, `collapsed`, `width`). Showcase: the Drawer page in `pushrod-extra-showcase`, with Ctrl+D (a "Toggle drawers" action). Tests: `pushrod-extra-widgets/tests/drawer.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/drawer.md`.
+
 **Documentation.** `pushrod-docs/docs/extra-widgets/drawer.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
 ### 5.2: Accordion (one section open at a time)

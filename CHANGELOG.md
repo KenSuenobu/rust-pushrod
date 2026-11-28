@@ -15,9 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.27] - 2026-11-28
+
 ### Added
 
 - [0] pushrod-extra-showcase: interactive demo app for the extra widgets [kenji]
+- [#257] Drawer: collapsible side panel with resizable width and toggle action [kenji]
 
 ## [0.3.26] - 2026-11-28
 

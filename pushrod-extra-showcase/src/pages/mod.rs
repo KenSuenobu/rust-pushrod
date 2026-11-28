@@ -15,6 +15,7 @@
 
 //! The extra showcase's pages, one per extra widget, and the helpers they share.
 
+pub mod drawer;
 pub mod popover;
 
 use pushrod::geometry::Size;
@@ -30,6 +31,7 @@ use pushrod_widgets::text::Text;
 ///
 /// * `registry` - The page registry.
 pub fn register_all(registry: &mut Registry) {
+    registry.register(drawer::DrawerPage);
     registry.register(popover::PopoverPage);
 }
 

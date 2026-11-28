@@ -64,7 +64,7 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 
 | Widget | What it is | Issue | Milestone |
 |---|---|---|---|
-| [Drawer (collapsible side panel)](drawer.md) | A side panel with a title bar that collapses to a thin strip and remembers its width. | [#257](https://github.com/KenSuenobu/rust-pushrod/issues/257) | X1 (MVP) |
+| ✅ [Drawer (collapsible side panel)](drawer.md) | A side panel with a title bar that collapses to a thin strip and remembers its width. (done) | [#257](https://github.com/KenSuenobu/rust-pushrod/issues/257) | X1 (MVP) |
 | [Accordion (one section open at a time)](accordion.md) | A stack of titled sections where opening one closes the others. | [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) | X2 (MVP) |
 | [Sidebar (navigation list)](sidebar.md) | A list of sections with icons and headings that switches the page beside it. | [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) | X2 (MVP) |
 | [Document tabs (closable and reorderable)](document-tabs.md) | A tab bar for open documents: close buttons, a modified mark, drag to reorder, and overflow. | [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) | X3 |
