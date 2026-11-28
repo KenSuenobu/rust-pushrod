@@ -1073,6 +1073,8 @@ Horizontal or vertical divider line. **Widget roadmap:** [`docs/widgets/separato
 
 A row of icon/text buttons bound to actions. **Widget roadmap:** [`docs/widgets/toolbar.md`](widgets/toolbar.md) (look, behavior, events, acceptance criteria).
 
+**Status:** done (#84). `pushrod_widgets::toolbar::{Toolbar, ToolButtonStyle, ToolbarParts}`: `Toolbar::new().size(w, h).action(&action)`; each tool button is an `ImageButton` part (`item:N`) made from an `Action` (icon, label, tooltip, enabled, checked) and kept in step by `Engine::bind_widget` (`Toolbar::bindings`); `Auto`, `IconOnly`, `TextOnly`, `IconAndText` styles; `items`, `Toolbar::add_action`, `insert_action`, `remove_item`; buttons that do not fit move into a `>>` pop-up menu. Emits `Clicked`/`Toggled` then `Triggered { id, action }`. Tests in `pushrod-widgets/tests/toolbar.rs`; an example and a showcase page. Docs: `pushrod-docs/docs/widgets/toolbar.md`.
+
 **Dependencies.** Requires 9.5 (#97), 5.2 (#57), 2.21 (#125).
 
 ### 2.16 (#85): Status bar
