@@ -8,8 +8,8 @@ description: "The pushrod-extra-widgets crate: larger and compound widgets kept 
 
 `pushrod-extra-widgets` is a separate crate of larger and compound widgets: pickers, trees, property grids, panels, and ready-made dialogs. The [standard widgets](../widgets) in `pushrod-widgets` stay deliberately simple; anything bigger lives here, so applications that don't need it never pay for it.
 
-:::note Planned
-The crate is on the roadmap and not released yet. Each widget gets its own page here when it is implemented. The plan, mockups, and order of work are in the [extra widgets roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTRA_WIDGETS.md).
+:::note Not released yet
+The crate is in the workspace (see [The pushrod-extra-widgets crate](crate.md)) but not on crates.io yet. Each widget gets its own page here when it is implemented. The plan, mockups, and order of work are in the [extra widgets roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTRA_WIDGETS.md).
 :::
 
 ## How it fits
@@ -40,7 +40,7 @@ Every widget will have a live page in the Pushrod Showcase, the interactive demo
 
 | Widget | What it is | Release |
 |---|---|---|
-| [Create the pushrod-extra-widgets crate](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/crate.md) | The crate, its registration function, its docs section, and its place in CI. | first release |
+| [The pushrod-extra-widgets crate](crate.md) | The crate, its registration function, its docs section, and its place in CI. Done. | first release |
 | [Extra widgets in the Pushrod Showcase](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/gallery.md) | Every extra widget gets its page in the Pushrod Showcase, with the property panel, event log, and source view. | first release |
 | [Popover: a floating panel anchored to a control](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/popover.md) | A borderless panel that opens next to a control, holds any widgets, and closes on Escape or a click outside. | first release |
 

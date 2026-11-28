@@ -203,6 +203,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
+**Status:** done (#252). `pushrod-extra-widgets/` is in the workspace (`publish = false` until the extra-widgets MVP release), with `pushrod_extra_widgets::register`, which registers no types until the first widget lands; the test that loads a form using an `extra.` widget comes with the popover (1.3, #254). Tests in `pushrod-extra-widgets/tests/register.rs` check that only `extra.` names are added and standard widgets are untouched. CI covers it through the workspace steps, `scripts/check_docs.py`, and `scripts/check_widget_pages.py` (now also `pushrod-docs/docs/extra-widgets/`). Docs: `pushrod-docs/docs/extra-widgets/crate.md`, and the crate's row in `pushrod-docs/docs/concepts/widget-libraries.md`.
+
 **Documentation.** `pushrod-docs/docs/extra-widgets/crate.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
 ### 1.2: Extra widgets in the Pushrod Showcase

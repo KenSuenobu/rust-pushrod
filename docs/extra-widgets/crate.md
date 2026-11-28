@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Workspace builds with the new crate; CI runs fmt, clippy, tests, `check_docs`, and rustdoc on it
-- [ ] `register` adds widgets under `extra.` and a test loads a form using one
-- [ ] Documentation site has an Extra widgets section and the crate appears in Widget libraries
-- [ ] Documented on the docs site
+- [x] Workspace builds with the new crate; CI runs fmt, clippy, tests, `check_docs`, and rustdoc on it
+- [ ] `register` adds widgets under `extra.` and a test loads a form using one (the test comes with the first widget, #254)
+- [x] Documentation site has an Extra widgets section and the crate appears in Widget libraries
+- [x] Documented on the docs site
 
 ## Depends on
 
