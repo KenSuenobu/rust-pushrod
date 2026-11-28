@@ -53,8 +53,8 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Selection inverts the caption
-- [ ] Double-click and Return emit `Activated`
+- [x] Selection inverts the caption
+- [x] Double-click and Return emit `Activated`
 
 ## Depends on
 

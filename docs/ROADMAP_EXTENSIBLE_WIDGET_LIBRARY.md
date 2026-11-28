@@ -1023,6 +1023,8 @@ Display a PNG/BMP image centered, stretched, scaled to fit, or tiled. **Widget r
 
 Picture with a caption, selectable and double-clickable, like desktop icons. **Widget roadmap:** [`docs/widgets/icon.md`](widgets/icon.md) (look, behavior, events, acceptance criteria).
 
+**Status:** done (#34). `pushrod_widgets::icon_widget::IconWidget`: `IconWidget::new(path, caption).at(x, y).size(w, h).selected(bool)`; a click selects it (caption inverted) and emits `Clicked`; a double-click or Return emits `Activated`; `set_selected`, `is_selected`, `set_path`, `set_caption`. The picture keeps its size and scales down only to fit. Tests in `pushrod-widgets/tests/icon_widget.rs`; an example and a showcase page. Docs: `pushrod-docs/docs/widgets/icon.md`.
+
 **Dependencies.** Requires 1.6 (#22), 2.7 (#33).
 
 ### 2.9 (#35): Alert dialog

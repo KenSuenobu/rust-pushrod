@@ -32,6 +32,7 @@ mod form_layout;
 mod frame;
 mod glyph_button;
 mod group_box;
+mod icon_widget;
 mod image_button;
 mod image_widget;
 mod menu;
@@ -81,6 +82,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(resources_by_id::ResourcesByIdPage);
     registry.register(text_field::TextFieldPage);
     registry.register(status_bar::StatusBarPage);
+    registry.register(icon_widget::IconWidgetPage);
     registry.register(toolbar::ToolbarPage);
 }
 

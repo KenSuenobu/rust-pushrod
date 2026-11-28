@@ -31,6 +31,7 @@ pub use crate::expander::Expander;
 pub use crate::frame::Frame;
 pub use crate::glyph_button::GlyphButton;
 pub use crate::group_box::GroupBox;
+pub use crate::icon_widget::IconWidget;
 pub use crate::image_button::{ImageButton, ImageButtonParts, ImagePosition};
 pub use crate::image_widget::{FitMode, ImageWidget};
 pub use crate::list_view::{
