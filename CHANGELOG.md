@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.20] - 2026-11-28
+
+### Added
+
+- [#85] Status bar with timed messages, hover hints, and permanent fields [kenji]
+
 ## [0.3.19] - 2026-11-28
 
 ### Added
