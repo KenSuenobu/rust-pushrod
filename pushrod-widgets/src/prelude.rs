@@ -28,6 +28,9 @@ pub use crate::check_box::CheckBox;
 pub use crate::container::{Container, ContainerParts, ContentSize, ScrollBars};
 pub use crate::custom_paint::CustomPaint;
 pub use crate::expander::Expander;
+pub use crate::file_chooser::{
+    FileChooser, FileChooserExt, FileChooserHandle, FileChooserMode, FileChooserParts,
+};
 pub use crate::frame::Frame;
 pub use crate::glyph_button::GlyphButton;
 pub use crate::group_box::GroupBox;

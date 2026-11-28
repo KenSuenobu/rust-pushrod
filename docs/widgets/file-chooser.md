@@ -52,9 +52,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Navigate, filter, choose; keyboard operable
-- [ ] Returns None on cancel
-- [ ] Parts are retrievable and modifiable as described
+- [x] Navigate, filter, choose; keyboard operable
+- [x] Returns None on cancel
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 

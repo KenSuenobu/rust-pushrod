@@ -27,6 +27,7 @@ mod button;
 mod check_box;
 mod dialogs;
 mod expander;
+mod file_chooser;
 mod focus;
 mod form_layout;
 mod frame;
@@ -83,6 +84,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(text_field::TextFieldPage);
     registry.register(status_bar::StatusBarPage);
     registry.register(icon_widget::IconWidgetPage);
+    registry.register(file_chooser::FileChooserPage);
     registry.register(toolbar::ToolbarPage);
 }
 
