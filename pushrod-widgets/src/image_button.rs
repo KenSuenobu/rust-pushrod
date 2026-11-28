@@ -814,6 +814,15 @@ impl ImageButton {
         self
     }
 
+    /// Returns the label's font.
+    ///
+    /// # Returns
+    ///
+    /// The font handle.
+    pub fn get_font(&self) -> &Font {
+        &self.style.font
+    }
+
     /// Sets the label color.
     ///
     /// # Arguments

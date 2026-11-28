@@ -86,5 +86,6 @@ pub mod tab_view;
 pub mod table_view;
 pub mod text;
 pub mod text_field;
+pub mod toolbar;
 
 pub use registry::{register, register_form_types};

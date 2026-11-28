@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.19] - 2026-11-28
+
+### Added
+
+- [#84] Toolbar of tool buttons made from actions, with a >> overflow menu [kenji]
+
 ## [0.3.18] - 2026-11-28
 
 ### Added

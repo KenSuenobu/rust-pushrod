@@ -46,6 +46,7 @@ mod slider;
 mod table_view;
 mod text;
 mod text_field;
+mod toolbar;
 
 /// Registers every page.  Adding a page is one line here.
 ///
@@ -78,6 +79,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(resource_form::ResourceFormPage);
     registry.register(resources_by_id::ResourcesByIdPage);
     registry.register(text_field::TextFieldPage);
+    registry.register(toolbar::ToolbarPage);
 }
 
 /// Adds the root panel of a page.

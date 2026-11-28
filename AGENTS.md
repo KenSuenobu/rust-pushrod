@@ -3,6 +3,7 @@
 ## Implementing new widgets
 
 - Demo those new widgets in pushrod-showcase
+- Widget design MUST match the mockup design - do not deviate from the mockup
 
 ## When work completes
 

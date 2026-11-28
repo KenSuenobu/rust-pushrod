@@ -52,9 +52,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Buttons reflect action state
-- [ ] Overflow menu when too narrow
-- [ ] Parts are retrievable and modifiable as described
+- [x] Buttons reflect action state
+- [x] Overflow menu when too narrow
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 
