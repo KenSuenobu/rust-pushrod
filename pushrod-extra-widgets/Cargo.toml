@@ -1,6 +1,7 @@
 [package]
 name = "pushrod-extra-widgets"
 version = "0.3.26"
+authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "Extra widgets for the Pushrod UI library: larger and compound widgets, built on the public APIs"
 readme = "README.md"
 documentation = "https://docs.rs/pushrod-extra-widgets"
