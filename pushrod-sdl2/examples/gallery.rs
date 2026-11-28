@@ -34,12 +34,13 @@ use pushrod_widgets::scroll_bar::ScrollBar;
 use pushrod_widgets::separator::Separator;
 use pushrod_widgets::slider::Slider;
 use pushrod_widgets::tab_view::TabView;
+use pushrod_widgets::table_view::{TableColumn, TableView, VecTable};
 use pushrod_widgets::text::{Text, TextJustify};
 use pushrod_widgets::text_field::{Accessory, IntegerField, TextField};
 
 /// Window size in pixels: three columns of tiles.
 const WINDOW_W: u32 = 950;
-const WINDOW_H: u32 = 1420;
+const WINDOW_H: u32 = 1590;
 
 /// Tile frame size in pixels, and the gap between tiles.
 const TILE_W: u32 = 290;
@@ -756,6 +757,26 @@ pub fn main() -> Result<(), pushrod::error::Error> {
         engine.add_child_widget(advanced, TextField::new().at(10, 36).size(120, 24));
         engine.add_child_widget(about, version);
     }
+
+    // Table View: fictional files with a name, a size, and a date.  Click a header to sort (click
+    // again to reverse), drag the right edge of a header to resize the column, or click a row.
+    let table_tile = add_tile(&mut engine, panel_id, 0, 8, "Table View");
+    let mut table = TableView::new(VecTable::new([
+        ["Report.txt", "12", "2026-01-04"],
+        ["Notes.txt", "3", "2026-01-09"],
+        ["Budget.csv", "48", "2026-01-12"],
+        ["Photo.png", "2048", "2026-01-15"],
+        ["Draft.md", "7", "2026-01-21"],
+    ]))
+    .at(10, 36)
+    .size(TILE_W - 20, 104)
+    .column(TableColumn::new("Name", 110))
+    .column(TableColumn::new("Size", 50).align(pushrod::paint::TextJustify::Right))
+    .column(TableColumn::new("Modified", 90));
+
+    table.sort_by(1, false);
+    table.select(1);
+    engine.add_child_widget(table_tile, table);
 
     let quit_id = engine.add_child_widget(
         panel_id,
