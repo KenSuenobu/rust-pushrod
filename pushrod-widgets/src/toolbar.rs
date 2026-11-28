@@ -819,6 +819,10 @@ impl Toolbar {
     /// * `index` - The position of the button the separator comes before.
     /// * `separator` - `true` for a separator, `false` for none.
     ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the separator is set.
+    ///
     /// # Errors
     ///
     /// [`Error::UnknownWidget`] if `bar` does not exist; [`Error::Composite`] if it is not a
