@@ -28,6 +28,13 @@ fn painted(widget: &dyn Widget) -> Vec<PaintCall> {
     p.calls
 }
 
+fn inverted_at(calls: &[PaintCall]) -> Option<String> {
+    calls.iter().find_map(|c| match c {
+        PaintCall::ImageInverted(path, _) => Some(path.clone()),
+        _ => None,
+    })
+}
+
 fn image_at(calls: &[PaintCall]) -> Option<(String, Rect)> {
     calls.iter().find_map(|c| match c {
         PaintCall::Image(path, bounds) => Some((path.clone(), *bounds)),
@@ -233,19 +240,37 @@ fn pressed_state_inverts_and_uses_the_pressed_picture() {
 }
 
 #[test]
-fn without_a_pressed_picture_the_normal_one_stays() {
+fn without_a_pressed_picture_the_normal_one_is_drawn_inverted() {
     let (mut engine, id) = engine_with(plain());
     let mut state = (0, 0);
 
     engine.dispatch(motion(20, 20), &mut state);
+
+    let calls = painted(engine.widgets().get_as::<ImageButton>(id).unwrap());
+
+    assert_eq!(inverted_at(&calls), None);
+
     engine.dispatch(down(20, 20), &mut state);
 
     let calls = painted(engine.widgets().get_as::<ImageButton>(id).unwrap());
 
-    assert_eq!(
-        image_at(&calls).map(|(path, _)| path).as_deref(),
-        Some("icon.png")
-    );
+    assert_eq!(inverted_at(&calls).as_deref(), Some("icon.png"));
+    assert!(image_at(&calls).is_none());
+
+    engine.dispatch(up(20, 20), &mut state);
+
+    let calls = painted(engine.widgets().get_as::<ImageButton>(id).unwrap());
+
+    assert_eq!(inverted_at(&calls), None);
+}
+
+#[test]
+fn a_checked_toggle_draws_its_picture_inverted() {
+    let mut button = plain().toggle();
+
+    button.set_checked(true);
+
+    assert_eq!(inverted_at(&painted(&button)).as_deref(), Some("icon.png"));
 }
 
 #[test]

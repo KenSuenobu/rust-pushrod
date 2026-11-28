@@ -525,6 +525,36 @@ impl Painter for Sdl2Painter<'_> {
             .map_err(|message| Error::image(path, message))
     }
 
+    /// Copies an inverted copy of a cached image into a rectangle.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - Path to the image file.
+    /// * `bounds` - The rectangle to draw into.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once drawn.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Image`] if there is no image cache or the file cannot be loaded or drawn.
+    fn image_inverted(&mut self, path: &str, bounds: Rect) -> Result<(), Error> {
+        let Some(images) = self.images.as_deref_mut() else {
+            return Err(Error::image(path, "no image cache"));
+        };
+
+        images.load_inverted(self.canvas, path)?;
+
+        let texture = images
+            .texture_inverted(path)
+            .ok_or_else(|| Error::image(path, "image not cached"))?;
+
+        self.canvas
+            .copy(texture, None, to_sdl_rect(to_physical(bounds, self.scale)))
+            .map_err(|message| Error::image(path, message))
+    }
+
     /// Fills a rectangle with a checkerboard of two colors.
     ///
     /// # Arguments

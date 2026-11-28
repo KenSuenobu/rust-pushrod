@@ -92,7 +92,7 @@ The parts are hidden: the button draws the picture and label itself so the whole
 ## Notes
 
 - The picture and label are placed together, centered in the button, with a four-pixel gap. A label too wide for the room is shortened with an ellipsis.
-- Without a picture of its own for a state, a pressed or checked button is drawn inverted (black fill, white label) with the normal picture unchanged, so give an icon that needs it a `pressed_image` (for example white instead of black). A disabled button is dithered by the core unless it has a `disabled_image`.
+- Without a picture of its own for a state, a pressed or checked button is drawn inverted: black fill, white label, and the picture's colors inverted too (a black icon turns white; transparency is kept). The inverted copy is made once and cached by the backend (`Painter::image_inverted`). Give a `pressed_image` to use a different picture instead. A disabled button is dithered by the core unless it has a `disabled_image`.
 - A picture that cannot be loaded leaves a gap and the label still draws.
 - `ImagePosition::Only` hides the label. A picture-only button is named for screen readers by its tooltip.
 - The fill is transparent until set with `set_color`.

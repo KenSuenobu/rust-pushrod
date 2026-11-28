@@ -27,8 +27,8 @@
 //!
 //! # Per-state images
 //!
-//! Without them, a pressed (or checked) button is drawn inverted, with the image unchanged, and
-//! a disabled button is dithered by the core.  Supply a picture for a state with
+//! Without them, a pressed (or checked) button is drawn inverted, picture included (a black icon
+//! turns white; see [`Painter::image_inverted`]), and a disabled button is dithered by the core.  Supply a picture for a state with
 //! [`pressed_image`](ImageButton::pressed_image), [`hovered_image`](ImageButton::hovered_image)
 //! or [`disabled_image`](ImageButton::disabled_image) to replace the normal picture in that
 //! state; a disabled image is also not dithered over.
@@ -385,7 +385,7 @@ impl Widget for ImageButton {
         );
         let font = style.font.as_ref().unwrap_or(&self.style);
         let (plain, _) = paint::parse_mnemonic(&self.label);
-        let path = self.image_for(down);
+        let (path, invert) = self.image_for(down);
         let image = p.image_size(path).unwrap_or(size(0, 0));
         let label = if plain.is_empty() {
             size(0, 0)
@@ -398,7 +398,11 @@ impl Widget for ImageButton {
 
         if image_rect.w > 0 {
             // A picture that cannot be loaded leaves a gap; the label still draws.
-            let _ = p.image(path, image_rect);
+            let _ = if invert {
+                p.image_inverted(path, image_rect)
+            } else {
+                p.image(path, image_rect)
+            };
         }
 
         if label_rect.w > 0 {
@@ -934,7 +938,8 @@ impl ImageButton {
     }
 
     /// Chooses the picture for the current state: disabled, then pressed, then hovered, else the
-    /// normal one.  A state with no picture of its own uses the normal one.
+    /// normal one.  A state with no picture of its own uses the normal one; a pressed or checked
+    /// button with no pressed picture draws the normal one inverted.
     ///
     /// # Arguments
     ///
@@ -942,20 +947,27 @@ impl ImageButton {
     ///
     /// # Returns
     ///
-    /// The path to draw.
-    fn image_for(&self, down: bool) -> &str {
+    /// The path to draw, and whether to draw it inverted.
+    fn image_for(&self, down: bool) -> (&str, bool) {
         let visual = self.state();
-        let chosen = if visual.contains(VisualState::DISABLED) {
-            self.disabled_image.as_deref()
-        } else if down {
-            self.pressed_image.as_deref()
-        } else if visual.contains(VisualState::HOVERED) {
-            self.hovered_image.as_deref()
-        } else {
-            None
-        };
 
-        chosen.unwrap_or(&self.image)
+        if visual.contains(VisualState::DISABLED) {
+            return (self.disabled_image.as_deref().unwrap_or(&self.image), false);
+        }
+
+        if down {
+            return match self.pressed_image.as_deref() {
+                Some(path) => (path, false),
+                None => (&self.image, true),
+            };
+        }
+
+        let hovered = visual
+            .contains(VisualState::HOVERED)
+            .then_some(self.hovered_image.as_deref())
+            .flatten();
+
+        (hovered.unwrap_or(&self.image), false)
     }
 
     fn set_selected(&mut self, state: bool) {

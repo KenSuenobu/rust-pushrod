@@ -303,6 +303,27 @@ pub trait Painter {
         self.image(path, bounds)
     }
 
+    /// Draws an image with its colors inverted (each red, green and blue value `v` becomes
+    /// `255 - v`; transparency is kept), scaled to a rectangle.  A black icon is drawn white, as
+    /// on an inverted, pressed button.  The inverted copy is made once and cached by the backend.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - Path to the image file.
+    /// * `bounds` - The rectangle to draw into.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the image is drawn.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Image`] if the image cannot be loaded or drawn.  The default draws the
+    /// image uninverted with [`image`](Painter::image).
+    fn image_inverted(&mut self, path: &str, bounds: Rect) -> Result<(), Error> {
+        self.image(path, bounds)
+    }
+
     /// Fills a rectangle with a 50% checkerboard of two colors, for backends and displays with few
     /// colors.  The pixel at the rectangle's upper left-hand corner is `first`.
     ///

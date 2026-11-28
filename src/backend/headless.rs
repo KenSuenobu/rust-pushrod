@@ -57,6 +57,8 @@ pub enum PaintCall {
     Text(Rect, String, Color),
     /// `image(path, bounds)`
     Image(String, Rect),
+    /// `image_inverted(path, bounds)`
+    ImageInverted(String, Rect),
     /// `image_part(path, source, bounds)`
     ImagePart(String, Option<Rect>, Rect),
     /// `dither(bounds, first, second)`
@@ -225,6 +227,27 @@ impl Painter for RecordingPainter {
             .get(path)
             .copied()
             .ok_or_else(|| Error::image(path, "file not found"))
+    }
+
+    /// Records an inverted image.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The image path.
+    /// * `bounds` - The rectangle.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` for a registered image.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Image`] if the path is not registered (a missing file).
+    fn image_inverted(&mut self, path: &str, bounds: Rect) -> Result<(), Error> {
+        self.image_size(path)?;
+        self.calls
+            .push(PaintCall::ImageInverted(path.to_string(), bounds));
+        Ok(())
     }
 
     /// Records part of an image.

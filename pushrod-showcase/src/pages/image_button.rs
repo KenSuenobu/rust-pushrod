@@ -96,6 +96,7 @@ impl Page for ImageButtonPage {
             .toggle();
 
         toggle.set_color(Color::WHITE);
+        toggle.set_checked(true);
         ui.widgets().add_child(root, Box::new(toggle));
 
         let mut pressed = ImageButton::new(ICON, "Pressed")
