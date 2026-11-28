@@ -23,7 +23,7 @@ use pushrod::layout::{Column, Margin};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
-use pushrod_widgets::expander::Expander;
+use pushrod_widgets::expander::{BACKGROUND, Expander};
 use pushrod_widgets::panel::Panel;
 
 /// Expander: advanced options behind a disclosure triangle.
@@ -56,7 +56,7 @@ impl Page for ExpanderPage {
 
         let mut form = Panel::new().at(10, 36).size(280, 180);
 
-        form.set_color(Color::RGBA(225, 225, 225, 255));
+        form.set_color(Color::WHITE);
         form.set_layout(Box::new(Column::new().spacing(8).margins(Margin::all(8))));
 
         let form = ui.widgets().add_child(root, Box::new(form));
@@ -79,14 +79,13 @@ impl Page for ExpanderPage {
             .and_then(Expander::content);
 
         if let Some(content) = content {
-            ui.widgets().add_child(
-                content,
-                Box::new(CheckBox::new("Verbose log").at(8, 8).size(200, 20)),
-            );
-            ui.widgets().add_child(
-                content,
-                Box::new(CheckBox::new("Keep backups").at(8, 36).size(200, 20)),
-            );
+            // A check box is white until given the color it sits on.
+            for (text, y) in [("Verbose log", 8), ("Keep backups", 36)] {
+                let mut check = CheckBox::new(text).at(8, y).size(200, 20);
+
+                check.set_color(BACKGROUND);
+                ui.widgets().add_child(content, Box::new(check));
+            }
         }
 
         root

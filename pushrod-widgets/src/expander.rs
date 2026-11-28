@@ -80,6 +80,12 @@ pub const HEADER_HEIGHT: u32 = 22;
 /// The name of the part that holds the expander's contents.
 pub const CONTENT_PART: &str = "content";
 
+/// The default background: a light gray.
+pub const BACKGROUND: Color = Color::RGBA(236, 236, 236, 255);
+
+/// The color of the one-pixel border drawn around the whole expander.
+const BORDER_COLOR: Color = Color::RGBA(200, 200, 200, 255);
+
 /// The triangle's width, in pixels (it is as tall as it is wide, and points right or down).
 const TRIANGLE: i32 = 9;
 
@@ -223,6 +229,7 @@ impl Widget for Expander {
         let background = style.background.unwrap_or(self.get_color());
 
         paint::fill(p, background);
+        paint::border(p, self.get_size(), BORDER_COLOR, 1);
 
         // Pressed: the header is inverted, in the title color with white ink.
         let ink = if self.pressed {
@@ -321,7 +328,7 @@ impl Widget for Expander {
 }
 
 impl Composite for Expander {
-    /// Creates the content panel, transparent so the expander's own color shows through.
+    /// Creates the content panel, in the expander's color.
     ///
     /// # Arguments
     ///
@@ -329,7 +336,7 @@ impl Composite for Expander {
     fn build(&mut self, parts: &mut PartsBuilder) {
         let mut content = Panel::new();
 
-        content.set_color(Color::RGBA(0, 0, 0, 0));
+        content.set_color(self.get_color());
         parts.add(CONTENT_PART, content);
     }
 
@@ -351,7 +358,8 @@ impl Composite for Expander {
         &mut self.parts
     }
 
-    /// Shows the content while expanded and hides it while collapsed.  If the keyboard focus was
+    /// Shows the content while expanded and hides it while collapsed, and gives it the
+    /// expander's color.  If the keyboard focus was
     /// inside the content that was just hidden, the focus is cleared.
     ///
     /// # Arguments
@@ -363,10 +371,15 @@ impl Composite for Expander {
             return;
         };
 
-        if let Some(widget) = cache.get_mut(content)
-            && widget.is_hidden() == self.expanded
-        {
-            widget.set_hidden(!self.expanded);
+        if let Some(widget) = cache.get_mut(content) {
+            if widget.is_hidden() == self.expanded {
+                widget.set_hidden(!self.expanded);
+            }
+
+            // The content takes the expander's color, so the two look like one surface.
+            if widget.get_color() != self.get_color() {
+                widget.set_color(self.get_color());
+            }
         }
 
         if !self.expanded
@@ -377,7 +390,7 @@ impl Composite for Expander {
         }
     }
 
-    /// Places the content panel under the header, as wide as the expander.
+    /// Places the content panel under the header, inside the border.
     ///
     /// # Returns
     ///
@@ -388,10 +401,10 @@ impl Composite for Expander {
                 (
                     id,
                     Rect::new(
-                        0,
+                        1,
                         HEADER_HEIGHT as i32,
-                        self.get_size().w,
-                        self.content_height,
+                        self.get_size().w.saturating_sub(2),
+                        self.content_height.saturating_sub(1),
                     ),
                 )
             })
@@ -405,7 +418,7 @@ impl Expander {
     ///
     /// It is 200 pixels wide, its header is [`HEADER_HEIGHT`] tall, and its content is 100
     /// pixels tall once expanded.  It sits at the upper left-hand corner of its parent, can take
-    /// keyboard focus, and has a transparent background until set with `set_color`.
+    /// keyboard focus, and has a light gray background and border, and `set_color` changes the background.
     ///
     /// # Arguments
     ///
@@ -431,6 +444,7 @@ impl Expander {
             pressed: false,
         };
 
+        expander.set_color(BACKGROUND);
         expander.set_behavior(Behavior::FOCUSABLE);
         expander
     }
