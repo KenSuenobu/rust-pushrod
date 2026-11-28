@@ -53,6 +53,8 @@ Examples, tests, mockups, and documentation use fictional data only (see
 
 Use `jane.doe@example.com` and `/home/user/notes.txt` instead.
 
+Crate manifests (every `Cargo.toml`) are not checked: their `authors` and contact links are real on purpose.
+
 ## Keeping the minimum Rust version current
 
 `rust-version` in the workspace `Cargo.toml` is the minimum supported Rust version, and CI tests it on
