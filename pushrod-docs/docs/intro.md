@@ -10,9 +10,9 @@ Pushrod is a small, simple GUI library for Rust. It uses SDL2 for graphics and i
 
 ![A Pushrod window with a label and a button](/img/screenshots/quick-start.png)
 
-Every built-in widget, and its states, in the widget gallery (`cargo run -p pushrod-sdl2 --example gallery`):
+Every built-in widget, and its states, in the Pushrod Showcase (`cargo run -p pushrod-showcase`):
 
-![The widget gallery: Base, Box, Button, and Text widgets on labeled tiles](/img/screenshots/gallery.png)
+![The Pushrod Showcase: the Button page](/img/screenshots/showcase-page-button.png)
 
 ## What it's like to use
 
@@ -29,6 +29,6 @@ Every built-in widget, and its states, in the widget gallery (`cargo run -p push
 - [Handling events](./guides/handling-events.md): how events flow and how callbacks work.
 - [Creating widgets](./guides/creating-widgets.md): write and test your own widget.
 - [The Pushrod Showcase](/guides/showcase): a searchable demo of the widgets; run `cargo run -p pushrod-showcase`.
-- [Widgets](/widgets): every built-in widget, one page each. The gallery example shows them all in one window; run `cargo run -p pushrod-sdl2 --example gallery`, or add `-- --screenshot <file.png>` to save a frame.
+- [Widgets](/widgets): every built-in widget, one page each. The showcase has a page for each; run `cargo run -p pushrod-showcase`.
 
 Pushrod is being modernized; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md) for what's planned, and the [widget roadmaps](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/widgets/README.md) for how each planned widget will look and respond.

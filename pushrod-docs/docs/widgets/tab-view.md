@@ -178,4 +178,4 @@ A new view shows page 0 without reporting a change. The tabs are buttons, so the
 
 ## Try it
 
-`cargo run -p pushrod-widgets --example tab_view` drives a three-tab view headlessly and prints what it does. The gallery has a Tab View tile: `cargo run -p pushrod-sdl2 --example gallery`.
+`cargo run -p pushrod-widgets --example tab_view` drives a three-tab view headlessly and prints what it does.

@@ -174,15 +174,12 @@ export LIBRARY_PATH="$LIBRARY_PATH:/opt/homebrew/lib"
 And you should be able to not only build the application, but you should be able to run the
 examples (`cargo run -p pushrod-sdl2 --example base`).
 
-### Widget gallery
+### Showcase
 
-The gallery shows every built-in widget, and its states, on a labeled tile
-(`cargo run -p pushrod-sdl2 --example gallery`).  Each new widget adds its tile.
+The Pushrod Showcase has a page for each widget: pick one from the list to try it, search by
+name, and view its source (`cargo run -p pushrod-showcase`).  Each new widget adds its page.
 
-![Widget gallery](pushrod-docs/static/img/screenshots/gallery.png)
-
-To retake the screenshot, run
-`cargo run -p pushrod-sdl2 --example gallery -- --screenshot pushrod-docs/static/img/screenshots/gallery.png`.
+To retake the page screenshots, run `cargo run -p pushrod-showcase -- --screenshots <dir>`.
 
 ## Performance
 
@@ -200,7 +197,7 @@ slower warns.  Numbers from an Apple-silicon laptop (macOS, release build):
 | Text: repeat layout of the same text | 4,437 | ns |
 | Form load (40 label and field rows, first frame) | 379 | µs |
 | Texture memory per widget (gallery average) | 113,103 | bytes |
-| Gallery example binary (release) | 1,475,088 | bytes |
+| Showcase binary (release) | 2,708,768 | bytes |
 
 These time Pushrod's own work (event routing, layout, painting calls, cache bookkeeping); GPU
 time is not included.  **Low-end target:** on a Raspberry Pi 4 class device, one interactive

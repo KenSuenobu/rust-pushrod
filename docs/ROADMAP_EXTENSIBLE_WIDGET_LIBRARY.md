@@ -1292,6 +1292,8 @@ Text field with a drop-down list of suggestions. **Widget roadmap:** [`docs/widg
 
 ### 4.9 (#92): Table view
 
+**Status:** done (#92). `pushrod_widgets::table_view::{TableView, TableModel, VecTable, TableColumn, TableViewParts, HeaderCell, TableRow, SortChanged, ColumnResized}`: `TableView::new(model)` with `at`, `size`, `column`, `max_columns`, `selection_mode`, `row_height`, `header_height`, `max_visible_rows`, and `row_style`; a `Composite` of `HeaderCell` parts (`header:0` ...), a recycled pool of `TableRow` parts (`row:0` ...) that fetch only the columns in view, and a `"scroll"` `ScrollBar`. A click on a sortable header calls `TableModel::sort` (ascending, then alternating) and posts the custom event `SortChanged`; dragging a header's right edge resizes the column (never below its `min_width`) and posts `ColumnResized`; per-column alignment; selection, keys, wheel, and `SelectionChanged`, `Activated`, and `ViewportChanged` as in the list view. `columns()`, `add_column`, `remove_column`, and the header cells are parts. Tests in `pushrod-widgets/tests/table_view.rs`; example `pushrod-widgets/examples/table_view.rs`; a Table View page in the showcase. Docs: `pushrod-docs/docs/widgets/table-view.md`.
+
 Multi-column list with headers, column resizing, and sorting. **Widget roadmap:** [`docs/widgets/table-view.md`](widgets/table-view.md) (look, behavior, events, acceptance criteria).
 
 **Dependencies.** Requires 4.5 (#52), 5.2 (#57).

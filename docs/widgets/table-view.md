@@ -54,9 +54,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Columns resize and sort
-- [ ] Only visible cells painted
-- [ ] Parts are retrievable and modifiable as described
+- [x] Columns resize and sort
+- [x] Only visible cells painted
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 

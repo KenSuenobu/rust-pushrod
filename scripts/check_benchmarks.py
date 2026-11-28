@@ -2,7 +2,7 @@
 """Runs the performance benchmarks and compares them with the stored baseline (issue #115).
 
 The benchmarks are `pushrod-sdl2/benches/performance.rs` (timings, texture memory) plus the
-release size of the gallery example.  The baseline is `benches/baseline.json`, one entry per
+release size of the showcase binary.  The baseline is `benches/baseline.json`, one entry per
 platform (`linux`, `macos`, `windows`), because timings and binary sizes differ between them.
 
 Two kinds of number are checked:
@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "benches" / "baseline.json"
 
 # Numbers that must not grow past the budget tolerance; the rest are timings.
-BUDGETS = ("texture_bytes_per_widget", "gallery_widgets", "gallery_binary_bytes")
+BUDGETS = ("texture_bytes_per_widget", "gallery_widgets", "showcase_binary_bytes")
 # Default tolerances: a budget may grow 10%; a timing may be 2.5x slower before it warns.
 BUDGET_TOLERANCE = 0.10
 TIMING_TOLERANCE = 1.5
@@ -48,7 +48,7 @@ LABELS = {
     "form_load_us": ("Form load (40 label and field rows, first frame)", "µs"),
     "texture_bytes_per_widget": ("Texture memory per widget (gallery average)", "bytes"),
     "gallery_widgets": ("Gallery widgets", "count"),
-    "gallery_binary_bytes": ("Gallery example binary (release)", "bytes"),
+    "showcase_binary_bytes": ("Showcase binary (release)", "bytes"),
 }
 
 
@@ -58,7 +58,7 @@ def system_key():
 
 
 def run_benchmarks():
-    """Runs the benchmark binary and measures the gallery's release size.
+    """Runs the benchmark binary and measures the showcase's release size.
 
     Returns a dict of metric name to number.
     """
@@ -69,11 +69,11 @@ def run_benchmarks():
     result = json.loads(bench.stdout.strip().splitlines()[-1])
 
     subprocess.run(
-        ["cargo", "build", "--release", "-p", "pushrod-sdl2", "--example", "gallery"],
+        ["cargo", "build", "--release", "-p", "pushrod-showcase"],
         cwd=ROOT, check=True,
     )
-    exe = ROOT / "target" / "release" / "examples" / ("gallery.exe" if platform.system() == "Windows" else "gallery")
-    result["gallery_binary_bytes"] = float(exe.stat().st_size)
+    exe = ROOT / "target" / "release" / ("pushrod-showcase.exe" if platform.system() == "Windows" else "pushrod-showcase")
+    result["showcase_binary_bytes"] = float(exe.stat().st_size)
     return result
 
 

@@ -108,11 +108,11 @@ implements `Backend::set_text_input_rect`; the default ignores it.
 
 ## Try it
 
-Run the widget gallery and type in the **Name** field of the **Text Field** tile with an input
+Run the Pushrod Showcase, choose the **Text Field** page, and type in a field with an input
 method switched on (for example Japanese Hiragana on macOS):
 
 ```bash
-cargo run -p pushrod-sdl2 --example gallery
+cargo run -p pushrod-showcase
 ```
 
 Type `nihon`: `にほん` appears underlined at the caret. Press Space to see candidates, Return to

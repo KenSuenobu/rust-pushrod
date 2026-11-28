@@ -40,6 +40,7 @@ mod resources_by_id;
 mod row_and_column;
 mod separator;
 mod slider;
+mod table_view;
 mod text;
 mod text_field;
 
@@ -63,6 +64,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(frame::FramePage);
     registry.register(glyph_button::GlyphButtonPage);
     registry.register(slider::SliderPage);
+    registry.register(table_view::TableViewPage);
     registry.register(image_widget::ImageWidgetPage);
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);
