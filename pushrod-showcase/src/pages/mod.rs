@@ -45,6 +45,7 @@ mod resources_by_id;
 mod row_and_column;
 mod separator;
 mod slider;
+mod split_view;
 mod status_bar;
 mod table_view;
 mod text;
@@ -85,6 +86,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(status_bar::StatusBarPage);
     registry.register(icon_widget::IconWidgetPage);
     registry.register(file_chooser::FileChooserPage);
+    registry.register(split_view::SplitViewPage);
     registry.register(toolbar::ToolbarPage);
 }
 

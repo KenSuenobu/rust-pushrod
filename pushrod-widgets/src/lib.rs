@@ -84,6 +84,7 @@ pub mod registry;
 pub mod scroll_bar;
 pub mod separator;
 pub mod slider;
+pub mod split_view;
 pub mod status_bar;
 pub mod tab_view;
 pub mod table_view;

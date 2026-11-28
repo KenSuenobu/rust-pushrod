@@ -52,10 +52,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Dragging a divider resizes neighboring panes within their min/max
-- [ ] Collapsible panes; double-click to collapse/restore
-- [ ] Extra space distributed by stretch factor
-- [ ] Positions settable and readable; outline mode supported
+- [x] Dragging a divider resizes neighboring panes within their min/max
+- [x] Collapsible panes; double-click to collapse/restore
+- [x] Extra space distributed by stretch factor
+- [x] Positions settable and readable; outline mode supported
 
 ## Depends on
 

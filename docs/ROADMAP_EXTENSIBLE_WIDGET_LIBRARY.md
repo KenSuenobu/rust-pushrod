@@ -1237,6 +1237,8 @@ Pick one of several options compactly, as a pop-up list or a click-to-cycle butt
 
 Two or more panes side by side or stacked, separated by dividers the user drags to resize them. **Widget roadmap:** [`docs/widgets/split-view.md`](widgets/split-view.md) (look, behavior, events, acceptance criteria).
 
+**Status:** done (#47). `pushrod_widgets::split_view::{SplitView, SplitDirection, SplitViewParts}` with `sizing::Pane`: `SplitView::new(SplitDirection::Horizontal | Vertical).at(x, y).size(w, h).pane(Pane::new(px).min(px).max(px).stretch(n).collapsible())`; panes are `Panel` parts (`pane:N`) the application adds widgets to, dividers are `SplitDivider` parts (`divider:N`). Dragging resizes the two neighbors within their limits; double-click collapses the smaller collapsible neighbor and restores it; resizing shares space by stretch factor (the last pane by default). `positions()`, `set_position(divider, px)`, `sizes()`, `is_collapsed`, `toggle_collapse`. Outline mode is a per-widget `set_outline_mode(bool)` (a `DragOutline` part follows the pointer and the panes resize on release) until the engine-wide drawing mode (10.1, #105) exists. Emits `ValueChanged { id }`. Tests in `pushrod-widgets/tests/split_view.rs`; example `pushrod-sdl2/examples/split_view.rs` (list and detail); a showcase page. Docs: `pushrod-docs/docs/widgets/split-view.md`.
+
 **Dependencies.** Requires 5.2 (#57), 5.5 (#116), 9.4 (#96).
 
 ### 3.10 (#90): Expander (collapsible section)
