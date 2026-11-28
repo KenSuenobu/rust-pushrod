@@ -24,10 +24,16 @@ use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::image_button::{ImageButton, ImagePosition};
 
 /// The picture every button shows (black, on a transparent background).
-const ICON: &str = "assets/image-button-icon.png";
+const ICON: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../assets/image-button-icon.png"
+);
 
 /// The picture a pressed button shows when it has its own (white, for the inverted fill).
-const ICON_PRESSED: &str = "assets/image-button-icon-pressed.png";
+const ICON_PRESSED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../assets/image-button-icon-pressed.png"
+);
 
 /// Image Button: a button that shows a picture, with or without a label.
 pub struct ImageButtonPage;
