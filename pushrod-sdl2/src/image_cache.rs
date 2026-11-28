@@ -21,8 +21,10 @@
 
 use pushrod::error::Error;
 use pushrod::geometry::Size;
-use sdl2::image::LoadTexture;
+use sdl2::image::{LoadSurface, LoadTexture};
+use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{Canvas, Texture};
+use sdl2::surface::Surface;
 use sdl2::video::Window;
 use std::collections::HashMap;
 
@@ -115,6 +117,63 @@ impl ImageCache {
         Ok(size)
     }
 
+    /// Loads an inverted copy of an image into the cache unless it is already there.  The copy is
+    /// made once, on first use: each red, green and blue value `v` becomes `255 - v` and the
+    /// alpha is kept.  It is stored under its own key (see [`texture_inverted`](Self::texture_inverted)).
+    ///
+    /// # Arguments
+    ///
+    /// * `canvas` - The canvas whose renderer owns the texture.
+    /// * `path` - Path to the image file.
+    ///
+    /// # Returns
+    ///
+    /// The image's size in pixels.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Image`] if the file cannot be read or decoded, or the copy cannot be made.
+    pub fn load_inverted(&mut self, canvas: &Canvas<Window>, path: &str) -> Result<Size, Error> {
+        let key = inverted_key(path);
+
+        if let Some(entry) = self.entries.get(&key) {
+            return Ok(entry.size);
+        }
+
+        let fail = |message: String| Error::image(path, message);
+        let loaded = Surface::from_file(path).map_err(fail)?;
+        let mut surface = loaded
+            .convert_format(PixelFormatEnum::RGBA32)
+            .map_err(|message| Error::image(path, message))?;
+
+        surface.with_lock_mut(invert_rgba);
+
+        let texture = canvas
+            .texture_creator()
+            .create_texture_from_surface(&surface)
+            .map_err(|message| Error::image(path, message.to_string()))?;
+        let size = Size::new(surface.width(), surface.height());
+
+        self.entries.insert(key, Entry { texture, size });
+
+        Ok(size)
+    }
+
+    /// Returns a cached inverted texture.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - Path to the image file, as passed to [`load_inverted`](ImageCache::load_inverted).
+    ///
+    /// # Returns
+    ///
+    /// The texture, or `None` if the inverted copy has not been made.
+    pub fn texture_inverted(&self, path: &str) -> Option<&Texture> {
+        self.entries
+            .get(&inverted_key(path))
+            .map(|entry| &entry.texture)
+    }
+
     /// Returns a cached texture.
     ///
     /// # Arguments
@@ -129,6 +188,33 @@ impl ImageCache {
     }
 }
 
+/// The cache key of a path's inverted copy.  A NUL cannot appear in a file path, so it never
+/// collides with a real image.
+///
+/// # Arguments
+///
+/// * `path` - Path to the image file.
+///
+/// # Returns
+///
+/// The key.
+fn inverted_key(path: &str) -> String {
+    format!("{path}\0inverted")
+}
+
+/// Inverts the red, green and blue of every RGBA pixel, keeping the alpha.
+///
+/// # Arguments
+///
+/// * `pixels` - Four bytes per pixel, in red, green, blue, alpha order.
+pub fn invert_rgba(pixels: &mut [u8]) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
+        pixel[0] = 255 - pixel[0];
+        pixel[1] = 255 - pixel[1];
+        pixel[2] = 255 - pixel[2];
+    }
+}
+
 impl Drop for ImageCache {
     /// Frees every cached texture (`unsafe_textures` textures are not freed on drop).
     fn drop(&mut self) {
@@ -137,5 +223,19 @@ impl Drop for ImageCache {
             // owns these textures is still alive here.
             unsafe { entry.texture.destroy() };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::invert_rgba;
+
+    #[test]
+    fn inversion_flips_color_and_keeps_alpha() {
+        let mut pixels = [0, 10, 255, 77, 255, 255, 255, 0];
+
+        invert_rgba(&mut pixels);
+
+        assert_eq!(pixels, [255, 245, 0, 77, 0, 0, 0, 0]);
     }
 }

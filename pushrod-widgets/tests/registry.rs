@@ -37,9 +37,10 @@ fn all_built_ins_are_registered_and_build() {
         .with_text("text", "Hello")
         .with_text("title", "Group")
         .with_text("glyph", "+")
-        .with_text("path", "missing.png");
+        .with_text("path", "missing.png")
+        .with_text("image", "missing.png");
 
-    assert_eq!(registry.names().len(), 14);
+    assert_eq!(registry.names().len(), 15);
 
     for name in registry.names() {
         assert!(name.starts_with("pushrod."));
@@ -124,6 +125,7 @@ fn emitted_kinds(registry: &WidgetRegistry, name: &str) -> BTreeSet<String> {
         .with_text("title", "Group")
         .with_text("glyph", "+")
         .with_text("path", "missing.png")
+        .with_text("image", "missing.png")
         .with_int("width", 150)
         .with_int("height", 24);
     let mut cache = WidgetCache::new();

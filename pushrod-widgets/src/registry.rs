@@ -28,6 +28,7 @@
 //! | `pushrod.group_box` | `title` |
 //! | `pushrod.glyph_button` | `glyph` (one character) |
 //! | `pushrod.image` | `path` |
+//! | `pushrod.image_button` | `image` (path), `text` (optional) |
 //! | `pushrod.progress_bar` | `max` (default 100), `value` |
 //! | `pushrod.slider` | `min` (default 0), `max` (default 100), `step`, `value`, `vertical` |
 //! | `pushrod.separator` | `vertical` |
@@ -35,8 +36,8 @@
 //! | `pushrod.frame` | none |
 //! | `pushrod.panel` | none |
 //!
-//! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button` and
-//! `glyph_button`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
+//! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button`,
+//! `glyph_button` and `image_button`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
 //! `EditingFinished` for `slider`; `TextChanged` and `EditingFinished` for `text_field`.  The
 //! others (`image` is display only when built from properties) only receive the shared pointer, key, and focus events.
 //!
@@ -210,6 +211,12 @@ pub fn register(registry: &mut WidgetRegistry) {
             _ => Err(Error::property("glyph", "must be exactly one character")),
         }
     });
+    registry.register_with_events("pushrod.image_button", CLICKED, |p| {
+        done(ImageButton::new(
+            text(p, "image")?,
+            p.get_text("text").unwrap_or_default(),
+        ))
+    });
     registry.register("pushrod.image", |p| {
         done(ImageWidget::new(text(p, "path")?))
     });
@@ -270,6 +277,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<GroupBox>("pushrod.group_box");
     writer.register_type::<GlyphButton>("pushrod.glyph_button");
     writer.register_type::<ImageWidget>("pushrod.image");
+    writer.register_type::<ImageButton>("pushrod.image_button");
     writer.register_type::<ProgressBar>("pushrod.progress_bar");
     writer.register_type::<Slider>("pushrod.slider");
     writer.register_type::<Separator>("pushrod.separator");
@@ -277,4 +285,5 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<Frame>("pushrod.frame");
     writer.register_type::<Panel>("pushrod.panel");
     writer.image_property("path");
+    writer.image_property("image");
 }
