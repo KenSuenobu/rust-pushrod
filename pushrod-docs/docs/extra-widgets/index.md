@@ -42,7 +42,7 @@ Every widget will have a live page in the Pushrod Showcase, the interactive demo
 |---|---|---|
 | [The pushrod-extra-widgets crate](crate.md) | The crate, its registration function, its docs section, and its place in CI. Done. | first release |
 | [Extra widgets in the Pushrod Showcase](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/gallery.md) | Every extra widget gets its page in the Pushrod Showcase, with the property panel, event log, and source view. | first release |
-| [Popover: a floating panel anchored to a control](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/popover.md) | A borderless panel that opens next to a control, holds any widgets, and closes on Escape or a click outside. | first release |
+| [Popover](popover.md) | A framed panel that opens next to a control, holds any widgets, and closes on Escape or a click outside. Done. | first release |
 
 ### Buttons and value controls
 

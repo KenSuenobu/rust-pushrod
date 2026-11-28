@@ -368,6 +368,25 @@ impl<'a> PartsBuilder<'a> {
     ///
     /// Panics if the composite already has a part with this name.
     pub fn add<W: Widget>(&mut self, name: impl Into<PartName>, widget: W) -> WidgetId {
+        self.add_boxed(name, Box::new(widget))
+    }
+
+    /// Adds a part that is already boxed, such as a `Widget` the application handed to the
+    /// composite as a `Box<dyn Widget>`.  Otherwise the same as [`PartsBuilder::add`].
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The part's stable name.
+    /// * `widget` - The part.  Its origin is relative to the composite.
+    ///
+    /// # Returns
+    ///
+    /// The part's `Widget` ID.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the composite already has a part with this name.
+    pub fn add_boxed(&mut self, name: impl Into<PartName>, widget: Box<dyn Widget>) -> WidgetId {
         let name = name.into();
 
         if self.parts.get(&name).is_some() {
@@ -377,7 +396,7 @@ impl<'a> PartsBuilder<'a> {
             );
         }
 
-        let id = self.cache.add_child(self.owner, Box::new(widget));
+        let id = self.cache.add_child(self.owner, widget);
 
         self.parts.insert(self.parts.len(), name, id);
         id

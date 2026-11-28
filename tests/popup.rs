@@ -3,6 +3,7 @@
 //
 // Headless: raw input events are built by hand and given to the cache.
 
+use pushrod::backend::headless::HeadlessBackend;
 use pushrod::cache::WidgetCache;
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
@@ -316,4 +317,126 @@ fn opening_a_modal_dialog_closes_the_popups() {
     f.cache.open_modal(dialog).unwrap();
 
     assert!(f.cache.open_popups().is_empty());
+}
+
+#[test]
+fn a_modal_popup_blocks_outside_presses_instead_of_closing() {
+    let mut f = Fixture::new();
+
+    f.cache.open_modal_popup(f.menu, f.bar).unwrap();
+    f.popup_events();
+    f.take_log();
+
+    assert_eq!(f.cache.top_modal_popup(), Some(f.menu));
+    assert!(f.cache.is_inert(f.page));
+    assert!(f.cache.is_inert(f.bar));
+    assert!(!f.cache.is_inert(f.menu));
+
+    // A press on the page neither closes the pop-up nor reaches the page.
+    f.press(300, 200);
+
+    assert!(f.cache.is_popup_open(f.menu));
+    assert!(f.popup_events().is_empty());
+    assert!(f.take_log().is_empty());
+
+    // Inside the pop-up, presses arrive as usual.
+    f.press(20, 40);
+
+    assert_eq!(f.take_log(), vec![format!("press {}", f.menu)]);
+}
+
+#[test]
+fn a_modal_popup_only_closes_explicitly_and_then_unblocks_the_window() {
+    let mut f = Fixture::new();
+
+    f.cache.open_modal_popup(f.menu, f.bar).unwrap();
+    f.popup_events();
+
+    assert!(f.cache.close_popup(f.menu));
+    assert_eq!(
+        f.popup_events(),
+        vec![EngineEvent::MenuClosed { id: f.menu }]
+    );
+    assert_eq!(f.cache.top_modal_popup(), None);
+    assert!(!f.cache.is_inert(f.page));
+}
+
+#[test]
+fn a_modeless_popup_leaves_the_window_responsive() {
+    let mut f = Fixture::new();
+
+    f.cache.open_popup(f.menu, f.bar).unwrap();
+
+    assert_eq!(f.cache.top_modal_popup(), None);
+    assert!(!f.cache.is_inert(f.page));
+}
+
+#[test]
+fn a_modal_popup_keeps_the_focus_inside_it() {
+    let mut f = Fixture::new();
+
+    f.cache.open_modal_popup(f.menu, f.bar).unwrap();
+
+    assert!(!f.cache.set_focus(f.page));
+    assert!(f.cache.set_focus(f.menu));
+    assert_eq!(f.cache.focused(), Some(f.menu));
+}
+
+#[test]
+fn keys_go_to_the_focused_widget_when_it_is_inside_the_top_popup() {
+    let mut f = Fixture::new();
+    // A plain (non-overlay) probe inside the menu, like a text field inside a popover.
+    let field = f
+        .cache
+        .add_child(f.menu, probe(&f.log, 5, 5, 50, 20, false));
+
+    f.cache.open_popup(f.menu, f.bar).unwrap();
+    assert!(f.cache.set_focus(field));
+    f.take_log();
+
+    f.key(Key::Char('a'));
+
+    // The field receives the key first; it bubbles to the menu, which stops it.
+    assert_eq!(
+        f.take_log(),
+        vec![
+            format!("key {field} for {field}"),
+            format!("key {} for {field}", f.menu),
+        ]
+    );
+}
+
+#[test]
+fn keys_still_go_to_the_popup_when_the_focus_is_outside_it() {
+    let mut f = Fixture::new();
+
+    assert!(f.cache.set_focus(f.page));
+    f.cache.open_popup(f.menu, f.bar).unwrap();
+    f.take_log();
+
+    f.key(Key::Down);
+
+    assert_eq!(f.take_log(), vec![format!("key {0} for {0}", f.menu)]);
+}
+
+#[test]
+fn hiding_the_owner_closes_its_popup_on_the_next_frame() {
+    let mut f = Fixture::new();
+    let mut backend = HeadlessBackend::new(size(400, 300));
+
+    f.cache.open_popup(f.menu, f.bar).unwrap();
+    f.cache.draw_loop(&mut backend);
+    f.popup_events();
+
+    // Still shown: nothing closes while the owner is visible.
+    assert!(f.cache.is_popup_open(f.menu));
+
+    f.cache.get_mut(f.bar).unwrap().set_hidden(true);
+    f.cache.draw_loop(&mut backend);
+
+    assert!(!f.cache.is_popup_open(f.menu));
+    assert_eq!(
+        f.popup_events(),
+        vec![EngineEvent::MenuClosed { id: f.menu }]
+    );
 }

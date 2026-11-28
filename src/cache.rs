@@ -1515,6 +1515,7 @@ impl WidgetCache {
         }
 
         self.notify_descendant_changes();
+        self.close_popups_of_hidden_owners();
 
         // Arranging parts can ask for layout (a resized part), and layout for arranging (a
         // container that fits its content), so the two alternate until both are settled.

@@ -571,6 +571,30 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.open_popup(popup, owner)
     }
 
+    /// Opens a modal pop-up: like [`Ui::open_popup`], but the rest of the window is blocked
+    /// until it closes, and an outside press does not close it.  Emits
+    /// [`EngineEvent::MenuOpened`].  See
+    /// [`WidgetCache::open_modal_popup`](crate::cache::WidgetCache::open_modal_popup).
+    ///
+    /// # Arguments
+    ///
+    /// * `popup` - The `Widget` to open, usually hidden until now, with
+    ///   [`Behavior::OVERLAY`](crate::widget::Behavior::OVERLAY).
+    /// * `owner` - The `Widget` that owns it.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the pop-up is open.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if `popup` or `owner` does
+    /// not exist; [`Error::Tree`](crate::error::Error::Tree) if `popup` is the window's root or
+    /// is already open.
+    pub fn open_modal_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()> {
+        self.widgets.open_modal_popup(popup, owner)
+    }
+
     /// Closes a pop-up and every pop-up opened after it (its submenus).  Each emits
     /// [`EngineEvent::MenuClosed`].
     ///

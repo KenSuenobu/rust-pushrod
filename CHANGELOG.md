@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.26] - 2026-11-28
+
+### Added
+
+- [#254] Popover: anchored panel that flips to fit; core modal pop-ups [kenji]
+
 ## [0.3.25] - 2026-11-28
 
 ### Added

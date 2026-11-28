@@ -221,17 +221,20 @@ impl WidgetCache {
     ///
     /// # Returns
     ///
-    /// The top open pop-up (see [`WidgetCache::open_popup`]) if there is one; otherwise the
-    /// focused `Widget`, or with no focus the root of the top modal dialog (the window's root
-    /// when no dialog is open).
+    /// The focused `Widget` when it is inside the top open pop-up (see
+    /// [`WidgetCache::open_popup`]), or the top pop-up itself when the focus is elsewhere;
+    /// with no pop-up open, the focused `Widget`, or with no focus the root of the top modal
+    /// dialog (the window's root when no dialog is open).
     pub(super) fn key_target(&self) -> WidgetId {
+        let focused = self.focused_widget_id.filter(|&id| self.can_focus(id));
+
         if let Some(popup) = self.top_popup() {
-            return popup;
+            return focused
+                .filter(|&id| id == popup || self.ancestors(id).contains(&popup))
+                .unwrap_or(popup);
         }
 
-        self.focused_widget_id
-            .filter(|&id| self.can_focus(id))
-            .unwrap_or_else(|| self.input_root())
+        focused.unwrap_or_else(|| self.input_root())
     }
 
     /// The members of the radio group a `Widget` belongs to, in ID order.

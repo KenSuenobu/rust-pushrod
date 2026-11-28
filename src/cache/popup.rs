@@ -30,9 +30,19 @@
 //!
 //! - **Keys** go to the top pop-up first (and bubble to its parents) instead of the focused
 //!   `Widget`.  The focus itself does not move.
+//! - **Keys** go to the focused `Widget` instead when it is inside the top pop-up, such as a
+//!   text field in a popover; they still bubble to the pop-up.
 //! - **A mouse press outside** every open pop-up and outside every pop-up's owner closes all of
 //!   them.  The press is then delivered as usual, so one click both closes a menu and reaches
 //!   the `Widget` that was clicked.
+//! - **A modal pop-up** ([`WidgetCache::open_modal_popup`]) instead blocks the rest of the
+//!   window: an outside press closes nothing and reaches no `Widget`, and only the pop-up's
+//!   own `Widget`s take focus.  It draws no backdrop; it closes only when it is closed
+//!   explicitly (for example on Escape).
+//! - **Hiding the owner** (or one of its ancestors) closes the pop-up at the start of the next
+//!   frame.
+//! - **Closing** asks both the owner and the pop-up itself to arrange their parts again, so a
+//!   composite pop-up notices in `sync_parts` that it was closed by an outside press.
 //!
 //! Opening queues [`EngineEvent::MenuOpened`] and closing queues [`EngineEvent::MenuClosed`].
 
@@ -48,6 +58,8 @@ pub(super) struct PopupFrame {
     popup: WidgetId,
     /// The `Widget` that opened it; presses inside the owner do not close the pop-up.
     owner: WidgetId,
+    /// `true` if the pop-up blocks the rest of the window (see [`WidgetCache::open_modal_popup`]).
+    modal: bool,
 }
 
 impl WidgetCache {
@@ -99,6 +111,72 @@ impl WidgetCache {
     /// assert!(cache.get(menu).unwrap().is_hidden());
     /// ```
     pub fn open_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()> {
+        self.push_popup(popup, owner, false)
+    }
+
+    /// Opens a modal pop-up: like [`WidgetCache::open_popup`], but until it closes the rest of
+    /// the window is blocked.  A mouse press outside it closes nothing and reaches no `Widget`,
+    /// and only `Widget`s inside it can take focus (see [`WidgetCache::is_inert`]).  No backdrop
+    /// is drawn.  It closes only through [`WidgetCache::close_popup`] or
+    /// [`WidgetCache::close_popups`].  Queues [`EngineEvent::MenuOpened`].
+    ///
+    /// # Arguments
+    ///
+    /// * `popup` - The `Widget` to open, usually hidden until now, with
+    ///   [`Behavior::OVERLAY`](crate::widget::Behavior::OVERLAY).
+    /// * `owner` - The `Widget` that owns it, such as the control that opened it.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the pop-up is open.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if `popup` or `owner` does not exist or was removed.
+    /// [`Error::Tree`] if `popup` is the window's root `Widget` or is already open.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::cache::WidgetCache;
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    /// use pushrod::widget::{Behavior, Widget};
+    ///
+    /// let mut cache = WidgetCache::new();
+    /// cache.add(Box::new(RootWidget::new(size(320, 200))));
+    /// let button = cache.add(Box::new(RootWidget::new(size(80, 20))));
+    ///
+    /// let mut panel = RootWidget::new(size(100, 60));
+    /// panel.set_behavior(Behavior::OVERLAY);
+    /// panel.set_hidden(true);
+    /// let panel = cache.add(Box::new(panel));
+    ///
+    /// cache.open_modal_popup(panel, button).unwrap();
+    /// assert_eq!(cache.top_modal_popup(), Some(panel));
+    /// assert!(cache.is_inert(button));
+    /// assert!(!cache.is_inert(panel));
+    /// ```
+    pub fn open_modal_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()> {
+        self.push_popup(popup, owner, true)
+    }
+
+    /// Checks and opens a pop-up, modal or not.  See [`WidgetCache::open_popup`].
+    ///
+    /// # Arguments
+    ///
+    /// * `popup` - The `Widget` to open.
+    /// * `owner` - The `Widget` that owns it.
+    /// * `modal` - `true` to block the rest of the window until it closes.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the pop-up is open.
+    ///
+    /// # Errors
+    ///
+    /// As [`WidgetCache::open_popup`].
+    fn push_popup(&mut self, popup: WidgetId, owner: WidgetId, modal: bool) -> Result<()> {
         if self.get(popup).is_none() {
             return Err(Error::UnknownWidget { id: popup });
         }
@@ -116,7 +194,11 @@ impl WidgetCache {
         }
 
         self.show_subtree(popup);
-        self.popups.push(PopupFrame { popup, owner });
+        self.popups.push(PopupFrame {
+            popup,
+            owner,
+            modal,
+        });
         self.needs_full_redraw = true;
         self.queue_event(Event::Engine(EngineEvent::MenuOpened { id: popup, owner }));
 
@@ -124,8 +206,8 @@ impl WidgetCache {
     }
 
     /// Closes a pop-up and every pop-up opened after it (its submenus): each is hidden again and
-    /// queues [`EngineEvent::MenuClosed`], the last opened first.  Each closed pop-up's owner is
-    /// asked to arrange its parts again, so a composite owner can bring itself up to date.
+    /// queues [`EngineEvent::MenuClosed`], the last opened first.  Each closed pop-up, and its
+    /// owner, is asked to arrange its parts again, so a composite can bring itself up to date.
     ///
     /// # Arguments
     ///
@@ -142,6 +224,7 @@ impl WidgetCache {
         for frame in self.popups.split_off(index).into_iter().rev() {
             if let Some(widget) = self.get_mut(frame.popup) {
                 widget.set_hidden(true);
+                widget.request_arrange_parts();
             }
 
             if let Some(owner) = self.get_mut(frame.owner) {
@@ -186,6 +269,20 @@ impl WidgetCache {
         self.popups.last().map(|frame| frame.popup)
     }
 
+    /// Returns the modal pop-up that blocks the rest of the window.
+    ///
+    /// # Returns
+    ///
+    /// The most recently opened modal pop-up that is still open (see
+    /// [`WidgetCache::open_modal_popup`]), or `None` when none is open.
+    pub fn top_modal_popup(&self) -> Option<WidgetId> {
+        self.popups
+            .iter()
+            .rev()
+            .find(|frame| frame.modal)
+            .map(|frame| frame.popup)
+    }
+
     /// Returns whether a `Widget` is open as a pop-up.
     ///
     /// # Arguments
@@ -199,7 +296,8 @@ impl WidgetCache {
         self.popups.iter().any(|frame| frame.popup == id)
     }
 
-    /// Closes every pop-up when the mouse is pressed outside all of them and their owners.
+    /// Closes every pop-up when the mouse is pressed outside all of them and their owners,
+    /// unless a modal pop-up is open.
     ///
     /// # Arguments
     ///
@@ -218,8 +316,30 @@ impl WidgetCache {
             .iter()
             .any(|frame| path.contains(&frame.popup) || path.contains(&frame.owner));
 
-        if !inside {
+        // A modal pop-up is closed only explicitly; the press is blocked by `is_inert` instead.
+        if !inside && self.top_modal_popup().is_none() {
             self.close_popups();
+        }
+    }
+
+    /// Closes each pop-up whose owner, or one of the owner's ancestors, is hidden: a pop-up
+    /// never outlives the control it belongs to.  The cache calls this at the start of every
+    /// frame; with no pop-up open it does nothing.
+    pub(crate) fn close_popups_of_hidden_owners(&mut self) {
+        let hidden = self.popups.iter().map(|frame| frame.owner).find(|&owner| {
+            std::iter::once(owner)
+                .chain(self.ancestors(owner))
+                .any(|id| self.get(id).is_some_and(|widget| widget.is_hidden()))
+        });
+
+        if let Some(owner) = hidden
+            && let Some(frame) = self.popups.iter().find(|frame| frame.owner == owner)
+        {
+            let popup = frame.popup;
+
+            self.close_popup(popup);
+            // Closing may have revealed another frame whose owner is hidden too.
+            self.close_popups_of_hidden_owners();
         }
     }
 
