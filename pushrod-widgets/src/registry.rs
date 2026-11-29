@@ -28,6 +28,7 @@
 //! | `pushrod.group_box` | `title` |
 //! | `pushrod.glyph_button` | `glyph` (one character) |
 //! | `pushrod.image` | `path` |
+//! | `pushrod.icon` | `path`, `text` (the caption, optional), `selected_image` (optional) |
 //! | `pushrod.image_button` | `image` (path), `text` (optional) |
 //! | `pushrod.progress_bar` | `max` (default 100), `value` |
 //! | `pushrod.slider` | `min` (default 0), `max` (default 100), `step`, `value`, `vertical` |
@@ -37,7 +38,7 @@
 //! | `pushrod.panel` | none |
 //!
 //! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button`,
-//! `glyph_button` and `image_button`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
+//! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
 //! `EditingFinished` for `slider`; `TextChanged` and `EditingFinished` for `text_field`.  The
 //! others (`image` is display only when built from properties) only receive the shared pointer, key, and focus events.
 //!
@@ -85,6 +86,19 @@ const CLICKED: &[EventInfo] = &[EventInfo {
     is_default: true,
     callback: Some("on_click"),
 }];
+
+/// The events of an icon: `Clicked` (the default) and `Activated`.
+const ICON_EVENTS: &[EventInfo] = &[
+    CLICKED[0],
+    EventInfo {
+        name: "Activated",
+        description: "The icon was double-clicked, or Return was pressed while it had focus.",
+        kind: EventKind::Activated,
+        payload: &[],
+        is_default: false,
+        callback: Some("on_activate"),
+    },
+];
 
 /// The `Toggled` event of a check box or radio button.
 const TOGGLED: &[EventInfo] = &[EventInfo {
@@ -220,6 +234,12 @@ pub fn register(registry: &mut WidgetRegistry) {
     registry.register("pushrod.image", |p| {
         done(ImageWidget::new(text(p, "path")?))
     });
+    registry.register_with_events("pushrod.icon", ICON_EVENTS, |p| {
+        done(IconWidget::new(
+            text(p, "path")?,
+            p.get_text("text").unwrap_or_default(),
+        ))
+    });
     registry.register("pushrod.progress_bar", |p| {
         let mut w = ProgressBar::new(p.get_float("max").unwrap_or(100.0));
 
@@ -277,6 +297,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<GroupBox>("pushrod.group_box");
     writer.register_type::<GlyphButton>("pushrod.glyph_button");
     writer.register_type::<ImageWidget>("pushrod.image");
+    writer.register_type::<IconWidget>("pushrod.icon");
     writer.register_type::<ImageButton>("pushrod.image_button");
     writer.register_type::<ProgressBar>("pushrod.progress_bar");
     writer.register_type::<Slider>("pushrod.slider");

@@ -40,7 +40,7 @@ fn all_built_ins_are_registered_and_build() {
         .with_text("path", "missing.png")
         .with_text("image", "missing.png");
 
-    assert_eq!(registry.names().len(), 15);
+    assert_eq!(registry.names().len(), 16);
 
     for name in registry.names() {
         assert!(name.starts_with("pushrod."));

@@ -278,3 +278,25 @@ fn a_text_field_shows_typed_underscores() {
     field.set_text("snake_case_name");
     assert!(drawn_text(&field).contains(&"snake_case_name".to_string()));
 }
+
+#[test]
+fn a_button_without_a_mnemonic_draws_its_label_literally() {
+    let button = Button::new("BELL_PRESSED").without_mnemonic().size(200, 24);
+
+    assert_eq!(drawn_text(&button), ["BELL_PRESSED"]);
+    assert!(!underlines(&button));
+    assert_eq!(button.mnemonic(), None);
+
+    let mut cache = form();
+    let id = cache.add_child(
+        0,
+        Box::new(
+            Button::new("_Save")
+                .without_mnemonic()
+                .at(10, 10)
+                .size(80, 24),
+        ),
+    );
+
+    assert!(!clicked(&press(&mut cache, 's', Modifiers::ALT), id));
+}

@@ -81,7 +81,7 @@ The runnable version is `pushrod-widgets/examples/form.rs`: `cargo run -p pushro
 
 For each object, in this order:
 
-1. The **named properties** are passed to the registered constructor (`text`, `value`, ...). An image property becomes a text property holding the image's name in the file's image pool.
+1. The **named properties** are passed to the registered constructor (`text`, `value`, ...). An image property becomes a text property holding the image's name in the file's image pool. A property that refers to a **string resource** becomes the string's text. One that refers to an **image resource** becomes a key that draws the image's bytes from memory (`pushrod::image_data`), so replacing the image changes every widget that uses its ID. One that refers to an **icon resource** becomes its image's key and also gives the widget the icon's caption (`text`) and `selected_image`, unless the object sets those itself.
 2. The record's **origin** is applied, and its **size** when the width or height is not zero (zero keeps the widget's own size).
 3. **Behavior** and **state** flags replace the widget's flags when not zero (zero keeps what the constructor set).
 4. The container's **layout** and the child's **layout parameters** are applied.

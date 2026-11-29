@@ -115,6 +115,7 @@ Events every widget can receive come from the core as `SHARED_EVENTS`, so a widg
 | Type name | Own events (default first) |
 | --- | --- |
 | `pushrod.button`, `pushrod.glyph_button` | `Clicked` (`on_click`) |
+| `pushrod.icon` | `Clicked` (`on_click`), `Activated` (`on_activate`) |
 | `pushrod.check_box`, `pushrod.radio_button` | `Toggled` (`on_toggle`) |
 | `pushrod.slider` | `ValueChanged` (`on_value_change`), `EditingFinished` (`on_editing_finished`) |
 | `pushrod.text_field` | `TextChanged` (`on_text_change`), `EditingFinished` (`on_editing_finished`) |

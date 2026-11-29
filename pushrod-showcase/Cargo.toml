@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-showcase"
-version = "0.3.36"
+version = "0.3.37"
 description = "The Pushrod Showcase: an interactive demo of every widget"
 publish = false
 edition.workspace = true
@@ -18,9 +18,9 @@ name = "pushrod-showcase"
 path = "src/main.rs"
 
 [dependencies]
-pushrod = { path = "..", version = "0.3.36" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.36" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.3.36" }
+pushrod = { path = "..", version = "0.3.37" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "0.3.37" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.3.37" }
 
 # PNG reading and writing for the tour; the same version and features pushrod-sdl2 uses.
 [dependencies.sdl2]

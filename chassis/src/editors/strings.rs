@@ -56,19 +56,18 @@ use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::TypedParts;
 use pushrod::engine::{Engine, Ui};
-use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
+use pushrod::form::{FormFile, FormValue};
 use pushrod::geometry::{Rect, Size, point, size};
 use pushrod::layout::{ChildInfo, Layout, LayoutParams, SizeHint};
 use pushrod::paint::TextJustify;
 use pushrod::widget::{Behavior, Widget, WidgetId};
 use pushrod_widgets::button::Button;
-use pushrod_widgets::list_view::ModelChange;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::table_view::{TableColumn, TableModel, TableView, VecTable};
 use pushrod_widgets::text_field::TextField;
 
 use crate::app::{self, ChassisState, FLOATING};
-use crate::editor_tabs::EditorTabIds;
+use crate::editors::{references, table};
 use crate::project::resources::{self, ResourceError, ResourceKind};
 use crate::resource_commands;
 
@@ -289,7 +288,7 @@ pub fn set_string_ref(
     let id = resources::id_of(file, ResourceKind::Strings, name)
         .ok_or_else(|| ResourceError(format!("There is no string named {name}")))?;
 
-    set_property(file, object, property, FormValue::String(id))
+    references::set_property(file, object, property, FormValue::String(id))
 }
 
 /// Makes a widget's property hold text again instead of referring to a string.
@@ -314,41 +313,7 @@ pub fn clear_string_ref(
     property: &str,
     text: &str,
 ) -> Result<(), ResourceError> {
-    set_property(file, object, property, FormValue::Text(text.to_string()))
-}
-
-/// Sets a named property of a widget, replacing any earlier value.
-///
-/// # Arguments
-///
-/// * `file` - The resource file.
-/// * `object` - The widget's object number.
-/// * `property` - The property's name.
-/// * `value` - The value.
-///
-/// # Returns
-///
-/// `Ok(())` once set.
-///
-/// # Errors
-///
-/// A [`ResourceError`] if there is no such widget.
-fn set_property(
-    file: &mut FormFile,
-    object: u32,
-    property: &str,
-    value: FormValue,
-) -> Result<(), ResourceError> {
-    let record = file
-        .objects
-        .get_mut(object as usize)
-        .ok_or_else(|| ResourceError(format!("There is no widget {object}")))?;
-
-    record
-        .properties
-        .retain(|p| !matches!(p, Property::Named { name, .. } if name == property));
-    record.properties.push(Property::named(property, value));
-    Ok(())
+    references::set_property(file, object, property, FormValue::Text(text.to_string()))
 }
 
 /// Returns the widgets whose properties refer to a string.
@@ -367,38 +332,7 @@ pub fn widget_users(file: &FormFile, name: &str) -> Vec<String> {
         return Vec::new();
     };
 
-    file.objects
-        .iter()
-        .enumerate()
-        .flat_map(|(number, object)| {
-            let widget = widget_name(file, number as u32);
-
-            object.properties.iter().filter_map(move |p| match p {
-                Property::Named {
-                    name,
-                    value: FormValue::String(used),
-                } if *used == id => Some(format!("widget {widget} ({name})")),
-                _ => None,
-            })
-        })
-        .collect()
-}
-
-/// Returns a widget's ID name, or its object number when it has none.
-///
-/// # Arguments
-///
-/// * `file` - The resource file.
-/// * `object` - The widget's object number.
-///
-/// # Returns
-///
-/// The name, such as `OK_BUTTON`, or the number, such as `3`.
-fn widget_name(file: &FormFile, object: u32) -> String {
-    file.symbols
-        .iter()
-        .find(|s| s.kind == SymbolKind::Id && s.id == object)
-        .map_or_else(|| object.to_string(), |s| s.name.clone())
+    references::widgets_using(file, |value| *value == FormValue::String(id))
 }
 
 /// Which cell of a row is being edited.
@@ -630,165 +564,44 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: StringsEditorIds) {
 }
 
 /// Shows or hides the editor, and makes its widgets match the model and the resource file: the
-/// table's rows, the buttons that need a selection, and the edit field.
+/// table's rows, the buttons that need a selection, and the edit field.  The application hides
+/// the Designer and Code tabs while any resource editor is shown.
 ///
 /// # Arguments
 ///
 /// * `cache` - The widget cache.
 /// * `ids` - The editor's widgets.
-/// * `tabs` - The Designer and Code tabs, hidden while the editor is shown.
 /// * `editor` - The editor's model.
 /// * `file` - The resource file; `None` when no project is open, which hides the editor.
 pub fn show(
     cache: &mut WidgetCache,
     ids: &StringsEditorIds,
-    tabs: &EditorTabIds,
     editor: &StringsEditor,
     file: Option<&FormFile>,
 ) {
     let open = editor.open && file.is_some();
 
-    set_hidden(cache, ids.root, !open);
-    set_hidden(cache, tabs.tabs, open);
-    set_hidden(cache, tabs.label, open);
+    table::set_hidden(cache, ids.root, !open);
 
     let Some(file) = file.filter(|_| open) else {
-        set_hidden(cache, ids.field, true);
+        table::set_hidden(cache, ids.field, true);
         return;
     };
 
-    sync_table(cache, ids, &rows(file, &editor.search));
+    let wanted = rows(file, &editor.search)
+        .iter()
+        .map(|row| row.cells().to_vec())
+        .collect();
+
+    table::sync(cache, ids.table, wanted);
 
     let selected = selected_name(cache, ids).is_some();
 
     for button in [ids.rename, ids.delete] {
-        if let Some(button) = cache.get_mut(button)
-            && button.is_enabled() != selected
-        {
-            button.set_enabled(selected);
-        }
+        table::set_enabled(cache, button, selected);
     }
 
-    set_hidden(cache, ids.field, editor.editing.is_none());
-}
-
-/// Hides or shows a widget, only if that changes it.
-///
-/// # Arguments
-///
-/// * `cache` - The widget cache.
-/// * `id` - The widget.
-/// * `hidden` - Whether to hide it.
-fn set_hidden(cache: &mut WidgetCache, id: WidgetId, hidden: bool) {
-    if let Some(widget) = cache.get_mut(id)
-        && widget.is_hidden() != hidden
-    {
-        widget.set_hidden(hidden);
-    }
-}
-
-/// Compares two sets of rows without regard to their order.
-///
-/// # Arguments
-///
-/// * `a` - The first rows.
-/// * `b` - The second rows.
-///
-/// # Returns
-///
-/// `true` if both hold the same rows.
-fn same_rows(mut a: Vec<[String; 3]>, mut b: Vec<[String; 3]>) -> bool {
-    let order = |x: &[String; 3], y: &[String; 3]| x.cmp(y);
-
-    a.sort_by(order);
-    b.sort_by(order);
-    a == b
-}
-
-/// Gives the table the rows to show.  The table is left alone when it already shows them (in
-/// whatever order its sort put them); otherwise its rows are replaced, its sort applied again,
-/// and the string that was selected selected again.
-///
-/// # Arguments
-///
-/// * `cache` - The widget cache.
-/// * `ids` - The editor's widgets.
-/// * `rows` - The rows to show.
-fn sync_table(cache: &mut WidgetCache, ids: &StringsEditorIds, rows: &[StringRow]) {
-    let wanted: Vec<[String; 3]> = rows.iter().map(StringRow::cells).collect();
-    let shown = table_rows(cache, ids);
-
-    if same_rows(shown, wanted.clone()) {
-        return;
-    }
-
-    let selected = selected_name(cache, ids);
-    let Some(table) = cache.get_as_mut::<TableView>(ids.table) else {
-        return;
-    };
-    let sorted = table.sorted_by();
-
-    if let Some(model) = table.model_mut::<VecTable>() {
-        model.reset(wanted);
-
-        if let Some((column, ascending)) = sorted {
-            model.sort(column, ascending);
-        }
-
-        // The table would apply the reset on the next frame, clearing the selection made below.
-        model.take_changes();
-    }
-
-    table.apply_change(ModelChange::Reset);
-
-    if let Some(name) = selected {
-        select_in(table, &name);
-    }
-}
-
-/// Returns the rows the table shows, in its order.
-///
-/// # Arguments
-///
-/// * `cache` - The widget cache.
-/// * `ids` - The editor's widgets.
-///
-/// # Returns
-///
-/// Each row's name, ID, and text.
-fn table_rows(cache: &WidgetCache, ids: &StringsEditorIds) -> Vec<[String; 3]> {
-    cache
-        .get_as::<TableView>(ids.table)
-        .and_then(TableView::model::<VecTable>)
-        .map(|model| {
-            (0..model.row_count())
-                .map(|row| {
-                    [
-                        model.cell(row, NAME_COLUMN),
-                        model.cell(row, ID_COLUMN),
-                        model.cell(row, TEXT_COLUMN),
-                    ]
-                })
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// Selects the row of a string, and scrolls it into view.
-///
-/// # Arguments
-///
-/// * `table` - The table.
-/// * `name` - The string's name.
-fn select_in(table: &mut TableView, name: &str) {
-    let row = table
-        .model::<VecTable>()
-        .and_then(|model| (0..model.row_count()).find(|&row| model.cell(row, NAME_COLUMN) == name));
-
-    if let Some(row) = row {
-        table.select(row);
-        table.scroll_to_row(row);
-    }
+    table::set_hidden(cache, ids.field, editor.editing.is_none());
 }
 
 /// Selects a string's row in the editor's table.
@@ -799,25 +612,7 @@ fn select_in(table: &mut TableView, name: &str) {
 /// * `ids` - The editor's widgets.
 /// * `name` - The string's name.
 pub fn select(cache: &mut WidgetCache, ids: &StringsEditorIds, name: &str) {
-    if let Some(table) = cache.get_as_mut::<TableView>(ids.table) {
-        select_in(table, name);
-    }
-}
-
-/// Returns the row of the table that is selected.
-///
-/// # Arguments
-///
-/// * `cache` - The widget cache.
-/// * `ids` - The editor's widgets.
-///
-/// # Returns
-///
-/// The row, or `None` when none is selected.
-fn selected_row(cache: &WidgetCache, ids: &StringsEditorIds) -> Option<usize> {
-    cache
-        .get_as::<TableView>(ids.table)
-        .and_then(|table| table.selected_rows().first().copied())
+    table::select(cache, ids.table, name);
 }
 
 /// Returns the name of the string selected in the table.
@@ -831,13 +626,7 @@ fn selected_row(cache: &WidgetCache, ids: &StringsEditorIds) -> Option<usize> {
 ///
 /// The name, or `None` when no row is selected.
 pub fn selected_name(cache: &WidgetCache, ids: &StringsEditorIds) -> Option<String> {
-    let row = selected_row(cache, ids)?;
-
-    cache
-        .get_as::<TableView>(ids.table)
-        .and_then(TableView::model::<VecTable>)
-        .filter(|model| row < model.row_count())
-        .map(|model| model.cell(row, NAME_COLUMN))
+    table::selected_name(cache, ids.table)
 }
 
 /// Opens the editor in place of the Designer and Code tabs.
@@ -847,6 +636,7 @@ pub fn selected_name(cache: &WidgetCache, ids: &StringsEditorIds) -> Option<Stri
 /// * `state` - The application state.
 /// * `host` - The window, or the engine.
 pub fn open(state: &mut ChassisState, host: &mut impl crate::commands::CommandHost) {
+    app::close_resource_editors(state);
     state.strings.open = true;
     state.strings.editing = None;
     state.message.clear();
@@ -911,7 +701,7 @@ pub fn add(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 /// * `column` - The cell to edit.
 pub fn begin_edit(state: &mut ChassisState, ui: &mut Ui<ChassisState>, column: EditColumn) {
     let ids = state.ids.strings;
-    let Some(row) = selected_row(ui.widgets(), &ids) else {
+    let Some(row) = table::selected_row(ui.widgets(), ids.table) else {
         return;
     };
     let Some(name) = selected_name(ui.widgets(), &ids) else {

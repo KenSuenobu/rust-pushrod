@@ -541,17 +541,17 @@ fn double_clicking_another_kind_names_its_editor_and_keeps_the_form() {
     let dir = TempDir::new().unwrap();
 
     open_contacts(&mut engine, &mut state, &dir);
-    click_header(&mut engine, &mut state, ResourceKind::Images);
-    click_row(&mut engine, &mut state, ResourceKind::Images, 0, 2);
+    click_header(&mut engine, &mut state, ResourceKind::Menus);
+    click_row(&mut engine, &mut state, ResourceKind::Menus, 0, 2);
 
     assert_eq!(
         state.message,
-        "logo.png: the Images editor is not available yet"
+        "MAIN_MENU: the Menus editor is not available yet"
     );
     assert_eq!(state.editor.form(), Some("MainWindow"));
 
     // One entry is selected across the drawer.
-    assert_eq!(selected(&mut engine, &state, ResourceKind::Images), [0]);
+    assert_eq!(selected(&mut engine, &state, ResourceKind::Menus), [0]);
     assert!(selected(&mut engine, &state, ResourceKind::Forms).is_empty());
 }
 

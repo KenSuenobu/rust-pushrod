@@ -110,6 +110,8 @@ Named property value kinds (an unknown kind is skipped like an unknown tag):
 | 4 | Color: four bytes, red, green, blue, alpha |
 | 5 | Image: `u32` index into the image pool |
 | 6 | String: `u32` ID of an entry in the resource section's string table; the loader gives the widget that string's text |
+| 7 | Image resource: `u32` ID of an entry in the resource section's image table; the loader gives the widget a key that draws the image's bytes |
+| 8 | Icon resource: `u32` ID of an entry in the resource section's icon table; the loader gives the widget its image's key, and its caption (`text`) and `selected_image` unless the object sets them |
 
 The layout kind and alignment codes are stored as written and interpreted by the loader.
 

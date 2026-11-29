@@ -32,7 +32,8 @@
 //! # Selection
 //!
 //! A click selects the icon and draws its caption inverted (white on a black box just behind the
-//! text).  The widget does not deselect itself; an application that shows several icons clears the
+//! text).  An icon given a selected-state image ([`IconWidget::selected_image`]) draws that picture
+//! instead while it is selected.  The widget does not deselect itself; an application that shows several icons clears the
 //! others with [`IconWidget::set_selected`] when it hears `Clicked`.
 //!
 //! # Events
@@ -120,6 +121,7 @@ pub struct IconWidget {
     core: WidgetCore,
     style: TextStyle,
     path: String,
+    selected_path: Option<String>,
     caption: String,
     selected: bool,
 }
@@ -152,6 +154,10 @@ impl Widget for IconWidget {
         let mut list = core_properties(self);
 
         list.push(Property::text("path", self.path()));
+        list.push(Property::text(
+            "selected_image",
+            self.selected_image_path().unwrap_or_default(),
+        ));
         list.push(Property::text("text", self.caption()));
         list.push(Property::bool("selected", self.selected));
 
@@ -179,6 +185,11 @@ impl Widget for IconWidget {
                 let t = expect_text(name, value)?.to_string();
 
                 track(self, |w| w.set_path(t))
+            }
+            "selected_image" => {
+                let t = expect_text(name, value)?.to_string();
+
+                track(self, |w| w.set_selected_image((!t.is_empty()).then_some(t)))
             }
             "text" => {
                 let t = expect_text(name, value)?.to_string();
@@ -346,6 +357,7 @@ impl IconWidget {
             core,
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
             path: path.into(),
+            selected_path: None,
             caption: caption.into(),
             selected: false,
         };
@@ -362,13 +374,17 @@ impl IconWidget {
     /// * `area` - The space above the caption.
     /// * `color` - The color of the missing-picture marker.
     fn paint_picture(&self, p: &mut dyn Painter, area: Size, color: Color) {
+        let path = match (&self.selected_path, self.selected) {
+            (Some(selected), true) => selected,
+            _ => &self.path,
+        };
         let bounds = p
-            .image_size(&self.path)
+            .image_size(path)
             .ok()
             .and_then(|image| picture_bounds(image, area));
 
         if let Some(bounds) = bounds
-            && p.image(&self.path, bounds).is_ok()
+            && p.image(path, bounds).is_ok()
         {
             return;
         }
@@ -507,6 +523,40 @@ impl IconWidget {
     /// The path.
     pub fn path(&self) -> &str {
         &self.path
+    }
+
+    /// Sets the picture drawn while the icon is selected.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - Path to the selected-state image file.  It is loaded when first painted.
+    ///
+    /// # Returns
+    ///
+    /// The `IconWidget`, for chaining.
+    pub fn selected_image(mut self, path: impl Into<String>) -> Self {
+        self.set_selected_image(Some(path.into()));
+        self
+    }
+
+    /// Sets or clears the picture drawn while the icon is selected.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - Path to the selected-state image file, or `None` to draw the normal picture
+    ///   when selected.
+    pub fn set_selected_image(&mut self, path: Option<String>) {
+        self.selected_path = path;
+        self.set_invalidated(true);
+    }
+
+    /// Returns the path of the picture drawn while the icon is selected.
+    ///
+    /// # Returns
+    ///
+    /// The path, or `None` if the icon draws its normal picture when selected.
+    pub fn selected_image_path(&self) -> Option<&str> {
+        self.selected_path.as_deref()
     }
 
     /// Changes the caption.

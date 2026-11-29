@@ -299,3 +299,69 @@ fn properties_read_and_write() {
         ("Disk B", "b.png", true)
     );
 }
+
+/// Paints the widget with `disk.png` and `disk-open.png` registered as images.
+fn painted_with_selected(widget: &dyn Widget) -> Vec<PaintCall> {
+    let mut p = RecordingPainter::default();
+    p.images.insert("disk.png".to_string(), size(40, 30));
+    p.images.insert("disk-open.png".to_string(), size(40, 30));
+    widget.paint(&mut p);
+    p.calls
+}
+
+/// The image paths a paint drew.
+fn drawn(calls: &[PaintCall]) -> Vec<String> {
+    calls
+        .iter()
+        .filter_map(|c| match c {
+            PaintCall::Image(path, _) => Some(path.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_selected_icon_draws_its_selected_image() {
+    let mut icon = IconWidget::new("disk.png", "Disk A").selected_image("disk-open.png");
+
+    assert_eq!(drawn(&painted_with_selected(&icon)), ["disk.png"]);
+
+    icon.set_selected(true);
+    assert_eq!(drawn(&painted_with_selected(&icon)), ["disk-open.png"]);
+    assert_eq!(icon.selected_image_path(), Some("disk-open.png"));
+}
+
+#[test]
+fn the_selected_image_is_a_property() {
+    let mut icon = IconWidget::new("disk.png", "Disk A");
+
+    assert!(
+        icon.set_property(
+            "selected_image",
+            &PropertyValue::Text("disk-open.png".into())
+        )
+        .unwrap()
+    );
+    assert_eq!(icon.selected_image_path(), Some("disk-open.png"));
+
+    icon.set_property("selected_image", &PropertyValue::Text(String::new()))
+        .unwrap();
+    assert_eq!(icon.selected_image_path(), None);
+}
+
+#[test]
+fn a_headless_painter_sizes_an_image_held_in_memory() {
+    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+
+    bytes.extend_from_slice(&13u32.to_be_bytes());
+    bytes.extend_from_slice(b"IHDR");
+    bytes.extend_from_slice(&40u32.to_be_bytes());
+    bytes.extend_from_slice(&30u32.to_be_bytes());
+
+    let key = pushrod::image_data::register(bytes);
+    let icon = IconWidget::new(key.clone(), "Memory");
+    let mut p = RecordingPainter::default();
+
+    icon.paint(&mut p);
+    assert_eq!(drawn(&p.calls), [key]);
+}

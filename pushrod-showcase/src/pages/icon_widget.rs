@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Icon page: an idle icon, a selected one, a disabled one, and a caption too long to fit.
+//! The Icon page: an idle icon, a selected one, a disabled one, a caption too long to fit, an
+//! icon with a selected-state picture, and one whose picture is held in memory.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -24,12 +25,32 @@ use pushrod_widgets::icon_widget::IconWidget;
 /// The picture every icon shows.
 const DISK: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/icon-disk.png");
 
+/// The picture of the icon that changes when selected.
+const BELL: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../assets/image-button-icon.png"
+);
+
+/// The picture it shows while selected.
+const BELL_SELECTED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../assets/image-button-icon-pressed.png"
+);
+
+/// The disk picture's bytes, for the icon whose picture is held in memory (as an image resource
+/// is) rather than read from a file.
+const DISK_BYTES: &[u8] = include_bytes!("../../../assets/icon-disk.png");
+
 /// Icon: a picture with a caption that can be selected and activated.
 pub struct IconWidgetPage;
 
 impl Page for IconWidgetPage {
     fn name(&self) -> &'static str {
         "Icon"
+    }
+
+    fn widget_types(&self) -> &'static [&'static str] {
+        &["pushrod.icon"]
     }
 
     fn group(&self) -> Group {
@@ -41,7 +62,7 @@ impl Page for IconWidgetPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 250));
+        let root = page_root(ui, size(520, 370));
 
         label(
             ui,
@@ -80,6 +101,32 @@ impl Page for IconWidgetPage {
         ui.widgets().add_child(
             root,
             Box::new(IconWidget::new(DISK, "Try me").at(10, 154).size(110, 80)),
+        );
+
+        label(
+            ui,
+            root,
+            10,
+            250,
+            500,
+            "A selected-state picture (click it), and a picture held in memory",
+        );
+        ui.widgets().add_child(
+            root,
+            Box::new(
+                IconWidget::new(BELL, "Alerts")
+                    .selected_image(BELL_SELECTED)
+                    .at(10, 274)
+                    .size(110, 80),
+            ),
+        );
+        ui.widgets().add_child(
+            root,
+            Box::new(
+                IconWidget::new(pushrod::image_data::register(DISK_BYTES), "In memory")
+                    .at(130, 274)
+                    .size(110, 80),
+            ),
         );
 
         root

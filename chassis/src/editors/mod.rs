@@ -19,5 +19,16 @@
 //! while it is open; opening a form brings the tabs back.
 //!
 //! * [`strings`]: the string table: name, ID, and text, with search and editing in place.
+//! * [`images`]: PNG images: import (Add, or dropped from the operating system), replace,
+//!   rename, delete, and a preview at 1x and 2x.
+//! * [`icons`]: icons made of an image, an optional mask and selected image, and a caption.
+//!
+//! [`page`], [`table`], and [`references`] hold what the editors share: the page layout and
+//! preview, the table helpers, and widget properties that refer to resources.
 
+pub mod icons;
+pub mod images;
+pub mod page;
+pub mod references;
 pub mod strings;
+pub mod table;

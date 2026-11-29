@@ -245,11 +245,12 @@ pub trait Painter {
     /// The width in pixels.
     fn text_width(&mut self, style: &TextStyle, msg: &str) -> u32;
 
-    /// Draws an image file, scaled to a rectangle.
+    /// Draws an image file, scaled to a rectangle.  A `path` that is a key in
+    /// [`image_data`](crate::image_data) draws the image held in memory under it.
     ///
     /// # Arguments
     ///
-    /// * `path` - Path to the image file.
+    /// * `path` - Path to the image file, or an [`image_data`](crate::image_data) key.
     /// * `bounds` - The rectangle to draw into.
     ///
     /// # Returns

@@ -17,16 +17,63 @@
 //!
 //! A GPU texture cache for image files, keyed by path.  An image is decoded with `SDL2_image`
 //! once, the first time any `Widget` asks for it; every later draw copies the cached texture.
-//! A file that fails to load is not cached, so it is tried again once it exists.
+//! A file that fails to load is not cached, so it is tried again once it exists.  A path that
+//! is a key in [`pushrod::image_data`] (an image held in memory, such as an image resource) is
+//! decoded from the stored bytes instead of a file.
 
 use pushrod::error::Error;
 use pushrod::geometry::Size;
-use sdl2::image::{LoadSurface, LoadTexture};
+use sdl2::image::{ImageRWops, LoadSurface, LoadTexture};
 use sdl2::pixels::PixelFormatEnum;
-use sdl2::render::{Canvas, Texture};
+use sdl2::render::{Canvas, Texture, TextureCreator};
+use sdl2::rwops::RWops;
 use sdl2::surface::Surface;
-use sdl2::video::Window;
+use sdl2::video::{Window, WindowContext};
 use std::collections::HashMap;
+
+/// Loads an image into a texture, from [`pushrod::image_data`] when the path is a key held in
+/// memory and from the file otherwise.
+///
+/// # Arguments
+///
+/// * `creator` - The texture creator of the canvas that will draw it.
+/// * `path` - The image's path or key.
+///
+/// # Returns
+///
+/// The texture.
+///
+/// # Errors
+///
+/// Returns [`Error::Image`] if the image cannot be read or decoded.
+pub fn load_texture(creator: &TextureCreator<WindowContext>, path: &str) -> Result<Texture, Error> {
+    match pushrod::image_data::get(path) {
+        Some(data) => creator.load_texture_bytes(&data),
+        None => creator.load_texture(path),
+    }
+    .map_err(|message| Error::image(path, message))
+}
+
+/// Loads an image into a surface, from [`pushrod::image_data`] when the path is a key held in
+/// memory and from the file otherwise.
+///
+/// # Arguments
+///
+/// * `path` - The image's path or key.
+///
+/// # Returns
+///
+/// The surface.
+///
+/// # Errors
+///
+/// Returns the `SDL2` message if the image cannot be read or decoded.
+fn load_surface(path: &str) -> Result<Surface<'static>, String> {
+    match pushrod::image_data::get(path) {
+        Some(data) => RWops::from_bytes(&data)?.load(),
+        None => Surface::from_file(path),
+    }
+}
 
 /// One cached image: its texture and pixel size.
 struct Entry {
@@ -104,10 +151,7 @@ impl ImageCache {
             return Ok(entry.size);
         }
 
-        let texture = canvas
-            .texture_creator()
-            .load_texture(path)
-            .map_err(|message| Error::image(path, message))?;
+        let texture = load_texture(&canvas.texture_creator(), path)?;
         let query = texture.query();
         let size = Size::new(query.width, query.height);
 
@@ -141,7 +185,7 @@ impl ImageCache {
         }
 
         let fail = |message: String| Error::image(path, message);
-        let loaded = Surface::from_file(path).map_err(fail)?;
+        let loaded = load_surface(path).map_err(fail)?;
         let mut surface = loaded
             .convert_format(PixelFormatEnum::RGBA32)
             .map_err(|message| Error::image(path, message))?;

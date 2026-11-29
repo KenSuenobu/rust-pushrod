@@ -612,13 +612,15 @@ Project model, open and save, the project drawer, and editors for forms, strings
 
 **Acceptance Criteria.**
 
-- Import, preview, rename, replace, delete images and icons
-- Widgets reference them by ID
-- Replacing keeps the ID and updates every widget
+- [x] Import, preview, rename, replace, delete images and icons
+- [x] Widgets reference them by ID
+- [x] Replacing keeps the ID and updates every widget
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 2.3 ([#173](https://github.com/KenSuenobu/rust-pushrod/issues/173)); Pushrod: Pushrod 6.10 [#153](https://github.com/KenSuenobu/rust-pushrod/issues/153) Resource manager: load resource sets and get resources by ID, Pushrod 6.11 [#154](https://github.com/KenSuenobu/rust-pushrod/issues/154) Resource kinds: strings, images, icons, files, menus, and alerts, Pushrod 2.7 [#33](https://github.com/KenSuenobu/rust-pushrod/issues/33) Image widget, Pushrod 2.8 [#34](https://github.com/KenSuenobu/rust-pushrod/issues/34) Icon widget (picture with caption), Pushrod 9.8 [#100](https://github.com/KenSuenobu/rust-pushrod/issues/100) Drag and drop within the application
 
 **Technical Stack.** Rust, Pushrod, png
+
+**Status:** done (#176). `chassis/src/editors/images.rs` opens in the editor pane when an image is opened from the project drawer: **Add** (file chooser) and PNG files dropped from the OS on the page or the drawer's Images section are imported, named after the file (`app-logo.png` is `APP_LOGO`), as one undo step; **Replace** keeps the ID; **Rename** uses the name prompt; **Delete** keeps an image an icon or widget uses. `chassis/src/editors/icons.rs` sets an icon's Image, Mask, and Selected image (a click picks the next image; the optional parts pass through `(none)`) and its caption. Both preview at 1x and 2x on a flat backdrop (`chassis/src/editors/page.rs`). The pop-up choice for parts waits for Pushrod 3.6 (#44). Pushrod gains `pushrod::image_data` (encoded images held in memory under a key, which every painter, headless and SDL2, draws like a file path), the **Image resource** and **Icon resource** property value kinds (7 and 8 in `docs/FORM_FORMAT.md`) resolved by the loader, `pushrod.icon` in the widget registry, `IconWidget::selected_image`, and `Button::without_mnemonic`. Tests in `chassis/tests/images_editor.rs`, `chassis/tests/icons_editor.rs`, `tests/form_format.rs`, and `pushrod-widgets/tests/form_loader.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
 

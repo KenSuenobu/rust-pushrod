@@ -68,6 +68,19 @@ IDs are [typed per kind](./generate-id-constants-from-a-form-file.md), so `resou
 
 `image` returns the same shared handle every time: cloning it shares the bytes, `ImageHandle::is_same` tells whether two handles are one image, and `ImageHandle::key` is the name a backend caches its GPU texture under, so an image used by many widgets is uploaded once.
 
+The key is also an image path: any widget that takes one draws the resource when given the key, because every painter looks a path up in `pushrod::image_data` (images held in memory) before opening a file.
+
+```rust
+use pushrod::resource::{ImageId, Resources};
+use pushrod_widgets::image_widget::ImageWidget;
+
+fn logo(resources: &Resources, id: ImageId) -> Option<ImageWidget> {
+    resources.image(id).map(|handle| ImageWidget::new(handle.key()))
+}
+```
+
+`pushrod::image_data::register(bytes)` stores any encoded image in memory and returns its key, made from the bytes, so the same picture always gets the same key and a changed picture a new one.
+
 ## Stacking sets
 
 `Resources::with_fallback(other)` appends the sets of `other` after this manager's own. Lookups search the sets in order, so an application set overrides a library set that ships defaults:
@@ -92,4 +105,4 @@ IDs are numbers in each file, so a library and an application that use the same 
 
 ## Not yet
 
-Properties that reference a resource ID (an Image widget's `image`, a Label's `text`) need a form-format extension and are a later addition, as is hot reload and uploading images through the backend.
+Hot reload is a later addition. Form properties can refer to a string, an image, or an icon by ID (the **String**, **Image resource**, and **Icon resource** value kinds); see [Loading forms](./loading-forms.md).

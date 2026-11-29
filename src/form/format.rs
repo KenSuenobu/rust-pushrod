@@ -93,6 +93,10 @@ mod kind {
     pub const IMAGE: u8 = 5;
     /// A string resource: the `u32` ID of an entry in the resource section's string table.
     pub const STRING: u8 = 6;
+    /// An image resource: the `u32` ID of an entry in the resource section's image table.
+    pub const IMAGE_RESOURCE: u8 = 7;
+    /// An icon resource: the `u32` ID of an entry in the resource section's icon table.
+    pub const ICON_RESOURCE: u8 = 8;
 }
 
 /// A failure reading or writing a form file.
@@ -188,6 +192,13 @@ pub enum FormValue {
     /// A string resource, by its ID in the resource section's string table.  The loader gives
     /// the widget the string's text, so the text can change without changing the form.
     String(u32),
+    /// An image resource, by its ID in the resource section's image table.  The loader gives the
+    /// widget a key that draws the image's bytes, so replacing the image's file changes every
+    /// widget that shows it.
+    ImageResource(u32),
+    /// An icon resource, by its ID in the resource section's icon table.  The loader gives the
+    /// widget the icon's image, selected-state image, and caption.
+    IconResource(u32),
 }
 
 /// The layout a container applies to its children: a layout kind and its parameters.
@@ -648,6 +659,26 @@ impl FormFile {
                         "object {i} uses missing string {id}"
                     )));
                 }
+                if let Property::Named {
+                    value: FormValue::ImageResource(id),
+                    ..
+                } = p
+                    && self.resources.images.get(*id).is_none()
+                {
+                    return Err(FormError::invalid(format!(
+                        "object {i} uses missing image resource {id}"
+                    )));
+                }
+                if let Property::Named {
+                    value: FormValue::IconResource(id),
+                    ..
+                } = p
+                    && self.resources.icons.get(*id).is_none()
+                {
+                    return Err(FormError::invalid(format!(
+                        "object {i} uses missing icon {id}"
+                    )));
+                }
             }
         }
         // Walk every child chain: each child must name its parent and be reached once.
@@ -1090,6 +1121,14 @@ fn write_property(out: &mut Vec<u8>, p: &Property, pool: &mut StringPool) -> Res
                     body.push(kind::STRING);
                     put_u32(&mut body, *id);
                 }
+                FormValue::ImageResource(id) => {
+                    body.push(kind::IMAGE_RESOURCE);
+                    put_u32(&mut body, *id);
+                }
+                FormValue::IconResource(id) => {
+                    body.push(kind::ICON_RESOURCE);
+                    put_u32(&mut body, *id);
+                }
             }
             tag::NAMED
         }
@@ -1183,6 +1222,8 @@ fn read_named(body: &mut Reader<'_>, pool: &ReadPool) -> Result<Option<Property>
         }
         kind::IMAGE => FormValue::Image(body.u32()?),
         kind::STRING => FormValue::String(body.u32()?),
+        kind::IMAGE_RESOURCE => FormValue::ImageResource(body.u32()?),
+        kind::ICON_RESOURCE => FormValue::IconResource(body.u32()?),
         _ => return Ok(None),
     };
     Ok(Some(Property::Named { name, value }))

@@ -34,7 +34,7 @@ Add it like any widget: `engine.add_widget(logo)`.
 
 | Setter | Type | Default | Meaning |
 |---|---|---|---|
-| `ImageWidget::new(path)` | `impl Into<String>` | required | The image file. It is read when the widget is first painted, not when it is created. |
+| `ImageWidget::new(path)` | `impl Into<String>` | required | The image file, or a `pushrod::image_data` key for an image held in memory (such as an image resource's `ImageHandle::key()`). It is read when the widget is first painted, not when it is created. |
 | `at(x, y)` | `i32`, `i32` | `0, 0` | Upper left-hand corner, relative to the parent. |
 | `size(width, height)` | `u32`, `u32` | `100, 100` | The widget's size. |
 | `fit(mode)` | `FitMode` | `Center` | How the image is placed (below). |
