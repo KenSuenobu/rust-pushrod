@@ -82,6 +82,7 @@ A button starts with the action's icon, label, tooltip, enabled and checked stat
 | `IconOnly` | The icon; the text if the action has no icon. |
 | `TextOnly` | The text only. |
 | `IconAndText` | The icon beside the text; the text if the action has no icon. |
+| `TextAndIcon` | The text, then the icon to its right (`Run ▶`); the text if the action has no icon. |
 
 ## Methods
 

@@ -362,6 +362,32 @@ fn a_field_that_does_not_exist_is_an_error() {
 }
 
 #[test]
+fn a_field_can_be_widened_to_fill_the_bar() {
+    let (mut engine, bar) = fixture();
+    let field = parts(&mut engine, bar).fields[0];
+
+    // The one field takes the whole bar inside the border, so it starts at the left.
+    StatusBar::set_field_width(engine.widgets(), bar, 0, 398).unwrap();
+
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<StatusBar>(bar)
+            .unwrap()
+            .field_widths(),
+        &[398]
+    );
+    assert_eq!(
+        engine.widgets().get(field).unwrap().get_origin(),
+        point(1 + 1 + 11, 1)
+    );
+    assert!(matches!(
+        StatusBar::set_field_width(engine.widgets(), bar, 3, 10),
+        Err(Error::Composite { .. })
+    ));
+}
+
+#[test]
 fn the_message_fills_the_space_the_fields_leave() {
     let (mut engine, bar) = fixture();
     let found = parts(&mut engine, bar);

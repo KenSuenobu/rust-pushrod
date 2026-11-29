@@ -93,6 +93,8 @@ A hint is the text shown in the message area while the pointer is over some widg
 | `StatusBar::add_field(cache, bar, text, width)` | Adds a field at the right; returns its ID. |
 | `StatusBar::remove_field(cache, bar, index)` | Removes a field; returns its ID. |
 | `StatusBar::set_field_text(cache, bar, index, text)` | Changes a field's text. |
+| `StatusBar::set_field_width(cache, bar, index, width)` | Changes a field's width; give the last field the space the others leave to keep the fields on the left. |
+| `field_widths()` | Each field's width, left to right. |
 | `typed_parts()` | The `StatusBarParts { message, fields }`. |
 
 The functions that take a `cache` return an `Error` if `bar` does not exist or is not a status bar, and (for the field functions) if there is no field at `index`.

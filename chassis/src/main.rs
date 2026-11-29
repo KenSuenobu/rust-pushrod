@@ -12,22 +12,54 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The `chassis` command: `chassis generate [project]` and `chassis check [project]`.
+//! The `chassis` command.  Run without arguments, it opens the Chassis window; with a
+//! subcommand, it runs the command-line generator: `chassis generate [project]` and
+//! `chassis check [project]`.
 
+use pushrod::engine::Engine;
 use pushrod::registry::WidgetRegistry;
+use pushrod_sdl2::WindowSettings;
 
-/// Runs the command line with every Pushrod widget registered, and exits with its code.
+/// Opens the window when there are no arguments; otherwise runs the command line with every
+/// Pushrod widget registered.  Exits with the command's code.
 fn main() {
-    let mut registry = WidgetRegistry::new();
+    let code = if std::env::args_os().len() <= 1 {
+        open_window()
+    } else {
+        let mut registry = WidgetRegistry::new();
 
-    pushrod_widgets::register(&mut registry);
+        pushrod_widgets::register(&mut registry);
 
-    let code = chassis::cli::run(
-        std::env::args_os(),
-        &registry,
-        &mut std::io::stdout(),
-        &mut std::io::stderr(),
-    );
+        chassis::cli::run(
+            std::env::args_os(),
+            &registry,
+            &mut std::io::stdout(),
+            &mut std::io::stderr(),
+        )
+    };
 
     std::process::exit(code);
+}
+
+/// Opens the Chassis window and runs until it is closed.
+///
+/// # Returns
+///
+/// [`chassis::cli::EXIT_OK`], or [`chassis::cli::EXIT_FAILURE`] with the error printed if the
+/// window could not be opened.
+fn open_window() -> i32 {
+    let mut engine = Engine::new(chassis::app::window_size(), 30);
+    let mut window = WindowSettings::new(chassis::app::TITLE, chassis::app::window_size());
+
+    window.resizable = true;
+
+    let state = chassis::app::build(&mut engine);
+
+    match pushrod_sdl2::run(engine, window, state) {
+        Ok(_) => chassis::cli::EXIT_OK,
+        Err(error) => {
+            eprintln!("{error}");
+            chassis::cli::EXIT_FAILURE
+        }
+    }
 }

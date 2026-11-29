@@ -379,6 +379,40 @@ fn styles_choose_what_a_button_shows() {
 }
 
 #[test]
+fn text_and_icon_puts_the_icon_after_the_text() {
+    let mut after = Fixture::new(400, ToolButtonStyle::TextAndIcon);
+    let id = after.items()[0];
+    let button = after.engine.widgets().get_as::<ImageButton>(id).unwrap();
+
+    assert_eq!(button.image(), "new.png");
+    assert_eq!(button.get_position(), ImagePosition::Right);
+    assert_eq!(button.get_text(), "New");
+
+    // Restyling on the next frame keeps the icon on the right.
+    after.frame();
+
+    let button = after.engine.widgets().get_as::<ImageButton>(id).unwrap();
+
+    assert_eq!(button.get_position(), ImagePosition::Right);
+}
+
+#[test]
+fn text_and_icon_without_an_icon_shows_the_text() {
+    let mut engine: Engine<Log> = Engine::new(size(400, 300), 60);
+    let quit = engine.add_action(Action::new("Quit"));
+    let bar = engine.add_widget(
+        Toolbar::new()
+            .button_style(ToolButtonStyle::TextAndIcon)
+            .action(&engine.action(quit).unwrap().clone()),
+    );
+    let button = engine.widgets().get_as::<Toolbar>(bar).unwrap().items()[0];
+    let button = engine.widgets().get_as::<ImageButton>(button).unwrap();
+
+    assert_eq!(button.image(), "");
+    assert_eq!(button.get_position(), ImagePosition::Left);
+}
+
+#[test]
 fn an_action_without_an_icon_shows_its_text() {
     let mut engine: Engine<Log> = Engine::new(size(400, 300), 60);
     let quit = engine.add_action(Action::new("Quit"));
