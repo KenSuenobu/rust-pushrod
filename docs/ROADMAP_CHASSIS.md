@@ -354,11 +354,13 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Acceptance Criteria.**
 
-- Dividers drag and collapse; minimum widths respected
-- F4 toggles the inspector
-- Layout matches the mockup at 1200 x 760 and scales up
+- [x] Dividers drag and collapse; minimum widths respected
+- [x] F4 toggles the inspector
+- [x] Layout matches the mockup at 1200 x 760 and scales up
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 1.1 ([#168](https://github.com/KenSuenobu/rust-pushrod/issues/168)); Pushrod: Pushrod 3.9 [#47](https://github.com/KenSuenobu/rust-pushrod/issues/47) Split view (panes with draggable dividers)
+
+**Status:** done (#169). `chassis/src/workspace.rs` (`build`, `WorkspaceIds`, `toggle_inspector`, `inspector_visible`, and the pane widths and minimums): a horizontal `SplitView` with the project drawer (a vertical `SplitView` of Project and Palette), the editor, and the inspector. **View ▸ Toggle Inspector** and **F4** show or hide the inspector. Tests in `chassis/tests/workspace.rs`. Docs: `pushrod-docs/docs/chassis/overview.md`.
 
 **Technical Stack.** Rust, Pushrod
 

@@ -1,14 +1,14 @@
 ---
 sidebar_position: 0
 title: Chassis overview
-description: Chassis's main window, drawn by Pushrod — the menu bar, the toolbar, and the status bar — and how to open it.
+description: Chassis's main window, drawn by Pushrod — the menu bar, the toolbar, the three-pane workspace, and the status bar — and how to open it.
 ---
 
 # Chassis overview
 
 Chassis is the visual form designer for Pushrod. Its window is a Pushrod application, so it looks and behaves like the applications it designs. Everything in it is drawn by Pushrod: the menus are Pushrod menus, not the operating system's.
 
-![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; an empty gray workspace; and a status bar reading contacts.prsc, ContactDialog · 9 widgets, OkButton (Button) x 320 y 230 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
+![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the workspace with the Project and Palette sections on the left, the gray editor in the middle, and the Inspector on the right; and a status bar reading contacts.prsc, ContactDialog · 9 widgets, OkButton (Button) x 320 y 230 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
 
 ## Opening Chassis
 
@@ -35,10 +35,38 @@ flowchart TB
 |---|---|
 | **Menu bar** | Every command, grouped into File, Edit, View, Form, Project, Run, and Help. |
 | **Toolbar** | The commands used most: **New**, **Open**, **Save**, then **Undo**, **Redo**, then **Run ▶**. |
-| **Workspace** | The project drawer, the form editor, and the inspector. |
+| **Workspace** | The project drawer, the form editor, and the inspector (see [The workspace](#the-workspace)). |
 | **Status bar** | The resource file, the open form and its widget count, the selected widget, and the grid size. |
 
 The window can be resized; the bars keep their height and follow its width.
+
+## The workspace
+
+The workspace shows the project, the form, and the selected widget's details side by side:
+
+| Pane | Where | Opens at | Narrowest |
+|---|---|---|---|
+| **Project drawer** | Left, split into **Project** (top) and **Palette** (below) | 250 px wide; Project 210 px tall | 180 px wide; Project 80 px, Palette 120 px tall |
+| **Editor** | Center | Whatever width the other panes leave | 320 px |
+| **Inspector** | Right | 280 px wide | 200 px |
+
+```mermaid
+flowchart LR
+    subgraph drawer[Project drawer]
+        direction TB
+        project[PROJECT] --- palette[PALETTE]
+    end
+    drawer --- editor[Editor] --- inspector[INSPECTOR]
+```
+
+- **Drag a divider** to resize the panes on either side of it. A pane stops at its narrowest width.
+- **Double-click a divider** to collapse the drawer, the inspector, Project, or the Palette (the smaller pane beside the divider); double-click it again to restore the pane at its earlier size. The editor never collapses.
+- **Press F4**, or choose **View ▸ Toggle Inspector**, to hide the inspector; the editor takes its width. Press **F4** again to bring it back.
+- **Resize the window** and the editor takes the extra width and the Palette the extra height; the drawer, the inspector, and Project keep their size.
+
+![The Chassis window with the inspector hidden: the editor reaches the right-hand edge of the window](/img/screenshots/chassis-no-inspector.png)
+
+The panes are empty for now apart from their captions; the project tree, the widget palette, the design surface, and the inspector's properties arrive in later releases.
 
 ## Menus
 
@@ -56,7 +84,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **Run** | Run |
 | **Help** | About Chassis |
 
-Each menu item and its toolbar button run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). In this release the commands are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
+Each menu item and its toolbar button run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. The other commands are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
 
 ## Status bar
 
@@ -82,9 +110,19 @@ The window is built by `chassis::app::build`, which returns the application stat
 | `app::set_selection(state, cache, Some(Selection { name, type_name, x, y, width, height }))` | The selection. |
 | `app::set_grid(state, cache, 8)` | The grid size. |
 
-Each command is a `Command` with its own action (`ChassisState::action(command)`). To render the window to an image, as for the screenshots on this page:
+Each command is a `Command` with its own action (`ChassisState::action(command)`).
+
+The workspace is built by `chassis::workspace::build`; its widgets are in `ChassisState::ids.workspace` (a `WorkspaceIds`: the outer `split`, the `drawer` split, and the `project`, `palette`, `editor`, and `inspector` panes, which later features add their widgets to). The panes' opening and narrowest sizes are the constants `DRAWER_W`, `DRAWER_MIN`, `EDITOR_MIN`, `INSPECTOR_W`, `INSPECTOR_MIN`, `PROJECT_H`, `PROJECT_MIN`, and `PALETTE_MIN`.
+
+| Function | Does |
+|---|---|
+| `workspace::toggle_inspector(cache, &state.ids.workspace)` | Hides the inspector, or shows it again, as **F4** does. |
+| `workspace::inspector_visible(cache, &state.ids.workspace)` | Says whether the inspector is showing. |
+
+To render the window to an image, as for the screenshots on this page:
 
 ```sh
 cargo run -p chassis --example screenshot -- chassis-window.png
 cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
+cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
 ```
