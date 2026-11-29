@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.34] - 2026-11-28
+
+### Added
+
+- [#173] Chassis project drawer: resource sections with counts and icons [kenji]
+
 ## [0.3.33] - 2026-11-28
 
 ### Added

@@ -215,7 +215,8 @@ impl Widget for Expander {
 
     /// Draws the header: the background, the triangle (pointing right when collapsed, down when
     /// expanded), and the title.  While the mouse button is held down on the header it is inverted:
-    /// filled in the title color, with the triangle and title in white.
+    /// filled in the title color, with the triangle and title in white.  The one-pixel light gray
+    /// border takes a style's `border_color` and `border_width`; a width of zero draws none.
     ///
     /// # Arguments
     ///
@@ -229,7 +230,18 @@ impl Widget for Expander {
         let background = style.background.unwrap_or(self.get_color());
 
         paint::fill(p, background);
-        paint::border(p, self.get_size(), BORDER_COLOR, 1);
+
+        // A style can recolor the border, or remove it with a width of zero.
+        let border = style.border_width.unwrap_or(1);
+
+        if border > 0 {
+            paint::border(
+                p,
+                self.get_size(),
+                style.border_color.unwrap_or(BORDER_COLOR),
+                border,
+            );
+        }
 
         // Pressed: the header is inverted, in the title color with white ink.
         let ink = if self.pressed {

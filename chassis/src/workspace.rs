@@ -35,8 +35,9 @@
 //! * **Resizing** the window gives the extra width to the editor and the extra height to the
 //!   Palette; the drawer, the inspector, and Project keep their size.
 //!
-//! The panes are empty for now apart from their captions; the issues for the project drawer,
-//! the editor, and the inspector fill them.
+//! The [project drawer](crate::project_drawer) fills Project, and the [editor
+//! tabs](crate::editor_tabs) fill the editor; Palette and the inspector hold only their captions
+//! for now, until their issues fill them.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -117,10 +118,10 @@ pub const CAPTION_COLOR: Color = Color::RGB(110, 110, 110);
 pub const CAPTION_SIZE: u16 = 12;
 
 /// Where a caption sits in its pane, from the pane's upper left-hand corner, in pixels.
-const CAPTION_INSET: (i32, i32) = (12, 8);
+pub(crate) const CAPTION_INSET: (i32, i32) = (12, 8);
 
 /// A caption's height, in pixels.
-const CAPTION_H: u32 = 20;
+pub(crate) const CAPTION_H: u32 = 20;
 
 /// The space a split view's one-pixel border takes, both sides together.
 const BORDER: u32 = 2;
@@ -170,7 +171,7 @@ pub fn base_height() -> u32 {
 /// # Arguments
 ///
 /// * `widget` - The widget.
-fn fill(widget: &mut dyn Widget) {
+pub(crate) fn fill(widget: &mut dyn Widget) {
     let extent = widget.get_size();
 
     widget.set_size_hint(SizeHint::new(size(0, 0), extent, size(u32::MAX, u32::MAX)));

@@ -21,7 +21,8 @@
 //!    ├── MenuBar     File  Edit  View  Form  Project  Run  Help
 //!    ├── Toolbar     [New][Open][Save] | [Undo][Redo] | [Run ▶]
 //!    ├── SplitView   the workspace: the project drawer, the editor, and the inspector
-//!    │               (the editor holds the Designer and Code tabs: see [`editor_tabs`])
+//!    │               (the drawer lists the resource file: see [`project_drawer`]; the editor
+//!    │               holds the Designer and Code tabs: see [`editor_tabs`])
 //!    └── StatusBar   contacts.prsc | ContactDialog · 9 widgets | OkButton (Button) … | Grid 8 px
 //! ```
 //!
@@ -43,6 +44,9 @@
 //! the selection's name, type, position, and size, and the grid size.  Change it with
 //! [`set_resource_file`], [`set_open_form`], [`set_selection`], and [`set_grid`]; tell the
 //! commands about the undo history with [`set_history`].
+//!
+//! Double-clicking an entry in the [project drawer](project_drawer) opens it
+//! ([`open_resource`]): a form opens in the Designer, and the drawer selects the open form.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -105,6 +109,7 @@ use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::project::{Project, ProjectError, new_project, open_project, save_project};
+use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
@@ -285,6 +290,8 @@ pub struct WindowIds {
     pub toolbar: WidgetId,
     /// The workspace: the project drawer, the editor, and the inspector.
     pub workspace: WorkspaceIds,
+    /// The project drawer's file name and resource sections, in the workspace's Project pane.
+    pub project_drawer: ProjectDrawerIds,
     /// The Designer and Code tabs above the editor.
     pub editor_tabs: EditorTabIds,
     /// The status bar.
@@ -485,6 +492,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let toolbar = add_toolbar(engine, width, &action_of);
 
     let workspace = workspace::build(engine);
+    let project_drawer = project_drawer::build(engine, workspace.project);
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
 
     let mut status = StatusBar::new().size(width, STATUS_BAR_HEIGHT);
@@ -504,6 +512,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             menu_bar,
             toolbar,
             workspace,
+            project_drawer,
             editor_tabs,
             status_bar,
             palette,
@@ -548,6 +557,23 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 save(state, ui);
             }
             _ => run_stub(state, ui.widgets(), command),
+        });
+    }
+
+    // In the project drawer, one entry is selected at a time, and a double-click (or Return)
+    // opens the entry in its editor.
+    for section in state.ids.project_drawer.sections {
+        engine.on_selection_change(section.list, move |state: &mut ChassisState, ui| {
+            project_drawer::select_only(ui.widgets(), &state.ids.project_drawer, section.list);
+        });
+        engine.on_activate(section.list, move |state: &mut ChassisState, ui| {
+            let drawer = state.ids.project_drawer;
+
+            if let Some((kind, name)) =
+                project_drawer::selected_entry(ui.widgets(), &drawer, section.list)
+            {
+                open_resource(state, ui, kind, &name);
+            }
         });
     }
 
@@ -779,8 +805,62 @@ pub fn set_open_form(
     state
         .editor
         .open_form(form.as_ref().map(|form| form.name.as_str()));
+    project_drawer::follow_form(
+        host.widgets(),
+        &state.ids.project_drawer,
+        form.as_ref().map(|form| form.name.as_str()),
+    );
     state.status.form = form;
     refresh(host, state);
+}
+
+/// Opens a resource in its editor, as a double-click in the project drawer does.  A form opens
+/// in the Designer (keeping the editor's active tab, as [`set_open_form`] does) and is selected
+/// in the drawer.  The other kinds have no editor yet, so the status bar says which editor would
+/// open.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+/// * `kind` - The kind of resource.
+/// * `name` - The resource's name in the resource file.
+///
+/// # Returns
+///
+/// `true` if a form was opened; `false` for another kind, or a form the resource file does not
+/// hold.
+pub fn open_resource(
+    state: &mut ChassisState,
+    host: &mut impl CommandHost,
+    kind: ResourceKind,
+    name: &str,
+) -> bool {
+    if kind != ResourceKind::Forms {
+        state.message = format!("{name}: the {} is not available yet", kind.editor());
+        refresh(host, state);
+        return false;
+    }
+
+    let form = state.resources.as_ref().and_then(|file| {
+        file.forms
+            .iter()
+            .find(|entry| entry.name == name)
+            .map(|entry| OpenForm {
+                name: entry.name.clone(),
+                widgets: count_widgets(file, entry.root),
+            })
+    });
+
+    let Some(form) = form else {
+        state.message = format!("{name}: no such form");
+        refresh(host, state);
+        return false;
+    };
+
+    state.message.clear();
+    set_open_form(state, host, Some(form));
+    true
 }
 
 /// Shows the selection in the status bar, remembers it as the open form's Designer selection,
@@ -962,6 +1042,12 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
         state.folder = parent.to_path_buf();
     }
 
+    project_drawer::show(
+        host.widgets(),
+        &state.ids.project_drawer,
+        name.as_deref(),
+        resources.as_ref(),
+    );
     state.resources = resources;
     state.project = Some(project);
     state.status.resource_file = name;

@@ -15,15 +15,15 @@
 
 //! Tests for the `ListView`: a virtualized list of rows from a `ListModel`.
 
-use pushrod::backend::headless::HeadlessBackend;
+use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::color::Color;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
-use pushrod::geometry::size;
+use pushrod::geometry::{Rect, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::list_view::{
-    ListModel, ListRow, ListView, ModelChange, RowStyle, SelectionMode, VecModel,
+    ICON_SIZE, ListModel, ListRow, ListView, ModelChange, RowStyle, SelectionMode, VecModel,
 };
 use std::time::Duration;
 
@@ -485,6 +485,80 @@ fn row_style_callback_styles_model_rows() {
 
     // The callback ran for each shown row; the engine repaints the odd one.
     assert_eq!(f.shown().len(), 3);
+}
+
+/// Paints the pooled row widget showing model row `index`.
+fn paint_row(f: &mut Fixture, index: usize) -> Vec<PaintCall> {
+    let rows = f.list().typed_parts().rows;
+    let row = rows
+        .into_iter()
+        .find_map(|id| {
+            let row = f.engine.widgets().get_as::<ListRow>(id)?;
+
+            (row.index() == Some(index)).then_some(id)
+        })
+        .unwrap();
+    let mut p = RecordingPainter::default();
+
+    p.images
+        .insert("form.png".into(), size(ICON_SIZE, ICON_SIZE));
+    f.engine.widgets().get(row).unwrap().paint(&mut p);
+    p.calls
+}
+
+#[test]
+fn row_style_icon_is_drawn_before_the_text_and_inverted_when_selected() {
+    let model = VecModel::new(["MainForm", "ContactDialog"]);
+    let mut f = Fixture::new(
+        ListView::new(model)
+            .at(10, 10)
+            .size(200, 100)
+            .row_style(|row| RowStyle {
+                icon: (row == 0).then(|| "form.png".to_string()),
+                indent: Some(18),
+                ..RowStyle::default()
+            }),
+    );
+
+    f.list().select(0);
+    f.frame();
+
+    let selected = paint_row(&mut f, 0);
+    let icon = Rect::new(18, 2, ICON_SIZE, ICON_SIZE);
+
+    assert!(selected.contains(&PaintCall::ImageInverted("form.png".into(), icon)));
+    assert!(selected.iter().any(|c| matches!(
+        c,
+        PaintCall::Text(r, t, Color::WHITE) if t == "MainForm" && r.x == 18 + ICON_SIZE as i32 + 6
+    )));
+
+    f.list().clear_selection();
+    f.frame();
+
+    assert!(paint_row(&mut f, 0).contains(&PaintCall::Image("form.png".into(), icon)));
+
+    // Without an icon, the text starts at the indent.
+    let plain = paint_row(&mut f, 1);
+
+    assert!(
+        !plain
+            .iter()
+            .any(|c| matches!(c, PaintCall::Image(..) | PaintCall::ImageInverted(..)))
+    );
+    assert!(plain.iter().any(|c| matches!(
+        c,
+        PaintCall::Text(r, t, _) if t == "ContactDialog" && r.x == 18
+    )));
+}
+
+#[test]
+fn rows_without_a_style_start_their_text_at_the_padding() {
+    let mut f = Fixture::numbered(3, SelectionMode::Single);
+
+    assert!(paint_row(&mut f, 0).iter().any(|c| matches!(
+        c,
+        PaintCall::Text(r, t, _) if t == "Row 0" && r.x == 4
+    )));
 }
 
 #[test]

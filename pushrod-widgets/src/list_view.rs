@@ -40,6 +40,9 @@
 //!   letters jumps to the next row that starts with them; Return activates; Ctrl+A selects all
 //!   (not in single mode).
 //! * **Mouse:** a click selects, a double-click activates, and the wheel scrolls three rows.
+//! * **Icons:** a [`ListView::row_style`] callback can give a row an indent and an icon, an
+//!   image drawn [`ICON_SIZE`] pixels square before the text and inverted when the row is
+//!   selected ([`RowStyle::icon`], [`RowStyle::indent`]).
 //!
 //! It emits `SelectionChanged { id }` when the selection changes (read it with
 //! [`ListView::selected_rows`]), `Activated { id }` for a double-click or Return, and
@@ -85,6 +88,12 @@ pub const TYPE_AHEAD_TIMEOUT: Duration = Duration::from_millis(1000);
 
 /// The space between a row's left edge and its text, in pixels.
 const ROW_PADDING: i32 = 4;
+
+/// The size of a row's icon, in pixels: it is drawn square, scaled to fit if the image is larger.
+pub const ICON_SIZE: u32 = 16;
+
+/// The space between a row's icon and its text, in pixels.
+const ICON_GAP: i32 = 6;
 
 /// A change to a [`ListModel`], reported as a range of rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -327,6 +336,13 @@ pub struct RowStyle {
     pub color: Option<Color>,
     /// The background, or `None` for white.
     pub background: Option<Color>,
+    /// The path of an image drawn before the text, [`ICON_SIZE`] pixels square; `None` for no
+    /// icon.  It is drawn inverted when the row is selected, so black line art stays visible on
+    /// the black selection.
+    pub icon: Option<String>,
+    /// The space before the icon (or the text, without an icon), in pixels; `None` for the
+    /// default four pixels.  Indents rows, for example under an expander's title.
+    pub indent: Option<u32>,
 }
 
 /// A list view's parts.  Get it with [`TypedParts::typed_parts`].
@@ -350,6 +366,8 @@ pub struct ListRow {
     font: TextStyle,
     row_color: Option<Color>,
     row_background: Option<Color>,
+    icon: Option<String>,
+    indent: Option<u32>,
 }
 
 impl ListRow {
@@ -372,6 +390,8 @@ impl ListRow {
             font: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
             row_color: None,
             row_background: None,
+            icon: None,
+            indent: None,
         }
     }
 
@@ -391,6 +411,15 @@ impl ListRow {
     /// The row's text.
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    /// Returns the icon shown before the text.
+    ///
+    /// # Returns
+    ///
+    /// The icon's image path, or `None` for no icon.
+    pub fn icon(&self) -> Option<&str> {
+        self.icon.as_deref()
     }
 
     /// Returns whether the row is selected.
@@ -426,6 +455,8 @@ impl ListRow {
             || self.cursor != cursor
             || self.row_color != style.color
             || self.row_background != style.background
+            || self.icon != style.icon
+            || self.indent != style.indent
             || self.font.font != font.font;
 
         self.index = Some(index);
@@ -434,6 +465,8 @@ impl ListRow {
         self.cursor = cursor;
         self.row_color = style.color;
         self.row_background = style.background;
+        self.icon.clone_from(&style.icon);
+        self.indent = style.indent;
         self.font = font;
 
         if changed {
@@ -473,7 +506,8 @@ impl Widget for ListRow {
 
     /// Draws the row: white with black text, inverted when selected, with a gray inner border
     /// on the keyboard cursor.  Colors set with `set_style`, or by a `row_style` callback,
-    /// replace the defaults for an unselected row.
+    /// replace the defaults for an unselected row.  A `row_style` icon is drawn before the text
+    /// (inverted on a selected row), after the row's indent.
     ///
     /// # Arguments
     ///
@@ -498,12 +532,29 @@ impl Widget for ListRow {
         let font = style.font.as_ref().unwrap_or(&self.font);
 
         paint::fill(p, background);
+
+        let mut left = self.indent.map_or(ROW_PADDING, |indent| indent as i32);
+
+        if let Some(icon) = &self.icon {
+            let side = ICON_SIZE.min(bounds.h);
+            let place = Rect::new(left, (bounds.h - side) as i32 / 2, side, side);
+
+            // A missing image draws nothing: the row still shows its text.
+            let _ = if self.selected {
+                p.image_inverted(icon, place)
+            } else {
+                p.image(icon, place)
+            };
+
+            left += side as i32 + ICON_GAP;
+        }
+
         paint::text(
             p,
             Rect::new(
-                ROW_PADDING,
+                left,
                 0,
-                bounds.w.saturating_sub(ROW_PADDING as u32 * 2),
+                bounds.w.saturating_sub(left as u32 + ROW_PADDING as u32),
                 bounds.h,
             ),
             font,

@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Renders the Chassis window to a PNG, with the mockup's sample project in the status bar, for
-//! the documentation site.  Pass `--menu <index>` to show a menu open (0 is File),
+//! Renders the Chassis window to a PNG, with the mockup's sample project in the project drawer
+//! and the status bar, for the documentation site.  Pass `--menu <index>` to show a menu open (0 is File),
 //! `--no-inspector` to hide the inspector, as F4 does, `--code` to show the Code tab, as F12
 //! does, and `--palette` to show the command palette open, as Ctrl+Shift+P does.  `--new` shows
 //! New's file chooser naming a new project, and `--unsaved` shows the alert that asks to save
@@ -33,13 +33,18 @@ use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::editor_tabs;
+use chassis::project_drawer::{self, ResourceKind};
 use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
+use pushrod::form::FormFile;
+use pushrod::form::format::ObjectRecord;
+use pushrod::form::resources::{IconResource, MenuKind, MenuResource};
 use pushrod::input::InputEvent;
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
+use pushrod_widgets::expander::Expander;
 use pushrod_widgets::file_chooser::FileChooser;
 use pushrod_widgets::menu::MenuBar;
 use pushrod_widgets::text_field::TextField;
@@ -50,6 +55,72 @@ const SAMPLE_FOLDER: &str = "/home/user/Projects";
 
 /// The fictional project name typed into New's file chooser in the screenshot.
 const SAMPLE_PROJECT: &str = "tip-calculator";
+
+/// The fictional strings of the sample project: twelve, as in the mockup.
+const SAMPLE_STRINGS: [&str; 12] = [
+    "APP_TITLE",
+    "NAME_LABEL",
+    "EMAIL_LABEL",
+    "PHONE_LABEL",
+    "UPDATES_LABEL",
+    "OK_LABEL",
+    "CANCEL_LABEL",
+    "SAVE_TOOLTIP",
+    "SAVE_FAILED",
+    "DELETE_TITLE",
+    "DELETE_MESSAGE",
+    "ABOUT_TEXT",
+];
+
+/// Builds the mockup's fictional resource file, `contacts.prsc`: the forms `MainForm` and
+/// `ContactDialog` (nine widgets), a menu, twelve strings, `logo.png`, and four icons.
+///
+/// # Returns
+///
+/// The resource file.
+fn sample_resources() -> FormFile {
+    let mut file = FormFile::new();
+    let main = file.add_object(None, ObjectRecord::new("pushrod.panel"));
+
+    file.add_form("MainForm", main);
+
+    let dialog = file.add_object(None, ObjectRecord::new("pushrod.panel"));
+
+    for _ in 0..9 {
+        file.add_object(Some(dialog), ObjectRecord::new("pushrod.button"));
+    }
+
+    file.add_form("ContactDialog", dialog);
+
+    let res = &mut file.resources;
+    let _ = res.menus.add(
+        "MAIN_MENU",
+        MenuResource {
+            kind: MenuKind::Bar,
+            items: Vec::new(),
+        },
+    );
+
+    for name in SAMPLE_STRINGS {
+        let _ = res.strings.add(name, "Sample text".to_string());
+    }
+
+    let logo = res.images.add("logo.png", Vec::new()).unwrap_or(1);
+
+    for name in ["APP_ICON", "CONTACT_ICON", "SAVE_ICON", "DELETE_ICON"] {
+        let _ = res.icons.add(
+            name,
+            IconResource {
+                image: logo,
+                mask: None,
+                selected: None,
+                caption: "Sample".to_string(),
+            },
+        );
+    }
+
+    file
+}
 
 /// What the screenshot shows on top of the window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -150,7 +221,27 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
 
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut state);
 
-    // The mockup's sample project (fictional).
+    // The mockup's sample project (fictional), with Forms and Images expanded in the drawer.
+    let resources = sample_resources();
+
+    project_drawer::show(
+        engine.widgets(),
+        &state.ids.project_drawer,
+        Some("contacts.prsc"),
+        Some(&resources),
+    );
+
+    if let Some(images) = engine.widgets().get_as_mut::<Expander>(
+        state
+            .ids
+            .project_drawer
+            .section(ResourceKind::Images)
+            .expander,
+    ) {
+        images.set_expanded(true);
+    }
+
+    state.resources = Some(resources);
     app::set_resource_file(&mut state, &mut engine, Some("contacts.prsc"));
     app::set_open_form(
         &mut state,
