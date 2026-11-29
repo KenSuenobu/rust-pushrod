@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#175] Chassis string table: search, edit in place, string references [kenji]
+
 ## [0.3.35] - 2026-11-28
 
 ### Added

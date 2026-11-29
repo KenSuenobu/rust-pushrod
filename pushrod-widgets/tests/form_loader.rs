@@ -254,3 +254,25 @@ fn loading_emits_form_loaded() {
         matches!(loaded[0], EngineEvent::FormLoaded { form, widgets: 3, .. } if form == "main")
     );
 }
+
+#[test]
+fn a_string_resource_property_gives_the_widget_its_text() {
+    let mut file = sample_file();
+    let saved = file
+        .resources
+        .strings
+        .add("SAVE_LABEL", "Save".to_string())
+        .unwrap();
+
+    file.objects[main_form::OK as usize].properties =
+        vec![Property::named("text", FormValue::String(saved))];
+
+    let mut engine = engine();
+    let form = engine.load_form(&file, "main").unwrap();
+    let ok = form.id(main_form::OK).unwrap();
+
+    assert_eq!(
+        engine.widgets().get_as::<Button>(ok).unwrap().get_text(),
+        "Save"
+    );
+}

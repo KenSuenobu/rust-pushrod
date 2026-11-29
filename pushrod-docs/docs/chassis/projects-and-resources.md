@@ -62,7 +62,7 @@ The **Project** section at the top of the window's left drawer shows everything 
 - Below it is one section per kind of resource, in this order: **Forms**, **Menus**, **Strings**, **Images**, **Icons**, and **Files**. Each title shows how many entries the section holds, such as `Strings (12)`.
 - **Click a section's title** to expand or collapse it; the sections below move up or down. Forms starts expanded. A section shows up to six entries and scrolls the rest.
 - Each entry has an icon for its kind: a window for a form, a menu, quoted text for a string, a picture for an image, an icon with a caption, and a page for a file.
-- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**. The other kinds have no editor yet, so the status bar names the one that will open them, for example `SAVE_FAILED: the Strings editor is not available yet`.
+- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**, and a string opens the [string table editor](#the-string-table). The other kinds have no editor yet, so the status bar names the one that will open them, for example `logo.png: the Images editor is not available yet`.
 - **The selection follows the open form.** Opening a project selects its first form, and opening a form selects it in Forms. One entry is selected at a time across the drawer.
 
 There is no tree view. To move through the widgets inside a form, use the Designer's breadcrumb.
@@ -73,6 +73,7 @@ flowchart LR
     show --> first[First form opens and is selected]
     dbl[Double-click an entry] --> kind{Kind?}
     kind -->|Form| designer[Opens in the Designer]
+    kind -->|String| strings[Opens the string table]
     kind -->|Other| status[Status bar names its editor]
     designer --> select[Selected in Forms]
 ```
@@ -88,7 +89,7 @@ The **Project** menu adds, renames, copies, and deletes resources, and copies th
 | **Add Form…** … **Add File…** | the project | Asks for a name, then adds an empty resource of that kind and selects it. A form is an empty 640 by 480 panel. An icon shows the first image, so add an image first. |
 | **Rename…** (**F2**) | the entry selected in the drawer | Asks for the new name, starting from the old one. |
 | **Duplicate** | the selected entry | Adds a copy named `<name>Copy` (or `<NAME>_COPY` for a name in capitals, then `…Copy2` and so on). A form's copy has the same widgets and widget IDs, and no handler file. |
-| **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon shows, or a string an alert uses, cannot be deleted; the status bar names what uses it. |
+| **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon shows, or a string an alert or a widget uses, cannot be deleted; the status bar names what uses it, and for a string a warning lists every user (see [The string table](#the-string-table)). |
 | **Copy ID Constant** | the selected entry | Puts its generated constant on the clipboard, such as `ids::images::LOGO` or `ids::forms::CONTACT_DIALOG`, and says so in the status bar. |
 
 ![The name prompt: Rename form ContactDialog, with PersonDialog typed in the field and the OK and Cancel buttons](/img/screenshots/chassis-rename-prompt.png)
@@ -118,6 +119,67 @@ flowchart LR
     del[Delete Resource: confirm] --> change
     change --> undo[Undo and Redo]
     change --> save[Save: handler file, mod.rs, main.rs, generated code]
+```
+
+## The string table
+
+Labels, messages, and alert text belong in the resource file, so you can change them (and later translate them) without touching code. **Double-click any entry under Strings** in the project drawer to open the string table. It takes the place of the Designer and Code tabs; opening a form brings them back.
+
+![The string table editor: Add, Rename, and Delete buttons and a Search strings field above a table with Name, ID, and Text columns listing the twelve sample strings; SAVE_FAILED (ID 9) is selected and its text, The contact could not be saved., is being edited in place](/img/screenshots/chassis-strings-editor.png)
+
+| To | Do this |
+|---|---|
+| Find a string | **Type in Search strings.** Only the strings whose name or text contains what you typed are listed (case does not matter). Clear the field to see them all. |
+| Sort | **Click a column's header** (Name, ID, or Text); click again to reverse. |
+| Change a string's text | **Double-click its row** (or select it and press **Return**). A field opens over the Text cell. **Return**, or clicking elsewhere, keeps the change; **Escape** throws it away. |
+| Rename a string | Select it and **click Rename**. A field opens over the Name cell. The name follows the same rules as the name prompt (see [Managing resources](#managing-resources)); a name that cannot be used keeps the field open, and the status bar says why. |
+| Add a string | **Click Add.** A string named `NEW_STRING` (then `NEW_STRING_2`, and so on) with empty text is added, and its name opens for editing. |
+| Delete a string | Select it and **click Delete**. Chassis asks first. |
+
+The ID column is the string's ID: it never changes, even when the string is renamed (see **IDs never change** above). Every add, edit, rename, and delete is one step for **Undo** and **Redo**, and **Save** writes it to the resource file.
+
+**A string in use is kept.** A string that an alert or a widget uses cannot be deleted. Delete shows a warning that lists everything that uses it, such as `alert SAVE_ERROR` or `widget OK_BUTTON (text)`, and nothing is deleted. Change or delete those first.
+
+![A warning over the string table: The string SAVE_FAILED is in use. Used by alert SAVE_ERROR. Change or delete those first. One OK button](/img/screenshots/chassis-string-in-use.png)
+
+```mermaid
+flowchart LR
+    open[Double-click a string] --> table[String table]
+    table -->|Search| filter[Only matching strings]
+    table -->|Double-click or Return| text[Edit the text in place]
+    table -->|Rename| name[Edit the name in place]
+    table -->|Add| add[NEW_STRING, name opens for editing]
+    text -->|Return| edit[One undoable change]
+    name -->|Return, usable name| edit
+    name -->|Return, refused name| stay[Field stays open; status bar says why]
+    text -->|Escape| none[No change]
+    name -->|Escape| none
+    table -->|Delete| used{Used by an alert or a widget?}
+    used -->|Yes| warn[Warning lists the users; nothing deleted]
+    used -->|No| ask[Delete or Cancel] --> edit
+```
+
+### Widgets that use a string
+
+A widget's text property can point at a string instead of holding the text itself. The form file stores the string's ID (the **String** value kind in `docs/FORM_FORMAT.md`), and when the form loads, the widget gets the string's current text. Change the string, and every widget that uses it shows the new text, without changing the form.
+
+Chassis shows such a property as `@strings.` and the string's name, for example `@strings.SAVE_FAILED`. Choosing a string for a property in the inspector arrives with the inspector's typed property editors; until then, the `chassis::editors::strings` functions make and remove references:
+
+```rust
+use chassis::editors::strings;
+
+// The widget with object number 3 shows SAVE_FAILED's text in its `text` property.
+strings::set_string_ref(&mut file, 3, "text", "SAVE_FAILED")?;
+
+// Shown as `@strings.SAVE_FAILED`.
+let label = strings::reference_label(&file, save_failed_id);
+
+// Lists `widget OK_BUTTON (text)` for each property that uses it.
+let users = strings::widget_users(&file, "SAVE_FAILED");
+
+// Back to plain text.
+strings::clear_string_ref(&mut file, 3, "text", "Could not save")?;
+# Ok::<(), chassis::project::resources::ResourceError>(())
 ```
 
 ## Ownership is enforced

@@ -109,6 +109,7 @@ Named property value kinds (an unknown kind is skipped like an unknown tag):
 | 3 | Text: `u32` string index |
 | 4 | Color: four bytes, red, green, blue, alpha |
 | 5 | Image: `u32` index into the image pool |
+| 6 | String: `u32` ID of an entry in the resource section's string table; the loader gives the widget that string's text |
 
 The layout kind and alignment codes are stored as written and interpreted by the loader.
 
@@ -172,9 +173,10 @@ Menus nest at most 16 levels; a reader and a writer reject deeper ones.
 ### References
 
 An icon's image IDs name entries of the image table, and an alert's title, message, and button IDs
-name entries of the string table. A reader and a writer reject an ID that names nothing. Alerts
+name entries of the string table, as does a widget property of the String kind. A reader and a
+writer reject an ID that names nothing. Alerts and String properties
 refer to strings, rather than holding text, so a string table per language can replace the strings
-later without touching the alerts.
+later without touching the alerts or the forms.
 
 ## Reading safely
 

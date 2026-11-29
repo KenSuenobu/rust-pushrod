@@ -602,7 +602,8 @@ pub fn duplicate(
 }
 
 /// Returns what uses a resource, so it cannot be deleted: the icons that show an image, and the
-/// alerts whose title, message, or buttons are a string.
+/// alerts whose title, message, or buttons are a string and the widgets whose properties refer
+/// to it ([`widget_users`](crate::editors::strings::widget_users)).
 ///
 /// # Arguments
 ///
@@ -612,7 +613,8 @@ pub fn duplicate(
 ///
 /// # Returns
 ///
-/// The users' descriptions, such as `icon APP_ICON`; empty when nothing uses it.
+/// The users' descriptions, such as `icon APP_ICON` or `widget OK_BUTTON (text)`; empty when
+/// nothing uses it.
 pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
     let Some(id) = id_of(file, kind, name) else {
         return Vec::new();
@@ -633,6 +635,7 @@ pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
                 e.value.title == id || e.value.message == id || e.value.buttons.contains(&id)
             })
             .map(|e| format!("alert {}", e.name))
+            .chain(crate::editors::strings::widget_users(file, name))
             .collect(),
         _ => Vec::new(),
     }
@@ -654,8 +657,8 @@ pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// A [`ResourceError`] if there is no such resource, or an icon or alert still uses it
-/// ([`users`]).
+/// A [`ResourceError`] if there is no such resource, or an icon, alert, or widget still uses
+/// it ([`users`]).
 pub fn delete(file: &mut FormFile, kind: ResourceKind, name: &str) -> Result<(), ResourceError> {
     let Some(id) = id_of(file, kind, name) else {
         return refuse(format!("There is no {} named {name}", kind.noun()));

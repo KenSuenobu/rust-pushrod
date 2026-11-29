@@ -541,18 +541,39 @@ fn double_clicking_another_kind_names_its_editor_and_keeps_the_form() {
     let dir = TempDir::new().unwrap();
 
     open_contacts(&mut engine, &mut state, &dir);
-    click_header(&mut engine, &mut state, ResourceKind::Strings);
-    click_row(&mut engine, &mut state, ResourceKind::Strings, 1, 2);
+    click_header(&mut engine, &mut state, ResourceKind::Images);
+    click_row(&mut engine, &mut state, ResourceKind::Images, 0, 2);
 
     assert_eq!(
         state.message,
-        "STRING_1: the Strings editor is not available yet"
+        "logo.png: the Images editor is not available yet"
     );
     assert_eq!(state.editor.form(), Some("MainWindow"));
 
     // One entry is selected across the drawer.
-    assert_eq!(selected(&mut engine, &state, ResourceKind::Strings), [1]);
+    assert_eq!(selected(&mut engine, &state, ResourceKind::Images), [0]);
     assert!(selected(&mut engine, &state, ResourceKind::Forms).is_empty());
+}
+
+#[test]
+fn double_clicking_a_string_opens_the_string_table() {
+    let (mut engine, mut state) = start();
+    let dir = TempDir::new().unwrap();
+
+    open_contacts(&mut engine, &mut state, &dir);
+    click_header(&mut engine, &mut state, ResourceKind::Strings);
+    click_row(&mut engine, &mut state, ResourceKind::Strings, 1, 2);
+
+    assert!(state.strings.open);
+    assert!(state.message.is_empty());
+    assert!(
+        !engine
+            .widgets()
+            .get(state.ids.strings.root)
+            .unwrap()
+            .is_hidden()
+    );
+    assert_eq!(selected(&mut engine, &state, ResourceKind::Strings), [1]);
 }
 
 #[test]
