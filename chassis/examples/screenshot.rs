@@ -13,13 +13,15 @@
 // limitations under the License.
 
 //! Renders the Chassis window to a PNG, with the mockup's sample project in the status bar, for
-//! the documentation site.  Pass `--menu <index>` to show a menu open (0 is File), and
-//! `--no-inspector` to hide the inspector, as F4 does.
+//! the documentation site.  Pass `--menu <index>` to show a menu open (0 is File),
+//! `--no-inspector` to hide the inspector, as F4 does, and `--palette` to show the command
+//! palette open, as Ctrl+Shift+P does.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
 //! cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
 //! cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
+//! cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
 //! ```
 
 use std::process::ExitCode;
@@ -29,6 +31,7 @@ use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
 use pushrod::input::InputEvent;
+use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::menu::MenuBar;
 
@@ -40,7 +43,7 @@ use pushrod_widgets::menu::MenuBar;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(path) = args.first() else {
-        eprintln!("usage: screenshot <file.png> [--menu <index>] [--no-inspector]");
+        eprintln!("usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--palette]");
         return ExitCode::FAILURE;
     };
     let menu = args
@@ -50,8 +53,9 @@ fn main() -> ExitCode {
         .and_then(|i| i.parse::<usize>().ok());
 
     let hide_inspector = args.iter().any(|a| a == "--no-inspector");
+    let palette = args.iter().any(|a| a == "--palette");
 
-    match render(path, menu, hide_inspector) {
+    match render(path, menu, hide_inspector, palette) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -60,13 +64,15 @@ fn main() -> ExitCode {
     }
 }
 
-/// Renders the window, with a menu open or the inspector hidden if asked, to a PNG.
+/// Renders the window, with a menu or the command palette open or the inspector hidden if asked,
+/// to a PNG.
 ///
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
 /// * `menu` - The menu to open, counting from File; `None` for none.
 /// * `hide_inspector` - `true` to hide the inspector first, as F4 does.
+/// * `palette` - `true` to open the command palette, as Ctrl+Shift+P does.
 ///
 /// # Returns
 ///
@@ -75,7 +81,12 @@ fn main() -> ExitCode {
 /// # Errors
 ///
 /// A message if the window or the file fails.
-fn render(path: &str, menu: Option<usize>, hide_inspector: bool) -> Result<(), String> {
+fn render(
+    path: &str,
+    menu: Option<usize>,
+    hide_inspector: bool,
+    palette: bool,
+) -> Result<(), String> {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
         if std::env::var_os("SDL_VIDEODRIVER").is_none() {
@@ -96,10 +107,10 @@ fn render(path: &str, menu: Option<usize>, hide_inspector: bool) -> Result<(), S
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut state);
 
     // The mockup's sample project (fictional).
-    app::set_resource_file(&mut state, engine.widgets(), Some("contacts.prsc"));
+    app::set_resource_file(&mut state, &mut engine, Some("contacts.prsc"));
     app::set_open_form(
         &mut state,
-        engine.widgets(),
+        &mut engine,
         Some(OpenForm {
             name: "ContactDialog".to_string(),
             widgets: 9,
@@ -107,7 +118,7 @@ fn render(path: &str, menu: Option<usize>, hide_inspector: bool) -> Result<(), S
     );
     app::set_selection(
         &mut state,
-        engine.widgets(),
+        &mut engine,
         Some(Selection {
             name: "OkButton".to_string(),
             type_name: "Button".to_string(),
@@ -135,6 +146,18 @@ fn render(path: &str, menu: Option<usize>, hide_inspector: bool) -> Result<(), S
     if let Some(index) = menu {
         MenuBar::show_menu(engine.widgets(), state.ids.menu_bar, index)
             .map_err(|e| e.to_string())?;
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
+    if palette {
+        let actions: Vec<_> = engine.actions().iter().cloned().collect();
+
+        CommandPalette::open(engine.widgets(), state.ids.palette, &actions)
+            .map_err(|e| e.to_string())?;
+        engine.run_idle(&mut state);
 
         for _ in 0..3 {
             engine.widgets().draw_loop(&mut backend);

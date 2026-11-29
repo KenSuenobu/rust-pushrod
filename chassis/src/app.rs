@@ -24,39 +24,52 @@
 //!    └── StatusBar   contacts.prsc | ContactDialog · 9 widgets | OkButton (Button) … | Grid 8 px
 //! ```
 //!
-//! Every menu item and tool button is bound to a Pushrod action, one per [`Command`], so a menu
-//! item and its tool button are the same command.  **Toggle Inspector** (also **F4**) shows or
-//! hides the [workspace]'s inspector.  Until later issues implement them, the
-//! other commands are stubs: running one records it in [`ChassisState::last_command`] and says
-//! so in the status bar.
+//! Every menu item and tool button is bound to a Pushrod action, one per [`Command`] (see
+//! [`commands`]), so a menu item, its tool button, its keyboard shortcut (shown
+//! beside the menu item), and its entry in the command palette are the same command.
+//! **Ctrl+Shift+P** opens the command palette, which lists every command with its menu and
+//! shortcut.  **Toggle Inspector** (also **F4**) shows or hides the [workspace]'s inspector.
+//! Until later issues implement them, the other commands are stubs: running one records it in
+//! [`ChassisState::last_command`] and says so in the status bar.
+//!
+//! Commands that do not apply are disabled, with their menu items, tool buttons, shortcuts, and
+//! palette entries: Save needs a project, Cut needs a selection, and so on
+//! ([`Command::applies`]).  The setters below update the status bar and the commands together.
 //!
 //! The status bar shows a [`StatusInfo`]: the resource file, the open form and its widget count,
 //! the selection's name, type, position, and size, and the grid size.  Change it with
-//! [`set_resource_file`], [`set_open_form`], [`set_selection`], and [`set_grid`].
+//! [`set_resource_file`], [`set_open_form`], [`set_selection`], and [`set_grid`]; tell the
+//! commands about the undo history with [`set_history`].
 //!
 //! ```mermaid
 //! flowchart LR
 //!     menu[Menu item] --> action[Action]
 //!     tool[Tool button] --> action
+//!     key[Shortcut] --> action
+//!     palette[Command palette] --> action
 //!     action --> stub[Command stub]
 //!     stub --> status[Status bar message]
 //!     selection[Selection changes] --> info[StatusInfo]
 //!     info --> fields[Status bar fields]
+//!     info --> enabled[Commands enabled or disabled]
 //! ```
 
-use pushrod::action::{Action, ActionId, Shortcut};
+use pushrod::action::{Action, ActionId};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::engine::Engine;
 use pushrod::event::{EngineEvent, EngineEventKind};
-use pushrod::geometry::size;
-use pushrod::layout::{Align, Alignment, Column, LayoutParams, SizeHint};
+use pushrod::geometry::{Rect, Size, size};
+use pushrod::layout::{Align, Alignment, ChildInfo, Column, Layout, LayoutParams, SizeHint};
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
-use pushrod_widgets::menu::{BAR_HEIGHT, Menu, MenuBar, MenuItem};
+use pushrod_extra_widgets::command_palette::{CommandPalette, CommandPaletteCallbacks};
+use pushrod_widgets::menu::{BAR_HEIGHT, Menu, MenuBar, MenuItem, shortcut_label};
 use pushrod_widgets::status_bar::{STATUS_BAR_HEIGHT, StatusBar};
 use pushrod_widgets::text::Text;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
+use crate::commands::{self, CommandContext, CommandHost};
+pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
@@ -82,159 +95,15 @@ pub const SHELL_COLOR: Color = Color::RGB(235, 235, 235);
 /// command messages.
 pub const STATUS_FIELDS: usize = 4;
 
+/// The `stretch` value that marks a child of the window as floating, such as the command
+/// palette: it places itself, and the window's column leaves it out.
+pub const FLOATING: u32 = u32::MAX;
+
 /// The estimated width of one character of status bar text, in pixels.
 const CHAR_WIDTH: u32 = 8;
 
 /// The space a status bar field adds around its text: the padding on each side and the divider.
 const FIELD_CHROME: u32 = 24;
-
-/// Every command in Chassis's menus and toolbar.
-///
-/// Each one is a Pushrod action.  For now every command is a stub; the issues that implement
-/// them (for example 1.4, 2.2, and 6.x) replace the stub with the real work.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Command {
-    /// Creates a project.
-    New,
-    /// Opens a project.
-    Open,
-    /// Saves the project.
-    Save,
-    /// Undoes the last change.
-    Undo,
-    /// Redoes the last undone change.
-    Redo,
-    /// Cuts the selection.
-    Cut,
-    /// Copies the selection.
-    Copy,
-    /// Pastes onto the form.
-    Paste,
-    /// Deletes the selection.
-    Delete,
-    /// Selects every widget on the form.
-    SelectAll,
-    /// Shows or hides the inspector.
-    ToggleInspector,
-    /// Switches between the Designer and Code tabs.
-    SwitchTab,
-    /// Brings the selection in front of the other widgets.
-    BringToFront,
-    /// Sends the selection behind the other widgets.
-    SendToBack,
-    /// Aligns the selected widgets.
-    Align,
-    /// Regenerates the project's generated code.
-    GenerateCode,
-    /// Checks the project for missing or orphaned handlers.
-    CheckProject,
-    /// Builds and runs the project.
-    Run,
-    /// Shows what Chassis is.
-    About,
-}
-
-impl Command {
-    /// Every command, in menu order.
-    pub const ALL: [Command; 19] = [
-        Command::New,
-        Command::Open,
-        Command::Save,
-        Command::Undo,
-        Command::Redo,
-        Command::Cut,
-        Command::Copy,
-        Command::Paste,
-        Command::Delete,
-        Command::SelectAll,
-        Command::ToggleInspector,
-        Command::SwitchTab,
-        Command::BringToFront,
-        Command::SendToBack,
-        Command::Align,
-        Command::GenerateCode,
-        Command::CheckProject,
-        Command::Run,
-        Command::About,
-    ];
-
-    /// Returns the command's label, as the menu and the toolbar show it.
-    ///
-    /// # Returns
-    ///
-    /// The label.
-    pub fn label(self) -> &'static str {
-        match self {
-            Command::New => "New",
-            Command::Open => "Open",
-            Command::Save => "Save",
-            Command::Undo => "Undo",
-            Command::Redo => "Redo",
-            Command::Cut => "Cut",
-            Command::Copy => "Copy",
-            Command::Paste => "Paste",
-            Command::Delete => "Delete",
-            Command::SelectAll => "Select All",
-            Command::ToggleInspector => "Toggle Inspector",
-            Command::SwitchTab => "Switch Tab",
-            Command::BringToFront => "Bring to Front",
-            Command::SendToBack => "Send to Back",
-            Command::Align => "Align",
-            Command::GenerateCode => "Generate Code",
-            Command::CheckProject => "Check Project",
-            Command::Run => "Run",
-            Command::About => "About Chassis",
-        }
-    }
-}
-
-/// One entry in a menu: a command, or a separator line.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MenuEntry {
-    /// A command's item.
-    Item(Command),
-    /// A separator line.
-    Separator,
-}
-
-/// The menu bar: each menu's title and its entries, left to right.
-pub const MENUS: [(&str, &[MenuEntry]); 7] = {
-    use Command::*;
-    use MenuEntry::{Item, Separator};
-
-    [
-        ("File", &[Item(New), Item(Open), Item(Save)]),
-        (
-            "Edit",
-            &[
-                Item(Undo),
-                Item(Redo),
-                Separator,
-                Item(Cut),
-                Item(Copy),
-                Item(Paste),
-                Item(Delete),
-                Separator,
-                Item(SelectAll),
-            ],
-        ),
-        ("View", &[Item(ToggleInspector), Item(SwitchTab)]),
-        (
-            "Form",
-            &[Item(BringToFront), Item(SendToBack), Separator, Item(Align)],
-        ),
-        ("Project", &[Item(GenerateCode), Item(CheckProject)]),
-        ("Run", &[Item(Run)]),
-        ("Help", &[Item(About)]),
-    ]
-};
-
-/// The toolbar: groups of commands, with a separator line between groups.
-pub const TOOLBAR: [&[Command]; 3] = [
-    &[Command::New, Command::Open, Command::Save],
-    &[Command::Undo, Command::Redo],
-    &[Command::Run],
-];
 
 /// The form open in the editor.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -340,6 +209,8 @@ pub struct WindowIds {
     pub workspace: WorkspaceIds,
     /// The status bar.
     pub status_bar: WidgetId,
+    /// The command palette, hidden until **Ctrl+Shift+P** opens it.
+    pub palette: WidgetId,
 }
 
 /// Chassis's application state.
@@ -349,8 +220,14 @@ pub struct ChassisState {
     pub ids: WindowIds,
     /// The action behind each command, in [`Command::ALL`] order.
     pub actions: Vec<(Command, ActionId)>,
+    /// The action that opens the command palette (**Ctrl+Shift+P**).
+    pub palette_action: ActionId,
     /// What the status bar describes.
     pub status: StatusInfo,
+    /// There is a change to undo.
+    pub can_undo: bool,
+    /// There is an undone change to redo.
+    pub can_redo: bool,
     /// The last command run, from a menu, the toolbar, or a shortcut.
     pub last_command: Option<Command>,
     /// The message in the status bar's last field; empty for none.
@@ -372,6 +249,79 @@ impl ChassisState {
             .iter()
             .find(|(c, _)| *c == command)
             .map(|(_, id)| *id)
+    }
+
+    /// Returns what the commands depend on, from the status and the undo history.
+    ///
+    /// # Returns
+    ///
+    /// The context [`Command::applies`] decides from.
+    pub fn context(&self) -> CommandContext {
+        CommandContext {
+            project_open: self.status.resource_file.is_some(),
+            form_open: self.status.form.is_some(),
+            widgets: self.status.form.as_ref().map_or(0, |form| form.widgets),
+            selected: self.status.selection.is_some(),
+            can_undo: self.can_undo,
+            can_redo: self.can_redo,
+        }
+    }
+}
+
+/// The window's layout: a column for the bars and the workspace that leaves out the
+/// [`FLOATING`] children, such as the command palette, which places itself when it opens.
+#[derive(Debug)]
+pub struct WindowLayout {
+    /// The column that places everything else.
+    column: Column,
+}
+
+impl WindowLayout {
+    /// Returns the children the column places.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - Every visible child.
+    ///
+    /// # Returns
+    ///
+    /// The children that are not floating.
+    fn placed(children: &[ChildInfo]) -> Vec<ChildInfo> {
+        children
+            .iter()
+            .copied()
+            .filter(|child| child.params.stretch != FLOATING)
+            .collect()
+    }
+}
+
+impl Layout for WindowLayout {
+    /// Measures the children the column places.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - The visible children.
+    /// * `available` - The window's size.
+    ///
+    /// # Returns
+    ///
+    /// The column's size hint.
+    fn measure(&self, children: &[ChildInfo], available: Size) -> SizeHint {
+        self.column.measure(&Self::placed(children), available)
+    }
+
+    /// Places the children the column places; a floating child keeps its position.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - The visible children, floating ones last (they are added last).
+    /// * `bounds` - The window's area.
+    ///
+    /// # Returns
+    ///
+    /// One rectangle per placed child; floating children get none.
+    fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
+        self.column.arrange(&Self::placed(children), bounds)
     }
 }
 
@@ -416,15 +366,12 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         .map(|&command| {
             let mut action = Action::new(command.label());
 
-            match command {
-                Command::Run => action = action.icon(RUN_ICON),
-                Command::ToggleInspector => {
-                    action = action.shortcut(Shortcut::new(
-                        workspace::INSPECTOR_KEY,
-                        workspace::INSPECTOR_MODIFIERS,
-                    ));
-                }
-                _ => {}
+            if let Some(shortcut) = command.shortcut() {
+                action = action.shortcut(shortcut);
+            }
+
+            if command == Command::Run {
+                action = action.icon(RUN_ICON);
             }
 
             (command, engine.add_action(action))
@@ -438,7 +385,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     };
 
     if let Some(root) = engine.widgets().get_mut(ROOT_WIDGET_ID) {
-        root.set_layout(Box::new(Column::new()));
+        root.set_layout(Box::new(WindowLayout {
+            column: Column::new(),
+        }));
     }
 
     let menu_bar = add_menu_bar(engine, width, &action_of);
@@ -456,6 +405,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     fill_width(&mut status);
 
     let status_bar = engine.add_widget(status);
+    let (palette, palette_action) = add_palette(engine, &actions);
 
     let state = ChassisState {
         ids: WindowIds {
@@ -463,14 +413,18 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             toolbar,
             workspace,
             status_bar,
+            palette,
         },
         actions,
+        palette_action,
         status: StatusInfo::default(),
+        can_undo: false,
+        can_redo: false,
         last_command: None,
         message: String::new(),
     };
 
-    refresh_status(engine.widgets(), &state);
+    refresh(engine, &state);
 
     for &(command, action) in &state.actions {
         engine.on_action(action, move |state: &mut ChassisState, ui| {
@@ -523,7 +477,15 @@ fn add_menu_bar(
 
         for entry in entries {
             menu = match entry {
-                MenuEntry::Item(command) => menu.item(MenuItem::new(command.label())),
+                MenuEntry::Item(command) => {
+                    let mut item = MenuItem::new(command.label());
+
+                    if let Some(shortcut) = command.shortcut() {
+                        item = item.shortcut_text(shortcut_label(&shortcut));
+                    }
+
+                    menu.item(item)
+                }
                 MenuEntry::Separator => menu.separator(),
             };
         }
@@ -608,6 +570,39 @@ fn add_toolbar(
     toolbar
 }
 
+/// Adds the command palette: every command, with its menu as its category and its shortcut,
+/// opened by **Ctrl+Shift+P** just below the menu bar.  It floats, so the window's column leaves
+/// it out.
+///
+/// # Arguments
+///
+/// * `engine` - The engine, with every command's action already added.
+/// * `actions` - Each command's action.
+///
+/// # Returns
+///
+/// The palette's ID and the ID of the action that opens it.
+fn add_palette(
+    engine: &mut Engine<ChassisState>,
+    actions: &[(Command, ActionId)],
+) -> (WidgetId, ActionId) {
+    let mut palette = CommandPalette::new(engine.actions()).top(BAR_HEIGHT as i32);
+
+    for &(command, action) in actions {
+        palette.set_category(action, command.category());
+    }
+
+    palette.set_layout_params(LayoutParams {
+        stretch: FLOATING,
+        ..LayoutParams::default()
+    });
+
+    let palette = engine.add_widget(palette);
+    let open = engine.install_command_palette(palette);
+
+    (palette, open)
+}
+
 /// Runs a command that is not implemented yet: remembers it and says so in the status bar.
 ///
 /// # Arguments
@@ -621,45 +616,87 @@ pub fn run_stub(state: &mut ChassisState, cache: &mut WidgetCache, command: Comm
     refresh_status(cache, state);
 }
 
-/// Shows a resource file in the status bar.
+/// Shows a resource file in the status bar, and enables or disables the commands that need a
+/// project.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
-/// * `cache` - The widget cache.
+/// * `host` - The engine or a `Ui` handle.
 /// * `name` - The resource file's name; `None` when no project is open.
-pub fn set_resource_file(state: &mut ChassisState, cache: &mut WidgetCache, name: Option<&str>) {
+pub fn set_resource_file(
+    state: &mut ChassisState,
+    host: &mut impl CommandHost,
+    name: Option<&str>,
+) {
     state.status.resource_file = name.map(str::to_string);
-    refresh_status(cache, state);
+    refresh(host, state);
 }
 
-/// Shows the open form in the status bar.
+/// Shows the open form in the status bar, and enables or disables the commands that need a
+/// form.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
-/// * `cache` - The widget cache.
+/// * `host` - The engine or a `Ui` handle.
 /// * `form` - The open form; `None` when no form is open.
-pub fn set_open_form(state: &mut ChassisState, cache: &mut WidgetCache, form: Option<OpenForm>) {
+pub fn set_open_form(
+    state: &mut ChassisState,
+    host: &mut impl CommandHost,
+    form: Option<OpenForm>,
+) {
     state.status.form = form;
-    refresh_status(cache, state);
+    refresh(host, state);
 }
 
-/// Shows the selection in the status bar.  The designer calls this whenever the selection
-/// changes, moves, or is resized.
+/// Shows the selection in the status bar, and enables or disables the commands that need a
+/// selection.  The designer calls this whenever the selection changes, moves, or is resized.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
-/// * `cache` - The widget cache.
+/// * `host` - The engine or a `Ui` handle.
 /// * `selection` - The selected widget; `None` when nothing is selected.
 pub fn set_selection(
     state: &mut ChassisState,
-    cache: &mut WidgetCache,
+    host: &mut impl CommandHost,
     selection: Option<Selection>,
 ) {
     state.status.selection = selection;
-    refresh_status(cache, state);
+    refresh(host, state);
+}
+
+/// Tells the commands about the undo history: Undo and Redo are enabled only when there is
+/// something to undo or redo.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+/// * `can_undo` - There is a change to undo.
+/// * `can_redo` - There is an undone change to redo.
+pub fn set_history(
+    state: &mut ChassisState,
+    host: &mut impl CommandHost,
+    can_undo: bool,
+    can_redo: bool,
+) {
+    state.can_undo = can_undo;
+    state.can_redo = can_redo;
+    refresh(host, state);
+}
+
+/// Writes the state into the window: the status bar's fields, and each command's action
+/// enabled when it applies ([`Command::applies`]) and disabled otherwise.
+///
+/// # Arguments
+///
+/// * `host` - The engine or a `Ui` handle.
+/// * `state` - The application state.
+pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
+    refresh_status(host.widgets(), state);
+    commands::update_enabled(host, &state.actions, &state.context());
 }
 
 /// Shows the grid size in the status bar.

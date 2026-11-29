@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.31] - 2026-11-28
+
+### Added
+
+- [#170] Chassis command shortcuts, enable rules, and command palette [kenji]
+
 ## [0.3.30] - 2026-11-28
 
 ### Added

@@ -398,11 +398,13 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Acceptance Criteria.**
 
-- Every command reachable from menu and shortcut, toolbar where shown
-- Commands disabled when not applicable
-- Shortcut list on the docs site
+- [x] Every command reachable from menu and shortcut, toolbar where shown
+- [x] Commands disabled when not applicable
+- [x] Shortcut list on the docs site
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 1.1 ([#168](https://github.com/KenSuenobu/rust-pushrod/issues/168)); Pushrod: Pushrod 9.5 [#97](https://github.com/KenSuenobu/rust-pushrod/issues/97) Actions and keyboard shortcuts: shared commands for menus, toolbars, and buttons; Extra widgets: extra-widgets 6.9 [#305](https://github.com/KenSuenobu/rust-pushrod/issues/305) Command palette
+
+**Status:** done (#170). `chassis/src/commands.rs` (`Command`, `Command::shortcut`, `Command::category`, `Command::applies`, `CommandContext`, `CommandHost`, `update_enabled`, `MENUS`, `TOOLBAR`): every command is an action with its platform-standard shortcut (Ctrl, or Cmd on macOS; Del, F4, F12, F5), shown beside its menu item, and is enabled only when it applies. `app::set_resource_file`, `set_open_form`, `set_selection`, and `set_history` update the commands. **Ctrl+Shift+P** opens the command palette listing every command. Tests in `chassis/tests/commands.rs`. Docs: `pushrod-docs/docs/chassis/keyboard-shortcuts.md`.
 
 **Technical Stack.** Rust, Pushrod
 

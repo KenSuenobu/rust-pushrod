@@ -131,6 +131,23 @@ fn ok_button() -> Selection {
     }
 }
 
+/// Opens the fictional project, form, and selection, with history to undo and redo, so every
+/// command applies and is enabled.
+fn everything_applies(engine: &mut Engine<ChassisState>, state: &mut ChassisState) {
+    app::set_resource_file(state, engine, Some("contacts.prsc"));
+    app::set_open_form(
+        state,
+        engine,
+        Some(OpenForm {
+            name: "ContactDialog".to_string(),
+            widgets: 9,
+        }),
+    );
+    app::set_selection(state, engine, Some(ok_button()));
+    app::set_history(state, engine, true, true);
+    settle(engine, state);
+}
+
 #[test]
 fn the_menu_bar_has_the_seven_menus_in_order() {
     let (mut engine, state) = start();
@@ -212,6 +229,8 @@ fn the_bars_stack_from_top_to_bottom_and_fill_the_width() {
 #[test]
 fn toolbar_buttons_run_their_commands() {
     let (mut engine, mut state) = start();
+
+    everything_applies(&mut engine, &mut state);
     let items = engine
         .widgets()
         .get_as::<Toolbar>(state.ids.toolbar)
@@ -240,6 +259,8 @@ fn toolbar_buttons_run_their_commands() {
 #[test]
 fn menus_open_and_their_items_run_their_commands() {
     let (mut engine, mut state) = start();
+
+    everything_applies(&mut engine, &mut state);
     let bar = state.ids.menu_bar;
     let menus = engine.widgets().get_as::<MenuBar>(bar).unwrap().menus();
     let titles = engine.widgets().get_as::<MenuBar>(bar).unwrap().titles();
@@ -268,6 +289,8 @@ fn menus_open_and_their_items_run_their_commands() {
 #[test]
 fn every_command_has_an_action_that_runs_its_stub() {
     let (mut engine, mut state) = start();
+
+    everything_applies(&mut engine, &mut state);
 
     for command in Command::ALL {
         let action = state.action(command).unwrap();
@@ -298,16 +321,16 @@ fn the_status_bar_starts_empty() {
 fn the_status_bar_follows_the_selection() {
     let (mut engine, mut state) = start();
 
-    app::set_resource_file(&mut state, engine.widgets(), Some("contacts.prsc"));
+    app::set_resource_file(&mut state, &mut engine, Some("contacts.prsc"));
     app::set_open_form(
         &mut state,
-        engine.widgets(),
+        &mut engine,
         Some(OpenForm {
             name: "ContactDialog".to_string(),
             widgets: 9,
         }),
     );
-    app::set_selection(&mut state, engine.widgets(), Some(ok_button()));
+    app::set_selection(&mut state, &mut engine, Some(ok_button()));
 
     assert_eq!(
         status_texts(&mut engine, &state)[..STATUS_FIELDS],
@@ -323,13 +346,13 @@ fn the_status_bar_follows_the_selection() {
     let mut moved = ok_button();
 
     moved.x = 328;
-    app::set_selection(&mut state, engine.widgets(), Some(moved));
+    app::set_selection(&mut state, &mut engine, Some(moved));
     assert_eq!(
         status_texts(&mut engine, &state)[2],
         "OkButton (Button)  x 328  y 230  90 × 28"
     );
 
-    app::set_selection(&mut state, engine.widgets(), None);
+    app::set_selection(&mut state, &mut engine, None);
     app::set_grid(&mut state, engine.widgets(), 16);
     assert_eq!(status_texts(&mut engine, &state)[2], "No selection");
     assert_eq!(status_texts(&mut engine, &state)[3], "Grid 16 px");
@@ -339,7 +362,7 @@ fn the_status_bar_follows_the_selection() {
 fn the_status_fields_sit_on_the_left_and_the_last_fills_the_bar() {
     let (mut engine, mut state) = start();
 
-    app::set_selection(&mut state, engine.widgets(), Some(ok_button()));
+    app::set_selection(&mut state, &mut engine, Some(ok_button()));
 
     let bar = engine
         .widgets()

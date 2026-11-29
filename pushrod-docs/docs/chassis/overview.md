@@ -70,7 +70,7 @@ The panes are empty for now apart from their captions; the project tree, the wid
 
 ## Menus
 
-![The Edit menu open: Undo, Redo, a separator, Cut, Copy, Paste, Delete, a separator, and Select All](/img/screenshots/chassis-edit-menu.png)
+![The Edit menu open: Undo and Redo dimmed, a separator, Cut, Copy, Paste, Delete, a separator, and Select All, each with its shortcut on the right](/img/screenshots/chassis-edit-menu.png)
 
 Click a menu's title to open it, then click an item; or press, drag to the item, and release. **Escape** or a click outside closes the menu.
 
@@ -84,7 +84,9 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **Run** | Run |
 | **Help** | About Chassis |
 
-Each menu item and its toolbar button run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. The other commands are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
+Each menu item, its toolbar button, its keyboard shortcut (shown on the right of the menu item), and its entry in the command palette (**Ctrl+Shift+P**) run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). A command that does not apply is dimmed everywhere and its shortcut does nothing: **Save** needs an open project, **Cut** a selected widget. See [Keyboard shortcuts](keyboard-shortcuts.md) for every shortcut and when each command applies.
+
+**View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. The other commands are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
 
 ## Status bar
 
@@ -101,16 +103,17 @@ The last part of the bar shows messages from commands. The fields update as soon
 
 ## For developers
 
-The window is built by `chassis::app::build`, which returns the application state (`ChassisState`). The designer updates the status bar through:
+The window is built by `chassis::app::build`, which returns the application state (`ChassisState`). The designer updates the status bar, and enables or disables the commands to match, through these functions. `host` is the `Engine` while setting up, or the `Ui` handle inside a callback:
 
 | Function | Changes |
 |---|---|
-| `app::set_resource_file(state, cache, Some("contacts.prsc"))` | The resource file. |
-| `app::set_open_form(state, cache, Some(OpenForm { name, widgets }))` | The open form. |
-| `app::set_selection(state, cache, Some(Selection { name, type_name, x, y, width, height }))` | The selection. |
+| `app::set_resource_file(state, host, Some("contacts.prsc"))` | The resource file. |
+| `app::set_open_form(state, host, Some(OpenForm { name, widgets }))` | The open form. |
+| `app::set_selection(state, host, Some(Selection { name, type_name, x, y, width, height }))` | The selection. |
+| `app::set_history(state, host, can_undo, can_redo)` | Whether Undo and Redo apply. |
 | `app::set_grid(state, cache, 8)` | The grid size. |
 
-Each command is a `Command` with its own action (`ChassisState::action(command)`).
+Each command is a `chassis::commands::Command` with its own action (`ChassisState::action(command)`); see [Keyboard shortcuts](keyboard-shortcuts.md#for-developers).
 
 The workspace is built by `chassis::workspace::build`; its widgets are in `ChassisState::ids.workspace` (a `WorkspaceIds`: the outer `split`, the `drawer` split, and the `project`, `palette`, `editor`, and `inspector` panes, which later features add their widgets to). The panes' opening and narrowest sizes are the constants `DRAWER_W`, `DRAWER_MIN`, `EDITOR_MIN`, `INSPECTOR_W`, `INSPECTOR_MIN`, `PROJECT_H`, `PROJECT_MIN`, and `PALETTE_MIN`.
 
@@ -125,4 +128,5 @@ To render the window to an image, as for the screenshots on this page:
 cargo run -p chassis --example screenshot -- chassis-window.png
 cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
 cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
+cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
 ```

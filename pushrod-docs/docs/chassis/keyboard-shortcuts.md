@@ -1,0 +1,75 @@
+---
+sidebar_position: 2
+title: Keyboard shortcuts
+description: Every Chassis command with its menu, toolbar button, and keyboard shortcut, when each one applies, and the command palette.
+---
+
+# Keyboard shortcuts
+
+Every command in Chassis can be reached from its menu and from its keyboard shortcut, and the most used ones from the toolbar too. The keys are the ones you know from Delphi and VS Code. A menu shows each command's shortcut on the right of its item.
+
+## Shortcuts
+
+On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the screenshots on this site were taken on macOS).
+
+| Command | Menu | Toolbar | Windows and Linux | macOS | Applies when |
+|---|---|---|---|---|---|
+| New | File | New | **Ctrl+N** | **Cmd+N** | always |
+| Open | File | Open | **Ctrl+O** | **Cmd+O** | always |
+| Save | File | Save | **Ctrl+S** | **Cmd+S** | a project is open |
+| Undo | Edit | Undo | **Ctrl+Z** | **Cmd+Z** | there is a change to undo |
+| Redo | Edit | Redo | **Ctrl+Y** | **Shift+Cmd+Z** | there is an undone change to redo |
+| Cut | Edit | | **Ctrl+X** | **Cmd+X** | a widget is selected |
+| Copy | Edit | | **Ctrl+C** | **Cmd+C** | a widget is selected |
+| Paste | Edit | | **Ctrl+V** | **Cmd+V** | a form is open |
+| Delete | Edit | | **Del** | **Del** | a widget is selected |
+| Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets |
+| Toggle Inspector | View | | **F4** | **F4** | always |
+| Switch Tab | View | | **F12** | **F12** | a form is open |
+| Bring to Front | Form | | | | a widget is selected |
+| Send to Back | Form | | | | a widget is selected |
+| Align | Form | | | | a widget is selected |
+| Generate Code | Project | | | | a project is open |
+| Check Project | Project | | | | a project is open |
+| Run | Run | Run ▶ | **F5** | **F5** | a project is open |
+| About Chassis | Help | | | | always |
+| Command palette | | | **Ctrl+Shift+P** | **Ctrl+Shift+P** | always |
+
+A command that does not apply is dimmed in its menu, on the toolbar, and in the command palette, and its shortcut does nothing. As soon as you open a project, open a form, or select a widget, the commands that need it come on.
+
+```mermaid
+flowchart LR
+    change[Open a project or form, select a widget, or undo] --> applies[Each command checks whether it applies]
+    applies --> menu[Menu item]
+    applies --> tool[Toolbar button]
+    applies --> key[Keyboard shortcut]
+    applies --> palette[Command palette entry]
+```
+
+## Command palette
+
+Press **Ctrl+Shift+P** to open the command palette just below the menu bar. It lists every command with its menu and its shortcut.
+
+![The command palette open below the menu bar: a search field, then New, Open, Save, Undo, Redo, Cut, Copy, Paste, Delete, and Select All, each with its menu on the left and its shortcut on the right; Undo and Redo are dimmed](/img/screenshots/chassis-command-palette.png)
+
+- **Type** a few letters of a command's name to narrow the list: `tog ins` finds **Toggle Inspector**.
+- **Up** and **Down** move the selection; **Return** runs the selected command and closes the palette.
+- **Escape**, or a click outside the palette, closes it without running anything.
+- Commands that do not apply are dimmed; **Return** on one does nothing.
+- With nothing typed, the commands you ran most recently come first.
+
+## For developers
+
+The commands live in `chassis::commands`:
+
+| Item | Does |
+|---|---|
+| `Command` | Every command; `Command::ALL` lists them in menu order. |
+| `Command::label()` | The name the menu, the toolbar, and the palette show. |
+| `Command::shortcut()` | The command's `Shortcut` for the platform, or `None`. |
+| `Command::category()` | The title of the command's menu, shown in the palette. |
+| `Command::applies(&context)` | Whether the command can run, from a `CommandContext` (project open, form open, widget count, selection, undo and redo). |
+| `update_enabled(host, actions, &context)` | Enables the actions of the commands that apply and disables the rest. |
+| `MENUS`, `TOOLBAR` | The menu bar's menus and the toolbar's groups. |
+
+`chassis::app::build` registers one Pushrod [action](../events/actions-and-keyboard-shortcuts.md) per command with its shortcut, binds the menu items and toolbar buttons to it, and adds the [command palette](../extra-widgets/command-palette.md) (`ChassisState::ids.palette`, opened by the action `ChassisState::palette_action`). `app::set_resource_file`, `app::set_open_form`, `app::set_selection`, and `app::set_history` update the status bar and call `update_enabled`, so the designer never enables a command by hand.
