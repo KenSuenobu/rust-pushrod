@@ -209,15 +209,13 @@ impl ResourceSet {
     ///
     /// # Arguments
     ///
-    /// * `id` - The form's ID (its position in the file, from 1).
+    /// * `id` - The form's stable ID.
     ///
     /// # Returns
     ///
     /// The name, or `None` if the set has no such form.
     pub fn form_name(&self, id: FormId) -> Option<&str> {
-        let index = usize::try_from(id.get()).ok()?.checked_sub(1)?;
-
-        self.file.forms.get(index).map(|f| f.name.as_str())
+        self.file.form_by_id(id.get()).map(|f| f.name.as_str())
     }
 
     /// Returns a string.

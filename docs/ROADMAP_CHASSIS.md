@@ -568,13 +568,15 @@ Project model, open and save, the project drawer, and editors for forms, strings
 
 **Acceptance Criteria.**
 
-- Renaming a form renames its handler file and generated code; the project still builds
-- Copy ID Constant copies the exact generated name
-- IDs never change when other resources are added or removed
+- [x] Renaming a form renames its handler file and generated code; the project still builds
+- [x] Copy ID Constant copies the exact generated name
+- [x] IDs never change when other resources are added or removed
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 2.3 ([#173](https://github.com/KenSuenobu/rust-pushrod/issues/173)); Pushrod: Pushrod 6.11 [#154](https://github.com/KenSuenobu/rust-pushrod/issues/154) Resource kinds: strings, images, icons, files, menus, and alerts, Pushrod 6.12 [#155](https://github.com/KenSuenobu/rust-pushrod/issues/155) Typed resource IDs: generated constants per resource kind, Pushrod 1.15 [#81](https://github.com/KenSuenobu/rust-pushrod/issues/81) Undo and redo command stack
 
 **Technical Stack.** Rust
+
+**Status:** done (#174). `chassis/src/project/resources.rs` (`add`, `rename`, `duplicate`, `delete`, `validate_name`, `id_constant`) changes the resource file in memory; `chassis/src/resource_commands.rs` runs **Add Form…** … **Add File…**, **Rename…** (F2), **Duplicate**, **Delete Resource…**, and **Copy ID Constant** from the **Project** menu and the command palette, each change one step on Pushrod's undo stack (Undo and Redo now run). `chassis/src/name_prompt.rs` asks for names and checks them as they are typed. On Save, `chassis/src/project/form_files.rs` moves a renamed form's handler file and changes its `mod` line and its two references in `src/main.rs`; a deleted form's handler file is kept. Pushrod gains stable form IDs (`FormEntry::id`, a form ID table in the resource section, older files keep their numbering), `codegen::constant_name` and `module_name`, and `WidgetCache::set_clipboard_text`. The right-click context menu waits for Pushrod 2.19 (#88); the commands are in the Project menu until then. Tests in `chassis/tests/resources.rs`, `form_files.rs` (including a real build after a rename), and `manage_resources.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
 

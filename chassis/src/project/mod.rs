@@ -34,9 +34,11 @@
 //! [`save_project`]).
 
 mod error;
+pub mod form_files;
 pub(crate) mod handlers;
 pub mod io;
 mod manifest;
+pub mod resources;
 
 use std::path::{Component, Path, PathBuf};
 

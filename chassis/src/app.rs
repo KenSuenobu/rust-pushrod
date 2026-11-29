@@ -108,8 +108,10 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
+use crate::name_prompt::{self, NamePromptIds};
 use crate::project::{Project, ProjectError, new_project, open_project, save_project};
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
+use crate::resource_commands::{self, NameRequest};
 use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
@@ -298,6 +300,8 @@ pub struct WindowIds {
     pub status_bar: WidgetId,
     /// The command palette, hidden until **Ctrl+Shift+P** opens it.
     pub palette: WidgetId,
+    /// The name prompt that Add and Rename open, hidden until then.
+    pub name_prompt: NamePromptIds,
 }
 
 /// Chassis's application state.
@@ -330,6 +334,11 @@ pub struct ChassisState {
     pub folder: PathBuf,
     /// An alert is asking whether to save, so another New, Open, or close waits for it.
     pub confirming: bool,
+    /// What the open name prompt is asking for; `None` while it is closed.
+    pub name_request: Option<NameRequest>,
+    /// The entry selected in the project drawer, which Rename, Duplicate, Delete Resource, and
+    /// Copy ID Constant work on; `None` when nothing is selected.
+    pub drawer_selection: Option<(ResourceKind, String)>,
 }
 
 impl ChassisState {
@@ -360,6 +369,7 @@ impl ChassisState {
             form_open: self.status.form.is_some(),
             widgets: self.status.form.as_ref().map_or(0, |form| form.widgets),
             selected: self.status.selection.is_some(),
+            resource_selected: self.drawer_selection.is_some(),
             can_undo: self.can_undo,
             can_redo: self.can_redo,
         }
@@ -506,6 +516,18 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
     let status_bar = engine.add_widget(status);
     let (palette, palette_action) = add_palette(engine, &actions);
+    let name_prompt = name_prompt::build(engine);
+
+    // The prompt is placed when it opens, not by the window's column.
+    if let Some(prompt) = engine.widgets().get_mut(name_prompt.root) {
+        prompt.set_layout_params(LayoutParams {
+            stretch: FLOATING,
+            ..prompt.layout_params()
+        });
+    }
+
+    // The undo stack holds changes to the project only, not typing in the dialogs' fields.
+    engine.set_text_undo(false);
 
     let state = ChassisState {
         ids: WindowIds {
@@ -516,6 +538,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             editor_tabs,
             status_bar,
             palette,
+            name_prompt,
         },
         actions,
         palette_action,
@@ -529,6 +552,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         resources: None,
         folder: std::env::current_dir().unwrap_or_default(),
         confirming: false,
+        name_request: None,
+        drawer_selection: None,
     };
 
     refresh(engine, &state);
@@ -556,6 +581,19 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 state.last_command = Some(command);
                 save(state, ui);
             }
+            Command::Undo => {
+                state.last_command = Some(command);
+                ui.undo(state);
+                resource_commands::sync_history(state, ui);
+            }
+            Command::Redo => {
+                state.last_command = Some(command);
+                ui.redo(state);
+                resource_commands::sync_history(state, ui);
+            }
+            command if resource_commands::handles(command) => {
+                resource_commands::run(state, ui, command);
+            }
             _ => run_stub(state, ui.widgets(), command),
         });
     }
@@ -564,7 +602,15 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     // opens the entry in its editor.
     for section in state.ids.project_drawer.sections {
         engine.on_selection_change(section.list, move |state: &mut ChassisState, ui| {
-            project_drawer::select_only(ui.widgets(), &state.ids.project_drawer, section.list);
+            // A list also reports the selection a new project's entries cleared; only a list
+            // that now has a selection takes it from the others.
+            let drawer = state.ids.project_drawer;
+
+            if project_drawer::selected_entry(ui.widgets(), &drawer, section.list).is_some() {
+                project_drawer::select_only(ui.widgets(), &drawer, section.list);
+            }
+
+            resource_commands::sync_selection(state, ui);
         });
         engine.on_activate(section.list, move |state: &mut ChassisState, ui| {
             let drawer = state.ids.project_drawer;
@@ -576,6 +622,12 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             }
         });
     }
+
+    // The name prompt checks the name as it is typed.
+    engine.on_text_change(
+        state.ids.name_prompt.field,
+        |state: &mut ChassisState, ui| resource_commands::name_changed(state, ui),
+    );
 
     // Closing the window asks to save first, like New and Open.
     engine.on_close_request(|state: &mut ChassisState, ui| {
@@ -810,6 +862,9 @@ pub fn set_open_form(
         &state.ids.project_drawer,
         form.as_ref().map(|form| form.name.as_str()),
     );
+    state.drawer_selection = form
+        .as_ref()
+        .map(|form| (ResourceKind::Forms, form.name.clone()));
     state.status.form = form;
     refresh(host, state);
 }
@@ -1054,6 +1109,10 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
     state.status.modified = false;
     state.status.selection = None;
     set_open_form(state, host, form);
+
+    // The undo history belonged to the project that was open before.
+    host.clear_undo();
+    resource_commands::sync_history(state, host);
 }
 
 /// Counts the widgets placed on a form: every object under its root, not the root itself.
@@ -1066,7 +1125,7 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
 /// # Returns
 ///
 /// How many widgets the form has.
-fn count_widgets(file: &FormFile, root: u32) -> usize {
+pub(crate) fn count_widgets(file: &FormFile, root: u32) -> usize {
     file.children(root)
         .into_iter()
         .map(|child| 1 + count_widgets(file, child))

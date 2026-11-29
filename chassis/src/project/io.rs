@@ -41,11 +41,12 @@ use std::path::{Path, PathBuf};
 use pushrod::form::{FormFile, ObjectRecord};
 use pushrod::registry::WidgetRegistry;
 
+use super::form_files::{form_changes, stale_wiring};
 use super::{HANDLERS_DIR, Project, ProjectError, form_module};
 use crate::codegen::create_main;
 
 /// The Pushrod release a new project depends on: the one Chassis is built with.
-pub const PUSHROD_VERSION: &str = "0.3.34";
+pub const PUSHROD_VERSION: &str = "0.3.35";
 
 /// The name of the form a new project starts with.
 pub const FIRST_FORM: &str = "MainWindow";
@@ -349,7 +350,10 @@ pub fn open_project(path: impl AsRef<Path>) -> Result<Project, ProjectError> {
     Project::load(project_dir(path.as_ref()))
 }
 
-/// Saves a project: writes the resource file and regenerates `src/generated/`.
+/// Saves a project: writes the resource file and regenerates `src/generated/`.  Forms renamed
+/// or deleted since the last save bring their files along first (see
+/// [`form_files`](super::form_files)): a renamed form's handler file, its `mod` line, and its
+/// references in `src/main.rs` follow the new name, and wiring no longer generated is removed.
 ///
 /// # Arguments
 ///
@@ -369,6 +373,32 @@ pub fn save_project(
     file: FormFile,
     registry: &WidgetRegistry,
 ) -> Result<Vec<PathBuf>, ProjectError> {
+    let changes = project
+        .resource_file()
+        .map(|saved| form_changes(saved, &file))
+        .unwrap_or_default();
+    let stale = stale_wiring(&changes, &file);
+
+    // The new file is checked before anything on disk changes.
+    file.validate().map_err(|e| ProjectError::Resources {
+        path: project
+            .resource_path()
+            .map(PathBuf::from)
+            .unwrap_or_default(),
+        message: e.to_string(),
+    })?;
+
+    for (old, new) in &changes.renamed {
+        project.rename_form_files(old, new)?;
+    }
+
     project.save_resources(file)?;
-    crate::cli::generate(project, registry)
+
+    let written = crate::cli::generate(project, registry)?;
+
+    for rel in stale {
+        project.remove_generated(rel)?;
+    }
+
+    Ok(written)
 }

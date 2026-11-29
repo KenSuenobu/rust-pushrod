@@ -413,6 +413,8 @@ fn every_shortcut_runs_its_command_when_it_applies() {
             continue;
         };
 
+        // Undo and Redo really run and change the history; give each shortcut both again.
+        app::set_history(&mut state, &mut engine, true, true);
         state.last_command = None;
         press_shortcut(&mut engine, &mut state, shortcut);
         assert_eq!(state.last_command, Some(command), "{command:?}");

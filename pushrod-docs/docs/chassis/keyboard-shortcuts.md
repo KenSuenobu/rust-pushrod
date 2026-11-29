@@ -29,6 +29,9 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Bring to Front | Form | | | | a widget is selected |
 | Send to Back | Form | | | | a widget is selected |
 | Align | Form | | | | a widget is selected |
+| Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | Project | | | | a project is open |
+| Rename… | Project | | **F2** | **F2** | a resource is selected in the project drawer |
+| Duplicate, Delete Resource…, Copy ID Constant | Project | | | | a resource is selected in the project drawer |
 | Generate Code | Project | | | | a project is open |
 | Check Project | Project | | | | a project is open |
 | Run | Run | Run ▶ | **F5** | **F5** | a project is open |

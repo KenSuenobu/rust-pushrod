@@ -24,8 +24,10 @@ pub mod cli;
 pub mod codegen;
 pub mod commands;
 pub mod editor_tabs;
+pub mod name_prompt;
 pub mod project;
 pub mod project_drawer;
+pub mod resource_commands;
 pub mod workspace;
 
 pub use project::{Handler, Ownership, Project, ProjectError};

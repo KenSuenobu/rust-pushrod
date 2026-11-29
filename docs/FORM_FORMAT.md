@@ -59,6 +59,13 @@ once.
 
 `count: u32`, then per form: `name: u32` (string index), `root: u32` (object number).
 
+Each form also has a **stable ID**, used by the generated `forms::` constants (`FormId`). Like a
+resource ID it is assigned once, from `1`, and never reused or renumbered: removing a form leaves
+every other form's ID alone. When the IDs are simply `1, 2, 3, ...` in table order and none has
+been retired, nothing more is written; otherwise the resource section carries a form ID table
+(tag `7`, below). A file without that table numbers its forms in table order, so files written
+before stable form IDs keep their numbering.
+
 ## Object table
 
 `count: u32`, then one 48-byte record per object; the **object number is the record's index**.
@@ -131,6 +138,7 @@ do not break older readers. A table that is empty is not written, and a known ta
 | 4 | Files | `mime`, `data` |
 | 5 | Menus | `kind: u8` (`0` menu bar, `1` context menu), then an item list |
 | 6 | Alerts | `kind: u8` (`0` info, `1` warning, `2` error, `3` question), `title: u32`, `message: u32`, `count: u32`, then `count` button `u32`s (all string IDs) |
+| 7 | Form IDs | not a resource table: `next_id: u32`, `count: u32` (the number of forms), then one `id: u32` per form in form table order. A reader rejects `0`, a repeated ID, an ID at or above `next_id`, and a count that differs from the form table's |
 
 Here `text`, `mime`, and names are a `u32` length and that many UTF-8 bytes (stored inline, not in
 the string pool), and `data` is a `u32` length and that many bytes.

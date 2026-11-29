@@ -269,6 +269,8 @@ fn toolbar_buttons_run_their_commands() {
     ];
 
     for (button, command) in items.into_iter().zip(expected) {
+        // Undo and Redo really run, and change what applies; start each click from everything.
+        everything_applies(&mut engine, &mut state);
         click(&mut engine, &mut state, button);
         assert_eq!(state.last_command, Some(command));
         // New and Open open a file chooser; close it so the next button can be clicked.
@@ -320,7 +322,9 @@ fn every_command_has_an_action_that_runs_its_stub() {
     for command in Command::ALL {
         let action = state.action(command).unwrap();
 
-        assert!(engine.trigger_action(action));
+        // Undo and Redo really run, and change what applies; start each one from everything.
+        everything_applies(&mut engine, &mut state);
+        assert!(engine.trigger_action(action), "{command:?}");
         settle(&mut engine, &mut state);
         assert_eq!(state.last_command, Some(command));
     }

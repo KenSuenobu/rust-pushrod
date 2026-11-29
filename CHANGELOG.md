@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.35] - 2026-11-28
+
+### Added
+
+- [#174] Chassis resources: add, rename, duplicate, delete, Copy ID Constant [kenji]
+
 ## [0.3.34] - 2026-11-28
 
 ### Added

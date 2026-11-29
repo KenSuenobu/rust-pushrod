@@ -54,6 +54,9 @@ pub(super) mod table_tag {
     pub const MENUS: u16 = 5;
     /// The alert table.
     pub const ALERTS: u16 = 6;
+    /// The stable IDs of the forms, in form table order.  Written only when they are not
+    /// simply 1, 2, 3, ...
+    pub const FORM_IDS: u16 = 7;
 }
 
 /// The deepest a menu may nest submenus; deeper menus are rejected when read or written.
@@ -809,6 +812,89 @@ fn read_items(r: &mut Reader<'_>, depth: usize) -> Result<Vec<MenuItem>, FormErr
         }
     }
     Ok(out)
+}
+
+/// Appends the form ID table to a resource section: `next_id: u32`, `count: u32`, then one
+/// `id: u32` per form, in form table order.
+///
+/// # Arguments
+///
+/// * `out` - The resource section being written.
+/// * `next_id` - The ID the next form will take.
+/// * `ids` - The forms' IDs, in form table order.
+///
+/// # Returns
+///
+/// `Ok(())` once the table is appended.
+///
+/// # Errors
+///
+/// [`FormError::TooLarge`] when the table exceeds the format's limits.
+pub(super) fn write_form_ids(
+    out: &mut Vec<u8>,
+    next_id: u32,
+    ids: &[u32],
+) -> Result<(), FormError> {
+    let mut body = Vec::new();
+
+    put_u32(&mut body, next_id);
+    put_u32(&mut body, to_u32(ids.len(), "form ID table")?);
+    for id in ids {
+        put_u32(&mut body, *id);
+    }
+    out.extend_from_slice(&table_tag::FORM_IDS.to_le_bytes());
+    put_u32(out, to_u32(body.len(), "form ID table")?);
+    out.extend_from_slice(&body);
+    Ok(())
+}
+
+/// Finds the form ID table in a resource section.
+///
+/// # Arguments
+///
+/// * `bytes` - The resource section; empty when the file has none.
+///
+/// # Returns
+///
+/// The next form ID and the forms' IDs, or `None` when the section has no form ID table.
+///
+/// # Errors
+///
+/// A [`FormError`] when the section is truncated, the table appears twice, or an ID is `0` or
+/// repeated.
+pub(super) fn read_form_ids(bytes: &[u8]) -> Result<Option<(u32, Vec<u32>)>, FormError> {
+    let mut found = None;
+    let mut r = Reader::new(bytes, "resource section");
+
+    while !r.is_empty() {
+        let tag = r.u16()?;
+        let len = r.u32()? as usize;
+        let body = r.take(len)?;
+
+        if tag != table_tag::FORM_IDS {
+            continue;
+        }
+        if found.is_some() {
+            return Err(FormError::invalid("the form ID table appears twice"));
+        }
+
+        let mut t = Reader::new(body, "form ID table");
+        let next = t.u32()?;
+        let mut ids = Vec::new();
+
+        for _ in 0..t.count(4)? {
+            let id = t.u32()?;
+
+            if id == 0 || ids.contains(&id) {
+                return Err(FormError::invalid(format!(
+                    "form ID {id} is zero or repeated"
+                )));
+            }
+            ids.push(id);
+        }
+        found = Some((next, ids));
+    }
+    Ok(found)
 }
 
 /// Appends a table as a tag-length-value entry; an empty table writes nothing.

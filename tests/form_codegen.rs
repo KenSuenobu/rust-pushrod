@@ -385,3 +385,43 @@ fn resource_output_is_rustfmt_clean() {
 
     assert_eq!(String::from_utf8(output.stdout).unwrap(), source);
 }
+
+#[test]
+fn form_ids_are_stable_in_the_generated_code() {
+    let mut file = pushrod::form::FormFile::new();
+
+    for name in ["Main", "Dialog", "About"] {
+        let root = file.add_object(None, pushrod::form::ObjectRecord::new("pushrod.panel"));
+
+        file.add_form(name, root);
+    }
+    file.remove_form("Main");
+
+    let source = generate_ids(&file).unwrap();
+
+    assert!(
+        source.contains("pub const DIALOG: FormId = FormId(2);"),
+        "{source}"
+    );
+    assert!(
+        source.contains("pub const ABOUT: FormId = FormId(3);"),
+        "{source}"
+    );
+}
+
+#[test]
+fn constant_and_module_names_match_the_generated_code() {
+    use pushrod::form::codegen::{constant_name, module_name};
+
+    assert_eq!(constant_name("SAVE_FAILED").unwrap(), "SAVE_FAILED");
+    assert_eq!(constant_name("ContactDialog").unwrap(), "CONTACT_DIALOG");
+    assert_eq!(constant_name("logo.png").unwrap(), "LOGO_PNG");
+    assert!(constant_name("").is_err());
+    assert!(constant_name("1st").is_err());
+    assert_eq!(module_name("ContactDialog").unwrap(), "contact_dialog");
+    assert!(
+        module_name("Images").is_err(),
+        "named like a resource module"
+    );
+    assert!(module_name("fn").is_err(), "a keyword");
+}

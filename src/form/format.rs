@@ -41,7 +41,7 @@
 //! assert_eq!(FormFile::from_bytes(&bytes).unwrap(), file);
 //! ```
 
-use super::resources::Resources;
+use super::resources::{Resources, read_form_ids, write_form_ids};
 use crate::color::Color;
 use std::collections::HashMap;
 use std::fmt;
@@ -332,6 +332,9 @@ pub struct FormEntry {
     pub name: String,
     /// The object number of the form's root.
     pub root: u32,
+    /// The form's stable ID, from 1.  It is assigned once by [`FormFile::add_form`] and never
+    /// reused or renumbered, so removing or reordering forms leaves every other form's ID alone.
+    pub id: u32,
 }
 
 /// One entry of the image pool.
@@ -376,6 +379,10 @@ pub struct FormFile {
     pub symbols: Vec<Symbol>,
     /// The resource tables: strings, images, icons, files, menus, and alerts.
     pub resources: Resources,
+    /// The lowest ID the next form may take, kept only when a removed form's ID would otherwise
+    /// be given out again; `0` when it is one past the largest ID in use.  See
+    /// [`FormFile::next_form_id`].
+    form_id_floor: u32,
 }
 
 impl FormFile {
@@ -416,17 +423,96 @@ impl FormFile {
         number
     }
 
-    /// Adds a form to the form table.
+    /// Adds a form to the end of the form table under the next unused ID.
     ///
     /// # Arguments
     ///
     /// * `name` - The form's name.
     /// * `root` - The object number of the form's root.
-    pub fn add_form(&mut self, name: &str, root: u32) {
+    ///
+    /// # Returns
+    ///
+    /// The new form's ID.
+    pub fn add_form(&mut self, name: &str, root: u32) -> u32 {
+        let id = self.next_form_id();
+
         self.forms.push(FormEntry {
             name: name.to_string(),
             root,
+            id,
         });
+        self.normalize_form_ids();
+        id
+    }
+
+    /// Returns the ID the next form added will take: one past the largest ID ever given out, so
+    /// a removed form's ID is never reused.
+    ///
+    /// # Returns
+    ///
+    /// The ID, at least 1.
+    pub fn next_form_id(&self) -> u32 {
+        let largest = self.forms.iter().map(|f| f.id).max().unwrap_or(0);
+
+        self.form_id_floor.max(largest.saturating_add(1)).max(1)
+    }
+
+    /// Removes a form from the form table.  Its objects stay in the object table, so no object
+    /// number changes, and its ID is retired: no later form takes it.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The form's name.
+    ///
+    /// # Returns
+    ///
+    /// The removed entry, or `None` if no form has that name.
+    pub fn remove_form(&mut self, name: &str) -> Option<FormEntry> {
+        let index = self.forms.iter().position(|f| f.name == name)?;
+        let next = self.next_form_id();
+        let entry = self.forms.remove(index);
+
+        self.form_id_floor = next;
+        self.normalize_form_ids();
+        Some(entry)
+    }
+
+    /// Returns a form by its ID.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The form's ID.
+    ///
+    /// # Returns
+    ///
+    /// The entry, or `None` if no form has that ID.
+    pub fn form_by_id(&self, id: u32) -> Option<&FormEntry> {
+        self.forms.iter().find(|f| f.id == id)
+    }
+
+    /// Forgets the floor when it adds nothing: when the next ID is one past the largest in use
+    /// anyway.  Keeps two files with the same forms and the same next ID equal.
+    fn normalize_form_ids(&mut self) {
+        let largest = self.forms.iter().map(|f| f.id).max().unwrap_or(0);
+
+        if self.form_id_floor <= largest.saturating_add(1) {
+            self.form_id_floor = 0;
+        }
+    }
+
+    /// Returns whether the form IDs are what a file without a form ID table means: 1, 2, 3, ...
+    /// in table order, with nothing retired.
+    ///
+    /// # Returns
+    ///
+    /// `true` when the form ID table need not be written.
+    fn form_ids_are_positional(&self) -> bool {
+        self.form_id_floor == 0
+            && self
+                .forms
+                .iter()
+                .zip(1u32..)
+                .all(|(form, position)| form.id == position)
     }
 
     /// Adds an image to the pool.
@@ -597,11 +683,18 @@ impl FormFile {
                 }
             }
         }
+        let mut form_ids = std::collections::HashSet::new();
         for f in &self.forms {
             if (f.root as usize) >= count {
                 return Err(FormError::invalid(format!(
                     "form \"{}\" has missing root {}",
                     f.name, f.root
+                )));
+            }
+            if f.id == 0 || !form_ids.insert(f.id) {
+                return Err(FormError::invalid(format!(
+                    "form \"{}\" has a zero or repeated ID {}",
+                    f.name, f.id
                 )));
             }
         }
@@ -683,11 +776,21 @@ impl FormFile {
         }
 
         let strings = pool.into_bytes()?;
-        let resources = self.resources.to_section()?;
+        let mut resources = self.resources.to_section()?;
+        let positional = self.form_ids_are_positional();
+
+        // Form IDs that are not simply 1, 2, 3, ... ride in the resource section as one more
+        // table, which older readers skip.
+        if !positional {
+            let ids: Vec<u32> = self.forms.iter().map(|f| f.id).collect();
+
+            write_form_ids(&mut resources, self.next_form_id(), &ids)?;
+        }
+
         let mut sections = vec![&forms, &objects, &props, &strings, &images, &symbols];
         // The resource section needs a longer header; a file without resources keeps the short
         // one, so it is byte-for-byte what a reader without resource support expects.
-        let header_len = if self.resources.is_empty() {
+        let header_len = if self.resources.is_empty() && positional {
             HEADER_LEN
         } else {
             sections.push(&resources);
@@ -771,6 +874,7 @@ impl FormFile {
             file.forms.push(FormEntry {
                 name,
                 root: r.u32()?,
+                id: to_u32(file.forms.len() + 1, "form table")?,
             });
         }
 
@@ -818,6 +922,27 @@ impl FormFile {
         }
 
         file.resources = Resources::from_section(resources)?;
+
+        // Without a form ID table, the forms are numbered 1, 2, 3, ... as written.
+        if let Some((next, ids)) = read_form_ids(resources)? {
+            if ids.len() != file.forms.len() {
+                return Err(FormError::invalid(format!(
+                    "the form ID table has {} IDs for {} forms",
+                    ids.len(),
+                    file.forms.len()
+                )));
+            }
+            if ids.iter().any(|&id| id >= next) {
+                return Err(FormError::invalid(
+                    "a form ID is at or above the next form ID",
+                ));
+            }
+            for (form, id) in file.forms.iter_mut().zip(ids) {
+                form.id = id;
+            }
+            file.form_id_floor = next;
+            file.normalize_form_ids();
+        }
 
         file.validate()?;
         Ok(file)

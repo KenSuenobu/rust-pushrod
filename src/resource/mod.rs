@@ -100,7 +100,7 @@ kind_by_name!(
 );
 
 impl ResourceKind for FormId {
-    /// Looks the named form up in the set's file; a form's ID is its 1-based position.
+    /// Looks the named form up in the set's file; a form's ID is its stable form ID.
     ///
     /// # Arguments
     ///
@@ -111,9 +111,11 @@ impl ResourceKind for FormId {
     ///
     /// The ID, or `None` if the file has no such form.
     fn find_in(set: &ResourceSet, name: &str) -> Option<Self> {
-        let index = set.file().forms.iter().position(|f| f.name == name)?;
-
-        Some(FormId(u32::try_from(index).ok()? + 1))
+        set.file()
+            .forms
+            .iter()
+            .find(|f| f.name == name)
+            .map(|f| FormId(f.id))
     }
 }
 
