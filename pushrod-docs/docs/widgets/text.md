@@ -33,6 +33,7 @@ let label = engine.add_widget(
 | `font(font)` | `Font` | `Font::default()` | A [font handle](../concepts/text-and-fonts.md): family, size, and style. |
 | `font_color(color)` | `Color` | black | Text color. |
 | `justify(justification)` | `TextJustify` | `Left` | `Left`, `Center`, or `Right`. |
+| `with_mnemonic()` | none | off | Read a `_` as a [mnemonic](#mnemonic) marker instead of drawing it. |
 
 ## Methods
 
@@ -42,6 +43,7 @@ let label = engine.add_widget(
 | `set_font(font)` / `get_font()` | The font; changing it repaints the text. |
 | `set_font_color(color)` / `get_font_color()` | Text color. |
 | `set_color(color)` | Background color (default transparent white). |
+| `set_mnemonic(on)` / `has_mnemonic()` | Whether a `_` marks a [mnemonic](#mnemonic); off by default, so every character is drawn as itself. |
 
 ## Common methods
 
@@ -59,7 +61,7 @@ Text wraps at the widget's width and is centered vertically when it fits. Set th
 
 ## Mnemonic
 
-A `_` before a character (`Text::new("_Name")`) underlines it, and Alt plus that letter moves focus to the next focusable widget, which makes a label a shortcut to its field. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).
+A `Text` draws every character as itself: `Text::new("SAVE_FAILED")` shows `SAVE_FAILED`. A label that names the field beside it can opt in to a mnemonic with `with_mnemonic()` (or `set_mnemonic(true)`, or the `mnemonic` property). Then a `_` before a character (`Text::new("_Name").with_mnemonic()`) underlines it, and Alt plus that letter moves focus to the next focusable widget, which makes the label a shortcut to its field. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).
 
 ## Planned
 

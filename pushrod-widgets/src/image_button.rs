@@ -406,7 +406,7 @@ impl Widget for ImageButton {
         }
 
         if label_rect.w > 0 {
-            paint::text(p, label_rect, font, foreground, &self.label, self.truncate);
+            paint::text_with_mnemonic(p, label_rect, font, foreground, &self.label, self.truncate);
         }
 
         paint::border(

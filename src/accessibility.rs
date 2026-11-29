@@ -310,6 +310,22 @@ impl AccessInfo {
         self
     }
 
+    /// Sets the accessible name exactly as given, for text that has no mnemonic: a label shown
+    /// as data, such as `SAVE_FAILED`, is read with its underscore.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The text to read.
+    ///
+    /// # Returns
+    ///
+    /// The description, changed.
+    #[must_use]
+    pub fn with_literal_name(mut self, name: &str) -> Self {
+        self.name = name.to_string();
+        self
+    }
+
     /// Sets the text value.
     ///
     /// # Arguments
@@ -821,6 +837,10 @@ mod tests {
         assert_eq!(strip_mnemonic("_Save"), "Save");
         assert_eq!(strip_mnemonic("a__b"), "a_b");
         assert_eq!(strip_mnemonic("Plain"), "Plain");
+        assert_eq!(
+            AccessInfo::default().with_literal_name("SAVE_FAILED").name,
+            "SAVE_FAILED"
+        );
     }
 
     #[test]

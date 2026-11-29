@@ -49,7 +49,6 @@ use pushrod_widgets::alert::{AlertExt, AlertKind};
 
 use crate::app::{self, ChassisState, OpenForm};
 use crate::commands::{Command, CommandHost};
-use crate::editors::strings::escape_mnemonic;
 use crate::name_prompt;
 use crate::project::resources::{self, ResourceError, ResourceKind, id_constant, validate_name};
 use crate::project::{HANDLERS_DIR, form_module};
@@ -429,7 +428,7 @@ pub fn confirm_delete(
             return;
         }
 
-        let title = format!("The {} {} is in use", kind.noun(), escape_mnemonic(name));
+        let title = format!("The {} {name} is in use", kind.noun());
         let message = in_use_message(&users);
         let alert = ui.alert(
             AlertKind::Warning,
@@ -444,7 +443,7 @@ pub fn confirm_delete(
         return;
     }
 
-    let title = format!("Delete the {} {}?", kind.noun(), escape_mnemonic(name));
+    let title = format!("Delete the {} {name}?", kind.noun());
     let message = delete_message(state, kind, name);
     let name = name.to_string();
     let alert = ui.alert(

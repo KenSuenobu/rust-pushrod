@@ -121,34 +121,6 @@ pub const NEW_STRING: &str = "NEW_STRING";
 /// What a string reference shows before the string's name: `@strings.SAVE_FAILED`.
 pub const REFERENCE_PREFIX: &str = "@strings.";
 
-/// Returns text as a table cell or a title shows it: Pushrod reads `_` as the mark of a
-/// keyboard mnemonic, so each `_` is doubled to show as itself (`SAVE_FAILED` would otherwise
-/// show as `SAVEFAILED` with the `F` underlined).
-///
-/// # Arguments
-///
-/// * `text` - The text.
-///
-/// # Returns
-///
-/// The text with each `_` doubled.
-pub fn escape_mnemonic(text: &str) -> String {
-    text.replace('_', "__")
-}
-
-/// Returns the text a cell shown with [`escape_mnemonic`] holds.
-///
-/// # Arguments
-///
-/// * `cell` - The cell's text.
-///
-/// # Returns
-///
-/// The text with each `__` back to `_`.
-pub fn unescape_mnemonic(cell: &str) -> String {
-    cell.replace("__", "_")
-}
-
 /// One string, as a row of the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StringRow {
@@ -161,18 +133,13 @@ pub struct StringRow {
 }
 
 impl StringRow {
-    /// Returns the row's cells, in column order, as the table shows them
-    /// ([`escape_mnemonic`]).
+    /// Returns the row's cells, in column order.
     ///
     /// # Returns
     ///
     /// The name, the ID, and the text.
     pub fn cells(&self) -> [String; 3] {
-        [
-            escape_mnemonic(&self.name),
-            self.id.to_string(),
-            escape_mnemonic(&self.text),
-        ]
+        [self.name.clone(), self.id.to_string(), self.text.clone()]
     }
 }
 
@@ -814,10 +781,9 @@ fn table_rows(cache: &WidgetCache, ids: &StringsEditorIds) -> Vec<[String; 3]> {
 /// * `table` - The table.
 /// * `name` - The string's name.
 fn select_in(table: &mut TableView, name: &str) {
-    let cell = escape_mnemonic(name);
     let row = table
         .model::<VecTable>()
-        .and_then(|model| (0..model.row_count()).find(|&row| model.cell(row, NAME_COLUMN) == cell));
+        .and_then(|model| (0..model.row_count()).find(|&row| model.cell(row, NAME_COLUMN) == name));
 
     if let Some(row) = row {
         table.select(row);
@@ -871,7 +837,7 @@ pub fn selected_name(cache: &WidgetCache, ids: &StringsEditorIds) -> Option<Stri
         .get_as::<TableView>(ids.table)
         .and_then(TableView::model::<VecTable>)
         .filter(|model| row < model.row_count())
-        .map(|model| unescape_mnemonic(&model.cell(row, NAME_COLUMN)))
+        .map(|model| model.cell(row, NAME_COLUMN))
 }
 
 /// Opens the editor in place of the Designer and Code tabs.
@@ -955,7 +921,7 @@ pub fn begin_edit(state: &mut ChassisState, ui: &mut Ui<ChassisState>, column: E
         .widgets()
         .get_as::<TableView>(ids.table)
         .and_then(TableView::model::<VecTable>)
-        .map(|model| unescape_mnemonic(&model.cell(row, column.index())))
+        .map(|model| model.cell(row, column.index()))
         .unwrap_or_default();
 
     place_field(ui.widgets(), &ids, row, column);

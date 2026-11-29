@@ -22,7 +22,7 @@ use chassis::app::{self, ChassisState, Command, WINDOW_H, WINDOW_W};
 use chassis::editors::strings::{self, EditColumn, NEW_STRING, StringRow};
 use chassis::project::resources::{self, ResourceKind};
 use chassis::project::{new_project, open_project, save_project};
-use pushrod::backend::headless::HeadlessBackend;
+use pushrod::backend::headless::{HeadlessBackend, PaintCall};
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::form::{AlertKind, AlertResource, FormFile, FormValue, Property, SymbolKind};
@@ -195,7 +195,7 @@ fn set_field(engine: &mut Engine<ChassisState>, state: &mut ChassisState, text: 
     settle(engine, state);
 }
 
-/// The names in the table, in its order (the cells double each `_`, so it shows as itself).
+/// The names in the table, in its order.
 fn table_names(engine: &mut Engine<ChassisState>, state: &ChassisState) -> Vec<String> {
     let model = engine
         .widgets()
@@ -205,7 +205,7 @@ fn table_names(engine: &mut Engine<ChassisState>, state: &ChassisState) -> Vec<S
         .unwrap();
 
     (0..model.row_count())
-        .map(|row| strings::unescape_mnemonic(&model.cell(row, strings::NAME_COLUMN)))
+        .map(|row| model.cell(row, strings::NAME_COLUMN))
         .collect()
 }
 
@@ -607,19 +607,41 @@ fn rename_and_delete_need_a_selection() {
 }
 
 #[test]
-fn underscores_show_as_themselves_in_the_table() {
-    assert_eq!(strings::escape_mnemonic("SAVE_FAILED"), "SAVE__FAILED");
-    assert_eq!(strings::unescape_mnemonic("SAVE__FAILED"), "SAVE_FAILED");
-    assert_eq!(
-        strings::unescape_mnemonic(&strings::escape_mnemonic("a__b_c")),
-        "a__b_c"
-    );
+fn underscores_are_drawn_as_themselves() {
+    let dir = TempDir::new().unwrap();
+    let (mut engine, mut state) = start(&dir);
 
-    let row = StringRow {
-        id: 4,
-        name: "OK_LABEL".into(),
-        text: "snake_case".into(),
-    };
+    select(&mut engine, &mut state, "SAVE_FAILED");
 
-    assert_eq!(row.cells(), ["OK__LABEL", "4", "snake__case"]);
+    let delete = state.ids.strings.delete;
+
+    click(&mut engine, &mut state, delete);
+
+    let mut backend = HeadlessBackend::new(size(WINDOW_W, WINDOW_H));
+
+    engine.widgets().repaint_all();
+    engine.widgets().draw_loop(&mut backend);
+
+    let drawn: Vec<String> = backend
+        .painted
+        .into_iter()
+        .flat_map(|(_, calls)| calls)
+        .filter_map(|call| match call {
+            PaintCall::Text(_, text, _) => Some(text),
+            _ => None,
+        })
+        .collect();
+
+    for wanted in [
+        "SAVE_FAILED",
+        "WELCOME_TITLE",
+        "The string SAVE_FAILED is in use",
+    ] {
+        assert!(
+            drawn.iter().any(|t| t == wanted),
+            "{wanted} is not drawn as itself: {drawn:?}"
+        );
+    }
+
+    assert!(!drawn.iter().any(|t| t == "SAVEFAILED"));
 }

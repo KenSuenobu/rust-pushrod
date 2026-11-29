@@ -8,6 +8,8 @@ description: Underline a letter in a label so Alt plus that letter clicks a butt
 
 Keyboard users need a way to reach a control without tabbing through every field. A **mnemonic** is a letter in a label that is underlined and acts as the control's keyboard equivalent.
 
+Only interactive widgets read mnemonics: `Button`, `CheckBox`, `RadioButton`, `Expander`, `ImageButton`, and menu titles and items. Everything else draws its text exactly as given, so data such as `SAVE_FAILED` in a `Text`, a list or table row, a text field, a group box title, or an alert shows its underscore. A `Text` label that names the field beside it opts in with `Text::with_mnemonic()` (see [What a key press does](#what-a-key-press-does)).
+
 ## Writing a mnemonic
 
 Put `_` before the character:
@@ -19,7 +21,7 @@ Put `_` before the character:
 | `"Snake__case"` | Snake_case | none (`__` is a literal underscore) |
 | `"Done_"` | Done | none (a `_` at the end marks nothing) |
 
-The marker is never drawn: `paint::text` removes it and draws a one-pixel underline under the character. Matching ignores case. With several markers in one label, the first counts. A label that is shortened with an ellipsis draws no underline when the character was cut off.
+The marker is never drawn: `paint::text_with_mnemonic` removes it and draws a one-pixel underline under the character. `paint::text` draws every character as itself, `_` included. Matching ignores case. With several markers in one label, the first counts. A label that is shortened with an ellipsis draws no underline when the character was cut off.
 
 `paint::parse_mnemonic(label)` returns the text to draw and the character's byte offset; `paint::mnemonic_of(label)` returns the lowercased character.
 
@@ -43,7 +45,7 @@ flowchart TD
 |---|---|---|
 | `Button` | Clicks it | `Clicked { id }`, so `on_click(id, ..)` |
 | `CheckBox` | Toggles it | `Toggled { id, checked }`, so `on_toggle(id, ..)` |
-| `Text` (a label) | Focuses the next focusable widget after the label, wrapping to the first | `FocusGained { id }`, so `on_focus_change(id, ..)` |
+| `Text` with `with_mnemonic()` (a label) | Focuses the next focusable widget after the label, wrapping to the first | `FocusGained { id }`, so `on_focus_change(id, ..)` |
 
 Ctrl and Cmd never trigger a mnemonic. Key repeat does not. While a text field has focus, only Alt plus the letter works, so typing is not stolen.
 
@@ -85,7 +87,7 @@ impl Widget for Tool {
 }
 ```
 
-Draw the label with `paint::text` so the underline appears. A widget that returns `true` handles `Event::Activated { id }` for its own id, as `Button` and `CheckBox` do.
+Draw the label with `paint::text_with_mnemonic` so the marker is removed and the underline appears (`paint::text` would draw the `_`). A widget that returns `true` handles `Event::Activated { id }` for its own id, as `Button` and `CheckBox` do.
 
 ## Try it
 

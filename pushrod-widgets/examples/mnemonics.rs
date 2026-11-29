@@ -49,7 +49,10 @@ fn main() {
 
     cache.add(Box::new(Panel::new().at(0, 0).size(300, 120)));
 
-    let name = cache.add_child(0, Box::new(Text::new("_Name").at(10, 10).size(60, 20)));
+    let name = cache.add_child(
+        0,
+        Box::new(Text::new("_Name").with_mnemonic().at(10, 10).size(60, 20)),
+    );
     let _field = cache.add_child(0, Box::new(CheckBox::new("Nickname").at(80, 10)));
     let _remember = cache.add_child(0, Box::new(CheckBox::new("_Remember me").at(10, 40)));
     let _save = cache.add_child(0, Box::new(Button::new("_Save").at(10, 70).size(80, 24)));

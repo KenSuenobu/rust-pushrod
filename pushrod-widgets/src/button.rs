@@ -194,7 +194,7 @@ impl Widget for Button {
         paint::fill(p, background);
 
         if size.w > inset * 2 {
-            let drawn = paint::text(
+            let drawn = paint::text_with_mnemonic(
                 p,
                 Rect::new(inset as i32, 0, size.w - inset * 2, size.h),
                 font,
