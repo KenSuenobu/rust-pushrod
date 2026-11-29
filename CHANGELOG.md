@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Changed
+
+- [0] Look-and-feel audit: 12 widget corrections (#423 to #434) become Order of Execution Part 6, the next 0.4 work [kenji]
+
 ## [0.4.0] - 2026-11-28
 
 First Chassis checkpoint: the shell, project drawer, and string, image, icon, and file editors.
