@@ -21,6 +21,7 @@
 //!    ├── MenuBar     File  Edit  View  Form  Project  Run  Help
 //!    ├── Toolbar     [New][Open][Save] | [Undo][Redo] | [Run ▶]
 //!    ├── SplitView   the workspace: the project drawer, the editor, and the inspector
+//!    │               (the editor holds the Designer and Code tabs: see [`editor_tabs`])
 //!    └── StatusBar   contacts.prsc | ContactDialog · 9 widgets | OkButton (Button) … | Grid 8 px
 //! ```
 //!
@@ -28,7 +29,8 @@
 //! [`commands`]), so a menu item, its tool button, its keyboard shortcut (shown
 //! beside the menu item), and its entry in the command palette are the same command.
 //! **Ctrl+Shift+P** opens the command palette, which lists every command with its menu and
-//! shortcut.  **Toggle Inspector** (also **F4**) shows or hides the [workspace]'s inspector.
+//! shortcut.  **Toggle Inspector** (also **F4**) shows or hides the [workspace]'s inspector, and
+//! **Switch Tab** (also **F12**) switches the editor between its Designer and Code tabs.
 //! Until later issues implement them, the other commands are stubs: running one records it in
 //! [`ChassisState::last_command`] and says so in the status bar.
 //!
@@ -70,6 +72,7 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
+use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
@@ -207,6 +210,8 @@ pub struct WindowIds {
     pub toolbar: WidgetId,
     /// The workspace: the project drawer, the editor, and the inspector.
     pub workspace: WorkspaceIds,
+    /// The Designer and Code tabs above the editor.
+    pub editor_tabs: EditorTabIds,
     /// The status bar.
     pub status_bar: WidgetId,
     /// The command palette, hidden until **Ctrl+Shift+P** opens it.
@@ -228,6 +233,8 @@ pub struct ChassisState {
     pub can_undo: bool,
     /// There is an undone change to redo.
     pub can_redo: bool,
+    /// The editor's tabs: the active one, and each form's place in both.
+    pub editor: EditorTabs,
     /// The last command run, from a menu, the toolbar, or a shortcut.
     pub last_command: Option<Command>,
     /// The message in the status bar's last field; empty for none.
@@ -394,6 +401,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let toolbar = add_toolbar(engine, width, &action_of);
 
     let workspace = workspace::build(engine);
+    let editor_tabs = editor_tabs::build(engine, workspace.editor);
 
     let mut status = StatusBar::new().size(width, STATUS_BAR_HEIGHT);
 
@@ -412,6 +420,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             menu_bar,
             toolbar,
             workspace,
+            editor_tabs,
             status_bar,
             palette,
         },
@@ -420,6 +429,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         status: StatusInfo::default(),
         can_undo: false,
         can_redo: false,
+        editor: EditorTabs::new(),
         last_command: None,
         message: String::new(),
     };
@@ -427,15 +437,29 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     refresh(engine, &state);
 
     for &(command, action) in &state.actions {
-        engine.on_action(action, move |state: &mut ChassisState, ui| {
-            if command == Command::ToggleInspector {
+        engine.on_action(action, move |state: &mut ChassisState, ui| match command {
+            Command::ToggleInspector => {
                 state.last_command = Some(command);
                 workspace::toggle_inspector(ui.widgets(), &state.ids.workspace);
-            } else {
-                run_stub(state, ui.widgets(), command);
             }
+            Command::SwitchTab => {
+                state.last_command = Some(command);
+                state.editor.switch();
+                editor_tabs::show(ui.widgets(), &state.ids.editor_tabs, &state.editor);
+            }
+            _ => run_stub(state, ui.widgets(), command),
         });
     }
+
+    // Clicking a tab makes it the active one; the model follows the tab view.
+    engine.on_selection_change(
+        state.ids.editor_tabs.tabs,
+        |state: &mut ChassisState, ui| {
+            if let Some(tab) = editor_tabs::shown_tab(ui.widgets(), &state.ids.editor_tabs) {
+                state.editor.select(tab);
+            }
+        },
+    );
 
     // The last field fills the bar, so it follows the bar's width each time the window's column
     // is laid out again (when the window is resized).
@@ -633,8 +657,9 @@ pub fn set_resource_file(
     refresh(host, state);
 }
 
-/// Shows the open form in the status bar, and enables or disables the commands that need a
-/// form.
+/// Shows the open form in the status bar and on the right of the editor's tab strip, and
+/// enables or disables the commands that need a form.  The editor keeps its active tab, and a
+/// form opened before comes back with both tabs where they were.
 ///
 /// # Arguments
 ///
@@ -646,12 +671,15 @@ pub fn set_open_form(
     host: &mut impl CommandHost,
     form: Option<OpenForm>,
 ) {
+    state
+        .editor
+        .open_form(form.as_ref().map(|form| form.name.as_str()));
     state.status.form = form;
     refresh(host, state);
 }
 
-/// Shows the selection in the status bar, and enables or disables the commands that need a
-/// selection.  The designer calls this whenever the selection changes, moves, or is resized.
+/// Shows the selection in the status bar, remembers it as the open form's Designer selection,
+/// and enables or disables the commands that need a selection.  The designer calls this whenever the selection changes, moves, or is resized.
 ///
 /// # Arguments
 ///
@@ -663,6 +691,10 @@ pub fn set_selection(
     host: &mut impl CommandHost,
     selection: Option<Selection>,
 ) {
+    if let Some(views) = state.editor.views_mut() {
+        views.designer.selected = selection.as_ref().map(|s| s.name.clone());
+    }
+
     state.status.selection = selection;
     refresh(host, state);
 }
@@ -687,7 +719,8 @@ pub fn set_history(
     refresh(host, state);
 }
 
-/// Writes the state into the window: the status bar's fields, and each command's action
+/// Writes the state into the window: the status bar's fields, the editor's active tab and its
+/// label, and each command's action
 /// enabled when it applies ([`Command::applies`]) and disabled otherwise.
 ///
 /// # Arguments
@@ -696,6 +729,7 @@ pub fn set_history(
 /// * `state` - The application state.
 pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
     refresh_status(host.widgets(), state);
+    editor_tabs::show(host.widgets(), &state.ids.editor_tabs, &state.editor);
     commands::update_enabled(host, &state.actions, &state.context());
 }
 

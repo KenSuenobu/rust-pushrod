@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.32] - 2026-11-28
+
+### Added
+
+- [#171] Chassis Designer and Code tabs above the editor [kenji]
+
 ## [0.3.31] - 2026-11-28
 
 ### Added
