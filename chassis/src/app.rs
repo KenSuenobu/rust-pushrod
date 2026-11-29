@@ -26,7 +26,7 @@
 //!
 //! Every menu item and tool button is bound to a Pushrod action, one per [`Command`], so a menu
 //! item and its tool button are the same command.  **Toggle Inspector** (also **F4**) shows or
-//! hides the [workspace](crate::workspace)'s inspector.  Until later issues implement them, the
+//! hides the [workspace]'s inspector.  Until later issues implement them, the
 //! other commands are stubs: running one records it in [`ChassisState::last_command`] and says
 //! so in the status bar.
 //!
@@ -396,7 +396,7 @@ fn fill_width(bar: &mut dyn Widget) {
 }
 
 /// Builds the main window in an engine: the menu bar, the toolbar, the
-/// [workspace](crate::workspace), and the status bar, with one action per command.
+/// [workspace], and the status bar, with one action per command.
 ///
 /// # Arguments
 ///
