@@ -378,11 +378,13 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Acceptance Criteria.**
 
-- F12 and clicking switch tabs
-- Selection, scroll, and caret preserved across switches
-- Opening another form keeps the active tab
+- [x] F12 and clicking switch tabs
+- [x] Selection, scroll, and caret preserved across switches
+- [x] Opening another form keeps the active tab
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 1.2 ([#169](https://github.com/KenSuenobu/rust-pushrod/issues/169)); Pushrod: Pushrod 4.4 [#51](https://github.com/KenSuenobu/rust-pushrod/issues/51) Tab view
+
+**Status:** done (#171). `chassis/src/editor_tabs.rs` (`EditorTabs`, `EditorTab`, `FormViews`, `DesignerView`, `CodeView`, `Caret`, `build`, `show`, `shown_tab`): a `TabView` with Designer and Code pages fills the editor pane, with the form's name and "F12 switches" on the right of the strip. **F12**, **View ▸ Switch Tab**, and clicking switch tabs; each form keeps both tabs' places, and opening another form keeps the active tab. Tests in `chassis/tests/editor_tabs.rs`. Docs: `pushrod-docs/docs/chassis/overview.md`.
 
 **Technical Stack.** Rust, Pushrod
 

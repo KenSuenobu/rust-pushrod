@@ -8,7 +8,7 @@ description: Chassis's main window, drawn by Pushrod — the menu bar, the toolb
 
 Chassis is the visual form designer for Pushrod. Its window is a Pushrod application, so it looks and behaves like the applications it designs. Everything in it is drawn by Pushrod: the menus are Pushrod menus, not the operating system's.
 
-![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the workspace with the Project and Palette sections on the left, the gray editor in the middle, and the Inspector on the right; and a status bar reading contacts.prsc, ContactDialog · 9 widgets, OkButton (Button) x 320 y 230 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
+![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the workspace with the Project and Palette sections on the left, the editor in the middle with its Designer and Code tabs and ContactDialog F12 switches on the right of the tabs, and the Inspector on the right; and a status bar reading contacts.prsc, ContactDialog · 9 widgets, OkButton (Button) x 320 y 230 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
 
 ## Opening Chassis
 
@@ -66,7 +66,26 @@ flowchart LR
 
 ![The Chassis window with the inspector hidden: the editor reaches the right-hand edge of the window](/img/screenshots/chassis-no-inspector.png)
 
-The panes are empty for now apart from their captions; the project tree, the widget palette, the design surface, and the inspector's properties arrive in later releases.
+The panes are empty for now apart from their captions and the editor's tabs; the project tree, the widget palette, the design surface, the code editor, and the inspector's properties arrive in later releases.
+
+## Designer and Code tabs
+
+Each form has a visual side and a code side. A strip of tabs above the editor shows them: **Designer** (the form as it looks) and **Code** (its handler file). On the right of the strip are the open form's name and the reminder **F12 switches**.
+
+![The Code tab shown: the Code tab is white and raised, the Designer tab gray beside it, ContactDialog F12 switches on the right of the strip, and the white Code page below](/img/screenshots/chassis-code-tab.png)
+
+- **Click a tab**, **press F12** (as in Delphi), or choose **View ▸ Switch Tab** to switch between Designer and Code. F12 and the menu need an open form.
+- **Each tab keeps its place.** The Designer keeps its selection and scroll position, and the Code tab its caret and scroll position, so switching back and forth never loses your place.
+- **Opening another form keeps the active tab**: working in Code, the next form opens in Code too. Coming back to a form finds both its tabs where you left them.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Designer
+    Designer --> Code: F12 or click Code
+    Code --> Designer: F12 or click Designer
+    Designer --> Designer: open another form
+    Code --> Code: open another form
+```
 
 ## Menus
 
@@ -120,6 +139,15 @@ The workspace is built by `chassis::workspace::build`; its widgets are in `Chass
 | Function | Does |
 |---|---|
 | `workspace::toggle_inspector(cache, &state.ids.workspace)` | Hides the inspector, or shows it again, as **F4** does. |
+
+The tabs are built by `chassis::editor_tabs::build` into the editor pane; their widgets are in `ChassisState::ids.editor_tabs` (an `EditorTabIds`: the `tabs` view, the `designer` and `code` pages, which the designer and the code editor add their widgets to, and the `label`). The model is `ChassisState::editor`, an `EditorTabs`:
+
+| Item | Does |
+|---|---|
+| `EditorTabs::active()`, `select(tab)`, `switch()` | The active `EditorTab` (`Designer` or `Code`); `switch` is what **F12** does. |
+| `EditorTabs::open_form(Some(name))` | Opens a form, keeping the active tab; `app::set_open_form` calls it. |
+| `EditorTabs::views()`, `views_mut()` | The open form's `FormViews`: the `designer` (`DesignerView`: `selected`, `scroll`) and the `code` (`CodeView`: `caret`, `scroll`). The designer and the code editor keep them up to date; `app::set_selection` records the Designer selection. |
+| `editor_tabs::show(cache, &state.ids.editor_tabs, &state.editor)` | Makes the tab view and the label match the model. |
 | `workspace::inspector_visible(cache, &state.ids.workspace)` | Says whether the inspector is showing. |
 
 To render the window to an image, as for the screenshots on this page:
@@ -129,4 +157,5 @@ cargo run -p chassis --example screenshot -- chassis-window.png
 cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
 cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
 cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
+cargo run -p chassis --example screenshot -- chassis-code-tab.png --code
 ```

@@ -14,19 +14,21 @@
 
 //! Renders the Chassis window to a PNG, with the mockup's sample project in the status bar, for
 //! the documentation site.  Pass `--menu <index>` to show a menu open (0 is File),
-//! `--no-inspector` to hide the inspector, as F4 does, and `--palette` to show the command
-//! palette open, as Ctrl+Shift+P does.
+//! `--no-inspector` to hide the inspector, as F4 does, `--code` to show the Code tab, as F12
+//! does, and `--palette` to show the command palette open, as Ctrl+Shift+P does.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
 //! cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
 //! cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
 //! cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
+//! cargo run -p chassis --example screenshot -- chassis-code-tab.png --code
 //! ```
 
 use std::process::ExitCode;
 
 use chassis::app::{self, OpenForm, Selection};
+use chassis::editor_tabs;
 use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
@@ -43,7 +45,9 @@ use pushrod_widgets::menu::MenuBar;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(path) = args.first() else {
-        eprintln!("usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--palette]");
+        eprintln!(
+            "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette]"
+        );
         return ExitCode::FAILURE;
     };
     let menu = args
@@ -54,8 +58,9 @@ fn main() -> ExitCode {
 
     let hide_inspector = args.iter().any(|a| a == "--no-inspector");
     let palette = args.iter().any(|a| a == "--palette");
+    let code = args.iter().any(|a| a == "--code");
 
-    match render(path, menu, hide_inspector, palette) {
+    match render(path, menu, hide_inspector, code, palette) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -64,14 +69,15 @@ fn main() -> ExitCode {
     }
 }
 
-/// Renders the window, with a menu or the command palette open or the inspector hidden if asked,
-/// to a PNG.
+/// Renders the window, with a menu or the command palette open, the inspector hidden, or the
+/// Code tab shown if asked, to a PNG.
 ///
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
 /// * `menu` - The menu to open, counting from File; `None` for none.
 /// * `hide_inspector` - `true` to hide the inspector first, as F4 does.
+/// * `code` - `true` to show the Code tab, as F12 does.
 /// * `palette` - `true` to open the command palette, as Ctrl+Shift+P does.
 ///
 /// # Returns
@@ -85,6 +91,7 @@ fn render(
     path: &str,
     menu: Option<usize>,
     hide_inspector: bool,
+    code: bool,
     palette: bool,
 ) -> Result<(), String> {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
@@ -137,6 +144,12 @@ fn render(
 
     if hide_inspector {
         workspace::toggle_inspector(engine.widgets(), &state.ids.workspace);
+    }
+
+    if code {
+        state.editor.switch();
+        editor_tabs::show(engine.widgets(), &state.ids.editor_tabs, &state.editor);
+        engine.run_idle(&mut state);
     }
 
     for _ in 0..3 {
