@@ -13,16 +13,19 @@
 // limitations under the License.
 
 //! Renders the Chassis window to a PNG, with the mockup's sample project in the status bar, for
-//! the documentation site.  Pass `--menu <index>` to show a menu open (0 is File).
+//! the documentation site.  Pass `--menu <index>` to show a menu open (0 is File), and
+//! `--no-inspector` to hide the inspector, as F4 does.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
 //! cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
+//! cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
 //! ```
 
 use std::process::ExitCode;
 
 use chassis::app::{self, OpenForm, Selection};
+use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
 use pushrod::input::InputEvent;
@@ -37,7 +40,7 @@ use pushrod_widgets::menu::MenuBar;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(path) = args.first() else {
-        eprintln!("usage: screenshot <file.png> [--menu <index>]");
+        eprintln!("usage: screenshot <file.png> [--menu <index>] [--no-inspector]");
         return ExitCode::FAILURE;
     };
     let menu = args
@@ -46,7 +49,9 @@ fn main() -> ExitCode {
         .and_then(|i| args.get(i + 1))
         .and_then(|i| i.parse::<usize>().ok());
 
-    match render(path, menu) {
+    let hide_inspector = args.iter().any(|a| a == "--no-inspector");
+
+    match render(path, menu, hide_inspector) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -55,12 +60,13 @@ fn main() -> ExitCode {
     }
 }
 
-/// Renders the window, with a menu open if asked, to a PNG.
+/// Renders the window, with a menu open or the inspector hidden if asked, to a PNG.
 ///
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
 /// * `menu` - The menu to open, counting from File; `None` for none.
+/// * `hide_inspector` - `true` to hide the inspector first, as F4 does.
 ///
 /// # Returns
 ///
@@ -69,7 +75,7 @@ fn main() -> ExitCode {
 /// # Errors
 ///
 /// A message if the window or the file fails.
-fn render(path: &str, menu: Option<usize>) -> Result<(), String> {
+fn render(path: &str, menu: Option<usize>, hide_inspector: bool) -> Result<(), String> {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
         if std::env::var_os("SDL_VIDEODRIVER").is_none() {
@@ -113,6 +119,14 @@ fn render(path: &str, menu: Option<usize>) -> Result<(), String> {
     );
 
     engine.run_idle(&mut state);
+
+    for _ in 0..3 {
+        engine.widgets().draw_loop(&mut backend);
+    }
+
+    if hide_inspector {
+        workspace::toggle_inspector(engine.widgets(), &state.ids.workspace);
+    }
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);

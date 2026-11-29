@@ -192,7 +192,7 @@ fn the_bars_stack_from_top_to_bottom_and_fill_the_width() {
     let ids = [
         state.ids.menu_bar,
         state.ids.toolbar,
-        state.ids.workspace,
+        state.ids.workspace.split,
         state.ids.status_bar,
     ];
     let mut bottom = 0;

@@ -20,14 +20,15 @@
 //!   root (a column)
 //!    ├── MenuBar     File  Edit  View  Form  Project  Run  Help
 //!    ├── Toolbar     [New][Open][Save] | [Undo][Redo] | [Run ▶]
-//!    ├── Panel       the workspace: the project drawer, editor, and inspector go here
+//!    ├── SplitView   the workspace: the project drawer, the editor, and the inspector
 //!    └── StatusBar   contacts.prsc | ContactDialog · 9 widgets | OkButton (Button) … | Grid 8 px
 //! ```
 //!
 //! Every menu item and tool button is bound to a Pushrod action, one per [`Command`], so a menu
-//! item and its tool button are the same command.  Until later issues implement them, each
-//! command is a stub: running it records it in [`ChassisState::last_command`] and says so in the
-//! status bar.
+//! item and its tool button are the same command.  **Toggle Inspector** (also **F4**) shows or
+//! hides the [workspace](crate::workspace)'s inspector.  Until later issues implement them, the
+//! other commands are stubs: running one records it in [`ChassisState::last_command`] and says
+//! so in the status bar.
 //!
 //! The status bar shows a [`StatusInfo`]: the resource file, the open form and its widget count,
 //! the selection's name, type, position, and size, and the grid size.  Change it with
@@ -43,7 +44,7 @@
 //!     info --> fields[Status bar fields]
 //! ```
 
-use pushrod::action::{Action, ActionId};
+use pushrod::action::{Action, ActionId, Shortcut};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::engine::Engine;
@@ -52,10 +53,11 @@ use pushrod::geometry::size;
 use pushrod::layout::{Align, Alignment, Column, LayoutParams, SizeHint};
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_widgets::menu::{BAR_HEIGHT, Menu, MenuBar, MenuItem};
-use pushrod_widgets::panel::Panel;
 use pushrod_widgets::status_bar::{STATUS_BAR_HEIGHT, StatusBar};
 use pushrod_widgets::text::Text;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
+
+use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
 pub const TITLE: &str = "Chassis";
@@ -72,7 +74,7 @@ pub const DEFAULT_GRID: u32 = 8;
 /// The icon drawn to the right of **Run** on the toolbar.
 pub const RUN_ICON: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/run.png");
 
-/// The light gray behind the toolbar, the workspace, and the status bar.
+/// The light gray behind the toolbar and the status bar.
 pub const SHELL_COLOR: Color = Color::RGB(235, 235, 235);
 
 /// How many status bar fields describe the project: the resource file, the form, the
@@ -334,8 +336,8 @@ pub struct WindowIds {
     pub menu_bar: WidgetId,
     /// The toolbar.
     pub toolbar: WidgetId,
-    /// The workspace, where the panes go.
-    pub workspace: WidgetId,
+    /// The workspace: the project drawer, the editor, and the inspector.
+    pub workspace: WorkspaceIds,
     /// The status bar.
     pub status_bar: WidgetId,
 }
@@ -393,8 +395,8 @@ fn fill_width(bar: &mut dyn Widget) {
     });
 }
 
-/// Builds the main window in an engine: the menu bar, the toolbar, the workspace, and the status
-/// bar, with one action per command.
+/// Builds the main window in an engine: the menu bar, the toolbar, the
+/// [workspace](crate::workspace), and the status bar, with one action per command.
 ///
 /// # Arguments
 ///
@@ -414,8 +416,15 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         .map(|&command| {
             let mut action = Action::new(command.label());
 
-            if command == Command::Run {
-                action = action.icon(RUN_ICON);
+            match command {
+                Command::Run => action = action.icon(RUN_ICON),
+                Command::ToggleInspector => {
+                    action = action.shortcut(Shortcut::new(
+                        workspace::INSPECTOR_KEY,
+                        workspace::INSPECTOR_MODIFIERS,
+                    ));
+                }
+                _ => {}
             }
 
             (command, engine.add_action(action))
@@ -435,21 +444,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let menu_bar = add_menu_bar(engine, width, &action_of);
     let toolbar = add_toolbar(engine, width, &action_of);
 
-    let mut workspace = Panel::new().size(width, 100);
-
-    workspace.set_color(SHELL_COLOR);
-    workspace.set_size_hint(SizeHint::new(
-        size(0, 0),
-        size(width, 100),
-        size(u32::MAX, u32::MAX),
-    ));
-    workspace.set_layout_params(LayoutParams {
-        stretch: 1,
-        alignment: Alignment::new(Align::Fill, Align::Fill),
-        ..LayoutParams::default()
-    });
-
-    let workspace = engine.add_widget(workspace);
+    let workspace = workspace::build(engine);
 
     let mut status = StatusBar::new().size(width, STATUS_BAR_HEIGHT);
 
@@ -479,7 +474,12 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
     for &(command, action) in &state.actions {
         engine.on_action(action, move |state: &mut ChassisState, ui| {
-            run_stub(state, ui.widgets(), command);
+            if command == Command::ToggleInspector {
+                state.last_command = Some(command);
+                workspace::toggle_inspector(ui.widgets(), &state.ids.workspace);
+            } else {
+                run_stub(state, ui.widgets(), command);
+            }
         });
     }
 
