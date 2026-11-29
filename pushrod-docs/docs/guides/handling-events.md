@@ -143,6 +143,7 @@ A callback only runs for events the widget actually emits. `Button` emits `Click
 | `ui.get_mut::<T>(id)` | Returns `Option<&mut T>`; use it to change a widget (`set_text`, `set_color`, ...). |
 | `ui.widgets()` | The whole `WidgetCache`: add widgets, or reach a widget without knowing its type (`get_mut(id)`). |
 | `ui.shutdown()` | Stops the engine after the current frame. |
+| `ui.set_window_title(title)` | Changes the window's title; `ui.window_title()` returns the last one set. `engine.set_window_title` does the same before the run starts. |
 
 ```rust
 engine.on_click(save, move |state, ui| {
@@ -158,6 +159,28 @@ engine.on_event(|_, _, event| {
     }
 });
 ```
+
+## Asking before the window closes
+
+By default, closing the window (its close button, or **Cmd+Q** on macOS) stops the engine at once. Register a callback with `engine.on_close_request` to decide yourself: closing the window then delivers `Event::CloseRequested` (to these callbacks, then to `on_event`), and the window stays open until a callback calls `ui.shutdown()`. Use it to ask about unsaved work:
+
+```rust
+engine.on_close_request(|document: &mut Document, ui| {
+    if !document.changed {
+        ui.shutdown();
+        return;
+    }
+
+    ui.alert(AlertKind::Question, "Close without saving?", "Your changes are lost.",
+             &["Close", "Cancel"], 1, |_, ui, choice| {
+        if choice == 0 {
+            ui.shutdown();
+        }
+    });
+});
+```
+
+`cargo run -p pushrod-sdl2 --example close_and_title` shows this with a `*` in the window title while there are unsaved changes.
 
 ## Emitting events from a widget
 

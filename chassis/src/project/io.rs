@@ -1,0 +1,374 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! # New, open, and save
+//!
+//! [`new_project`] creates a project that builds and runs (an empty form) without edits:
+//!
+//! | File | What it holds |
+//! |---|---|
+//! | `Cargo.toml` | the crate, its Pushrod dependencies, and `[package.metadata.chassis] resources` |
+//! | `<crate>.prsc` | the resource file, with one empty form, [`FIRST_FORM`] |
+//! | `src/main.rs` | loads the resource file, opens the first form, and runs the window |
+//! | `src/forms/mod.rs`, `src/forms/main_window.rs` | the developer's handler modules |
+//! | `src/generated/` | the generated IDs and wiring |
+//!
+//! [`open_project`] loads a project from its folder or its `Cargo.toml`, and [`save_project`]
+//! writes the resource file and regenerates `src/generated/`.
+//!
+//! ```mermaid
+//! flowchart LR
+//!     new[new_project] --> files[Cargo.toml, .prsc, main.rs, forms]
+//!     files --> generate[cli::generate]
+//!     open[open_project] --> load[Project::load]
+//!     save[save_project] --> write[Project::save_resources]
+//!     write --> generate
+//! ```
+
+use std::path::{Path, PathBuf};
+
+use pushrod::form::{FormFile, ObjectRecord};
+use pushrod::registry::WidgetRegistry;
+
+use super::{HANDLERS_DIR, Project, ProjectError, form_module};
+use crate::codegen::create_main;
+
+/// The Pushrod release a new project depends on: the one Chassis is built with.
+pub const PUSHROD_VERSION: &str = "0.3.33";
+
+/// The name of the form a new project starts with.
+pub const FIRST_FORM: &str = "MainWindow";
+
+/// The widget type of a new form's root.
+pub const FORM_ROOT_TYPE: &str = "pushrod.panel";
+
+/// The width of a new form, in pixels.
+pub const FORM_WIDTH: u32 = 640;
+
+/// The height of a new form, in pixels.
+pub const FORM_HEIGHT: u32 = 480;
+
+/// Turns a folder name into a Cargo package name, such as `My App` into `my-app`.
+///
+/// # Arguments
+///
+/// * `folder` - The folder's name.
+///
+/// # Returns
+///
+/// Lowercase letters, digits, and single dashes, starting with a letter; `None` if the name has
+/// no letter or digit, or starts with a digit.
+pub fn crate_name(folder: &str) -> Option<String> {
+    let mut out = String::new();
+
+    for c in folder.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+
+    let out = out.trim_end_matches('-').to_string();
+
+    out.chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic())
+        .then_some(out)
+}
+
+/// Returns the `Cargo.toml` of a new project.
+///
+/// # Arguments
+///
+/// * `name` - The package name.
+///
+/// # Returns
+///
+/// The manifest text: the package, Pushrod dependencies at [`PUSHROD_VERSION`], and the resource
+/// file `<name>.prsc`.
+pub fn manifest_text(name: &str) -> String {
+    format!(
+        "[package]\n\
+         name = \"{name}\"\n\
+         version = \"0.1.0\"\n\
+         edition = \"2024\"\n\
+         \n\
+         [dependencies]\n\
+         pushrod = \"{PUSHROD_VERSION}\"\n\
+         pushrod-widgets = \"{PUSHROD_VERSION}\"\n\
+         pushrod-sdl2 = \"{PUSHROD_VERSION}\"\n\
+         \n\
+         [package.metadata.chassis]\n\
+         resources = \"{name}.prsc\"\n"
+    )
+}
+
+/// Returns the resource file of a new project: one empty form, [`FIRST_FORM`].
+///
+/// # Returns
+///
+/// The file, with a [`FORM_ROOT_TYPE`] root of [`FORM_WIDTH`] by [`FORM_HEIGHT`].
+pub fn starter_resources() -> FormFile {
+    let mut file = FormFile::new();
+    let mut root = ObjectRecord::new(FORM_ROOT_TYPE);
+
+    root.width = FORM_WIDTH;
+    root.height = FORM_HEIGHT;
+
+    let root = file.add_object(None, root);
+
+    file.add_form(FIRST_FORM, root);
+    file
+}
+
+/// Returns the `src/main.rs` of a new project.
+///
+/// # Arguments
+///
+/// * `name` - The package name, used as the window title and to find `<name>.prsc`.
+///
+/// # Returns
+///
+/// Source that loads the resource file, opens [`FIRST_FORM`] with its wiring, and runs the
+/// window until it is closed.
+pub fn main_text(name: &str) -> String {
+    let module = form_module(FIRST_FORM);
+
+    format!(
+        r#"//! `{name}`: a Pushrod application made with Chassis.
+
+mod forms;
+// Chassis generates an ID for every resource; an application need not use them all.
+#[allow(dead_code)]
+mod generated;
+
+use pushrod::engine::Engine;
+use pushrod::form::FormFile;
+use pushrod::geometry::size;
+use pushrod_sdl2::WindowSettings;
+
+/// The application's state, passed to every handler.
+#[derive(Debug, Default)]
+pub struct AppState {{}}
+
+/// The resource file, built into the program.
+const RESOURCES: &[u8] = include_bytes!("../{name}.prsc");
+
+/// Loads the resource file, opens the `{FIRST_FORM}` form, and runs until the window is closed.
+fn main() {{
+    let file = match FormFile::from_bytes(RESOURCES) {{
+        Ok(file) => file,
+        Err(error) => {{
+            eprintln!("{name}.prsc: {{error}}");
+            std::process::exit(1);
+        }}
+    }};
+    let window = size({FORM_WIDTH}, {FORM_HEIGHT});
+    let mut engine: Engine<AppState> = Engine::new(window, 30);
+
+    pushrod_widgets::register(engine.widget_registry());
+
+    let form = match engine.load_form(&file, "{FIRST_FORM}") {{
+        Ok(form) => form,
+        Err(error) => {{
+            eprintln!("{FIRST_FORM}: {{error}}");
+            std::process::exit(1);
+        }}
+    }};
+
+    generated::{module}_wiring::wire(&mut engine, &form);
+
+    if let Err(error) = pushrod_sdl2::run(engine, WindowSettings::new("{name}", window), AppState::default()) {{
+        eprintln!("{{error}}");
+        std::process::exit(1);
+    }}
+}}
+"#
+    )
+}
+
+/// Returns the starter handler file of a form.
+///
+/// # Arguments
+///
+/// * `form` - The form's name.
+///
+/// # Returns
+///
+/// A module comment only; Chassis adds a function for each event the developer handles.
+pub fn handler_stub_text(form: &str) -> String {
+    format!(
+        "//! The handlers of the `{form}` form.  Chassis adds a function here for each event you\n\
+         //! handle, and never changes what you write inside one.\n"
+    )
+}
+
+/// Returns `src/forms/mod.rs`, declaring each form's handler module.
+///
+/// # Arguments
+///
+/// * `forms` - The forms' names.
+///
+/// # Returns
+///
+/// One `pub mod <form module>;` per form.
+pub fn forms_mod_text(forms: &[&str]) -> String {
+    let mut out = "//! The handler modules, one per form.\n\n".to_string();
+
+    for form in forms {
+        out.push_str(&format!("pub mod {};\n", form_module(form)));
+    }
+
+    out
+}
+
+/// Builds an I/O error for a path.
+///
+/// # Arguments
+///
+/// * `path` - The path involved.
+/// * `message` - What went wrong.
+///
+/// # Returns
+///
+/// The error.
+fn io_error(path: &Path, message: impl Into<String>) -> ProjectError {
+    ProjectError::Io {
+        path: path.to_path_buf(),
+        message: message.into(),
+    }
+}
+
+/// Creates a project in a new or empty folder.  The package is named after the folder.
+///
+/// # Arguments
+///
+/// * `dir` - The project folder; it is created if missing, and must be empty if it exists.
+/// * `registry` - The widget registry, to generate the wiring.
+///
+/// # Returns
+///
+/// The new project, loaded from disk.
+///
+/// # Errors
+///
+/// [`ProjectError::Io`] if the folder is not empty, its name cannot be a package name, or a file
+/// cannot be written; and the errors of [`Project::load`], [`create_main`], and
+/// [`crate::cli::generate`].
+pub fn new_project(
+    dir: impl AsRef<Path>,
+    registry: &WidgetRegistry,
+) -> Result<Project, ProjectError> {
+    let dir = dir.as_ref();
+    let folder = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let name = crate_name(folder).ok_or_else(|| {
+        io_error(
+            dir,
+            "a project folder's name must start with a letter, so it can name the crate",
+        )
+    })?;
+
+    if dir.exists() {
+        let mut entries = std::fs::read_dir(dir).map_err(|e| io_error(dir, e.to_string()))?;
+
+        if entries.next().is_some() {
+            return Err(io_error(dir, "the folder is not empty"));
+        }
+    }
+
+    std::fs::create_dir_all(dir).map_err(|e| io_error(dir, e.to_string()))?;
+
+    let manifest = dir.join("Cargo.toml");
+
+    std::fs::write(&manifest, manifest_text(&name))
+        .map_err(|e| io_error(&manifest, e.to_string()))?;
+
+    let resources = dir.join(format!("{name}.prsc"));
+    let bytes = starter_resources()
+        .to_bytes()
+        .map_err(|e| io_error(&resources, e.to_string()))?;
+
+    std::fs::write(&resources, bytes).map_err(|e| io_error(&resources, e.to_string()))?;
+
+    let mut project = Project::load(dir)?;
+
+    create_main(&project, &main_text(&name))?;
+    project.write(
+        &Path::new(HANDLERS_DIR).join("mod.rs"),
+        forms_mod_text(&[FIRST_FORM]).as_bytes(),
+    )?;
+    project.create_stub(FIRST_FORM, &handler_stub_text(FIRST_FORM))?;
+    crate::cli::generate(&project, registry)?;
+
+    Ok(project)
+}
+
+/// Finds the project folder of a path the user chose.
+///
+/// # Arguments
+///
+/// * `path` - The project folder, or its `Cargo.toml`.
+///
+/// # Returns
+///
+/// The folder.
+pub fn project_dir(path: &Path) -> PathBuf {
+    if path.file_name().is_some_and(|n| n == "Cargo.toml") {
+        path.parent().map(Path::to_path_buf).unwrap_or_default()
+    } else {
+        path.to_path_buf()
+    }
+}
+
+/// Opens a project.
+///
+/// # Arguments
+///
+/// * `path` - The project folder, or its `Cargo.toml` (as the file chooser returns it).
+///
+/// # Returns
+///
+/// The loaded project.
+///
+/// # Errors
+///
+/// The errors of [`Project::load`].
+pub fn open_project(path: impl AsRef<Path>) -> Result<Project, ProjectError> {
+    Project::load(project_dir(path.as_ref()))
+}
+
+/// Saves a project: writes the resource file and regenerates `src/generated/`.
+///
+/// # Arguments
+///
+/// * `project` - The project.
+/// * `file` - The resource file's new contents.
+/// * `registry` - The widget registry, to generate the wiring.
+///
+/// # Returns
+///
+/// The generated files written, relative to the project.
+///
+/// # Errors
+///
+/// The errors of [`Project::save_resources`] and [`crate::cli::generate`].
+pub fn save_project(
+    project: &mut Project,
+    file: FormFile,
+    registry: &WidgetRegistry,
+) -> Result<Vec<PathBuf>, ProjectError> {
+    project.save_resources(file)?;
+    crate::cli::generate(project, registry)
+}

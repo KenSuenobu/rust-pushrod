@@ -31,6 +31,7 @@
 //! **Ctrl+Shift+P** opens the command palette, which lists every command with its menu and
 //! shortcut.  **Toggle Inspector** (also **F4**) shows or hides the [workspace]'s inspector, and
 //! **Switch Tab** (also **F12**) switches the editor between its Designer and Code tabs.
+//! **New**, **Open**, and **Save** work on projects (see [New, open, and save](#new-open-and-save)).
 //! Until later issues implement them, the other commands are stubs: running one records it in
 //! [`ChassisState::last_command`] and says so in the status bar.
 //!
@@ -55,16 +56,46 @@
 //!     info --> fields[Status bar fields]
 //!     info --> enabled[Commands enabled or disabled]
 //! ```
+//!
+//! # New, open, and save
+//!
+//! * **New** asks for a folder name with the file chooser (in Save mode) and creates the project
+//!   there ([`new_project`]).
+//! * **Open** asks for a project's `Cargo.toml` with the file chooser ([`open_project`]).
+//! * **Save** writes the resource file and regenerates `src/generated/` ([`save_project`]).
+//!
+//! A change to the resource file ([`set_modified`]) shows as `*` after the file's name in the
+//! window title (`Chassis — hello.prsc *`) and in the status bar.  Before New, Open, or closing
+//! the window throws a change away, an alert asks whether to save it ([`confirm_discard`]):
+//! **Save**, **Don't Save**, or **Cancel**.
+//!
+//! ```mermaid
+//! flowchart TD
+//!     ask[New, Open, or closing the window] --> modified{Unsaved changes?}
+//!     modified -->|no| go[Go on]
+//!     modified -->|yes| alert[Save changes?]
+//!     alert -->|Save| save[Save the project] --> saved{Saved?}
+//!     saved -->|yes| go
+//!     saved -->|no| stay[Stay, showing the error]
+//!     alert -->|Don't Save| go
+//!     alert -->|Cancel| stay
+//! ```
+
+use std::path::{Path, PathBuf};
 
 use pushrod::action::{Action, ActionId};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
-use pushrod::engine::Engine;
+use pushrod::engine::{Engine, Ui};
 use pushrod::event::{EngineEvent, EngineEventKind};
+use pushrod::form::FormFile;
 use pushrod::geometry::{Rect, Size, size};
 use pushrod::layout::{Align, Alignment, ChildInfo, Column, Layout, LayoutParams, SizeHint};
+use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::command_palette::{CommandPalette, CommandPaletteCallbacks};
+use pushrod_widgets::alert::{AlertExt, AlertKind};
+use pushrod_widgets::file_chooser::{FileChooserExt, FileChooserMode};
 use pushrod_widgets::menu::{BAR_HEIGHT, Menu, MenuBar, MenuItem, shortcut_label};
 use pushrod_widgets::status_bar::{STATUS_BAR_HEIGHT, StatusBar};
 use pushrod_widgets::text::Text;
@@ -73,10 +104,23 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
+use crate::project::{Project, ProjectError, new_project, open_project, save_project};
 use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
 pub const TITLE: &str = "Chassis";
+
+/// What Open's file chooser lists: a project is opened by its `Cargo.toml`.
+pub const OPEN_FILTER: &str = "Cargo.toml";
+
+/// The buttons of the alert that asks whether to save, left to right.
+pub const SAVE_BUTTONS: [&str; 3] = ["Save", "Don't Save", "Cancel"];
+
+/// The index of **Save** in [`SAVE_BUTTONS`].
+pub const SAVE_CHOICE: usize = 0;
+
+/// The index of **Don't Save** in [`SAVE_BUTTONS`].
+pub const DISCARD_CHOICE: usize = 1;
 
 /// The window's width when it opens, in pixels.
 pub const WINDOW_W: u32 = 1200;
@@ -139,6 +183,8 @@ pub struct Selection {
 pub struct StatusInfo {
     /// The resource file's name, such as `contacts.prsc`; `None` when no project is open.
     pub resource_file: Option<String>,
+    /// The resource file has changes that are not saved; shown as `*` after its name.
+    pub modified: bool,
     /// The open form; `None` when no form is open.
     pub form: Option<OpenForm>,
     /// The selected widget; `None` when nothing is selected.
@@ -156,6 +202,7 @@ impl Default for StatusInfo {
     fn default() -> Self {
         Self {
             resource_file: None,
+            modified: false,
             form: None,
             selection: None,
             grid: DEFAULT_GRID,
@@ -168,12 +215,12 @@ impl StatusInfo {
     ///
     /// # Returns
     ///
-    /// The resource file (`contacts.prsc`), the form (`ContactDialog · 9 widgets`), the
-    /// selection (`OkButton (Button)  x 320  y 230  90 × 28`), and the grid (`Grid 8 px`).
+    /// The resource file (`contacts.prsc`, or `contacts.prsc *` with unsaved changes), the form
+    /// (`ContactDialog · 9 widgets`), the selection (`OkButton (Button)  x 320  y 230  90 × 28`),
+    /// and the grid (`Grid 8 px`).
     pub fn fields(&self) -> [String; STATUS_FIELDS] {
         let resource = self
-            .resource_file
-            .clone()
+            .resource_label()
             .unwrap_or_else(|| "No project".to_string());
         let form = self.form.as_ref().map_or_else(
             || "No form open".to_string(),
@@ -198,6 +245,34 @@ impl StatusInfo {
         );
 
         [resource, form, selection, format!("Grid {} px", self.grid)]
+    }
+
+    /// Returns the resource file's name, with ` *` after it when it has unsaved changes.
+    ///
+    /// # Returns
+    ///
+    /// `contacts.prsc` or `contacts.prsc *`; `None` when no project is open.
+    pub fn resource_label(&self) -> Option<String> {
+        self.resource_file.as_ref().map(|name| {
+            if self.modified {
+                format!("{name} *")
+            } else {
+                name.clone()
+            }
+        })
+    }
+
+    /// Returns the window's title.
+    ///
+    /// # Returns
+    ///
+    /// `Chassis`, or `Chassis — contacts.prsc` with a project open, ending in ` *` when it has
+    /// unsaved changes.
+    pub fn window_title(&self) -> String {
+        match self.resource_label() {
+            Some(label) => format!("{TITLE} — {label}"),
+            None => TITLE.to_string(),
+        }
     }
 }
 
@@ -239,6 +314,15 @@ pub struct ChassisState {
     pub last_command: Option<Command>,
     /// The message in the status bar's last field; empty for none.
     pub message: String,
+    /// The open project; `None` until New or Open.
+    pub project: Option<Project>,
+    /// The resource file as edited, which Save writes; `None` when no project is open.
+    pub resources: Option<FormFile>,
+    /// The folder the file choosers start in: the folder of the last project, or the working
+    /// folder.
+    pub folder: PathBuf,
+    /// An alert is asking whether to save, so another New, Open, or close waits for it.
+    pub confirming: bool,
 }
 
 impl ChassisState {
@@ -432,6 +516,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         editor: EditorTabs::new(),
         last_command: None,
         message: String::new(),
+        project: None,
+        resources: None,
+        folder: std::env::current_dir().unwrap_or_default(),
+        confirming: false,
     };
 
     refresh(engine, &state);
@@ -447,9 +535,26 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 state.editor.switch();
                 editor_tabs::show(ui.widgets(), &state.ids.editor_tabs, &state.editor);
             }
+            Command::New => {
+                state.last_command = Some(command);
+                confirm_discard(state, ui, choose_new_project);
+            }
+            Command::Open => {
+                state.last_command = Some(command);
+                confirm_discard(state, ui, choose_project);
+            }
+            Command::Save => {
+                state.last_command = Some(command);
+                save(state, ui);
+            }
             _ => run_stub(state, ui.widgets(), command),
         });
     }
+
+    // Closing the window asks to save first, like New and Open.
+    engine.on_close_request(|state: &mut ChassisState, ui| {
+        confirm_discard(state, ui, |_, ui| ui.shutdown());
+    });
 
     // Clicking a tab makes it the active one; the model follows the tab view.
     engine.on_selection_change(
@@ -719,8 +824,8 @@ pub fn set_history(
     refresh(host, state);
 }
 
-/// Writes the state into the window: the status bar's fields, the editor's active tab and its
-/// label, and each command's action
+/// Writes the state into the window: the title, the status bar's fields, the editor's active tab
+/// and its label, and each command's action
 /// enabled when it applies ([`Command::applies`]) and disabled otherwise.
 ///
 /// # Arguments
@@ -728,6 +833,7 @@ pub fn set_history(
 /// * `host` - The engine or a `Ui` handle.
 /// * `state` - The application state.
 pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
+    host.set_window_title(&state.status.window_title());
     refresh_status(host.widgets(), state);
     editor_tabs::show(host.widgets(), &state.ids.editor_tabs, &state.editor);
     commands::update_enabled(host, &state.actions, &state.context());
@@ -817,6 +923,265 @@ pub fn status_fits(cache: &WidgetCache, state: &ChassisState) -> bool {
     cache
         .get_as::<StatusBar>(state.ids.status_bar)
         .is_some_and(|bar| bar.field_widths().iter().sum::<u32>() + 2 == bar.get_size().w)
+}
+
+/// Returns a widget registry with every Pushrod widget, as the command-line generator uses.
+///
+/// # Returns
+///
+/// The registry that knows each widget type's events, for generating wiring.
+pub fn registry() -> WidgetRegistry {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_widgets::register(&mut registry);
+    registry
+}
+
+/// Makes a project the open one: the status bar names its resource file, its first form opens,
+/// and the commands that need a project are enabled.  The project starts with nothing to save.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+/// * `project` - The project that was created or opened.
+pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, project: Project) {
+    let name = project
+        .resource_path()
+        .and_then(Path::file_name)
+        .map(|n| n.to_string_lossy().into_owned());
+    let resources = project.resource_file().cloned();
+    let form = resources.as_ref().and_then(|file| {
+        file.forms.first().map(|entry| OpenForm {
+            name: entry.name.clone(),
+            widgets: count_widgets(file, entry.root),
+        })
+    });
+
+    if let Some(parent) = project.root().parent() {
+        state.folder = parent.to_path_buf();
+    }
+
+    state.resources = resources;
+    state.project = Some(project);
+    state.status.resource_file = name;
+    state.status.modified = false;
+    state.status.selection = None;
+    set_open_form(state, host, form);
+}
+
+/// Counts the widgets placed on a form: every object under its root, not the root itself.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `root` - The form's root object.
+///
+/// # Returns
+///
+/// How many widgets the form has.
+fn count_widgets(file: &FormFile, root: u32) -> usize {
+    file.children(root)
+        .into_iter()
+        .map(|child| 1 + count_widgets(file, child))
+        .sum()
+}
+
+/// Notes whether the resource file has unsaved changes, in the window title and the status bar.
+/// The editors call it with `true` after each change.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+/// * `modified` - There are changes that are not saved.
+pub fn set_modified(state: &mut ChassisState, host: &mut impl CommandHost, modified: bool) {
+    state.status.modified = modified && state.project.is_some();
+    refresh(host, state);
+}
+
+/// Saves the open project: writes the resource file and regenerates `src/generated/`.  Success
+/// clears the unsaved mark; a failure is shown in an alert and the mark stays.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+///
+/// # Returns
+///
+/// `true` if the project was saved.
+pub fn save(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> bool {
+    let (Some(project), Some(file)) = (state.project.as_mut(), state.resources.clone()) else {
+        state.message = "Save: no project is open".to_string();
+        refresh_status(ui.widgets(), state);
+        return false;
+    };
+
+    match save_project(project, file, &registry()) {
+        Ok(_) => {
+            state.message = format!(
+                "Saved {}",
+                state.status.resource_file.clone().unwrap_or_default()
+            );
+            set_modified(state, ui, false);
+            true
+        }
+        Err(error) => {
+            show_error(state, ui, "The project could not be saved", &error);
+            false
+        }
+    }
+}
+
+/// Shows an error in an alert and in the status bar.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `title` - What failed.
+/// * `error` - Why.
+fn show_error(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    title: &str,
+    error: &ProjectError,
+) {
+    state.message = format!("{title}: {error}");
+    refresh_status(ui.widgets(), state);
+    let alert = ui.alert(
+        AlertKind::Error,
+        title,
+        &error.to_string(),
+        &["OK"],
+        0,
+        |_, _, _| {},
+    );
+
+    float(ui, alert.id());
+}
+
+/// Marks a dialog [`FLOATING`], so the window's column leaves it where it was centered instead
+/// of placing it below the status bar.
+///
+/// # Arguments
+///
+/// * `ui` - The callback's `Ui` handle.
+/// * `dialog` - The dialog just opened: an alert or a file chooser.
+pub fn float(ui: &mut Ui<ChassisState>, dialog: WidgetId) {
+    if let Some(widget) = ui.widgets().get_mut(dialog) {
+        widget.set_layout_params(LayoutParams {
+            stretch: FLOATING,
+            ..widget.layout_params()
+        });
+    }
+}
+
+/// Runs `next` once nothing unsaved would be lost.  With unsaved changes it first asks, in an
+/// alert, whether to save them: **Save** saves and goes on only if the save worked, **Don't
+/// Save** goes on, and **Cancel** (or Escape) stays.  While the alert is open, another call does
+/// nothing.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `next` - What to do once it is safe: create a project, open one, or close the window.
+pub fn confirm_discard<F>(state: &mut ChassisState, ui: &mut Ui<ChassisState>, next: F)
+where
+    F: FnOnce(&mut ChassisState, &mut Ui<ChassisState>) + 'static,
+{
+    if state.confirming {
+        return;
+    }
+
+    if !state.status.modified {
+        next(state, ui);
+        return;
+    }
+
+    let name = state.status.resource_file.clone().unwrap_or_default();
+
+    state.confirming = true;
+
+    let alert = ui.alert(
+        AlertKind::Question,
+        &format!("Save changes to {name}?"),
+        "Your changes are lost if you don't save them.",
+        &SAVE_BUTTONS,
+        SAVE_CHOICE,
+        move |state: &mut ChassisState, ui, choice| {
+            state.confirming = false;
+
+            let go_on = match choice {
+                SAVE_CHOICE => save(state, ui),
+                DISCARD_CHOICE => true,
+                _ => false,
+            };
+
+            if go_on {
+                next(state, ui);
+            }
+        },
+    );
+
+    float(ui, alert.id());
+}
+
+/// Asks for the new project's folder with the file chooser (in Save mode: the name typed is the
+/// folder to create), then creates the project there and opens it.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+pub fn choose_new_project(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    let chooser = ui.file_chooser(
+        FileChooserMode::Save,
+        state.folder.clone(),
+        "",
+        |state: &mut ChassisState, ui, path| {
+            if let Some(path) = path {
+                match new_project(&path, &registry()) {
+                    Ok(project) => {
+                        state.message = format!("Created {}", path.display());
+                        set_project(state, ui, project);
+                    }
+                    Err(error) => show_error(state, ui, "The project could not be created", &error),
+                }
+            }
+        },
+    );
+
+    float(ui, chooser.id());
+}
+
+/// Asks for a project's `Cargo.toml` with the file chooser, then opens that project.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+pub fn choose_project(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    let chooser = ui.file_chooser(
+        FileChooserMode::Open,
+        state.folder.clone(),
+        OPEN_FILTER,
+        |state: &mut ChassisState, ui, path| {
+            if let Some(path) = path {
+                match open_project(&path) {
+                    Ok(project) => {
+                        state.message = format!("Opened {}", project.root().display());
+                        set_project(state, ui, project);
+                    }
+                    Err(error) => show_error(state, ui, "The project could not be opened", &error),
+                }
+            }
+        },
+    );
+
+    float(ui, chooser.id());
 }
 
 /// Returns the size the window opens at.

@@ -363,6 +363,8 @@ pub struct HeadlessBackend {
     pub backdrops: Vec<(usize, Color, u8)>,
     /// Every rectangle filled into the frame ([`Backend::fill_frame_rect`]), in order.
     pub frame_fills: Vec<(Rect, Color)>,
+    /// The window title the engine last set ([`Backend::set_title`]); `None` until it sets one.
+    pub title: Option<String>,
 }
 
 impl HeadlessBackend {
@@ -493,6 +495,15 @@ impl Backend for HeadlessBackend {
     /// * `active` - Whether text input is on.
     fn set_text_input(&mut self, active: bool) {
         self.text_input = active;
+    }
+
+    /// Records the window title.
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    fn set_title(&mut self, title: &str) {
+        self.title = Some(title.to_string());
     }
 
     /// Records the caret rectangle.

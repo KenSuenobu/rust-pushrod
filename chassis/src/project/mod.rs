@@ -29,9 +29,13 @@
 //! [`Project::save_resources`], which refuse anything else with [`ProjectError::Ownership`].
 //! The model reads the code on disk each time it loads, so it always matches what the developer
 //! has written.
+//!
+//! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
+//! [`save_project`]).
 
 mod error;
 pub(crate) mod handlers;
+pub mod io;
 mod manifest;
 
 use std::path::{Component, Path, PathBuf};
@@ -40,6 +44,7 @@ use pushrod::form::FormFile;
 
 pub use error::ProjectError;
 pub use handlers::Handler;
+pub use io::{new_project, open_project, save_project};
 pub use manifest::Package;
 
 /// The folder of handler files, relative to the project.
@@ -90,7 +95,7 @@ pub struct ResourceCounts {
 }
 
 /// A loaded Chassis project.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Project {
     root: PathBuf,
     package: Package,

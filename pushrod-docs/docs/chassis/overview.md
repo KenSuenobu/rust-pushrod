@@ -105,7 +105,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 
 Each menu item, its toolbar button, its keyboard shortcut (shown on the right of the menu item), and its entry in the command palette (**Ctrl+Shift+P**) run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). A command that does not apply is dimmed everywhere and its shortcut does nothing: **Save** needs an open project, **Cut** a selected widget. See [Keyboard shortcuts](keyboard-shortcuts.md) for every shortcut and when each command applies.
 
-**View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. The other commands are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
+**File ▸ New**, **Open**, and **Save** create, open, and save projects (see [Getting started with Chassis](./getting-started.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. Most other commands are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
 
 ## Status bar
 

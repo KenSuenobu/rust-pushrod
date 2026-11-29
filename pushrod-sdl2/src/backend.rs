@@ -437,6 +437,12 @@ impl Backend for Sdl2Backend {
         }
     }
 
+    fn set_title(&mut self, title: &str) {
+        if let Err(error) = self.canvas.window_mut().set_title(title) {
+            self.report(Error::backend(error.to_string()));
+        }
+    }
+
     fn set_event_mask(&mut self, mask: EventMask) {
         let before = types_to_disable(self.applied_mask);
         let after = types_to_disable(mask);
