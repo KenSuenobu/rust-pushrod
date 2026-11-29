@@ -2116,6 +2116,112 @@ def chassis_assistant_settings():
     d.button(270, 146, 90, 26, "Cancel", default=True); d.button(368, 146, 90, 26, "Turn Off")
     return [("Every check is a setting, with safe defaults", c, None), ("Lowering a protection asks once and says what changes", d, None)]
 
+# ---- text input audit: password editing, paste, input methods, clipboard ----
+def _pw(c, x, y, w, n, caret=None, sel=None, focused=True, label="Password:", lw=78):
+    """A password field showing `n` bullets; caret/sel count bullets."""
+    fx = c.labeled(x, y + 1, label, lw) if label else x
+    c.field(fx, y, w, "•" * n, caret=caret, sel=sel, focused=focused)
+    return fx
+
+@sb("2.6", 4)
+def password_editing():
+    out = []
+    for lab, kw, note in [
+        ("1. Typed: a password with a space and a dash", dict(caret=14), None),
+        ("2. Ctrl+Left (Option+Left on macOS)", dict(caret=0), "caret to the start: no word stops"),
+        ("3. Shift+Ctrl+Right", dict(sel=(0, 14)), "selects to the end"),
+        ("4. Double-click", dict(sel=(0, 14)), "selects everything"),
+        ("5. Ctrl+Backspace at the end", dict(n=0, caret=0), "TextChanged; deletes to the start"),
+        ("6. Ctrl+C or Ctrl+X", dict(sel=(0, 14)), "nothing copied, nothing cut"),
+    ]:
+        n = kw.pop("n", 14)
+        c = C(300, 56); _pw(c, 10, 16, 190, n, **kw); out.append((lab, c, note))
+    return out
+
+@sb("2.6", 5)
+def paste_one_edit():
+    def clip(c, x, y, lines):
+        h = 8 + 18 * len(lines); c.rect(x, y, 150, h, fill=(255, 255, 225))
+        for n, l in enumerate(lines): c.text(x + 6, y + 3 + n * 18, l, DARK, 12)
+    a = C(330, 96); x = a.labeled(10, 17, "Ship to:", 62); a.field(x, 16, 240, "", caret=0, focused=True)
+    a.text(10, 52, "Clipboard:", DARK, 12); clip(a, 80, 50, ["Anytown", "Suite 4"])
+    b = C(330, 96); x = b.labeled(10, 17, "Ship to:", 62); b.field(x, 16, 240, "Anytown Suite 4", caret=15, focused=True)
+    d = C(330, 96); x = d.labeled(10, 17, "Ship to:", 62); d.field(x, 16, 240, "", caret=0, focused=True)
+    e = C(330, 96); x = e.labeled(10, 17, "Date:", 62); e.field(x, 16, 120, "11/24/2026", caret=10, focused=True)
+    e.text(10, 52, "Mask 99/99/9999, pasted 11/24/2026", DARK, 12)
+    f = C(330, 96); x = f.labeled(10, 17, "ZIP:", 62); f.field(x, 16, 120, "12345", caret=5, focused=True)
+    f.text(10, 52, "Max length 5, pasted 1234567", DARK, 12)
+    return [("1. Before pasting two lines", a, None),
+            ("2. Ctrl+V", b, "one TextChanged; line break becomes a space"),
+            ("3. Ctrl+Z", d, "the whole paste is one undo step"),
+            ("4. Paste into a mask", e, "checked as a whole, one TextChanged"),
+            ("5. Paste longer than the limit", f, "truncated to fit (or rejected, if set)")]
+
+@sb("1.19", 2)
+def ime_password():
+    a = C(330, 110); _pw(a, 10, 16, 200, 4, caret=4)
+    a.rect(236, 70, 80, 22, fill=WHITE); a.d.text((244 * S, 73 * S), "あ → A", fill=DARK, font=_cjk(12))
+    b = C(330, 110); _pw(b, 10, 16, 200, 7, caret=7)
+    d = C(330, 110); d.text(12, 18, "Name:"); _ime_field(d, 62, 16, "", "にほんご")
+    return [("1. Japanese input method on; password field focused", a, "input method off: no composition, no candidates"),
+            ("2. Typing", b, "TextEntered for each key; nothing shown but bullets"),
+            ("3. Focus moves to a normal field", d, "input method back on; CompositionUpdated")]
+
+def _caps(c, x, y):
+    c.tri(x + 2, y, 10, "up", DARK); c.rect(x + 4, y + 7, 6, 4, fill=DARK, outline=None); c.rect(x + 2, y + 13, 10, 2, fill=DARK, outline=None)
+
+@sb("2.25")
+def caps_lock_indicator():
+    a = C(320, 90); _pw(a, 10, 16, 200, 5, caret=5)
+    b = C(320, 90); fx = _pw(b, 10, 16, 200, 5, caret=5); _caps(b, fx + 180, 20); b.tooltip(fx + 92, 46, "Caps Lock is on")
+    d = C(320, 90); _pw(d, 10, 16, 200, 5, focused=False)
+    return [("1. Focused, Caps Lock off", a, None),
+            ("2. Caps Lock on", b, "indicator inside the field; tooltip on hover"),
+            ("3. Focus leaves", d, "indicator hidden")]
+
+@sb("2.26")
+def text_field_context_menu():
+    a = C(330, 200); x = a.labeled(10, 17, "Name:", 54); a.field(x, 16, 220, "Jane Doe", sel=(5, 8), focused=True)
+    a.menu(150, 44, 150, [("Cut", "Ctrl+X", ""), ("Copy", "Ctrl+C", ""), ("Paste", "Ctrl+V", ""), ("Delete", "", ""),
+                          ("", "", "sep"), ("Select All", "Ctrl+A", "")], hover=1); a.pointer(146, 34)
+    b = C(330, 200); _pw(b, 10, 16, 220, 8, sel=(0, 8))
+    b.menu(150, 44, 150, [("Cut", "Ctrl+X", "disabled"), ("Copy", "Ctrl+C", "disabled"), ("Paste", "Ctrl+V", ""), ("Delete", "", ""),
+                          ("", "", "sep"), ("Select All", "Ctrl+A", "")], hover=2); b.pointer(146, 34)
+    return [("1. Right-click on a selection", a, "ContextMenuRequested; then Triggered(copy)"),
+            ("2. In a password field", b, "Cut and Copy disabled while masked")]
+
+@sb("1.29")
+def primary_selection():
+    a = C(330, 90); x = a.labeled(10, 13, "From:", 54); a.field(x, 12, 220, "Anytown", sel=(0, 7), focused=True)
+    x = a.labeled(10, 53, "To:", 54); a.field(x, 52, 220, "")
+    b = C(330, 90); x = b.labeled(10, 13, "From:", 54); b.field(x, 12, 220, "Anytown", sel=(0, 7))
+    x = b.labeled(10, 53, "To:", 54); b.field(x, 52, 220, "Anytown", caret=7, focused=True); b.pointer(x + 80, 60)
+    d = C(330, 90); _pw(d, 10, 30, 200, 6, sel=(0, 6))
+    return [("1. Select text (X11 and Wayland)", a, "the selection becomes the primary selection"),
+            ("2. Middle-click another field", b, "pasted there; TextChanged"),
+            ("3. Selecting in a password field", d, "never offered as the primary selection")]
+
+@sb("1.28")
+def key_bindings():
+    rows = [("Action", "Windows and Linux", "macOS"),
+            ("Move by word", "Ctrl+Left / Ctrl+Right", "Option+Left / Option+Right"),
+            ("Start / end of line", "Home / End", "Cmd+Left / Cmd+Right, Home / End"),
+            ("Delete word", "Ctrl+Backspace / Ctrl+Delete", "Option+Delete / Fn+Option+Delete"),
+            ("Delete to start of line", "(none)", "Cmd+Delete"),
+            ("Select all", "Ctrl+A", "Cmd+A"),
+            ("Copy / cut / paste", "Ctrl+C / X / V", "Cmd+C / X / V"),
+            ("... and the older keys", "Ctrl+Insert, Shift+Delete, Shift+Insert", "(none)"),
+            ("Undo / redo", "Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z", "Cmd+Z / Cmd+Shift+Z"),
+            ("Emacs keys", "(none)", "Ctrl+A / Ctrl+E / Ctrl+K")]
+    cw = [190, 300, 290]; c = C(sum(cw) + 20, 26 * len(rows) + 20)
+    for r, row in enumerate(rows):
+        y = 10 + r * 26; x = 10
+        for k, cell in enumerate(row):
+            c.rect(x, y, cw[k], 26, fill=PANEL if r == 0 else WHITE)
+            c.text(x + 6, y + 4, cell, BLACK, 13); x += cw[k]
+    return [("Default bindings by platform (an application can replace any of them)", c, None)]
+
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

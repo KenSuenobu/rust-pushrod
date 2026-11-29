@@ -2729,8 +2729,22 @@ Like every widget, it can also receive application-defined custom events in `han
 - The gallery and reference application run on SDL3 unchanged
 - Golden images match the SDL2 backend
 - pushrod-sdl2 keeps working; applications choose either
+- Text input parity: a password field on SDL3 starts text input with the password type, so no input method composes or shows candidates (checked by hand on Windows, macOS, and Linux with a Japanese input method)
+- The text input audit's headless tests (#438, #439, #441, #442) pass on both backends
+- The IME guide has an SDL2 vs SDL3 table for password fields, filled in from #439's per-platform results
 
-**Parallelism / Dependencies.** Parallelizable. Requires 10.6 (#134), 7.2 (#70).
+**Text input parity (from the [text input audit](LOOK_AND_FEEL_AUDIT.md#text-input-audit-2026-11-28)).** SDL2 can't turn the input method off for password fields on every platform; SDL3 can. In `pushrod-sdl3`:
+
+| Need | SDL3 backend must |
+|---|---|
+| Input method off in password fields (#439) | Map `TextInputPurpose` to `SDL_StartTextInputWithProperties` with `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN` (or `..._VISIBLE` when revealed); restart text input when the purpose changes |
+| Caret position for the candidate window | `SDL_SetTextInputArea`, never for a password purpose |
+| Clipboard read only on paste (#438) | `SDL_GetClipboardText` on request only; `SDL_HasClipboardText` to check without reading |
+| Primary selection (#442) | `SDL_SetPrimarySelectionText`, `SDL_GetPrimarySelectionText` |
+| Caps Lock state (#441) | `SDL_KMOD_CAPS`, `SDL_GetModState` |
+| macOS secure event input (#439) | Pushrod's own call, as on SDL2; don't double up if SDL3 already turns it on |
+
+**Parallelism / Dependencies.** Parallelizable. Requires 10.6 (#134), 7.2 (#70). Text input parity follows #438, #439, #441, and #442.
 
 **Technical Stack.** Rust, SDL3 (sdl3 crate)
 
