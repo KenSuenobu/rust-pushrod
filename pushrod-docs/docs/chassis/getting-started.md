@@ -13,7 +13,7 @@ Chassis works on **projects**: ordinary Cargo crates with a resource file. This 
 1. Choose **File ▸ New** (**Ctrl+N**, or **Cmd+N** on macOS), or click **New** on the toolbar.
 2. In the file chooser, go to the folder that will hold the project, type the project's name in **Name** (for example `tip-calculator`), and click **Save**.
 
-![New's file chooser: the Save dialog with the folder /home/sam/Projects and tip-calculator typed in the Name field](/img/screenshots/chassis-new-project.png)
+![New's file chooser: the Save dialog with the folder /home/user/Projects and tip-calculator typed in the Name field](/img/screenshots/chassis-new-project.png)
 
 Chassis creates a folder with that name and a crate inside it. The package is named after the folder, in lowercase with dashes (`Tip Calculator` becomes `tip-calculator`). The folder must be new or empty, and its name must start with a letter.
 

@@ -46,7 +46,7 @@ use pushrod_widgets::text_field::TextField;
 
 /// The fictional folder New's file chooser shows in the screenshot.  It does not exist, so
 /// nothing from the machine taking the screenshot is listed.
-const SAMPLE_FOLDER: &str = "/home/sam/Projects";
+const SAMPLE_FOLDER: &str = "/home/user/Projects";
 
 /// The fictional project name typed into New's file chooser in the screenshot.
 const SAMPLE_PROJECT: &str = "tip-calculator";
