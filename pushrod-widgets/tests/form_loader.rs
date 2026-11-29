@@ -276,3 +276,166 @@ fn a_string_resource_property_gives_the_widget_its_text() {
         "Save"
     );
 }
+
+/// Returns the start of a PNG file of a size: enough for its size to be read.
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+
+    bytes.extend_from_slice(&13u32.to_be_bytes());
+    bytes.extend_from_slice(b"IHDR");
+    bytes.extend_from_slice(&width.to_be_bytes());
+    bytes.extend_from_slice(&height.to_be_bytes());
+    bytes
+}
+
+/// Adds an image widget whose path refers to an image resource, and returns its object number.
+fn add_image_widget(file: &mut FormFile, image: u32) -> u32 {
+    let mut record = ObjectRecord::new("pushrod.image");
+
+    record.width = 64;
+    record.height = 64;
+    record
+        .properties
+        .push(Property::named("path", FormValue::ImageResource(image)));
+    file.add_object(Some(main_form::ROOT), record)
+}
+
+#[test]
+fn an_image_resource_property_gives_the_widget_a_key_that_draws_its_bytes() {
+    let mut file = sample_file();
+    let logo = file.resources.images.add("APP_LOGO", png(32, 16)).unwrap();
+    let object = add_image_widget(&mut file, logo);
+    let mut engine = engine();
+    let form = engine.load_form(&file, "main").unwrap();
+    let id = form.id(object).unwrap();
+    let key = engine
+        .widgets()
+        .get_as::<ImageWidget>(id)
+        .unwrap()
+        .path()
+        .to_string();
+
+    assert!(key.starts_with(pushrod::image_data::KEY_PREFIX));
+    assert_eq!(
+        pushrod::image_data::get(&key).as_deref(),
+        Some(png(32, 16).as_slice())
+    );
+    assert_eq!(
+        pushrod::image_data::size(&key),
+        Some(pushrod::geometry::Size::new(32, 16))
+    );
+}
+
+#[test]
+fn replacing_an_image_resource_changes_every_widget_that_uses_its_id() {
+    let mut file = sample_file();
+    let logo = file.resources.images.add("APP_LOGO", png(32, 16)).unwrap();
+    let first = add_image_widget(&mut file, logo);
+    let second = add_image_widget(&mut file, logo);
+    let path_of = |file: &FormFile, object: u32| {
+        let mut engine = engine();
+        let form = engine.load_form(file, "main").unwrap();
+        let id = form.id(object).unwrap();
+
+        engine
+            .widgets()
+            .get_as::<ImageWidget>(id)
+            .unwrap()
+            .path()
+            .to_string()
+    };
+    let before = path_of(&file, first);
+
+    assert_eq!(path_of(&file, second), before, "one image, one key");
+
+    *file.resources.images.get_mut(logo).unwrap() = png(48, 48);
+
+    let after = path_of(&file, first);
+
+    assert_ne!(after, before);
+    assert_eq!(path_of(&file, second), after);
+    assert_eq!(
+        pushrod::image_data::size(&after),
+        Some(pushrod::geometry::Size::new(48, 48))
+    );
+}
+
+#[test]
+fn an_icon_resource_property_gives_the_widget_its_image_caption_and_selected_image() {
+    let mut file = sample_file();
+    let normal = file.resources.images.add("SAVE", png(16, 16)).unwrap();
+    let selected = file
+        .resources
+        .images
+        .add("SAVE_DOWN", png(16, 16).into_iter().chain([0]).collect())
+        .unwrap();
+    let icon = file
+        .resources
+        .icons
+        .add(
+            "SAVE_ICON",
+            pushrod::form::IconResource {
+                image: normal,
+                mask: None,
+                selected: Some(selected),
+                caption: "Save".to_string(),
+            },
+        )
+        .unwrap();
+    let mut record = ObjectRecord::new("pushrod.icon");
+
+    record
+        .properties
+        .push(Property::named("path", FormValue::IconResource(icon)));
+
+    let object = file.add_object(Some(main_form::ROOT), record);
+    let mut engine = engine();
+    let form = engine.load_form(&file, "main").unwrap();
+    let widget = engine
+        .widgets()
+        .get_as::<IconWidget>(form.id(object).unwrap())
+        .unwrap();
+    let key = |id: u32| {
+        pushrod::image_data::register(file.resources.images.get(id).unwrap().value.as_slice())
+    };
+
+    assert_eq!(widget.path(), key(normal));
+    assert_eq!(widget.caption(), "Save");
+    assert_eq!(widget.selected_image_path(), Some(key(selected).as_str()));
+}
+
+#[test]
+fn an_icon_widget_keeps_a_caption_its_object_sets() {
+    let mut file = sample_file();
+    let normal = file.resources.images.add("SAVE", png(16, 16)).unwrap();
+    let icon = file
+        .resources
+        .icons
+        .add(
+            "SAVE_ICON",
+            pushrod::form::IconResource {
+                image: normal,
+                mask: None,
+                selected: None,
+                caption: "Save".to_string(),
+            },
+        )
+        .unwrap();
+    let mut record = ObjectRecord::new("pushrod.icon");
+
+    record.properties = vec![
+        Property::named("text", FormValue::Text("Keep".into())),
+        Property::named("path", FormValue::IconResource(icon)),
+    ];
+
+    let object = file.add_object(Some(main_form::ROOT), record);
+    let mut engine = engine();
+    let form = engine.load_form(&file, "main").unwrap();
+    let widget = engine
+        .widgets()
+        .get_as::<IconWidget>(form.id(object).unwrap())
+        .unwrap();
+
+    assert_eq!(widget.caption(), "Keep");
+    assert_eq!(widget.selected_image_path(), None);
+}

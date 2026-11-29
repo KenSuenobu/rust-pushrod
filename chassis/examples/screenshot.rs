@@ -20,7 +20,10 @@
 //! when the window is closed with unsaved changes (the title and status bar show `*`).
 //! `--rename` shows the name prompt renaming `ContactDialog` to `PersonDialog`.  `--strings`
 //! shows the string table editor editing `SAVE_FAILED`'s text in place, and `--string-in-use`
-//! shows the warning that `SAVE_FAILED` cannot be deleted because an alert uses it.
+//! shows the warning that `SAVE_FAILED` cannot be deleted because an alert uses it.  `--images`
+//! shows the image editor previewing an image at 1x and 2x, and `--icons` the icon editor
+//! showing an icon with a selected image; both add the repository's sample PNG files to the
+//! project first.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -34,13 +37,15 @@
 //! cargo run -p chassis --example screenshot -- chassis-rename-prompt.png --rename
 //! cargo run -p chassis --example screenshot -- chassis-strings-editor.png --strings
 //! cargo run -p chassis --example screenshot -- chassis-string-in-use.png --string-in-use
+//! cargo run -p chassis --example screenshot -- chassis-images-editor.png --images
+//! cargo run -p chassis --example screenshot -- chassis-icons-editor.png --icons
 //! ```
 
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::editor_tabs;
-use chassis::editors::strings;
+use chassis::editors::{images, strings};
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
 use chassis::workspace;
@@ -66,6 +71,64 @@ const SAMPLE_FOLDER: &str = "/home/user/Projects";
 
 /// The fictional project name typed into New's file chooser in the screenshot.
 const SAMPLE_PROJECT: &str = "tip-calculator";
+
+/// The sample PNG files the image and icon screenshots import, with the names they are given.
+const SAMPLE_PNGS: [(&str, &str); 3] = [
+    (
+        "DISK",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/icon-disk.png"),
+    ),
+    (
+        "BELL",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../assets/image-button-icon.png"
+        ),
+    ),
+    (
+        "BELL_PRESSED",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../assets/image-button-icon-pressed.png"
+        ),
+    ),
+];
+
+/// Adds the sample PNG files as images, and makes `CONTACT_ICON` show `BELL`, with
+/// `BELL_PRESSED` while selected, captioned `Contacts`.
+///
+/// # Arguments
+///
+/// * `file` - The sample resource file.
+///
+/// # Returns
+///
+/// `Ok` once added.
+///
+/// # Errors
+///
+/// A message if a sample file cannot be read.
+fn add_sample_pngs(file: &mut FormFile) -> Result<(), String> {
+    for (name, path) in SAMPLE_PNGS {
+        let data = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+
+        images::import_bytes(file, name, data).map_err(|e| e.to_string())?;
+    }
+
+    let id = |file: &FormFile, name: &str| file.resources.images.by_name(name).map(|e| e.id);
+    let (bell, pressed) = (id(file, "BELL"), id(file, "BELL_PRESSED"));
+    let contact = file.resources.icons.by_name("CONTACT_ICON").map(|e| e.id);
+
+    if let (Some(bell), Some(contact)) = (bell, contact)
+        && let Some(icon) = file.resources.icons.get_mut(contact)
+    {
+        icon.image = bell;
+        icon.selected = pressed;
+        icon.caption = "Contacts".to_string();
+    }
+
+    Ok(())
+}
 
 /// The fictional strings of the sample project, with their text: twelve, as in the mockup.
 const SAMPLE_STRINGS: [(&str, &str); 12] = [
@@ -172,6 +235,10 @@ struct Extras {
     strings: bool,
     /// Open the string table editor and try to delete a string an alert uses.
     string_in_use: bool,
+    /// Open the image editor on the sample `DISK` image.
+    images: bool,
+    /// Open the icon editor on `CONTACT_ICON`.
+    icons: bool,
 }
 
 /// Renders the window and saves it.
@@ -184,7 +251,7 @@ fn main() -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
-             [--new] [--unsaved] [--rename] [--strings] [--string-in-use]"
+             [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons]"
         );
         return ExitCode::FAILURE;
     };
@@ -204,6 +271,8 @@ fn main() -> ExitCode {
         rename: args.iter().any(|a| a == "--rename"),
         strings: args.iter().any(|a| a == "--strings"),
         string_in_use: args.iter().any(|a| a == "--string-in-use"),
+        images: args.iter().any(|a| a == "--images"),
+        icons: args.iter().any(|a| a == "--icons"),
     };
 
     match render(path, extras) {
@@ -241,6 +310,8 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         rename,
         strings: show_strings,
         string_in_use,
+        images: show_images,
+        icons: show_icons,
     } = extras;
 
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
@@ -263,7 +334,11 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut state);
 
     // The mockup's sample project (fictional), with Forms and Images expanded in the drawer.
-    let resources = sample_resources();
+    let mut resources = sample_resources();
+
+    if show_images || show_icons {
+        add_sample_pngs(&mut resources)?;
+    }
 
     project_drawer::show(
         engine.widgets(),
@@ -427,6 +502,22 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
             click(&mut engine, &mut state, delete);
         }
 
+        engine.run_idle(&mut state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
+    if show_images || show_icons {
+        // The image editor previewing DISK, or the icon editor showing CONTACT_ICON.
+        let (kind, name) = if show_images {
+            (ResourceKind::Images, "DISK")
+        } else {
+            (ResourceKind::Icons, "CONTACT_ICON")
+        };
+
+        app::open_resource(&mut state, &mut engine, kind, name);
         engine.run_idle(&mut state);
 
         for _ in 0..3 {

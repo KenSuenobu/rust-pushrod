@@ -149,7 +149,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 110 | [#173](https://github.com/KenSuenobu/rust-pushrod/issues/173) | chassis: [2.3] Project drawer |
 | ✅ 111 | [#174](https://github.com/KenSuenobu/rust-pushrod/issues/174) | chassis: [2.4] Manage resources and IDs |
 | ✅ 112 | [#175](https://github.com/KenSuenobu/rust-pushrod/issues/175) | chassis: [2.5] String table editor |
-| 113 | [#176](https://github.com/KenSuenobu/rust-pushrod/issues/176) | chassis: [2.6] Images and icons |
+| ✅ 113 | [#176](https://github.com/KenSuenobu/rust-pushrod/issues/176) | chassis: [2.6] Images and icons |
 | 114 | [#177](https://github.com/KenSuenobu/rust-pushrod/issues/177) | chassis: [2.8] Files |
 | **115** | checkpoint | **Chassis M2: shell and project complete** |
 | 116 | [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | pushrod: [9.3] Event filters: observe or intercept another widget's events |
@@ -2032,9 +2032,9 @@ The main window, three panes, Designer/Code tabs, commands, and the project draw
 
 **Show on video:**
 
-- [ ] Import, preview, rename, replace, delete images and icons
-- [ ] Widgets reference them by ID
-- [ ] Replacing keeps the ID and updates every widget
+- [x] Import, preview, rename, replace, delete images and icons
+- [x] Widgets reference them by ID
+- [x] Replacing keeps the ID and updates every widget
 
 ### Step 114: Files
 

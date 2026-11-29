@@ -601,9 +601,11 @@ pub fn duplicate(
     Ok(copy)
 }
 
-/// Returns what uses a resource, so it cannot be deleted: the icons that show an image, and the
-/// alerts whose title, message, or buttons are a string and the widgets whose properties refer
-/// to it ([`widget_users`](crate::editors::strings::widget_users)).
+/// Returns what uses a resource, so it cannot be deleted: the icons and widgets that show an
+/// image ([`images::widget_users`](crate::editors::images::widget_users)), the widgets that show
+/// an icon ([`icons::widget_users`](crate::editors::icons::widget_users)), and the alerts whose
+/// title, message, or buttons are a string and the widgets whose properties refer to it
+/// ([`strings::widget_users`](crate::editors::strings::widget_users)).
 ///
 /// # Arguments
 ///
@@ -627,7 +629,9 @@ pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
             .iter()
             .filter(|e| [Some(e.value.image), e.value.mask, e.value.selected].contains(&Some(id)))
             .map(|e| format!("icon {}", e.name))
+            .chain(crate::editors::images::widget_users(file, name))
             .collect(),
+        ResourceKind::Icons => crate::editors::icons::widget_users(file, name),
         ResourceKind::Strings => res
             .alerts
             .iter()

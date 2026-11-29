@@ -40,6 +40,7 @@ Every type also accepts `x`, `y`, `width`, `height`, `hidden`, and `color`.
 | `pushrod.group_box` | `title` |
 | `pushrod.glyph_button` | `glyph` (one character) |
 | `pushrod.image` | `path` |
+| `pushrod.icon` | `path`, `text` (the caption, optional), `selected_image` (optional) |
 | `pushrod.image_button` | `image` (path), `text` (optional) |
 | `pushrod.progress_bar` | `max` (default 100), `value` |
 | `pushrod.slider` | `min` (default 0), `max` (default 100), `step`, `value`, `vertical` |

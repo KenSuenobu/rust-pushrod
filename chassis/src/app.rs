@@ -109,7 +109,10 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
+use crate::editors::icons::{self, IconsEditor, IconsEditorIds};
+use crate::editors::images::{self, ImagesEditor, ImagesEditorIds};
 use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
+use crate::editors::table;
 use crate::name_prompt::{self, NamePromptIds};
 use crate::project::{Project, ProjectError, new_project, open_project, save_project};
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
@@ -300,6 +303,10 @@ pub struct WindowIds {
     pub editor_tabs: EditorTabIds,
     /// The string table editor, shown in the editor pane in place of the tabs while open.
     pub strings: StringsEditorIds,
+    /// The image editor, shown in the editor pane in place of the tabs while open.
+    pub images: ImagesEditorIds,
+    /// The icon editor, shown in the editor pane in place of the tabs while open.
+    pub icons: IconsEditorIds,
     /// The status bar.
     pub status_bar: WidgetId,
     /// The command palette, hidden until **Ctrl+Shift+P** opens it.
@@ -345,6 +352,10 @@ pub struct ChassisState {
     pub drawer_selection: Option<(ResourceKind, String)>,
     /// The string table editor: whether it is open, its search, and the cell being edited.
     pub strings: StringsEditor,
+    /// The image editor: whether it is open.
+    pub images: ImagesEditor,
+    /// The icon editor: whether it is open.
+    pub icons: IconsEditor,
 }
 
 impl ChassisState {
@@ -511,6 +522,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let project_drawer = project_drawer::build(engine, workspace.project);
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
     let strings_editor = strings::build(engine, workspace.editor);
+    let images_editor = images::build(engine, workspace.editor);
+    let icons_editor = icons::build(engine, workspace.editor);
 
     let mut status = StatusBar::new().size(width, STATUS_BAR_HEIGHT);
 
@@ -544,6 +557,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             project_drawer,
             editor_tabs,
             strings: strings_editor,
+            images: images_editor,
+            icons: icons_editor,
             status_bar,
             palette,
             name_prompt,
@@ -563,10 +578,18 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
+        images: ImagesEditor::default(),
+        icons: IconsEditor::default(),
     };
 
     refresh(engine, &state);
     strings::connect(engine, state.ids.strings);
+    images::connect(
+        engine,
+        state.ids.images,
+        state.ids.project_drawer.section(ResourceKind::Images),
+    );
+    icons::connect(engine, state.ids.icons);
 
     for &(command, action) in &state.actions {
         engine.on_action(action, move |state: &mut ChassisState, ui| match command {
@@ -881,9 +904,10 @@ pub fn set_open_form(
 
 /// Opens a resource in its editor, as a double-click in the project drawer does.  A form opens
 /// in the Designer (keeping the editor's active tab, as [`set_open_form`] does) and is selected
-/// in the drawer.  A string opens the [string table editor](strings) in place of the Designer
-/// and Code tabs; opening a form brings the tabs back.  The other kinds have no editor yet, so
-/// the status bar says which editor would open.
+/// in the drawer.  A string opens the [string table editor](strings), an image the [image
+/// editor](images), and an icon the [icon editor](icons), each in place of the Designer and Code
+/// tabs; opening a form brings the tabs back.  The other kinds have no editor yet, so the status
+/// bar says which editor would open.
 ///
 /// # Arguments
 ///
@@ -894,17 +918,28 @@ pub fn set_open_form(
 ///
 /// # Returns
 ///
-/// `true` if a form or the string table editor was opened; `false` for another kind, or a
-/// form the resource file does not hold.
+/// `true` if a form or a resource editor was opened; `false` for another kind, or a form the
+/// resource file does not hold.
 pub fn open_resource(
     state: &mut ChassisState,
     host: &mut impl CommandHost,
     kind: ResourceKind,
     name: &str,
 ) -> bool {
-    if kind == ResourceKind::Strings {
-        strings::open(state, host);
-        return true;
+    match kind {
+        ResourceKind::Strings => {
+            strings::open(state, host);
+            return true;
+        }
+        ResourceKind::Images => {
+            images::open(state, host, Some(name));
+            return true;
+        }
+        ResourceKind::Icons => {
+            icons::open(state, host, Some(name));
+            return true;
+        }
+        _ => {}
     }
 
     if kind != ResourceKind::Forms {
@@ -930,9 +965,21 @@ pub fn open_resource(
     };
 
     state.message.clear();
-    strings::close(state);
+    close_resource_editors(state);
     set_open_form(state, host, Some(form));
     true
+}
+
+/// Closes every resource editor (strings, images, and icons), bringing the Designer and Code
+/// tabs back on the next refresh.  An edit in progress in the string table is thrown away.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+pub fn close_resource_editors(state: &mut ChassisState) {
+    strings::close(state);
+    images::close(state);
+    icons::close(state);
 }
 
 /// Shows the selection in the status bar, remembers it as the open form's Designer selection,
@@ -988,12 +1035,27 @@ pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
     host.set_window_title(&state.status.window_title());
     refresh_status(host.widgets(), state);
     editor_tabs::show(host.widgets(), &state.ids.editor_tabs, &state.editor);
-    strings::show(
+
+    let file = state.resources.as_ref();
+    let editor_open =
+        file.is_some() && (state.strings.open || state.images.open || state.icons.open);
+
+    table::set_hidden(host.widgets(), state.ids.editor_tabs.tabs, editor_open);
+    table::set_hidden(host.widgets(), state.ids.editor_tabs.label, editor_open);
+    strings::show(host.widgets(), &state.ids.strings, &state.strings, file);
+    images::show(
         host.widgets(),
-        &state.ids.strings,
-        &state.ids.editor_tabs,
-        &state.strings,
-        state.resources.as_ref(),
+        &state.ids.images,
+        &state.images,
+        file,
+        state.drawer_selection.as_ref(),
+    );
+    icons::show(
+        host.widgets(),
+        &state.ids.icons,
+        &state.icons,
+        file,
+        state.drawer_selection.as_ref(),
     );
     commands::update_enabled(host, &state.actions, &state.context());
 }
@@ -1132,7 +1194,7 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
     state.status.resource_file = name;
     state.status.modified = false;
     state.status.selection = None;
-    strings::close(state);
+    close_resource_editors(state);
     set_open_form(state, host, form);
 
     // The undo history belonged to the project that was open before.

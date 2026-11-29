@@ -69,6 +69,7 @@ pub struct Button {
     checked: bool,
     truncate: Truncate,
     truncated: Cell<bool>,
+    literal: bool,
 }
 
 impl Widget for Button {
@@ -97,6 +98,10 @@ impl Widget for Button {
     ///
     /// The lowercased mnemonic character, or `None` if the label has none.
     fn mnemonic(&self) -> Option<char> {
+        if self.literal {
+            return None;
+        }
+
         paint::mnemonic_of(&self.msg)
     }
 
@@ -194,14 +199,12 @@ impl Widget for Button {
         paint::fill(p, background);
 
         if size.w > inset * 2 {
-            let drawn = paint::text_with_mnemonic(
-                p,
-                Rect::new(inset as i32, 0, size.w - inset * 2, size.h),
-                font,
-                foreground,
-                &self.msg,
-                self.truncate,
-            );
+            let bounds = Rect::new(inset as i32, 0, size.w - inset * 2, size.h);
+            let drawn = if self.literal {
+                paint::text(p, bounds, font, foreground, &self.msg, self.truncate)
+            } else {
+                paint::text_with_mnemonic(p, bounds, font, foreground, &self.msg, self.truncate)
+            };
 
             self.truncated.set(drawn.truncated);
         } else {
@@ -337,7 +340,21 @@ impl Button {
             checked: false,
             truncate: Truncate::End,
             truncated: Cell::new(false),
+            literal: false,
         }
+    }
+
+    /// Draws the label exactly as written, for a button whose label is data (such as a resource
+    /// name like `APP_LOGO`) rather than a command: a `_` is drawn as itself and marks no
+    /// keyboard mnemonic.
+    ///
+    /// # Returns
+    ///
+    /// The button, for chaining.
+    #[must_use]
+    pub fn without_mnemonic(mut self) -> Self {
+        self.literal = true;
+        self
     }
 
     /// Makes this the form's default button: drawn with a 2 px border ring, and activated by

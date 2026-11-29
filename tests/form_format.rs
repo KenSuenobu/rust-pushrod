@@ -405,3 +405,51 @@ fn a_string_resource_property_naming_nothing_is_invalid() {
     assert!(matches!(file.to_bytes(), Err(FormError::Invalid { .. })));
     assert!(file.validate().is_err());
 }
+
+#[test]
+fn image_and_icon_resource_properties_round_trip() {
+    let mut file = sample();
+    let image = file
+        .resources
+        .images
+        .add("APP_LOGO", vec![1, 2, 3])
+        .unwrap();
+    let icon = file
+        .resources
+        .icons
+        .add(
+            "SAVE_ICON",
+            pushrod::form::IconResource {
+                image,
+                mask: None,
+                selected: None,
+                caption: "Save".to_string(),
+            },
+        )
+        .unwrap();
+
+    file.objects[2]
+        .properties
+        .push(Property::named("path", FormValue::ImageResource(image)));
+    file.objects[2]
+        .properties
+        .push(Property::named("icon", FormValue::IconResource(icon)));
+
+    let back = FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
+
+    assert_eq!(back, file);
+}
+
+#[test]
+fn image_and_icon_resource_properties_naming_nothing_are_invalid() {
+    for value in [FormValue::ImageResource(9), FormValue::IconResource(9)] {
+        let mut file = sample();
+
+        file.objects[2]
+            .properties
+            .push(Property::named("path", value));
+
+        assert!(matches!(file.to_bytes(), Err(FormError::Invalid { .. })));
+        assert!(file.validate().is_err());
+    }
+}

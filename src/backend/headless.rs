@@ -209,7 +209,8 @@ impl Painter for RecordingPainter {
         Ok(())
     }
 
-    /// Returns the size registered for an image in [`images`](RecordingPainter::images).
+    /// Returns the size registered for an image in [`images`](RecordingPainter::images), or the
+    /// size of a PNG held in [`image_data`](crate::image_data) under that key.
     ///
     /// # Arguments
     ///
@@ -226,6 +227,7 @@ impl Painter for RecordingPainter {
         self.images
             .get(path)
             .copied()
+            .or_else(|| crate::image_data::size(path))
             .ok_or_else(|| Error::image(path, "file not found"))
     }
 

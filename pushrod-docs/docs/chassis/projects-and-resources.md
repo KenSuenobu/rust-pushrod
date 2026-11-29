@@ -62,7 +62,8 @@ The **Project** section at the top of the window's left drawer shows everything 
 - Below it is one section per kind of resource, in this order: **Forms**, **Menus**, **Strings**, **Images**, **Icons**, and **Files**. Each title shows how many entries the section holds, such as `Strings (12)`.
 - **Click a section's title** to expand or collapse it; the sections below move up or down. Forms starts expanded. A section shows up to six entries and scrolls the rest.
 - Each entry has an icon for its kind: a window for a form, a menu, quoted text for a string, a picture for an image, an icon with a caption, and a page for a file.
-- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**, and a string opens the [string table editor](#the-string-table). The other kinds have no editor yet, so the status bar names the one that will open them, for example `logo.png: the Images editor is not available yet`.
+- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**, a string opens the [string table editor](#the-string-table), and an image or an icon opens the [image or icon editor](#images-and-icons). The other kinds have no editor yet, so the status bar names the one that will open them, for example `MAIN_MENU: the Menus editor is not available yet`.
+- **Drop PNG files from your file manager onto the Images section** to import them (see [Images and icons](#images-and-icons)).
 - **The selection follows the open form.** Opening a project selects its first form, and opening a form selects it in Forms. One entry is selected at a time across the drawer.
 
 There is no tree view. To move through the widgets inside a form, use the Designer's breadcrumb.
@@ -74,6 +75,7 @@ flowchart LR
     dbl[Double-click an entry] --> kind{Kind?}
     kind -->|Form| designer[Opens in the Designer]
     kind -->|String| strings[Opens the string table]
+    kind -->|Image or icon| pictures[Opens the image or icon editor]
     kind -->|Other| status[Status bar names its editor]
     designer --> select[Selected in Forms]
 ```
@@ -89,7 +91,7 @@ The **Project** menu adds, renames, copies, and deletes resources, and copies th
 | **Add Form…** … **Add File…** | the project | Asks for a name, then adds an empty resource of that kind and selects it. A form is an empty 640 by 480 panel. An icon shows the first image, so add an image first. |
 | **Rename…** (**F2**) | the entry selected in the drawer | Asks for the new name, starting from the old one. |
 | **Duplicate** | the selected entry | Adds a copy named `<name>Copy` (or `<NAME>_COPY` for a name in capitals, then `…Copy2` and so on). A form's copy has the same widgets and widget IDs, and no handler file. |
-| **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon shows, or a string an alert or a widget uses, cannot be deleted; the status bar names what uses it, and for a string a warning lists every user (see [The string table](#the-string-table)). |
+| **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon or a widget shows, an icon a widget shows, or a string an alert or a widget uses, cannot be deleted; the status bar names what uses it, and for a string a warning lists every user (see [The string table](#the-string-table)). |
 | **Copy ID Constant** | the selected entry | Puts its generated constant on the clipboard, such as `ids::images::LOGO` or `ids::forms::CONTACT_DIALOG`, and says so in the status bar. |
 
 ![The name prompt: Rename form ContactDialog, with PersonDialog typed in the field and the OK and Cancel buttons](/img/screenshots/chassis-rename-prompt.png)
@@ -179,6 +181,73 @@ let users = strings::widget_users(&file, "SAVE_FAILED");
 
 // Back to plain text.
 strings::clear_string_ref(&mut file, 3, "text", "Could not save")?;
+# Ok::<(), chassis::project::resources::ResourceError>(())
+```
+
+## Images and icons
+
+Pictures and icons travel with your application in the resource file, and every widget that shows one refers to it by ID. **Double-click an entry under Images** (or **Icons**) in the project drawer to open the image (or icon) editor. Like the string table, it takes the place of the Designer and Code tabs.
+
+### Images
+
+![The image editor: Add, Replace, Rename, and Delete buttons above a table with Name, ID, and Size columns listing logo.png (none), DISK (40 × 30, selected), BELL and BELL_PRESSED (16 × 16); on the right, DISK previewed at 1x and 2x, with DISK 40 × 30 under the previews](/img/screenshots/chassis-images-editor.png)
+
+| To | Do this |
+|---|---|
+| Import PNG files | **Drag them from your file manager onto the Images section** of the project drawer, or onto the image editor. Or **click Add** and choose a file. Each becomes an image named after its file: `app-logo.png` is `APP_LOGO` (a number is added if the name is taken, such as `APP_LOGO_2`). Files that are not PNG files are skipped, and the status bar says so. |
+| Preview an image | **Select its row.** The right side shows it at **1x** (its own size) and **2x** (twice that) on a light gray backdrop, with its name and size underneath. A picture larger than 96 pixels is scaled down to fit, keeping its shape. |
+| Replace an image's picture | Select it and **click Replace** (or **double-click its row**), then choose a PNG file. The name and **ID stay the same**, so every icon and widget that uses the image shows the new picture. |
+| Rename an image | Select it and **click Rename**. The name prompt checks the name as you type (see [Managing resources](#managing-resources)). |
+| Delete an image | Select it and **click Delete**. Chassis asks first. An image that an icon or a widget uses is kept, and the status bar names what uses it. |
+
+The Size column shows `none` for an image without a picture yet, such as one added with **Project → Add Image…**; Replace gives it one. Importing several files at once is a single step for **Undo**, and so is every replace, rename, and delete.
+
+### Icons
+
+An icon combines images from the resource file with a caption: its **Image**, an optional **Mask**, an optional **Selected** image (shown while the icon is selected), and its **Caption**.
+
+![The icon editor: Add, Rename, and Delete buttons above a table with Name, ID, and Caption columns listing APP_ICON, CONTACT_ICON (selected, caption Contacts), SAVE_ICON, and DELETE_ICON; on the right, Image BELL, Mask (none), Selected BELL_PRESSED, Caption Contacts, then the bell at 1x and 2x and, below, the selected image at 1x and 2x](/img/screenshots/chassis-icons-editor.png)
+
+| To | Do this |
+|---|---|
+| Choose an icon's image | **Click the button next to Image.** Each click picks the next image in the resource file. |
+| Choose or remove the mask or selected image | **Click the button next to Mask** (or **Selected**). Each click picks the next image; after the last one comes `(none)`. |
+| Change the caption | **Type in Caption and press Return.** |
+| Add an icon | **Click Add** and name it. The new icon shows the first image, so import an image first. |
+| Rename or delete an icon | Select it and **click Rename** or **Delete**. An icon a widget uses is kept. |
+
+The previews show the icon's image (with its caption underneath) and its selected image, each at 1x and 2x. The mask is kept for programs that draw with it. Every change is one step for **Undo**.
+
+```mermaid
+flowchart LR
+    drop[Drop PNG files on Images] --> import[Images named after their files]
+    add[Add: choose a PNG] --> import
+    import --> table[Image table: Name, ID, Size]
+    table -->|Select| preview[Preview at 1x and 2x]
+    table -->|Replace| replace[New picture, same ID]
+    replace --> users[Every icon and widget using the ID shows it]
+    icons[Icon editor] -->|Click Image, Mask, Selected| pick[Next image, or none]
+    icons -->|Caption + Return| caption[New caption]
+```
+
+### Widgets that use an image or an icon
+
+A widget's image property (such as an image widget's `path`) can refer to an image or an icon instead of naming a file. The form file stores the ID (the **Image resource** and **Icon resource** value kinds in `docs/FORM_FORMAT.md`). When the form loads, the widget is given a key that draws the image's bytes from memory; for an icon it also gets the icon's caption and selected image. Because the widget holds the ID, replacing the image changes every widget that uses it, without changing the form.
+
+Chassis shows such a property as `@images.` or `@icons.` and the name, for example `@images.APP_LOGO`. Choosing one in the inspector arrives with the inspector's typed property editors; until then, the `chassis::editors::images` and `chassis::editors::icons` functions make references:
+
+```rust
+use chassis::editors::{icons, images};
+
+// The image widget with object number 3 shows APP_LOGO.
+images::set_image_ref(&mut file, 3, "path", "APP_LOGO")?;
+
+// The icon widget with object number 4 shows SAVE_ICON: its image, selected image, and caption.
+icons::set_icon_ref(&mut file, 4, "path", "SAVE_ICON")?;
+
+// Shown as `@images.APP_LOGO`; lists `widget BANNER (path)` for each property that uses it.
+let label = images::reference_label(&file, app_logo_id);
+let users = images::widget_users(&file, "APP_LOGO");
 # Ok::<(), chassis::project::resources::ResourceError>(())
 ```
 

@@ -112,6 +112,8 @@ Behavior: pressing the mouse button inverts the button (black background, white 
 
 A `_` before a character in the label (`Button::new("_Save")`) underlines it, and Alt plus that letter clicks the button. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).
 
+A button whose label is data rather than a command, such as a resource name like `APP_LOGO`, calls `without_mnemonic()`: its label is drawn exactly as written, and it has no mnemonic.
+
 ## Planned
 
 Per-state colors are planned; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

@@ -17,7 +17,9 @@
 //! A [`ResourceSet`] is one resource file, read and checked once.  Strings, files, menus, and
 //! alerts are read straight from it; each image is kept as shared bytes behind an
 //! [`ImageHandle`], so every widget that asks for the same image gets the same handle and the
-//! backend uploads it to a GPU texture once, under the handle's [`key`](ImageHandle::key).
+//! backend uploads it to a GPU texture once, under the handle's [`key`](ImageHandle::key).  The
+//! key is also stored in [`image_data`](crate::image_data), so a widget given it as its image
+//! path draws the resource.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -168,6 +170,9 @@ impl ResourceSet {
                     key: format!("resource:{serial}/image/{}", entry.id).into(),
                     data: Arc::from(entry.value.as_slice()),
                 };
+
+                // Any painter given the key draws these bytes (see `crate::image_data`).
+                crate::image_data::insert(&handle.key, handle.data.clone());
 
                 (entry.id, handle)
             })

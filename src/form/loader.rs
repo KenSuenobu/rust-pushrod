@@ -48,6 +48,12 @@
 //! `checked`) are restored; a property the widget does not accept was consumed by the constructor.
 //!
 //! An image property becomes a text property holding the image's name in the image pool.
+//!
+//! A property that refers to an **image resource** becomes a text property holding an
+//! [`image_data`](crate::image_data) key, which any painter draws as that image's bytes; a
+//! property that refers to an **icon resource** becomes its image's key in the same way, and also
+//! gives the widget the icon's caption (as `text`) and `selected_image` (the selected-state
+//! image's key) unless the object sets those itself.
 
 use super::format::{
     ChildLayout, FormFile, FormValue, LayoutSpec, NO_OBJECT, ObjectRecord, Property, SymbolKind,
@@ -182,17 +188,57 @@ fn object_error(form: &str, number: u32, record: &ObjectRecord, message: &str) -
     )
 }
 
+/// Returns the [`image_data`](crate::image_data) key that draws an image resource.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `id` - The image's ID in the resource section.
+///
+/// # Returns
+///
+/// The key, or `None` if no image has that ID.
+fn image_key(file: &FormFile, id: u32) -> Option<String> {
+    let image = file.resources.images.get(id)?;
+
+    Some(crate::image_data::register(image.value.as_slice()))
+}
+
+/// Returns the extra properties an icon resource gives the widget that shows it: its caption as
+/// `text` and, if it has one, its `selected_image` key.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `id` - The icon's ID in the resource section.
+///
+/// # Returns
+///
+/// The name and value pairs; empty if no icon has that ID.
+fn icon_extras(file: &FormFile, id: u32) -> Vec<(&'static str, PropertyValue)> {
+    let Some(icon) = file.resources.icons.get(id) else {
+        return Vec::new();
+    };
+    let mut extras = vec![("text", PropertyValue::Text(icon.value.caption.clone()))];
+
+    if let Some(key) = icon.value.selected.and_then(|s| image_key(file, s)) {
+        extras.push(("selected_image", PropertyValue::Text(key)));
+    }
+
+    extras
+}
+
 /// Converts a stored value to a registry property value.
 ///
 /// # Arguments
 ///
-/// * `file` - The form file, for the image pool and the string table.
+/// * `file` - The form file, for the image pool and the resource tables.
 /// * `value` - The stored value.
 ///
 /// # Returns
 ///
-/// The value (a string resource becomes its text), or `None` if an image number is outside the
-/// pool or a string ID names no string.
+/// The value (a string resource becomes its text; an image or icon resource the key of its
+/// image), or `None` if an image number is outside the pool or a resource ID names nothing.
 fn convert(file: &FormFile, value: &FormValue) -> Option<PropertyValue> {
     Some(match value {
         FormValue::Bool(v) => PropertyValue::Bool(*v),
@@ -205,6 +251,12 @@ fn convert(file: &FormFile, value: &FormValue) -> Option<PropertyValue> {
         }
         FormValue::String(id) => {
             PropertyValue::Text(file.resources.strings.get(*id)?.value.clone())
+        }
+        FormValue::ImageResource(id) => PropertyValue::Text(image_key(file, *id)?),
+        FormValue::IconResource(id) => {
+            let image = file.resources.icons.get(*id)?.value.image;
+
+            PropertyValue::Text(image_key(file, image)?)
         }
     })
 }
@@ -312,7 +364,8 @@ fn build(
                 Error::property(
                     name.clone(),
                     format!(
-                        "object {number} ({}): image number is not in the image pool",
+                        "object {number} ({}): image number is not in the image pool, or \
+                         resource ID names no resource",
                         record.type_name
                     ),
                 )
@@ -320,6 +373,22 @@ fn build(
 
             named.push((name.clone(), value.clone()));
             props.set(name.clone(), value);
+        }
+    }
+
+    // An icon also gives its caption and selected-state image, unless the object sets them.
+    for property in &record.properties {
+        if let Property::Named {
+            value: FormValue::IconResource(id),
+            ..
+        } = property
+        {
+            for (name, value) in icon_extras(file, *id) {
+                if props.get(name).is_none() {
+                    named.push((name.to_string(), value.clone()));
+                    props.set(name, value);
+                }
+            }
         }
     }
 

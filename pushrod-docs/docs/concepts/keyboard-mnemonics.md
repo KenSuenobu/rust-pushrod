@@ -8,7 +8,7 @@ description: Underline a letter in a label so Alt plus that letter clicks a butt
 
 Keyboard users need a way to reach a control without tabbing through every field. A **mnemonic** is a letter in a label that is underlined and acts as the control's keyboard equivalent.
 
-Only interactive widgets read mnemonics: `Button`, `CheckBox`, `RadioButton`, `Expander`, `ImageButton`, and menu titles and items. Everything else draws its text exactly as given, so data such as `SAVE_FAILED` in a `Text`, a list or table row, a text field, a group box title, or an alert shows its underscore. A `Text` label that names the field beside it opts in with `Text::with_mnemonic()` (see [What a key press does](#what-a-key-press-does)).
+Only interactive widgets read mnemonics: `Button`, `CheckBox`, `RadioButton`, `Expander`, `ImageButton`, and menu titles and items. Everything else draws its text exactly as given, so data such as `SAVE_FAILED` in a `Text`, a list or table row, a text field, a group box title, or an alert shows its underscore. A `Text` label that names the field beside it opts in with `Text::with_mnemonic()` (see [What a key press does](#what-a-key-press-does)). A `Button` whose label is data, such as a resource name, opts out with `Button::without_mnemonic()`.
 
 ## Writing a mnemonic
 
