@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.28] - 2026-11-28
+
+### Added
+
+- [#305] Command palette: fuzzy-search and run any action [kenji]
+
 ## [0.3.27] - 2026-11-28
 
 ### Added

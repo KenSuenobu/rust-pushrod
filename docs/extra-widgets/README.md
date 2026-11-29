@@ -81,6 +81,6 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | [About dialog](about-dialog.md) | The application's icon, name, version, copyright, website, and credits and license pages. | [#284](https://github.com/KenSuenobu/rust-pushrod/issues/284) | X3 |
 | [Find and replace bar](find-bar.md) | A bar with find and replace fields, match options, a match count, and next and previous. | [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285) | X3 |
 | [Keyboard shortcuts editor](shortcuts-editor.md) | A filterable table of actions and their shortcuts, edited with the shortcut field. | [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | X3 |
-| [Command palette](command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. | [#305](https://github.com/KenSuenobu/rust-pushrod/issues/305) | X1 (MVP) |
+| ✅ [Command palette](command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. (done) | [#305](https://github.com/KenSuenobu/rust-pushrod/issues/305) | X1 (MVP) |
 | [Recent files menu](recent-files-menu.md) | An Open Recent submenu that remembers the last files, with Clear and missing-file handling. | [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) | X2 (MVP) |
 

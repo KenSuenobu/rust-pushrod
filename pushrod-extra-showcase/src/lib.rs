@@ -36,21 +36,27 @@ pub mod pages;
 
 use std::path::PathBuf;
 
-use pushrod::action::{Action, Shortcut};
+use pushrod::action::{Action, Shortcut, ShortcutScope};
 use pushrod::engine::Engine;
 use pushrod::input::{Key, Modifiers};
+use pushrod::layout::LayoutParams;
+use pushrod::widget::{Widget, WidgetId};
+use pushrod_extra_widgets::command_palette::{
+    CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
+};
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
-use pushrod_showcase::shell::{self, ShowcaseState};
+use pushrod_showcase::shell::{self, FLOATING, ShowcaseState};
 
 /// The window's title.
 pub const TITLE: &str = "Pushrod Extra Showcase";
 
 /// Builds the extra showcase: the showcase shell listing the extra widget pages, with the extra
-/// widgets registered, their events shown in the event log, and the "Toggle drawers" action
-/// (Ctrl+D), which collapses or expands every drawer on the page shown.
+/// widgets registered, their events shown in the event log, the "Toggle drawers" action
+/// (Ctrl+D), which collapses or expands every drawer on the page shown, and a command palette
+/// (Ctrl+Shift+P) listing a few sample commands on every page.
 ///
 /// # Arguments
 ///
@@ -126,15 +132,117 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         }
     });
 
+    add_command_palette(engine);
+
     state
 }
 
-/// Describes a popover or drawer event for the event log.
+/// Adds the window's command palette, as in the roadmap mockup: sample commands with
+/// categories and shortcuts (one disabled), an `@` source listing sample forms, and the
+/// Ctrl+Shift+P shortcut.  Running a command and closing the palette are logged.
+///
+/// # Arguments
+///
+/// * `engine` - The engine that owns the widget tree.
+///
+/// # Returns
+///
+/// The palette's ID.
+fn add_command_palette(engine: &mut Engine<ShowcaseState>) -> WidgetId {
+    let mut palette = CommandPalette::new(engine.actions());
+
+    palette.add_source(
+        '@',
+        "Form",
+        vec![
+            SourceItem::new("contacts.prsc", "~/forms"),
+            SourceItem::new("settings.prsc", "~/forms"),
+            SourceItem::new("old-demo.prsc", "~/archive"),
+        ],
+    );
+    palette.set_layout_params(LayoutParams {
+        stretch: FLOATING,
+        ..LayoutParams::default()
+    });
+
+    let palette = engine.add_widget(palette);
+    let shift = Modifiers::CTRL | Modifiers::SHIFT;
+    let commands = [
+        (
+            "File",
+            "Save All",
+            Some(Shortcut::new(Key::Char('s'), shift)),
+            true,
+        ),
+        (
+            "Run",
+            "Build and Run",
+            Some(Shortcut::new(Key::F(5), Modifiers::empty())),
+            true,
+        ),
+        (
+            "View",
+            "Toggle Inspector",
+            Some(Shortcut::new(Key::F(4), Modifiers::empty())),
+            true,
+        ),
+        ("Edit", "Bring to Front", None, false),
+        ("File", "Save As…", None, true),
+        (
+            "Edit",
+            "Select All",
+            Some(Shortcut::new(Key::Char('a'), Modifiers::CTRL)),
+            true,
+        ),
+    ];
+
+    for (category, label, shortcut, enabled) in commands {
+        let mut action = Action::new(label).enabled(enabled);
+
+        if let Some(shortcut) = shortcut {
+            // Scoped to the palette, so Ctrl+A and the rest never take a key from a page.
+            action = action
+                .shortcut(shortcut)
+                .scope(ShortcutScope::Subtree(palette));
+        }
+
+        let id = engine.add_action(action);
+
+        if let Some(palette) = engine.widgets().get_as_mut::<CommandPalette>(palette) {
+            palette.set_category(id, category);
+        }
+
+        engine.on_action(id, move |state, ui| {
+            let entry = Described {
+                kind: "Action".to_string(),
+                ids: vec![palette],
+                payload: format!("label: {label}"),
+            };
+
+            event_log::record(state, ui, entry, false);
+        });
+    }
+
+    engine.install_command_palette(palette);
+    engine.on_custom::<CommandRun, _>(|state, ui, _source, run| {
+        let mut entry = logged("CommandRun", run.id, None);
+
+        entry.payload = format!("action: {:?}", run.action);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PaletteClosed, _>(|state, ui, _source, closed| {
+        event_log::record(state, ui, logged("PaletteClosed", closed.id, None), false);
+    });
+
+    palette
+}
+
+/// Describes a popover, drawer, or command palette event for the event log.
 ///
 /// # Arguments
 ///
 /// * `kind` - The event's name.
-/// * `id` - The popover or drawer.
+/// * `id` - The popover, drawer, or command palette.
 /// * `reason` - Why it closed, for `PopoverClosed`.
 ///
 /// # Returns

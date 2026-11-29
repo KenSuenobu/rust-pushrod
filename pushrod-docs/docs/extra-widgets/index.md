@@ -115,5 +115,5 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [About dialog](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/about-dialog.md) | The application's icon, name, version, copyright, website, and credits and license pages. | later |
 | [Find and replace bar](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/find-bar.md) | A bar with find and replace fields, match options, a match count, and next and previous. | later |
 | [Keyboard shortcuts editor](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcuts-editor.md) | A filterable table of actions and their shortcuts, edited with the shortcut field. | later |
-| [Command palette](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. | first release |
+| [Command palette](command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. Done. | first release |
 | [Recent files menu](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/recent-files-menu.md) | An Open Recent submenu that remembers the last files, with Clear and missing-file handling. | first release |

@@ -463,6 +463,16 @@ impl Actions {
         self.actions.is_empty()
     }
 
+    /// Returns every registered action, in registration order.  A command palette or a
+    /// shortcut list reads them to show each command's label, shortcut, and enabled state.
+    ///
+    /// # Returns
+    ///
+    /// An iterator over the actions.
+    pub fn iter(&self) -> impl Iterator<Item = &Action> {
+        self.actions.iter()
+    }
+
     /// Returns the actions in a group.
     ///
     /// # Arguments

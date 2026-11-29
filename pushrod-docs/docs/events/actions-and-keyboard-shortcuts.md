@@ -66,8 +66,10 @@ Build an action with `Action::new("Label")` and the chained methods `icon`, `sho
 
 | From | Call |
 |---|---|
-| `Engine` | `set_action_enabled(id, bool)`, `set_action_checked(id, bool)`, `trigger_action(id)`, `action(id)` |
-| A callback (`Ui`) | `set_action_enabled`, `set_action_checked`, `set_action_label`, `trigger_action`, `action` |
+| `Engine` | `set_action_enabled(id, bool)`, `set_action_checked(id, bool)`, `trigger_action(id)`, `action(id)`, `actions()` |
+| A callback (`Ui`) | `set_action_enabled`, `set_action_checked`, `set_action_label`, `trigger_action`, `action`, `actions` |
+
+`actions()` returns every registered action for reading; `actions().iter()` walks them in registration order, which is how a [command palette](../extra-widgets/command-palette.md) lists every command with its shortcut and enabled state.
 
 Each change that really changes something updates every bound control and queues `EngineEvent::ActionChanged { action }`. Checking a checkable action from a toolbar control checks the same action's menu control too, because both read the action.
 

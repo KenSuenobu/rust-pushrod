@@ -50,11 +50,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Lists every action with its shortcut; disabled ones dimmed
-- [ ] Fuzzy filtering with matched letters marked; recent first
-- [ ] Keyboard only: open, move, run, close
-- [ ] Extra sources with a prefix
-- [ ] Registered as `extra.command_palette` with a page in the Pushrod Showcase (1.2)
+- [x] Lists every action with its shortcut; disabled ones dimmed
+- [x] Fuzzy filtering with matched letters marked; recent first
+- [x] Keyboard only: open, move, run, close
+- [x] Extra sources with a prefix
+- [x] Registered as `extra.command_palette` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

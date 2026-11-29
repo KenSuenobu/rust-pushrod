@@ -15,7 +15,8 @@
 
 //! Tests for the extra showcase, headless: every extra widget has a page, the shell opens on
 //! one, the Popover page opens, closes, and logs its popovers, and the Drawer page's drawers
-//! collapse, expand, and resize by click, drag, and the Ctrl+D action.
+//! collapse, expand, and resize by click, drag, and the Ctrl+D action, and the command palette
+//! opens with Ctrl+Shift+P, runs a command, and logs it.
 
 use std::time::Instant;
 
@@ -24,7 +25,8 @@ use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::WidgetRegistry;
-use pushrod::widget::WidgetId;
+use pushrod::widget::{ROOT_WIDGET_ID, WidgetId};
+use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_showcase::page::Group;
@@ -230,7 +232,7 @@ fn the_shell_opens_on_the_first_page_and_the_list_opens_the_popover_page() {
     let (mut engine, state) = start();
 
     assert!(state.page_root.is_some());
-    assert_eq!(text(&mut engine, state.shell.title), "Drawer");
+    assert_eq!(text(&mut engine, state.shell.title), "Command Palette");
 
     let (mut engine, state) = start_on("Popover");
 
@@ -360,7 +362,7 @@ fn is_collapsed(engine: &mut Engine<ShowcaseState>, drawer: WidgetId) -> bool {
 
 #[test]
 fn the_drawer_page_shows_a_drawer_on_each_side() {
-    let (mut engine, state) = start();
+    let (mut engine, state) = start_on("Drawer");
     let found = drawers(&mut engine, &state);
     let sides: Vec<DrawerSide> = found
         .iter()
@@ -375,7 +377,7 @@ fn the_drawer_page_shows_a_drawer_on_each_side() {
 
 #[test]
 fn the_drawer_arrow_collapses_and_expands_and_logs_it() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Drawer");
     let project = drawers(&mut engine, &state)[0];
     let toggle = engine
         .widgets()
@@ -402,7 +404,7 @@ fn the_drawer_arrow_collapses_and_expands_and_logs_it() {
 
 #[test]
 fn dragging_the_project_divider_resizes_the_drawer_and_logs_it() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Drawer");
     let project = drawers(&mut engine, &state)[0];
     let divider = engine
         .widgets()
@@ -448,7 +450,7 @@ fn dragging_the_project_divider_resizes_the_drawer_and_logs_it() {
 
 #[test]
 fn ctrl_d_toggles_every_drawer_on_the_page() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Drawer");
     let found = drawers(&mut engine, &state);
 
     engine.dispatch(
@@ -464,4 +466,92 @@ fn ctrl_d_toggles_every_drawer_on_the_page() {
     for &drawer in &found {
         assert!(is_collapsed(&mut engine, drawer));
     }
+}
+
+/// Returns the window's command palette.
+fn palette(engine: &mut Engine<ShowcaseState>) -> WidgetId {
+    let children = engine.widgets().children_of(ROOT_WIDGET_ID).to_vec();
+
+    children
+        .into_iter()
+        .find(|&id| engine.widgets().get_as::<CommandPalette>(id).is_some())
+        .unwrap()
+}
+
+/// Presses a key with modifiers and lets the frame settle.
+fn key(
+    engine: &mut Engine<ShowcaseState>,
+    state: &mut ShowcaseState,
+    key: Key,
+    modifiers: Modifiers,
+) {
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key,
+            modifiers,
+            repeat: false,
+        },
+        state,
+    );
+    settle(engine, state);
+}
+
+#[test]
+fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
+    let (mut engine, mut state) = start();
+    let id = palette(&mut engine);
+    let shift = Modifiers::CTRL | Modifiers::SHIFT;
+
+    key(&mut engine, &mut state, Key::Char('p'), shift);
+    // The six sample commands and the showcase's "Toggle drawers".
+    assert!(engine.widgets().is_popup_open(id));
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<CommandPalette>(id)
+            .unwrap()
+            .rows()
+            .len(),
+        7
+    );
+
+    engine.dispatch(InputEvent::Text("sa".into()), &mut state);
+    settle(&mut engine, &mut state);
+    key(&mut engine, &mut state, Key::Down, Modifiers::empty());
+    key(&mut engine, &mut state, Key::Return, Modifiers::empty());
+
+    assert!(!engine.widgets().is_popup_open(id));
+    assert!(log(&state).iter().any(|line| line.contains("CommandRun")));
+    assert!(log(&state).iter().any(|line| line.contains("Save As")));
+
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let status = children
+        .into_iter()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+
+    assert_eq!(text(&mut engine, status), "Ran \"Save As…\".");
+}
+
+#[test]
+fn escape_closes_the_palette_and_logs_it() {
+    let (mut engine, mut state) = start_on("Drawer");
+    let id = palette(&mut engine);
+
+    key(
+        &mut engine,
+        &mut state,
+        Key::Char('p'),
+        Modifiers::CTRL | Modifiers::SHIFT,
+    );
+    key(&mut engine, &mut state, Key::Escape, Modifiers::empty());
+
+    assert!(!engine.widgets().is_popup_open(id));
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("PaletteClosed"))
+    );
 }

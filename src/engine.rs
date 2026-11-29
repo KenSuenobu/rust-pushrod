@@ -277,6 +277,16 @@ impl<'a, S> Ui<'a, S> {
         self.actions.get(id)
     }
 
+    /// Returns every registered action, for reading: a command palette lists them.  Change them
+    /// through the `set_action_*` methods so bound controls follow.
+    ///
+    /// # Returns
+    ///
+    /// The [`Actions`].
+    pub fn actions(&self) -> &Actions {
+        self.actions
+    }
+
     /// Enables or disables an action and every control bound to it.  Queues
     /// [`EngineEvent::ActionChanged`] when the state changed.
     ///
@@ -2089,6 +2099,16 @@ impl<S> Engine<S> {
     /// The [`Action`], or `None` if the ID is not registered.
     pub fn action(&self, id: ActionId) -> Option<&Action> {
         self.actions.get(id)
+    }
+
+    /// Returns every registered action, for reading: a command palette lists them.  Change them
+    /// through the `set_action_*` methods so bound controls follow.
+    ///
+    /// # Returns
+    ///
+    /// The [`Actions`].
+    pub fn actions(&self) -> &Actions {
+        &self.actions
     }
 
     /// Binds a control to an action.  The control takes the action's label (`text`), tooltip,
