@@ -654,13 +654,15 @@ Project model, open and save, the project drawer, and editors for forms, strings
 
 **Acceptance Criteria.**
 
-- Add, rename, replace, export, delete files
-- Text files preview
-- Files load at run time by ID
+- [x] Add, rename, replace, export, delete files
+- [x] Text files preview
+- [x] Files load at run time by ID
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 2.3 ([#173](https://github.com/KenSuenobu/rust-pushrod/issues/173)); Pushrod: Pushrod 6.10 [#153](https://github.com/KenSuenobu/rust-pushrod/issues/153) Resource manager: load resource sets and get resources by ID, Pushrod 6.11 [#154](https://github.com/KenSuenobu/rust-pushrod/issues/154) Resource kinds: strings, images, icons, files, menus, and alerts
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#177). `chassis/src/editors/files.rs` opens in the editor pane when a file is opened from the project drawer: **Add** (file chooser) and files dropped from the OS on the page or the drawer's Files section are imported, named after the file (`LICENSE.txt` is `LICENSE`) with a MIME type from its extension (`mime_for`), as one undo step; the side pane shows the type, size, and a text preview (the first 4,000 characters of a text type or an untyped UTF-8 file); **Replace** keeps the ID; **Export** writes the bytes through the save chooser, suggesting `LICENSE.txt`; **Rename** uses the name prompt; **Delete** asks first. Importing helpers shared with the image editor moved to `chassis/src/editors/import.rs`. Run-time loading by ID (`Resources::file`) was already in Pushrod; a test loads a saved project's file by its ID. Tests in `chassis/tests/files_editor.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
 

@@ -23,7 +23,7 @@
 //! shows the warning that `SAVE_FAILED` cannot be deleted because an alert uses it.  `--images`
 //! shows the image editor previewing an image at 1x and 2x, and `--icons` the icon editor
 //! showing an icon with a selected image; both add the repository's sample PNG files to the
-//! project first.
+//! project first.  `--files` shows the file editor previewing a fictional license.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -39,13 +39,14 @@
 //! cargo run -p chassis --example screenshot -- chassis-string-in-use.png --string-in-use
 //! cargo run -p chassis --example screenshot -- chassis-images-editor.png --images
 //! cargo run -p chassis --example screenshot -- chassis-icons-editor.png --icons
+//! cargo run -p chassis --example screenshot -- chassis-files-editor.png --files
 //! ```
 
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::editor_tabs;
-use chassis::editors::{images, strings};
+use chassis::editors::{files, images, strings};
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
 use chassis::workspace;
@@ -129,6 +130,19 @@ fn add_sample_pngs(file: &mut FormFile) -> Result<(), String> {
 
     Ok(())
 }
+
+/// The fictional files the file editor screenshot adds: name, MIME type, and contents.
+const SAMPLE_FILES: [(&str, &str, &str); 3] = [
+    (
+        "LICENSE",
+        "text/plain",
+        "Contacts\nCopyright (c) Example Co.\n\nPermission is hereby granted, free of charge, to \
+         any person obtaining a copy of this software, to use, copy, modify, and distribute it.\n\n\
+         The software is provided \"as is\", without warranty of any kind.",
+    ),
+    ("RATES", "text/csv", "plan,price\nbasic,5\nplus,9\n"),
+    ("CHIME", "audio/wav", "RIFF"),
+];
 
 /// The fictional strings of the sample project, with their text: twelve, as in the mockup.
 const SAMPLE_STRINGS: [(&str, &str); 12] = [
@@ -239,6 +253,8 @@ struct Extras {
     images: bool,
     /// Open the icon editor on `CONTACT_ICON`.
     icons: bool,
+    /// Open the file editor on the sample `LICENSE`.
+    files: bool,
 }
 
 /// Renders the window and saves it.
@@ -251,7 +267,7 @@ fn main() -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
-             [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons]"
+             [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files]"
         );
         return ExitCode::FAILURE;
     };
@@ -273,6 +289,7 @@ fn main() -> ExitCode {
         string_in_use: args.iter().any(|a| a == "--string-in-use"),
         images: args.iter().any(|a| a == "--images"),
         icons: args.iter().any(|a| a == "--icons"),
+        files: args.iter().any(|a| a == "--files"),
     };
 
     match render(path, extras) {
@@ -312,6 +329,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         string_in_use,
         images: show_images,
         icons: show_icons,
+        files: show_files,
     } = extras;
 
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
@@ -338,6 +356,13 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
 
     if show_images || show_icons {
         add_sample_pngs(&mut resources)?;
+    }
+
+    if show_files {
+        for (name, mime, contents) in SAMPLE_FILES {
+            files::import_bytes(&mut resources, name, mime, contents.as_bytes().to_vec())
+                .map_err(|e| e.to_string())?;
+        }
     }
 
     project_drawer::show(
@@ -509,12 +534,15 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         }
     }
 
-    if show_images || show_icons {
-        // The image editor previewing DISK, or the icon editor showing CONTACT_ICON.
+    if show_images || show_icons || show_files {
+        // The image editor previewing DISK, the icon editor showing CONTACT_ICON, or the file
+        // editor previewing LICENSE.
         let (kind, name) = if show_images {
             (ResourceKind::Images, "DISK")
-        } else {
+        } else if show_icons {
             (ResourceKind::Icons, "CONTACT_ICON")
+        } else {
+            (ResourceKind::Files, "LICENSE")
         };
 
         app::open_resource(&mut state, &mut engine, kind, name);

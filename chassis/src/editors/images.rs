@@ -54,7 +54,6 @@
 use std::path::{Path, PathBuf};
 
 use pushrod::cache::WidgetCache;
-use pushrod::dnd::{DragPayload, DropTarget};
 use pushrod::engine::{Engine, Ui};
 use pushrod::form::{FormFile, FormValue};
 use pushrod::geometry::Size;
@@ -67,8 +66,8 @@ use pushrod_widgets::table_view::{TableColumn, TableView, VecTable};
 use crate::app::{self, ChassisState};
 use crate::commands::CommandHost;
 use crate::editors::page::{self, HEADER_H, MAX_VISIBLE_ROWS, Preview, ROW_H};
-use crate::editors::{references, table};
-use crate::project::resources::{self, ResourceError, ResourceKind, validate_name};
+use crate::editors::{import, references, table};
+use crate::project::resources::{self, ResourceError, ResourceKind};
 use crate::project_drawer::Section;
 use crate::resource_commands::{self, NameRequest};
 
@@ -165,27 +164,7 @@ pub fn rows(file: &FormFile) -> Vec<ImageRow> {
 ///
 /// An identifier; [`DEFAULT_NAME`] when the stem has no letters or digits.
 pub fn base_name(path: &Path) -> String {
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
-    let mut name = String::new();
-
-    for c in stem.chars() {
-        if c.is_ascii_alphanumeric() {
-            name.push(c.to_ascii_uppercase());
-        } else if !name.is_empty() && !name.ends_with('_') {
-            name.push('_');
-        }
-    }
-
-    let name = name.trim_end_matches('_').to_string();
-
-    match name.chars().next() {
-        None => DEFAULT_NAME.to_string(),
-        Some(c) if !c.is_ascii_alphabetic() => format!("{DEFAULT_NAME}_{name}"),
-        Some(_) => name,
-    }
+    import::name_from_path(path, DEFAULT_NAME)
 }
 
 /// Returns a name for a new image that no other image has: `base`, else `base_2`, `base_3`,
@@ -200,16 +179,7 @@ pub fn base_name(path: &Path) -> String {
 ///
 /// The name.
 pub fn unused_name(file: &FormFile, base: &str) -> String {
-    let free = |name: &str| validate_name(file, ResourceKind::Images, name, None).is_ok();
-
-    if free(base) {
-        return base.to_string();
-    }
-
-    (2..)
-        .map(|n| format!("{base}_{n}"))
-        .find(|name| free(name))
-        .unwrap_or_default()
+    import::unused_name(file, ResourceKind::Images, base)
 }
 
 /// Reads a PNG file.
@@ -226,14 +196,13 @@ pub fn unused_name(file: &FormFile, base: &str) -> String {
 ///
 /// A [`ResourceError`] if the file cannot be read or is not a PNG file.
 pub fn read_png(path: &Path) -> Result<Vec<u8>, ResourceError> {
-    let shown = path.file_name().map_or_else(
-        || path.display().to_string(),
-        |n| n.to_string_lossy().to_string(),
-    );
-    let data = std::fs::read(path).map_err(|e| ResourceError(format!("{shown}: {e}")))?;
+    let data = import::read(path)?;
 
     if !image_data::is_png(&data) {
-        return Err(ResourceError(format!("{shown} is not a PNG file")));
+        return Err(ResourceError(format!(
+            "{} is not a PNG file",
+            import::shown_name(path)
+        )));
     }
 
     Ok(data)
@@ -506,17 +475,11 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: ImagesEditorIds, drawer: 
         }
     });
 
-    for target in [ids.root, drawer.expander, drawer.list] {
-        engine.set_drop_target(target, DropTarget::new().accepts::<Vec<PathBuf>>());
-        engine.on_drop(
-            target,
-            |state: &mut ChassisState, ui, payload: &DragPayload| {
-                if let Some(paths) = payload.get::<Vec<PathBuf>>() {
-                    import_paths(state, ui, paths);
-                }
-            },
-        );
-    }
+    import::accept_drops(
+        engine,
+        &[ids.root, drawer.expander, drawer.list],
+        import_paths,
+    );
 }
 
 /// Shows or hides the editor, and makes its widgets match the resource file: the table's rows,
