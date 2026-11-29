@@ -17,6 +17,11 @@
 //!
 //! This is a simple system `Widget` that fills its background like the `Panel`, and draws a
 //! text message with a given font name, style, color, and message on top of it.
+//!
+//! The text is drawn exactly as given: `SAVE_FAILED` shows its underscore.  A label that names
+//! the field next to it can opt in to a keyboard mnemonic with [`Text::with_mnemonic`]: then a
+//! `_` marks the mnemonic letter (`"_Name"`), which is underlined, and **Alt** plus the letter
+//! moves the focus to the next focusable widget.
 
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::color::Color;
@@ -26,7 +31,7 @@ use pushrod::geometry::{Rect, point, size};
 use pushrod::layout::SizeHint;
 use pushrod::paint::{self, Painter, TextStyle, Truncate, Wrap};
 use pushrod::properties::{
-    Property, core_properties, expect_color, expect_text, set_core_property, track,
+    Property, core_properties, expect_bool, expect_color, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Widget, WidgetCore};
@@ -40,7 +45,8 @@ pub use pushrod::paint::TextJustify;
 /// Text wider than the widget is shortened with an ellipsis as set by [`Text::set_truncate`]
 /// (the end, by default), or, with [`Text::set_wrap`], broken into lines (each aligned by
 /// the justification) that reflow when the width changes; [`Text::set_max_lines`] limits
-/// them.  It doesn't respond to input.
+/// them.  It doesn't respond to input.  Every character is drawn as itself unless the label opts
+/// in to a mnemonic ([`Text::with_mnemonic`]).
 #[derive(Debug)]
 pub struct Text {
     core: WidgetCore,
@@ -50,6 +56,7 @@ pub struct Text {
     wrap: Wrap,
     max_lines: Option<usize>,
     truncated: Cell<bool>,
+    mnemonic: bool,
 }
 
 impl Widget for Text {
@@ -72,13 +79,16 @@ impl Widget for Text {
     }
 
     /// Returns the keyboard mnemonic marked with `_` in the label (see
-    /// [`paint::parse_mnemonic`]).
+    /// [`paint::parse_mnemonic`]), when the label opts in with [`Text::with_mnemonic`].
     ///
     /// # Returns
     ///
-    /// The lowercased mnemonic character, or `None` if the label has none.
+    /// The lowercased mnemonic character, or `None` if the label has none or does not use
+    /// mnemonics.
     fn mnemonic(&self) -> Option<char> {
-        paint::mnemonic_of(&self.msg)
+        self.mnemonic
+            .then(|| paint::mnemonic_of(&self.msg))
+            .flatten()
     }
 
     /// A label's mnemonic moves focus to the next focusable widget instead of activating it.
@@ -154,6 +164,7 @@ impl Widget for Text {
 
         list.push(Property::text("text", self.get_text()));
         list.push(Property::color("font_color", self.get_font_color()));
+        list.push(Property::bool("mnemonic", self.mnemonic));
 
         list
     }
@@ -185,6 +196,11 @@ impl Widget for Text {
 
                 track(self, |w| w.set_font_color(c))
             }
+            "mnemonic" => {
+                let on = expect_bool(name, value)?;
+
+                track(self, |w| w.set_mnemonic(on))
+            }
             _ => set_core_property(self, name, value),
         }
     }
@@ -195,7 +211,13 @@ impl Widget for Text {
     ///
     /// The widget's role, name, value, state, and actions.
     fn accessibility(&self) -> AccessInfo {
-        AccessInfo::of(self, Role::Label).with_name(&self.msg)
+        let info = AccessInfo::of(self, Role::Label);
+
+        if self.mnemonic {
+            info.with_name(&self.msg)
+        } else {
+            info.with_literal_name(&self.msg)
+        }
     }
 
     /// Fills the background with the widget's color, then draws the text.
@@ -211,7 +233,9 @@ impl Widget for Text {
         let bounds = Rect::new(0, 0, size.w, size.h);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let color = style.foreground.unwrap_or(self.style.font_color);
-        let drawn = if self.wrap == Wrap::None {
+        let drawn = if self.wrap == Wrap::None && self.mnemonic {
+            paint::text_with_mnemonic(p, bounds, font, color, &self.msg, self.truncate)
+        } else if self.wrap == Wrap::None {
             paint::text(p, bounds, font, color, &self.msg, self.truncate)
         } else {
             paint::paragraph(p, bounds, font, color, &self.msg, self.wrap, self.max_lines)
@@ -250,7 +274,44 @@ impl Text {
             wrap: Wrap::None,
             max_lines: None,
             truncated: Cell::new(false),
+            mnemonic: false,
         }
+    }
+
+    /// Makes a `_` in the text mark a keyboard mnemonic, for a label that names the field next to
+    /// it: `"_Name"` draws `Name` with the `N` underlined, and **Alt+N** moves the focus to the
+    /// next focusable widget.  Without it (the default), every character is drawn as itself.
+    ///
+    /// # Returns
+    ///
+    /// The text widget, for chaining.
+    #[must_use]
+    pub fn with_mnemonic(mut self) -> Self {
+        self.mnemonic = true;
+        self
+    }
+
+    /// Turns the keyboard mnemonic on or off (see [`Text::with_mnemonic`]), and invalidates the
+    /// widget.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to read a `_` as a mnemonic marker; `false` to draw it as itself.
+    pub fn set_mnemonic(&mut self, on: bool) {
+        if self.mnemonic != on {
+            self.mnemonic = on;
+            self.request_layout();
+            self.set_invalidated(true);
+        }
+    }
+
+    /// Returns whether a `_` in the text marks a keyboard mnemonic.
+    ///
+    /// # Returns
+    ///
+    /// `true` after [`Text::with_mnemonic`] or `set_mnemonic(true)`.
+    pub fn has_mnemonic(&self) -> bool {
+        self.mnemonic
     }
 
     /// Sets the upper left-hand corner, relative to the parent `Widget`.

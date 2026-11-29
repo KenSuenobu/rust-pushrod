@@ -590,13 +590,15 @@ Project model, open and save, the project drawer, and editors for forms, strings
 
 **Acceptance Criteria.**
 
-- Add, edit, delete, search strings
-- Widgets can use a string resource for their text
-- Deleting a used string warns
+- [x] Add, edit, delete, search strings
+- [x] Widgets can use a string resource for their text
+- [x] Deleting a used string warns
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 2.3 ([#173](https://github.com/KenSuenobu/rust-pushrod/issues/173)); Pushrod: Pushrod 6.10 [#153](https://github.com/KenSuenobu/rust-pushrod/issues/153) Resource manager: load resource sets and get resources by ID, Pushrod 6.11 [#154](https://github.com/KenSuenobu/rust-pushrod/issues/154) Resource kinds: strings, images, icons, files, menus, and alerts, Pushrod 4.9 [#92](https://github.com/KenSuenobu/rust-pushrod/issues/92) Table view
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#175). `chassis/src/editors/strings.rs` opens in the editor pane, replacing the Designer and Code tabs, when a string is opened from the project drawer: **Add**, **Rename**, **Delete**, a search field (name or text, ignoring case), and a sortable `TableView` (Name, ID, Text). Double-click or Return edits a string's text in place in a field floated over the cell; Rename edits its name in place (validated as in 2.4); Return keeps, Escape throws away; every change is one undo step. Deleting a string an alert or widget uses shows a warning that lists the users and deletes nothing (`resources::users` now includes widgets). Pushrod gains the **String** property value kind (`FormValue::String(id)`, kind 6 in `docs/FORM_FORMAT.md`), checked on read and write, which the loader turns into the string's text. `set_string_ref`, `clear_string_ref`, `reference_label` (`@strings.NAME`), and `widget_users` are the model the inspector's string-resource editor (4.3, #188) will use; the picker itself arrives with the inspector. Tests in `chassis/tests/strings_editor.rs`, `tests/form_format.rs`, and `pushrod-widgets/tests/form_loader.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
 

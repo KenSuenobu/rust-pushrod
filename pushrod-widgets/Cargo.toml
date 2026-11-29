@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-widgets"
-version = "0.3.35"
+version = "0.3.36"
 authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "Standard widgets for the Pushrod UI library: simple, flat, and predictable"
 readme = "README.md"
@@ -18,10 +18,10 @@ name = "pushrod_widgets"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod = { path = "..", version = "0.3.35" }
+pushrod = { path = "..", version = "0.3.36" }
 
 [build-dependencies]
-pushrod = { path = "..", version = "0.3.35" }
+pushrod = { path = "..", version = "0.3.36" }
 
 [dev-dependencies]
 accesskit = "0.25"

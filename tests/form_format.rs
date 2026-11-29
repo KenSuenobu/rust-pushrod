@@ -375,3 +375,33 @@ fn zero_or_repeated_form_ids_are_invalid() {
     file.forms[1].id = 0;
     assert!(file.validate().is_err());
 }
+
+#[test]
+fn a_string_resource_property_round_trips() {
+    let mut file = sample();
+    let id = file
+        .resources
+        .strings
+        .add("SAVE_FAILED", "Could not save".to_string())
+        .unwrap();
+
+    file.objects[2]
+        .properties
+        .push(Property::named("tooltip", FormValue::String(id)));
+
+    let back = FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
+
+    assert_eq!(back, file);
+}
+
+#[test]
+fn a_string_resource_property_naming_nothing_is_invalid() {
+    let mut file = sample();
+
+    file.objects[2]
+        .properties
+        .push(Property::named("text", FormValue::String(42)));
+
+    assert!(matches!(file.to_bytes(), Err(FormError::Invalid { .. })));
+    assert!(file.validate().is_err());
+}

@@ -455,15 +455,16 @@ pub fn pressed_colors(pressed: bool, background: Color, foreground: Color) -> (C
     }
 }
 
-/// Draws a string of text within a rectangle.
+/// Draws a string of text within a rectangle, exactly as given.
 ///
 /// The text is aligned horizontally according to `style`, wraps at the rectangle's width, and is
 /// centered vertically when it fits (top-aligned when it doesn't).  If it is wider than the
 /// rectangle, `truncate` shortens it with an ellipsis (see [`fit_text`]).  An empty string, or a
 /// rectangle with no width, draws nothing.
 ///
-/// A `_` before a character in `msg` marks it as a keyboard mnemonic: the marker is not drawn and
-/// the character is underlined (`__` draws a literal underscore).  See [`parse_mnemonic`].
+/// Every character is drawn as itself, `_` included: data, names, and labels such as
+/// `SAVE_FAILED` show unchanged.  Interactive `Widget`s whose label carries a keyboard mnemonic
+/// (a button, a check box, a menu item) draw it with [`text_with_mnemonic`] instead.
 ///
 /// # Arguments
 ///
@@ -485,8 +486,67 @@ pub fn text(
     msg: &str,
     truncate: Truncate,
 ) -> TextDrawn {
+    draw_text(p, bounds, style, color, msg, None, truncate)
+}
+
+/// Draws an interactive `Widget`'s label, with its keyboard mnemonic, within a rectangle.
+///
+/// The same as [`text`], except that a `_` before a character in `msg` marks it as the keyboard
+/// mnemonic: the marker is not drawn and the character is underlined (`__` draws a literal
+/// underscore).  See [`parse_mnemonic`].  Only `Widget`s that answer to a mnemonic key (see
+/// [`Widget::mnemonic`](crate::widget::Widget::mnemonic)) draw with it; everything else draws
+/// with [`text`].
+///
+/// # Arguments
+///
+/// * `p` - The painter, targeting the `Widget`.
+/// * `bounds` - The rectangle to draw within, in `Widget` coordinates.
+/// * `style` - The font and alignment.
+/// * `color` - The text color (overrides `style.font_color`, so a `Widget` can invert it).
+/// * `msg` - The label, possibly with a `_` marker.
+/// * `truncate` - How to shorten text that doesn't fit.
+///
+/// # Returns
+///
+/// The size of the text drawn (`0` by `0` if nothing was drawn) and whether it was shortened.
+pub fn text_with_mnemonic(
+    p: &mut dyn Painter,
+    bounds: Rect,
+    style: &TextStyle,
+    color: Color,
+    msg: &str,
+    truncate: Truncate,
+) -> TextDrawn {
     let (plain, mnemonic) = parse_mnemonic(msg);
 
+    draw_text(p, bounds, style, color, &plain, mnemonic, truncate)
+}
+
+/// Draws text, underlining one character if asked: the work shared by [`text`] and
+/// [`text_with_mnemonic`].
+///
+/// # Arguments
+///
+/// * `p` - The painter, targeting the `Widget`.
+/// * `bounds` - The rectangle to draw within, in `Widget` coordinates.
+/// * `style` - The font and alignment.
+/// * `color` - The text color.
+/// * `plain` - The text to draw, as it is drawn.
+/// * `mnemonic` - The byte offset in `plain` of the character to underline; `None` for none.
+/// * `truncate` - How to shorten text that doesn't fit.
+///
+/// # Returns
+///
+/// The size of the text drawn and whether it was shortened.
+fn draw_text(
+    p: &mut dyn Painter,
+    bounds: Rect,
+    style: &TextStyle,
+    color: Color,
+    plain: &str,
+    mnemonic: Option<usize>,
+    truncate: Truncate,
+) -> TextDrawn {
     if plain.is_empty() || bounds.w == 0 {
         return TextDrawn {
             size: Size::new(0, 0),
@@ -494,9 +554,9 @@ pub fn text(
         };
     }
 
-    let shortened = fit_text(&plain, bounds.w, truncate, &mut |s| p.text_width(style, s));
+    let shortened = fit_text(plain, bounds.w, truncate, &mut |s| p.text_width(style, s));
     let truncated = shortened.is_some();
-    let drawn = shortened.as_deref().unwrap_or(&plain);
+    let drawn = shortened.as_deref().unwrap_or(plain);
 
     if drawn.is_empty() {
         return TextDrawn {
@@ -1443,9 +1503,9 @@ mod tests {
     }
 
     #[test]
-    fn text_draws_the_label_without_its_marker_and_underlines_the_letter() {
+    fn text_with_mnemonic_draws_the_label_without_its_marker_and_underlines_the_letter() {
         let mut p = RecordingPainter::default();
-        let drawn = text(
+        let drawn = text_with_mnemonic(
             &mut p,
             Rect::new(0, 0, 100, 20),
             &style(TextJustify::Left),
@@ -1489,7 +1549,7 @@ mod tests {
     fn a_mnemonic_cut_off_by_truncation_is_not_underlined() {
         let mut p = RecordingPainter::default();
 
-        text(
+        text_with_mnemonic(
             &mut p,
             Rect::new(0, 0, 30, 20),
             &style(TextJustify::Left),
@@ -1498,6 +1558,27 @@ mod tests {
             Truncate::End,
         );
 
+        assert!(!p.calls.iter().any(|c| matches!(c, PaintCall::FillRect(..))));
+    }
+
+    #[test]
+    fn text_draws_underscores_as_themselves() {
+        let mut p = RecordingPainter::default();
+
+        text(
+            &mut p,
+            Rect::new(0, 0, 200, 20),
+            &style(TextJustify::Left),
+            Color::BLACK,
+            "SAVE_FAILED __x",
+            Truncate::None,
+        );
+
+        assert!(
+            p.calls
+                .iter()
+                .any(|c| matches!(c, PaintCall::Text(_, t, _) if t == "SAVE_FAILED __x"))
+        );
         assert!(!p.calls.iter().any(|c| matches!(c, PaintCall::FillRect(..))));
     }
 }

@@ -203,7 +203,7 @@ impl Widget for CheckBox {
         let label_x = square.x + square.w as i32 + GAP;
 
         if size.w as i32 > label_x {
-            paint::text(
+            paint::text_with_mnemonic(
                 p,
                 Rect::new(label_x, 0, size.w - label_x as u32, size.h),
                 font,

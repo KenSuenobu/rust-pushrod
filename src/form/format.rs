@@ -91,6 +91,8 @@ mod kind {
     pub const COLOR: u8 = 4;
     /// An image: an index into the image pool.
     pub const IMAGE: u8 = 5;
+    /// A string resource: the `u32` ID of an entry in the resource section's string table.
+    pub const STRING: u8 = 6;
 }
 
 /// A failure reading or writing a form file.
@@ -183,6 +185,9 @@ pub enum FormValue {
     Color(Color),
     /// An image, by its number in the image pool.
     Image(u32),
+    /// A string resource, by its ID in the resource section's string table.  The loader gives
+    /// the widget the string's text, so the text can change without changing the form.
+    String(u32),
 }
 
 /// The layout a container applies to its children: a layout kind and its parameters.
@@ -633,6 +638,16 @@ impl FormFile {
                         "object {i} uses missing image {n}"
                     )));
                 }
+                if let Property::Named {
+                    value: FormValue::String(id),
+                    ..
+                } = p
+                    && self.resources.strings.get(*id).is_none()
+                {
+                    return Err(FormError::invalid(format!(
+                        "object {i} uses missing string {id}"
+                    )));
+                }
             }
         }
         // Walk every child chain: each child must name its parent and be reached once.
@@ -1071,6 +1086,10 @@ fn write_property(out: &mut Vec<u8>, p: &Property, pool: &mut StringPool) -> Res
                     body.push(kind::IMAGE);
                     put_u32(&mut body, *n);
                 }
+                FormValue::String(id) => {
+                    body.push(kind::STRING);
+                    put_u32(&mut body, *id);
+                }
             }
             tag::NAMED
         }
@@ -1163,6 +1182,7 @@ fn read_named(body: &mut Reader<'_>, pool: &ReadPool) -> Result<Option<Property>
             FormValue::Color(Color { r, g, b, a })
         }
         kind::IMAGE => FormValue::Image(body.u32()?),
+        kind::STRING => FormValue::String(body.u32()?),
         _ => return Ok(None),
     };
     Ok(Some(Property::Named { name, value }))

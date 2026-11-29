@@ -394,8 +394,9 @@ pub fn delete_message(state: &ChassisState, kind: ResourceKind, name: &str) -> S
     }
 }
 
-/// Asks before deleting a resource, then deletes it.  A resource still used by an icon or an
-/// alert is not deleted, and the status bar says why.
+/// Asks before deleting a resource, then deletes it.  A resource still used by an icon, an
+/// alert, or a widget is not deleted, and the status bar says why; for a string, a warning also
+/// lists everything that uses it.
 ///
 /// # Arguments
 ///
@@ -403,7 +404,7 @@ pub fn delete_message(state: &ChassisState, kind: ResourceKind, name: &str) -> S
 /// * `ui` - The window.
 /// * `kind` - The resource's kind.
 /// * `name` - The resource's name.
-fn confirm_delete(
+pub fn confirm_delete(
     state: &mut ChassisState,
     ui: &mut Ui<ChassisState>,
     kind: ResourceKind,
@@ -421,6 +422,24 @@ fn confirm_delete(
         );
 
         report(state, ui, &message);
+
+        // A string can be used by many alerts and widgets, so a warning lists them all.
+        if kind != ResourceKind::Strings {
+            return;
+        }
+
+        let title = format!("The {} {name} is in use", kind.noun());
+        let message = in_use_message(&users);
+        let alert = ui.alert(
+            AlertKind::Warning,
+            &title,
+            &message,
+            &["OK"],
+            0,
+            |_: &mut ChassisState, _, _| {},
+        );
+
+        app::float(ui, alert.id());
         return;
     }
 
@@ -441,6 +460,22 @@ fn confirm_delete(
     );
 
     app::float(ui, alert.id());
+}
+
+/// Returns what the warning about deleting a resource in use says under its title.
+///
+/// # Arguments
+///
+/// * `users` - What uses it, as [`resources::users`] describes them.
+///
+/// # Returns
+///
+/// The message: what uses it, and what to do first.  The alert wraps it onto two lines.
+pub fn in_use_message(users: &[String]) -> String {
+    format!(
+        "Used by {}. Change or delete those first.",
+        users.join(", ")
+    )
 }
 
 /// Deletes a resource.

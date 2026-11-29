@@ -255,7 +255,7 @@ impl Widget for MenuItem {
             MenuItemKind::Title => {
                 let label = TextStyle::new(font.font.clone(), foreground, TextJustify::Center);
 
-                paint::text(
+                paint::text_with_mnemonic(
                     p,
                     Rect::new(0, 0, bounds.w, bounds.h),
                     &label,
@@ -813,7 +813,7 @@ impl MenuItem {
         let area = Rect::new(GUTTER as i32, 0, width, bounds.h);
         let label = TextStyle::new(font.font.clone(), color, TextJustify::Left);
 
-        paint::text(p, area, &label, color, &self.text, Truncate::End);
+        paint::text_with_mnemonic(p, area, &label, color, &self.text, Truncate::End);
 
         if !self.shortcut.is_empty() {
             let shortcut = TextStyle::new(font.font.clone(), color, TextJustify::Right);

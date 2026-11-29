@@ -180,7 +180,7 @@ impl Widget for ShadowButton {
 
         rounded_outline(p, Rect::new(shift, shift, w, h), OUTLINE);
 
-        paint::text(
+        paint::text_with_mnemonic(
             p,
             Rect::new(shift + 2, shift, w.saturating_sub(4), h),
             &self.style,

@@ -2,13 +2,16 @@
 // label to the next focusable widget; scoped to the top modal dialog; duplicates are reported.
 // Sample text is fictional.
 
+use pushrod::backend::headless::{PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::event::{EngineEvent, Event};
 use pushrod::input::{InputEvent, Key, Modifiers};
+use pushrod::widget::Widget;
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
+use pushrod_widgets::text_field::TextField;
 
 fn form() -> WidgetCache {
     let mut cache = WidgetCache::new();
@@ -92,7 +95,7 @@ fn a_label_moves_focus_to_the_next_focusable_widget() {
     let mut cache = form();
 
     cache.add_child(0, Box::new(CheckBox::new("Other").at(10, 100)));
-    cache.add_child(0, Box::new(Text::new("_Name").at(10, 10)));
+    cache.add_child(0, Box::new(Text::new("_Name").with_mnemonic().at(10, 10)));
 
     let target = cache.add_child(0, Box::new(CheckBox::new("Field").at(100, 10)));
 
@@ -194,4 +197,84 @@ fn duplicates_are_reported_and_the_lowest_id_wins() {
     }
 
     let _ = second;
+}
+
+/// The text a widget draws.
+fn drawn_text(widget: &dyn Widget) -> Vec<String> {
+    let mut p = RecordingPainter::default();
+
+    widget.paint(&mut p);
+    p.calls
+        .into_iter()
+        .filter_map(|call| match call {
+            PaintCall::Text(_, text, _) => Some(text),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether a widget draws a one-pixel-high line: a mnemonic's underline.
+fn underlines(widget: &dyn Widget) -> bool {
+    let mut p = RecordingPainter::default();
+
+    widget.paint(&mut p);
+    p.calls
+        .iter()
+        .any(|c| matches!(c, PaintCall::FillRect(r, _) if r.h == 1))
+}
+
+#[test]
+fn text_draws_underscores_as_themselves_by_default() {
+    let label = Text::new("SAVE_FAILED").size(200, 20);
+
+    assert_eq!(drawn_text(&label), ["SAVE_FAILED"]);
+    assert!(!underlines(&label));
+    assert_eq!(label.mnemonic(), None);
+    assert!(!label.has_mnemonic());
+    assert_eq!(label.accessibility().name, "SAVE_FAILED");
+}
+
+#[test]
+fn a_plain_label_is_not_a_mnemonic_target() {
+    let mut cache = form();
+    let other = cache.add_child(0, Box::new(CheckBox::new("Other").at(10, 100)));
+
+    cache.add_child(0, Box::new(Text::new("_Name").at(10, 10)));
+    cache.add_child(0, Box::new(CheckBox::new("Field").at(100, 10)));
+    cache.set_focus(other);
+    press(&mut cache, 'n', Modifiers::ALT);
+
+    assert_eq!(cache.focused(), Some(other), "Alt+N does nothing");
+}
+
+#[test]
+fn a_label_opts_in_to_a_mnemonic() {
+    let mut label = Text::new("_Name").size(200, 20).with_mnemonic();
+
+    assert_eq!(drawn_text(&label), ["Name"]);
+    assert!(underlines(&label));
+    assert_eq!(label.mnemonic(), Some('n'));
+    assert_eq!(label.accessibility().name, "Name");
+
+    label.set_mnemonic(false);
+    assert_eq!(drawn_text(&label), ["_Name"]);
+}
+
+#[test]
+fn interactive_widgets_keep_their_mnemonics() {
+    let button = Button::new("_Save").size(80, 24);
+    let check = CheckBox::new("_Remember me").size(200, 24);
+
+    assert_eq!(drawn_text(&button), ["Save"]);
+    assert!(underlines(&button));
+    assert!(drawn_text(&check).contains(&"Remember me".to_string()));
+    assert!(underlines(&check));
+}
+
+#[test]
+fn a_text_field_shows_typed_underscores() {
+    let mut field = TextField::new().size(200, 26);
+
+    field.set_text("snake_case_name");
+    assert!(drawn_text(&field).contains(&"snake_case_name".to_string()));
 }

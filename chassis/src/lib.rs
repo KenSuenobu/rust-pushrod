@@ -24,6 +24,7 @@ pub mod cli;
 pub mod codegen;
 pub mod commands;
 pub mod editor_tabs;
+pub mod editors;
 pub mod name_prompt;
 pub mod project;
 pub mod project_drawer;

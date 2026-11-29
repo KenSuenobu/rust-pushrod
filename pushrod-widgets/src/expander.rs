@@ -254,7 +254,7 @@ impl Widget for Expander {
         paint_triangle(p, self.expanded, header.h as i32, ink);
 
         if width as i32 > TITLE_INSET {
-            paint::text(
+            paint::text_with_mnemonic(
                 p,
                 Rect::new(TITLE_INSET, 0, width - TITLE_INSET as u32, header.h),
                 font,

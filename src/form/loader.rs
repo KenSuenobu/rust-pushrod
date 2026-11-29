@@ -186,12 +186,13 @@ fn object_error(form: &str, number: u32, record: &ObjectRecord, message: &str) -
 ///
 /// # Arguments
 ///
-/// * `file` - The form file, for the image pool.
+/// * `file` - The form file, for the image pool and the string table.
 /// * `value` - The stored value.
 ///
 /// # Returns
 ///
-/// The value, or `None` if an image number is outside the pool.
+/// The value (a string resource becomes its text), or `None` if an image number is outside the
+/// pool or a string ID names no string.
 fn convert(file: &FormFile, value: &FormValue) -> Option<PropertyValue> {
     Some(match value {
         FormValue::Bool(v) => PropertyValue::Bool(*v),
@@ -201,6 +202,9 @@ fn convert(file: &FormFile, value: &FormValue) -> Option<PropertyValue> {
         FormValue::Color(v) => PropertyValue::Color(*v),
         FormValue::Image(index) => {
             PropertyValue::Text(file.images.get(*index as usize)?.name.clone())
+        }
+        FormValue::String(id) => {
+            PropertyValue::Text(file.resources.strings.get(*id)?.value.clone())
         }
     })
 }

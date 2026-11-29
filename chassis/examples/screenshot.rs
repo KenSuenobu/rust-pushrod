@@ -18,7 +18,9 @@
 //! does, and `--palette` to show the command palette open, as Ctrl+Shift+P does.  `--new` shows
 //! New's file chooser naming a new project, and `--unsaved` shows the alert that asks to save
 //! when the window is closed with unsaved changes (the title and status bar show `*`).
-//! `--rename` shows the name prompt renaming `ContactDialog` to `PersonDialog`.
+//! `--rename` shows the name prompt renaming `ContactDialog` to `PersonDialog`.  `--strings`
+//! shows the string table editor editing `SAVE_FAILED`'s text in place, and `--string-in-use`
+//! shows the warning that `SAVE_FAILED` cannot be deleted because an alert uses it.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -30,12 +32,15 @@
 //! cargo run -p chassis --example screenshot -- chassis-unsaved-changes.png --unsaved
 //! cargo run -p chassis --example screenshot -- chassis-project-menu.png --menu 4
 //! cargo run -p chassis --example screenshot -- chassis-rename-prompt.png --rename
+//! cargo run -p chassis --example screenshot -- chassis-strings-editor.png --strings
+//! cargo run -p chassis --example screenshot -- chassis-string-in-use.png --string-in-use
 //! ```
 
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::editor_tabs;
+use chassis::editors::strings;
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
 use chassis::workspace;
@@ -44,8 +49,10 @@ use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::form::FormFile;
 use pushrod::form::format::ObjectRecord;
-use pushrod::form::resources::{IconResource, MenuKind, MenuResource};
-use pushrod::input::InputEvent;
+use pushrod::form::resources::{AlertKind, AlertResource, IconResource, MenuKind, MenuResource};
+use pushrod::geometry::point;
+use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::widget::WidgetId;
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::expander::Expander;
@@ -60,20 +67,23 @@ const SAMPLE_FOLDER: &str = "/home/user/Projects";
 /// The fictional project name typed into New's file chooser in the screenshot.
 const SAMPLE_PROJECT: &str = "tip-calculator";
 
-/// The fictional strings of the sample project: twelve, as in the mockup.
-const SAMPLE_STRINGS: [&str; 12] = [
-    "APP_TITLE",
-    "NAME_LABEL",
-    "EMAIL_LABEL",
-    "PHONE_LABEL",
-    "UPDATES_LABEL",
-    "OK_LABEL",
-    "CANCEL_LABEL",
-    "SAVE_TOOLTIP",
-    "SAVE_FAILED",
-    "DELETE_TITLE",
-    "DELETE_MESSAGE",
-    "ABOUT_TEXT",
+/// The fictional strings of the sample project, with their text: twelve, as in the mockup.
+const SAMPLE_STRINGS: [(&str, &str); 12] = [
+    ("APP_TITLE", "Contacts"),
+    ("NAME_LABEL", "Name"),
+    ("EMAIL_LABEL", "Email"),
+    ("PHONE_LABEL", "Phone"),
+    ("UPDATES_LABEL", "Send me updates"),
+    ("OK_LABEL", "OK"),
+    ("CANCEL_LABEL", "Cancel"),
+    ("SAVE_TOOLTIP", "Save the contact"),
+    ("SAVE_FAILED", "The contact could not be saved."),
+    ("DELETE_TITLE", "Delete contact"),
+    (
+        "DELETE_MESSAGE",
+        "Delete this contact? This cannot be undone.",
+    ),
+    ("ABOUT_TEXT", "Contacts 1.0, a sample application"),
 ];
 
 /// Builds the mockup's fictional resource file, `contacts.prsc`: the forms `MainForm` and
@@ -105,9 +115,24 @@ fn sample_resources() -> FormFile {
         },
     );
 
-    for name in SAMPLE_STRINGS {
-        let _ = res.strings.add(name, "Sample text".to_string());
+    for (name, text) in SAMPLE_STRINGS {
+        let _ = res.strings.add(name, text.to_string());
     }
+
+    // An alert that uses SAVE_FAILED, so the string cannot be deleted.
+    let string = |name: &str| {
+        res.strings
+            .iter()
+            .find(|e| e.name == name)
+            .map_or(0, |e| e.id)
+    };
+    let save_error = AlertResource {
+        kind: AlertKind::Error,
+        title: string("APP_TITLE"),
+        message: string("SAVE_FAILED"),
+        buttons: vec![string("OK_LABEL")],
+    };
+    let _ = res.alerts.add("SAVE_ERROR", save_error);
 
     let logo = res.images.add("logo.png", Vec::new()).unwrap_or(1);
 
@@ -143,6 +168,10 @@ struct Extras {
     unsaved: bool,
     /// Open the name prompt renaming the open form.
     rename: bool,
+    /// Open the string table editor, editing a string's text in place.
+    strings: bool,
+    /// Open the string table editor and try to delete a string an alert uses.
+    string_in_use: bool,
 }
 
 /// Renders the window and saves it.
@@ -155,7 +184,7 @@ fn main() -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
-             [--new] [--unsaved] [--rename]"
+             [--new] [--unsaved] [--rename] [--strings] [--string-in-use]"
         );
         return ExitCode::FAILURE;
     };
@@ -173,6 +202,8 @@ fn main() -> ExitCode {
         new_project: args.iter().any(|a| a == "--new"),
         unsaved: args.iter().any(|a| a == "--unsaved"),
         rename: args.iter().any(|a| a == "--rename"),
+        strings: args.iter().any(|a| a == "--strings"),
+        string_in_use: args.iter().any(|a| a == "--string-in-use"),
     };
 
     match render(path, extras) {
@@ -208,6 +239,8 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         new_project,
         unsaved,
         rename,
+        strings: show_strings,
+        string_in_use,
     } = extras;
 
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
@@ -360,6 +393,47 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         }
     }
 
+    if show_strings || string_in_use {
+        // The string table editor, with SAVE_FAILED selected.
+        app::open_resource(
+            &mut state,
+            &mut engine,
+            ResourceKind::Strings,
+            "SAVE_FAILED",
+        );
+        engine.run_idle(&mut state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+
+        strings::select(engine.widgets(), &state.ids.strings, "SAVE_FAILED");
+        engine.widgets().set_focus(state.ids.strings.table);
+        app::refresh(&mut engine, &state);
+
+        if show_strings {
+            // Return edits the text in place.
+            engine.dispatch(
+                InputEvent::KeyDown {
+                    key: Key::Return,
+                    modifiers: Modifiers::empty(),
+                    repeat: false,
+                },
+                &mut state,
+            );
+        } else {
+            let delete = state.ids.strings.delete;
+
+            click(&mut engine, &mut state, delete);
+        }
+
+        engine.run_idle(&mut state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
     if unsaved {
         // The sample project is not on disk, so mark it modified directly, as an edit would.
         state.status.modified = true;
@@ -375,4 +449,42 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     engine.widgets().invalidate_all();
     engine.widgets().draw_loop(&mut backend);
     backend.save_screenshot(path).map_err(|e| e.to_string())
+}
+
+/// Clicks the middle of a widget, as the mouse would.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `state` - The application state.
+/// * `id` - The widget.
+fn click(engine: &mut Engine<app::ChassisState>, state: &mut app::ChassisState, id: WidgetId) {
+    let origin = engine.widgets().absolute_origin(id);
+    let extent = engine
+        .widgets()
+        .get(id)
+        .map(|w| w.get_size())
+        .unwrap_or_default();
+    let position = point(
+        origin.x + extent.w as i32 / 2,
+        origin.y + extent.h as i32 / 2,
+    );
+
+    engine.dispatch(InputEvent::MouseMove { position }, state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
 }
