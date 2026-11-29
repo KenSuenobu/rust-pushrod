@@ -15,7 +15,9 @@
 //! Renders the Chassis window to a PNG, with the mockup's sample project in the status bar, for
 //! the documentation site.  Pass `--menu <index>` to show a menu open (0 is File),
 //! `--no-inspector` to hide the inspector, as F4 does, `--code` to show the Code tab, as F12
-//! does, and `--palette` to show the command palette open, as Ctrl+Shift+P does.
+//! does, and `--palette` to show the command palette open, as Ctrl+Shift+P does.  `--new` shows
+//! New's file chooser naming a new project, and `--unsaved` shows the alert that asks to save
+//! when the window is closed with unsaved changes (the title and status bar show `*`).
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -23,19 +25,48 @@
 //! cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
 //! cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
 //! cargo run -p chassis --example screenshot -- chassis-code-tab.png --code
+//! cargo run -p chassis --example screenshot -- chassis-new-project.png --new
+//! cargo run -p chassis --example screenshot -- chassis-unsaved-changes.png --unsaved
 //! ```
 
 use std::process::ExitCode;
 
-use chassis::app::{self, OpenForm, Selection};
+use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::editor_tabs;
 use chassis::workspace;
 use pushrod::backend::Backend;
+use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::input::InputEvent;
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
+use pushrod_widgets::file_chooser::FileChooser;
 use pushrod_widgets::menu::MenuBar;
+use pushrod_widgets::text_field::TextField;
+
+/// The fictional folder New's file chooser shows in the screenshot.  It does not exist, so
+/// nothing from the machine taking the screenshot is listed.
+const SAMPLE_FOLDER: &str = "/home/user/Projects";
+
+/// The fictional project name typed into New's file chooser in the screenshot.
+const SAMPLE_PROJECT: &str = "tip-calculator";
+
+/// What the screenshot shows on top of the window.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Extras {
+    /// The menu to open, counting from File; `None` for none.
+    menu: Option<usize>,
+    /// Hide the inspector first, as F4 does.
+    hide_inspector: bool,
+    /// Show the Code tab, as F12 does.
+    code: bool,
+    /// Open the command palette, as Ctrl+Shift+P does.
+    palette: bool,
+    /// Open New's file chooser with a project name typed in.
+    new_project: bool,
+    /// Mark the project modified and ask to close, which opens the save alert.
+    unsaved: bool,
+}
 
 /// Renders the window and saves it.
 ///
@@ -46,7 +77,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(path) = args.first() else {
         eprintln!(
-            "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette]"
+            "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
+             [--new] [--unsaved]"
         );
         return ExitCode::FAILURE;
     };
@@ -56,11 +88,16 @@ fn main() -> ExitCode {
         .and_then(|i| args.get(i + 1))
         .and_then(|i| i.parse::<usize>().ok());
 
-    let hide_inspector = args.iter().any(|a| a == "--no-inspector");
-    let palette = args.iter().any(|a| a == "--palette");
-    let code = args.iter().any(|a| a == "--code");
+    let extras = Extras {
+        menu,
+        hide_inspector: args.iter().any(|a| a == "--no-inspector"),
+        code: args.iter().any(|a| a == "--code"),
+        palette: args.iter().any(|a| a == "--palette"),
+        new_project: args.iter().any(|a| a == "--new"),
+        unsaved: args.iter().any(|a| a == "--unsaved"),
+    };
 
-    match render(path, menu, hide_inspector, code, palette) {
+    match render(path, extras) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -69,16 +106,13 @@ fn main() -> ExitCode {
     }
 }
 
-/// Renders the window, with a menu or the command palette open, the inspector hidden, or the
-/// Code tab shown if asked, to a PNG.
+/// Renders the window, with a menu, the command palette, New's file chooser, or the save alert
+/// open, the inspector hidden, or the Code tab shown if asked, to a PNG.
 ///
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
-/// * `menu` - The menu to open, counting from File; `None` for none.
-/// * `hide_inspector` - `true` to hide the inspector first, as F4 does.
-/// * `code` - `true` to show the Code tab, as F12 does.
-/// * `palette` - `true` to open the command palette, as Ctrl+Shift+P does.
+/// * `extras` - What to show on top of the window.
 ///
 /// # Returns
 ///
@@ -87,13 +121,16 @@ fn main() -> ExitCode {
 /// # Errors
 ///
 /// A message if the window or the file fails.
-fn render(
-    path: &str,
-    menu: Option<usize>,
-    hide_inspector: bool,
-    code: bool,
-    palette: bool,
-) -> Result<(), String> {
+fn render(path: &str, extras: Extras) -> Result<(), String> {
+    let Extras {
+        menu,
+        hide_inspector,
+        code,
+        palette,
+        new_project,
+        unsaved,
+    } = extras;
+
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
         if std::env::var_os("SDL_VIDEODRIVER").is_none() {
@@ -170,6 +207,43 @@ fn render(
 
         CommandPalette::open(engine.widgets(), state.ids.palette, &actions)
             .map_err(|e| e.to_string())?;
+        engine.run_idle(&mut state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
+    if new_project {
+        state.folder = SAMPLE_FOLDER.into();
+
+        if let Some(action) = state.action(Command::New) {
+            engine.trigger_action(action);
+        }
+
+        engine.run_idle(&mut state);
+
+        let parts = engine
+            .widgets()
+            .top_modal()
+            .and_then(|id| engine.widgets().get_as::<FileChooser>(id))
+            .map(|chooser| chooser.typed_parts())
+            .ok_or("New did not open the file chooser")?;
+
+        if let Some(name) = engine.widgets().get_as_mut::<TextField>(parts.name) {
+            name.set_text(SAMPLE_PROJECT);
+        }
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
+    if unsaved {
+        // The sample project is not on disk, so mark it modified directly, as an edit would.
+        state.status.modified = true;
+        app::refresh(&mut engine, &state);
+        engine.dispatch(InputEvent::Quit, &mut state);
         engine.run_idle(&mut state);
 
         for _ in 0..3 {

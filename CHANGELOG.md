@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.3.33] - 2026-11-28
+
+### Added
+
+- [#172] Chassis New, Open, and Save with unsaved-changes prompts [kenji]
+
 ## [0.3.32] - 2026-11-28
 
 ### Added

@@ -522,11 +522,13 @@ Project model, open and save, the project drawer, and editors for forms, strings
 
 **Acceptance Criteria.**
 
-- A new project builds and runs (an empty form) without edits
-- Save then reopen restores every resource exactly
-- Closing with unsaved changes asks to save
+- [x] A new project builds and runs (an empty form) without edits
+- [x] Save then reopen restores every resource exactly
+- [x] Closing with unsaved changes asks to save
 
 **Parallelism / Dependencies.** Not parallelizable. Chassis: 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)), 1.4 ([#170](https://github.com/KenSuenobu/rust-pushrod/issues/170)), 6.1 ([#165](https://github.com/KenSuenobu/rust-pushrod/issues/165)); Pushrod: Pushrod 2.12 [#38](https://github.com/KenSuenobu/rust-pushrod/issues/38) File chooser dialog (drawn by Pushrod), Pushrod 6.5 [#64](https://github.com/KenSuenobu/rust-pushrod/issues/64) Form writer: save a widget subtree to a file
+
+**Status:** done (#172). `chassis/src/project/io.rs` (`new_project`, `open_project`, `save_project`): New creates a crate that builds and runs an empty `MainWindow` form; Open takes a project's `Cargo.toml`; Save writes the `.prsc` and regenerates `src/generated/`. `chassis/src/app.rs` wires **New**, **Open**, and **Save** to Pushrod's file chooser, shows unsaved changes as `*` in the title and status bar, and asks Save / Don't Save / Cancel before New, Open, or closing the window. Pushrod gains `Engine::on_close_request` and `set_window_title` (with `Backend::set_title`). Tests in `chassis/tests/io.rs`, `chassis/tests/new_open_save.rs`, and `tests/close_and_title.rs`. Docs: `pushrod-docs/docs/chassis/getting-started.md`.
 
 **Technical Stack.** Rust, Pushrod
 

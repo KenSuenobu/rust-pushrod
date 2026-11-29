@@ -228,6 +228,55 @@ type ActionCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
 
 type ModalCallback<S> = Box<dyn FnOnce(&mut S, &mut Ui<S>, WidgetId)>;
 
+/// A callback run when the user asks to close the window; see [`Engine::on_close_request`].
+type CloseCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
+
+/// The window title the application set, and whether the backend has been given it yet.
+#[derive(Debug, Default)]
+struct WindowTitle {
+    /// The title last set; `None` until the application sets one.
+    current: Option<String>,
+    /// Whether the backend still has to be told about [`current`](WindowTitle::current).
+    pending: bool,
+}
+
+impl WindowTitle {
+    /// Sets a new title; the backend is told only if it differs from the last one.
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    fn set(&mut self, title: String) {
+        if self.current.as_deref() != Some(title.as_str()) {
+            self.current = Some(title);
+            self.pending = true;
+        }
+    }
+
+    /// Returns the title last set.
+    ///
+    /// # Returns
+    ///
+    /// The title, or `None` if none was set.
+    fn get(&self) -> Option<&str> {
+        self.current.as_deref()
+    }
+
+    /// Takes the title the backend has not been given yet.
+    ///
+    /// # Returns
+    ///
+    /// The new title once, then `None` until it changes again.
+    fn take_pending(&mut self) -> Option<String> {
+        if self.pending {
+            self.pending = false;
+            self.current.clone()
+        } else {
+            None
+        }
+    }
+}
+
 /// The handle passed to callbacks.
 ///
 /// It gives callbacks access to the `Widget`s in the window, by ID and concrete type, and lets
@@ -244,6 +293,7 @@ pub struct Ui<'a, S = ()> {
     resources: &'a Resources,
     actions: &'a mut Actions,
     undo: &'a mut UndoStack<S>,
+    title: &'a mut WindowTitle,
 }
 
 impl<S> std::fmt::Debug for Ui<'_, S> {
@@ -808,6 +858,24 @@ impl<'a, S> Ui<'a, S> {
     pub fn shutdown(&mut self) {
         *self.running = false;
     }
+
+    /// Changes the window's title.  See [`Engine::set_window_title`].
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    pub fn set_window_title(&mut self, title: impl Into<String>) {
+        self.title.set(title.into());
+    }
+
+    /// Returns the window title last set.  See [`Engine::window_title`].
+    ///
+    /// # Returns
+    ///
+    /// The title, or `None` if the application never set one.
+    pub fn window_title(&self) -> Option<&str> {
+        self.title.get()
+    }
 }
 
 /// The run loop: owns the window's widget tree, routes input to `Widget`s, calls the application's
@@ -855,6 +923,10 @@ pub struct Engine<S = ()> {
     action_callbacks: Vec<(ActionId, ActionCallback<S>)>,
     /// The undo and redo history.
     undo: UndoStack<S>,
+    /// The window's title, and whether the backend still has to be told.
+    title: WindowTitle,
+    /// The `on_close_request` callbacks; while there are any, closing the window asks them.
+    close_callbacks: Vec<CloseCallback<S>>,
 }
 
 impl<S> std::fmt::Debug for Engine<S> {
@@ -926,6 +998,8 @@ impl<S> Engine<S> {
             actions: Actions::default(),
             action_callbacks: Vec::new(),
             undo: UndoStack::default(),
+            title: WindowTitle::default(),
+            close_callbacks: Vec::new(),
         }
     }
 
@@ -1181,6 +1255,72 @@ impl<S> Engine<S> {
         self.idle_callbacks.push(Box::new(callback));
     }
 
+    /// Registers a callback that runs when the user asks to close the window, such as with the
+    /// title bar's close button.
+    ///
+    /// Without any such callback, closing the window stops the engine at once.  With one or more,
+    /// closing the window delivers [`Event::CloseRequested`] instead (to these callbacks, then to
+    /// the [`on_event`](Engine::on_event) callbacks) and the window stays open: a callback calls
+    /// [`Ui::shutdown`] when the application is ready to close, for example after asking whether
+    /// to save.
+    ///
+    /// The headless backend asks to close on every poll once its script is empty, so its run loop
+    /// keeps going until a callback shuts down.
+    ///
+    /// # Arguments
+    ///
+    /// * `callback` - Called with the application state and a [`Ui`] handle.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::InputEvent;
+    ///
+    /// let mut engine: Engine<bool> = Engine::new(size(320, 200), 30);
+    ///
+    /// // Closes only once nothing is left unsaved.
+    /// engine.on_close_request(|unsaved, ui| {
+    ///     if !*unsaved {
+    ///         ui.shutdown();
+    ///     }
+    /// });
+    ///
+    /// engine.dispatch(InputEvent::Quit, &mut true);
+    /// assert!(engine.is_running());
+    ///
+    /// engine.dispatch(InputEvent::Quit, &mut false);
+    /// assert!(!engine.is_running());
+    /// ```
+    pub fn on_close_request<F>(&mut self, callback: F)
+    where
+        F: FnMut(&mut S, &mut Ui<S>) + 'static,
+    {
+        self.close_callbacks.push(Box::new(callback));
+    }
+
+    /// Changes the window's title.  The run loop passes it to the backend before the next frame
+    /// ([`Backend::set_title`]).
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    pub fn set_window_title(&mut self, title: impl Into<String>) {
+        self.title.set(title.into());
+    }
+
+    /// Returns the window title last set with [`set_window_title`](Engine::set_window_title) or
+    /// [`Ui::set_window_title`].
+    ///
+    /// # Returns
+    ///
+    /// The title, or `None` if the application never set one (the window keeps the title it was
+    /// opened with).
+    pub fn window_title(&self) -> Option<&str> {
+        self.title.get()
+    }
+
     /// Runs the timers that are due at `now`, in due order.  Events they cause are queued, not
     /// delivered.
     ///
@@ -1211,6 +1351,7 @@ impl<S> Engine<S> {
                 resources: &self.resources,
                 actions: &mut self.actions,
                 undo: &mut self.undo,
+                title: &mut self.title,
             };
 
             callback(state, &mut ui);
@@ -1245,6 +1386,7 @@ impl<S> Engine<S> {
             resources: &self.resources,
             actions: &mut self.actions,
             undo: &mut self.undo,
+            title: &mut self.title,
         };
 
         for callback in self.idle_callbacks.iter_mut() {
@@ -1361,8 +1503,8 @@ impl<S> Engine<S> {
         }
     }
 
-    /// Passes changes made since the last call on to the backend: the event mask, text input, and
-    /// the clipboard.
+    /// Passes changes made since the last call on to the backend: the event mask, text input, the
+    /// window title, and the clipboard.
     ///
     /// # Arguments
     ///
@@ -1376,6 +1518,10 @@ impl<S> Engine<S> {
 
         if let Some(active) = self.text_input_pending.take() {
             backend.set_text_input(active);
+        }
+
+        if let Some(title) = self.title.take_pending() {
+            backend.set_title(&title);
         }
 
         // Text copied by a widget goes to the system clipboard; while a text editor has the
@@ -2549,6 +2695,10 @@ impl<S> Engine<S> {
         }
 
         match event {
+            // With close-request callbacks, closing the window asks them instead of stopping;
+            // one of them stops the engine when the application is ready.
+            InputEvent::Quit if !self.close_callbacks.is_empty() => vec![Event::CloseRequested],
+
             InputEvent::Quit => {
                 self.running = false;
                 Vec::new()
@@ -2619,6 +2769,7 @@ impl<S> Engine<S> {
                     resources: &self.resources,
                     actions: &mut self.actions,
                     undo: &mut self.undo,
+                    title: &mut self.title,
                 };
 
                 callback(state, &mut ui, *dismissed_by);
@@ -2673,6 +2824,7 @@ impl<S> Engine<S> {
             resources: &self.resources,
             actions: &mut self.actions,
             undo: &mut self.undo,
+            title: &mut self.title,
         }
     }
 
@@ -2887,11 +3039,18 @@ impl<S> Engine<S> {
             resources: &self.resources,
             actions: &mut self.actions,
             undo: &mut self.undo,
+            title: &mut self.title,
         };
 
         if let Event::Custom(custom) = event {
             for callback in self.custom_callbacks.iter_mut() {
                 callback(state, &mut ui, custom);
+            }
+        }
+
+        if matches!(event, Event::CloseRequested) {
+            for callback in self.close_callbacks.iter_mut() {
+                callback(state, &mut ui);
             }
         }
 

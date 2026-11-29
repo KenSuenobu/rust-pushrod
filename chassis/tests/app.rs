@@ -23,7 +23,7 @@ use chassis::app::{
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
-use pushrod::input::{InputEvent, MouseButton};
+use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::image_button::{ImageButton, ImagePosition};
 use pushrod_widgets::menu::{Menu, MenuBar, MenuItem};
@@ -62,6 +62,29 @@ fn center(engine: &mut Engine<ChassisState>, id: WidgetId) -> Point {
 }
 
 /// Clicks the middle of a widget.
+fn dismiss_dialog(engine: &mut Engine<ChassisState>, state: &mut ChassisState) {
+    if engine.widgets().top_modal().is_some() {
+        engine.dispatch(
+            InputEvent::KeyDown {
+                key: Key::Escape,
+                modifiers: Modifiers::empty(),
+                repeat: false,
+            },
+            state,
+        );
+        engine.dispatch(
+            InputEvent::KeyUp {
+                key: Key::Escape,
+                modifiers: Modifiers::empty(),
+            },
+            state,
+        );
+        settle(engine, state);
+    }
+
+    assert!(engine.widgets().top_modal().is_none(), "the dialog closed");
+}
+
 fn click(engine: &mut Engine<ChassisState>, state: &mut ChassisState, id: WidgetId) {
     let position = center(engine, id);
 
@@ -248,6 +271,8 @@ fn toolbar_buttons_run_their_commands() {
     for (button, command) in items.into_iter().zip(expected) {
         click(&mut engine, &mut state, button);
         assert_eq!(state.last_command, Some(command));
+        // New and Open open a file chooser; close it so the next button can be clicked.
+        dismiss_dialog(&mut engine, &mut state);
     }
 
     assert_eq!(

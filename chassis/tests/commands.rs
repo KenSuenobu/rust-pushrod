@@ -416,6 +416,12 @@ fn every_shortcut_runs_its_command_when_it_applies() {
         state.last_command = None;
         press_shortcut(&mut engine, &mut state, shortcut);
         assert_eq!(state.last_command, Some(command), "{command:?}");
+
+        // New and Open open a file chooser; Escape closes it so the next shortcut reaches the
+        // window.
+        if engine.widgets().top_modal().is_some() {
+            press(&mut engine, &mut state, Key::Escape, Modifiers::empty());
+        }
     }
 }
 

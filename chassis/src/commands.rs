@@ -69,8 +69,9 @@ pub const DELETE_KEY: Key = Key::Delete;
 
 /// Every command in Chassis's menus and toolbar.
 ///
-/// Each one is a Pushrod action.  Most are stubs until the issues that implement them (for
-/// example 1.3, 2.2, and 6.x) replace the stub with the real work.
+/// Each one is a Pushrod action.  New, Open, and Save work on projects ([`crate::app`]); most
+/// of the others are stubs until the issues that implement them (for example 6.x) replace the
+/// stub with the real work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Command {
     /// Creates a project.
@@ -312,9 +313,9 @@ pub const TOOLBAR: [&[Command]; 3] = [
     &[Command::Run],
 ];
 
-/// Something that holds the widgets and the actions: the [`Engine`] while setting up, or a
-/// [`Ui`] handle inside a callback.  The functions that change what the commands depend on take
-/// one, so they can enable and disable the actions.
+/// Something that holds the widgets, the actions, and the window title: the [`Engine`] while
+/// setting up, or a [`Ui`] handle inside a callback.  The functions that change what the
+/// commands depend on take one, so they can enable and disable the actions.
 pub trait CommandHost {
     /// Returns the widget cache.
     ///
@@ -334,6 +335,13 @@ pub trait CommandHost {
     ///
     /// `true` if the state changed.
     fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool;
+
+    /// Changes the window's title.
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    fn set_window_title(&mut self, title: &str);
 }
 
 impl<S> CommandHost for Engine<S> {
@@ -359,6 +367,15 @@ impl<S> CommandHost for Engine<S> {
     fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool {
         Engine::set_action_enabled(self, id, enabled)
     }
+
+    /// See [`CommandHost::set_window_title`].
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    fn set_window_title(&mut self, title: &str) {
+        Engine::set_window_title(self, title);
+    }
 }
 
 impl<S> CommandHost for Ui<'_, S> {
@@ -383,6 +400,15 @@ impl<S> CommandHost for Ui<'_, S> {
     /// `true` if the state changed.
     fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool {
         Ui::set_action_enabled(self, id, enabled)
+    }
+
+    /// See [`CommandHost::set_window_title`].
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    fn set_window_title(&mut self, title: &str) {
+        Ui::set_window_title(self, title);
     }
 }
 

@@ -112,6 +112,17 @@ pub trait Backend {
         let _ = size;
     }
 
+    /// Changes the window's title, as the title bar shows it.  The engine calls it when the
+    /// application sets a new title ([`Engine::set_window_title`](crate::engine::Engine::set_window_title)).
+    /// A backend without a title bar ignores it (the default).
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The new title.
+    fn set_title(&mut self, title: &str) {
+        let _ = title;
+    }
+
     /// Tells the backend which input classes the application wants, so it can stop delivering the
     /// rest.  A backend may ignore this; the engine filters as well.
     ///
