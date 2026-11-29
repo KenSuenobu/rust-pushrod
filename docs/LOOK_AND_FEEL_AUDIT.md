@@ -74,6 +74,8 @@ The checkpoint at the end of Part 6 (step 135) shows every widget above beside i
 | 134 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | Primary selection on X11 and Wayland (select to copy, middle-click to paste) |
 | 156 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | Text field context menu (after context menus, #88) |
 
+**SDL3 transition.** SDL2 can't turn the input method off for password fields on every platform; SDL3 can, with its password text input types. #439 does what SDL2 allows, records each platform's result in the IME guide, and comments every workaround. The SDL3 backend ([#135](https://github.com/KenSuenobu/rust-pushrod/issues/135), roadmap 10.5) lists the full parity table: password input type, input area, on-demand clipboard, primary selection, Caps Lock state, and macOS secure input.
+
 Every safety check these add is a setting with a safe default: word stops while masked, copying while masked, the input method in password fields, macOS secure input, line breaks and overflow on paste, the Caps Lock warning, the primary selection, and the context menu.
 
 ## Adding an audit

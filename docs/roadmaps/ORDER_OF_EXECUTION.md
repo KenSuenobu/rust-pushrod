@@ -3353,13 +3353,16 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 **Delivers:** A second backend crate on SDL3, a drop-in replacement for pushrod-sdl2.
 
-**Builds on:** step 46, step 23.
+**Builds on:** step 23, step 46, step 130, step 131, step 133, step 134.
 
 **Show on video:**
 
 - [ ] The gallery and reference application run on SDL3 unchanged
 - [ ] Golden images match the SDL2 backend
 - [ ] pushrod-sdl2 keeps working; applications choose either
+- [ ] Text input parity: a password field on SDL3 starts text input with the password type, so no input method composes or shows candidates
+- [ ] The text input audit's headless tests (#438, #439, #441, #442) pass on both backends
+- [ ] The IME guide has an SDL2 vs SDL3 table for password fields
 
 ### Step 200: Rich text view (formatted, read-only)
 
