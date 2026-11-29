@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#175] Chassis string table: search, edit in place, string references [kenji]
 - [#176] Chassis image and icon editors; widgets reference images by ID [kenji]
+- [#177] Chassis file editor: add, replace, export, preview text files [kenji]
 
 ### Changed
 

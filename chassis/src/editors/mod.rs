@@ -22,12 +22,17 @@
 //! * [`images`]: PNG images: import (Add, or dropped from the operating system), replace,
 //!   rename, delete, and a preview at 1x and 2x.
 //! * [`icons`]: icons made of an image, an optional mask and selected image, and a caption.
+//! * [`files`]: data files of any type: import (Add, or dropped from the operating system),
+//!   replace, rename, export, delete, and a preview of text files.
 //!
-//! [`page`], [`table`], and [`references`] hold what the editors share: the page layout and
-//! preview, the table helpers, and widget properties that refer to resources.
+//! [`page`], [`table`], [`references`], and [`import`] hold what the editors share: the page
+//! layout and preview, the table helpers, widget properties that refer to resources, and
+//! importing files from the operating system.
 
+pub mod files;
 pub mod icons;
 pub mod images;
+pub mod import;
 pub mod page;
 pub mod references;
 pub mod strings;

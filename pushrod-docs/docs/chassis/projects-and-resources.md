@@ -62,8 +62,8 @@ The **Project** section at the top of the window's left drawer shows everything 
 - Below it is one section per kind of resource, in this order: **Forms**, **Menus**, **Strings**, **Images**, **Icons**, and **Files**. Each title shows how many entries the section holds, such as `Strings (12)`.
 - **Click a section's title** to expand or collapse it; the sections below move up or down. Forms starts expanded. A section shows up to six entries and scrolls the rest.
 - Each entry has an icon for its kind: a window for a form, a menu, quoted text for a string, a picture for an image, an icon with a caption, and a page for a file.
-- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**, a string opens the [string table editor](#the-string-table), and an image or an icon opens the [image or icon editor](#images-and-icons). The other kinds have no editor yet, so the status bar names the one that will open them, for example `MAIN_MENU: the Menus editor is not available yet`.
-- **Drop PNG files from your file manager onto the Images section** to import them (see [Images and icons](#images-and-icons)).
+- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**, a string opens the [string table editor](#the-string-table), an image or an icon opens the [image or icon editor](#images-and-icons), and a file opens the [file editor](#files). Menus have no editor yet, so the status bar names the one that will open them, for example `MAIN_MENU: the Menus editor is not available yet`.
+- **Drop PNG files from your file manager onto the Images section** to import them (see [Images and icons](#images-and-icons)), and **any files onto the Files section** (see [Files](#files)).
 - **The selection follows the open form.** Opening a project selects its first form, and opening a form selects it in Forms. One entry is selected at a time across the drawer.
 
 There is no tree view. To move through the widgets inside a form, use the Designer's breadcrumb.
@@ -76,6 +76,7 @@ flowchart LR
     kind -->|Form| designer[Opens in the Designer]
     kind -->|String| strings[Opens the string table]
     kind -->|Image or icon| pictures[Opens the image or icon editor]
+    kind -->|File| files[Opens the file editor]
     kind -->|Other| status[Status bar names its editor]
     designer --> select[Selected in Forms]
 ```
@@ -249,6 +250,45 @@ icons::set_icon_ref(&mut file, 4, "path", "SAVE_ICON")?;
 let label = images::reference_label(&file, app_logo_id);
 let users = images::widget_users(&file, "APP_LOGO");
 # Ok::<(), chassis::project::resources::ResourceError>(())
+```
+
+## Files
+
+Applications ship data besides pictures and text: a license, a template, a table of rates. Keeping it in the resource file keeps the application a single binary. **Double-click an entry under Files** in the project drawer to open the file editor, in place of the Designer and Code tabs.
+
+![The file editor: Add, Replace, Rename, Export, and Delete buttons above a table with Name, ID, Type, and Size columns listing LICENSE (text/plain, 236 bytes, selected), RATES (text/csv), and CHIME (audio/wav); on the right, Type text/plain, Size 236 bytes, and a preview of the license text](/img/screenshots/chassis-files-editor.png)
+
+| To | Do this |
+|---|---|
+| Add files | **Drag them from your file manager onto the Files section** of the project drawer, or onto the file editor. Or **click Add** and choose a file. Each becomes a file named after its file name (`LICENSE.txt` is `LICENSE`, `price-list.csv` is `PRICE_LIST`; a number is added if the name is taken), with a MIME type from its extension (`text/plain`, `text/csv`, `application/json`, `image/png`, and so on; `application/octet-stream` for an unknown extension). |
+| See a file | **Select its row.** The right side shows its type and size and, for a text file (a `text/…`, JSON, TOML, XML, YAML, or SVG type, or an untyped file that is valid text), a preview of its first 4,000 characters. Other files say `No preview`. |
+| Replace a file's contents | Select it and **click Replace** (or **double-click its row**), then choose a file. The type follows the new file's extension; the name and **ID stay the same**. |
+| Export a file | Select it and **click Export**. The save chooser suggests the name and its type's extension, such as `LICENSE.txt`; the contents are written exactly as stored, and the status bar says where. |
+| Rename or delete a file | Select it and **click Rename** or **Delete**. Delete asks first. |
+
+Adding several files at once is a single step for **Undo**, and so is every replace, rename, and delete. Export changes nothing in the project.
+
+At run time, load a file by its generated ID: `resources.file(ids::files::LICENSE)` returns its bytes, exactly as they were added (see [Resources](../forms/resources.md)).
+
+```rust
+use pushrod::resource::Resources;
+
+fn license(resources: &Resources) -> String {
+    let bytes = resources.file(ids::files::LICENSE).unwrap_or_default();
+
+    String::from_utf8_lossy(bytes).into_owned()
+}
+```
+
+```mermaid
+flowchart LR
+    drop[Drop files on Files] --> import[Name and type from the file]
+    add[Add: choose a file] --> import
+    import --> table[File table: Name, ID, Type, Size]
+    table -->|Select| info[Type, size, text preview]
+    table -->|Replace| replace[New contents, same ID]
+    table -->|Export| disk[Written to disk]
+    replace --> code["resources.file(ids::files::NAME)"]
 ```
 
 ## Ownership is enforced
