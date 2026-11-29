@@ -109,12 +109,21 @@ fn a_form_of_standard_widgets_loads_beside_the_extra_widgets() {
 }
 
 #[test]
-fn register_adds_the_drawer_and_the_popover() {
+fn register_adds_the_command_palette_the_drawer_and_the_popover() {
     let mut registry = WidgetRegistry::new();
 
     pushrod_extra_widgets::register(&mut registry);
 
-    assert_eq!(names(&registry), vec!["extra.drawer", "extra.popover"]);
+    assert_eq!(
+        names(&registry),
+        vec!["extra.command_palette", "extra.drawer", "extra.popover"]
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.command_palette")
+            .map(|e| e.name),
+        Some("CommandRun")
+    );
     assert_eq!(
         registry.default_event("extra.popover").map(|e| e.name),
         Some("PopoverClosed")
@@ -218,4 +227,24 @@ fn a_form_using_an_extra_widget_loads_and_the_popover_opens() {
     assert!(opened.is_open());
     assert_eq!(opened.side(), Side::Below);
     assert_eq!(engine.widgets().top_modal_popup(), Some(popover));
+}
+
+#[test]
+fn a_registered_command_palette_takes_its_top_and_starts_closed() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.command_palette",
+            &Properties::new().with_int("top", 22),
+        )
+        .unwrap();
+
+    assert!(made.is_hidden());
+    assert_eq!(
+        made.get_size().w,
+        pushrod_extra_widgets::command_palette::WIDTH
+    );
 }

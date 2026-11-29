@@ -48,6 +48,7 @@
 //!
 //! | Widget | Type name | Module |
 //! |---|---|---|
+//! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 
@@ -59,13 +60,16 @@
 )]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 
+pub mod command_palette;
 pub mod drawer;
 pub mod popover;
 
+pub use command_palette::CommandPalette;
 pub use drawer::Drawer;
 pub use popover::Popover;
 
 use drawer::DrawerSide;
+use pushrod::action::Actions;
 use pushrod::error::Error;
 use pushrod::registry::WidgetRegistry;
 use pushrod_widgets::panel::Panel;
@@ -78,6 +82,7 @@ use pushrod_widgets::panel::Panel;
 ///
 /// | Type name | Built from | Properties |
 /// |---|---|---|
+/// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 ///
@@ -86,6 +91,17 @@ use pushrod_widgets::panel::Panel;
 /// * `registry` - The registry to add the extra widgets to, usually
 ///   `engine.widget_registry()`.
 pub fn register(registry: &mut WidgetRegistry) {
+    registry.register_with_events(
+        "extra.command_palette",
+        command_palette::COMMAND_PALETTE_EVENTS,
+        |p| {
+            let top = p.get_int("top").map_or(0, |t| {
+                t.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+            });
+
+            Ok(Box::new(CommandPalette::new(&Actions::default()).top(top)))
+        },
+    );
     registry.register_with_events("extra.drawer", drawer::DRAWER_EVENTS, |p| {
         let side = match p.get_text("side") {
             Some(name) => DrawerSide::from_name(name)

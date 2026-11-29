@@ -1963,6 +1963,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
+**Status:** done (#305). `pushrod-extra-widgets/src/command_palette.rs`: `CommandPalette::new(&actions)` with `.category(action, name)`, `.shortcut` (Ctrl+Shift+P by default), and `.top`; part `field` (`TextField`), rows drawn by the palette (category, name with matched letters bold and underlined, shortcut; disabled dimmed; selection inverted); `fuzzy_match` and `rank` (best first, recent first when empty); `add_source(prefix, name, items)` / `set_source_items`; `CommandRun { id, action: PaletteCommand }` and `PaletteClosed { id }` custom events; `CommandPaletteCallbacks::install_command_palette`, `on_command_run`, `on_close`; `open`, `open_from`, `close`; registered as `extra.command_palette` (`top`). Core: `Actions::iter`, `Engine::actions`, `Ui::actions`. Showcase: the Command Palette page in `pushrod-extra-showcase`, with the palette on every page. Tests: `pushrod-extra-widgets/tests/command_palette.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/command-palette.md`.
+
 **Documentation.** `pushrod-docs/docs/extra-widgets/command-palette.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
 ### 6.10: Recent files menu
