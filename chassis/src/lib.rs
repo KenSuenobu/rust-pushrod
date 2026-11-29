@@ -25,6 +25,7 @@ pub mod codegen;
 pub mod commands;
 pub mod editor_tabs;
 pub mod project;
+pub mod project_drawer;
 pub mod workspace;
 
 pub use project::{Handler, Ownership, Project, ProjectError};

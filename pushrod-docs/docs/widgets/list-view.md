@@ -216,6 +216,16 @@ pub fn styled() -> Engine<()> {
 }
 ```
 
+| `RowStyle` field | Type | Default | What it changes |
+|---|---|---|---|
+| `font` | `Option<Font>` | the list's font | The row's font. |
+| `color` | `Option<Color>` | black | The text color of an unselected row. |
+| `background` | `Option<Color>` | white | The background of an unselected row. |
+| `icon` | `Option<String>` | none | The path of an image drawn before the text, `ICON_SIZE` (16) pixels square. It is drawn inverted on a selected row, so black line art stays visible on the black selection. |
+| `indent` | `Option<u32>` | 4 px | The space before the icon (or the text, without one), for example to line rows up under a heading. |
+
+A row with an icon starts its text six pixels after the icon. An image that cannot be loaded draws nothing, and the row still shows its text.
+
 ## Events and callbacks
 
 | Event | Emitted when | Callback |

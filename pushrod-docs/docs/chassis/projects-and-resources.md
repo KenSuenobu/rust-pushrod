@@ -52,6 +52,31 @@ for form in project.forms() {
 
 `Project::load` reads `Cargo.toml` (with `toml_edit`), the resource file, and every `.rs` file in `src/forms` (with tree-sitter). A **handler** is a top-level `fn` in a handler file: its name, its signature as written, the file, and the line. The model reads the code on disk each time it loads, never a cached copy, so it matches what you wrote. `reload_handlers` re-reads the files after an edit. A handler file with syntax errors is reported as `ProjectError::Handlers`, naming the file.
 
+## The project drawer
+
+The **Project** section at the top of the window's left drawer shows everything in the resource file, one double-click from its editor.
+
+![The project drawer: PROJECT with contacts.prsc on the right; Forms (2) expanded with MainForm and the selected ContactDialog; Menus (1) and Strings (12) collapsed; Images (1) expanded with logo.png; and Icons (4) collapsed](/img/screenshots/chassis-window.png)
+
+- The resource file's name sits on the right of the `PROJECT` caption.
+- Below it is one section per kind of resource, in this order: **Forms**, **Menus**, **Strings**, **Images**, **Icons**, and **Files**. Each title shows how many entries the section holds, such as `Strings (12)`.
+- **Click a section's title** to expand or collapse it; the sections below move up or down. Forms starts expanded. A section shows up to six entries and scrolls the rest.
+- Each entry has an icon for its kind: a window for a form, a menu, quoted text for a string, a picture for an image, an icon with a caption, and a page for a file.
+- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**. The other kinds have no editor yet, so the status bar names the one that will open them, for example `SAVE_FAILED: the Strings editor is not available yet`.
+- **The selection follows the open form.** Opening a project selects its first form, and opening a form selects it in Forms. One entry is selected at a time across the drawer.
+
+There is no tree view. To move through the widgets inside a form, use the Designer's breadcrumb.
+
+```mermaid
+flowchart LR
+    open[Open or New] --> show["Drawer shows the file name,<br/>counts, and entries"]
+    show --> first[First form opens and is selected]
+    dbl[Double-click an entry] --> kind{Kind?}
+    kind -->|Form| designer[Opens in the Designer]
+    kind -->|Other| status[Status bar names its editor]
+    designer --> select[Selected in Forms]
+```
+
 ## Ownership is enforced
 
 `Project::ownership(path)` says who owns a path (`User`, `Handler`, `Resource`, or `Generated`). Chassis writes only through three methods, and each refuses what it must not touch with `ProjectError::Ownership`:

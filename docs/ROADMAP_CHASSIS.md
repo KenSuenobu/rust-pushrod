@@ -546,13 +546,15 @@ Project model, open and save, the project drawer, and editors for forms, strings
 
 **Acceptance Criteria.**
 
-- Sections expand and collapse; counts correct
-- Double-click opens the right editor
-- Selection follows the open form
+- [x] Sections expand and collapse; counts correct
+- [x] Double-click opens the right editor
+- [x] Selection follows the open form
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 1.2 ([#169](https://github.com/KenSuenobu/rust-pushrod/issues/169)), 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)); Pushrod: Pushrod 3.10 [#90](https://github.com/KenSuenobu/rust-pushrod/issues/90) Expander (collapsible section), Pushrod 4.5 [#52](https://github.com/KenSuenobu/rust-pushrod/issues/52) List view; Extra widgets: extra-widgets 5.1 [#257](https://github.com/KenSuenobu/rust-pushrod/issues/257) Drawer (collapsible side panel)
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#173). `chassis/src/project_drawer.rs` (`build`, `show`, `follow_form`, `ResourceKind`, `ProjectLayout`) fills the Project pane: the resource file's name, then a flat expander per kind (Forms, Menus, Strings, Images, Icons, Files) titled with its count, each holding a list view with an icon per entry. `chassis/src/app.rs` (`open_resource`): a double-click or Return opens a form in the Designer, and names the editor for the other kinds in the status bar until their issues add them; the drawer selects the open form. The left drawer stays the split-view pane from 1.2 (#169), as in the mockup, rather than the extra-widgets drawer. Pushrod gains `RowStyle::icon` and `RowStyle::indent` on list rows, and a styleable expander border. Tests in `chassis/tests/project_drawer.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
 

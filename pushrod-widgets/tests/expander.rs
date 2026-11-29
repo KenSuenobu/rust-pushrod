@@ -328,3 +328,48 @@ fn the_triangle_points_down_only_when_expanded() {
     assert!(expanded.iter().all(|&(_, h)| h == 1));
     assert_ne!(collapsed, expanded);
 }
+
+#[test]
+fn a_style_recolors_or_removes_the_border() {
+    use pushrod::appearance::StateStyle;
+    use pushrod::color::Color;
+    use pushrod::widget::VisualState;
+
+    let borders = |e: &Expander| {
+        let mut p = RecordingPainter::default();
+
+        e.paint(&mut p);
+        p.calls
+            .iter()
+            .filter(|c| matches!(c, PaintCall::Rect(r, _) if r.x == 0 && r.y == 0))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    let mut expander = Expander::new("Forms").size(200, 100);
+
+    assert!(matches!(
+        borders(&expander).as_slice(),
+        [PaintCall::Rect(_, c)] if *c == Color::RGBA(200, 200, 200, 255)
+    ));
+
+    expander.set_style(
+        VisualState::empty(),
+        StateStyle {
+            border_color: Some(Color::BLACK),
+            ..StateStyle::default()
+        },
+    );
+    assert!(matches!(
+        borders(&expander).as_slice(),
+        [PaintCall::Rect(_, Color::BLACK)]
+    ));
+
+    expander.set_style(
+        VisualState::empty(),
+        StateStyle {
+            border_width: Some(0),
+            ..StateStyle::default()
+        },
+    );
+    assert!(borders(&expander).is_empty());
+}

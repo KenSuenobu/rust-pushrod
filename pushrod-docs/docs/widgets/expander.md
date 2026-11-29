@@ -92,7 +92,7 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 - **Click** the header (the triangle, the title, or the space beside them), **Space** while it has keyboard focus, or **Alt plus the mnemonic letter** toggles it.
 - Collapsed, the expander is as tall as its header and the content is hidden. Expanded, it is as tall as its header plus its content.
 - Hidden content is not drawn, receives no mouse events, and is skipped by the Tab key. The controls in it are only hidden, never removed, so they keep their IDs, values, and callbacks.
-- It is drawn on a light gray background (`expander::BACKGROUND`) with a one-pixel gray border; `set_color` changes the background, and the content follows it. A check box or other control inside is white until you give it the same color with `set_color`.
+- It is drawn on a light gray background (`expander::BACKGROUND`) with a one-pixel gray border; `set_color` changes the background, and the content follows it. A style's `border_color` recolors the border, and `border_width: Some(0)` removes it, for flat sections stacked in a side panel. A check box or other control inside is white until you give it the same color with `set_color`.
 - While the mouse button is held down on the header it is drawn inverted: filled black, with the triangle and title in white.
 
 ## Notes

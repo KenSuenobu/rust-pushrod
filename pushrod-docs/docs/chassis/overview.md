@@ -8,7 +8,7 @@ description: Chassis's main window, drawn by Pushrod — the menu bar, the toolb
 
 Chassis is the visual form designer for Pushrod. Its window is a Pushrod application, so it looks and behaves like the applications it designs. Everything in it is drawn by Pushrod: the menus are Pushrod menus, not the operating system's.
 
-![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the workspace with the Project and Palette sections on the left, the editor in the middle with its Designer and Code tabs and ContactDialog F12 switches on the right of the tabs, and the Inspector on the right; and a status bar reading contacts.prsc, ContactDialog · 9 widgets, OkButton (Button) x 320 y 230 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
+![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the workspace with the Project and Palette sections on the left (Project names contacts.prsc and lists Forms (2) with MainForm and the selected ContactDialog, Menus (1), Strings (12), Images (1) with logo.png, and Icons (4)), the editor in the middle with its Designer and Code tabs and ContactDialog F12 switches on the right of the tabs, and the Inspector on the right; and a status bar reading contacts.prsc, ContactDialog · 9 widgets, OkButton (Button) x 320 y 230 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
 
 ## Opening Chassis
 
