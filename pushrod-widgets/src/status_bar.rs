@@ -762,6 +762,55 @@ impl StatusBar {
         Ok(id)
     }
 
+    /// Changes a field's width, its divider included.  The message area and the fields to the
+    /// left move to make room.  An application that wants its fields on the left gives the last
+    /// field the width the others leave, and calls this again when the bar is resized.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache the status bar is in.
+    /// * `bar` - The status bar.
+    /// * `index` - The position of the field, counting from the left.
+    /// * `width` - The new width in pixels.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the status bar is updated.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if `bar` does not exist; [`Error::Composite`] if it is not a
+    /// `StatusBar` or has no field at `index`.
+    pub fn set_field_width(
+        cache: &mut WidgetCache,
+        bar: WidgetId,
+        index: usize,
+        width: u32,
+    ) -> Result<()> {
+        if index >= Self::checked(cache, bar)?.widths.len() {
+            return Err(Error::composite(bar, format!("has no field {index}")));
+        }
+
+        if let Some(owner) = cache.get_as_mut::<StatusBar>(bar)
+            && owner.widths[index] != width
+        {
+            owner.widths[index] = width;
+            owner.set_invalidated(true);
+        }
+
+        cache.arrange_parts(bar)?;
+        Ok(())
+    }
+
+    /// Returns each field's width, its divider included, left to right.
+    ///
+    /// # Returns
+    ///
+    /// The widths, in pixels; empty until the bar is added to a `WidgetCache`.
+    pub fn field_widths(&self) -> &[u32] {
+        &self.widths
+    }
+
     /// Changes a field's text.
     ///
     /// # Arguments

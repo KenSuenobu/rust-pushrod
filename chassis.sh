@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Runs Chassis.  Chassis has no window yet, so this runs the project-model example, which
-# prints a project's forms, resources, and handlers.
+# Runs Chassis.  With no arguments it opens the Chassis window; with a subcommand it runs the
+# command-line generator (`generate` or `check`).
 #
-# Usage: ./chassis.sh <project directory>
+# Usage: ./chassis.sh [generate|check [project directory]]
 
-cargo run -p chassis --example project -- "$@"
+cargo run -p chassis -- "$@"

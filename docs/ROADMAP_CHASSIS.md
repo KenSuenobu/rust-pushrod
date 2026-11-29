@@ -330,11 +330,13 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Acceptance Criteria.**
 
-- Window frame matches the mockup (menu bar, toolbar, status bar)
-- Menus open and toolbar buttons trigger their commands (stubs where later issues implement them)
-- Status bar updates with the selection
+- [x] Window frame matches the mockup (menu bar, toolbar, status bar)
+- [x] Menus open and toolbar buttons trigger their commands (stubs where later issues implement them)
+- [x] Status bar updates with the selection
 
 **Parallelism / Dependencies.** Not parallelizable. Pushrod: Pushrod 2.11 [#37](https://github.com/KenSuenobu/rust-pushrod/issues/37) Menu bar and drop-down menus (drawn by Pushrod), Pushrod 2.15 [#84](https://github.com/KenSuenobu/rust-pushrod/issues/84) Toolbar, Pushrod 2.16 [#85](https://github.com/KenSuenobu/rust-pushrod/issues/85) Status bar, Pushrod 9.5 [#97](https://github.com/KenSuenobu/rust-pushrod/issues/97) Actions and keyboard shortcuts: shared commands for menus, toolbars, and buttons, Pushrod 10.6 [#134](https://github.com/KenSuenobu/rust-pushrod/issues/134) Backend crates: keep SDL out of the core and the widgets
+
+**Status:** done (#168). `chassis/src/app.rs` (`build`, `Command`, `MENUS`, `TOOLBAR`, `StatusInfo`, `set_selection` and the other status setters) and the `chassis` binary, which opens the window when run without a subcommand; every menu item and tool button is bound to a stub action. Pushrod additions: `ToolButtonStyle::TextAndIcon` and `StatusBar::set_field_width`. Tests in `chassis/tests/app.rs`; `chassis/examples/screenshot.rs` renders the window. Docs: `pushrod-docs/docs/chassis/overview.md`.
 
 **Technical Stack.** Rust, Pushrod, pushrod-widgets, pushrod-sdl2
 

@@ -14,10 +14,12 @@
 
 //! # Chassis
 //!
-//! Chassis is the visual form designer for Pushrod.  This crate holds its core, which has no
-//! window and is fully unit-tested: the [project model](project) and the [code generation
-//! rules](codegen), and the [command-line generator](cli).
+//! Chassis is the visual form designer for Pushrod.  This crate holds its core, which is fully
+//! unit-tested without a window: the [project model](project) and the [code generation
+//! rules](codegen), and the [command-line generator](cli).  The [main window](app) is built
+//! from Pushrod widgets, and the `chassis` binary opens it when run without a subcommand.
 
+pub mod app;
 pub mod cli;
 pub mod codegen;
 pub mod project;

@@ -179,6 +179,8 @@ pub enum ToolButtonStyle {
     TextOnly,
     /// The icon beside the text; the text if the action has no icon.
     IconAndText,
+    /// The text, then the icon to its right (`Run ▶`); the text if the action has no icon.
+    TextAndIcon,
 }
 
 /// What a button shows once its style and its action's icon are taken into account.
@@ -190,6 +192,8 @@ enum Shown {
     Text,
     /// The icon beside the text.
     Both,
+    /// The text, then the icon to its right.
+    TextThenIcon,
 }
 
 impl ToolButtonStyle {
@@ -206,6 +210,7 @@ impl ToolButtonStyle {
         match (self, has_icon) {
             (Self::TextOnly, _) | (_, false) => Shown::Text,
             (Self::IconAndText, true) => Shown::Both,
+            (Self::TextAndIcon, true) => Shown::TextThenIcon,
             (Self::Auto | Self::IconOnly, true) => Shown::Icon,
         }
     }
@@ -350,6 +355,7 @@ fn apply_style(button: &mut ImageButton, icon: &str, style: ToolButtonStyle) {
         Shown::Icon => (icon, ImagePosition::Only),
         Shown::Text => ("", ImagePosition::Left),
         Shown::Both => (icon, ImagePosition::Left),
+        Shown::TextThenIcon => (icon, ImagePosition::Right),
     };
 
     if button.image() != image {
