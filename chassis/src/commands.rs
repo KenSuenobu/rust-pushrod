@@ -1,0 +1,404 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! # Commands
+//!
+//! Every command Chassis offers, in one place: its label, its menu, its toolbar button (where
+//! shown), its keyboard shortcut, and when it applies.  The [main window](crate::app) turns each
+//! [`Command`] into one Pushrod action, so the menu item, the tool button, the shortcut, and the
+//! command palette (**Ctrl+Shift+P**) all run the same command.
+//!
+//! | Command | Shortcut | Applies when |
+//! |---|---|---|
+//! | New, Open | Ctrl+N, Ctrl+O | always |
+//! | Save | Ctrl+S | a project is open |
+//! | Undo, Redo | Ctrl+Z, Ctrl+Y | there is something to undo or redo |
+//! | Cut, Copy, Delete | Ctrl+X, Ctrl+C, Del | a widget is selected |
+//! | Paste | Ctrl+V | a form is open |
+//! | Select All | Ctrl+A | the open form has widgets |
+//! | Toggle Inspector | F4 | always |
+//! | Switch Tab | F12 | a form is open |
+//! | Bring to Front, Send to Back, Align | | a widget is selected |
+//! | Generate Code, Check Project, Run | F5 (Run) | a project is open |
+//! | About Chassis | | always |
+//!
+//! The command modifier follows the platform ([`StandardShortcut`]): Ctrl on Windows and Linux,
+//! Cmd on macOS, where Redo is Cmd+Shift+Z.
+//!
+//! [`Command::applies`] decides from a [`CommandContext`]; [`update_enabled`] enables and
+//! disables every command's action to match, which also enables and disables the menu items and
+//! tool buttons bound to it.  A disabled action's shortcut does nothing.
+//!
+//! ```mermaid
+//! flowchart LR
+//!     change[Project, form, selection, or history changes] --> context[CommandContext]
+//!     context --> applies[Command::applies]
+//!     applies --> enabled[Action enabled or disabled]
+//!     enabled --> menu[Menu item]
+//!     enabled --> tool[Tool button]
+//!     enabled --> key[Shortcut]
+//!     enabled --> palette[Command palette entry]
+//! ```
+
+use pushrod::action::{ActionId, Shortcut, StandardShortcut};
+use pushrod::cache::WidgetCache;
+use pushrod::engine::{Engine, Ui};
+use pushrod::input::{Key, Modifiers};
+
+use crate::workspace;
+
+/// The key that switches between the Designer and Code tabs, as in Delphi.
+pub const SWITCH_TAB_KEY: Key = Key::F(12);
+
+/// The key that builds and runs the project.
+pub const RUN_KEY: Key = Key::F(5);
+
+/// The key that deletes the selection.
+pub const DELETE_KEY: Key = Key::Delete;
+
+/// Every command in Chassis's menus and toolbar.
+///
+/// Each one is a Pushrod action.  Most are stubs until the issues that implement them (for
+/// example 1.3, 2.2, and 6.x) replace the stub with the real work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Command {
+    /// Creates a project.
+    New,
+    /// Opens a project.
+    Open,
+    /// Saves the project.
+    Save,
+    /// Undoes the last change.
+    Undo,
+    /// Redoes the last undone change.
+    Redo,
+    /// Cuts the selection.
+    Cut,
+    /// Copies the selection.
+    Copy,
+    /// Pastes onto the form.
+    Paste,
+    /// Deletes the selection.
+    Delete,
+    /// Selects every widget on the form.
+    SelectAll,
+    /// Shows or hides the inspector.
+    ToggleInspector,
+    /// Switches between the Designer and Code tabs.
+    SwitchTab,
+    /// Brings the selection in front of the other widgets.
+    BringToFront,
+    /// Sends the selection behind the other widgets.
+    SendToBack,
+    /// Aligns the selected widgets.
+    Align,
+    /// Regenerates the project's generated code.
+    GenerateCode,
+    /// Checks the project for missing or orphaned handlers.
+    CheckProject,
+    /// Builds and runs the project.
+    Run,
+    /// Shows what Chassis is.
+    About,
+}
+
+/// What the commands depend on: whether they apply right now.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CommandContext {
+    /// A project is open.
+    pub project_open: bool,
+    /// A form is open in the editor.
+    pub form_open: bool,
+    /// How many widgets the open form has.
+    pub widgets: usize,
+    /// A widget is selected.
+    pub selected: bool,
+    /// There is a change to undo.
+    pub can_undo: bool,
+    /// There is an undone change to redo.
+    pub can_redo: bool,
+}
+
+impl Command {
+    /// Every command, in menu order.
+    pub const ALL: [Command; 19] = [
+        Command::New,
+        Command::Open,
+        Command::Save,
+        Command::Undo,
+        Command::Redo,
+        Command::Cut,
+        Command::Copy,
+        Command::Paste,
+        Command::Delete,
+        Command::SelectAll,
+        Command::ToggleInspector,
+        Command::SwitchTab,
+        Command::BringToFront,
+        Command::SendToBack,
+        Command::Align,
+        Command::GenerateCode,
+        Command::CheckProject,
+        Command::Run,
+        Command::About,
+    ];
+
+    /// Returns the command's label, as the menu, the toolbar, and the command palette show it.
+    ///
+    /// # Returns
+    ///
+    /// The label.
+    pub fn label(self) -> &'static str {
+        match self {
+            Command::New => "New",
+            Command::Open => "Open",
+            Command::Save => "Save",
+            Command::Undo => "Undo",
+            Command::Redo => "Redo",
+            Command::Cut => "Cut",
+            Command::Copy => "Copy",
+            Command::Paste => "Paste",
+            Command::Delete => "Delete",
+            Command::SelectAll => "Select All",
+            Command::ToggleInspector => "Toggle Inspector",
+            Command::SwitchTab => "Switch Tab",
+            Command::BringToFront => "Bring to Front",
+            Command::SendToBack => "Send to Back",
+            Command::Align => "Align",
+            Command::GenerateCode => "Generate Code",
+            Command::CheckProject => "Check Project",
+            Command::Run => "Run",
+            Command::About => "About Chassis",
+        }
+    }
+
+    /// Returns the command's keyboard shortcut.
+    ///
+    /// # Returns
+    ///
+    /// The shortcut for the platform the program runs on (Ctrl, or Cmd on macOS), or `None`
+    /// for a command reached only from its menu, the toolbar, and the command palette.
+    pub fn shortcut(self) -> Option<Shortcut> {
+        let standard = match self {
+            Command::New => StandardShortcut::New,
+            Command::Open => StandardShortcut::Open,
+            Command::Save => StandardShortcut::Save,
+            Command::Undo => StandardShortcut::Undo,
+            Command::Redo => StandardShortcut::Redo,
+            Command::Cut => StandardShortcut::Cut,
+            Command::Copy => StandardShortcut::Copy,
+            Command::Paste => StandardShortcut::Paste,
+            Command::SelectAll => StandardShortcut::SelectAll,
+            Command::Delete => return Some(Shortcut::new(DELETE_KEY, Modifiers::empty())),
+            Command::ToggleInspector => {
+                return Some(Shortcut::new(
+                    workspace::INSPECTOR_KEY,
+                    workspace::INSPECTOR_MODIFIERS,
+                ));
+            }
+            Command::SwitchTab => {
+                return Some(Shortcut::new(SWITCH_TAB_KEY, Modifiers::empty()));
+            }
+            Command::Run => return Some(Shortcut::new(RUN_KEY, Modifiers::empty())),
+            Command::BringToFront
+            | Command::SendToBack
+            | Command::Align
+            | Command::GenerateCode
+            | Command::CheckProject
+            | Command::About => return None,
+        };
+
+        Some(standard.shortcut())
+    }
+
+    /// Returns the title of the menu the command is in, which the command palette shows as its
+    /// category.
+    ///
+    /// # Returns
+    ///
+    /// The menu's title, such as `Edit`; empty if no menu has the command.
+    pub fn category(self) -> &'static str {
+        MENUS
+            .iter()
+            .find(|(_, entries)| entries.contains(&MenuEntry::Item(self)))
+            .map_or("", |(title, _)| title)
+    }
+
+    /// Returns whether the command applies, so its action should be enabled.
+    ///
+    /// # Arguments
+    ///
+    /// * `context` - What is open and selected, and the undo history.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the command can run now.
+    pub fn applies(self, context: &CommandContext) -> bool {
+        match self {
+            Command::New | Command::Open | Command::ToggleInspector | Command::About => true,
+            Command::Save | Command::GenerateCode | Command::CheckProject | Command::Run => {
+                context.project_open
+            }
+            Command::Undo => context.can_undo,
+            Command::Redo => context.can_redo,
+            Command::Paste | Command::SwitchTab => context.form_open,
+            Command::SelectAll => context.form_open && context.widgets > 0,
+            Command::Cut
+            | Command::Copy
+            | Command::Delete
+            | Command::BringToFront
+            | Command::SendToBack
+            | Command::Align => context.selected,
+        }
+    }
+}
+
+/// One entry in a menu: a command, or a separator line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuEntry {
+    /// A command's item.
+    Item(Command),
+    /// A separator line.
+    Separator,
+}
+
+/// The menu bar: each menu's title and its entries, left to right.
+pub const MENUS: [(&str, &[MenuEntry]); 7] = {
+    use Command::*;
+    use MenuEntry::{Item, Separator};
+
+    [
+        ("File", &[Item(New), Item(Open), Item(Save)]),
+        (
+            "Edit",
+            &[
+                Item(Undo),
+                Item(Redo),
+                Separator,
+                Item(Cut),
+                Item(Copy),
+                Item(Paste),
+                Item(Delete),
+                Separator,
+                Item(SelectAll),
+            ],
+        ),
+        ("View", &[Item(ToggleInspector), Item(SwitchTab)]),
+        (
+            "Form",
+            &[Item(BringToFront), Item(SendToBack), Separator, Item(Align)],
+        ),
+        ("Project", &[Item(GenerateCode), Item(CheckProject)]),
+        ("Run", &[Item(Run)]),
+        ("Help", &[Item(About)]),
+    ]
+};
+
+/// The toolbar: groups of commands, with a separator line between groups.
+pub const TOOLBAR: [&[Command]; 3] = [
+    &[Command::New, Command::Open, Command::Save],
+    &[Command::Undo, Command::Redo],
+    &[Command::Run],
+];
+
+/// Something that holds the widgets and the actions: the [`Engine`] while setting up, or a
+/// [`Ui`] handle inside a callback.  The functions that change what the commands depend on take
+/// one, so they can enable and disable the actions.
+pub trait CommandHost {
+    /// Returns the widget cache.
+    ///
+    /// # Returns
+    ///
+    /// The widgets.
+    fn widgets(&mut self) -> &mut WidgetCache;
+
+    /// Enables or disables an action and every control bound to it.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `enabled` - The new state.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the state changed.
+    fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool;
+}
+
+impl<S> CommandHost for Engine<S> {
+    /// See [`CommandHost::widgets`].
+    ///
+    /// # Returns
+    ///
+    /// The engine's widgets.
+    fn widgets(&mut self) -> &mut WidgetCache {
+        Engine::widgets(self)
+    }
+
+    /// See [`CommandHost::set_action_enabled`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `enabled` - The new state.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the state changed.
+    fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool {
+        Engine::set_action_enabled(self, id, enabled)
+    }
+}
+
+impl<S> CommandHost for Ui<'_, S> {
+    /// See [`CommandHost::widgets`].
+    ///
+    /// # Returns
+    ///
+    /// The handle's widgets.
+    fn widgets(&mut self) -> &mut WidgetCache {
+        Ui::widgets(self)
+    }
+
+    /// See [`CommandHost::set_action_enabled`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `enabled` - The new state.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the state changed.
+    fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool {
+        Ui::set_action_enabled(self, id, enabled)
+    }
+}
+
+/// Enables the actions of the commands that apply and disables the rest.
+///
+/// # Arguments
+///
+/// * `host` - The engine or a `Ui` handle.
+/// * `actions` - Each command's action.
+/// * `context` - What is open and selected, and the undo history.
+pub fn update_enabled(
+    host: &mut impl CommandHost,
+    actions: &[(Command, ActionId)],
+    context: &CommandContext,
+) {
+    for &(command, action) in actions {
+        host.set_action_enabled(action, command.applies(context));
+    }
+}
