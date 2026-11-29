@@ -77,13 +77,57 @@ flowchart LR
     designer --> select[Selected in Forms]
 ```
 
+## Managing resources
+
+The **Project** menu adds, renames, copies, and deletes resources, and copies the ID constant your code uses for one. The commands are also in the command palette (**Ctrl+Shift+P**).
+
+![The Project menu open: Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File…, then Rename… (F2), Duplicate, Delete Resource…, then Copy ID Constant, then Generate Code and Check Project](/img/screenshots/chassis-project-menu.png)
+
+| Command | Works on | What it does |
+|---|---|---|
+| **Add Form…** … **Add File…** | the project | Asks for a name, then adds an empty resource of that kind and selects it. A form is an empty 640 by 480 panel. An icon shows the first image, so add an image first. |
+| **Rename…** (**F2**) | the entry selected in the drawer | Asks for the new name, starting from the old one. |
+| **Duplicate** | the selected entry | Adds a copy named `<name>Copy` (or `<NAME>_COPY` for a name in capitals, then `…Copy2` and so on). A form's copy has the same widgets and widget IDs, and no handler file. |
+| **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon shows, or a string an alert uses, cannot be deleted; the status bar names what uses it. |
+| **Copy ID Constant** | the selected entry | Puts its generated constant on the clipboard, such as `ids::images::LOGO` or `ids::forms::CONTACT_DIALOG`, and says so in the status bar. |
+
+![The name prompt: Rename form ContactDialog, with PersonDialog typed in the field and the OK and Cancel buttons](/img/screenshots/chassis-rename-prompt.png)
+
+**Names.** The prompt checks the name as you type. A name must be an identifier: a letter, then letters, digits, or `_` (`SAVE_FAILED`, `ContactDialog`). It must be new within its kind, and it must not turn into the same constant as another one (`SaveFailed` and `SAVE_FAILED` are both `SAVE_FAILED`). A form also needs a module name of its own that is not a Rust keyword or one of the generated modules (`forms`, `strings`, `images`, `icons`, `files`, `menus`, `alerts`). While the name cannot be used, the prompt says why and **OK** is dimmed; **Escape** cancels.
+
+**IDs never change.** Every resource, forms included, gets an ID when it is added. The ID is never reused or renumbered: renaming keeps it, and adding or deleting other resources leaves it alone. A deleted resource's ID is retired, so code that still holds it never finds a different resource.
+
+**Undo.** Every add, rename, copy, and delete is one step for **Undo** (**Ctrl+Z**) and **Redo** (**Ctrl+Y**). Opening or creating a project starts a new history.
+
+**Save brings your files along.** The changes stay in Chassis until you save. On **Save**, a renamed form's files follow its new name, and nothing else in them changes:
+
+| File | On Save after renaming `MainWindow` to `ContactList` |
+|---|---|
+| `src/forms/main_window.rs` | becomes `src/forms/contact_list.rs` |
+| `src/forms/mod.rs` | `pub mod main_window;` becomes `pub mod contact_list;` |
+| `src/main.rs` | `"MainWindow"` becomes `"ContactList"`, and `main_window_wiring` becomes `contact_list_wiring` |
+| `src/generated/` | regenerated; `main_window_wiring.rs` is removed |
+
+The project still builds. If `src/forms/contact_list.rs` already exists, Save stops and changes nothing, because that file is yours. Deleting a form keeps its handler file and removes its generated wiring; **Check Project** then reports the handlers that no form owns.
+
+```mermaid
+flowchart LR
+    menu[Project menu or F2] --> prompt[Name prompt checks the name]
+    prompt -->|OK| change[Resource file changes in Chassis]
+    dup[Duplicate] --> change
+    del[Delete Resource: confirm] --> change
+    change --> undo[Undo and Redo]
+    change --> save[Save: handler file, mod.rs, main.rs, generated code]
+```
+
 ## Ownership is enforced
 
-`Project::ownership(path)` says who owns a path (`User`, `Handler`, `Resource`, or `Generated`). Chassis writes only through three methods, and each refuses what it must not touch with `ProjectError::Ownership`:
+`Project::ownership(path)` says who owns a path (`User`, `Handler`, `Resource`, or `Generated`). Chassis writes only through these methods, and each refuses what it must not touch with `ProjectError::Ownership`:
 
-- `write_generated` writes under `src/generated` only; a path that leaves the folder (for example `src/generated/../main.rs`) is refused.
+- `write_generated` writes under `src/generated` only; a path that leaves the folder (for example `src/generated/../main.rs`) is refused. `remove_generated` removes a file there that is no longer generated.
 - `create_stub` creates a form's handler file only if it does not exist. If it exists, it is yours and stays untouched.
 - `save_resources` and `create_resource_file` write the resource file, after checking it is valid.
+- `rename_form_files` runs on Save for a renamed form (see [Managing resources](#managing-resources)). It moves the handler file, refusing if the new one exists, and changes only the form's `mod` line in `src/forms/mod.rs` and the form's name in quotes and its `<form>_wiring` module in `src/main.rs`. Those are the only edits Chassis ever makes to `src/main.rs`.
 
 ## Code generation rules
 

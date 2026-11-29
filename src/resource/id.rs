@@ -44,8 +44,8 @@
 //!
 //! The constants are written by [`crate::form::codegen`] from a form file's symbol table, so code
 //! says `strings::SAVE_FAILED` and not `3`.  Numbers are the stable IDs of the resource tables
-//! (they start at 1 and are never reused); a [`FormId`] is the form's position in the file,
-//! counting from 1.  Creating an ID is not an engine action, so these types emit no engine event.
+//! (they start at 1 and are never reused), and so is a [`FormId`]: each form keeps the ID it was
+//! given when added, whatever is added or removed later.  Creating an ID is not an engine action, so these types emit no engine event.
 
 pub use crate::form::FormIndex;
 
@@ -84,7 +84,7 @@ macro_rules! id_impls {
     )+};
 }
 
-/// The number of a form: its position in the form file, counting from 1.
+/// The stable ID of a form: given once when the form is added, from 1, and never reused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FormId(pub u32);
 

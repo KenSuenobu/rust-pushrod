@@ -184,6 +184,17 @@ impl WidgetCache {
         self.clipboard_snapshot = text;
     }
 
+    /// Places text on the system clipboard, for application code (a Copy command) rather than a
+    /// `Widget`.  The engine writes it to the backend before the next frame, as it does for a
+    /// `Widget` that copies.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text to place on the clipboard.
+    pub fn set_clipboard_text(&mut self, text: impl Into<String>) {
+        self.clipboard_write = Some(text.into());
+    }
+
     /// Takes the text a `Widget` asked to place on the clipboard since the last call.
     ///
     /// # Returns

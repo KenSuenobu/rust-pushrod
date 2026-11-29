@@ -36,7 +36,7 @@
 //! ```
 //!
 //! Resources get the same treatment with typed IDs (see [`crate::resource`]): a `forms` module holds
-//! one [`FormId`](crate::resource::FormId) per form (its position in the file, counting from 1), and
+//! one [`FormId`](crate::resource::FormId) per form (its stable ID, which is never reused), and
 //! `strings`, `images`, `icons`, `files`, `menus`, and `alerts` modules hold one constant per
 //! resource of that kind, such as `strings::SAVE_FAILED: StringId`.  A kind with no resources has no
 //! module, and a form cannot take one of these seven names.
@@ -140,6 +140,70 @@ fn identifier(what: &str, name: &str, upper: bool) -> std::result::Result<String
         )));
     }
     Ok(ident)
+}
+
+/// Returns the constant a name becomes in the generated code: its words in `SHOUTING_CASE`, as
+/// in `strings::SAVE_FAILED` or `forms::CONTACT_DIALOG`.
+///
+/// # Arguments
+///
+/// * `name` - A resource's, a form's, or an ID symbol's name.
+///
+/// # Returns
+///
+/// The constant's name.
+///
+/// # Errors
+///
+/// [`FormError::Invalid`] if the name has no letters or digits or starts with a digit.
+///
+/// # Examples
+///
+/// ```
+/// use pushrod::form::codegen::constant_name;
+///
+/// assert_eq!(constant_name("ContactDialog").unwrap(), "CONTACT_DIALOG");
+/// assert_eq!(constant_name("logo.png").unwrap(), "LOGO_PNG");
+/// assert!(constant_name("9lives").is_err());
+/// ```
+pub fn constant_name(name: &str) -> std::result::Result<String, FormError> {
+    identifier("resource", name, true)
+}
+
+/// Returns the module a form's name becomes in the generated code: its words in `snake_case`.
+///
+/// # Arguments
+///
+/// * `name` - The form's name.
+///
+/// # Returns
+///
+/// The module's name, such as `contact_dialog`.
+///
+/// # Errors
+///
+/// [`FormError::Invalid`] if the name has no letters or digits, starts with a digit, is a Rust
+/// keyword, or is named like a generated resource module (`forms`, `strings`, `images`, `icons`,
+/// `files`, `menus`, or `alerts`).
+///
+/// # Examples
+///
+/// ```
+/// use pushrod::form::codegen::module_name;
+///
+/// assert_eq!(module_name("ContactDialog").unwrap(), "contact_dialog");
+/// assert!(module_name("Strings").is_err());
+/// assert!(module_name("loop").is_err());
+/// ```
+pub fn module_name(name: &str) -> std::result::Result<String, FormError> {
+    let module = identifier("form", name, false)?;
+
+    if RESERVED_MODULES.contains(&module.as_str()) {
+        return Err(FormError::invalid(format!(
+            "form `{name}` is named like the generated `{module}` module"
+        )));
+    }
+    Ok(module)
 }
 
 /// Returns every object number in a form's tree, depth first.
@@ -274,14 +338,12 @@ pub fn generate_ids(file: &FormFile) -> std::result::Result<String, FormError> {
     let mut modules = HashSet::new();
 
     if !file.forms.is_empty() {
-        let forms = file.forms.iter().zip(1u32..);
-
         write_module(
             &mut out,
             "forms",
             "FormId",
             "form",
-            forms.map(|(form, id)| (id, form.name.as_str())),
+            file.forms.iter().map(|form| (form.id, form.name.as_str())),
         )?;
     }
 

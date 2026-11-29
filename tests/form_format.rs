@@ -293,3 +293,85 @@ fn display_messages_are_readable() {
             .contains('9')
     );
 }
+
+/// A file with three empty forms, `A`, `B`, and `C`.
+fn three_forms() -> pushrod::form::FormFile {
+    let mut file = pushrod::form::FormFile::new();
+
+    for name in ["A", "B", "C"] {
+        let root = file.add_object(None, pushrod::form::ObjectRecord::new("pushrod.panel"));
+
+        file.add_form(name, root);
+    }
+    file
+}
+
+#[test]
+fn forms_get_stable_ids_from_one() {
+    let file = three_forms();
+    let ids: Vec<u32> = file.forms.iter().map(|f| f.id).collect();
+
+    assert_eq!(ids, [1, 2, 3]);
+    assert_eq!(file.next_form_id(), 4);
+    assert_eq!(file.form_by_id(2).unwrap().name, "B");
+}
+
+#[test]
+fn removing_a_form_leaves_the_other_ids_alone() {
+    let mut file = three_forms();
+
+    assert_eq!(file.remove_form("A").unwrap().id, 1);
+    assert!(file.remove_form("A").is_none());
+
+    let ids: Vec<(String, u32)> = file.forms.iter().map(|f| (f.name.clone(), f.id)).collect();
+
+    assert_eq!(ids, [("B".to_string(), 2), ("C".to_string(), 3)]);
+
+    let back = pushrod::form::FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
+
+    assert_eq!(back, file);
+    assert_eq!(back.form_by_id(3).unwrap().name, "C");
+}
+
+#[test]
+fn a_removed_last_id_is_never_given_out_again() {
+    let mut file = three_forms();
+
+    file.remove_form("C");
+
+    let mut back = pushrod::form::FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
+
+    assert_eq!(back.next_form_id(), 4);
+
+    let root = back.add_object(None, pushrod::form::ObjectRecord::new("pushrod.panel"));
+
+    assert_eq!(back.add_form("D", root), 4);
+}
+
+#[test]
+fn positional_ids_write_the_same_bytes_as_before() {
+    // No form ID table: the short header, as a reader without stable form IDs expects.
+    let bytes = three_forms().to_bytes().unwrap();
+
+    assert_eq!(u16::from_le_bytes([bytes[6], bytes[7]]), 56);
+
+    let back = pushrod::form::FormFile::from_bytes(&bytes).unwrap();
+    let ids: Vec<u32> = back.forms.iter().map(|f| f.id).collect();
+
+    assert_eq!(
+        ids,
+        [1, 2, 3],
+        "a file without the table numbers its forms in order"
+    );
+}
+
+#[test]
+fn zero_or_repeated_form_ids_are_invalid() {
+    let mut file = three_forms();
+
+    file.forms[1].id = 1;
+    assert!(file.to_bytes().is_err());
+
+    file.forms[1].id = 0;
+    assert!(file.validate().is_err());
+}

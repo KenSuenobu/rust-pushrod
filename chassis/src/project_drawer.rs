@@ -62,6 +62,7 @@ use pushrod_widgets::expander::{Expander, HEADER_HEIGHT};
 use pushrod_widgets::list_view::{DEFAULT_ROW_HEIGHT, ListModel, ListView, RowStyle, VecModel};
 use pushrod_widgets::text::Text;
 
+pub use crate::project::resources::ResourceKind;
 use crate::workspace::{self, CAPTION_COLOR, CAPTION_SIZE, DRAWER_W, PANE_COLOR};
 
 /// The most entries a section shows before its list scrolls.
@@ -77,50 +78,7 @@ pub const SECTIONS_TOP: i32 = 32;
 /// The space before an entry's icon, in pixels: the icons line up with the section titles.
 pub const ROW_INDENT: u32 = 18;
 
-/// The kinds of resource the drawer lists, one section each.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ResourceKind {
-    /// Forms: windows and dialogs, edited in the Designer.
-    Forms,
-    /// Menus: menu bars and pop-up menus.
-    Menus,
-    /// Strings: the string table.
-    Strings,
-    /// Images: pictures.
-    Images,
-    /// Icons: pictures with a caption.
-    Icons,
-    /// Files: any other file bundled with the program.
-    Files,
-}
-
 impl ResourceKind {
-    /// Every kind, in the drawer's order, top to bottom.
-    pub const ALL: [ResourceKind; 6] = [
-        ResourceKind::Forms,
-        ResourceKind::Menus,
-        ResourceKind::Strings,
-        ResourceKind::Images,
-        ResourceKind::Icons,
-        ResourceKind::Files,
-    ];
-
-    /// Returns the section's title, without its count.
-    ///
-    /// # Returns
-    ///
-    /// `Forms`, `Menus`, `Strings`, `Images`, `Icons`, or `Files`.
-    pub fn title(self) -> &'static str {
-        match self {
-            ResourceKind::Forms => "Forms",
-            ResourceKind::Menus => "Menus",
-            ResourceKind::Strings => "Strings",
-            ResourceKind::Images => "Images",
-            ResourceKind::Icons => "Icons",
-            ResourceKind::Files => "Files",
-        }
-    }
-
     /// Returns the icon drawn before each entry of this kind.
     ///
     /// # Returns
@@ -174,19 +132,8 @@ impl ResourceKind {
 ///
 /// The names, in the resource file's order; empty without a file.
 pub fn entries(file: Option<&FormFile>, kind: ResourceKind) -> Vec<String> {
-    let Some(file) = file else {
-        return Vec::new();
-    };
-    let res = &file.resources;
-
-    match kind {
-        ResourceKind::Forms => file.forms.iter().map(|f| f.name.clone()).collect(),
-        ResourceKind::Menus => res.menus.iter().map(|e| e.name.clone()).collect(),
-        ResourceKind::Strings => res.strings.iter().map(|e| e.name.clone()).collect(),
-        ResourceKind::Images => res.images.iter().map(|e| e.name.clone()).collect(),
-        ResourceKind::Icons => res.icons.iter().map(|e| e.name.clone()).collect(),
-        ResourceKind::Files => res.files.iter().map(|e| e.name.clone()).collect(),
-    }
+    file.map(|file| crate::project::resources::names(file, kind))
+        .unwrap_or_default()
 }
 
 /// Returns the height of a section's list: one row per entry, up to [`MAX_ROWS`].
@@ -508,6 +455,63 @@ pub fn select_only(cache: &mut WidgetCache, ids: &ProjectDrawerIds, keep: Widget
             list.clear_selection();
         }
     }
+}
+
+/// Selects one entry, and clears the selection in every other section.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The drawer's widgets.
+/// * `kind` - The entry's kind.
+/// * `name` - The entry's name.
+///
+/// # Returns
+///
+/// `true` if the entry was found and selected.
+pub fn select_entry(
+    cache: &mut WidgetCache,
+    ids: &ProjectDrawerIds,
+    kind: ResourceKind,
+    name: &str,
+) -> bool {
+    let list = ids.section(kind).list;
+
+    select_only(cache, ids, list);
+
+    let Some(view) = cache.get_as_mut::<ListView>(list) else {
+        return false;
+    };
+    let row = view
+        .model::<VecModel>()
+        .and_then(|model| (0..model.len()).find(|&i| model.item(i) == name));
+
+    match row {
+        Some(row) => {
+            view.select(row);
+            true
+        }
+        None => {
+            view.clear_selection();
+            false
+        }
+    }
+}
+
+/// Returns the entry selected in the drawer, in any section.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The drawer's widgets.
+///
+/// # Returns
+///
+/// The entry's kind and name, or `None` when nothing is selected.
+pub fn selection(cache: &WidgetCache, ids: &ProjectDrawerIds) -> Option<(ResourceKind, String)> {
+    ids.sections
+        .iter()
+        .find_map(|section| selected_entry(cache, ids, section.list))
 }
 
 /// Returns the entry selected in a list.

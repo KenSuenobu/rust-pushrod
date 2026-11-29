@@ -30,6 +30,8 @@
 //! | Toggle Inspector | F4 | always |
 //! | Switch Tab | F12 | a form is open |
 //! | Bring to Front, Send to Back, Align | | a widget is selected |
+//! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
+//! | Rename…, Duplicate, Delete Resource…, Copy ID Constant | F2 (Rename…) | a resource is selected in the project drawer |
 //! | Generate Code, Check Project, Run | F5 (Run) | a project is open |
 //! | About Chassis | | always |
 //!
@@ -66,6 +68,9 @@ pub const RUN_KEY: Key = Key::F(5);
 
 /// The key that deletes the selection.
 pub const DELETE_KEY: Key = Key::Delete;
+
+/// The key that renames the resource selected in the project drawer.
+pub const RENAME_KEY: Key = Key::F(2);
 
 /// Every command in Chassis's menus and toolbar.
 ///
@@ -104,6 +109,26 @@ pub enum Command {
     SendToBack,
     /// Aligns the selected widgets.
     Align,
+    /// Adds a form, asking for its name.
+    AddForm,
+    /// Adds a menu, asking for its name.
+    AddMenu,
+    /// Adds a string, asking for its name.
+    AddString,
+    /// Adds an image, asking for its name.
+    AddImage,
+    /// Adds an icon, asking for its name.
+    AddIcon,
+    /// Adds a file, asking for its name.
+    AddFile,
+    /// Renames the resource selected in the project drawer, asking for the new name.
+    RenameResource,
+    /// Copies the resource selected in the project drawer.
+    DuplicateResource,
+    /// Deletes the resource selected in the project drawer, after asking.
+    DeleteResource,
+    /// Copies the generated ID constant of the resource selected in the project drawer.
+    CopyIdConstant,
     /// Regenerates the project's generated code.
     GenerateCode,
     /// Checks the project for missing or orphaned handlers.
@@ -129,11 +154,13 @@ pub struct CommandContext {
     pub can_undo: bool,
     /// There is an undone change to redo.
     pub can_redo: bool,
+    /// A resource is selected in the project drawer.
+    pub resource_selected: bool,
 }
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 19] = [
+    pub const ALL: [Command; 29] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -149,6 +176,16 @@ impl Command {
         Command::BringToFront,
         Command::SendToBack,
         Command::Align,
+        Command::AddForm,
+        Command::AddMenu,
+        Command::AddString,
+        Command::AddImage,
+        Command::AddIcon,
+        Command::AddFile,
+        Command::RenameResource,
+        Command::DuplicateResource,
+        Command::DeleteResource,
+        Command::CopyIdConstant,
         Command::GenerateCode,
         Command::CheckProject,
         Command::Run,
@@ -177,6 +214,16 @@ impl Command {
             Command::BringToFront => "Bring to Front",
             Command::SendToBack => "Send to Back",
             Command::Align => "Align",
+            Command::AddForm => "Add Form…",
+            Command::AddMenu => "Add Menu…",
+            Command::AddString => "Add String…",
+            Command::AddImage => "Add Image…",
+            Command::AddIcon => "Add Icon…",
+            Command::AddFile => "Add File…",
+            Command::RenameResource => "Rename…",
+            Command::DuplicateResource => "Duplicate",
+            Command::DeleteResource => "Delete Resource…",
+            Command::CopyIdConstant => "Copy ID Constant",
             Command::GenerateCode => "Generate Code",
             Command::CheckProject => "Check Project",
             Command::Run => "Run",
@@ -212,7 +259,19 @@ impl Command {
                 return Some(Shortcut::new(SWITCH_TAB_KEY, Modifiers::empty()));
             }
             Command::Run => return Some(Shortcut::new(RUN_KEY, Modifiers::empty())),
-            Command::BringToFront
+            Command::RenameResource => {
+                return Some(Shortcut::new(RENAME_KEY, Modifiers::empty()));
+            }
+            Command::AddForm
+            | Command::AddMenu
+            | Command::AddString
+            | Command::AddImage
+            | Command::AddIcon
+            | Command::AddFile
+            | Command::DuplicateResource
+            | Command::DeleteResource
+            | Command::CopyIdConstant
+            | Command::BringToFront
             | Command::SendToBack
             | Command::Align
             | Command::GenerateCode
@@ -248,9 +307,20 @@ impl Command {
     pub fn applies(self, context: &CommandContext) -> bool {
         match self {
             Command::New | Command::Open | Command::ToggleInspector | Command::About => true,
-            Command::Save | Command::GenerateCode | Command::CheckProject | Command::Run => {
-                context.project_open
-            }
+            Command::Save
+            | Command::GenerateCode
+            | Command::CheckProject
+            | Command::Run
+            | Command::AddForm
+            | Command::AddMenu
+            | Command::AddString
+            | Command::AddImage
+            | Command::AddIcon
+            | Command::AddFile => context.project_open,
+            Command::RenameResource
+            | Command::DuplicateResource
+            | Command::DeleteResource
+            | Command::CopyIdConstant => context.project_open && context.resource_selected,
             Command::Undo => context.can_undo,
             Command::Redo => context.can_redo,
             Command::Paste | Command::SwitchTab => context.form_open,
@@ -300,7 +370,26 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
             "Form",
             &[Item(BringToFront), Item(SendToBack), Separator, Item(Align)],
         ),
-        ("Project", &[Item(GenerateCode), Item(CheckProject)]),
+        (
+            "Project",
+            &[
+                Item(AddForm),
+                Item(AddMenu),
+                Item(AddString),
+                Item(AddImage),
+                Item(AddIcon),
+                Item(AddFile),
+                Separator,
+                Item(RenameResource),
+                Item(DuplicateResource),
+                Item(DeleteResource),
+                Separator,
+                Item(CopyIdConstant),
+                Separator,
+                Item(GenerateCode),
+                Item(CheckProject),
+            ],
+        ),
         ("Run", &[Item(Run)]),
         ("Help", &[Item(About)]),
     ]
@@ -342,6 +431,16 @@ pub trait CommandHost {
     ///
     /// * `title` - The new title.
     fn set_window_title(&mut self, title: &str);
+
+    /// Returns whether there is a change to undo and an undone change to redo.
+    ///
+    /// # Returns
+    ///
+    /// `(can undo, can redo)`.
+    fn history(&self) -> (bool, bool);
+
+    /// Forgets the undo and redo history, as when another project is opened.
+    fn clear_undo(&mut self);
 }
 
 impl<S> CommandHost for Engine<S> {
@@ -376,6 +475,22 @@ impl<S> CommandHost for Engine<S> {
     fn set_window_title(&mut self, title: &str) {
         Engine::set_window_title(self, title);
     }
+
+    /// See [`CommandHost::history`].
+    ///
+    /// # Returns
+    ///
+    /// `(can undo, can redo)`.
+    fn history(&self) -> (bool, bool) {
+        let stack = self.undo_stack();
+
+        (stack.can_undo(), stack.can_redo())
+    }
+
+    /// See [`CommandHost::clear_undo`].
+    fn clear_undo(&mut self) {
+        Engine::clear_undo(self);
+    }
 }
 
 impl<S> CommandHost for Ui<'_, S> {
@@ -409,6 +524,22 @@ impl<S> CommandHost for Ui<'_, S> {
     /// * `title` - The new title.
     fn set_window_title(&mut self, title: &str) {
         Ui::set_window_title(self, title);
+    }
+
+    /// See [`CommandHost::history`].
+    ///
+    /// # Returns
+    ///
+    /// `(can undo, can redo)`.
+    fn history(&self) -> (bool, bool) {
+        let stack = self.undo_stack();
+
+        (stack.can_undo(), stack.can_redo())
+    }
+
+    /// See [`CommandHost::clear_undo`].
+    fn clear_undo(&mut self) {
+        Ui::clear_undo(self);
     }
 }
 

@@ -66,7 +66,7 @@ pub mod strings {
 
 | Module | Type | Number |
 | --- | --- | --- |
-| `forms` | `FormId` | The form's position in the file, counting from 1. |
+| `forms` | `FormId` | The form's stable ID: given when the form is added, from 1, and never reused or renumbered. |
 | `strings`, `images`, `icons`, `files`, `menus`, `alerts` | `StringId`, `ImageId`, `IconId`, `FileId`, `MenuId`, `AlertId` | The resource's stable ID. |
 
 A kind with no resources has no module. Names are converted to `SHOUTING_CASE` (`app icon` becomes `APP_ICON`), constants are ordered by number, and two resources of a kind that become the same constant are an error. A form cannot be named `forms`, `strings`, `images`, `icons`, `files`, `menus`, or `alerts`, because its module would collide with the generated one.

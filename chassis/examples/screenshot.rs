@@ -18,6 +18,7 @@
 //! does, and `--palette` to show the command palette open, as Ctrl+Shift+P does.  `--new` shows
 //! New's file chooser naming a new project, and `--unsaved` shows the alert that asks to save
 //! when the window is closed with unsaved changes (the title and status bar show `*`).
+//! `--rename` shows the name prompt renaming `ContactDialog` to `PersonDialog`.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -27,6 +28,8 @@
 //! cargo run -p chassis --example screenshot -- chassis-code-tab.png --code
 //! cargo run -p chassis --example screenshot -- chassis-new-project.png --new
 //! cargo run -p chassis --example screenshot -- chassis-unsaved-changes.png --unsaved
+//! cargo run -p chassis --example screenshot -- chassis-project-menu.png --menu 4
+//! cargo run -p chassis --example screenshot -- chassis-rename-prompt.png --rename
 //! ```
 
 use std::process::ExitCode;
@@ -34,6 +37,7 @@ use std::process::ExitCode;
 use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::editor_tabs;
 use chassis::project_drawer::{self, ResourceKind};
+use chassis::resource_commands;
 use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
@@ -137,6 +141,8 @@ struct Extras {
     new_project: bool,
     /// Mark the project modified and ask to close, which opens the save alert.
     unsaved: bool,
+    /// Open the name prompt renaming the open form.
+    rename: bool,
 }
 
 /// Renders the window and saves it.
@@ -149,7 +155,7 @@ fn main() -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
-             [--new] [--unsaved]"
+             [--new] [--unsaved] [--rename]"
         );
         return ExitCode::FAILURE;
     };
@@ -166,6 +172,7 @@ fn main() -> ExitCode {
         palette: args.iter().any(|a| a == "--palette"),
         new_project: args.iter().any(|a| a == "--new"),
         unsaved: args.iter().any(|a| a == "--unsaved"),
+        rename: args.iter().any(|a| a == "--rename"),
     };
 
     match render(path, extras) {
@@ -200,6 +207,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         palette,
         new_project,
         unsaved,
+        rename,
     } = extras;
 
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
@@ -324,6 +332,28 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         if let Some(name) = engine.widgets().get_as_mut::<TextField>(parts.name) {
             name.set_text(SAMPLE_PROJECT);
         }
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
+    if rename {
+        // The open form, ContactDialog, is selected in the drawer; Rename asks for its new name.
+        if let Some(action) = state.action(Command::RenameResource) {
+            engine.trigger_action(action);
+        }
+
+        engine.run_idle(&mut state);
+
+        if let Some(field) = engine
+            .widgets()
+            .get_as_mut::<TextField>(state.ids.name_prompt.field)
+        {
+            field.set_text("PersonDialog");
+        }
+
+        resource_commands::name_changed(&mut state, &mut engine);
 
         for _ in 0..3 {
             engine.widgets().draw_loop(&mut backend);
