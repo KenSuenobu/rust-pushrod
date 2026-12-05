@@ -159,7 +159,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | pushrod: [fix 2.6] Text field: solid focus ring outside the edit box, and bullets for passwords (done) |
 | ✅ 120 | [#427](https://github.com/KenSuenobu/rust-pushrod/issues/427) | pushrod: [fix 2.4] Check box and radio button: focus outline around the label (done) |
 | ✅ 121 | [#428](https://github.com/KenSuenobu/rust-pushrod/issues/428) | pushrod: [fix 10.2] Transparent widgets show a white box on gray parents (done) |
-| 122 | [#429](https://github.com/KenSuenobu/rust-pushrod/issues/429) | pushrod: [fix 4.5] List view and table view: the outer frame is hidden by the rows |
+| ✅ 122 | [#429](https://github.com/KenSuenobu/rust-pushrod/issues/429) | pushrod: [fix 4.5] List view and table view: the outer frame is hidden by the rows (done) |
 | 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | pushrod: [fix 4.9] Table view header: white cells, black dividers, sort triangle at the right |
 | 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border |
 | 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing |
@@ -2194,9 +2194,9 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] A list view and a table view show a complete 1 px frame on every side, with or without a scroll bar.
-- [ ] Selection, scrolling, type-ahead, and click hit-testing behave as before (existing tests pass).
-- [ ] Goldens `list-view` and `table-view` (from the golden-test issue (#423)) and `showcase-table-view.png` updated; the file chooser's list shows a full frame.
+- [x] A list view and a table view show a complete 1 px frame on every side, with or without a scroll bar.
+- [x] Selection, scrolling, type-ahead, and click hit-testing behave as before (existing tests pass).
+- [x] Goldens `list-view` and `table-view` (from the golden-test issue (#423)) and `showcase-table-view.png` updated; the file chooser's list shows a full frame.
 
 ### Step 123: Table view header: white cells, black dividers, sort triangle at the right
 

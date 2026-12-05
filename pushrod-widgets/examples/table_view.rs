@@ -62,7 +62,7 @@ fn main() {
     let table = engine.add_widget(
         TableView::new(model)
             .at(10, 10)
-            .size(300, 122)
+            .size(300, 124)
             .column(TableColumn::new("Name", 130))
             .column(TableColumn::new("Size", 80).align(TextJustify::Right))
             .column(TableColumn::new("Modified", 90).sortable(false)),

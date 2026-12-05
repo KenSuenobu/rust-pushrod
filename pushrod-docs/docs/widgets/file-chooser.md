@@ -166,7 +166,6 @@ The chooser emits no event of its own. Its parts emit theirs (`SelectionChanged`
 | `filter` | `TextField` | The filter. |
 | `filter_choice:0`, ... | `Button` | The filter choices. |
 | `list` | `ListView` | The folder's entries. |
-| `list_edge:0`, ... | `Frame` | The list's top, left, and right border, one pixel each. |
 | `name` | `TextField` | The chosen name. |
 | `button:0`, `button:1`, ... | `Button` | The default button, `Cancel`, then the added buttons. |
 

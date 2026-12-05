@@ -65,8 +65,7 @@
 //! Every piece is an ordinary part ([`FileChooserParts`]) that can be retrieved and restyled:
 //! `folder`, `filter` and `name` are `TextField`s, `list` is a `ListView`, and each of
 //! `button:N` is a `Button`.  The `title` and the `folder_label`, `filter_label` and
-//! `name_label` are `Text`s, each `list_edge:N` is a one-pixel `Frame` (the list's top, left
-//! and right border), and each `filter_choice:N` is a `Button`.
+//! `name_label` are `Text`s, and each `filter_choice:N` is a `Button`.
 //! [`FileChooser::add_button`] adds a button at the lower left (for example `New Folder`), and
 //! [`FileChooser::add_filter_choice`] adds a button beside the Filter field that puts its
 //! pattern in the field.
@@ -75,7 +74,6 @@ pub mod listing;
 
 use crate::alert::set_flag;
 use crate::button::{Button, default_button_bounds};
-use crate::frame::Frame;
 use crate::list_view::{ListView, VecModel};
 use crate::text::Text;
 use crate::text_field::TextField;
@@ -161,10 +159,6 @@ const CHOICE_WIDTH: u32 = 70;
 
 /// The list of parts that holds the bottom row's buttons (`"button:0"`, `"button:1"`, ...).
 const BUTTON_LIST: &str = "button";
-
-/// The list of parts that draws the file list's top, left and right border (`"list_edge:0"`,
-/// ...), each a one-pixel `Frame`.
-const EDGE_LIST: &str = "list_edge";
 
 /// The list of parts that holds the filter choices (`"filter_choice:0"`, ...).
 const CHOICE_LIST: &str = "filter_choice";
@@ -381,15 +375,6 @@ impl Composite for FileChooser {
             "list",
             ListView::new(VecModel::new(Vec::<String>::new())).row_height(ROW_HEIGHT),
         );
-        // The list's rows cover its own border at the top and sides; these one-pixel strips
-        // draw it over them.
-        for index in 0..3 {
-            let mut edge = Frame::new();
-
-            edge.set_color(Color::BLACK);
-            parts.add(format!("{EDGE_LIST}:{index}"), edge);
-        }
-
         parts.add("name", TextField::new().with_text(&self.name));
         parts.add(
             format!("{BUTTON_LIST}:0"),
@@ -543,17 +528,10 @@ impl Composite for FileChooser {
             );
         }
 
-        let list = Rect::new(MARGIN, LIST_Y, inner, VISIBLE_ROWS * ROW_HEIGHT + 2);
-
-        place("list", list);
-
-        let edges = [
-            Rect::new(list.x, list.y, list.w, 1),
-            Rect::new(list.x, list.y, 1, list.h),
-            Rect::new(list.x + list.w as i32 - 1, list.y, 1, list.h),
-        ];
-
-        placements.extend(self.parts.list(EDGE_LIST).into_iter().zip(edges));
+        place(
+            "list",
+            Rect::new(MARGIN, LIST_Y, inner, VISIBLE_ROWS * ROW_HEIGHT + 2),
+        );
 
         // The filter choices share the space to the right of the Filter field.
         let choices = self.parts.list(CHOICE_LIST);

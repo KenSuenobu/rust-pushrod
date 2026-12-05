@@ -89,6 +89,9 @@ const SEARCH_W: u32 = 240;
 /// The height of a table row, in pixels.
 pub const ROW_H: u32 = 22;
 
+/// The width of the frame a table view draws around its header and rows.
+const TABLE_FRAME: i32 = 1;
+
 /// The room a text field leaves around its edit area for the focus ring.
 const FIELD_RING: i32 = 2;
 
@@ -763,9 +766,10 @@ pub fn cell_rect(
         .min(rows_w.saturating_sub(x));
     let visible_row = row.saturating_sub(table.top_row()) as i32;
 
+    // The table's columns, header, and rows sit inside its one-pixel frame.
     Some(Rect::new(
-        origin.x + x as i32,
-        origin.y + HEADER_H as i32 + visible_row * ROW_H as i32,
+        origin.x + TABLE_FRAME + x as i32,
+        origin.y + TABLE_FRAME + HEADER_H as i32 + visible_row * ROW_H as i32,
         w,
         ROW_H,
     ))

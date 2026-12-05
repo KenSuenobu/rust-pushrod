@@ -35,7 +35,7 @@ fn main() {
     let list = engine.add_widget(
         ListView::new(model)
             .at(10, 10)
-            .size(200, 100)
+            .size(200, 102)
             .selection_mode(SelectionMode::Multiple),
     );
 

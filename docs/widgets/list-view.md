@@ -25,6 +25,8 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ![4.5 step set 1: 1. Idle 2. Click selects 3. Shift-click extends 4. Double-click activates](../mockups/4.5-1.png)
 
+A one-pixel frame surrounds the whole list. Rows sit inside it, and the scroll bar runs the full height along the right edge, its border sharing the frame. A style with `border_width` `0` removes the frame, for a list set flat into a pane.
+
 Drawn flat, in the standard Pushrod style: fills, one-pixel borders, and text; inverted when pressed or selected, dithered when disabled, a dotted outline when focused. No bevels, gradients, shadows, glass, or rounded corners (see the [design philosophy](../../DESIGN_PHILOSOPHY.md)).
 
 ## How it responds

@@ -357,6 +357,15 @@ fn add_section<S: 'static>(
 
     workspace::fill(&mut list);
 
+    // The mockup's drawer lists sit flat in the pane, without a frame.
+    list.set_style(
+        VisualState::empty(),
+        StateStyle {
+            border_width: Some(0),
+            ..StateStyle::default()
+        },
+    );
+
     let list = engine.add_child_widget(content, list);
 
     Section {
