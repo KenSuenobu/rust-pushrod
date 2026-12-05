@@ -227,6 +227,22 @@ fn hidden_pages_keep_their_controls_ids_and_state() {
 }
 
 #[test]
+fn space_and_return_open_the_focused_tab() {
+    let mut f = Fixture::new();
+
+    // The last press lands on the shown tab, which must stay shown and checked.
+    for (index, key) in [(1, Key::Char(' ')), (2, Key::Return), (2, Key::Char(' '))] {
+        f.focus_tab(index);
+        f.key(key, Modifiers::empty());
+
+        assert_eq!(f.view().selected_page(), Some(index));
+        assert!(f.checked()[index]);
+    }
+
+    assert_eq!(f.log, vec!["selection", "selection"]);
+}
+
+#[test]
 fn ctrl_tab_moves_forward_and_wraps() {
     let mut f = Fixture::new();
 

@@ -43,13 +43,14 @@
 //! parts are arranged (call `WidgetCache::arrange_parts`); a change made with the button's own
 //! setters reaches the parts on the next frame.
 
+use crate::button::is_activation_key;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::controllers::{ClickController, ControllerEvent};
 use pushrod::error::Result;
-use pushrod::event::{EngineEvent, Event, EventCtx, Propagation};
+use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, Size, point, size};
 use pushrod::input::MouseButton;
@@ -459,6 +460,11 @@ impl Widget for ImageButton {
             return Propagation::Continue;
         }
 
+        if is_activation_key(event, self.get_id(), self.behavior()) {
+            self.activate(ctx, MouseButton::Left, 1);
+            return Propagation::Stop;
+        }
+
         self.feed_controllers(event, ctx);
 
         if matches!(
@@ -648,6 +654,9 @@ impl ImageButton {
     pub fn new(image: impl Into<String>, label: impl Into<String>) -> Self {
         let mut core = WidgetCore::new(point(0, 0), size(100, 24));
 
+        // Space and Return arrive as key presses.  Set the mask first: adding a controller ORs
+        // in its own.
+        core.set_event_mask(EventMask::KEYBOARD);
         // The click controller needs presses and releases to click, and hover to follow the
         // pointer in and out of the button's bounds while pressed.
         core.add_controller(ClickController::new());

@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Focus page: Tab order, Return for the default button, and Escape for Cancel.
+//! The Focus page: Tab order, Space and Return on a button, the default button, and Escape.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -36,7 +36,7 @@ impl Page for FocusPage {
     }
 
     fn description(&self) -> &'static str {
-        "Keyboard focus: Tab and Shift-Tab move, Return presses OK, Escape presses Cancel."
+        "Keyboard focus: Tab and Shift-Tab move, Space and Return press, Escape presses Cancel."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
@@ -96,7 +96,7 @@ impl Page for FocusPage {
             10,
             206,
             480,
-            "Return: press OK    Escape: press Cancel",
+            "Space or Return: press the focused button",
         );
         label(
             ui,
@@ -104,7 +104,7 @@ impl Page for FocusPage {
             10,
             228,
             480,
-            "Focus is a dotted outline, white on the toggled-on button.",
+            "Return elsewhere: OK    Escape: Cancel",
         );
 
         root

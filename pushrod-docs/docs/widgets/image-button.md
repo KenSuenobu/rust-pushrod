@@ -76,6 +76,8 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 | `Toggled { id, checked }` | A toggle button is activated | `on_toggle(id, ..)` |
 | `DialogDismissRequested { id }` | After the above, for a `dismisses_dialog` button | engine event |
 
+A focused button (one given `Behavior::FOCUSABLE`) is also pressed by **Space** or **Return**; see [Pressing the focused button](../guides/keyboard-and-focus.md#pressing-the-focused-button).
+
 It also re-emits `PointerPressed`, `PointerReleased`, `PointerEntered` and `PointerExited`, so `on_press`, `on_release` and `on_hover` work as they do for a Button. Like every widget it can still receive application-defined custom events in `handle_event`.
 
 ## Parts

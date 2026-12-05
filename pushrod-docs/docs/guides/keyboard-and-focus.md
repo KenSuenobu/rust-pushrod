@@ -34,12 +34,24 @@ flowchart TD
     A --> E["Event::Activated for that widget<br/>+ EngineEvent::ActionTriggered"]
 ```
 
-- **Return** (and keypad Enter) activates the `Behavior::DEFAULT_ACTION` widget of the current form.
+- **Return** (and keypad Enter) activates the `Behavior::DEFAULT_ACTION` widget of the current form, unless the focused widget uses the key, as [a button does](#pressing-the-focused-button).
 - **Escape**, and **Cmd-.** on macOS, activates the `Behavior::CANCEL_ACTION` widget.
 - The **form** is the nearest ancestor of the focused widget (or the root) that contains such a widget; the lowest `WidgetId` wins. A dialog's OK button is therefore found before the window's own default button.
 - Key repeat does not activate a button.
 
 The activated widget receives no key; the application hears `Event::Activated { id }`, so register it with `engine.on_activate(id, ...)`.
+
+## Pressing the focused button
+
+A focused `Button`, `ImageButton`, or `GlyphButton` takes **Space** and **Return** (and keypad Enter) itself, as a click would: it emits `Clicked`, or `Toggled` for a toggle button. Return then does not reach the default button. Buttons are not focusable until you add `Behavior::FOCUSABLE`.
+
+| Key | A button has focus | Anything else, or no focus |
+|---|---|---|
+| **Space** | Presses that button | Goes to the focused widget |
+| **Return** | Presses that button | Presses the default button |
+| **Escape** | Presses the cancel button | Presses the cancel button |
+
+A focused default button is the exception: Return reaches it the usual way, so the application also hears `Event::Activated`. Presses with Ctrl, Alt, or Cmd held, and key repeats, do nothing.
 
 ## Mnemonics
 
