@@ -81,7 +81,7 @@ pub fn main() -> Result<(), pushrod::error::Error> {
         root.set_layout(Box::new(Column::new().spacing(8).margins(Margin::all(16))));
     }
 
-    engine.add_widget(TextField::new().size(280, 24).with_label("Name:"));
+    engine.add_widget(TextField::new().size(280, 26).with_label("Name:"));
 
     engine.on_engine_event(|_state, _ui, event| match event {
         EngineEvent::ScaleFactorChanged { new_percent, .. } => println!("now {new_percent}%"),

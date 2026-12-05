@@ -156,7 +156,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 116 | [#423](https://github.com/KenSuenobu/rust-pushrod/issues/423) | pushrod: [fix 7.2] Golden tests: render widgets the way the engine does (states, overlays, and parts) (done) |
 | ✅ 117 | [#424](https://github.com/KenSuenobu/rust-pushrod/issues/424) | pushrod: [fix 1.1] Focus outline: inset 2 px, visible on inverted faces, and placeable by the widget (done) |
 | ✅ 118 | [#425](https://github.com/KenSuenobu/rust-pushrod/issues/425) | pushrod: [fix 2.3] Default button: a separate 2 px ring outside the button's own border (done) |
-| 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | pushrod: [fix 2.6] Text field: solid focus ring outside the edit box, and bullets for passwords |
+| ✅ 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | pushrod: [fix 2.6] Text field: solid focus ring outside the edit box, and bullets for passwords (done) |
 | 120 | [#427](https://github.com/KenSuenobu/rust-pushrod/issues/427) | pushrod: [fix 2.4] Check box and radio button: focus outline around the label |
 | 121 | [#428](https://github.com/KenSuenobu/rust-pushrod/issues/428) | pushrod: [fix 10.2] Transparent widgets show a white box on gray parents |
 | 122 | [#429](https://github.com/KenSuenobu/rust-pushrod/issues/429) | pushrod: [fix 4.5] List view and table view: the outer frame is hidden by the rows |
@@ -2143,11 +2143,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] A focused field shows the edit box border, a 1 px gap, and a solid 1 px ring, plus the caret; no dotted outline.
-- [ ] An unfocused field shows only the edit box border, in the same place as when focused.
-- [ ] A field with a label rings the edit box, not the label.
-- [ ] Password fields show `•`.
-- [ ] Goldens `text-field`, `text-field-empty`, `text-field-focused`, `text-field-disabled` updated and match the mockup.
+- [x] A focused field shows the edit box border, a 1 px gap, and a solid 1 px ring, plus the caret; no dotted outline.
+- [x] An unfocused field shows only the edit box border, in the same place as when focused.
+- [x] A field with a label rings the edit box, not the label.
+- [x] Password fields show `•`.
+- [x] Goldens `text-field`, `text-field-empty`, `text-field-focused`, `text-field-disabled` updated and match the mockup.
 
 ### Step 120: Check box and radio button: focus outline around the label
 

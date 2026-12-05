@@ -80,6 +80,9 @@ pub struct RecordingPainter {
     pub images: HashMap<String, Size>,
     /// The scale factor [`Painter::scale_factor`] reports; `0.0` (the default) reads as `1.0`.
     pub scale: f32,
+    /// The characters [`Painter::has_glyph`] reports as missing from every font; none by
+    /// default.
+    pub missing_glyphs: Vec<char>,
 }
 
 impl Painter for RecordingPainter {
@@ -99,6 +102,21 @@ impl Painter for RecordingPainter {
     /// [`RecordingPainter::scale`], or `1.0` if it is not a usable scale.
     fn scale_factor(&self) -> f32 {
         sanitize_scale(self.scale)
+    }
+
+    /// Reports every character as drawable except those in
+    /// [`RecordingPainter::missing_glyphs`].
+    ///
+    /// # Arguments
+    ///
+    /// * `_style` - The font; ignored.
+    /// * `c` - The character.
+    ///
+    /// # Returns
+    ///
+    /// `false` if `c` is listed as missing.
+    fn has_glyph(&mut self, _style: &TextStyle, c: char) -> bool {
+        !self.missing_glyphs.contains(&c)
     }
 
     /// Records a fill.

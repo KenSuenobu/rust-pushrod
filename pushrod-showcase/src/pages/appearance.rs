@@ -99,14 +99,14 @@ impl Page for AppearancePage {
             Box::new(
                 TextField::new()
                     .at(10, 168)
-                    .size(200, 24)
+                    .size(200, 26)
                     .with_label("Name"),
             ),
         );
 
         let mut field = TextField::new()
             .at(230, 168)
-            .size(200, 24)
+            .size(200, 26)
             .with_label("Locked");
 
         field.set_enabled(false);

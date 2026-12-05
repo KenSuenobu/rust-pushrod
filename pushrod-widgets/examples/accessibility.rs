@@ -50,7 +50,7 @@ fn main() {
     let mut engine: Engine<u32> = Engine::new(size(320, 160), 30);
     let mut saves = 0;
 
-    let name = engine.add_widget(TextField::new().with_label("Name").at(10, 10).size(200, 24));
+    let name = engine.add_widget(TextField::new().with_label("Name").at(10, 10).size(200, 26));
     let remember = engine.add_widget(CheckBox::new("_Remember me").at(10, 44));
     let save = engine.add_widget(Button::new("_Save").at(10, 80).size(80, 24));
 

@@ -112,7 +112,7 @@ fn add_form(engine: &mut Engine<AppState>) -> WidgetId {
 
         let label = engine.add_child_widget(content, label);
         let field =
-            engine.add_child_widget(content, TextField::new().size(140, 24).with_text(text));
+            engine.add_child_widget(content, TextField::new().size(140, 26).with_text(text));
 
         form.add_row(label, field);
     }

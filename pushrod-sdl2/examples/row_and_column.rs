@@ -76,7 +76,7 @@ fn add_field(engine: &mut Engine<AppState>, dialog: WidgetId, label: &str, text:
     let field = engine.add_child_widget(
         dialog,
         TextField::new()
-            .size(200, 24)
+            .size(200, 26)
             .with_label(label)
             .with_text(text),
     );
@@ -112,7 +112,7 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     let notes = add_field(&mut engine, dialog, "Notes:", "Anytown office");
 
     if let Some(widget) = engine.widgets().get_mut(notes) {
-        widget.set_size_hint(SizeHint::new(size(120, 24), size(200, 24), size(260, 24)));
+        widget.set_size_hint(SizeHint::new(size(120, 26), size(200, 26), size(260, 26)));
     }
 
     // The gap above the buttons takes the extra height, so the button row sits at the bottom.

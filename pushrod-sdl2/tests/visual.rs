@@ -156,8 +156,32 @@ fn case(name: &'static str, mut widget: impl Widget + 'static, state: VisualStat
     }
 }
 
-/// Builds a case for a default button, whose transparent gap shows what is behind it, so the
-/// cache draws it on a panel of the backdrop's color.
+/// Builds a case for a widget that shows what is behind it, so the cache draws it on a panel of
+/// the mockups' gray.
+///
+/// # Arguments
+///
+/// * `name` - The golden's name.
+/// * `widget` - The widget.
+/// * `state` - The visual state flags to add to the widget's own.
+///
+/// # Returns
+///
+/// The case.
+fn on_panel(name: &'static str, widget: impl Widget + 'static, state: VisualState) -> Case {
+    let child = case(name, widget, state);
+    let mut panel = Panel::new().size(child.widget.get_size().w, child.widget.get_size().h);
+
+    panel.set_color(pushrod::color::Color::RGB(236, 236, 236));
+
+    Case {
+        composite: true,
+        child: Some(child.widget),
+        ..case(name, panel, VisualState::empty())
+    }
+}
+
+/// Builds a case for a default button, whose transparent gap shows what is behind it.
 ///
 /// # Arguments
 ///
@@ -169,20 +193,11 @@ fn case(name: &'static str, mut widget: impl Widget + 'static, state: VisualStat
 /// The case.
 fn default_button(name: &'static str, state: VisualState) -> Case {
     // The face is 100 x 28; the ring and gap add 3 px on each side.
-    let button = case(
+    on_panel(
         name,
         Button::new("OK").default_action().size(106, 34),
         state,
-    );
-    let mut panel = Panel::new().size(106, 34);
-
-    panel.set_color(pushrod::color::Color::RGB(236, 236, 236));
-
-    Case {
-        composite: true,
-        child: Some(button.widget),
-        ..case(name, panel, VisualState::empty())
-    }
+    )
 }
 
 /// Builds a case for a composite widget at rest.
@@ -378,18 +393,18 @@ fn cases() -> Vec<Case> {
             GlyphButton::new('+').size(28, 28),
             VisualState::PRESSED,
         ),
-        case("text-field", field, none),
-        case(
+        on_panel("text-field", field, none),
+        on_panel(
             "text-field-empty",
             TextField::new().placeholder("Name").size(160, 26),
             none,
         ),
-        case(
+        on_panel(
             "text-field-focused",
             TextField::new().placeholder("Name").size(160, 26),
             VisualState::FOCUSED,
         ),
-        case(
+        on_panel(
             "text-field-disabled",
             TextField::new().placeholder("Name").size(160, 26),
             VisualState::DISABLED,

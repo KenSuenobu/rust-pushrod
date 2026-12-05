@@ -303,10 +303,11 @@ fn the_parts_are_laid_out_as_in_the_mockup() {
         Rect::new(b.x - origin.x, b.y - origin.y, b.w, b.h)
     };
 
-    assert_eq!(at(parts.folder), Rect::new(78, 34, 360, 22));
-    assert_eq!(at(parts.filter), Rect::new(78, 64, 120, 22));
+    // Each field is 2 px larger all round than its edit area, which holds its focus ring.
+    assert_eq!(at(parts.folder), Rect::new(76, 32, 364, 26));
+    assert_eq!(at(parts.filter), Rect::new(76, 62, 124, 26));
     assert_eq!(at(parts.list), Rect::new(16, 98, 418, 122));
-    assert_eq!(at(parts.name), Rect::new(78, 228, 360, 22));
+    assert_eq!(at(parts.name), Rect::new(76, 226, 364, 26));
     // The default button's face is the size of Cancel; its ring reaches 3 px outside.
     assert_eq!(
         at(parts.buttons[0]),

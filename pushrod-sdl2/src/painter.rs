@@ -456,6 +456,30 @@ impl Painter for Sdl2Painter<'_> {
         }
     }
 
+    /// Asks the font cache whether the font has a glyph.
+    ///
+    /// # Arguments
+    ///
+    /// * `style` - The font.
+    /// * `c` - The character.
+    ///
+    /// # Returns
+    ///
+    /// `false` if the font has no glyph for `c`, or cannot be loaded (the failure is recorded,
+    /// see [`Sdl2Painter::take_errors`]).
+    fn has_glyph(&mut self, style: &TextStyle, c: char) -> bool {
+        let style = self.physical_style(style);
+
+        match self.fonts.has_glyph(&style.font, c) {
+            Ok(found) => found,
+            Err(error) => {
+                self.errors.push(error);
+
+                false
+            }
+        }
+    }
+
     /// Draws an image file scaled to a rectangle.
     ///
     /// # Arguments

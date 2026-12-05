@@ -183,7 +183,7 @@ pub fn settings() -> Engine<()> {
     ] {
         let label = engine.add_child_widget(content, Text::new(label));
         let field =
-            engine.add_child_widget(content, TextField::new().size(140, 24).with_text(text));
+            engine.add_child_widget(content, TextField::new().size(140, 26).with_text(text));
 
         form.add_row(label, field);
     }

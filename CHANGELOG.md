@@ -15,6 +15,13 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-05
+
+### Fixed
+
+- [#426] Text field: solid focus ring and bullet password mask [KenSuenobu]
+- [#426] Text fields default to 26 px high, to fit the ring [KenSuenobu]
+
 ## [0.4.3] - 2026-12-04
 
 ### Fixed

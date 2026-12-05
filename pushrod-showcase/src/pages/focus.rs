@@ -55,7 +55,7 @@ impl Page for FocusPage {
             Box::new(
                 TextField::new()
                     .at(10, 34)
-                    .size(240, 24)
+                    .size(240, 26)
                     .with_label("First name"),
             ),
         );
@@ -64,7 +64,7 @@ impl Page for FocusPage {
             Box::new(
                 TextField::new()
                     .at(10, 68)
-                    .size(240, 24)
+                    .size(240, 26)
                     .with_label("Last name"),
             ),
         );

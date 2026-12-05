@@ -74,7 +74,7 @@ fn show(
 fn main() {
     let mut engine: Engine<Document> = Engine::new(size(320, 160), 30);
     let (undo, redo) = engine.add_undo_actions();
-    let field = engine.add_widget(TextField::new().at(10, 10).size(200, 24));
+    let field = engine.add_widget(TextField::new().at(10, 10).size(200, 26));
     let mut doc = Document::default();
     let actions = (undo.0, redo.0);
 

@@ -18,11 +18,11 @@ name = "chassis"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod-widgets = { path = "../pushrod-widgets", version = "0.4.3" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "0.4.4" }
 clap = { version = "4", features = ["derive"] }
-pushrod = { path = "..", version = "0.4.3" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.4.3" }
-pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.4.3" }
+pushrod = { path = "..", version = "0.4.4" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.4.4" }
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.4.4" }
 toml_edit = "0.25"
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
