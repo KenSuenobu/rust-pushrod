@@ -640,8 +640,8 @@ impl ImageButton {
     /// Creates an image button with the picture to the left of the label.
     ///
     /// The button is 100 by 24 pixels at the upper left-hand corner of its parent, with the
-    /// engine's default font and a black centered label.  Its background is transparent until
-    /// set with `set_color`.  Change the defaults with the chained setters.
+    /// engine's default font and a black centered label.  Its face is white until set
+    /// with `set_color`.  Change the defaults with the chained setters.
     ///
     /// # Arguments
     ///
@@ -663,7 +663,7 @@ impl ImageButton {
 
         let (label, image) = (label.into(), image.into());
 
-        Self {
+        let mut button = Self {
             core,
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
             synced_label: label.clone(),
@@ -678,7 +678,11 @@ impl ImageButton {
             checked: false,
             truncate: Truncate::End,
             parts: PartList::new(),
-        }
+        };
+
+        // The mockups draw this face white on any parent, so it is not transparent.
+        button.set_color(Color::WHITE);
+        button
     }
 
     /// Sets where the picture goes relative to the label.

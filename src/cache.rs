@@ -1453,6 +1453,7 @@ impl WidgetCache {
     /// Sets or clears one [`VisualState`] flag on a `Widget`, repainting it only if its look
     /// changes (see [`Widget::set_state`]).  A `Widget` a modal dialog makes inert can have a
     /// flag cleared but not set, so it never looks hovered or pressed.
+    /// A disabled `Widget` is likewise never marked [`VisualState::PRESSED`].
     ///
     /// # Arguments
     ///
@@ -1465,6 +1466,11 @@ impl WidgetCache {
         }
 
         if let Some(widget) = self.get_mut(id) {
+            // A disabled widget cannot be clicked, so it never looks pressed either.
+            if on && flag == VisualState::PRESSED && !widget.is_enabled() {
+                return;
+            }
+
             let mut state = widget.state();
 
             state.set(flag, on);

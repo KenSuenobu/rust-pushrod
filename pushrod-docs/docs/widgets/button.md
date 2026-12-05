@@ -35,6 +35,7 @@ engine.on_click(button, |state, ui| {
 | `size(width, height)` | `u32`, `u32` | `100, 24` | Width and height in pixels. |
 | `font(font)` | `Font` | `Font::default()` | A [font handle](../concepts/text-and-fonts.md): family, size, and style. |
 | `font_color(color)` | `Color` | black | Label color. |
+| `set_color(color)` | `Color` | white | The face color (from `Widget`). |
 | `justify(justification)` | `TextJustify` | `Center` | `Left`, `Center`, or `Right`. |
 | `border_width(width)` | `u8` | `2` | Inset of the label from the edges, in pixels. |
 

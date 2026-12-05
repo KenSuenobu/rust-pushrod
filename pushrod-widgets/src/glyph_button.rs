@@ -349,8 +349,7 @@ impl GlyphButton {
     /// Creates a glyph button showing `glyph`.
     ///
     /// The button is 24 by 24 pixels at the upper left-hand corner of its parent, with the
-    /// engine's default font and a black glyph.  Its background is transparent until set with
-    /// `set_color`.
+    /// engine's default font and a black glyph.  Its face is white until set with `set_color`.
     ///
     /// ```rust
     /// use pushrod_widgets::glyph_button::GlyphButton;
@@ -373,7 +372,7 @@ impl GlyphButton {
         // The click controller needs presses, releases and hover.
         core.add_controller(ClickController::new());
 
-        Self {
+        let mut button = Self {
             core,
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
             glyph,
@@ -382,7 +381,11 @@ impl GlyphButton {
             next_repeat: REPEAT_DELAY,
             repeating: false,
             primed: false,
-        }
+        };
+
+        // The mockups draw this face white on any parent, so it is not transparent.
+        button.set_color(Color::WHITE);
+        button
     }
 
     /// Sets the upper left-hand corner, relative to the parent `Widget`.

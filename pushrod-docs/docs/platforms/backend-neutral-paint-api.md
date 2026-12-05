@@ -22,15 +22,16 @@ Coordinates are relative to the widget's upper left-hand corner.
 
 | Method | Does |
 |---|---|
-| `fill(color)` | Fills the whole surface. |
+| `fill(color)` | Fills the whole surface. A color that is not opaque, such as a widget's default, lets the parent show through. |
 | `fill_rect(bounds, color)` | Fills a rectangle. |
 | `has_glyph(style, c)` | Whether the font can draw a character, so you can pick a stand-in. `true` unless the backend knows otherwise; a text field uses it for the password bullet. |
-| `erase_rect(bounds)` | Makes a rectangle transparent, so what is behind the widget shows through. Use it for any pixel you leave unpainted; a fill with a transparent color is not enough. |
+| `erase_rect(bounds)` | Makes a rectangle transparent, so what is behind the widget shows through. Use it, or first `fill` the whole widget with a transparent color, for any pixel you leave unpainted; a transparent `fill_rect` is not enough. |
 | `rect(bounds, color)` | Draws a one-pixel rectangle outline. |
 | `line(from, to, color)` | Draws a one-pixel line. |
 | `text(bounds, style, color, msg) -> Size` | Draws wrapped, justified text and returns the size drawn. |
 | `image(path, bounds)` | Draws an image file scaled to `bounds`; returns an error if it cannot be loaded. |
 | `dither(bounds, first, second)` | Fills `bounds` with a 50% checkerboard of two colors. |
+| `wash(bounds, color)` | The disabled look: dithers `color` over what was drawn, leaving transparent pixels clear. |
 | `clip(bounds)` | Limits later drawing to `bounds`, or `None` to remove the limit. |
 | `cache_policy()` | The backend's `CachePolicy`. |
 

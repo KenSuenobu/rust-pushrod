@@ -16,6 +16,7 @@
 //! The `SDL2` [`Backend`]: window, canvas, input pump, per-widget textures, clipboard, and URLs,
 //! plus [`run`] and [`event_loop`], which build a window and start the engine's loop on it.
 
+use crate::alpha;
 use crate::compositor::Compositor;
 use crate::font::{FontCache, FontNotice};
 use crate::image_cache::ImageCache;
@@ -175,6 +176,8 @@ pub struct Sdl2Backend {
     clipboard: ClipboardUtil,
     waker: Option<Waker>,
     textures: HashMap<WidgetId, TextureStore>,
+    /// Whether the renderer can copy premultiplied textures (see [`crate::alpha`]).
+    premultiplied: bool,
     fonts: FontCache,
     applied_mask: EventMask,
     /// Errors that happened since the last [`Backend::take_notices`].
@@ -289,6 +292,8 @@ impl Sdl2Backend {
         // and the contents bounce between that and the frames drawn mid-drag.
         crate::drawable::pin(canvas.window().raw(), canvas.raw());
 
+        let premultiplied = alpha::supports_premultiplied_blend(&mut canvas);
+
         canvas.set_draw_color(to_sdl_color(Color::WHITE));
         canvas.clear();
         canvas.present();
@@ -328,6 +333,7 @@ impl Sdl2Backend {
             compositor: Compositor::default(),
             waker,
             textures: HashMap::new(),
+            premultiplied,
             fonts: FontCache::new(),
             applied_mask: EventMask::ALL,
             errors: Vec::new(),
@@ -575,24 +581,50 @@ impl Backend for Sdl2Backend {
         let images = &mut self.images;
         let mut painted = Vec::new();
         let mut see_through = false;
+        let premultiplied = self.premultiplied;
+        let physical = to_physical_size(size, scale);
+        let mut straightened = Ok(None);
         let result = self
             .canvas
             .with_texture_canvas(&mut texture, |texture_canvas| {
                 let mut painter = Sdl2Painter::new(texture_canvas, fonts)
                     .with_images(images)
-                    .with_scale(scale);
+                    .with_scale(scale)
+                    .layered();
 
                 paint(&mut painter);
                 see_through = painter.is_see_through();
                 painted = painter.take_errors();
+
+                // The software renderer cannot copy premultiplied alpha: read it back.
+                if see_through && !premultiplied {
+                    let area = sdl2::rect::Rect::new(0, 0, physical.w, physical.h);
+
+                    straightened = texture_canvas
+                        .read_pixels(Some(area), PixelFormatEnum::ARGB8888)
+                        .map(|mut pixels| {
+                            alpha::unpremultiply(&mut pixels);
+                            Some(pixels)
+                        });
+                }
             });
 
-        // Only a `Widget` that erased something is blended; the rest are copied as they are.
-        texture.set_blend_mode(if see_through {
-            BlendMode::Blend
-        } else {
-            BlendMode::None
-        });
+        // Only a `Widget` with transparent pixels is blended; the rest are copied as they are.
+        if !see_through {
+            texture.set_blend_mode(BlendMode::None);
+        } else if !(premultiplied && alpha::set_premultiplied_blend(&texture)) {
+            texture.set_blend_mode(BlendMode::Blend);
+        }
+
+        match straightened {
+            Ok(Some(pixels)) => {
+                if let Err(error) = texture.update(None, &pixels, physical.w as usize * 4) {
+                    painted.push(Error::texture(error.to_string()));
+                }
+            }
+            Ok(None) => {}
+            Err(message) => painted.push(Error::texture(message)),
+        }
 
         // The texture goes back even when drawing failed, so it is not leaked.
         if let Some(store) = self.textures.get_mut(&id) {

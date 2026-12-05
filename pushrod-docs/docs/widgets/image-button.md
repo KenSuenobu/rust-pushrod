@@ -97,5 +97,5 @@ The parts are hidden: the button draws the picture and label itself so the whole
 - Without a picture of its own for a state, a pressed or checked button is drawn inverted: black fill, white label, and the picture's colors inverted too (a black icon turns white; transparency is kept). The inverted copy is made once and cached by the backend (`Painter::image_inverted`). Give a `pressed_image` to use a different picture instead. A disabled button is dithered by the core unless it has a `disabled_image`.
 - A picture that cannot be loaded leaves a gap and the label still draws.
 - `ImagePosition::Only` hides the label. A picture-only button is named for screen readers by its tooltip.
-- The fill is transparent until set with `set_color`.
+- The fill is white until set with `set_color`.
 - Registered as `pushrod.image_button` with properties `image` (the path) and `text` (optional).

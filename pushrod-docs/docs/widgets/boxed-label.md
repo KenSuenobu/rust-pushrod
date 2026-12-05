@@ -39,7 +39,7 @@ Add it like any widget: `engine.add_widget(status())`.
 | `font_color(color)` | `Color` | black | The text color. |
 | `border_color(color)` | `Color` | black | The border color. |
 | `border_width(width)` | `u8` | `1` | Border width in pixels; `0` draws no border. |
-| `set_color(color)` | `Color` | transparent | The fill color (from `Widget`). |
+| `set_color(color)` | `Color` | white | The fill color (from `Widget`). |
 
 ## Methods
 
