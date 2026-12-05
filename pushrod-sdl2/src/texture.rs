@@ -22,6 +22,7 @@
 
 use pushrod::error::Error;
 use pushrod::geometry::Size;
+use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{Canvas, Texture};
 use sdl2::video::Window;
 
@@ -128,7 +129,7 @@ impl TextureStore {
             }
 
             self.store = Some(
-                c.create_texture_target(None, size.w, size.h)
+                c.create_texture_target(PixelFormatEnum::ARGB8888, size.w, size.h)
                     .map_err(|e| Error::texture(e.to_string()))?,
             );
 

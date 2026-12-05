@@ -101,7 +101,7 @@ The outline is a dotted rectangle: every other pixel along each edge. Two `Widge
 | `focus_rect()` | The widget's bounds inset by `paint::FOCUS_INSET` (2 px), leaving a one-pixel gap after a one-pixel border. | Move the outline, or return `None` and draw your own focus look in `paint`. |
 | `focus_on_dark()` | `true` while `PRESSED` is set, which draws the outline in white instead of black. | Return `false` if your widget does not invert while pressed, or also return `true` while checked if it inverts then. |
 
-`Button` and `ImageButton` draw a white outline while pressed or checked (unless a style sets their background), and keep it inside the thicker frame of a default button (`paint::framed_focus_rect`). Check boxes, radio buttons, text fields, sliders, lists, tables, containers, and icons keep a black outline while pressed.
+`Button` and `ImageButton` draw a white outline while pressed or checked (unless a style sets their background), and keep it inside their frame (`paint::framed_focus_rect`); a default `Button` keeps it inside its face, clear of the ring. Check boxes, radio buttons, text fields, sliders, lists, tables, containers, and icons keep a black outline while pressed.
 
 ```rust
 // In `impl Widget for MyWidget`: outline only the 20 px header, and never invert.

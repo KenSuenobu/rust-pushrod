@@ -140,7 +140,7 @@ pub fn build() -> Vec<u8> {
         &mut file,
         root,
         "pushrod.button",
-        (180, 106, 76, 26),
+        (177, 103, 82, 32),
         Some("OK"),
         Behavior::FOCUSABLE | Behavior::DEFAULT_ACTION,
     );

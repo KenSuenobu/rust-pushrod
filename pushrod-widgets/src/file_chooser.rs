@@ -74,7 +74,7 @@
 pub mod listing;
 
 use crate::alert::set_flag;
-use crate::button::Button;
+use crate::button::{Button, default_button_bounds};
 use crate::frame::Frame;
 use crate::list_view::{ListView, VecModel};
 use crate::text::Text;
@@ -566,7 +566,15 @@ impl Composite for FileChooser {
                 added => MARGIN + (added as i32 - 2) * step,
             };
 
-            placements.push((*id, Rect::new(x, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)));
+            let face = Rect::new(x, BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+            // The default button's face fills its slot; its ring reaches outside.
+            let rect = if slot == 0 {
+                default_button_bounds(face)
+            } else {
+                face
+            };
+
+            placements.push((*id, rect));
         }
 
         placements

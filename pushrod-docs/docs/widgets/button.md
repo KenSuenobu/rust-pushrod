@@ -42,12 +42,12 @@ engine.on_click(button, |state, ui| {
 
 A button gets its other behaviors from the core's `Behavior` flags. Set them with these builders (or `Widget::set_behavior`); they combine.
 
-![A Button tile: Normal and Disabled, then a default OK with a 2 px ring, a Cancel, and a checked Bold toggle drawn inverted](/img/screenshots/button-behaviors.png)
+![A Button tile: Normal and Disabled, then a default OK inside its 2 px ring, a Cancel, and a checked Bold toggle drawn inverted](/img/screenshots/button-behaviors.png)
 
 | Builder | Flag | Look | Activated by | Emits |
 |---|---|---|---|---|
 | (none) | none | normal | release inside the button; **Space** or **Return** while focused | `Clicked` |
-| `default_action()` | `DEFAULT_ACTION` | 2 px border ring | also **Return** | `Clicked` |
+| `default_action()` | `DEFAULT_ACTION` | [2 px ring around the face](#the-default-button) | also **Return** | `Clicked` |
 | `cancel_action()` | `CANCEL_ACTION` | normal | also **Escape** (Cmd-. on macOS) | `Clicked` |
 | `toggle()` | `TOGGLE` | inverted while checked | each activation flips it | `Toggled { id, checked }`, not `Clicked` |
 | `activate_on_press()` | `ACTIVATE_ON_PRESS` | normal | the press, not the release | as above |
@@ -79,6 +79,25 @@ flowchart LR
     btn --> d{Dismisses dialog?}
     d -- yes --> dd[DialogDismissRequested]
 ```
+
+## The default button
+
+A default button keeps the normal one-pixel border and adds a separate 2 px ring around it, with a 1 px gap that shows whatever is behind the button. Pressing or checking it inverts the face only. The focus outline goes inside the face.
+
+| Pixels from the edge | What |
+|---|---|
+| 0 to 1 | The ring, black or the style's `border_color`. |
+| 2 | The gap, transparent. |
+| 3 | The face's one-pixel border (a style's `border_width` applies here). |
+| 4 and in | The face and the label. |
+
+The ring and gap are inside the button's bounds, so they take `DEFAULT_RING_OUTSET` (3 px) on every side:
+
+- **In a layout**, there is nothing to do: the button's size hint adds 6 px to the width and height you ask for, so the face keeps that size. Align a row of buttons with `Row::new().align(Align::Center)` to line the faces up.
+- **Placed by hand**, make the default button 6 px wider and taller than its neighbors and put it 3 px up and left. `button::default_button_bounds(face)` works that out.
+- A hint set with `set_size_hint` is used as it is.
+
+An [alert](./alert.md) and a [file chooser](./file-chooser.md) do this for their default button.
 
 ## Methods
 

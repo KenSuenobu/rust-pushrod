@@ -190,6 +190,19 @@ pub trait Painter {
     /// * `color` - The fill color.
     fn fill_rect(&mut self, bounds: Rect, color: Color);
 
+    /// Makes a rectangle of the surface transparent, so what is behind the `Widget` shows
+    /// through it.  A `Widget` that leaves any pixel unpainted must erase it with this first:
+    /// a plain fill with a transparent color is not guaranteed to show through.
+    ///
+    /// The default fills the rectangle with a fully transparent color.
+    ///
+    /// # Arguments
+    ///
+    /// * `bounds` - The rectangle to erase.
+    fn erase_rect(&mut self, bounds: Rect) {
+        self.fill_rect(bounds, Color::RGBA(0, 0, 0, 0));
+    }
+
     /// Draws a one-pixel rectangle outline.
     ///
     /// # Arguments

@@ -58,7 +58,7 @@ impl Page for ButtonPage {
         label(ui, root, 10, 80, 480, "Default, cancel, and toggle");
         ui.widgets().add_child(
             root,
-            Box::new(Button::new("OK").at(10, 104).size(80, 24).default_action()),
+            Box::new(Button::new("OK").at(7, 101).size(86, 30).default_action()),
         );
         ui.widgets().add_child(
             root,

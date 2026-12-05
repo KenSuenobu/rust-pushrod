@@ -72,7 +72,7 @@ A chooser can also be built by hand with `FileChooser::new(mode, start).filter("
 | Filter | Types patterns with `*` (any run of characters) and `?` (one character), separated by commas: `*.png, *.bmp`. Letters match in either case. The list follows as the filter is typed. Folders are always listed. |
 | List | `..` goes up; a name ending in `/` is a folder. Clicking a file puts its name in the Name field. A double-click, or Return, enters a folder or chooses a file. Arrow keys and typing a name's first letters move the selection. |
 | Name | Types the file to open or the name to save under. A folder name, `..`, or a whole path also works. |
-| Default button | `Open` or `Save`; Return presses it. It enters a folder if the name is one; otherwise it chooses the file. |
+| Default button | `Open` or `Save`, drawn inside a [ring](./button.md#the-default-button); Return presses it. It enters a folder if the name is one; otherwise it chooses the file. |
 | `Cancel` | Closes with `None`; Escape presses it. |
 
 The list shows `..` first (unless the folder is the root), then folders, then files, each sorted by name ignoring case. Nothing is hidden.

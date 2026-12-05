@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-04
+
+### Fixed
+
+- [#425] Default button: 2 px ring outside the face's own border [KenSuenobu]
+
 ## [0.4.2] - 2026-12-04
 
 ### Fixed

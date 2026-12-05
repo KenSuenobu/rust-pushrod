@@ -1,14 +1,16 @@
 // Button behavior-flag tests: default, cancel, toggle, activate-on-press, dismiss dialog.
 // Everything runs headless through the WidgetCache; nothing opens a window.
 
+use pushrod::appearance::StateStyle;
 use pushrod::backend::headless::{PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::event::{EngineEvent, Event};
-use pushrod::geometry::point;
+use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
-use pushrod::widget::{Behavior, Widget};
-use pushrod_widgets::button::Button;
+use pushrod::layout::SizeHint;
+use pushrod::widget::{Behavior, VisualState, Widget};
+use pushrod_widgets::button::{Button, default_button_bounds};
 use pushrod_widgets::panel::Panel;
 
 fn down(x: i32, y: i32) -> InputEvent {
@@ -85,17 +87,153 @@ fn a_plain_button_clicks_on_release_and_is_unchanged() {
     assert_eq!(count(&cache.handle_event(up(20, 20)), is_click), 1);
 }
 
-#[test]
-fn default_button_draws_a_two_pixel_ring() {
-    let ring = |button: Button| {
-        painted(&button.size(100, 20))
-            .iter()
-            .filter(|c| matches!(c, PaintCall::Rect(..)))
-            .count()
-    };
+/// The rectangle outlines a button of 106 by 34 pixels draws, with their colors.
+fn outlines(button: Button) -> Vec<(Rect, Color)> {
+    painted(&button.size(106, 34))
+        .into_iter()
+        .filter_map(|call| match call {
+            PaintCall::Rect(bounds, color) => Some((bounds, color)),
+            _ => None,
+        })
+        .collect()
+}
 
-    assert_eq!(ring(Button::new("OK")), 1);
-    assert_eq!(ring(Button::new("OK").default_action()), 2);
+/// The rectangle fills of a button of 106 by 34 pixels.
+fn fills(button: Button) -> Vec<(Rect, Color)> {
+    painted(&button.size(106, 34))
+        .into_iter()
+        .filter_map(|call| match call {
+            PaintCall::FillRect(bounds, color) => Some((bounds, color)),
+            _ => None,
+        })
+        .collect()
+}
+
+const WHOLE: Rect = Rect {
+    x: 0,
+    y: 0,
+    w: 106,
+    h: 34,
+};
+
+const FACE: Rect = Rect {
+    x: 3,
+    y: 3,
+    w: 100,
+    h: 28,
+};
+
+const RING: [Rect; 2] = [
+    WHOLE,
+    Rect {
+        x: 1,
+        y: 1,
+        w: 104,
+        h: 32,
+    },
+];
+
+#[test]
+fn a_default_button_draws_a_ring_a_gap_and_a_one_pixel_face_border() {
+    let button = || Button::new("OK").default_action();
+
+    assert_eq!(
+        outlines(button()),
+        [
+            (FACE, Color::BLACK),
+            (RING[0], Color::BLACK),
+            (RING[1], Color::BLACK)
+        ]
+    );
+    // The whole surface is erased, then only the face is filled, opaque: the gap stays clear.
+    assert_eq!(
+        fills(button()),
+        [
+            (WHOLE, Color::RGBA(0, 0, 0, 0)),
+            (FACE, Color::RGB(255, 255, 255))
+        ]
+    );
+}
+
+#[test]
+fn a_plain_button_draws_one_border_and_erases_nothing() {
+    assert_eq!(outlines(Button::new("OK")), [(WHOLE, Color::BLACK)]);
+    assert!(fills(Button::new("OK")).is_empty());
+}
+
+#[test]
+fn a_checked_default_button_inverts_only_its_face() {
+    let mut button = Button::new("Bold").default_action().toggle();
+
+    button.set_checked(true);
+    button.set_size(size(106, 34));
+
+    assert_eq!(
+        painted(&button)
+            .into_iter()
+            .filter_map(|call| match call {
+                PaintCall::FillRect(bounds, color) => Some((bounds, color)),
+                _ => None,
+            })
+            .nth(1),
+        Some((FACE, Color::BLACK))
+    );
+    assert_eq!(outlines(button)[1], (RING[0], Color::BLACK));
+}
+
+#[test]
+fn a_styled_border_applies_to_the_face_and_colors_the_ring() {
+    let mut button = Button::new("OK").default_action();
+
+    button.set_style(
+        VisualState::empty(),
+        StateStyle {
+            border_width: Some(2),
+            border_color: Some(Color::RED),
+            ..StateStyle::default()
+        },
+    );
+
+    let drawn = outlines(button);
+
+    assert_eq!(drawn.len(), 4);
+    assert!(drawn.iter().all(|(_, color)| *color == Color::RED));
+    assert_eq!(drawn[0].0, FACE);
+    assert_eq!(drawn[1].0, Rect::new(4, 4, 98, 26));
+    assert_eq!(drawn[2].0, RING[0]);
+}
+
+#[test]
+fn a_default_button_too_small_for_a_ring_is_drawn_plain() {
+    let button = Button::new("").default_action().size(6, 6);
+
+    assert!(
+        !painted(&button)
+            .iter()
+            .any(|call| matches!(call, PaintCall::FillRect(..)))
+    );
+}
+
+#[test]
+fn only_a_default_button_asks_a_layout_for_room_for_its_ring() {
+    let mut painter = RecordingPainter::default();
+    let mut hint = |button: Button| button.size_hint(&mut painter);
+    let plain = hint(Button::new("OK").size(80, 24));
+    let default = hint(Button::new("OK").size(80, 24).default_action());
+
+    assert_eq!(plain, SizeHint::fixed(size(80, 24)));
+    assert_eq!(default.min, size(86, 30));
+    assert_eq!(default.preferred, size(86, 30));
+
+    let mut explicit = Button::new("OK").default_action();
+
+    explicit.set_size_hint(SizeHint::fixed(size(50, 20)));
+    assert_eq!(hint(explicit), SizeHint::fixed(size(50, 20)));
+}
+
+#[test]
+fn default_button_bounds_surround_the_face() {
+    assert_eq!(default_button_bounds(FACE), WHOLE);
 }
 
 #[test]

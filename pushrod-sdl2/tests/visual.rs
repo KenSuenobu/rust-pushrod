@@ -87,17 +87,23 @@ fn render(
 /// # Arguments
 ///
 /// * `widget` - The composite to draw.
+/// * `child` - A widget to add inside it, if any.
 ///
 /// # Returns
 ///
 /// The window's pixels.
-fn render_composite(widget: Box<dyn Widget>) -> Pixels {
+fn render_composite(widget: Box<dyn Widget>, child: Option<Box<dyn Widget>>) -> Pixels {
     let settings = WindowSettings::new("golden composite", widget.get_size());
     let mut backend = Sdl2Backend::new(&settings).unwrap();
     let mut cache = WidgetCache::new();
     let path = std::env::temp_dir().join(format!("pushrod-golden-{}.png", std::process::id()));
 
-    cache.add(widget);
+    let root = cache.add(widget);
+
+    if let Some(child) = child {
+        cache.add_child(root, child);
+    }
+
     cache.draw_loop(&mut backend);
     backend.save_screenshot(path.to_str().unwrap()).unwrap();
 
@@ -124,6 +130,8 @@ struct Case {
     widget: Box<dyn Widget>,
     /// Whether the widget has parts, which only the cache draws.
     composite: bool,
+    /// A child drawn inside the widget by the cache, for a widget that shows what is behind it.
+    child: Option<Box<dyn Widget>>,
 }
 
 /// Builds a case with a widget in a visual state.
@@ -144,6 +152,36 @@ fn case(name: &'static str, mut widget: impl Widget + 'static, state: VisualStat
         name,
         widget: Box::new(widget),
         composite: false,
+        child: None,
+    }
+}
+
+/// Builds a case for a default button, whose transparent gap shows what is behind it, so the
+/// cache draws it on a panel of the backdrop's color.
+///
+/// # Arguments
+///
+/// * `name` - The golden's name.
+/// * `state` - The visual state flags to add to the button's own.
+///
+/// # Returns
+///
+/// The case.
+fn default_button(name: &'static str, state: VisualState) -> Case {
+    // The face is 100 x 28; the ring and gap add 3 px on each side.
+    let button = case(
+        name,
+        Button::new("OK").default_action().size(106, 34),
+        state,
+    );
+    let mut panel = Panel::new().size(106, 34);
+
+    panel.set_color(pushrod::color::Color::RGB(236, 236, 236));
+
+    Case {
+        composite: true,
+        child: Some(button.widget),
+        ..case(name, panel, VisualState::empty())
     }
 }
 
@@ -220,16 +258,8 @@ fn cases() -> Vec<Case> {
             Button::new("OK").size(100, 28),
             VisualState::DISABLED,
         ),
-        case(
-            "button-default",
-            Button::new("OK").default_action().size(100, 28),
-            none,
-        ),
-        case(
-            "button-default-focused",
-            Button::new("OK").default_action().size(100, 28),
-            VisualState::FOCUSED,
-        ),
+        default_button("button-default", none),
+        default_button("button-default-focused", VisualState::FOCUSED),
         case("button-toggled", toggled(), none),
         case("button-toggled-focused", toggled(), VisualState::FOCUSED),
         case(
@@ -443,7 +473,7 @@ fn every_widget_and_state_matches_its_golden_image() {
 
     for case in cases {
         let pixels = if case.composite {
-            render_composite(case.widget)
+            render_composite(case.widget, case.child)
         } else {
             render(&mut canvas, &mut fonts, &mut images, case.widget.as_ref())
         };

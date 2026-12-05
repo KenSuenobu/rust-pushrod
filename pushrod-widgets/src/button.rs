@@ -32,7 +32,7 @@
 //! | Flag (builder) | Look | When activated | Emits |
 //! |---|---|---|---|
 //! | none | normal | release inside the button; Space or Return while focused | `Clicked` |
-//! | `DEFAULT_ACTION` ([`Button::default_action`]) | 2 px border ring | also by Return | `Clicked` |
+//! | `DEFAULT_ACTION` ([`Button::default_action`]) | 2 px ring around the face | also by Return | `Clicked` |
 //! | `CANCEL_ACTION` ([`Button::cancel_action`]) | normal | also by Escape | `Clicked` |
 //! | `TOGGLE` ([`Button::toggle`]) | inverted while checked | each activation flips it | `Toggled` |
 //! | `ACTIVATE_ON_PRESS` ([`Button::activate_on_press`]) | normal | on press, not on release | as above |
@@ -44,8 +44,9 @@ use pushrod::controllers::{ClickController, ControllerEvent};
 use pushrod::error::Result;
 use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
-use pushrod::geometry::{Rect, point, size};
+use pushrod::geometry::{Rect, Size, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
+use pushrod::layout::{SizeHint, UNBOUNDED};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{
     Property, core_properties, expect_bool, expect_int, expect_text, set_core_property, track,
@@ -53,6 +54,34 @@ use pushrod::properties::{
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 use std::cell::Cell;
+
+/// How far, in pixels, a default button reaches beyond its face on each side: the 2 px ring
+/// and the 1 px gap inside it.
+pub const DEFAULT_RING_OUTSET: u32 = 3;
+
+/// The width of a default button's ring, in pixels.
+const DEFAULT_RING_WIDTH: u8 = 2;
+
+/// Returns the bounds to give a default button so that its face covers `face`: larger by
+/// [`DEFAULT_RING_OUTSET`] on every side, so the face lines up with the buttons beside it.
+///
+/// # Arguments
+///
+/// * `face` - Where the face should be, such as the bounds of a neighboring button's slot.
+///
+/// # Returns
+///
+/// The button's bounds.
+pub fn default_button_bounds(face: Rect) -> Rect {
+    let outset = DEFAULT_RING_OUTSET as i32;
+
+    Rect::new(
+        face.x - outset,
+        face.y - outset,
+        face.w + 2 * DEFAULT_RING_OUTSET,
+        face.h + 2 * DEFAULT_RING_OUTSET,
+    )
+}
 
 /// A push button with a text label.
 ///
@@ -208,16 +237,51 @@ impl Widget for Button {
         info
     }
 
-    /// Returns where the focus outline goes: inside the face, a pixel clear of the frame, so a
-    /// default button's thicker frame does not hide it.
+    /// Reports the size the application asked for, which a default button enlarges by
+    /// [`DEFAULT_RING_OUTSET`] on every side so that its face keeps that size.  A hint set with
+    /// [`Widget::set_size_hint`] is returned unchanged.
+    ///
+    /// # Arguments
+    ///
+    /// * `_p` - Unused; the button does not measure its label.
+    ///
+    /// # Returns
+    ///
+    /// The button's [`SizeHint`].
+    fn size_hint(&self, _p: &mut dyn Painter) -> SizeHint {
+        if let Some(hint) = self.explicit_size_hint() {
+            return hint;
+        }
+
+        let asked = self.requested_size();
+
+        if !self.behavior().contains(Behavior::DEFAULT_ACTION) {
+            return SizeHint::fixed(asked);
+        }
+
+        let wanted = size(
+            asked.w.saturating_add(2 * DEFAULT_RING_OUTSET),
+            asked.h.saturating_add(2 * DEFAULT_RING_OUTSET),
+        );
+
+        SizeHint::new(wanted, wanted, size(UNBOUNDED, UNBOUNDED))
+    }
+
+    /// Returns where the focus outline goes: inside the face, a pixel clear of its border.
     ///
     /// # Returns
     ///
     /// The rectangle, or `None` if the button is too small.
     fn focus_rect(&self) -> Option<Rect> {
-        let border = self.style().border_width.unwrap_or(self.ring_width());
+        let face = self.face();
+        let inner = paint::framed_focus_rect(size(face.w, face.h), self.face_border())?;
 
-        paint::framed_focus_rect(self.get_size(), border)
+        Some(Rect::new(
+            face.x + inner.x,
+            face.y + inner.y,
+            inner.w,
+            inner.h,
+        ))
     }
 
     /// Returns whether the face is drawn inverted, which needs a white focus outline.
@@ -232,14 +296,19 @@ impl Widget for Button {
 
     /// Draws the button: a fill, the label inset by the border width, and a one-pixel frame.
     ///
-    /// When selected, the colors are inverted (black background, white text).  Colors, border and
-    /// font set with [`Widget::set_style`] for the current state override these defaults.
+    /// A default button draws that face [`DEFAULT_RING_OUTSET`] pixels inside its bounds, with a
+    /// 2 px ring at the edge and a transparent 1 px gap between them.
+    ///
+    /// When selected, the face's colors are inverted (black background, white text); the ring
+    /// does not change.  Colors, border and font set with [`Widget::set_style`] for the current
+    /// state override these defaults; `border_color` also colors the ring.
     ///
     /// # Arguments
     ///
     /// * `p` - The painter, targeting the button.
     fn paint(&self, p: &mut dyn Painter) {
-        let size = self.get_size();
+        let whole = self.get_size();
+        let face = self.face();
         let style = self.style();
         let (background, foreground) = paint::pressed_colors(
             self.state().contains(VisualState::PRESSED) || self.checked,
@@ -250,13 +319,21 @@ impl Widget for Button {
             style.background.unwrap_or(background),
             style.foreground.unwrap_or(foreground),
         );
+        let border_color = style.border_color.unwrap_or(Color::BLACK);
         let font = style.font.as_ref().unwrap_or(&self.style);
         let inset = self.border_width as u32 + 1;
+        let ringed = face.x > 0;
 
-        paint::fill(p, background);
+        if ringed {
+            p.erase_rect(Rect::new(0, 0, whole.w, whole.h));
+            // A face is opaque, like a plain button's, even with a transparent color.
+            p.fill_rect(face, Color::RGB(background.r, background.g, background.b));
+        } else {
+            paint::fill(p, background);
+        }
 
-        if size.w > inset * 2 {
-            let bounds = Rect::new(inset as i32, 0, size.w - inset * 2, size.h);
+        if face.w > inset * 2 {
+            let bounds = Rect::new(face.x + inset as i32, face.y, face.w - inset * 2, face.h);
             let drawn = if self.literal {
                 paint::text(p, bounds, font, foreground, &self.msg, self.truncate)
             } else {
@@ -268,12 +345,11 @@ impl Widget for Button {
             self.truncated.set(false);
         }
 
-        paint::border(
-            p,
-            size,
-            style.border_color.unwrap_or(Color::BLACK),
-            style.border_width.unwrap_or(self.ring_width()),
-        );
+        frame(p, face, border_color, self.face_border());
+
+        if ringed {
+            paint::border(p, whole, border_color, DEFAULT_RING_WIDTH);
+        }
     }
 
     /// Feeds the button's [`ClickController`] and re-emits the pointer events.
@@ -692,13 +768,30 @@ impl Button {
         self
     }
 
-    /// The border width used when the style sets none: 2 px for a default button, else 1 px.
-    fn ring_width(&self) -> u8 {
-        if self.behavior().contains(Behavior::DEFAULT_ACTION) {
-            2
+    /// Returns where the face is drawn: the whole button, or for a default button the bounds
+    /// less [`DEFAULT_RING_OUTSET`] on every side.
+    ///
+    /// # Returns
+    ///
+    /// The face, in the button's coordinates.
+    fn face(&self) -> Rect {
+        let Size { w, h } = self.get_size();
+        let inner = if self.behavior().contains(Behavior::DEFAULT_ACTION) {
+            paint::inset_rect(size(w, h), DEFAULT_RING_OUTSET)
         } else {
-            1
-        }
+            None
+        };
+
+        inner.unwrap_or(Rect::new(0, 0, w, h))
+    }
+
+    /// Returns the width of the face's border.
+    ///
+    /// # Returns
+    ///
+    /// The style's border width, or 1.
+    fn face_border(&self) -> u8 {
+        self.style().border_width.unwrap_or(1)
     }
 
     /// Performs the button's action: flips a toggle button and emits `Toggled`, or emits
@@ -725,5 +818,30 @@ impl Button {
         if self.behavior().contains(Behavior::DISMISSES_DIALOG) {
             ctx.emit(Event::Engine(EngineEvent::DialogDismissRequested { id }));
         }
+    }
+}
+
+/// Draws a border inside the edges of a rectangle: [`paint::border`] for a part of a surface.
+///
+/// # Arguments
+///
+/// * `p` - The painter.
+/// * `bounds` - The rectangle to frame.
+/// * `color` - The border color.
+/// * `width` - The border width in pixels.
+fn frame(p: &mut dyn Painter, bounds: Rect, color: Color, width: u8) {
+    for i in 0..u32::from(width) {
+        if i * 2 >= bounds.w || i * 2 >= bounds.h {
+            break;
+        }
+
+        let inner = Rect::new(
+            bounds.x + i as i32,
+            bounds.y + i as i32,
+            bounds.w - i * 2,
+            bounds.h - i * 2,
+        );
+
+        p.rect(inner, color);
     }
 }
