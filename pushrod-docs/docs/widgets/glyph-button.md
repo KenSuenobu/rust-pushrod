@@ -76,6 +76,7 @@ sequenceDiagram
 ## Notes
 
 - Pressing selects (inverts) the button. Dragging out of its bounds deselects it and **pauses** the repeat; dragging back in selects it and resumes it.
+- The pressed look follows `VisualState::PRESSED`, which the mouse sets and clears; setting that flag yourself with `set_state` draws the button pressed too.
 - The repeat is driven by the core's animation ticks (`Event::Tick`), so the application needs no timer. The delay and interval are the public constants `REPEAT_DELAY` (400 ms) and `REPEAT_INTERVAL` (100 ms).
 - Without `activate_on_press` it behaves like a [Button](button.md): `Clicked` is emitted when the mouse button is released inside it.
 - The arrow characters `←` `↑` `→` `↓` (U+2190 to U+2193) are drawn as flat filled triangles, so they look the same whatever font is loaded (the built-in font has no arrows). Any other character is drawn with the font.

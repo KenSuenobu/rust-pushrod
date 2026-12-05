@@ -61,7 +61,6 @@ pub struct RadioButton {
     core: WidgetCore,
     style: TextStyle,
     label: String,
-    pressed: bool,
 }
 
 impl Widget for RadioButton {
@@ -159,7 +158,7 @@ impl Widget for RadioButton {
 
         paint::fill(p, style.background.unwrap_or(self.get_color()));
 
-        let (inside, mark) = paint::pressed_colors(self.pressed, Color::WHITE, Color::BLACK);
+        let (inside, mark) = paint::pressed_colors(self.is_pressed(), Color::WHITE, Color::BLACK);
         let radius = CIRCLE_SIZE as i32 / 2;
         let (cx, cy) = (circle.x + radius, circle.y + radius);
 
@@ -290,7 +289,6 @@ impl RadioButton {
             core,
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
             label: label.into(),
-            pressed: false,
         };
 
         radio.set_behavior(Behavior::FOCUSABLE | Behavior::EXCLUSIVE);
@@ -423,9 +421,9 @@ impl RadioButton {
     ///
     /// # Returns
     ///
-    /// `true` while pressed.
+    /// `true` while [`VisualState::PRESSED`] is set.
     pub fn is_pressed(&self) -> bool {
-        self.pressed
+        self.state().contains(VisualState::PRESSED)
     }
 
     /// Checks this radio button as a click or Space would, and emits `Toggled { id, checked:
@@ -467,12 +465,17 @@ impl RadioButton {
         }
     }
 
-    /// Sets the pressed look, repainting only on a change.
+    /// Sets or clears [`VisualState::PRESSED`], which draws the pressed look; the widget is
+    /// repainted only on a change.
+    ///
+    /// # Arguments
+    ///
+    /// * `pressed` - `true` while the mouse button is down on the widget.
     fn set_pressed(&mut self, pressed: bool) {
-        if self.pressed != pressed {
-            self.pressed = pressed;
-            self.set_invalidated(true);
-        }
+        let mut visual = self.state();
+
+        visual.set(VisualState::PRESSED, pressed);
+        self.set_state(visual);
     }
 }
 

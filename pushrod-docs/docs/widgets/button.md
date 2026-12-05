@@ -108,6 +108,8 @@ The application also still receives `Event::Activated { id }` when Return or Esc
 
 Behavior: pressing the mouse button inverts the button (black background, white text). Dragging off it restores the normal look and dragging back inverts it again. The click only counts if the mouse button is released while the button is still inverted.
 
+The pressed look follows `VisualState::PRESSED`, which the mouse sets and clears; setting that flag yourself with `set_state` draws the button pressed too.
+
 ## Mnemonic
 
 A `_` before a character in the label (`Button::new("_Save")`) underlines it, and Alt plus that letter clicks the button. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).

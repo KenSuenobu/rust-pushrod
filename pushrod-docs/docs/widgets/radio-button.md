@@ -66,7 +66,7 @@ Listen for changes with `engine.on_toggle(id, |state, ui, checked| ..)`, and ask
 |---|---|
 | `is_checked()` / `set_checked(bool)` | The checked state. `set_checked` emits no event and does not clear siblings. |
 | `set_text(text)` / `get_text()` | The label. |
-| `is_pressed()` | `true` while the mouse button is down on it. |
+| `is_pressed()` | `true` while `VisualState::PRESSED` is set, as it is while the mouse button is down on it. |
 | `select(ctx)` | Checks it as a click would and emits `Toggled`. Does nothing if already checked. |
 | `ui.checked_in_group(parent)` | The ID of the checked radio button among `parent`'s children, or `None`. Also on `WidgetCache`. |
 
@@ -107,6 +107,7 @@ Checking is done by the widget; clearing the siblings is done by the core. When 
 - Clicking **anywhere** on the widget, label included, checks it. The click only counts if the mouse button is released while still over it; dragging off cancels it.
 - Clicking a checked radio button does nothing: a radio button is cleared only by choosing another.
 - While the mouse button is held down the circle is drawn inverted: black, with the dot (if any) in white.
+- The pressed look follows `VisualState::PRESSED`, which the mouse sets and clears; setting that flag yourself with `set_state` draws the circle pressed too.
 - A disabled radio button cannot be clicked or focused, and is drawn dimmed by the core. Arrow keys skip it.
 - Group membership is the parent. To make two separate groups, put each group's buttons in a different parent, such as a `Panel` or a `GroupBox`.
 - `RadioButton::checked(true)` and `set_checked(true)` do not clear siblings; use them to set the starting state, with at most one checked member per group.

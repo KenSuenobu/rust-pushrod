@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-04
+
+### Fixed
+
+- [#423] Golden tests show states and parts; pressed looks follow VisualState [kenji]
+
 ### Changed
 
 - [0] Look-and-feel audit: 12 widget corrections (#423 to #434) become Order of Execution Part 6, the next 0.4 work [kenji]

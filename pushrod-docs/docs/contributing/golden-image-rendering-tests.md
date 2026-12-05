@@ -19,14 +19,23 @@ They live in the SDL backend crate because the core crate has no SDL dependency.
 
 ```mermaid
 flowchart LR
-    A[Widget in a state] --> B[Paint with SDL software renderer]
+    A[Widget in a state] --> P{Has parts?}
+    P -- no --> B[paint, then the state overlay]
+    P -- yes --> W[WidgetCache and SDL2 backend draw it and its parts]
     B --> C[Read pixels]
+    W --> C
     C --> D{Same as tests/golden PNG?}
     D -- yes --> E[Pass]
     D -- no --> F[Write actual, expected, diff PNGs]
     F --> G[CI uploads golden-diff artifact]
 ```
 
+- A widget is drawn as the engine draws it: its `paint`, then `paint::state_overlay`, which adds
+  the focus outline, the disabled dither, and the indeterminate bar. A composite (scroll bar,
+  list view, table view, tab view) is drawn through a `WidgetCache` and the SDL2 backend, so its
+  parts appear.
+- A golden that is pixel-identical to an earlier one fails the test, because it could not catch a
+  change to the look it is named after. The few expected cases are listed in `SAME_LOOK`.
 - The **software renderer** is used for the tests only, because it is deterministic. Applications
   draw on the GPU.
 - Tests run on SDL's `dummy` video driver. CI runs them under Xvfb with `SDL_VIDEODRIVER=x11`.
@@ -82,8 +91,9 @@ In CI, the **golden** job uploads that directory as the `golden-diff` artifact w
 
 ## Add a widget or state
 
-Add a `case(...)` line to `cases()` in `visual.rs` with a new name, then run the update command
-above. Use the widget's builder methods and a `VisualState` flag (`HOVERED`, `PRESSED`,
+Add a `case(...)` line to `cases()` in `visual.rs` with a new name, or a `composite(...)` line for
+a widget with parts, then run the update command above. The state you give is added to the
+widget's own. Use the widget's builder methods and a `VisualState` flag (`HOVERED`, `PRESSED`,
 `FOCUSED`, `DISABLED`, `CHECKED`, `INDETERMINATE`); use fictional placeholder text only.
 
 To cover another screen of the reference application, add a `Screen` to

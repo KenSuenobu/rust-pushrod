@@ -26,7 +26,8 @@
 //!
 //! The box is drawn by the widget itself: the core's `INDETERMINATE` overlay is a bar across the
 //! whole widget, which would strike through the label, so the indeterminate state is kept here
-//! and only `CHECKED` is mirrored into the widget's `VisualState`.
+//! and `INDETERMINATE` is not mirrored into the widget's `VisualState` (`CHECKED` and `PRESSED`
+//! are).
 
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, Toggled};
 use pushrod::color::Color;
@@ -59,7 +60,6 @@ pub struct CheckBox {
     label: String,
     checked: bool,
     indeterminate: bool,
-    pressed: bool,
 }
 
 impl Widget for CheckBox {
@@ -180,7 +180,7 @@ impl Widget for CheckBox {
         paint::fill(p, style.background.unwrap_or(self.get_color()));
 
         // Inside the box: white, or black while pressed, with the mark in the opposite color.
-        let (inside, mark) = paint::pressed_colors(self.pressed, Color::WHITE, Color::BLACK);
+        let (inside, mark) = paint::pressed_colors(self.is_pressed(), Color::WHITE, Color::BLACK);
 
         p.fill_rect(square, inside);
         p.rect(square, frame);
@@ -319,7 +319,6 @@ impl CheckBox {
             label: label.into(),
             checked: false,
             indeterminate: false,
-            pressed: false,
         };
 
         check_box.set_behavior(Behavior::FOCUSABLE);
@@ -487,9 +486,9 @@ impl CheckBox {
     ///
     /// # Returns
     ///
-    /// `true` while pressed.
+    /// `true` while [`VisualState::PRESSED`] is set.
     pub fn is_pressed(&self) -> bool {
-        self.pressed
+        self.state().contains(VisualState::PRESSED)
     }
 
     /// Toggles the box as a click or Space would, and emits `Toggled { id, checked }`: an
@@ -541,11 +540,16 @@ impl CheckBox {
         self.set_state(visual);
     }
 
-    /// Sets the pressed look, repainting only on a change.
+    /// Sets or clears [`VisualState::PRESSED`], which draws the pressed look; the widget is
+    /// repainted only on a change.
+    ///
+    /// # Arguments
+    ///
+    /// * `pressed` - `true` while the mouse button is down on the widget.
     fn set_pressed(&mut self, pressed: bool) {
-        if self.pressed != pressed {
-            self.pressed = pressed;
-            self.set_invalidated(true);
-        }
+        let mut visual = self.state();
+
+        visual.set(VisualState::PRESSED, pressed);
+        self.set_state(visual);
     }
 }

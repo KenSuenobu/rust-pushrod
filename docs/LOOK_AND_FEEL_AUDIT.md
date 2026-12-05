@@ -16,7 +16,7 @@ Work them in step order. Fix the golden tests first: until then, the state golde
 
 | Step | Issue | Widget | What's wrong | Mockup |
 |---|---|---|---|---|
-| 116 | [#423](https://github.com/KenSuenobu/rust-pushrod/issues/423) | Golden tests | The pressed, focused, and disabled goldens for the button, glyph button, radio button, text field, and slider are pixel-identical to their normal images; the scroll bar goldens are blank. The harness skips the state overlay and child parts, and pressed looks come from private flags instead of `VisualState`. | none |
+| 116 | [#423](https://github.com/KenSuenobu/rust-pushrod/issues/423) | Golden tests | ✅ Fixed. The pressed, focused, and disabled goldens for the button, glyph button, radio button, text field, and slider are pixel-identical to their normal images; the scroll bar goldens are blank. The harness skips the state overlay and child parts, and pressed looks come from private flags instead of `VisualState`. | none |
 | 117 | [#424](https://github.com/KenSuenobu/rust-pushrod/issues/424) | Focus outline (every widget) | Drawn 1 px inside the bounds, touching the border, instead of 2 px inside with a 1 px gap. Always black, so it vanishes on inverted faces and on the default button. Widgets can't move it. | [2.3-1](mockups/2.3-1.png) |
 | 118 | [#425](https://github.com/KenSuenobu/rust-pushrod/issues/425) | Default button | A thicker 2 px border instead of the normal 1 px border plus a separate 2 px ring with a 1 px gap. | [2.3-2](mockups/2.3-2.png) |
 | 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | Text field | Focus is a dotted outline on the edit box border instead of a solid ring 2 px outside it. Passwords show `*` instead of `•`. | [2.6-1](mockups/2.6-1.png), [2.6-3](mockups/2.6-3.png) |
@@ -33,7 +33,7 @@ The checkpoint at the end of Part 6 (step 135) shows every widget above beside i
 
 ### Widgets that match
 
-- **Controls:** check box and radio button at rest and pressed, slider, scroll bar (seen live; its goldens are blank until #423), image button.
+- **Controls:** check box and radio button at rest and pressed, slider, scroll bar (seen live; its goldens were blank until #423), image button.
 - **Grouping and layout:** group box, separator, expander, split view.
 - **Menus and bars:** menu bar and drop-down menus, toolbar, status bar.
 - **Content:** icon, text truncation and wrapping, the file chooser's layout.
