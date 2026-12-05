@@ -66,7 +66,7 @@ use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, EventPhase, EventTarget, Propagation};
 use pushrod::font::Font;
-use pushrod::geometry::{Rect, point, size};
+use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{Property, core_properties, set_core_property, track};
@@ -79,7 +79,7 @@ use std::fmt;
 use std::ops::Range;
 
 /// The default height of the header row, in pixels.
-pub const DEFAULT_HEADER_HEIGHT: u32 = 22;
+pub const DEFAULT_HEADER_HEIGHT: u32 = 24;
 
 /// The default width of a column, in pixels.
 pub const DEFAULT_COLUMN_WIDTH: u32 = 100;
@@ -96,11 +96,21 @@ const GRIP_WIDTH: i32 = 5;
 /// The space between a cell's edge and its text, in pixels.
 const CELL_PADDING: i32 = 4;
 
-/// The color of the lines between cells.
+/// The color of the lines between the cells of a row.
 const GRID: Color = Color::RGB(210, 210, 210);
 
 /// The default header background.
-const HEADER_BACKGROUND: Color = Color::RGB(230, 230, 230);
+const HEADER_BACKGROUND: Color = Color::WHITE;
+
+/// Where a header's title starts, in pixels from the header cell's left edge.  The divider or
+/// frame just left of the cell makes this 6 pixels from the line the user sees.
+const HEADER_TEXT_INSET: i32 = 5;
+
+/// The width and height of the sort triangle, in pixels.
+const SORT_TRIANGLE: i32 = 8;
+
+/// The space between the sort triangle and the right edge of its header cell, divider included.
+const SORT_TRIANGLE_MARGIN: i32 = 9;
 
 /// A custom event posted when a header click sorts the table.  Receive it with
 /// `engine.on_custom::<SortChanged, _>(..)` or `engine.on_event(..)`.
@@ -546,7 +556,7 @@ fn justify_of(index: u8) -> TextJustify {
     }
 }
 
-/// One column's header: its title, an arrow when the table is sorted by it, and a pressed look
+/// One column's header: its title, a triangle when the table is sorted by it, and a pressed look
 /// while the mouse is down.  Restyle it like any widget with `set_style` or `set_color`.
 #[derive(Debug)]
 pub struct HeaderCell {
@@ -663,8 +673,9 @@ impl Widget for HeaderCell {
         &mut self.core
     }
 
-    /// Draws the header: light gray with black text, inverted while pressed, a line on its right
-    /// edge and bottom, and a small arrow when the table is sorted by it.
+    /// Draws the header: white with black text, inverted while pressed, a black line on its
+    /// right edge and bottom, and a filled triangle at the right when the table is sorted by it
+    /// (pointing up for ascending, down for descending).
     ///
     /// # Arguments
     ///
@@ -678,16 +689,23 @@ impl Widget for HeaderCell {
             style.foreground.unwrap_or(self.font.font_color),
         );
         let mut font = style.font.clone().unwrap_or_else(|| self.font.clone());
-        let arrow = if self.sorted.is_some() { 12 } else { 0 };
+        let right = bounds.w as i32 - 1;
+        let bottom = bounds.h as i32 - 1;
+        let triangle_x = bounds.w as i32 - SORT_TRIANGLE_MARGIN - SORT_TRIANGLE;
+        // The title stops short of the triangle, or of the cell's padding without one.
+        let text_end = match self.sorted {
+            Some(_) => triangle_x - CELL_PADDING,
+            None => bounds.w as i32 - CELL_PADDING,
+        };
 
         font.justification = self.align;
         paint::fill(p, background);
         paint::text(
             p,
             Rect::new(
-                CELL_PADDING,
+                HEADER_TEXT_INSET,
                 0,
-                bounds.w.saturating_sub((CELL_PADDING * 2) as u32 + arrow),
+                (text_end - HEADER_TEXT_INSET).max(0) as u32,
                 bounds.h,
             ),
             &font,
@@ -696,30 +714,39 @@ impl Widget for HeaderCell {
             Truncate::End,
         );
 
-        let right = bounds.w as i32 - 1;
-        let bottom = bounds.h as i32 - 1;
-
-        p.line(
-            point(right, 0),
-            point(right, bottom),
-            Color::RGB(128, 128, 128),
-        );
+        p.line(point(right, 0), point(right, bottom), Color::BLACK);
         p.line(point(0, bottom), point(right, bottom), Color::BLACK);
 
         if let Some(ascending) = self.sorted {
-            let cx = right - 8;
-            let cy = bounds.h as i32 / 2;
+            let top = (bounds.h as i32 - SORT_TRIANGLE) / 2;
 
-            for i in 0..4 {
-                let (y, half) = if ascending {
-                    (cy - 2 + i, i)
-                } else {
-                    (cy + 1 - i, i)
-                };
-
-                p.line(point(cx - half, y), point(cx + half, y), foreground);
-            }
+            paint_sort_triangle(p, point(triangle_x, top), ascending, foreground);
         }
+    }
+}
+
+/// Fills the 8 by 8 pixel triangle that marks the sorted column.
+///
+/// # Arguments
+///
+/// * `p` - The painter, targeting the header cell.
+/// * `corner` - The upper left-hand corner of the triangle's 8 by 8 box.
+/// * `up` - `true` to point up (ascending), `false` to point down (descending).
+/// * `color` - The fill color.
+fn paint_sort_triangle(p: &mut dyn Painter, corner: Point, up: bool, color: Color) {
+    for row in 0..SORT_TRIANGLE {
+        // Rows narrow by a pixel on each side every second row, from the base to the tip.
+        let inset = row / 2;
+        let y = if up {
+            corner.y + SORT_TRIANGLE - 1 - row
+        } else {
+            corner.y + row
+        };
+
+        p.fill_rect(
+            Rect::new(corner.x + inset, y, (SORT_TRIANGLE - 2 * inset) as u32, 1),
+            color,
+        );
     }
 }
 
@@ -1094,7 +1121,8 @@ impl Widget for TableView {
         }
     }
 
-    /// Fills the background white behind the rows, the header strip gray, and draws the outline.
+    /// Fills the background white behind the rows and the header, draws the line under the
+    /// header, and draws the outline.
     ///
     /// # Arguments
     ///
@@ -1103,7 +1131,7 @@ impl Widget for TableView {
         let size = self.get_size();
 
         paint::fill(p, self.style().background.unwrap_or(Color::WHITE));
-        // The header strip shows beside the last header when the columns do not fill the width.
+        // The header stays white beside the last column, even on a restyled table.
         p.fill_rect(
             Rect::new(
                 FRAME as i32,
@@ -1412,8 +1440,8 @@ impl Composite for TableView {
     }
 
     /// Places the header cells across the top inside the one-pixel frame, the rows below them one
-    /// `row_height` apart, and the scroll bar along the right edge, sharing the frame's right and
-    /// bottom edges, when the model has more rows than fit.
+    /// `row_height` apart, and the scroll bar along the whole right edge, beside the header too,
+    /// sharing the frame's top, right, and bottom edges, when the model has more rows than fit.
     ///
     /// # Returns
     ///
@@ -1452,9 +1480,9 @@ impl Composite for TableView {
                 id,
                 Rect::new(
                     frame.w.saturating_sub(DEFAULT_THICKNESS) as i32,
-                    self.header_height as i32,
+                    0,
                     DEFAULT_THICKNESS,
-                    frame.h.saturating_sub(self.header_height),
+                    frame.h,
                 ),
             ));
         }

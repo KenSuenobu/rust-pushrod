@@ -25,7 +25,7 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ![4.9 step set 1: Sorted by Size](../mockups/4.9-1.png)
 
-A one-pixel frame surrounds the whole table, with the header and rows inside it.
+A one-pixel frame surrounds the whole table, with the header and rows inside it. The header is 24 pixels high and white, with a one-pixel black line after each column and under the header, and its text 6 pixels from the line to its left. The sorted column's header has a filled black 8 by 8 pixel triangle, 8 pixels in from the cell's right edge, pointing down for descending and up for ascending. The scroll bar runs the full height, beside the header too.
 
 Drawn flat, in the standard Pushrod style: fills, one-pixel borders, and text; inverted when pressed or selected, dithered when disabled, a dotted outline when focused. No bevels, gradients, shadows, glass, or rounded corners (see the [design philosophy](../../DESIGN_PHILOSOPHY.md)).
 

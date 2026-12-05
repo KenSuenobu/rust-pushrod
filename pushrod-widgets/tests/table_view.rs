@@ -15,11 +15,11 @@
 
 //! Tests for the `TableView`: columns, header sorting and resizing, and a virtualized row pool.
 
-use pushrod::backend::headless::HeadlessBackend;
+use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::color::Color;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
-use pushrod::geometry::{point, size};
+use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::paint::TextJustify;
 use pushrod::widget::{Widget, WidgetId};
@@ -35,7 +35,7 @@ type Log = Vec<String>;
 const X: i32 = 10;
 const Y: i32 = 10;
 
-/// A window with one 300 by 124 table (a 22-pixel header and five 20-pixel rows) at (10, 10).
+/// A window with one 300 by 126 table (a 24-pixel header and five 20-pixel rows) at (10, 10).
 struct Fixture {
     engine: Engine<Log>,
     backend: HeadlessBackend,
@@ -84,7 +84,7 @@ impl Fixture {
         Self::new(
             TableView::new(model)
                 .at(X, Y)
-                .size(300, 124)
+                .size(300, 126)
                 .column(TableColumn::new("Name", 150))
                 .column(TableColumn::new("Size", 80).align(TextJustify::Right))
                 .column(TableColumn::new("Modified", 70).sortable(false)),
@@ -123,7 +123,7 @@ impl Fixture {
 
     /// Clicks visible row slot `slot` (0 is the top row).
     fn click_row(&mut self, slot: i32, modifiers: Modifiers, count: u8) {
-        self.click_at(X + 30, Y + 22 + slot * 20 + 5, modifiers, count);
+        self.click_at(X + 30, Y + 24 + slot * 20 + 5, modifiers, count);
     }
 
     /// Clicks the middle of a header whose left edge is `left` pixels into the table.
@@ -222,7 +222,7 @@ fn columns_past_the_right_edge_fetch_no_cells() {
     let mut f = Fixture::new(
         TableView::new(model)
             .at(X, Y)
-            .size(200, 122)
+            .size(200, 124)
             .column(TableColumn::new("A", 150))
             .column(TableColumn::new("B", 80))
             .column(TableColumn::new("C", 70)),
@@ -326,7 +326,7 @@ fn text_sorts_without_regard_to_case() {
     let mut f = Fixture::new(
         TableView::new(model)
             .at(X, Y)
-            .size(300, 124)
+            .size(300, 126)
             .column(TableColumn::new("Fruit", 150)),
     );
 
@@ -573,7 +573,7 @@ fn add_column_fails_when_every_header_cell_is_used() {
     let mut f = Fixture::new(
         TableView::new(model)
             .at(X, Y)
-            .size(300, 124)
+            .size(300, 126)
             .max_columns(2)
             .column(TableColumn::new("A", 50))
             .column(TableColumn::new("B", 50)),
@@ -708,9 +708,9 @@ fn the_header_and_rows_sit_inside_the_frame() {
     let mut f = Fixture::files(3);
     let parts = f.table().typed_parts();
 
-    assert_eq!(part_rect(&mut f, parts.headers[0]), (1, 1, 150, 22));
-    assert_eq!(part_rect(&mut f, parts.rows[0]), (1, 23, 298, 20));
-    assert_eq!(part_rect(&mut f, parts.rows[1]), (1, 43, 298, 20));
+    assert_eq!(part_rect(&mut f, parts.headers[0]), (1, 1, 150, 24));
+    assert_eq!(part_rect(&mut f, parts.rows[0]), (1, 25, 298, 20));
+    assert_eq!(part_rect(&mut f, parts.rows[1]), (1, 45, 298, 20));
 }
 
 #[test]
@@ -718,17 +718,97 @@ fn rows_end_at_the_scroll_bar_which_shares_the_frame() {
     let mut f = Fixture::files(30);
     let parts = f.table().typed_parts();
 
-    assert_eq!(part_rect(&mut f, parts.rows[0]), (1, 23, 283, 20));
-    assert_eq!(part_rect(&mut f, parts.scroll), (284, 22, 16, 102));
+    assert_eq!(part_rect(&mut f, parts.rows[0]), (1, 25, 283, 20));
+    assert_eq!(part_rect(&mut f, parts.scroll), (284, 0, 16, 126));
 }
 
 #[test]
 fn only_whole_rows_inside_the_frame_are_visible() {
     let table = TableView::new(VecTable::new([["a"]]));
 
-    assert_eq!(table.size(300, 123).visible_rows(), 4);
+    assert_eq!(table.size(300, 125).visible_rows(), 4);
 
     let table = TableView::new(VecTable::new([["a"]]));
 
-    assert_eq!(table.size(300, 124).visible_rows(), 5);
+    assert_eq!(table.size(300, 126).visible_rows(), 5);
+}
+
+/// Returns the paint calls of one header cell.
+fn header_calls(f: &mut Fixture, index: usize) -> Vec<PaintCall> {
+    let id = f.table().typed_parts().headers[index];
+    let mut p = RecordingPainter::default();
+
+    f.engine.widgets().get(id).unwrap().paint(&mut p);
+    p.calls
+}
+
+/// Returns the rows of the sort triangle in a header's paint calls, as `(x, y, width)`.
+fn triangle_rows(calls: &[PaintCall]) -> Vec<(i32, i32, u32)> {
+    calls
+        .iter()
+        .filter_map(|call| match call {
+            PaintCall::FillRect(r, c) if r.h == 1 && *c == Color::BLACK => Some((r.x, r.y, r.w)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_header_is_white_with_black_divider_and_underline() {
+    let mut f = Fixture::files(3);
+    let calls = header_calls(&mut f, 0);
+
+    assert_eq!(calls.first(), Some(&PaintCall::Fill(Color::WHITE)));
+    assert!(calls.contains(&PaintCall::Line(
+        point(149, 0),
+        point(149, 23),
+        Color::BLACK
+    )));
+    assert!(calls.contains(&PaintCall::Line(point(0, 23), point(149, 23), Color::BLACK)));
+    // The title starts 5 pixels into the cell, 6 from the frame.
+    assert!(calls.iter().any(|call| matches!(
+        call,
+        PaintCall::Text(Rect { x, .. }, title, _) if title == "Name" && *x >= 5
+    )));
+    assert!(triangle_rows(&calls).is_empty());
+}
+
+#[test]
+fn the_sort_triangle_is_8_by_8_at_the_right_of_the_header() {
+    let mut f = Fixture::files(3);
+
+    // The 80-pixel Size column: its divider is column 79, and 8 pixels separate the two.
+    f.click_header(150);
+    let up = triangle_rows(&header_calls(&mut f, 1));
+
+    assert_eq!(
+        up,
+        vec![
+            (63, 15, 8),
+            (63, 14, 8),
+            (64, 13, 6),
+            (64, 12, 6),
+            (65, 11, 4),
+            (65, 10, 4),
+            (66, 9, 2),
+            (66, 8, 2),
+        ]
+    );
+
+    f.click_header(150);
+    let down = triangle_rows(&header_calls(&mut f, 1));
+
+    assert_eq!(down.first(), Some(&(63, 8, 8)));
+    assert_eq!(down.last(), Some(&(66, 15, 2)));
+}
+
+#[test]
+fn the_scroll_bar_runs_beside_the_header() {
+    let mut f = Fixture::files(30);
+    let parts = f.table().typed_parts();
+    let header = part_rect(&mut f, parts.headers[2]);
+
+    assert_eq!(part_rect(&mut f, parts.scroll).1, 0);
+    // The last header is cut short where the bar begins.
+    assert_eq!(header.0 + header.2 as i32, 284);
 }

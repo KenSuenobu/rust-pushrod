@@ -10,7 +10,7 @@ description: A multi-column list with a header row, resizable columns, click-to-
 
 It is a [composite widget](../guides/composite-widgets.md). It keeps a header cell for each column, a small pool of row widgets (enough to fill its height) that it rebinds to the model as it scrolls, and a [scroll bar](scroll-bar.md). A table of 10,000 rows (or 10,000,000) costs as much as a table of ten, and a row only asks the model for the columns that are in view.
 
-![The Table View page of the showcase: columns Name, Size, and Modified, sorted by Size descending with an arrow on its header, and a row selected in black](/img/screenshots/showcase-page-table-view.png)
+![The Table View page of the showcase: columns Name, Size, and Modified, sorted by Size descending with a black triangle at the right of its header, and a row selected in black](/img/screenshots/showcase-page-table-view.png)
 
 ```mermaid
 flowchart LR
@@ -44,7 +44,7 @@ pub fn files() -> Engine<()> {
             ["Photo.png", "2048", "2026-01-15"],
         ]))
         .at(20, 20)
-        .size(300, 124)
+        .size(300, 126)
         .column(TableColumn::new("Name", 130))
         .column(TableColumn::new("Size", 80).align(TextJustify::Right))
         .column(TableColumn::new("Modified", 90).sortable(false)),
@@ -62,7 +62,7 @@ pub fn files() -> Engine<()> {
 | `max_columns(n)` | `usize` | `16` | Reserves header cells, so `add_column` can add that many columns later. |
 | `selection_mode(mode)` | `SelectionMode` | `Single` | `Single`, `Range`, or `Multiple`, the same as in a [List View](list-view.md#selection). |
 | `row_height(pixels)` | `u32` | `20` | The height of each row. Call it before `size`. |
-| `header_height(pixels)` | `u32` | `22` | The height of the header row. Call it before `size`. |
+| `header_height(pixels)` | `u32` | `24` | The height of the header row. Call it before `size`. |
 | `max_visible_rows(rows)` | `usize` | the height's rows | Reserve a larger pool so the table can be made taller later. |
 | `row_style(callback)` | `Fn(usize) -> RowStyle` | none | Styles each row from the model, as in a [List View](list-view.md#styling-rows). |
 
@@ -121,7 +121,7 @@ pub fn add_file() -> Engine<()> {
     let table = engine.add_widget(
         TableView::new(VecTable::new([["Report.txt", "12"]]))
             .at(20, 60)
-            .size(240, 124)
+            .size(240, 126)
             .column(TableColumn::new("Name", 140))
             .column(TableColumn::new("Size", 80)),
     );
@@ -138,7 +138,7 @@ pub fn add_file() -> Engine<()> {
 
 ## Sorting
 
-A click on a sortable header asks the model to sort, `sort(column, true)` the first time. Clicking the same header again reverses it, and clicking another column starts that one ascending. The header of the sorted column shows an arrow: up for ascending, down for descending.
+A click on a sortable header asks the model to sort, `sort(column, true)` the first time. Clicking the same header again reverses it, and clicking another column starts that one ascending. The header of the sorted column shows a filled triangle, 8 by 8 pixels, 8 pixels in from the cell's right edge: pointing up for ascending, down for descending.
 
 The table never reorders rows itself, so a model that sorts on a server or from an index works the same as `VecTable`. Because the rows move, the table clears its selection and the cursor.
 
@@ -163,7 +163,7 @@ pub fn sorted() -> Engine<Sorted> {
     engine.add_widget(
         TableView::new(VecTable::new([["b"], ["a"]]))
             .at(20, 20)
-            .size(200, 124)
+            .size(200, 126)
             .column(TableColumn::new("Letter", 120)),
     );
     engine.on_custom::<SortChanged, _>(|state, _ui, _source, sort| {
@@ -201,7 +201,7 @@ pub fn picked() -> Engine<Picked> {
     let table = engine.add_widget(
         TableView::new(VecTable::new([["Apple", "3"], ["Banana", "5"], ["Cherry", "9"]]))
             .at(20, 20)
-            .size(240, 124)
+            .size(240, 126)
             .selection_mode(SelectionMode::Range)
             .column(TableColumn::new("Fruit", 140))
             .column(TableColumn::new("Count", 80)),
@@ -248,9 +248,9 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 | Name | Field of `TableViewParts` | Widget | Default look |
 |---|---|---|---|
-| `"header:0"`, `"header:1"`, ... | `headers` | `HeaderCell` | Light gray with black text, a line on its right edge and bottom, inverted while pressed, and an arrow when the table is sorted by it. The first `columns().len()` show columns; the rest are hidden. |
+| `"header:0"`, `"header:1"`, ... | `headers` | `HeaderCell` | White with black text, a one-pixel black line on its right edge and bottom, inverted while pressed, and a filled triangle at the right when the table is sorted by it. The first `columns().len()` show columns; the rest are hidden. |
 | `"row:0"`, `"row:1"`, ... | `rows` | `TableRow` | White with black text and light lines between columns; a selected row is black with white text; the keyboard cursor has a one-pixel inner border while the table is focused. The first `visible_rows()` show rows; the rest are hidden. |
-| `"scroll"` | `scroll` | [`ScrollBar`](scroll-bar.md) | Along the right edge, below the header, its border on the frame. Hidden when every row fits. |
+| `"scroll"` | `scroll` | [`ScrollBar`](scroll-bar.md) | Along the whole right edge, beside the header too, its border on the frame. Hidden when every row fits. |
 
 The table draws a one-pixel black frame; the header and the rows sit inside it.
 
@@ -270,7 +270,7 @@ pub fn restyle_header() -> Engine<()> {
     let table = engine.add_widget(
         TableView::new(VecTable::new([["Apple"]]))
             .at(20, 20)
-            .size(200, 124)
+            .size(200, 126)
             .column(TableColumn::new("Fruit", 120)),
     );
     let headers = engine

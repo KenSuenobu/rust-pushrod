@@ -160,7 +160,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 120 | [#427](https://github.com/KenSuenobu/rust-pushrod/issues/427) | pushrod: [fix 2.4] Check box and radio button: focus outline around the label (done) |
 | ✅ 121 | [#428](https://github.com/KenSuenobu/rust-pushrod/issues/428) | pushrod: [fix 10.2] Transparent widgets show a white box on gray parents (done) |
 | ✅ 122 | [#429](https://github.com/KenSuenobu/rust-pushrod/issues/429) | pushrod: [fix 4.5] List view and table view: the outer frame is hidden by the rows (done) |
-| 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | pushrod: [fix 4.9] Table view header: white cells, black dividers, sort triangle at the right |
+| ✅ 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | pushrod: [fix 4.9] Table view header: white cells, black dividers, sort triangle at the right (done) |
 | 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border |
 | 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing |
 | 126 | [#433](https://github.com/KenSuenobu/rust-pushrod/issues/433) | pushrod: [fix 6.7] Modal backdrop: dither the window behind a dialog instead of blurring it |
@@ -2210,9 +2210,9 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] The header matches the table above.
-- [ ] Clicking a header still sorts; dragging a divider still resizes.
-- [ ] `showcase-table-view.png` and the `table-view` golden updated.
+- [x] The header matches the table above.
+- [x] Clicking a header still sorts; dragging a divider still resizes.
+- [x] `showcase-table-view.png` and the `table-view` golden updated.
 
 ### Step 124: Progress bar: inset the fill 2 px inside the border
 
