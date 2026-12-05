@@ -12,13 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Focus page: Tab order, Return for the default button, and Escape for Cancel.
+//! The Focus page: Tab order, Space and Return on a button, the default button, and Escape.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::geometry::size;
-use pushrod::widget::WidgetId;
+use pushrod::widget::{Behavior, Widget, WidgetId};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::text_field::TextField;
@@ -36,7 +36,7 @@ impl Page for FocusPage {
     }
 
     fn description(&self) -> &'static str {
-        "Keyboard focus: Tab and Shift-Tab move, Return presses OK, Escape presses Cancel."
+        "Keyboard focus: Tab and Shift-Tab move, Space and Return press, Escape presses Cancel."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
@@ -72,19 +72,22 @@ impl Page for FocusPage {
             root,
             Box::new(CheckBox::new("Send me updates").at(10, 104).size(240, 20)),
         );
-        ui.widgets().add_child(
-            root,
-            Box::new(Button::new("OK").at(10, 140).size(80, 24).default_action()),
-        );
-        ui.widgets().add_child(
-            root,
-            Box::new(
-                Button::new("Cancel")
-                    .at(100, 140)
-                    .size(80, 24)
-                    .cancel_action(),
-            ),
-        );
+        // Buttons take focus only when asked to, so Tab can reach them here.
+        let mut bold = Button::new("Bold").at(190, 140).size(80, 24).toggle();
+
+        bold.set_checked(true);
+
+        for mut button in [
+            Button::new("OK").at(10, 140).size(80, 24).default_action(),
+            Button::new("Cancel")
+                .at(100, 140)
+                .size(80, 24)
+                .cancel_action(),
+            bold,
+        ] {
+            button.set_behavior(button.behavior() | Behavior::FOCUSABLE);
+            ui.widgets().add_child(root, Box::new(button));
+        }
 
         label(ui, root, 10, 184, 480, "Tab: next    Shift-Tab: previous");
         label(
@@ -93,7 +96,7 @@ impl Page for FocusPage {
             10,
             206,
             480,
-            "Return: press OK    Escape: press Cancel",
+            "Space or Return: press the focused button",
         );
         label(
             ui,
@@ -101,7 +104,7 @@ impl Page for FocusPage {
             10,
             228,
             480,
-            "The focused widget is drawn with a dotted outline.",
+            "Return elsewhere: OK    Escape: Cancel",
         );
 
         root

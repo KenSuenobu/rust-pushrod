@@ -6,7 +6,7 @@ description: How a widget gets the keyboard, how Tab and the arrow keys move foc
 
 # Keyboard and focus
 
-One widget at a time has the **keyboard focus**. Key presses and typed text go to it, and a dotted outline is drawn on it (`VisualState::FOCUSED`, drawn by `paint::state_overlay`). With no focus, key presses go to the root widget, so Return and Escape still work in a form.
+One widget at a time has the **keyboard focus**. Key presses and typed text go to it, and a dotted outline is drawn on it (`VisualState::FOCUSED`, drawn by `paint::state_overlay`). It sits just inside the widget's border and is white on an inverted face; a widget can [move it or turn it off](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline). With no focus, key presses go to the root widget, so Return and Escape still work in a form.
 
 A widget can take focus when it is `Behavior::FOCUSABLE`, enabled, not hidden (nor inside a hidden parent), and not made inert by an open [modal dialog](#dialogs).
 
@@ -34,12 +34,24 @@ flowchart TD
     A --> E["Event::Activated for that widget<br/>+ EngineEvent::ActionTriggered"]
 ```
 
-- **Return** (and keypad Enter) activates the `Behavior::DEFAULT_ACTION` widget of the current form.
+- **Return** (and keypad Enter) activates the `Behavior::DEFAULT_ACTION` widget of the current form, unless the focused widget uses the key, as [a button does](#pressing-the-focused-button).
 - **Escape**, and **Cmd-.** on macOS, activates the `Behavior::CANCEL_ACTION` widget.
 - The **form** is the nearest ancestor of the focused widget (or the root) that contains such a widget; the lowest `WidgetId` wins. A dialog's OK button is therefore found before the window's own default button.
 - Key repeat does not activate a button.
 
 The activated widget receives no key; the application hears `Event::Activated { id }`, so register it with `engine.on_activate(id, ...)`.
+
+## Pressing the focused button
+
+A focused `Button`, `ImageButton`, or `GlyphButton` takes **Space** and **Return** (and keypad Enter) itself, as a click would: it emits `Clicked`, or `Toggled` for a toggle button. Return then does not reach the default button. Buttons are not focusable until you add `Behavior::FOCUSABLE`.
+
+| Key | A button has focus | Anything else, or no focus |
+|---|---|---|
+| **Space** | Presses that button | Goes to the focused widget |
+| **Return** | Presses that button | Presses the default button |
+| **Escape** | Presses the cancel button | Presses the cancel button |
+
+A focused default button is the exception: Return reaches it the usual way, so the application also hears `Event::Activated`. Presses with Ctrl, Alt, or Cmd held, and key repeats, do nothing.
 
 ## Mnemonics
 

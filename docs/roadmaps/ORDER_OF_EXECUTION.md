@@ -154,7 +154,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 114 | [#177](https://github.com/KenSuenobu/rust-pushrod/issues/177) | chassis: [2.8] Files |
 | **115** | checkpoint | **Chassis M2: shell and project complete** |
 | ✅ 116 | [#423](https://github.com/KenSuenobu/rust-pushrod/issues/423) | pushrod: [fix 7.2] Golden tests: render widgets the way the engine does (states, overlays, and parts) (done) |
-| 117 | [#424](https://github.com/KenSuenobu/rust-pushrod/issues/424) | pushrod: [fix 1.1] Focus outline: inset 2 px, visible on inverted faces, and placeable by the widget |
+| ✅ 117 | [#424](https://github.com/KenSuenobu/rust-pushrod/issues/424) | pushrod: [fix 1.1] Focus outline: inset 2 px, visible on inverted faces, and placeable by the widget (done) |
 | 118 | [#425](https://github.com/KenSuenobu/rust-pushrod/issues/425) | pushrod: [fix 2.3] Default button: a separate 2 px ring outside the button's own border |
 | 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | pushrod: [fix 2.6] Text field: solid focus ring outside the edit box, and bullets for passwords |
 | 120 | [#427](https://github.com/KenSuenobu/rust-pushrod/issues/427) | pushrod: [fix 2.4] Check box and radio button: focus outline around the label |
@@ -2107,11 +2107,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] A focused normal button shows a dotted outline with a 1 px gap inside its border (matches mockup 2.3-1's geometry).
-- [ ] A focused, toggled-on button shows a white dotted outline on black.
-- [ ] A focused default button shows the outline inside its face.
-- [ ] A widget can move the outline or turn it off; existing widgets that don't override keep working.
-- [ ] Goldens: `button-focused`, `button-toggled-focused`, `button-default-focused` (from the golden-test issue (#423)) match the above.
+- [x] A focused normal button shows a dotted outline with a 1 px gap inside its border (matches mockup 2.3-1's geometry).
+- [x] A focused, toggled-on button shows a white dotted outline on black.
+- [x] A focused default button shows the outline inside its face.
+- [x] A widget can move the outline or turn it off; existing widgets that don't override keep working.
+- [x] Goldens: `button-focused`, `button-toggled-focused`, `button-default-focused` (from the golden-test issue (#423)) match the above.
 
 ### Step 118: Default button: a separate 2 px ring outside the button's own border
 

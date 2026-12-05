@@ -54,6 +54,8 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 |---|---|---|
 | `Clicked { id, button, count }` | On release inside the button; with `activate_on_press`, on press and then on each repeat | `on_click(id, ..)` |
 
+A focused button (one given `Behavior::FOCUSABLE`) is also pressed by **Space** or **Return**; see [Pressing the focused button](../guides/keyboard-and-focus.md#pressing-the-focused-button).
+
 It also re-emits `PointerPressed`, `PointerReleased`, `PointerEntered` and `PointerExited`, so `on_press`, `on_release` and `on_hover` work as they do for a [Button](button.md). Like every widget it can still receive application-defined custom events in `handle_event`.
 
 ## How the repeat works

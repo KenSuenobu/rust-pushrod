@@ -176,6 +176,15 @@ impl Widget for TextField {
         &mut self.core
     }
 
+    /// The widget's background does not invert while pressed, so the outline stays black.
+    ///
+    /// # Returns
+    ///
+    /// Always `false`.
+    fn focus_on_dark(&self) -> bool {
+        false
+    }
+
     /// Returns `true`: the engine asks the system for text input while the field has the focus.
     ///
     /// # Returns

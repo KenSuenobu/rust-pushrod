@@ -31,7 +31,7 @@
 //!
 //! | Flag (builder) | Look | When activated | Emits |
 //! |---|---|---|---|
-//! | none | normal | release inside the button | `Clicked` |
+//! | none | normal | release inside the button; Space or Return while focused | `Clicked` |
 //! | `DEFAULT_ACTION` ([`Button::default_action`]) | 2 px border ring | also by Return | `Clicked` |
 //! | `CANCEL_ACTION` ([`Button::cancel_action`]) | normal | also by Escape | `Clicked` |
 //! | `TOGGLE` ([`Button::toggle`]) | inverted while checked | each activation flips it | `Toggled` |
@@ -42,16 +42,16 @@ use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
 use pushrod::error::Result;
-use pushrod::event::{EngineEvent, Event, EventCtx, Propagation};
+use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
-use pushrod::input::MouseButton;
+use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{
     Property, core_properties, expect_bool, expect_int, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
-use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
+use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 use std::cell::Cell;
 
 /// A push button with a text label.
@@ -70,6 +70,41 @@ pub struct Button {
     truncate: Truncate,
     truncated: Cell<bool>,
     literal: bool,
+}
+
+/// Returns whether an event is a key press that activates the focused button: Space, or Return
+/// (keypad Enter too) unless the button is the default one, which the core activates itself on
+/// Return.  Auto-repeats and presses with Ctrl, Alt or Cmd held do not count.
+///
+/// # Arguments
+///
+/// * `event` - The event the button received.
+/// * `button` - The button's ID.
+/// * `behavior` - The button's behavior flags.
+///
+/// # Returns
+///
+/// `true` if the button should activate.
+pub(crate) fn is_activation_key(event: &Event, button: WidgetId, behavior: Behavior) -> bool {
+    let Event::KeyPressed {
+        id,
+        key,
+        modifiers,
+        repeat: false,
+    } = event
+    else {
+        return false;
+    };
+
+    if *id != button || modifiers.intersects(Modifiers::CTRL | Modifiers::ALT | Modifiers::GUI) {
+        return false;
+    }
+
+    match key {
+        Key::Char(' ') => true,
+        Key::Return | Key::KpEnter => !behavior.contains(Behavior::DEFAULT_ACTION),
+        _ => false,
+    }
 }
 
 impl Widget for Button {
@@ -173,6 +208,28 @@ impl Widget for Button {
         info
     }
 
+    /// Returns where the focus outline goes: inside the face, a pixel clear of the frame, so a
+    /// default button's thicker frame does not hide it.
+    ///
+    /// # Returns
+    ///
+    /// The rectangle, or `None` if the button is too small.
+    fn focus_rect(&self) -> Option<Rect> {
+        let border = self.style().border_width.unwrap_or(self.ring_width());
+
+        paint::framed_focus_rect(self.get_size(), border)
+    }
+
+    /// Returns whether the face is drawn inverted, which needs a white focus outline.
+    ///
+    /// # Returns
+    ///
+    /// `true` while pressed or checked, unless a style sets the background.
+    fn focus_on_dark(&self) -> bool {
+        (self.state().contains(VisualState::PRESSED) || self.checked)
+            && self.style().background.is_none()
+    }
+
     /// Draws the button: a fill, the label inset by the border width, and a one-pixel frame.
     ///
     /// When selected, the colors are inverted (black background, white text).  Colors, border and
@@ -245,6 +302,11 @@ impl Widget for Button {
             }
 
             return Propagation::Continue;
+        }
+
+        if is_activation_key(event, self.get_id(), self.behavior()) {
+            self.activate(ctx, MouseButton::Left, 1);
+            return Propagation::Stop;
         }
 
         self.feed_controllers(event, ctx);
@@ -327,6 +389,9 @@ impl Button {
     pub fn new(label: impl Into<String>) -> Self {
         let mut core = WidgetCore::new(point(0, 0), size(100, 24));
 
+        // Space and Return arrive as key presses.  Set the mask first: adding a controller ORs
+        // in its own.
+        core.set_event_mask(EventMask::KEYBOARD);
         // The click controller needs presses and releases to click, and hover to follow the
         // pointer in and out of the button's bounds while pressed.
         core.add_controller(ClickController::new());

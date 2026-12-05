@@ -745,6 +745,32 @@ pub trait Widget: Any {
         }
     }
 
+    /// Returns the rectangle to outline while the `Widget` has keyboard focus (see
+    /// [`paint::state_overlay`](crate::paint::state_overlay)).
+    ///
+    /// Override it to move the outline, or return `None` to draw a focus look of your own in
+    /// [`paint`](Widget::paint).
+    ///
+    /// # Returns
+    ///
+    /// The rectangle, in the `Widget`'s coordinates: by default its bounds inset by
+    /// [`FOCUS_INSET`](crate::paint::FOCUS_INSET) pixels, or `None` if it is too small.
+    fn focus_rect(&self) -> Option<Rect> {
+        crate::paint::inset_rect(self.get_size(), crate::paint::FOCUS_INSET)
+    }
+
+    /// Returns whether the focus outline is on a dark background, so it must be white.
+    ///
+    /// Override it when the `Widget` does not invert while pressed (return `false`), or also
+    /// inverts while checked.
+    ///
+    /// # Returns
+    ///
+    /// By default, `true` while [`VisualState::PRESSED`] is set.
+    fn focus_on_dark(&self) -> bool {
+        self.state().contains(VisualState::PRESSED)
+    }
+
     /// Returns the `Widget`'s per-state appearance.
     ///
     /// # Returns

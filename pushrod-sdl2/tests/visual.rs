@@ -64,7 +64,7 @@ fn render(
         let mut painter = Sdl2Painter::new(canvas, fonts).with_images(images);
 
         widget.paint(&mut painter);
-        paint::state_overlay(&mut painter, s, widget.state());
+        paint::state_overlay(&mut painter, widget);
     }
 
     let bytes = canvas
@@ -109,14 +109,11 @@ fn render_composite(widget: Box<dyn Widget>) -> Pixels {
 }
 
 /// Goldens that are allowed to look like an earlier one.
-const SAME_LOOK: [&str; 4] = [
+const SAME_LOOK: [&str; 2] = [
     // Hover has no look of its own.
     "button-hovered",
     // A checked toggle button inverts, as a pressed button does.
     "button-toggled",
-    // The black focus outline can't be seen on a black border or face (issue #424).
-    "button-default-focused",
-    "button-toggled-focused",
 ];
 
 /// One widget in one state.

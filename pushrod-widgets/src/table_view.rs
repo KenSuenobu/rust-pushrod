@@ -1039,6 +1039,15 @@ impl Widget for TableView {
         &mut self.core
     }
 
+    /// The widget's background does not invert while pressed, so the outline stays black.
+    ///
+    /// # Returns
+    ///
+    /// Always `false`.
+    fn focus_on_dark(&self) -> bool {
+        false
+    }
+
     /// Lists the widget's properties: the core properties, then `row_height` and
     /// `header_height`.
     ///

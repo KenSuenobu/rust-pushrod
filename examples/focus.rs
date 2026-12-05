@@ -23,11 +23,11 @@ use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{point, size};
 use pushrod::input::InputEvent;
 use pushrod::input::{Key, Modifiers};
-use pushrod::paint::{self, Painter};
+use pushrod::paint::Painter;
 use pushrod::root_widget::RootWidget;
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 
-/// A form control that draws a focus outline (through `state_overlay`) and does nothing else.
+/// A form control that only takes focus.
 struct Control {
     core: WidgetCore,
 }
@@ -43,10 +43,8 @@ impl Widget for Control {
         &mut self.core
     }
 
-    /// Draws the control, with the dotted outline while it has focus.
-    fn paint(&self, p: &mut dyn Painter) {
-        paint::state_overlay(p, self.get_size(), self.state());
-    }
+    /// Draws nothing: the cache adds the dotted outline while the control has focus.
+    fn paint(&self, _p: &mut dyn Painter) {}
 
     /// Ignores events; the cache handles Tab, Return, and Escape.
     fn handle_event(&mut self, _event: &Event, _ctx: &mut EventCtx) -> Propagation {

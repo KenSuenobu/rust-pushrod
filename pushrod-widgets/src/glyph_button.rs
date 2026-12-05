@@ -29,6 +29,7 @@
 //! The repeat is driven by the core's animation ticks (`Event::Tick`), so it needs no timer from
 //! the application.
 
+use crate::button::is_activation_key;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -270,6 +271,11 @@ impl Widget for GlyphButton {
             return Propagation::Continue;
         }
 
+        if is_activation_key(event, self.get_id(), self.behavior()) {
+            self.emit_click(ctx, MouseButton::Left, 1);
+            return Propagation::Stop;
+        }
+
         self.feed_controllers(event, ctx);
 
         if matches!(
@@ -362,8 +368,8 @@ impl GlyphButton {
     pub fn new(glyph: char) -> Self {
         let mut core = WidgetCore::new(point(0, 0), size(24, 24));
 
-        // Tick drives the repeat.  Set the mask first: adding a controller ORs in its own classes.
-        core.set_event_mask(EventMask::TIMER);
+        // Tick drives the repeat, and Space and Return arrive as key presses.  Set the mask first: adding a controller ORs in its own classes.
+        core.set_event_mask(EventMask::TIMER | EventMask::KEYBOARD);
         // The click controller needs presses, releases and hover.
         core.add_controller(ClickController::new());
 

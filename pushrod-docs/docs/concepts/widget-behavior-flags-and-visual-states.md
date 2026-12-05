@@ -85,12 +85,34 @@ After a widget's `paint`, Pushrod calls `paint::state_overlay`, which draws the 
 | State | Overlay |
 |---|---|
 | `DISABLED` | A 50% white dither over the whole widget. |
-| `FOCUSED` | A dotted outline, one pixel inside the edge. |
+| `FOCUSED` | A dotted outline, by default two pixels inside the edge (see [The focus outline](#the-focus-outline)). |
 | `INDETERMINATE` | A dotted bar through the middle. |
 
 The other states (`PRESSED`, `CHECKED`, `HOVERED`, `DRAG_OVER`) depend on what the widget is, so the widget draws them itself by reading `self.state()` or, better, the effective `self.style()` in `paint`. Call `set_state` when one changes so the widget is repainted. Applications can restyle every state: see [Per-state appearance](./per-state-appearance.md).
 
 The overlay uses `Painter::dither_overlay`, which blends a color over every other pixel. A custom `Painter` backend must implement it.
+
+## The focus outline
+
+The outline is a dotted rectangle: every other pixel along each edge. Two `Widget` methods control it.
+
+| Method | Default | Override it to |
+|---|---|---|
+| `focus_rect()` | The widget's bounds inset by `paint::FOCUS_INSET` (2 px), leaving a one-pixel gap after a one-pixel border. | Move the outline, or return `None` and draw your own focus look in `paint`. |
+| `focus_on_dark()` | `true` while `PRESSED` is set, which draws the outline in white instead of black. | Return `false` if your widget does not invert while pressed, or also return `true` while checked if it inverts then. |
+
+`Button` and `ImageButton` draw a white outline while pressed or checked (unless a style sets their background), and keep it inside the thicker frame of a default button (`paint::framed_focus_rect`). Check boxes, radio buttons, text fields, sliders, lists, tables, containers, and icons keep a black outline while pressed.
+
+```rust
+// In `impl Widget for MyWidget`: outline only the 20 px header, and never invert.
+fn focus_rect(&self) -> Option<Rect> {
+    paint::inset_rect(size(self.get_size().w, 20), paint::FOCUS_INSET)
+}
+
+fn focus_on_dark(&self) -> bool {
+    false
+}
+```
 
 ## Try it
 

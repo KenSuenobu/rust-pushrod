@@ -46,7 +46,7 @@ A button gets its other behaviors from the core's `Behavior` flags. Set them wit
 
 | Builder | Flag | Look | Activated by | Emits |
 |---|---|---|---|---|
-| (none) | none | normal | release inside the button | `Clicked` |
+| (none) | none | normal | release inside the button; **Space** or **Return** while focused | `Clicked` |
 | `default_action()` | `DEFAULT_ACTION` | 2 px border ring | also **Return** | `Clicked` |
 | `cancel_action()` | `CANCEL_ACTION` | normal | also **Escape** (Cmd-. on macOS) | `Clicked` |
 | `toggle()` | `TOGGLE` | inverted while checked | each activation flips it | `Toggled { id, checked }`, not `Clicked` |
@@ -66,7 +66,7 @@ pub fn dialog_buttons() -> (Button, Button, Button) {
 }
 ```
 
-Return and Escape act on the form that holds the focus: the nearest enclosing widget that contains an enabled, visible default (or cancel) button. A disabled or hidden button is never activated by a key.
+A focusable button is also pressed by **Space** or **Return** while it has focus; see [Pressing the focused button](../guides/keyboard-and-focus.md#pressing-the-focused-button). Otherwise, Return and Escape act on the form that holds the focus: the nearest enclosing widget that contains an enabled, visible default (or cancel) button. A disabled or hidden button is never activated by a key.
 
 ```mermaid
 flowchart LR
@@ -98,11 +98,11 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 | Event | Emitted when | Callback |
 |---|---|---|
-| `Event::Clicked { id, button, count }` | The left button is released over the button while it is still pressed; with `activate_on_press`, when it goes down; for a default or cancel button, also on Return or Escape. | `engine.on_click(id, ..)` |
+| `Event::Clicked { id, button, count }` | The left button is released over the button while it is still pressed; with `activate_on_press`, when it goes down; on Space or Return while focused; for a default or cancel button, also on Return or Escape. | `engine.on_click(id, ..)` |
 | `Event::Toggled { id, checked }` | A toggle button is activated; `checked` is the new state. | `engine.on_toggle(id, ..)` |
 | `EngineEvent::DialogDismissRequested { id }` | A `dismisses_dialog` button is activated. Inside an open [modal dialog](../forms/modal-dialogs.md) it closes the dialog, and the `open_modal` callback receives the button's ID. | `ui.open_modal(..)`, `engine.on_engine_event(..)` |
 
-The application also still receives `Event::Activated { id }` when Return or Escape picks the button.
+The application also still receives `Event::Activated { id }` when the form's default or cancel key picks the button (Return or Escape), but not for Space, or for Return on a focused button that is not the default.
 
 ## Notes
 

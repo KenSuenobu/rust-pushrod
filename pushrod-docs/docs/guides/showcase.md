@@ -116,7 +116,7 @@ Some pages show behavior rather than a widget. They have no `widget_types`, so t
 | --- | --- |
 | **Text** (Core) | Justify left, center, and right; truncate at the end, start, or middle; wrap by word. |
 | **Appearance** (Core) | Normal, checked, mixed, and disabled widgets side by side. **Hover, press, or Tab** to a widget to see those states. |
-| **Focus and Tab** (Core) | **Click a field, then press Tab or Shift-Tab** to move. **Return** presses OK; **Escape** presses Cancel. |
+| **Focus and Tab** (Core) | **Click a field, then press Tab or Shift-Tab** to move. **Space** or **Return** presses the focused button (Bold toggles); with no button focused, **Return** presses OK. **Escape** presses Cancel. |
 | **Dialogs and Alerts** (Core) | **Click *Information*, *Warning*, or *Question*.** The window behind goes inert; choose a button, or press Return or Escape. The page reports the button chosen. |
 | **Row and Column** (Layouts) | The same three buttons placed left to right and top to bottom. |
 | **Form Layout** (Layouts) | **Drag the *Form width* slider** left. Labels sit beside their fields while the form is wide, and move above them when it is narrow. |
