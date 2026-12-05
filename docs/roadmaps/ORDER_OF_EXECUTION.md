@@ -153,7 +153,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 113 | [#176](https://github.com/KenSuenobu/rust-pushrod/issues/176) | chassis: [2.6] Images and icons |
 | ✅ 114 | [#177](https://github.com/KenSuenobu/rust-pushrod/issues/177) | chassis: [2.8] Files |
 | **115** | checkpoint | **Chassis M2: shell and project complete** |
-| 116 | [#423](https://github.com/KenSuenobu/rust-pushrod/issues/423) | pushrod: [fix 7.2] Golden tests: render widgets the way the engine does (states, overlays, and parts) |
+| ✅ 116 | [#423](https://github.com/KenSuenobu/rust-pushrod/issues/423) | pushrod: [fix 7.2] Golden tests: render widgets the way the engine does (states, overlays, and parts) (done) |
 | 117 | [#424](https://github.com/KenSuenobu/rust-pushrod/issues/424) | pushrod: [fix 1.1] Focus outline: inset 2 px, visible on inverted faces, and placeable by the widget |
 | 118 | [#425](https://github.com/KenSuenobu/rust-pushrod/issues/425) | pushrod: [fix 2.3] Default button: a separate 2 px ring outside the button's own border |
 | 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | pushrod: [fix 2.6] Text field: solid focus ring outside the edit box, and bullets for passwords |
@@ -2090,10 +2090,10 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] No two goldens for different states of the same widget are pixel-identical, except `button-hovered` (hover has no look of its own by design).
-- [ ] The scroll bar goldens show the arrows, track, and thumb.
-- [ ] The new cases exist and render their parts.
-- [ ] `Button`, `GlyphButton`, `CheckBox`, `RadioButton` look pressed when only `VisualState::PRESSED` is set; existing behavior tests still pass.
+- [x] No two goldens for different states of the same widget are pixel-identical, except `button-hovered` (hover has no look of its own by design), `button-toggled` (inverts like a pressed button), and the two focused goldens whose outline is hidden until step 117.
+- [x] The scroll bar goldens show the arrows, track, and thumb.
+- [x] The new cases exist and render their parts.
+- [x] `Button`, `GlyphButton`, `CheckBox`, `RadioButton` look pressed when only `VisualState::PRESSED` is set; existing behavior tests still pass.
 
 ### Step 117: Focus outline: inset 2 px, visible on inverted faces, placeable by the widget
 

@@ -185,7 +185,7 @@ impl Widget for Button {
         let size = self.get_size();
         let style = self.style();
         let (background, foreground) = paint::pressed_colors(
-            self.selected || self.checked,
+            self.state().contains(VisualState::PRESSED) || self.checked,
             self.get_color(),
             self.style.font_color,
         );

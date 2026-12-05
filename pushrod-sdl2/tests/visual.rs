@@ -1,6 +1,9 @@
 //! Golden-image rendering tests (issue #70): every widget, in every visual state, is painted with
 //! SDL's software renderer, read back as pixels, and compared with a PNG in `tests/golden/`.
 //!
+//! * Widgets are drawn the way the engine draws them: `paint`, then `paint::state_overlay`.
+//!   Composites (a scroll bar, a list) go through a `WidgetCache` and the SDL2 backend, so their
+//!   parts are drawn too.
 //! * The software renderer is for tests only, because it is deterministic; applications draw on
 //!   the GPU.  The tests run on SDL's `dummy` video driver unless `SDL_VIDEODRIVER` is set, so CI
 //!   can run them under Xvfb (`xvfb-run`) with `SDL_VIDEODRIVER=x11`.
@@ -13,25 +16,27 @@
 //!
 //! The SDL checks share one test function because SDL's video subsystem is initialized once.
 
+use pushrod::cache::WidgetCache;
 use pushrod::geometry::{Rect, point, size};
-use pushrod::paint::Painter;
+use pushrod::paint;
 use pushrod::widget::{VisualState, Widget};
 use pushrod_sdl2::ImageCache;
 use pushrod_sdl2::Sdl2Painter;
 use pushrod_sdl2::font::FontCache;
+use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::prelude::*;
 use sdl2::image::InitFlag;
 use sdl2::pixels::{Color, PixelFormatEnum};
 use sdl2::render::Canvas;
 use sdl2::video::Window;
-use support::golden::{Comparison, Pixels, check_golden, compare, diff_image};
+use support::golden::{Comparison, Pixels, check_golden, compare, diff_image, load_png};
 
 mod support;
 
 /// The background every widget is painted over, so transparent widgets show up in the goldens.
 const BACKDROP: Color = Color::RGBA(236, 236, 236, 255);
 
-/// Paints one widget over the backdrop and reads its pixels.
+/// Paints one widget and its state overlay over the backdrop and reads its pixels.
 ///
 /// # Arguments
 ///
@@ -58,7 +63,8 @@ fn render(
     {
         let mut painter = Sdl2Painter::new(canvas, fonts).with_images(images);
 
-        widget.paint(&mut painter as &mut dyn Painter);
+        widget.paint(&mut painter);
+        paint::state_overlay(&mut painter, s, widget.state());
     }
 
     let bytes = canvas
@@ -75,12 +81,52 @@ fn render(
     }
 }
 
+/// Draws a composite widget and its parts as an application would, with a `WidgetCache` and the
+/// SDL2 backend in a window the widget's size.
+///
+/// # Arguments
+///
+/// * `widget` - The composite to draw.
+///
+/// # Returns
+///
+/// The window's pixels.
+fn render_composite(widget: Box<dyn Widget>) -> Pixels {
+    let settings = WindowSettings::new("golden composite", widget.get_size());
+    let mut backend = Sdl2Backend::new(&settings).unwrap();
+    let mut cache = WidgetCache::new();
+    let path = std::env::temp_dir().join(format!("pushrod-golden-{}.png", std::process::id()));
+
+    cache.add(widget);
+    cache.draw_loop(&mut backend);
+    backend.save_screenshot(path.to_str().unwrap()).unwrap();
+
+    let pixels = load_png(&path).unwrap();
+
+    std::fs::remove_file(&path).unwrap();
+
+    pixels
+}
+
+/// Goldens that are allowed to look like an earlier one.
+const SAME_LOOK: [&str; 4] = [
+    // Hover has no look of its own.
+    "button-hovered",
+    // A checked toggle button inverts, as a pressed button does.
+    "button-toggled",
+    // The black focus outline can't be seen on a black border or face (issue #424).
+    "button-default-focused",
+    "button-toggled-focused",
+];
+
 /// One widget in one state.
 struct Case {
     /// The golden's name.
     name: &'static str,
     /// The widget, already sized and in its state.
     widget: Box<dyn Widget>,
+    /// Whether the widget has parts, which only the cache draws.
+    composite: bool,
 }
 
 /// Builds a case with a widget in a visual state.
@@ -89,17 +135,35 @@ struct Case {
 ///
 /// * `name` - The golden's name.
 /// * `widget` - The widget.
-/// * `state` - The visual state to put it in.
+/// * `state` - The visual state flags to add to the widget's own.
 ///
 /// # Returns
 ///
 /// The case.
 fn case(name: &'static str, mut widget: impl Widget + 'static, state: VisualState) -> Case {
-    widget.set_state(state);
+    widget.set_state(widget.state() | state);
 
     Case {
         name,
         widget: Box::new(widget),
+        composite: false,
+    }
+}
+
+/// Builds a case for a composite widget at rest.
+///
+/// # Arguments
+///
+/// * `name` - The golden's name.
+/// * `widget` - The widget, whose parts are drawn too.
+///
+/// # Returns
+///
+/// The case.
+fn composite(name: &'static str, widget: impl Widget + 'static) -> Case {
+    Case {
+        composite: true,
+        ..case(name, widget, VisualState::empty())
     }
 }
 
@@ -114,6 +178,28 @@ fn cases() -> Vec<Case> {
     let mut field = TextField::new().size(160, 26);
 
     field.set_text("Hello Pushrod");
+
+    let toggled = || {
+        let mut button = Button::new("OK").toggle().size(100, 28);
+
+        button.set_checked(true);
+
+        button
+    };
+    let mut list = ListView::new(VecModel::new(["Apples", "Bananas", "Cherries"])).size(140, 90);
+
+    list.select(1);
+
+    let mut table = TableView::new(VecTable::new([
+        ["Apples", "12"],
+        ["Bananas", "7"],
+        ["Cherries", "30"],
+    ]))
+    .column(TableColumn::new("Fruit", 110))
+    .column(TableColumn::new("Count", 60))
+    .size(200, 110);
+
+    table.select(1);
 
     vec![
         case("button-normal", Button::new("OK").size(100, 28), none),
@@ -143,6 +229,13 @@ fn cases() -> Vec<Case> {
             none,
         ),
         case(
+            "button-default-focused",
+            Button::new("OK").default_action().size(100, 28),
+            VisualState::FOCUSED,
+        ),
+        case("button-toggled", toggled(), none),
+        case("button-toggled-focused", toggled(), VisualState::FOCUSED),
+        case(
             "check-box-unchecked",
             CheckBox::new("Remember me").size(140, 24),
             none,
@@ -155,7 +248,12 @@ fn cases() -> Vec<Case> {
         case(
             "check-box-indeterminate",
             CheckBox::new("Remember me").indeterminate().size(140, 24),
-            VisualState::INDETERMINATE,
+            none,
+        ),
+        case(
+            "check-box-focused",
+            CheckBox::new("Remember me").size(140, 24),
+            VisualState::FOCUSED,
         ),
         case(
             "check-box-disabled",
@@ -171,6 +269,11 @@ fn cases() -> Vec<Case> {
             "radio-button-on",
             RadioButton::new("Small").checked(true).size(120, 24),
             VisualState::CHECKED,
+        ),
+        case(
+            "radio-button-focused",
+            RadioButton::new("Small").size(120, 24),
+            VisualState::FOCUSED,
         ),
         case(
             "radio-button-disabled",
@@ -221,15 +324,10 @@ fn cases() -> Vec<Case> {
             ProgressBar::indeterminate().size(160, 18),
             none,
         ),
-        case(
-            "scroll-bar-vertical",
-            ScrollBar::vertical().size(16, 120),
-            none,
-        ),
-        case(
+        composite("scroll-bar-vertical", ScrollBar::vertical().size(16, 120)),
+        composite(
             "scroll-bar-horizontal",
             ScrollBar::horizontal().size(160, 16),
-            none,
         ),
         case("separator-horizontal", Separator::horizontal(140), none),
         case(
@@ -264,6 +362,21 @@ fn cases() -> Vec<Case> {
             TextField::new().placeholder("Name").size(160, 26),
             VisualState::FOCUSED,
         ),
+        case(
+            "text-field-disabled",
+            TextField::new().placeholder("Name").size(160, 26),
+            VisualState::DISABLED,
+        ),
+        composite("list-view", list),
+        composite("table-view", table),
+        composite(
+            "tab-view",
+            TabView::new()
+                .with_page("General")
+                .with_page("Colors")
+                .with_page("Fonts")
+                .size(220, 100),
+        ),
         case("image", ImageWidget::new(sample).size(96, 64), none),
         case(
             "custom-paint",
@@ -291,6 +404,12 @@ fn every_widget_and_state_matches_its_golden_image() {
     if std::env::var_os("SDL_VIDEODRIVER").is_none() {
         // SAFETY: set before any other thread in this test binary reads the environment.
         unsafe { std::env::set_var("SDL_VIDEODRIVER", "dummy") };
+    }
+
+    // Composites are drawn by the `Sdl2Backend`; the software renderer keeps them deterministic.
+    if std::env::var_os("SDL_RENDER_DRIVER").is_none() {
+        // SAFETY: as above.
+        unsafe { std::env::set_var("SDL_RENDER_DRIVER", "software") };
     }
 
     let sdl = sdl2::init().unwrap();
@@ -323,10 +442,25 @@ fn every_widget_and_state_matches_its_golden_image() {
 
     assert_eq!(first, again);
 
-    for case in &cases {
-        let pixels = render(&mut canvas, &mut fonts, &mut images, case.widget.as_ref());
+    let mut rendered: Vec<(&str, Pixels)> = Vec::new();
+
+    for case in cases {
+        let pixels = if case.composite {
+            render_composite(case.widget)
+        } else {
+            render(&mut canvas, &mut fonts, &mut images, case.widget.as_ref())
+        };
 
         failures.extend(check_golden(case.name, &pixels));
+
+        // A golden that looks like another can't catch a change to the look it is named after.
+        if !SAME_LOOK.contains(&case.name)
+            && let Some((other, _)) = rendered.iter().find(|(_, seen)| *seen == pixels)
+        {
+            failures.push(format!("{} looks the same as {other}", case.name));
+        }
+
+        rendered.push((case.name, pixels));
     }
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
