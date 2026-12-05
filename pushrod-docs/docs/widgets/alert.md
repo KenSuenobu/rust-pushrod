@@ -67,7 +67,7 @@ pub fn build() -> Engine<Files> {
 
 | Input | Chooses |
 |---|---|
-| **Return** | The default button, drawn with a heavier border. |
+| **Return** | The default button, drawn inside a [ring](./button.md#the-default-button). Its face lines up with the other buttons. |
 | **Escape** (or Cmd-. on macOS) | The last of the buttons given to `ui.alert`. |
 | **Click** | That button. |
 

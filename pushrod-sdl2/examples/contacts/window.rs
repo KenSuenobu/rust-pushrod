@@ -474,8 +474,9 @@ pub fn build(window: Size, app: &App) -> (Engine<App>, Ids) {
     // The button bar passes key presses on, so Space can activate the focused button.
     let buttons = add(&mut engine, main, KeyRelay::new(), fill_width());
 
+    // Centered, so the default button's face lines up with the others.
     if let Some(widget) = engine.widgets().get_mut(buttons) {
-        widget.set_layout(Box::new(Row::new().spacing(8)));
+        widget.set_layout(Box::new(Row::new().spacing(8).align(Align::Center)));
     }
 
     let new = engine.add_child_widget(buttons, Button::new("New").size(80, 24));

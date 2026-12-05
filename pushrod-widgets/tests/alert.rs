@@ -338,6 +338,51 @@ fn the_alert_widens_to_fit_many_buttons() {
     );
 }
 
+/// The bounds of each of the alert's buttons.
+fn button_bounds(h: &mut Harness) -> Vec<(Point, pushrod::geometry::Size)> {
+    h.handle()
+        .parts()
+        .buttons
+        .clone()
+        .into_iter()
+        .map(|id| {
+            let widget = h.engine.widgets().get(id).unwrap();
+
+            (widget.get_origin(), widget.get_size())
+        })
+        .collect()
+}
+
+#[test]
+fn the_default_buttons_face_lines_up_with_its_neighbor() {
+    let mut h = Harness::new();
+
+    h.open();
+
+    let bounds = button_bounds(&mut h);
+    let (ok, cancel) = (bounds[0], bounds[1]);
+
+    assert_eq!(cancel.1, size(BUTTON_WIDTH, BUTTON_HEIGHT));
+    assert_eq!(ok.1, size(BUTTON_WIDTH + 6, BUTTON_HEIGHT + 6));
+    // 3 px up and left of the slot, so the faces' tops and bottoms line up.
+    assert_eq!(ok.0.y + 3, cancel.0.y);
+    assert_eq!(ok.0.x + 3 + BUTTON_WIDTH as i32 + 12, cancel.0.x);
+}
+
+#[test]
+fn set_default_button_moves_the_ring_room() {
+    let mut h = Harness::new();
+
+    h.open_with(&["Delete", "Cancel"], 0, |handle, ui| {
+        assert!(handle.set_default_button(ui, 1));
+    });
+
+    let bounds = button_bounds(&mut h);
+
+    assert_eq!(bounds[0].1, size(BUTTON_WIDTH, BUTTON_HEIGHT));
+    assert_eq!(bounds[1].1, size(BUTTON_WIDTH + 6, BUTTON_HEIGHT + 6));
+}
+
 #[test]
 fn set_default_button_moves_return() {
     let mut h = Harness::new();

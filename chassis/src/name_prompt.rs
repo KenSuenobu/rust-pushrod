@@ -33,9 +33,9 @@
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::engine::Engine;
-use pushrod::geometry::Size;
+use pushrod::geometry::{Rect, Size};
 use pushrod::widget::{Behavior, Widget, WidgetId};
-use pushrod_widgets::button::Button;
+use pushrod_widgets::button::{Button, default_button_bounds};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
@@ -123,11 +123,13 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> NamePromptIds {
     let message = engine.add_child_widget(root, message);
     let ok_x = PROMPT_W as i32 - INSET - 2 * BUTTON.0 as i32 - 8;
     let buttons_y = PROMPT_H as i32 - INSET - BUTTON.1 as i32;
+    // OK is the default button: its face matches Cancel, and its ring reaches outside it.
+    let ok_bounds = default_button_bounds(Rect::new(ok_x, buttons_y, BUTTON.0, BUTTON.1));
     let ok = engine.add_child_widget(
         root,
         Button::new("OK")
-            .at(ok_x, buttons_y)
-            .size(BUTTON.0, BUTTON.1),
+            .at(ok_bounds.x, ok_bounds.y)
+            .size(ok_bounds.w, ok_bounds.h),
     );
     let cancel = engine.add_child_widget(
         root,

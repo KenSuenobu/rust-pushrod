@@ -88,6 +88,8 @@ pub struct Sdl2Painter<'a> {
     errors: Vec<Error>,
     /// Physical pixels per logical pixel.
     scale: f32,
+    /// Whether the `Widget` erased part of its surface, so it must be blended when composed.
+    see_through: bool,
 }
 
 impl<'a> std::fmt::Debug for Sdl2Painter<'a> {
@@ -128,7 +130,18 @@ impl<'a> Sdl2Painter<'a> {
             images: None,
             errors: Vec::new(),
             scale: 1.0,
+            see_through: false,
         }
+    }
+
+    /// Returns whether [`Painter::erase_rect`] was used, so the surface has transparent pixels
+    /// and must be blended onto what is beneath it.
+    ///
+    /// # Returns
+    ///
+    /// `true` once anything was erased.
+    pub(crate) fn is_see_through(&self) -> bool {
+        self.see_through
     }
 
     /// Sets the scale factor: how many physical pixels of the canvas make one logical pixel.
@@ -272,6 +285,16 @@ impl Painter for Sdl2Painter<'_> {
             .fill_rect(to_sdl_rect(to_physical(bounds, self.scale)));
 
         self.check(result);
+    }
+
+    /// Makes a rectangle transparent, and marks the surface as needing to be blended.
+    ///
+    /// # Arguments
+    ///
+    /// * `bounds` - The rectangle.
+    fn erase_rect(&mut self, bounds: Rect) {
+        self.see_through = true;
+        self.fill_rect(bounds, Color::RGBA(0, 0, 0, 0));
     }
 
     /// Draws a rectangle outline.

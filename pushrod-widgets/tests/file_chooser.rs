@@ -307,9 +307,10 @@ fn the_parts_are_laid_out_as_in_the_mockup() {
     assert_eq!(at(parts.filter), Rect::new(78, 64, 120, 22));
     assert_eq!(at(parts.list), Rect::new(16, 98, 418, 122));
     assert_eq!(at(parts.name), Rect::new(78, 228, 360, 22));
+    // The default button's face is the size of Cancel; its ring reaches 3 px outside.
     assert_eq!(
         at(parts.buttons[0]),
-        Rect::new(240, 270, BUTTON_WIDTH, BUTTON_HEIGHT)
+        Rect::new(237, 267, BUTTON_WIDTH + 6, BUTTON_HEIGHT + 6)
     );
     assert_eq!(
         at(parts.buttons[1]),

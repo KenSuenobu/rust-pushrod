@@ -155,7 +155,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | **115** | checkpoint | **Chassis M2: shell and project complete** |
 | ✅ 116 | [#423](https://github.com/KenSuenobu/rust-pushrod/issues/423) | pushrod: [fix 7.2] Golden tests: render widgets the way the engine does (states, overlays, and parts) (done) |
 | ✅ 117 | [#424](https://github.com/KenSuenobu/rust-pushrod/issues/424) | pushrod: [fix 1.1] Focus outline: inset 2 px, visible on inverted faces, and placeable by the widget (done) |
-| 118 | [#425](https://github.com/KenSuenobu/rust-pushrod/issues/425) | pushrod: [fix 2.3] Default button: a separate 2 px ring outside the button's own border |
+| ✅ 118 | [#425](https://github.com/KenSuenobu/rust-pushrod/issues/425) | pushrod: [fix 2.3] Default button: a separate 2 px ring outside the button's own border (done) |
 | 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | pushrod: [fix 2.6] Text field: solid focus ring outside the edit box, and bullets for passwords |
 | 120 | [#427](https://github.com/KenSuenobu/rust-pushrod/issues/427) | pushrod: [fix 2.4] Check box and radio button: focus outline around the label |
 | 121 | [#428](https://github.com/KenSuenobu/rust-pushrod/issues/428) | pushrod: [fix 10.2] Transparent widgets show a white box on gray parents |
@@ -2125,11 +2125,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] A default button shows a 2 px ring, a 1 px gap, and the normal 1 px face border, matching mockup 2.3-2.
-- [ ] In an alert and in the file chooser, the default button's face is the same size as the button beside it, and the faces' top and bottom edges line up.
-- [ ] Pressing the default button inverts the face only.
-- [ ] A focused default button shows the dotted outline inside the face.
-- [ ] Non-default buttons look exactly as before.
+- [x] A default button shows a 2 px ring, a 1 px gap, and the normal 1 px face border, matching mockup 2.3-2.
+- [x] In an alert and in the file chooser, the default button's face is the same size as the button beside it, and the faces' top and bottom edges line up.
+- [x] Pressing the default button inverts the face only.
+- [x] A focused default button shows the dotted outline inside the face.
+- [x] Non-default buttons look exactly as before.
 
 ### Step 119: Text field: solid focus ring outside the edit box, and bullets for passwords
 

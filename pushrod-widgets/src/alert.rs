@@ -21,7 +21,7 @@
 //! window receives input.  Choosing a button closes it, removes it from the window, and calls
 //! the completion closure with the button's index:
 //!
-//! * **Return** chooses the default button (drawn with a heavier border).
+//! * **Return** chooses the default button (drawn with a ring around it).
 //! * **Escape** (or Cmd-. on macOS) chooses the last of the buttons given to `alert`.
 //! * **Clicking** a button chooses it.
 //!
@@ -40,7 +40,7 @@
 //! ```
 
 use crate::boxed_label::BoxedLabel;
-use crate::button::Button;
+use crate::button::{Button, default_button_bounds};
 use crate::text::Text;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
@@ -206,6 +206,8 @@ pub struct Alert {
     labels: Vec<String>,
     default: usize,
     added: Vec<WidgetId>,
+    /// The buttons that are default buttons, which are placed with room for their ring.
+    ringed: Vec<WidgetId>,
 }
 
 impl Widget for Alert {
@@ -339,6 +341,15 @@ impl Composite for Alert {
         let buttons = self.parts.list(BUTTON_LIST);
 
         self.added.retain(|id| buttons.contains(id));
+        self.ringed = buttons
+            .iter()
+            .copied()
+            .filter(|id| {
+                cache
+                    .get(*id)
+                    .is_some_and(|b| b.behavior().contains(Behavior::DEFAULT_ACTION))
+            })
+            .collect();
 
         let added = self.added.len() as u32;
         let own = buttons.len() as u32 - added;
@@ -422,6 +433,13 @@ impl Composite for Alert {
             placements.push((*id, rect));
         }
 
+        // A default button's face fills the slot its neighbors fill; its ring reaches outside.
+        for (id, rect) in &mut placements {
+            if self.ringed.contains(id) {
+                *rect = default_button_bounds(*rect);
+            }
+        }
+
         placements
     }
 }
@@ -488,6 +506,7 @@ impl Alert {
             labels,
             default,
             added: Vec::new(),
+            ringed: Vec::new(),
         };
 
         alert.set_color(ALERT_COLOR);
@@ -611,7 +630,7 @@ impl Alert {
         Ok(removed)
     }
 
-    /// Makes a button the default: Return chooses it, and it is drawn with a heavier border.
+    /// Makes a button the default: Return chooses it, and it is drawn with a ring around it.
     /// The previous default stops being one.
     ///
     /// # Arguments
@@ -643,6 +662,8 @@ impl Alert {
             set_flag(cache, id, Behavior::DEFAULT_ACTION, position == index);
         }
 
+        // The ring moves with the default, and so do the two buttons' bounds.
+        cache.arrange_parts(alert)?;
         Ok(())
     }
 

@@ -133,7 +133,7 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     let buttons = add_filling(&mut engine, Panel::new());
 
     if let Some(widget) = engine.widgets().get_mut(buttons) {
-        widget.set_layout(Box::new(Row::new().spacing(8)));
+        widget.set_layout(Box::new(Row::new().spacing(8).align(Align::Center)));
     }
 
     engine.add_child_widget(buttons, Spacer::stretch());

@@ -126,7 +126,7 @@ pub fn main() -> Result<(), pushrod::error::Error> {
 
     if let Some(widget) = engine.widgets().get_mut(buttons) {
         widget.set_layout_params(fill_width());
-        widget.set_layout(Box::new(Row::new().spacing(8)));
+        widget.set_layout(Box::new(Row::new().spacing(8).align(Align::Center)));
     }
 
     // The spacer in the row pushes OK and Cancel to the right.

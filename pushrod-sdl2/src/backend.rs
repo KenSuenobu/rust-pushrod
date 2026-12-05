@@ -574,6 +574,7 @@ impl Backend for Sdl2Backend {
         let fonts = &mut self.fonts;
         let images = &mut self.images;
         let mut painted = Vec::new();
+        let mut see_through = false;
         let result = self
             .canvas
             .with_texture_canvas(&mut texture, |texture_canvas| {
@@ -582,8 +583,16 @@ impl Backend for Sdl2Backend {
                     .with_scale(scale);
 
                 paint(&mut painter);
+                see_through = painter.is_see_through();
                 painted = painter.take_errors();
             });
+
+        // Only a `Widget` that erased something is blended; the rest are copied as they are.
+        texture.set_blend_mode(if see_through {
+            BlendMode::Blend
+        } else {
+            BlendMode::None
+        });
 
         // The texture goes back even when drawing failed, so it is not leaked.
         if let Some(store) = self.textures.get_mut(&id) {

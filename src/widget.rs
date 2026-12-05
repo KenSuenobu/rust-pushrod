@@ -948,6 +948,17 @@ pub trait Widget: Any {
         self.core_mut().invalidated = state;
     }
 
+    /// Returns the size the application asked for with [`Widget::set_size`], which a layout
+    /// manager does not change.  An overriding [`size_hint`](Widget::size_hint) that adds to the
+    /// asked-for size starts from this, so it does not grow with every layout pass.
+    ///
+    /// # Returns
+    ///
+    /// The requested width and height in pixels.
+    fn requested_size(&self) -> Size {
+        self.core().requested_size
+    }
+
     /// Reports the `Widget`'s smallest, preferred, and largest size to a layout manager.
     ///
     /// The default is the override from [`Widget::set_size_hint`] if there is one; otherwise the

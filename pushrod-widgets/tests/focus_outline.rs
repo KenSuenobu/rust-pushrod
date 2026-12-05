@@ -67,10 +67,11 @@ fn a_pressed_or_toggled_button_outlines_in_white() {
 }
 
 #[test]
-fn a_default_button_outlines_inside_its_thicker_frame() {
+fn a_default_button_outlines_inside_its_face() {
+    // The face starts 3 px in; the outline is 2 px inside the face.
     assert_eq!(
         outline(&mut button().default_action(), VisualState::empty()),
-        Some((Rect::new(3, 3, 94, 22), Color::BLACK))
+        Some((Rect::new(5, 5, 90, 18), Color::BLACK))
     );
 }
 

@@ -207,8 +207,8 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     );
     let open = engine.add_widget(
         Button::new("Settings...")
-            .at(20, 56)
-            .size(120, 24)
+            .at(17, 53)
+            .size(126, 30)
             .default_action(),
     );
     let status = engine.add_widget(
@@ -253,8 +253,8 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     let save = engine.add_child_widget(
         dialog,
         Button::new("Save")
-            .at(256, 160)
-            .size(84, 24)
+            .at(253, 157)
+            .size(90, 30)
             .default_action()
             .dismisses_dialog(),
     );
@@ -286,8 +286,8 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     let confirm = engine.add_child_widget(
         alert,
         Button::new("Reset")
-            .at(156, 70)
-            .size(84, 24)
+            .at(153, 67)
+            .size(90, 30)
             .default_action()
             .dismisses_dialog(),
     );

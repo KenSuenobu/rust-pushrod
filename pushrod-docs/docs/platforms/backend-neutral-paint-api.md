@@ -24,6 +24,7 @@ Coordinates are relative to the widget's upper left-hand corner.
 |---|---|
 | `fill(color)` | Fills the whole surface. |
 | `fill_rect(bounds, color)` | Fills a rectangle. |
+| `erase_rect(bounds)` | Makes a rectangle transparent, so what is behind the widget shows through. Use it for any pixel you leave unpainted; a fill with a transparent color is not enough. |
 | `rect(bounds, color)` | Draws a one-pixel rectangle outline. |
 | `line(from, to, color)` | Draws a one-pixel line. |
 | `text(bounds, style, color, msg) -> Size` | Draws wrapped, justified text and returns the size drawn. |

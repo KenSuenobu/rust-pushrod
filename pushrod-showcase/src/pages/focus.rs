@@ -78,7 +78,7 @@ impl Page for FocusPage {
         bold.set_checked(true);
 
         for mut button in [
-            Button::new("OK").at(10, 140).size(80, 24).default_action(),
+            Button::new("OK").at(7, 137).size(86, 30).default_action(),
             Button::new("Cancel")
                 .at(100, 140)
                 .size(80, 24)
