@@ -21,6 +21,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#428] Transparent widgets show their parent, not a white box [KenSuenobu]
 - [#428] Buttons and boxed labels now default to a white face [KenSuenobu]
+- [#428] Disabled widgets no longer look pressed when clicked [KenSuenobu]
 
 ## [0.4.5] - 2026-12-05
 
