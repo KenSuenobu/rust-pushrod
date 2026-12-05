@@ -15,13 +15,14 @@
 
 //! Tests for the `ListView`: a virtualized list of rows from a `ListModel`.
 
+use pushrod::appearance::StateStyle;
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::color::Color;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
-use pushrod::geometry::{Rect, size};
+use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
-use pushrod::widget::{Widget, WidgetId};
+use pushrod::widget::{VisualState, Widget, WidgetId};
 use pushrod_widgets::list_view::{
     ICON_SIZE, ListModel, ListRow, ListView, ModelChange, RowStyle, SelectionMode, VecModel,
 };
@@ -30,7 +31,7 @@ use std::time::Duration;
 /// What the callbacks saw, in order.
 type Log = Vec<String>;
 
-/// A window with one 200 by 100 list (five 20-pixel rows) at (10, 10).
+/// A window with one 200 by 102 list (five 20-pixel rows) at (10, 10).
 struct Fixture {
     engine: Engine<Log>,
     backend: HeadlessBackend,
@@ -67,7 +68,7 @@ impl Fixture {
         Self::new(
             ListView::new(model)
                 .at(10, 10)
-                .size(200, 100)
+                .size(200, 102)
                 .selection_mode(mode),
         )
     }
@@ -86,7 +87,7 @@ impl Fixture {
 
     /// Clicks the visible slot `slot` (0 is the top row) with modifiers held.
     fn click(&mut self, slot: i32, modifiers: Modifiers, count: u8) {
-        let at = pushrod::geometry::point(30, 10 + slot * 20 + 5);
+        let at = point(30, 10 + slot * 20 + 5);
 
         self.send(InputEvent::ModifiersChanged(modifiers));
         self.send(InputEvent::MouseDown {
@@ -165,10 +166,10 @@ fn scrolling_recycles_the_same_row_widgets() {
     let before = f.list().typed_parts().rows;
 
     f.send(InputEvent::MouseMove {
-        position: pushrod::geometry::point(30, 30),
+        position: point(30, 30),
     });
     f.send(InputEvent::Wheel {
-        delta: pushrod::geometry::point(0, -10),
+        delta: point(0, -10),
     });
 
     assert_eq!(f.list().top_row(), 30);
@@ -310,7 +311,7 @@ fn return_activates_the_cursor_row() {
 #[test]
 fn type_ahead_jumps_to_matching_rows() {
     let model = VecModel::new(["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Date"]);
-    let mut f = Fixture::new(ListView::new(model).at(10, 10).size(200, 100));
+    let mut f = Fixture::new(ListView::new(model).at(10, 10).size(200, 102));
 
     f.click(0, Modifiers::empty(), 1);
     f.key(Key::Char('b'), Modifiers::empty());
@@ -329,7 +330,7 @@ fn type_ahead_restarts_after_a_pause() {
     let mut f = Fixture::new(
         ListView::new(model)
             .at(10, 10)
-            .size(200, 100)
+            .size(200, 102)
             .type_ahead_timeout(Duration::ZERO),
     );
 
@@ -473,7 +474,7 @@ fn row_style_callback_styles_model_rows() {
     let mut f = Fixture::new(
         ListView::new(model)
             .at(10, 10)
-            .size(200, 100)
+            .size(200, 102)
             .row_style(|row| RowStyle {
                 color: (row % 2 == 1).then_some(Color::RGB(200, 0, 0)),
                 ..RowStyle::default()
@@ -512,7 +513,7 @@ fn row_style_icon_is_drawn_before_the_text_and_inverted_when_selected() {
     let mut f = Fixture::new(
         ListView::new(model)
             .at(10, 10)
-            .size(200, 100)
+            .size(200, 102)
             .row_style(|row| RowStyle {
                 icon: (row == 0).then(|| "form.png".to_string()),
                 indent: Some(18),
@@ -576,7 +577,7 @@ fn programmatic_selection_emits_nothing_and_scrolls() {
 
 #[test]
 fn an_empty_model_is_harmless() {
-    let mut f = Fixture::new(ListView::new(VecModel::default()).at(10, 10).size(200, 100));
+    let mut f = Fixture::new(ListView::new(VecModel::default()).at(10, 10).size(200, 102));
 
     f.key(Key::Down, Modifiers::empty());
     f.key(Key::Return, Modifiers::empty());
@@ -615,7 +616,7 @@ fn a_custom_model_reports_changes_by_range() {
             pending: Vec::new(),
         })
         .at(10, 10)
-        .size(200, 100),
+        .size(200, 102),
     );
 
     {
@@ -648,4 +649,64 @@ fn row_height_is_a_property() {
             .set_property("row_height", &PropertyValue::Int(0))
             .is_err()
     );
+}
+
+/// Returns a part's rectangle in the list's own coordinates.
+fn part_rect(f: &mut Fixture, id: WidgetId) -> Rect {
+    let part = f.engine.widgets().get(id).unwrap();
+    let (origin, area) = (part.get_origin(), part.get_size());
+
+    Rect::new(origin.x, origin.y, area.w, area.h)
+}
+
+#[test]
+fn rows_sit_inside_the_frame() {
+    let mut f = Fixture::numbered(3, SelectionMode::Single);
+    let parts = f.list().typed_parts();
+
+    assert_eq!(part_rect(&mut f, parts.rows[0]), Rect::new(1, 1, 198, 20));
+    assert_eq!(part_rect(&mut f, parts.rows[1]), Rect::new(1, 21, 198, 20));
+    assert_eq!(f.list().row_origin(1), Some(point(1, 21)));
+}
+
+#[test]
+fn rows_end_at_the_scroll_bar_which_shares_the_frame() {
+    let mut f = Fixture::numbered(50, SelectionMode::Single);
+    let parts = f.list().typed_parts();
+
+    assert_eq!(part_rect(&mut f, parts.rows[0]), Rect::new(1, 1, 183, 20));
+    assert_eq!(part_rect(&mut f, parts.scroll), Rect::new(184, 0, 16, 102));
+}
+
+#[test]
+fn only_whole_rows_inside_the_frame_are_visible() {
+    let list = ListView::new(VecModel::new(["a"])).size(200, 101);
+
+    assert_eq!(list.visible_rows(), 4);
+
+    let list = ListView::new(VecModel::new(["a"])).size(200, 102);
+
+    assert_eq!(list.visible_rows(), 5);
+}
+
+#[test]
+fn a_zero_border_width_removes_the_frame() {
+    let mut list = ListView::new(VecModel::new(["a", "b"]))
+        .at(10, 10)
+        .size(200, 40);
+
+    list.set_style(
+        VisualState::empty(),
+        StateStyle {
+            border_width: Some(0),
+            ..StateStyle::default()
+        },
+    );
+
+    let mut f = Fixture::new(list);
+    let rows = f.list().typed_parts().rows;
+
+    assert_eq!(f.list().visible_rows(), 2);
+    assert_eq!(part_rect(&mut f, rows[0]), Rect::new(0, 0, 200, 20));
+    assert_eq!(f.list().row_origin(1), Some(point(0, 20)));
 }

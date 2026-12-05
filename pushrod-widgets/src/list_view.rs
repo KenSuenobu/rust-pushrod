@@ -39,6 +39,8 @@
 //! * **Keyboard:** Up, Down, Page Up, Page Down, Home, and End move the selection; typing
 //!   letters jumps to the next row that starts with them; Return activates; Ctrl+A selects all
 //!   (not in single mode).
+//! * **Frame:** the rows sit inside a one-pixel frame.  A style with `border_width: Some(0)`
+//!   removes it, for a list set flat into a pane; the rows then reach the list's edges.
 //! * **Mouse:** a click selects, a double-click activates, and the wheel scrolls three rows.
 //! * **Icons:** a [`ListView::row_style`] callback can give a row an indent and an icon, an
 //!   image drawn [`ICON_SIZE`] pixels square before the text and inverted when the row is
@@ -85,6 +87,10 @@ pub const WHEEL_ROWS: i32 = 3;
 
 /// The default time after which type-ahead starts a new search.
 pub const TYPE_AHEAD_TIMEOUT: Duration = Duration::from_millis(1000);
+
+/// The width of the frame around the list, in pixels; the rows sit inside it.  The table view
+/// uses the same frame.
+pub(crate) const FRAME: u32 = 1;
 
 /// The space between a row's left edge and its text, in pixels.
 const ROW_PADDING: i32 = 4;
@@ -710,7 +716,8 @@ impl Widget for ListView {
         }
     }
 
-    /// Fills the background white behind the rows.
+    /// Fills the background white behind the rows and draws the one-pixel frame around them,
+    /// unless the list's style sets `border_width` to `0`.
     ///
     /// # Arguments
     ///
@@ -719,7 +726,9 @@ impl Widget for ListView {
         let size = self.get_size();
 
         paint::fill(p, self.style().background.unwrap_or(Color::WHITE));
-        paint::border(p, size, Color::BLACK, 1);
+        if self.frame() > 0 {
+            paint::border(p, size, Color::BLACK, FRAME as u8);
+        }
     }
 
     /// Describes the list for assistive technology: a group whose value is the selected rows.
@@ -934,26 +943,31 @@ impl Composite for ListView {
         }
     }
 
-    /// Places the rows from the top, one `row_height` apart, and the scroll bar along the right
-    /// edge when the model has more rows than fit.
+    /// Places the rows inside the one-pixel frame, one `row_height` apart, and the scroll bar
+    /// along the right edge when the model has more rows than fit.  The scroll bar is as tall as
+    /// the list, so its border shares the frame's top, right, and bottom edges.
     ///
     /// # Returns
     ///
     /// Each part and its rectangle.
     fn layout_parts(&self) -> Vec<(WidgetId, Rect)> {
         let frame = self.get_size();
-        let bar = self.bar_shown();
-        let width = frame
-            .w
-            .saturating_sub(if bar { DEFAULT_THICKNESS } else { 0 });
+        let edge = self.frame();
+        // Rows end at the scroll bar's left border, or at the frame without a scroll bar.
+        let right = if self.bar_shown() {
+            DEFAULT_THICKNESS
+        } else {
+            edge
+        };
+        let width = frame.w.saturating_sub(edge + right);
         let mut placed = Vec::with_capacity(self.pool + 1);
 
         for (i, id) in self.parts.list("row").into_iter().enumerate() {
             placed.push((
                 id,
                 Rect::new(
-                    0,
-                    (i as u32 * self.row_height) as i32,
+                    edge as i32,
+                    (edge + i as u32 * self.row_height) as i32,
                     width,
                     self.row_height,
                 ),
@@ -961,7 +975,9 @@ impl Composite for ListView {
         }
 
         if let Some(id) = self.parts.get("scroll") {
-            placed.push((id, Rect::new(width as i32, 0, DEFAULT_THICKNESS, frame.h)));
+            let x = frame.w.saturating_sub(DEFAULT_THICKNESS) as i32;
+
+            placed.push((id, Rect::new(x, 0, DEFAULT_THICKNESS, frame.h)));
         }
 
         placed
@@ -1046,21 +1062,50 @@ impl ListView {
         };
 
         list.set_behavior(Behavior::FOCUSABLE);
-        list.pool = list.fit_rows(200);
+        list.pool = list.pool_rows(200);
         list
     }
 
-    /// Returns how many rows of the current row height fit in a height.
+    /// Returns the width of the list's frame: one pixel, or none when its style sets
+    /// `border_width` to `0`.
+    ///
+    /// # Returns
+    ///
+    /// The width in pixels.
+    fn frame(&self) -> u32 {
+        if self.style().border_width == Some(0) {
+            0
+        } else {
+            FRAME
+        }
+    }
+
+    /// Returns how many row widgets to create for a height.  The frame is not subtracted, so a
+    /// list whose frame is removed after it is sized still has a widget for every row.
     ///
     /// # Arguments
     ///
-    /// * `height` - The height in pixels.
+    /// * `height` - The list's height in pixels.
+    ///
+    /// # Returns
+    ///
+    /// The number of row widgets, at least `1`.
+    fn pool_rows(&self, height: u32) -> usize {
+        ((height / self.row_height.max(1)) as usize).max(1)
+    }
+
+    /// Returns how many rows of the current row height fit inside the frame of a list of a
+    /// height.
+    ///
+    /// # Arguments
+    ///
+    /// * `height` - The list's height in pixels, frame included.
     ///
     /// # Returns
     ///
     /// The number of whole rows, at least `1`.
     fn fit_rows(&self, height: u32) -> usize {
-        ((height / self.row_height.max(1)) as usize).max(1)
+        ((height.saturating_sub(2 * self.frame()) / self.row_height.max(1)) as usize).max(1)
     }
 
     /// Sets the upper left-hand corner, relative to the parent `Widget`.
@@ -1092,7 +1137,7 @@ impl ListView {
     #[must_use]
     pub fn size(mut self, width: u32, height: u32) -> Self {
         Widget::set_size(&mut self, size(width, height));
-        self.pool = self.fit_rows(height);
+        self.pool = self.pool_rows(height);
         self
     }
 
@@ -1124,7 +1169,7 @@ impl ListView {
     #[must_use]
     pub fn row_height(mut self, pixels: u32) -> Self {
         self.row_height = pixels.max(1);
-        self.pool = self.fit_rows(self.get_size().h);
+        self.pool = self.pool_rows(self.get_size().h);
         self
     }
 
@@ -1188,7 +1233,7 @@ impl ListView {
     ///
     /// # Returns
     ///
-    /// The count: the height over the row height, at most the pool size.
+    /// The count: the height inside the frame over the row height, at most the pool size.
     pub fn visible_rows(&self) -> usize {
         self.fit_rows(self.get_size().h).min(self.pool.max(1))
     }
@@ -1730,7 +1775,11 @@ impl ListView {
     pub fn row_origin(&self, row: usize) -> Option<Point> {
         let slot = row.checked_sub(self.top)?;
 
-        (slot < self.visible_rows() && row < self.len)
-            .then(|| point(0, (slot as u32 * self.row_height) as i32))
+        (slot < self.visible_rows() && row < self.len).then(|| {
+            let edge = self.frame();
+            let y = edge + slot as u32 * self.row_height;
+
+            point(edge as i32, y as i32)
+        })
     }
 }

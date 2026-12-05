@@ -35,7 +35,7 @@ type Log = Vec<String>;
 const X: i32 = 10;
 const Y: i32 = 10;
 
-/// A window with one 300 by 122 table (a 22-pixel header and five 20-pixel rows) at (10, 10).
+/// A window with one 300 by 124 table (a 22-pixel header and five 20-pixel rows) at (10, 10).
 struct Fixture {
     engine: Engine<Log>,
     backend: HeadlessBackend,
@@ -84,7 +84,7 @@ impl Fixture {
         Self::new(
             TableView::new(model)
                 .at(X, Y)
-                .size(300, 122)
+                .size(300, 124)
                 .column(TableColumn::new("Name", 150))
                 .column(TableColumn::new("Size", 80).align(TextJustify::Right))
                 .column(TableColumn::new("Modified", 70).sortable(false)),
@@ -326,7 +326,7 @@ fn text_sorts_without_regard_to_case() {
     let mut f = Fixture::new(
         TableView::new(model)
             .at(X, Y)
-            .size(300, 122)
+            .size(300, 124)
             .column(TableColumn::new("Fruit", 150)),
     );
 
@@ -385,7 +385,8 @@ fn dragging_a_header_edge_resizes_the_column() {
     let slots_right = f.table().typed_parts().headers[1];
     let x = f.engine.widgets().get(slots_right).unwrap().get_origin().x;
 
-    assert_eq!(x, 180);
+    // The columns start inside the one-pixel frame.
+    assert_eq!(x, 181);
 }
 
 #[test]
@@ -572,7 +573,7 @@ fn add_column_fails_when_every_header_cell_is_used() {
     let mut f = Fixture::new(
         TableView::new(model)
             .at(X, Y)
-            .size(300, 122)
+            .size(300, 124)
             .max_columns(2)
             .column(TableColumn::new("A", 50))
             .column(TableColumn::new("B", 50)),
@@ -692,4 +693,42 @@ fn a_vec_table_sorts_numbers_as_numbers() {
     model.sort(0, false);
 
     assert_eq!(model.cell(0, 0), "100");
+}
+
+/// Returns a part's rectangle as `(x, y, width, height)`.
+fn part_rect(f: &mut Fixture, id: WidgetId) -> (i32, i32, u32, u32) {
+    let part = f.engine.widgets().get(id).unwrap();
+    let (origin, area) = (part.get_origin(), part.get_size());
+
+    (origin.x, origin.y, area.w, area.h)
+}
+
+#[test]
+fn the_header_and_rows_sit_inside_the_frame() {
+    let mut f = Fixture::files(3);
+    let parts = f.table().typed_parts();
+
+    assert_eq!(part_rect(&mut f, parts.headers[0]), (1, 1, 150, 22));
+    assert_eq!(part_rect(&mut f, parts.rows[0]), (1, 23, 298, 20));
+    assert_eq!(part_rect(&mut f, parts.rows[1]), (1, 43, 298, 20));
+}
+
+#[test]
+fn rows_end_at_the_scroll_bar_which_shares_the_frame() {
+    let mut f = Fixture::files(30);
+    let parts = f.table().typed_parts();
+
+    assert_eq!(part_rect(&mut f, parts.rows[0]), (1, 23, 283, 20));
+    assert_eq!(part_rect(&mut f, parts.scroll), (284, 22, 16, 102));
+}
+
+#[test]
+fn only_whole_rows_inside_the_frame_are_visible() {
+    let table = TableView::new(VecTable::new([["a"]]));
+
+    assert_eq!(table.size(300, 123).visible_rows(), 4);
+
+    let table = TableView::new(VecTable::new([["a"]]));
+
+    assert_eq!(table.size(300, 124).visible_rows(), 5);
 }

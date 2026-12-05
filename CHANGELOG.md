@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.4.7] - 2026-12-05
+
+### Fixed
+
+- [#429] List and table views show a full 1 px frame around rows [KenSuenobu]
+
 ## [0.4.6] - 2026-12-05
 
 ### Fixed

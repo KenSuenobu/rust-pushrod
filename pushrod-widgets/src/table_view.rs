@@ -55,7 +55,9 @@
 //!   V -- SelectionChanged / Activated / ColumnResized --> A
 //! ```
 
-use crate::list_view::{DEFAULT_ROW_HEIGHT, ModelChange, RowStyle, SelectionMode, WHEEL_ROWS};
+use crate::list_view::{
+    DEFAULT_ROW_HEIGHT, FRAME, ModelChange, RowStyle, SelectionMode, WHEEL_ROWS,
+};
 use crate::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
@@ -1103,12 +1105,21 @@ impl Widget for TableView {
         paint::fill(p, self.style().background.unwrap_or(Color::WHITE));
         // The header strip shows beside the last header when the columns do not fill the width.
         p.fill_rect(
-            Rect::new(0, 0, size.w, self.header_height),
+            Rect::new(
+                FRAME as i32,
+                FRAME as i32,
+                size.w.saturating_sub(2 * FRAME),
+                self.header_height,
+            ),
             HEADER_BACKGROUND,
         );
+
+        // The last pixel row of the header, which starts inside the frame.
+        let bottom = (FRAME + self.header_height) as i32 - 1;
+
         p.line(
-            point(0, self.header_height as i32 - 1),
-            point(size.w as i32 - 1, self.header_height as i32 - 1),
+            point(0, bottom),
+            point(size.w as i32 - 1, bottom),
             Color::BLACK,
         );
         paint::border(p, size, Color::BLACK, 1);
@@ -1158,7 +1169,8 @@ impl Widget for TableView {
                 count,
             } if ctx.phase() == EventPhase::Bubble || *id == self.get_id() => {
                 if let Some(column) = self.header_for_part(*id) {
-                    let x = position.x - ctx.origin().x;
+                    // Columns are measured from inside the frame.
+                    let x = position.x - ctx.origin().x - FRAME as i32;
 
                     self.press_header(column, x, position.x, ctx);
 
@@ -1399,8 +1411,9 @@ impl Composite for TableView {
         }
     }
 
-    /// Places the header cells across the top, the rows below them one `row_height` apart, and
-    /// the scroll bar along the right edge when the model has more rows than fit.
+    /// Places the header cells across the top inside the one-pixel frame, the rows below them one
+    /// `row_height` apart, and the scroll bar along the right edge, sharing the frame's right and
+    /// bottom edges, when the model has more rows than fit.
     ///
     /// # Returns
     ///
@@ -1411,15 +1424,23 @@ impl Composite for TableView {
         let mut placed = Vec::with_capacity(self.pool + self.header_pool + 1);
 
         for (id, slot) in self.parts.list("header").into_iter().zip(self.slots()) {
-            placed.push((id, Rect::new(slot.x, 0, slot.width, self.header_height)));
+            placed.push((
+                id,
+                Rect::new(
+                    FRAME as i32 + slot.x,
+                    FRAME as i32,
+                    slot.width,
+                    self.header_height,
+                ),
+            ));
         }
 
         for (i, id) in self.parts.list("row").into_iter().enumerate() {
             placed.push((
                 id,
                 Rect::new(
-                    0,
-                    (self.header_height + i as u32 * self.row_height) as i32,
+                    FRAME as i32,
+                    (FRAME + self.header_height + i as u32 * self.row_height) as i32,
                     width,
                     self.row_height,
                 ),
@@ -1430,7 +1451,7 @@ impl Composite for TableView {
             placed.push((
                 id,
                 Rect::new(
-                    width as i32,
+                    frame.w.saturating_sub(DEFAULT_THICKNESS) as i32,
                     self.header_height as i32,
                     DEFAULT_THICKNESS,
                     frame.h.saturating_sub(self.header_height),
@@ -1532,7 +1553,8 @@ impl TableView {
         table
     }
 
-    /// Returns how many rows of the current row height fit in a height, below the header.
+    /// Returns how many rows of the current row height fit below the header and inside the
+    /// frame of a table of a height.
     ///
     /// # Arguments
     ///
@@ -1542,7 +1564,9 @@ impl TableView {
     ///
     /// The number of whole rows, at least `1`.
     fn fit_rows(&self, height: u32) -> usize {
-        ((height.saturating_sub(self.header_height) / self.row_height.max(1)) as usize).max(1)
+        let rows = height.saturating_sub(self.header_height + 2 * FRAME);
+
+        ((rows / self.row_height.max(1)) as usize).max(1)
     }
 
     /// Sets the upper left-hand corner, relative to the parent `Widget`.
@@ -1816,7 +1840,8 @@ impl TableView {
     ///
     /// # Returns
     ///
-    /// The count: the height under the header over the row height, at most the pool size.
+    /// The count: the height under the header and inside the frame over the row height, at most
+    /// the pool size.
     pub fn visible_rows(&self) -> usize {
         self.fit_rows(self.get_size().h).min(self.pool.max(1))
     }
@@ -2066,17 +2091,21 @@ impl TableView {
         self.request_arrange_parts();
     }
 
-    /// Returns the width the rows and headers share: the table less the scroll bar, if shown.
+    /// Returns the width the rows and headers share: the table less its frame and the scroll
+    /// bar, if shown.
     ///
     /// # Returns
     ///
     /// The width in pixels.
     fn content_width(&self) -> u32 {
-        self.get_size().w.saturating_sub(if self.bar_shown() {
+        // The columns end at the scroll bar's left border, or at the frame without a scroll bar.
+        let right = if self.bar_shown() {
             DEFAULT_THICKNESS
         } else {
-            0
-        })
+            FRAME
+        };
+
+        self.get_size().w.saturating_sub(FRAME + right)
     }
 
     /// Works out where each column is, leaving out the columns that start past the right edge
@@ -2216,7 +2245,7 @@ impl TableView {
     /// # Arguments
     ///
     /// * `column` - The column pressed.
-    /// * `x` - The pointer's x in the table's own coordinates.
+    /// * `x` - The pointer's x from the inside of the table's left frame.
     /// * `window_x` - The pointer's x in window coordinates (what a drag is measured from).
     /// * `ctx` - The context used to post the sort event.
     fn press_header(&mut self, column: usize, x: i32, window_x: i32, ctx: &mut EventCtx) {

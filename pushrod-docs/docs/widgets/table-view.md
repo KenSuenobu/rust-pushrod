@@ -44,7 +44,7 @@ pub fn files() -> Engine<()> {
             ["Photo.png", "2048", "2026-01-15"],
         ]))
         .at(20, 20)
-        .size(300, 122)
+        .size(300, 124)
         .column(TableColumn::new("Name", 130))
         .column(TableColumn::new("Size", 80).align(TextJustify::Right))
         .column(TableColumn::new("Modified", 90).sortable(false)),
@@ -57,7 +57,7 @@ pub fn files() -> Engine<()> {
 |---|---|---|---|
 | `TableView::new(model)` | `impl TableModel` | required | The rows. |
 | `at(x, y)` | `i32`, `i32` | `0, 0` | The upper left-hand corner, relative to the parent. |
-| `size(width, height)` | `u32`, `u32` | `300, 200` | The size, including the header and the scroll bar. Also sizes the row pool to the height. |
+| `size(width, height)` | `u32`, `u32` | `300, 200` | The size, including the frame, the header, and the scroll bar. Also sizes the row pool to the height. `n` whole rows need a height of `header_height + n × row_height + 2`. |
 | `column(column)` | `TableColumn` | none | Adds a column at the right. |
 | `max_columns(n)` | `usize` | `16` | Reserves header cells, so `add_column` can add that many columns later. |
 | `selection_mode(mode)` | `SelectionMode` | `Single` | `Single`, `Range`, or `Multiple`, the same as in a [List View](list-view.md#selection). |
@@ -121,7 +121,7 @@ pub fn add_file() -> Engine<()> {
     let table = engine.add_widget(
         TableView::new(VecTable::new([["Report.txt", "12"]]))
             .at(20, 60)
-            .size(240, 122)
+            .size(240, 124)
             .column(TableColumn::new("Name", 140))
             .column(TableColumn::new("Size", 80)),
     );
@@ -163,7 +163,7 @@ pub fn sorted() -> Engine<Sorted> {
     engine.add_widget(
         TableView::new(VecTable::new([["b"], ["a"]]))
             .at(20, 20)
-            .size(200, 122)
+            .size(200, 124)
             .column(TableColumn::new("Letter", 120)),
     );
     engine.on_custom::<SortChanged, _>(|state, _ui, _source, sort| {
@@ -201,7 +201,7 @@ pub fn picked() -> Engine<Picked> {
     let table = engine.add_widget(
         TableView::new(VecTable::new([["Apple", "3"], ["Banana", "5"], ["Cherry", "9"]]))
             .at(20, 20)
-            .size(240, 122)
+            .size(240, 124)
             .selection_mode(SelectionMode::Range)
             .column(TableColumn::new("Fruit", 140))
             .column(TableColumn::new("Count", 80)),
@@ -230,7 +230,7 @@ pub fn picked() -> Engine<Picked> {
 | `select(row)` / `select_range(rows)` / `clear_selection()` | Changes the selection. |
 | `cursor_row()` | The row that has the keyboard cursor. |
 | `top_row()` / `scroll_to_row(row)` | The first visible row, and scrolling to make another the first. |
-| `visible_rows()` / `row_count()` | How many rows fit below the header, and how many the model has. |
+| `visible_rows()` / `row_count()` | How many whole rows fit below the header and inside the frame, and how many the model has. |
 | `get_selection_mode()` / `set_selection_mode(mode)` | The selection mode. |
 | `get_row_height()` / `set_row_height(pixels)` | The row height. |
 | `get_header_height()` / `set_header_height(pixels)` | The header height. |
@@ -250,7 +250,9 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 |---|---|---|---|
 | `"header:0"`, `"header:1"`, ... | `headers` | `HeaderCell` | Light gray with black text, a line on its right edge and bottom, inverted while pressed, and an arrow when the table is sorted by it. The first `columns().len()` show columns; the rest are hidden. |
 | `"row:0"`, `"row:1"`, ... | `rows` | `TableRow` | White with black text and light lines between columns; a selected row is black with white text; the keyboard cursor has a one-pixel inner border while the table is focused. The first `visible_rows()` show rows; the rest are hidden. |
-| `"scroll"` | `scroll` | [`ScrollBar`](scroll-bar.md) | Along the right edge, below the header. Hidden when every row fits. |
+| `"scroll"` | `scroll` | [`ScrollBar`](scroll-bar.md) | Along the right edge, below the header, its border on the frame. Hidden when every row fits. |
+
+The table draws a one-pixel black frame; the header and the rows sit inside it.
 
 Every part can be retrieved with `typed_parts()` and restyled with the normal widget methods. A `HeaderCell` also has `text()`, `set_text(..)`, and `sorted()`:
 
@@ -268,7 +270,7 @@ pub fn restyle_header() -> Engine<()> {
     let table = engine.add_widget(
         TableView::new(VecTable::new([["Apple"]]))
             .at(20, 20)
-            .size(200, 122)
+            .size(200, 124)
             .column(TableColumn::new("Fruit", 120)),
     );
     let headers = engine

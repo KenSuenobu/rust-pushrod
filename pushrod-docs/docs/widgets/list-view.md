@@ -36,7 +36,7 @@ pub fn fruit() -> Engine<()> {
     engine.add_widget(
         ListView::new(VecModel::new(["Apple", "Banana", "Cherry", "Date", "Elderberry"]))
             .at(20, 20)
-            .size(200, 100)
+            .size(200, 102)
             .selection_mode(SelectionMode::Multiple),
     );
     engine
@@ -47,7 +47,7 @@ pub fn fruit() -> Engine<()> {
 |---|---|---|---|
 | `ListView::new(model)` | `impl ListModel` | required | The rows. |
 | `at(x, y)` | `i32`, `i32` | `0, 0` | The upper left-hand corner, relative to the parent. |
-| `size(width, height)` | `u32`, `u32` | `200, 200` | The size, including the scroll bar. Also sizes the row pool to the height. |
+| `size(width, height)` | `u32`, `u32` | `200, 200` | The size, including the frame and the scroll bar. Also sizes the row pool to the height. `n` whole rows need a height of `n × row_height + 2`. |
 | `selection_mode(mode)` | `SelectionMode` | `Single` | `Single`, `Range`, or `Multiple`. See [Selection](#selection). |
 | `row_height(pixels)` | `u32` | `20` | The height of each row. Call it before `size`. |
 | `max_visible_rows(rows)` | `usize` | the height's rows | Reserve a larger pool so the list can be made taller later. |
@@ -98,7 +98,7 @@ use pushrod_widgets::list_view::{ListView, VecModel};
 /// A button that adds a fictional row at the top of the list.
 pub fn add_row() -> Engine<()> {
     let mut engine: Engine<()> = Engine::new(size(400, 300), 30);
-    let list = engine.add_widget(ListView::new(VecModel::new(["Apple"])).at(20, 60).size(200, 100));
+    let list = engine.add_widget(ListView::new(VecModel::new(["Apple"])).at(20, 60).size(200, 102));
     let button = engine.add_widget(Button::new("Add").at(20, 20).size(80, 24));
 
     engine.on_click(button, move |_state, ui| {
@@ -138,7 +138,7 @@ pub fn picked() -> Engine<Picked> {
     let list = engine.add_widget(
         ListView::new(VecModel::new(["Apple", "Banana", "Cherry"]))
             .at(20, 20)
-            .size(200, 100)
+            .size(200, 102)
             .selection_mode(SelectionMode::Range),
     );
 
@@ -163,7 +163,7 @@ pub fn picked() -> Engine<Picked> {
 | `clear_selection()` | Clears the selection. |
 | `cursor_row()` | The row that has the keyboard cursor. |
 | `top_row()` / `scroll_to_row(row)` | The first visible row, and scrolling to make another the first. |
-| `visible_rows()` / `row_count()` | How many rows fit, and how many the model has. |
+| `visible_rows()` / `row_count()` | How many whole rows fit inside the frame, and how many the model has. |
 | `row_origin(row)` | Where a row in view starts, in the list's own coordinates. |
 | `get_selection_mode()` / `set_selection_mode(mode)` | The selection mode. |
 | `get_row_height()` / `set_row_height(pixels)` | The row height. |
@@ -182,7 +182,29 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 | Name | Field of `ListViewParts` | Widget | Default look |
 |---|---|---|---|
 | `"row:0"`, `"row:1"`, ... | `rows` | `ListRow` | White with black text; a selected row is black with white text; the keyboard cursor has a one-pixel inner border while the list is focused. The first `visible_rows()` show rows; the rest are hidden. |
-| `"scroll"` | `scroll` | [`ScrollBar`](scroll-bar.md) | Along the right edge. Hidden when every row fits. |
+| `"scroll"` | `scroll` | [`ScrollBar`](scroll-bar.md) | Along the right edge, as tall as the list, its border on the frame. Hidden when every row fits. |
+
+The list draws a one-pixel black frame, and the rows sit inside it. For a list set flat into a pane, remove the frame with a style whose `border_width` is `0`; the rows then reach the list's edges:
+
+```rust checked title="src/flat.rs"
+use pushrod::appearance::StateStyle;
+use pushrod::widget::{VisualState, Widget};
+use pushrod_widgets::list_view::{ListView, VecModel};
+
+/// A list without a frame, five rows tall.
+pub fn flat() -> ListView {
+    let mut list = ListView::new(VecModel::new(["Apple", "Banana"])).size(200, 100);
+
+    list.set_style(
+        VisualState::empty(),
+        StateStyle {
+            border_width: Some(0),
+            ..StateStyle::default()
+        },
+    );
+    list
+}
+```
 
 The row widgets are recycled. A row you restyle with `set_color` or `set_style` keeps that style for whatever model row it next shows. To style by model row, use a `row_style` callback.
 
@@ -205,7 +227,7 @@ pub fn styled() -> Engine<()> {
     engine.add_widget(
         ListView::new(VecModel::new(items))
             .at(20, 20)
-            .size(240, 100)
+            .size(240, 102)
             .row_style(move |row| RowStyle {
                 color: overdue.get(row).copied().unwrap_or(false).then_some(Color::RGB(180, 0, 0)),
                 background: (row % 2 == 1).then_some(Color::RGB(240, 240, 240)),
