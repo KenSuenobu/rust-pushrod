@@ -365,6 +365,27 @@ impl Widget for ImageButton {
         info
     }
 
+    /// Returns where the focus outline goes: inside the face, a pixel clear of the frame, so a
+    /// default button's thicker frame does not hide it.
+    ///
+    /// # Returns
+    ///
+    /// The rectangle, or `None` if the button is too small.
+    fn focus_rect(&self) -> Option<Rect> {
+        let border = self.style().border_width.unwrap_or(self.ring_width());
+
+        paint::framed_focus_rect(self.get_size(), border)
+    }
+
+    /// Returns whether the face is drawn inverted, which needs a white focus outline.
+    ///
+    /// # Returns
+    ///
+    /// `true` while pressed or checked, unless a style sets the background.
+    fn focus_on_dark(&self) -> bool {
+        (self.selected || self.checked) && self.style().background.is_none()
+    }
+
     /// Draws the button: a fill, the picture and label placed by [`layout`], and a border.
     ///
     /// When pressed or checked the fill and label are inverted (unless the style says

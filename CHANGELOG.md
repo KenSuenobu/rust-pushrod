@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-04
+
+### Fixed
+
+- [#424] Focus outline is inset, shows on inverted faces, and can be moved [kenji]
+
 ## [0.4.1] - 2026-12-04
 
 ### Fixed

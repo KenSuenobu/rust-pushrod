@@ -1485,7 +1485,7 @@ impl WidgetCache {
 
         backend.paint_widget(id, size, &mut |p| {
             painter.paint(p);
-            paint::state_overlay(p, size, painter.state());
+            paint::state_overlay(p, painter);
         });
     }
 

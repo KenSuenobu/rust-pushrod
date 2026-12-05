@@ -128,6 +128,16 @@ impl Widget for Expander {
         &mut self.core
     }
 
+    /// Only the header inverts while pressed, so the outline turns white only when the header is the
+    /// whole widget.
+    ///
+    /// # Returns
+    ///
+    /// `true` while a collapsed expander is pressed.
+    fn focus_on_dark(&self) -> bool {
+        self.pressed && !self.expanded
+    }
+
     /// Returns the keyboard mnemonic marked with `_` in the title (see
     /// [`paint::parse_mnemonic`]).
     ///

@@ -6,7 +6,7 @@ description: How a widget gets the keyboard, how Tab and the arrow keys move foc
 
 # Keyboard and focus
 
-One widget at a time has the **keyboard focus**. Key presses and typed text go to it, and a dotted outline is drawn on it (`VisualState::FOCUSED`, drawn by `paint::state_overlay`). With no focus, key presses go to the root widget, so Return and Escape still work in a form.
+One widget at a time has the **keyboard focus**. Key presses and typed text go to it, and a dotted outline is drawn on it (`VisualState::FOCUSED`, drawn by `paint::state_overlay`). It sits just inside the widget's border and is white on an inverted face; a widget can [move it or turn it off](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline). With no focus, key presses go to the root widget, so Return and Escape still work in a form.
 
 A widget can take focus when it is `Behavior::FOCUSABLE`, enabled, not hidden (nor inside a hidden parent), and not made inert by an open [modal dialog](#dialogs).
 

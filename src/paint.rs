@@ -15,7 +15,7 @@
 
 //! # Paint
 //!
-//! The backend-neutral drawing API.  A [`Widget`](crate::widget::Widget) draws by calling the
+//! The backend-neutral drawing API.  A [`Widget`] draws by calling the
 //! [`Painter`] it is handed, never an `SDL2` type, so widgets (and widget libraries) work with any
 //! backend.  Reusable building blocks compose a `Widget`'s `paint`, all drawing into the `Widget`'s
 //! own surface:
@@ -37,7 +37,7 @@ use crate::color::Color;
 use crate::error::Error;
 use crate::font::Font;
 use crate::geometry::{Point, Rect, Size};
-use crate::widget::VisualState;
+use crate::widget::{VisualState, Widget};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Horizontal alignment of text within its bounds.
@@ -389,12 +389,71 @@ pub fn border(p: &mut dyn Painter, size: Size, color: Color, width: u8) {
     }
 }
 
+/// The distance, in pixels, from a `Widget`'s edge to its default focus outline: one pixel of
+/// border, then a one-pixel gap.
+pub const FOCUS_INSET: u32 = 2;
+
+/// Returns the rectangle `inset` pixels inside a surface.
+///
+/// # Arguments
+///
+/// * `size` - The size of the surface.
+/// * `inset` - The distance from every edge, in pixels.
+///
+/// # Returns
+///
+/// The rectangle, in the surface's coordinates, or `None` when nothing is left.
+pub fn inset_rect(size: Size, inset: u32) -> Option<Rect> {
+    let twice = inset.saturating_mul(2);
+
+    (size.w > twice && size.h > twice)
+        .then(|| Rect::new(inset as i32, inset as i32, size.w - twice, size.h - twice))
+}
+
+/// Returns the focus outline of a `Widget` with a frame: inside the frame, after a one-pixel gap,
+/// and never closer to the edge than [`FOCUS_INSET`].
+///
+/// # Arguments
+///
+/// * `size` - The size of the surface.
+/// * `border` - The width of the frame the `Widget` draws.
+///
+/// # Returns
+///
+/// The rectangle to outline, or `None` when the surface is too small for one.
+pub fn framed_focus_rect(size: Size, border: u8) -> Option<Rect> {
+    inset_rect(size, (u32::from(border) + 1).max(FOCUS_INSET))
+}
+
+/// Draws a dotted one-pixel outline: every other pixel along each edge, starting at the edge's
+/// first corner.
+///
+/// # Arguments
+///
+/// * `p` - The painter.
+/// * `bounds` - The rectangle to outline; its edge pixels are the ones drawn.
+/// * `color` - The color of the dots.
+fn dotted_rect(p: &mut dyn Painter, bounds: Rect, color: Color) {
+    if bounds.w == 0 || bounds.h == 0 {
+        return;
+    }
+
+    let Rect { x, y, w, h } = bounds;
+
+    p.dither_overlay(Rect::new(x, y, w, 1), color);
+    p.dither_overlay(Rect::new(x, y + h as i32 - 1, w, 1), color);
+    p.dither_overlay(Rect::new(x, y, 1, h), color);
+    p.dither_overlay(Rect::new(x + w as i32 - 1, y, 1, h), color);
+}
+
 /// Draws the generic look of a `Widget`'s visual state on top of what its `paint` drew.
 ///
 /// Call it after `paint` (the `WidgetCache` does this for every `Widget`):
 ///
 /// - [`VisualState::DISABLED`]: a 50% white dither washes out the `Widget`.
-/// - [`VisualState::FOCUSED`]: a dotted outline, inset one pixel.
+/// - [`VisualState::FOCUSED`]: a dotted outline around [`Widget::focus_rect`], white when
+///   [`Widget::focus_on_dark`] says the `Widget` is drawn inverted and black otherwise.  A
+///   `Widget` returning `None` draws its own focus look.
 /// - [`VisualState::INDETERMINATE`]: a dotted horizontal bar through the middle.
 ///
 /// The other states (`PRESSED`, `CHECKED`, `HOVERED`, `DRAG_OVER`) are drawn by the `Widget`, since
@@ -403,9 +462,11 @@ pub fn border(p: &mut dyn Painter, size: Size, color: Color, width: u8) {
 /// # Arguments
 ///
 /// * `p` - The painter, targeting the `Widget`.
-/// * `size` - The size of the surface (the `Widget`'s size).
-/// * `state` - The `Widget`'s visual state.
-pub fn state_overlay(p: &mut dyn Painter, size: Size, state: VisualState) {
+/// * `widget` - The `Widget` that was just painted.
+pub fn state_overlay(p: &mut dyn Painter, widget: &dyn Widget) {
+    let size = widget.get_size();
+    let state = widget.state();
+
     if size.w == 0 || size.h == 0 {
         return;
     }
@@ -419,14 +480,16 @@ pub fn state_overlay(p: &mut dyn Painter, size: Size, state: VisualState) {
         );
     }
 
-    if state.contains(VisualState::FOCUSED) && size.w > 2 && size.h > 2 {
-        let outline = Color::BLACK;
-        let (w, h) = (size.w - 2, size.h - 2);
+    if state.contains(VisualState::FOCUSED)
+        && let Some(bounds) = widget.focus_rect()
+    {
+        let color = if widget.focus_on_dark() {
+            Color::WHITE
+        } else {
+            Color::BLACK
+        };
 
-        p.dither_overlay(Rect::new(1, 1, w, 1), outline);
-        p.dither_overlay(Rect::new(1, h as i32, w, 1), outline);
-        p.dither_overlay(Rect::new(1, 1, 1, h), outline);
-        p.dither_overlay(Rect::new(w as i32, 1, 1, h), outline);
+        dotted_rect(p, bounds, color);
     }
 
     if state.contains(VisualState::DISABLED) {
@@ -495,7 +558,7 @@ pub fn text(
 /// The same as [`text`], except that a `_` before a character in `msg` marks it as the keyboard
 /// mnemonic: the marker is not drawn and the character is underlined (`__` draws a literal
 /// underscore).  See [`parse_mnemonic`].  Only `Widget`s that answer to a mnemonic key (see
-/// [`Widget::mnemonic`](crate::widget::Widget::mnemonic)) draw with it; everything else draws
+/// [`Widget::mnemonic`]) draw with it; everything else draws
 /// with [`text`].
 ///
 /// # Arguments
@@ -1003,6 +1066,8 @@ mod tests {
     use super::*;
     use crate::backend::headless::{PaintCall, RecordingPainter};
     use crate::color::FontStyle;
+    use crate::geometry::point;
+    use crate::widget::WidgetCore;
 
     fn style(justification: TextJustify) -> TextStyle {
         TextStyle::new(
@@ -1024,47 +1089,100 @@ mod tests {
         );
     }
 
+    /// A bare widget that keeps the default focus methods.
+    struct Plain {
+        core: WidgetCore,
+    }
+
+    impl Widget for Plain {
+        /// Returns the shared state.
+        ///
+        /// # Returns
+        ///
+        /// The `WidgetCore`.
+        fn core(&self) -> &WidgetCore {
+            &self.core
+        }
+
+        /// Returns the shared state for modification.
+        ///
+        /// # Returns
+        ///
+        /// The `WidgetCore`.
+        fn core_mut(&mut self) -> &mut WidgetCore {
+            &mut self.core
+        }
+
+        /// Draws nothing.
+        ///
+        /// # Arguments
+        ///
+        /// * `_` - The painter, unused.
+        fn paint(&self, _: &mut dyn Painter) {}
+    }
+
+    /// Returns the overlay drawn for a `Plain` widget of a size in a state.
+    fn overlay(w: u32, h: u32, state: VisualState) -> Vec<PaintCall> {
+        let mut widget = Plain {
+            core: WidgetCore::new(point(0, 0), crate::geometry::size(w, h)),
+        };
+        let mut p = RecordingPainter::default();
+
+        widget.set_state(state);
+        state_overlay(&mut p, &widget);
+        p.calls
+    }
+
+    /// The four dotted edges of an outline 2 px inside a 40 x 20 widget.
+    fn edges(color: Color) -> Vec<PaintCall> {
+        [
+            Rect::new(2, 2, 36, 1),
+            Rect::new(2, 17, 36, 1),
+            Rect::new(2, 2, 1, 16),
+            Rect::new(37, 2, 1, 16),
+        ]
+        .map(|r| PaintCall::DitherOverlay(r, color))
+        .to_vec()
+    }
+
     #[test]
     fn state_overlay_draws_nothing_for_the_normal_state() {
-        let mut p = RecordingPainter::default();
-        state_overlay(&mut p, Size::new(40, 20), VisualState::empty());
-        state_overlay(
-            &mut p,
-            Size::new(40, 20),
-            VisualState::CHECKED | VisualState::HOVERED,
-        );
-        assert!(p.calls.is_empty());
+        assert!(overlay(40, 20, VisualState::empty()).is_empty());
+        assert!(overlay(40, 20, VisualState::CHECKED | VisualState::HOVERED).is_empty());
     }
 
     #[test]
     fn state_overlay_dims_disabled_widgets_last() {
-        let mut p = RecordingPainter::default();
-        state_overlay(
-            &mut p,
-            Size::new(40, 20),
-            VisualState::DISABLED | VisualState::FOCUSED,
-        );
+        let calls = overlay(40, 20, VisualState::DISABLED | VisualState::FOCUSED);
 
         assert_eq!(
-            p.calls.last(),
+            calls.last(),
             Some(&PaintCall::DitherOverlay(
                 Rect::new(0, 0, 40, 20),
                 Color::WHITE
             ))
         );
-        assert_eq!(p.calls.len(), 5, "four focus edges, then the dim");
+        assert_eq!(calls.len(), 5, "four focus edges, then the dim");
     }
 
     #[test]
-    fn state_overlay_draws_a_focus_outline_and_an_indeterminate_bar() {
-        let mut p = RecordingPainter::default();
-        state_overlay(&mut p, Size::new(40, 20), VisualState::FOCUSED);
-        assert_eq!(p.calls.len(), 4);
-
-        let mut p = RecordingPainter::default();
-        state_overlay(&mut p, Size::new(40, 20), VisualState::INDETERMINATE);
+    fn the_focus_outline_is_two_pixels_inside_and_white_while_pressed() {
+        assert_eq!(overlay(40, 20, VisualState::FOCUSED), edges(Color::BLACK));
         assert_eq!(
-            p.calls,
+            overlay(40, 20, VisualState::FOCUSED | VisualState::PRESSED),
+            edges(Color::WHITE)
+        );
+        // `CHECKED` alone does not mean the widget is drawn inverted.
+        assert_eq!(
+            overlay(40, 20, VisualState::FOCUSED | VisualState::CHECKED),
+            edges(Color::BLACK)
+        );
+    }
+
+    #[test]
+    fn state_overlay_draws_an_indeterminate_bar() {
+        assert_eq!(
+            overlay(40, 20, VisualState::INDETERMINATE),
             vec![PaintCall::DitherOverlay(
                 Rect::new(1, 10, 38, 1),
                 Color::BLACK
@@ -1074,14 +1192,19 @@ mod tests {
 
     #[test]
     fn state_overlay_ignores_empty_and_tiny_surfaces() {
-        let mut p = RecordingPainter::default();
-        state_overlay(&mut p, Size::new(0, 10), VisualState::DISABLED);
-        state_overlay(
-            &mut p,
-            Size::new(2, 2),
-            VisualState::FOCUSED | VisualState::INDETERMINATE,
-        );
-        assert!(p.calls.is_empty());
+        assert!(overlay(0, 10, VisualState::DISABLED).is_empty());
+        assert!(overlay(2, 2, VisualState::FOCUSED | VisualState::INDETERMINATE).is_empty());
+        assert!(overlay(4, 20, VisualState::FOCUSED).is_empty());
+    }
+
+    #[test]
+    fn framed_focus_rect_leaves_a_gap_after_the_frame() {
+        let size = Size::new(40, 20);
+
+        assert_eq!(framed_focus_rect(size, 0), Some(Rect::new(2, 2, 36, 16)));
+        assert_eq!(framed_focus_rect(size, 1), Some(Rect::new(2, 2, 36, 16)));
+        assert_eq!(framed_focus_rect(size, 2), Some(Rect::new(3, 3, 34, 14)));
+        assert_eq!(framed_focus_rect(size, u8::MAX), None);
     }
 
     #[test]

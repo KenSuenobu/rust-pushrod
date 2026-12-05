@@ -81,6 +81,15 @@ impl Widget for CheckBox {
         &mut self.core
     }
 
+    /// The widget's background does not invert while pressed, so the outline stays black.
+    ///
+    /// # Returns
+    ///
+    /// Always `false`.
+    fn focus_on_dark(&self) -> bool {
+        false
+    }
+
     /// Returns the keyboard mnemonic marked with `_` in the label (see
     /// [`paint::parse_mnemonic`]).
     ///
