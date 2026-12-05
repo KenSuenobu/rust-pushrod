@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Check Box page: unchecked, checked, indeterminate, and disabled.
+//! The Check Box page: unchecked, checked, indeterminate, disabled, and a label too long to fit.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -42,7 +42,7 @@ impl Page for CheckBoxPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 120));
+        let root = page_root(ui, size(520, 130));
 
         label(
             ui,
@@ -85,6 +85,16 @@ impl Page for CheckBoxPage {
 
         disabled.set_enabled(false);
         cache.add_child(root, Box::new(disabled));
+
+        // Tab to it: the focus outline surrounds only the text that is shown.
+        cache.add_child(
+            root,
+            Box::new(
+                CheckBox::new("Send email to the whole team")
+                    .at(10, 100)
+                    .size(130, 20),
+            ),
+        );
 
         root
     }

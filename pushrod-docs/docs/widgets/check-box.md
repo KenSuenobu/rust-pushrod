@@ -71,7 +71,8 @@ stateDiagram-v2
 - Clicking **anywhere** on the widget, label included, toggles it. The click only counts if the mouse button is released while still over the check box; dragging off cancels it.
 - While the mouse button is held down the box is drawn inverted: a black fill, with the check mark (or the dash) shown in white. An unchecked box is solid black.
 - The pressed look follows `VisualState::PRESSED`, which the mouse sets and clears; setting that flag yourself with `set_state` draws the box pressed too.
-- Clicking or Tab-ing to it gives it keyboard focus; the focus outline and the dimmed look of a disabled widget are drawn by the core.
+- Clicking or Tab-ing to it gives it keyboard focus. A black dotted outline surrounds the label text only, from 3 px before it to 3 px after it; a truncated label is outlined as far as it shows. With no label, the box is outlined with a 2 px margin.
+- The core draws that outline (where `focus_rect` says) and the dimmed look of a disabled widget.
 - An indeterminate box is never reported as checked. A click or Space on it makes it checked and emits `Toggled { checked: true }`.
 - Only `CHECKED` is mirrored into the widget's `VisualState`. The core's `INDETERMINATE` overlay is a bar across the whole widget, which would strike through the label, so the dash is drawn inside the box by the widget.
 

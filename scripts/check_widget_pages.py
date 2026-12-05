@@ -4,8 +4,8 @@
 Every module in `pushrod-widgets/src/` needs `pushrod-docs/docs/widgets/<name>.md`, and every
 module in `pushrod-extra-widgets/src/` needs `pushrod-docs/docs/extra-widgets/<name>.md`
 (`custom_paint.rs` -> `custom-paint.md`), except the modules listed in `PAGE_NAMES`, whose page
-covers several widgets (`menu.rs` -> `menu-bar-and-menus.md`).  `lib.rs` and `prelude.rs` are not
-widgets.  Missing pages are listed and the exit status is 1.  Run from anywhere inside the
+covers several widgets (`menu.rs` -> `menu-bar-and-menus.md`).  `lib.rs`, `prelude.rs`, and the
+shared helper `indicator.rs` are not widgets.  Missing pages are listed and the exit status is 1.  Run from anywhere inside the
 repository:
 
     python3 scripts/check_widget_pages.py
@@ -21,6 +21,9 @@ CRATES = [
     (ROOT / "pushrod-widgets" / "src", ROOT / "pushrod-docs" / "docs" / "widgets"),
     (ROOT / "pushrod-extra-widgets" / "src", ROOT / "pushrod-docs" / "docs" / "extra-widgets"),
 ]
+
+# Modules that are not widgets, so need no page.
+NOT_WIDGETS = ("lib", "prelude", "indicator")
 
 # Modules whose page is not named after the module: the page documents several widgets.
 PAGE_NAMES = {"menu": "menu-bar-and-menus"}
@@ -48,7 +51,7 @@ def missing_pages(modules_dir, pages_dir):
     Returns:
         A tuple `(modules, missing)`: every widget module name, and the names without a page.
     """
-    modules = sorted(p.stem for p in modules_dir.glob("*.rs") if p.stem not in ("lib", "prelude"))
+    modules = sorted(p.stem for p in modules_dir.glob("*.rs") if p.stem not in NOT_WIDGETS)
     missing = [name for name in modules if not (pages_dir / f"{page_name(name)}.md").exists()]
     return modules, missing
 

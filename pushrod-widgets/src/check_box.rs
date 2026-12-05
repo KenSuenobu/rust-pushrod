@@ -24,11 +24,15 @@
 //! While the mouse button is held down on it, the box is drawn inverted: black, with its mark
 //! (if any) in white.
 //!
+//! With the keyboard focus, a dotted outline surrounds the label text as drawn, or the box
+//! when there is no label.
+//!
 //! The box is drawn by the widget itself: the core's `INDETERMINATE` overlay is a bar across the
 //! whole widget, which would strike through the label, so the indeterminate state is kept here
 //! and `INDETERMINATE` is not mirrored into the widget's `VisualState` (`CHECKED` and `PRESSED`
 //! are).
 
+use crate::indicator;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, Toggled};
 use pushrod::color::Color;
 use pushrod::controllers::{ClickController, ControllerEvent};
@@ -43,6 +47,7 @@ use pushrod::properties::{
 };
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
+use std::cell::Cell;
 
 /// The width and height of the box, in pixels.
 pub const BOX_SIZE: u32 = 14;
@@ -58,6 +63,8 @@ pub struct CheckBox {
     core: WidgetCore,
     style: TextStyle,
     label: String,
+    /// The width of the label text as the last paint drew it, for the focus outline.
+    label_width: Cell<u32>,
     checked: bool,
     indeterminate: bool,
 }
@@ -88,6 +95,27 @@ impl Widget for CheckBox {
     /// Always `false`.
     fn focus_on_dark(&self) -> bool {
         false
+    }
+
+    /// Outlines the label text as last drawn, or the box when there is none (or the check box
+    /// has not been painted yet).
+    ///
+    /// # Returns
+    ///
+    /// The rectangle, or `None` if it falls outside the widget.
+    fn focus_rect(&self) -> Option<Rect> {
+        let size = self.get_size();
+        let square = self.box_bounds(size);
+        let style = self.style();
+        let font = style.font.as_ref().unwrap_or(&self.style);
+
+        indicator::focus_rect(
+            size,
+            square,
+            Self::label_x(square),
+            self.label_width.get(),
+            font.font.size(),
+        )
     }
 
     /// Returns the keyboard mnemonic marked with `_` in the label (see
@@ -209,18 +237,23 @@ impl Widget for CheckBox {
             Self::paint_check(p, square, mark);
         }
 
-        let label_x = square.x + square.w as i32 + GAP;
+        let label_x = Self::label_x(square);
+        let mut label_width = 0;
 
         if size.w as i32 > label_x {
-            paint::text_with_mnemonic(
+            label_width = paint::text_with_mnemonic(
                 p,
                 Rect::new(label_x, 0, size.w - label_x as u32, size.h),
                 font,
                 foreground,
                 &self.label,
                 Truncate::End,
-            );
+            )
+            .size
+            .w;
         }
+
+        self.label_width.set(label_width);
     }
 
     /// Feeds the click controller, toggles on Space, and re-emits the pointer events.
@@ -326,6 +359,7 @@ impl CheckBox {
             core,
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
             label: label.into(),
+            label_width: Cell::new(0),
             checked: false,
             indeterminate: false,
         };
@@ -514,6 +548,11 @@ impl CheckBox {
             id: self.get_id(),
             checked: self.checked,
         });
+    }
+
+    /// Returns where the label text starts: just after the box.
+    fn label_x(square: Rect) -> i32 {
+        square.x + square.w as i32 + GAP
     }
 
     /// The box's rectangle: at the left edge, centered vertically.
