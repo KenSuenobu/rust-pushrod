@@ -62,7 +62,7 @@ fn main() {
     let table = engine.add_widget(
         TableView::new(model)
             .at(10, 10)
-            .size(300, 124)
+            .size(300, 126)
             .column(TableColumn::new("Name", 130))
             .column(TableColumn::new("Size", 80).align(TextJustify::Right))
             .column(TableColumn::new("Modified", 90).sortable(false)),
@@ -106,7 +106,7 @@ fn main() {
     );
 
     // Click the second row, then the "Size" header twice: ascending, then descending.
-    click(&mut engine, &mut log, 40, 10 + 22 + 25);
+    click(&mut engine, &mut log, 40, 10 + 24 + 25);
     frame(&mut engine, &mut log);
     click(&mut engine, &mut log, 10 + 150, 20);
     frame(&mut engine, &mut log);

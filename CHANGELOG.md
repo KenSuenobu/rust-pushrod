@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [0.4.8] - 2026-12-05
+
+### Fixed
+
+- [#430] Table header is white with black dividers and a sort triangle [KenSuenobu]
+
 ## [0.4.7] - 2026-12-05
 
 ### Fixed
