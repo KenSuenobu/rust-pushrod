@@ -158,7 +158,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 118 | [#425](https://github.com/KenSuenobu/rust-pushrod/issues/425) | pushrod: [fix 2.3] Default button: a separate 2 px ring outside the button's own border (done) |
 | ✅ 119 | [#426](https://github.com/KenSuenobu/rust-pushrod/issues/426) | pushrod: [fix 2.6] Text field: solid focus ring outside the edit box, and bullets for passwords (done) |
 | ✅ 120 | [#427](https://github.com/KenSuenobu/rust-pushrod/issues/427) | pushrod: [fix 2.4] Check box and radio button: focus outline around the label (done) |
-| 121 | [#428](https://github.com/KenSuenobu/rust-pushrod/issues/428) | pushrod: [fix 10.2] Transparent widgets show a white box on gray parents |
+| ✅ 121 | [#428](https://github.com/KenSuenobu/rust-pushrod/issues/428) | pushrod: [fix 10.2] Transparent widgets show a white box on gray parents (done) |
 | 122 | [#429](https://github.com/KenSuenobu/rust-pushrod/issues/429) | pushrod: [fix 4.5] List view and table view: the outer frame is hidden by the rows |
 | 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | pushrod: [fix 4.9] Table view header: white cells, black dividers, sort triangle at the right |
 | 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border |
@@ -2177,10 +2177,10 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] Text, check box, and radio button widgets with the default color show their parent's background (gray tab page, gray panel, gray form) with no white box.
-- [ ] Widgets that set an opaque color still draw it.
-- [ ] Text edges look the same as before on white and acceptable on gray (compare in the PR).
-- [ ] The Form Layout page shows each label once; `showcase-form-layout.png` updated and matches mockup 5.7's arrangement.
+- [x] Text, check box, and radio button widgets with the default color show their parent's background (gray tab page, gray panel, gray form) with no white box.
+- [x] Widgets that set an opaque color still draw it.
+- [x] Text edges look the same as before on white and acceptable on gray (compare in the PR).
+- [x] The Form Layout page shows each label once; `showcase-form-layout.png` updated and matches mockup 5.7's arrangement.
 
 ### Step 122: List view and table view: the outer frame is hidden by the rows
 

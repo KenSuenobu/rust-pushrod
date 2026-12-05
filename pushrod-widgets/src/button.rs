@@ -446,8 +446,8 @@ impl Button {
     /// Creates a button with a label and sensible defaults.
     ///
     /// The button is 100 by 24 pixels at the upper left-hand corner of its parent, with the
-    /// engine's default font, a black centered label, and a two pixel label inset.  Its background
-    /// is transparent until set with `set_color`.  Change the defaults with the chained setters:
+    /// engine's default font, a black centered label, and a two pixel label inset.  Its face
+    /// is white until set with `set_color`.  Change the defaults with the chained setters:
     ///
     /// ```rust
     /// use pushrod_widgets::button::Button;
@@ -472,7 +472,7 @@ impl Button {
         // pointer in and out of the button's bounds while pressed.
         core.add_controller(ClickController::new());
 
-        Self {
+        let mut button = Self {
             core,
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
             msg: label.into(),
@@ -482,7 +482,11 @@ impl Button {
             truncate: Truncate::End,
             truncated: Cell::new(false),
             literal: false,
-        }
+        };
+
+        // The mockups draw this face white on any parent, so it is not transparent.
+        button.set_color(Color::WHITE);
+        button
     }
 
     /// Draws the label exactly as written, for a button whose label is data (such as a resource

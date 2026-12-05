@@ -175,7 +175,8 @@ pub trait Painter {
         1.0
     }
 
-    /// Fills the whole drawing surface with a color.
+    /// Fills the whole drawing surface with a color.  A color that is not opaque (such as a
+    /// `Widget`'s default color) lets what is behind the `Widget` show through.
     ///
     /// # Arguments
     ///
@@ -191,8 +192,9 @@ pub trait Painter {
     fn fill_rect(&mut self, bounds: Rect, color: Color);
 
     /// Makes a rectangle of the surface transparent, so what is behind the `Widget` shows
-    /// through it.  A `Widget` that leaves any pixel unpainted must erase it with this first:
-    /// a plain fill with a transparent color is not guaranteed to show through.
+    /// through it.  A `Widget` that leaves any pixel unpainted must erase it with this, or
+    /// first [`fill`](Painter::fill) the whole surface with a transparent color; a transparent
+    /// [`fill_rect`](Painter::fill_rect) is not guaranteed to show through.
     ///
     /// The default fills the rectangle with a fully transparent color.
     ///
@@ -377,6 +379,19 @@ pub trait Painter {
     /// * `color` - The color to blend; its alpha sets the strength.
     fn dither_overlay(&mut self, bounds: Rect, color: Color);
 
+    /// Washes out what the `Widget` drew in a rectangle, as the disabled look does.
+    ///
+    /// The default is [`dither_overlay`](Painter::dither_overlay).  A backend with transparent
+    /// surfaces leaves their unpainted pixels clear.
+    ///
+    /// # Arguments
+    ///
+    /// * `bounds` - The rectangle.
+    /// * `color` - The color to blend.
+    fn wash(&mut self, bounds: Rect, color: Color) {
+        self.dither_overlay(bounds, color);
+    }
+
     /// Limits later drawing to a rectangle, or removes the limit.
     ///
     /// # Arguments
@@ -525,7 +540,7 @@ pub fn state_overlay(p: &mut dyn Painter, widget: &dyn Widget) {
     }
 
     if state.contains(VisualState::DISABLED) {
-        p.dither_overlay(Rect::new(0, 0, size.w, size.h), Color::WHITE);
+        p.wash(Rect::new(0, 0, size.w, size.h), Color::WHITE);
     }
 }
 

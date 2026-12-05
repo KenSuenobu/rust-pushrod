@@ -25,6 +25,7 @@
 //! is rasterized at the scaled font size, and one-pixel lines become whole physical pixels thick
 //! (see [`crate::scale`]).  At 1x every call draws exactly as it would without scaling.
 
+use crate::alpha::premultiply;
 use crate::font::FontCache;
 use crate::image_cache::ImageCache;
 use crate::scale::{diagonal_offsets, dither_cells, outline_bars, scaled_font_size, straight_line};
@@ -36,6 +37,7 @@ use pushrod::geometry::{
 };
 use pushrod::paint::{self, CachePolicy, Painter, TextStyle};
 use sdl2::pixels::Color as SdlColor;
+use sdl2::pixels::PixelFormatEnum;
 use sdl2::rect::{Point as SdlPoint, Rect as SdlRect};
 use sdl2::render::{BlendMode, Canvas};
 use sdl2::ttf::FontStyle as SdlFontStyle;
@@ -88,8 +90,10 @@ pub struct Sdl2Painter<'a> {
     errors: Vec<Error>,
     /// Physical pixels per logical pixel.
     scale: f32,
-    /// Whether the `Widget` erased part of its surface, so it must be blended when composed.
+    /// Whether part of the surface is transparent, so it must be blended when composed.
     see_through: bool,
+    /// Whether the canvas is a `Widget`'s own texture, composed over its parent afterward.
+    layered: bool,
 }
 
 impl<'a> std::fmt::Debug for Sdl2Painter<'a> {
@@ -131,15 +135,29 @@ impl<'a> Sdl2Painter<'a> {
             errors: Vec::new(),
             scale: 1.0,
             see_through: false,
+            layered: false,
         }
     }
 
-    /// Returns whether [`Painter::erase_rect`] was used, so the surface has transparent pixels
-    /// and must be blended onto what is beneath it.
+    /// Marks the canvas as a `Widget`'s own texture, composed over its parent afterward: a
+    /// [`Painter::fill`] with a color that is not opaque then leaves the surface transparent,
+    /// with premultiplied alpha, instead of replacing the pixels' color.
     ///
     /// # Returns
     ///
-    /// `true` once anything was erased.
+    /// The painter, for chaining.
+    #[must_use]
+    pub(crate) fn layered(mut self) -> Self {
+        self.layered = true;
+        self
+    }
+
+    /// Returns whether the surface has transparent pixels, from [`Painter::erase_rect`] or a
+    /// transparent [`Painter::fill`], and so must be blended onto what is beneath it.
+    ///
+    /// # Returns
+    ///
+    /// `true` once anything was made transparent.
     pub(crate) fn is_see_through(&self) -> bool {
         self.see_through
     }
@@ -187,6 +205,49 @@ impl<'a> Sdl2Painter<'a> {
         scaled
     }
 
+    /// Sets the color of the next drawing call.  On a see-through texture, a color written
+    /// without blending is premultiplied, as every pixel of that texture is.
+    ///
+    /// # Arguments
+    ///
+    /// * `color` - A straight-alpha color.
+    fn set_color(&mut self, color: Color) {
+        let raw = self.layered && self.see_through && self.canvas.blend_mode() == BlendMode::None;
+        let color = if raw { premultiply(color) } else { color };
+
+        self.canvas.set_draw_color(to_sdl_color(color));
+    }
+
+    /// Returns which of `cells` lie over a pixel that something was drawn on.
+    ///
+    /// # Arguments
+    ///
+    /// * `area` - The physical rectangle holding every cell.
+    /// * `cells` - Physical rectangles; each is judged by its top-left pixel.
+    ///
+    /// # Returns
+    ///
+    /// The painted cells.
+    ///
+    /// # Errors
+    ///
+    /// Returns the `SDL2` message if the pixels cannot be read.
+    fn painted_cells(&mut self, area: Rect, cells: Vec<Rect>) -> Result<Vec<Rect>, String> {
+        let pixels = self
+            .canvas
+            .read_pixels(Some(to_sdl_rect(area)), PixelFormatEnum::RGBA32)?;
+        let alpha = |cell: &Rect| {
+            let (x, y) = ((cell.x - area.x) as usize, (cell.y - area.y) as usize);
+
+            pixels
+                .get((y * area.w as usize + x) * 4 + 3)
+                .copied()
+                .unwrap_or(0)
+        };
+
+        Ok(cells.into_iter().filter(|c| alpha(c) > 0).collect())
+    }
+
     /// Fills physical rectangles with a color, recording any failure.
     ///
     /// # Arguments
@@ -196,7 +257,7 @@ impl<'a> Sdl2Painter<'a> {
     fn fill_physical(&mut self, rects: &[Rect], color: Color) {
         let rects: Vec<SdlRect> = rects.iter().map(|r| to_sdl_rect(*r)).collect();
 
-        self.canvas.set_draw_color(to_sdl_color(color));
+        self.set_color(color);
         let result = self.canvas.fill_rects(&rects);
 
         self.check(result);
@@ -262,13 +323,18 @@ impl Painter for Sdl2Painter<'_> {
         self.scale
     }
 
-    /// Fills the whole canvas.
+    /// Fills the whole canvas.  On a `Widget`'s texture, a color that is not opaque lets what
+    /// is beneath the `Widget` show through.
     ///
     /// # Arguments
     ///
     /// * `color` - The fill color.
     fn fill(&mut self, color: Color) {
-        self.canvas.set_draw_color(to_sdl_color(color));
+        if self.layered && color.a < 255 {
+            self.see_through = true;
+        }
+
+        self.set_color(color);
         self.canvas.clear();
     }
 
@@ -279,7 +345,7 @@ impl Painter for Sdl2Painter<'_> {
     /// * `bounds` - The rectangle.
     /// * `color` - The fill color.
     fn fill_rect(&mut self, bounds: Rect, color: Color) {
-        self.canvas.set_draw_color(to_sdl_color(color));
+        self.set_color(color);
         let result = self
             .canvas
             .fill_rect(to_sdl_rect(to_physical(bounds, self.scale)));
@@ -312,7 +378,7 @@ impl Painter for Sdl2Painter<'_> {
             return;
         }
 
-        self.canvas.set_draw_color(to_sdl_color(color));
+        self.set_color(color);
         let result = self.canvas.draw_rect(to_sdl_rect(bounds));
 
         self.check(result);
@@ -338,7 +404,7 @@ impl Painter for Sdl2Painter<'_> {
                 to_physical_point(to, self.scale),
             );
 
-            self.canvas.set_draw_color(to_sdl_color(color));
+            self.set_color(color);
 
             for offset in diagonal_offsets(a, b, self.scale) {
                 let result = self.canvas.draw_line(
@@ -352,7 +418,7 @@ impl Painter for Sdl2Painter<'_> {
             return;
         }
 
-        self.canvas.set_draw_color(to_sdl_color(color));
+        self.set_color(color);
         let result = self
             .canvas
             .draw_line(SdlPoint::new(from.x, from.y), SdlPoint::new(to.x, to.y));
@@ -621,7 +687,7 @@ impl Painter for Sdl2Painter<'_> {
             })
             .collect();
 
-        self.canvas.set_draw_color(to_sdl_color(first));
+        self.set_color(first);
         let result = self.canvas.draw_points(points.as_slice());
 
         self.check(result);
@@ -651,11 +717,37 @@ impl Painter for Sdl2Painter<'_> {
             .collect();
 
         self.canvas.set_blend_mode(BlendMode::Blend);
-        self.canvas.set_draw_color(to_sdl_color(color));
+        self.set_color(color);
         let result = self.canvas.draw_points(points.as_slice());
 
         self.check(result);
         self.canvas.set_blend_mode(BlendMode::None);
+    }
+
+    /// Washes out what was drawn: a dither over every other pixel.  On a see-through surface
+    /// only painted pixels are dithered, so the transparent parts stay clear.
+    ///
+    /// # Arguments
+    ///
+    /// * `bounds` - The rectangle.
+    /// * `color` - The color to blend.
+    fn wash(&mut self, bounds: Rect, color: Color) {
+        if !(self.layered && self.see_through) {
+            self.dither_overlay(bounds, color);
+
+            return;
+        }
+
+        let area = to_physical(bounds, self.scale);
+
+        match self.painted_cells(area, dither_cells(bounds, self.scale)) {
+            Ok(cells) => {
+                self.canvas.set_blend_mode(BlendMode::Blend);
+                self.fill_physical(&cells, color);
+                self.canvas.set_blend_mode(BlendMode::None);
+            }
+            Err(message) => self.check(Err(message)),
+        }
     }
 
     /// Limits later drawing to a rectangle.

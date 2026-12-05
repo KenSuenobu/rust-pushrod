@@ -42,7 +42,7 @@ let label = engine.add_widget(
 | `set_text(text)` / `get_text()` | The text shown. |
 | `set_font(font)` / `get_font()` | The font; changing it repaints the text. |
 | `set_font_color(color)` / `get_font_color()` | Text color. |
-| `set_color(color)` | Background color (default transparent white). |
+| `set_color(color)` | Background color. The default is transparent, so the parent's background shows behind the text. |
 | `set_mnemonic(on)` / `has_mnemonic()` | Whether a `_` marks a [mnemonic](#mnemonic); off by default, so every character is drawn as itself. |
 
 ## Common methods

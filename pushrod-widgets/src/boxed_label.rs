@@ -161,7 +161,7 @@ impl Widget for BoxedLabel {
 
 impl BoxedLabel {
     /// Creates a label, 120 by 24 pixels at the upper left-hand corner of its parent, with the
-    /// default font, black text, and a black one pixel border.  The fill is transparent until
+    /// default font, black text, and a black one pixel border.  The fill is white until
     /// set with `set_color`.
     ///
     /// # Arguments
@@ -172,13 +172,17 @@ impl BoxedLabel {
     ///
     /// The new `BoxedLabel`.
     pub fn new(msg: impl Into<String>) -> Self {
-        Self {
+        let mut label_widget = Self {
             core: WidgetCore::new(point(0, 0), size(120, 24)),
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Center),
             msg: msg.into(),
             border_color: Color::BLACK,
             border_width: 1,
-        }
+        };
+
+        // The mockups draw this face white on any parent, so it is not transparent.
+        label_widget.set_color(Color::WHITE);
+        label_widget
     }
 
     /// Sets the upper left-hand corner, relative to the parent.
