@@ -117,11 +117,12 @@ pub const DIM: Color = Color::RGB(150, 150, 150);
 /// The label of the action [`CommandPaletteCallbacks::install_command_palette`] registers.
 pub const OPEN_LABEL: &str = "Command Palette";
 
-/// The space between the border and the field, in pixels.
-const FIELD_INSET: i32 = 8;
+/// The space between the border and the field, in pixels: the field's edit area is two pixels
+/// further in, inside the room for its focus ring.
+const FIELD_INSET: i32 = 6;
 
 /// The field's height, in pixels.
-const FIELD_HEIGHT: u32 = 22;
+const FIELD_HEIGHT: u32 = 26;
 
 /// Where the first row starts, from the palette's top.
 const LIST_TOP: i32 = 38;

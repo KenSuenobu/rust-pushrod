@@ -67,7 +67,7 @@ use pushrod_widgets::text_field::TextField;
 pub fn composition_log() -> Engine<Vec<String>> {
     let mut engine: Engine<Vec<String>> = Engine::new(size(300, 80), 30);
 
-    engine.add_widget(TextField::new().at(20, 20).size(200, 24).with_label("Name:"));
+    engine.add_widget(TextField::new().at(20, 20).size(200, 26).with_label("Name:"));
     engine.on_engine_event_filtered(
         &[
             EngineEventKind::CompositionStarted,

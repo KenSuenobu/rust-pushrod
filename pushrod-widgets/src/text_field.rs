@@ -38,6 +38,9 @@
 //! * **Accessories:** a glyph button at the leading and/or trailing edge, *inside* the edit
 //!   area; the text never runs underneath one.  See [`Accessory`].
 //! * **Label:** `with_label("Name:")` draws a label to the left of the edit area.
+//! * **Focus:** a solid one-pixel ring two pixels outside the edit area.  The edit area is inset
+//!   by two pixels on every side to make room for it, so a field needs to be at least 26 pixels
+//!   high for the default font.
 //!
 //! It emits `TextChanged { id }` after every edit (not after `set_text`), and
 //! `EditingFinished { id }` on Return and when the field loses the focus.  Return is not
@@ -54,7 +57,7 @@ use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
 use pushrod::registry::PropertyValue;
-use pushrod::widget::{Behavior, Widget, WidgetCore};
+use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
@@ -66,13 +69,21 @@ use validate::{IntegerValidator, Mask, NumberValidator, Validator, Validity};
 /// The space between the border and the text or an accessory, in pixels.
 const PADDING: u32 = 3;
 
-/// The space between the label and the edit area, in pixels.
+/// How far the focus ring is outside the edit area, in pixels.  The edit area is inset by this
+/// much so the ring fits inside the field.
+const RING: u32 = 2;
+
+/// The space between the label and the focus ring, in pixels.
 const LABEL_GAP: u32 = 6;
 
 /// How long the caret stays on, then off, in milliseconds.
 const BLINK_MS: u64 = 500;
 
-/// The character that stands in for each character of a password.
+/// The bullet drawn for each character of a password.
+const BULLET: char = '\u{2022}';
+
+/// The stand-in for [`BULLET`] when the font has no bullet, and the character a screen reader
+/// is given for each character of a password.
 const MASK_CHAR: char = '*';
 
 /// A button drawn inside the edit area of a [`TextField`].
@@ -128,7 +139,7 @@ struct Preedit {
 /// ```rust
 /// use pushrod_widgets::text_field::TextField;
 ///
-/// let name = TextField::new().at(20, 20).size(240, 24).with_label("Name:").placeholder("Your name");
+/// let name = TextField::new().at(20, 20).size(240, 26).with_label("Name:").placeholder("Your name");
 ///
 /// assert_eq!(name.text(), "");
 /// ```
@@ -176,13 +187,13 @@ impl Widget for TextField {
         &mut self.core
     }
 
-    /// The widget's background does not invert while pressed, so the outline stays black.
+    /// No generic outline: [`paint`](Widget::paint) draws the field's own focus ring.
     ///
     /// # Returns
     ///
-    /// Always `false`.
-    fn focus_on_dark(&self) -> bool {
-        false
+    /// Always `None`.
+    fn focus_rect(&self) -> Option<Rect> {
+        None
     }
 
     /// Returns `true`: the engine asks the system for text input while the field has the focus.
@@ -266,9 +277,9 @@ impl Widget for TextField {
             .with_actions(AccessActions::FOCUS | AccessActions::CLICK | AccessActions::SET_TEXT)
     }
 
-    /// Draws the label, the edit area with its one-pixel border, the accessories, and the text
-    /// (or the placeholder) clipped to the room between the accessories.  The selection is drawn
-    /// inverted and the caret as a one-pixel line.
+    /// Draws the label, the edit area with its one-pixel border (and, while focused, the ring
+    /// around it), the accessories, and the text (or the placeholder) clipped to the room between
+    /// the accessories.  The selection is drawn inverted and the caret as a one-pixel line.
     ///
     /// Colors set with [`Widget::set_style`] override the background (`background`), the border
     /// and accessories (`border_color`), and the text (`foreground`).
@@ -283,7 +294,15 @@ impl Widget for TextField {
         let text_color = style.foreground.unwrap_or(self.style.font_color);
         let font = style.font.as_ref().unwrap_or(&self.style);
 
-        paint::fill(p, self.get_color());
+        let background = self.get_color();
+
+        // With no background of its own the field shows its parent around the edit area, in
+        // the gap between the border and the focus ring too.
+        if background.a == 0 {
+            p.erase_rect(Rect::new(0, 0, bounds.w, bounds.h));
+        } else {
+            paint::fill(p, background);
+        }
 
         // The label.
         let label_width = match &self.label {
@@ -308,8 +327,24 @@ impl Widget for TextField {
         p.fill_rect(layout.edit, style.background.unwrap_or(Color::WHITE));
         p.rect(layout.edit, ink);
 
+        if self.state().contains(VisualState::FOCUSED) {
+            let ring = Rect::new(
+                layout.edit.x - RING as i32,
+                layout.edit.y - RING as i32,
+                layout.edit.w + 2 * RING,
+                layout.edit.h + 2 * RING,
+            );
+
+            p.rect(ring, ink);
+        }
+
         // Measure the shown text once; the caret, the selection and the mouse all use it.
-        let mut shown = self.shown();
+        let mask = if p.has_glyph(font, BULLET) {
+            BULLET
+        } else {
+            MASK_CHAR
+        };
+        let mut shown = self.shown(mask);
         let preedit = self.active_preedit().cloned();
         let (insert_at, _) = self.selection();
 
@@ -366,12 +401,7 @@ impl Widget for TextField {
                 );
             }
         } else {
-            let line = Rect::new(
-                origin,
-                layout.edit.y + 1,
-                total as u32 + 2,
-                layout.edit.h - 2,
-            );
+            let line = Rect::new(origin, layout.text.y, total as u32 + 2, layout.text.h);
 
             paint::text(
                 p,
@@ -417,7 +447,7 @@ impl Widget for TextField {
                 p.fill_rect(Rect::new(left, line_y, width, line_height), ink);
                 paint::text(
                     p,
-                    Rect::new(left, layout.edit.y + 1, width + 2, layout.edit.h - 2),
+                    Rect::new(left, layout.text.y, width + 2, layout.text.h),
                     font,
                     Color::WHITE,
                     &chosen,
@@ -553,7 +583,7 @@ impl Widget for TextField {
 impl TextField {
     /// Creates an empty field.
     ///
-    /// It is 200 by 24 pixels at the upper left-hand corner of its parent, can take keyboard
+    /// It is 200 by 26 pixels at the upper left-hand corner of its parent, can take keyboard
     /// focus, has no label, placeholder, mask, validator, accessories or length limit, and has a
     /// transparent background until set with `set_color` (the edit area itself is white).
     ///
@@ -561,7 +591,7 @@ impl TextField {
     ///
     /// The new `TextField`.
     pub fn new() -> Self {
-        let mut core = WidgetCore::new(point(0, 0), size(200, 24));
+        let mut core = WidgetCore::new(point(0, 0), size(200, 26));
 
         core.set_event_mask(
             EventMask::POINTER_BUTTONS
@@ -706,7 +736,7 @@ impl TextField {
         self
     }
 
-    /// Shows each character as `*`, and refuses to copy or cut.
+    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut.
     ///
     /// # Returns
     ///
@@ -785,7 +815,7 @@ impl TextField {
     ///
     /// # Returns
     ///
-    /// What the user has typed (never the `*` of a password).
+    /// What the user has typed (never the bullets of a password).
     pub fn text(&self) -> String {
         self.chars.iter().collect()
     }
@@ -875,10 +905,10 @@ impl TextField {
         (self.anchor.min(self.caret), self.anchor.max(self.caret))
     }
 
-    /// Returns the characters as they are drawn: the text, or `*` for each when masked.
-    fn shown(&self) -> Vec<char> {
+    /// Returns the characters as they are drawn: the text, or `mask` for each when masked.
+    fn shown(&self, mask: char) -> Vec<char> {
         if self.password && !self.revealed {
-            vec![MASK_CHAR; self.chars.len()]
+            vec![mask; self.chars.len()]
         } else {
             self.chars.clone()
         }
@@ -921,11 +951,12 @@ impl TextField {
     /// Works out where the parts are for a label of the given width.
     fn layout(&self, label_width: u32) -> Layout {
         let bounds = self.get_size();
+        // Inset by the focus ring, so focusing never moves the edit area.
         let edit = Rect::new(
-            label_width as i32,
-            0,
-            bounds.w.saturating_sub(label_width),
-            bounds.h,
+            (label_width + RING) as i32,
+            RING as i32,
+            bounds.w.saturating_sub(label_width + 2 * RING),
+            bounds.h.saturating_sub(2 * RING),
         );
         let side = edit.h.saturating_sub(2);
         let leading = match self.leading {

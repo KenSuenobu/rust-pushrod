@@ -24,6 +24,7 @@ Coordinates are relative to the widget's upper left-hand corner.
 |---|---|
 | `fill(color)` | Fills the whole surface. |
 | `fill_rect(bounds, color)` | Fills a rectangle. |
+| `has_glyph(style, c)` | Whether the font can draw a character, so you can pick a stand-in. `true` unless the backend knows otherwise; a text field uses it for the password bullet. |
 | `erase_rect(bounds)` | Makes a rectangle transparent, so what is behind the widget shows through. Use it for any pixel you leave unpainted; a fill with a transparent color is not enough. |
 | `rect(bounds, color)` | Draws a one-pixel rectangle outline. |
 | `line(from, to, color)` | Draws a one-pixel line. |

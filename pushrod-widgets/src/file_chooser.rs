@@ -123,6 +123,9 @@ const LABEL_WIDTH: u32 = 62;
 /// The height of a text field, in pixels.
 const FIELD_HEIGHT: u32 = 22;
 
+/// The room a text field leaves around its edit area for the focus ring.
+const FIELD_RING: i32 = 2;
+
 /// The width of the Folder and Name fields, in pixels.
 const WIDE_FIELD: u32 = 360;
 
@@ -527,7 +530,17 @@ impl Composite for FileChooser {
             ("name_label", "name", NAME_Y, WIDE_FIELD),
         ] {
             place(label, Rect::new(MARGIN, y, LABEL_WIDTH, FIELD_HEIGHT));
-            place(field, Rect::new(field_x, y, field_w, FIELD_HEIGHT));
+            // A field insets its edit area to make room for the focus ring, so grow the field
+            // to keep the edit area at `FIELD_HEIGHT` and lined up with the label.
+            place(
+                field,
+                Rect::new(
+                    field_x - FIELD_RING,
+                    y - FIELD_RING,
+                    field_w + 2 * FIELD_RING as u32,
+                    FIELD_HEIGHT + 2 * FIELD_RING as u32,
+                ),
+            );
         }
 
         let list = Rect::new(MARGIN, LIST_Y, inner, VISIBLE_ROWS * ROW_HEIGHT + 2);

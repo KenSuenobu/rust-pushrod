@@ -115,10 +115,9 @@ fn a_checked_button_with_a_styled_background_keeps_a_black_outline() {
 #[test]
 fn widgets_that_do_not_invert_keep_a_black_outline_while_pressed() {
     let state = VisualState::PRESSED | VisualState::CHECKED;
-    let widgets: [Box<dyn Widget>; 4] = [
+    let widgets: [Box<dyn Widget>; 3] = [
         Box::new(CheckBox::new("A").size(100, 28)),
         Box::new(RadioButton::new("B").size(100, 28)),
-        Box::new(TextField::new().size(100, 28)),
         Box::new(Slider::new(0.0, 1.0).size(100, 28)),
     ];
 
@@ -128,4 +127,13 @@ fn widgets_that_do_not_invert_keep_a_black_outline_while_pressed() {
             Some(Color::BLACK)
         );
     }
+}
+
+#[test]
+fn a_text_field_has_no_dotted_outline() {
+    // It draws a solid ring of its own (issue #426).
+    assert_eq!(
+        outline(&mut TextField::new().size(100, 28), VisualState::empty()),
+        None
+    );
 }

@@ -8,7 +8,7 @@ use pushrod::event::{AccessorySide, Event};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
-use pushrod::widget::Widget;
+use pushrod::widget::{VisualState, Widget};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::prelude::TextField as PreludeField;
 use pushrod_widgets::text_field::glyphs::CLEAR_DISC;
@@ -578,10 +578,10 @@ fn a_password_is_drawn_masked_until_revealed() {
             .collect()
     };
 
-    assert_eq!(drawn(&cache), vec!["***".to_string()]);
+    assert_eq!(drawn(&cache), vec!["\u{2022}\u{2022}\u{2022}".to_string()]);
     assert_eq!(get(&cache, id).text(), "abc");
 
-    // The eye is the right-most square of the edit area (200 wide, 24 tall).
+    // The eye is the right-most square of the edit area (200 wide, 26 tall).
     let events = cache.handle_event(down(10 + 200 - 12, 22, 1));
 
     assert!(get(&cache, id).is_revealed());
@@ -719,8 +719,8 @@ fn text_is_clipped_to_the_room_between_the_accessories() {
         })
         .expect("the text is clipped");
 
-    // Edit area x 0..200, one-pixel border, a 22 pixel accessory each side, 3 pixels padding.
-    assert_eq!(clip, Rect::new(1 + 22 + 3, 1, 200 - 2 - 44 - 6, 22));
+    // Edit area x 2..198, one-pixel border, a 20 pixel accessory each side, 3 pixels padding.
+    assert_eq!(clip, Rect::new(2 + 1 + 20 + 3, 3, 196 - 2 - 40 - 6, 20));
     assert!(matches!(
         calls.last(),
         Some(PaintCall::Clip(None)) | Some(_)
@@ -739,7 +739,7 @@ fn a_label_moves_the_edit_area_right() {
             .any(|c| matches!(c, PaintCall::Text(_, t, _) if t == "Name:"))
     );
     assert!(calls.iter().any(
-        |c| matches!(c, PaintCall::Rect(r, _) if r.x == label_width && r.w == (200 - label_width) as u32)
+        |c| matches!(c, PaintCall::Rect(r, _) if r.x == label_width + 2 && r.w == (200 - label_width - 4) as u32)
     ));
 }
 
@@ -833,5 +833,68 @@ fn losing_the_focus_releases_the_selection() {
         !painted(get(&cache, id))
             .iter()
             .any(|c| matches!(c, PaintCall::FillRect(_, color) if *color == Color::BLACK))
+    );
+}
+
+/// The one-pixel outlines a field draws, in order.
+fn outlines(field: &TextField) -> Vec<Rect> {
+    painted(field)
+        .into_iter()
+        .filter_map(|c| match c {
+            PaintCall::Rect(r, _) => Some(r),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn focus_adds_a_solid_ring_two_pixels_outside_the_edit_area() {
+    let mut field = TextField::new().size(160, 26);
+
+    assert_eq!(outlines(&field), [Rect::new(2, 2, 156, 22)]);
+
+    field.set_state(field.state() | VisualState::FOCUSED);
+
+    assert_eq!(
+        outlines(&field),
+        [Rect::new(2, 2, 156, 22), Rect::new(0, 0, 160, 26)]
+    );
+    assert_eq!(field.focus_rect(), None, "no dotted outline");
+}
+
+#[test]
+fn the_ring_surrounds_the_edit_area_and_not_the_label() {
+    let mut field = TextField::new().size(200, 26).with_label("Name:");
+    let label_width = 5 * glyph() + 6;
+
+    field.set_state(field.state() | VisualState::FOCUSED);
+
+    assert_eq!(
+        outlines(&field).last(),
+        Some(&Rect::new(label_width, 0, (200 - label_width) as u32, 26))
+    );
+}
+
+#[test]
+fn a_field_too_small_for_its_ring_still_paints() {
+    for height in 0..6 {
+        painted(&TextField::new().size(3, height).with_text("x"));
+    }
+}
+
+#[test]
+fn a_font_without_a_bullet_masks_with_asterisks() {
+    let field = TextField::new().password().with_text("abc");
+    let mut p = RecordingPainter {
+        missing_glyphs: vec!['\u{2022}'],
+        ..RecordingPainter::default()
+    };
+
+    field.paint(&mut p);
+
+    assert!(
+        p.calls
+            .iter()
+            .any(|c| matches!(c, PaintCall::Text(_, t, _) if t == "***"))
     );
 }

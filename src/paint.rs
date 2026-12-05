@@ -258,6 +258,25 @@ pub trait Painter {
     /// The width in pixels.
     fn text_width(&mut self, style: &TextStyle, msg: &str) -> u32;
 
+    /// Returns whether a font has a glyph for a character, so a `Widget` can pick a stand-in
+    /// when it does not.
+    ///
+    /// The default says it does, for backends that fall back to other fonts or cannot tell.
+    ///
+    /// # Arguments
+    ///
+    /// * `style` - The font.
+    /// * `c` - The character.
+    ///
+    /// # Returns
+    ///
+    /// `false` if the font cannot draw the character.
+    fn has_glyph(&mut self, style: &TextStyle, c: char) -> bool {
+        let _ = (style, c);
+
+        true
+    }
+
     /// Draws an image file, scaled to a rectangle.  A `path` that is a key in
     /// [`image_data`](crate::image_data) draws the image held in memory under it.
     ///

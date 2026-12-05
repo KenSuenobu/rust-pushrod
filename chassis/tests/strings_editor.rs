@@ -451,8 +451,8 @@ fn return_edits_the_text_in_place_and_undo_takes_it_back() {
 
     assert_eq!(
         engine.widgets().get(field).unwrap().get_origin(),
-        point(cell.x, cell.y),
-        "the field covers the cell"
+        point(cell.x - 2, cell.y - 2),
+        "the field's edit area, 2 px inside it, covers the cell"
     );
 
     set_field(&mut engine, &mut state, "Okay");

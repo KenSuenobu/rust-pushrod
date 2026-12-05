@@ -115,14 +115,14 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     add_filling(
         &mut engine,
         TextField::new()
-            .size(280, 24)
+            .size(280, 26)
             .with_label("Name:")
             .with_text("Jane Doe"),
     );
     add_filling(
         &mut engine,
         TextField::new()
-            .size(280, 24)
+            .size(280, 26)
             .with_label("City:")
             .with_text("Anytown"),
     );

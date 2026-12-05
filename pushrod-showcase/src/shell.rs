@@ -307,7 +307,7 @@ pub fn build_with(
     );
     let search = cache.add_child(
         left,
-        Box::new(TextField::new().size(LIST_W - 16, 24).with_label("Search")),
+        Box::new(TextField::new().size(LIST_W - 16, 26).with_label("Search")),
     );
 
     if let Some(field) = cache.get_mut(search) {

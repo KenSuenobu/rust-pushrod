@@ -19,7 +19,7 @@ use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::geometry::size;
 use pushrod::widget::WidgetId;
-use pushrod_widgets::text_field::TextField;
+use pushrod_widgets::text_field::{Accessory, TextField};
 
 /// Text Field: fictional contact fields.
 pub struct TextFieldPage;
@@ -42,7 +42,7 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 120));
+        let root = page_root(ui, size(520, 150));
 
         label(ui, root, 10, 10, 480, "Click a field and type");
 
@@ -53,7 +53,7 @@ impl Page for TextFieldPage {
             Box::new(
                 TextField::new()
                     .at(10, 40)
-                    .size(300, 24)
+                    .size(300, 26)
                     .with_label("Name")
                     .with_text("Jane Doe"),
             ),
@@ -63,9 +63,21 @@ impl Page for TextFieldPage {
             Box::new(
                 TextField::new()
                     .at(10, 74)
-                    .size(300, 24)
+                    .size(300, 26)
                     .with_label("City")
                     .with_text("Anytown"),
+            ),
+        );
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 108)
+                    .size(300, 26)
+                    .with_label("Password")
+                    .password()
+                    .with_trailing(Accessory::RevealPassword)
+                    .with_text("sample-pass"),
             ),
         );
 

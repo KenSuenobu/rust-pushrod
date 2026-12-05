@@ -374,7 +374,7 @@ fn add_row(
 ///
 /// The field's ID.
 fn add_field(engine: &mut Engine<App>, form: WidgetId, field: TextField) -> WidgetId {
-    engine.add_child_widget(form, field.size(220, 24))
+    engine.add_child_widget(form, field.size(220, 26))
 }
 
 /// Builds the window: the list on the left, the form on the right, buttons and a status line

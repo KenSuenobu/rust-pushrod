@@ -20,16 +20,16 @@ use pushrod_widgets::text_field::{Accessory, IntegerField, TextField};
 /// A fictional sign-up form: name, date of birth, age, password and a search box.
 pub fn fields() -> Vec<TextField> {
     vec![
-        TextField::new().at(20, 20).size(260, 24).with_label("Name:").placeholder("Your name"),
-        TextField::new().at(20, 52).size(260, 24).with_label("Born:").with_mask("99/99/9999"),
-        IntegerField::range(0, 120).at(20, 84).size(260, 24).with_label("Age:"),
+        TextField::new().at(20, 20).size(260, 26).with_label("Name:").placeholder("Your name"),
+        TextField::new().at(20, 54).size(260, 26).with_label("Born:").with_mask("99/99/9999"),
+        IntegerField::range(0, 120).at(20, 88).size(260, 26).with_label("Age:"),
         TextField::new()
-            .at(20, 116)
-            .size(260, 24)
+            .at(20, 122)
+            .size(260, 26)
             .with_label("Password:")
             .password()
             .with_trailing(Accessory::RevealPassword),
-        TextField::search().at(20, 148).size(260, 24),
+        TextField::search().at(20, 156).size(260, 26),
     ]
 }
 ```
@@ -51,7 +51,7 @@ pub struct Form {
 /// Counts the edits, and keeps the text when editing finishes.
 pub fn listen() -> Engine<Form> {
     let mut engine: Engine<Form> = Engine::new(size(300, 100), 30);
-    let id = engine.add_widget(TextField::new().at(20, 20).size(240, 24));
+    let id = engine.add_widget(TextField::new().at(20, 20).size(240, 26));
 
     engine.on_text_change(id, |form, _ui| form.edits += 1);
     engine.on_editing_finished(id, move |form, ui| {
@@ -70,21 +70,29 @@ pub fn listen() -> Engine<Form> {
 | `IntegerField::range(min, max)` | `i64`, `i64` | required | A field that accepts only whole numbers in the range (a `-` only if the range has negatives). Read with `value_i64()`. |
 | `NumberField::range(min, max, decimals)` | `f64`, `f64`, `usize` | required | A field that accepts only decimal numbers in the range, with at most `decimals` digits after the point. Read with `value_f64()`. |
 | `at(x, y)` | `i32`, `i32` | `0, 0` | Upper left-hand corner, relative to the parent. |
-| `size(w, h)` | `u32`, `u32` | `200, 24` | Width and height in pixels, label included. |
+| `size(w, h)` | `u32`, `u32` | `200, 26` | Width and height in pixels, label and focus ring included. See [Size and focus ring](#size-and-focus-ring). |
 | `with_label(text)` | `String` | none | A label to the left of the edit area. |
 | `placeholder(text)` | `String` | none | Gray text shown while the field is empty. |
 | `with_text(text)` | `&str` | empty | The starting text. Skips the mask, validator and events. |
 | `max_length(n)` | `usize` | none | The most characters allowed. Ignored with a mask. |
-| `password()` | none | off | Draws each character as `*`; copy and cut do nothing. |
+| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. |
 | `with_mask(template)` | `&str` | none | Restricts the text to a mask. Replaces any validator. |
 | `with_validator(v)` | `impl Validator` | none | Restricts the text with your own rules. Replaces any mask. |
 | `with_leading(accessory)` / `with_trailing(accessory)` | `Accessory` | none | Puts a button inside the edit area, at the left or right edge. |
+
+## Size and focus ring
+
+The edit area is inset two pixels on every side of the field's bounds. While the field has the keyboard focus, a solid one-pixel ring is drawn at the bounds, so you see the edit area's border, a one-pixel gap, and the ring. Focusing never moves the edit area. The ring surrounds the edit area only, not the label.
+
+With the default font a field needs to be at least **26 pixels high** (a 22 pixel edit area); a shorter one clips its text. To put the edit area exactly on a rectangle in a layout of your own, give the field that rectangle grown by two pixels on each side.
+
+With the default (transparent) color, the parent shows in the gap and around the edit area. Set an opaque color with `set_color` to fill them instead.
 
 ## Methods
 
 | Method | Does |
 |---|---|
-| `text()` | The text the user typed (never the `*` of a password). |
+| `text()` | The text the user typed (never the bullets of a password). |
 | `set_text(&str)` | Replaces the text, puts the caret at the end, emits no event, and skips the mask and validator. |
 | `selected_text()` / `caret()` | The selection, and the caret position in characters. |
 | `validity()` | `Valid`, `Intermediate` or `Invalid`, judged by the mask or validator (`Valid` with neither). |
@@ -214,7 +222,7 @@ flowchart TD
 - The caret blinks on the core's animation ticks (`Event::Tick`) while the field has the focus, and the field asks for the next tick itself.
 - Copy and paste go through the engine to the system clipboard. The engine refreshes its copy of the clipboard while a text field has the focus.
 - Positions are counted in characters, not bytes. Input-method composition arrives with [1.19](https://github.com/KenSuenobu/rust-pushrod/issues/112); plain typing works now.
-- Colors set with `set_style` override the edit area's background, the border and accessories (`border_color`), and the text (`foreground`). The focus outline and the dimmed look of a disabled field are drawn by the core.
+- Colors set with `set_style` override the edit area's background, the border and accessories (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
 - `Event::AccessoryClicked` and `AccessorySide` are part of the core event vocabulary (see the [event reference](../events/event-reference.md)).
 
 ## Planned

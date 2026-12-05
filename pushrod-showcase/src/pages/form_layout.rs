@@ -81,7 +81,7 @@ impl Page for FormLayoutPage {
                 .add_child(form, Box::new(Text::new(format!("{name}:")).size(80, 18)));
             let field = ui.widgets().add_child(
                 form,
-                Box::new(TextField::new().size(200, 24).with_label(name)),
+                Box::new(TextField::new().size(200, 26).with_label(name)),
             );
 
             layout.add_row(caption, field);

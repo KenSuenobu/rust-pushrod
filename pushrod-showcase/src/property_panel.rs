@@ -46,6 +46,8 @@ pub const PANEL_W: u32 = 276;
 const LIST_H: u32 = 200;
 /// The height of one property row, in pixels.
 const ROW_H: u32 = 24;
+/// The height of a text editor, and of its row: room for the focus ring around the edit area.
+const FIELD_H: u32 = 26;
 /// The width of a property's name, in pixels.
 const NAME_W: u32 = 110;
 /// The width of a property's editor, in pixels.
@@ -485,8 +487,14 @@ fn add_row(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>, property: &Proper
         PANEL_W,
     );
 
+    let kind = editor_for(property);
+    let row_h = match kind {
+        EditorKind::Field(_) => FIELD_H,
+        _ => ROW_H,
+    };
+
     if let Some(panel) = cache.get_mut(row) {
-        panel.set_size(pushrod::geometry::size(PANEL_W, ROW_H));
+        panel.set_size(pushrod::geometry::size(PANEL_W, row_h));
     }
 
     // The name takes the space the editor leaves, so the editors line up on the right.
@@ -500,7 +508,6 @@ fn add_row(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>, property: &Proper
         });
     }
 
-    let kind = editor_for(property);
     let editor = match kind {
         EditorKind::Check => {
             let checked = property.value == PropertyValue::Bool(true);
@@ -515,7 +522,7 @@ fn add_row(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>, property: &Proper
             Box::new(Button::new(format_value(&property.value)).size(EDITOR_W, ROW_H)),
         ),
         EditorKind::Field(_) => {
-            let mut field = TextField::new().size(EDITOR_W, ROW_H);
+            let mut field = TextField::new().size(EDITOR_W, FIELD_H);
 
             field.set_text(&format_value(&property.value));
             cache.add_child(row, Box::new(field))

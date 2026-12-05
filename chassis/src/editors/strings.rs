@@ -89,6 +89,9 @@ const SEARCH_W: u32 = 240;
 /// The height of a table row, in pixels.
 pub const ROW_H: u32 = 22;
 
+/// The room a text field leaves around its edit area for the focus ring.
+const FIELD_RING: i32 = 2;
+
 /// The height of the table's header, in pixels.
 pub const HEADER_H: u32 = 24;
 
@@ -782,8 +785,13 @@ fn place_field(cache: &mut WidgetCache, ids: &StringsEditorIds, row: usize, colu
     };
 
     if let Some(field) = cache.get_mut(ids.field) {
-        field.set_origin(point(rect.x, rect.y));
-        field.set_size(size(rect.w, rect.h));
+        // The field's edit area is inside the room for its focus ring: grow the field so the
+        // edit area covers the cell exactly.
+        field.set_origin(point(rect.x - FIELD_RING, rect.y - FIELD_RING));
+        field.set_size(size(
+            rect.w + 2 * FIELD_RING as u32,
+            rect.h + 2 * FIELD_RING as u32,
+        ));
     }
 }
 

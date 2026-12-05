@@ -498,6 +498,45 @@ impl FontCache {
         }))
     }
 
+    /// Returns whether a font has a glyph for a character, loading the font if needed.
+    ///
+    /// # Arguments
+    ///
+    /// * `font` - The font.
+    /// * `ch` - The character.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the font itself can draw the character.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Font`] if the font cannot be loaded.
+    pub fn has_glyph(&mut self, font: &PushrodFont, ch: char) -> Result<bool, Error> {
+        let key = self.face_key(font);
+
+        self.ensure_face(&key, font)?;
+
+        Ok(self.face_mut(&key)?.font.find_glyph(ch).is_some())
+    }
+
+    /// Returns the key of the face a font handle names.
+    ///
+    /// # Arguments
+    ///
+    /// * `font` - The font.
+    ///
+    /// # Returns
+    ///
+    /// The resolved family, size and style.
+    fn face_key(&self, font: &PushrodFont) -> FaceKey {
+        FaceKey {
+            family: self.registry.resolve_family(font),
+            size: font.size(),
+            style: i32::from(font.style().bits()),
+        }
+    }
+
     /// Lays text out with the font's metrics and kerning, rasterizing any glyph not yet in the
     /// atlas.
     ///
@@ -527,11 +566,7 @@ impl FontCache {
         text: &str,
         width: u32,
     ) -> Result<GlyphBlock, Error> {
-        let key = FaceKey {
-            family: self.registry.resolve_family(font),
-            size: font.size(),
-            style: i32::from(font.style().bits()),
-        };
+        let key = self.face_key(font);
 
         self.ensure_face(&key, font)?;
 
