@@ -25,9 +25,13 @@
 //! choosing another, never by clicking it again.  The arrow keys move the focus within the group
 //! and check the member that receives it; Tab visits the group once, at its checked member.
 //!
+//! With the keyboard focus, a dotted outline surrounds the label text as drawn, or the circle
+//! when there is no label.
+//!
 //! [`RadioGroup`] builds a column of labeled radio buttons in one call.  Ask which one is checked
 //! with `ui.checked_in_group(parent)`.
 
+use crate::indicator;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -43,6 +47,7 @@ use pushrod::properties::{
 };
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
+use std::cell::Cell;
 
 /// The width and height of the circle, in pixels.  Odd, so the circle has a center pixel.
 pub const CIRCLE_SIZE: u32 = 15;
@@ -61,6 +66,8 @@ pub struct RadioButton {
     core: WidgetCore,
     style: TextStyle,
     label: String,
+    /// The width of the label text as the last paint drew it, for the focus outline.
+    label_width: Cell<u32>,
 }
 
 impl Widget for RadioButton {
@@ -89,6 +96,27 @@ impl Widget for RadioButton {
     /// Always `false`.
     fn focus_on_dark(&self) -> bool {
         false
+    }
+
+    /// Outlines the label text as last drawn, or the circle when there is none (or the radio button
+    /// has not been painted yet).
+    ///
+    /// # Returns
+    ///
+    /// The rectangle, or `None` if it falls outside the widget.
+    fn focus_rect(&self) -> Option<Rect> {
+        let size = self.get_size();
+        let circle = self.circle_bounds(size);
+        let style = self.style();
+        let font = style.font.as_ref().unwrap_or(&self.style);
+
+        indicator::focus_rect(
+            size,
+            circle,
+            Self::label_x(circle),
+            self.label_width.get(),
+            font.font.size(),
+        )
     }
 
     /// Lists the widget's properties: the core properties, then its own.
@@ -178,18 +206,23 @@ impl Widget for RadioButton {
             Self::fill_disc(p, cx, cy, DOT_RADIUS, mark);
         }
 
-        let label_x = circle.x + circle.w as i32 + GAP;
+        let label_x = Self::label_x(circle);
+        let mut label_width = 0;
 
         if size.w as i32 > label_x {
-            paint::text_with_mnemonic(
+            label_width = paint::text_with_mnemonic(
                 p,
                 Rect::new(label_x, 0, size.w - label_x as u32, size.h),
                 font,
                 foreground,
                 &self.label,
                 Truncate::End,
-            );
+            )
+            .size
+            .w;
         }
+
+        self.label_width.set(label_width);
     }
 
     /// Feeds the click controller, checks on Space or when activated, and re-emits the pointer
@@ -298,6 +331,7 @@ impl RadioButton {
             core,
             style: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
             label: label.into(),
+            label_width: Cell::new(0),
         };
 
         radio.set_behavior(Behavior::FOCUSABLE | Behavior::EXCLUSIVE);
@@ -451,6 +485,11 @@ impl RadioButton {
             id: self.get_id(),
             checked: true,
         });
+    }
+
+    /// Returns where the label text starts: just after the circle.
+    fn label_x(circle: Rect) -> i32 {
+        circle.x + circle.w as i32 + GAP
     }
 
     /// The circle's rectangle: at the left edge, centered vertically.

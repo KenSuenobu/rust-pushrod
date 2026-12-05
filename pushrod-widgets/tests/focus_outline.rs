@@ -137,3 +137,82 @@ fn a_text_field_has_no_dotted_outline() {
         None
     );
 }
+
+/// Paints a focused widget at 24 px high and returns the outline its overlay then draws.
+///
+/// # Arguments
+///
+/// * `widget` - The widget.
+///
+/// # Returns
+///
+/// The outline.
+fn painted_outline(widget: &mut dyn Widget) -> Option<Rect> {
+    widget.paint(&mut RecordingPainter::default());
+
+    outline(widget, VisualState::empty()).map(|(r, _)| r)
+}
+
+// The recording painter makes each character 7 px wide at the default 14 pt font.
+
+#[test]
+fn check_boxes_and_radio_buttons_outline_their_label() {
+    // "Send" is 28 px; the outline starts 3 px before it and ends 3 px after it.
+    assert_eq!(
+        painted_outline(&mut CheckBox::new("Send").size(150, 24)),
+        Some(Rect::new(18, 1, 34, 21))
+    );
+    assert_eq!(
+        painted_outline(&mut RadioButton::new("Send").size(150, 24)),
+        Some(Rect::new(19, 1, 34, 21))
+    );
+}
+
+#[test]
+fn a_mnemonic_marker_does_not_widen_the_outline() {
+    assert_eq!(
+        painted_outline(&mut CheckBox::new("_Send").size(150, 24)),
+        Some(Rect::new(18, 1, 34, 21))
+    );
+}
+
+#[test]
+fn a_truncated_label_outlines_only_the_visible_text() {
+    // 60 px leaves 39 px (check box) or 38 px (radio button) for text: four characters and the
+    // ellipsis, 35 px.
+    let long = "A very long label indeed";
+
+    assert_eq!(
+        painted_outline(&mut CheckBox::new(long).size(60, 24)),
+        Some(Rect::new(18, 1, 41, 21))
+    );
+    assert_eq!(
+        painted_outline(&mut RadioButton::new(long).size(60, 24)),
+        Some(Rect::new(19, 1, 41, 21))
+    );
+}
+
+#[test]
+fn without_a_label_the_box_or_circle_is_outlined() {
+    assert_eq!(
+        painted_outline(&mut CheckBox::new("").size(150, 24)),
+        Some(Rect::new(0, 3, 17, 18))
+    );
+    assert_eq!(
+        painted_outline(&mut RadioButton::new("").size(150, 24)),
+        Some(Rect::new(0, 2, 18, 19))
+    );
+}
+
+#[test]
+fn the_outline_follows_a_changed_label() {
+    let mut check_box = CheckBox::new("Send").size(150, 24);
+
+    painted_outline(&mut check_box);
+    check_box.set_text("");
+
+    assert_eq!(
+        painted_outline(&mut check_box),
+        Some(Rect::new(0, 3, 17, 18))
+    );
+}

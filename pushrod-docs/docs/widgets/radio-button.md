@@ -108,6 +108,7 @@ Checking is done by the widget; clearing the siblings is done by the core. When 
 - Clicking a checked radio button does nothing: a radio button is cleared only by choosing another.
 - While the mouse button is held down the circle is drawn inverted: black, with the dot (if any) in white.
 - The pressed look follows `VisualState::PRESSED`, which the mouse sets and clears; setting that flag yourself with `set_state` draws the circle pressed too.
+- With the keyboard focus, a black dotted outline surrounds the label text only, from 3 px before it to 3 px after it; a truncated label is outlined as far as it shows. With no label, the circle is outlined with a 2 px margin.
 - A disabled radio button cannot be clicked or focused, and is drawn dimmed by the core. Arrow keys skip it.
 - Group membership is the parent. To make two separate groups, put each group's buttons in a different parent, such as a `Panel` or a `GroupBox`.
 - `RadioButton::checked(true)` and `set_checked(true)` do not clear siblings; use them to set the starting state, with at most one checked member per group.

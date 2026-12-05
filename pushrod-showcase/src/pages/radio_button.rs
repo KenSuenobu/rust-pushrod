@@ -42,11 +42,12 @@ impl Page for RadioButtonPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 130));
+        let root = page_root(ui, size(520, 160));
 
         label(ui, root, 10, 10, 480, "Enabled and disabled groups");
 
-        RadioGroup::new(["Small", "Medium", "Large"])
+        // The last label is too long to fit: its focus outline surrounds only the text shown.
+        RadioGroup::new(["Small", "Medium", "Large", "Extra large, delivered"])
             .at(10, 40)
             .item_size(130, 20)
             .selected(1)
