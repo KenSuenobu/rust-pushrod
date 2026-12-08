@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Changed
+
+- [0] Chassis v3 roadmap proposed in docs/ROADMAP_CHASSIS_V3.md for review [kenji]
+
 ## [0.4.8] - 2026-12-05
 
 ### Fixed
