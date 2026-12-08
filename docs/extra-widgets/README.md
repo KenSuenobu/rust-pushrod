@@ -24,6 +24,9 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | [Shortcut field (key combination recorder)](shortcut-field.md) | A field that records the key combination pressed while it has focus. | [#271](https://github.com/KenSuenobu/rust-pushrod/issues/271) | X3 |
 | [Drag value (numeric scrubber)](drag-value.md) | A compact number that changes as you drag it sideways, and becomes a text field when clicked. | [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | X1 (MVP) |
 | [Range slider (two thumbs)](range-slider.md) | A slider with two thumbs selecting a lower and an upper value. | [#306](https://github.com/KenSuenobu/rust-pushrod/issues/306) | X2 (MVP) |
+| [Sparkline (word-sized trend line)](sparkline.md) | A tiny line or bar trend with no axes, sized for a table cell or a line of text. | [#475](https://github.com/KenSuenobu/rust-pushrod/issues/475) | X2 (MVP) |
+| [Pagination (page navigator)](pagination.md) | Previous and next, the first and last pages, neighbors of the current page, and gaps, with an optional rows-per-page field. | [#478](https://github.com/KenSuenobu/rust-pushrod/issues/478) | X2 (MVP) |
+| [Rating (stars)](rating.md) | Flat stars for entering or showing a rating. | [#479](https://github.com/KenSuenobu/rust-pushrod/issues/479) | X2 (MVP) |
 
 ## Pickers and special fields
 
@@ -59,6 +62,7 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | [Log view (append-only output)](log-view.md) | A read-only, scrolling view of lines that follows the newest line, for build output and logs. | [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) | X1 (MVP) |
 | [Canvas view (zoomable surface of items)](canvas-view.md) | A scrollable, zoomable surface holding positioned items, with selection, rubber band, and moving. | [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | X1 (MVP) |
 | [Rich text view (formatted, read-only)](rich-text-view.md) | Read-only formatted text: headings, bold and italic, lists, code, and links, from Markdown or styled spans. | [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | X2 (MVP) |
+| [Charts: line, bar, area, and donut](charts.md) | Line, bar, area, and donut charts with axes, legends, hover values, and monochrome-safe series. | [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474) | X3 |
 
 ## Panels and navigation
 
@@ -68,6 +72,7 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | [Accordion (one section open at a time)](accordion.md) | A stack of titled sections where opening one closes the others. | [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) | X2 (MVP) |
 | [Sidebar (navigation list)](sidebar.md) | A list of sections with icons and headings that switches the page beside it. | [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) | X2 (MVP) |
 | [Document tabs (closable and reorderable)](document-tabs.md) | A tab bar for open documents: close buttons, a modified mark, drag to reorder, and overflow. | [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) | X3 |
+| [Dock layout: tabbed panes that can be rearranged and pulled out](dock-layout.md) | Tabbed panes around a central area that users can move to any side, group, or float in their own window. | [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | X3 |
 
 ## Dialogs and assistants
 
@@ -83,4 +88,5 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | [Keyboard shortcuts editor](shortcuts-editor.md) | A filterable table of actions and their shortcuts, edited with the shortcut field. | [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | X3 |
 | ✅ [Command palette](command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. (done) | [#305](https://github.com/KenSuenobu/rust-pushrod/issues/305) | X1 (MVP) |
 | [Recent files menu](recent-files-menu.md) | An Open Recent submenu that remembers the last files, with Clear and missing-file handling. | [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) | X2 (MVP) |
+| [Toast notifications](toasts.md) | Short-lived messages in a corner of the window, with an optional action such as Undo, that stack and clear themselves. | [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477) | X2 (MVP) |
 
