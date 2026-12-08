@@ -17,7 +17,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ### Changed
 
-- [0] Chassis v3 roadmap proposed in docs/ROADMAP_CHASSIS_V3.md for review [kenji]
+- [0] Chassis v3 roadmap proposed in docs/ROADMAP_CHASSIS_V3.md for review, revised 2026-12-08: IDE debugging hand-off, IDE bridges, project targets, and the code editor tier 2 moved last [kenji]
 
 ## [0.4.8] - 2026-12-05
 

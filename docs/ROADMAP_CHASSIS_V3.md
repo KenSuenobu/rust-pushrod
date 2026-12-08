@@ -9,7 +9,9 @@
 
 This roadmap answers the question of what would make Chassis a premier tool for Rust application development with Pushrod. The Chassis MVP and v2 ([`ROADMAP_CHASSIS.md`](ROADMAP_CHASSIS.md)) cover what a visual designer needs: the designer, inspector, events and code, build and run, resources, localization, rust-analyzer, packaging, form inheritance, and an AI assistant through MCP. Chassis v3 covers what makes the professional tools (Delphi, Visual Studio, Xcode) feel complete once the form is drawn: debugging, working as a team, reuse and an ecosystem of components, data, testing, fitting into existing Rust projects, and safety nets.
 
-**Status:** proposed for review. No issues are filed yet. When approved, issues are filed as `chassis: [epic.issue] Title` with the labels in each table, plus a new `chassis-v3` label (and `chassis-v3-mvp` for the MVP column); the labels `data`, `debugger`, `devtools`, `localization`, `testing`, and `vcs` are also new and must be created first. mockups are drawn for every issue with a user interface, and the work is added to the [Order of Execution](roadmaps/ORDER_OF_EXECUTION.md) after Chassis v2. Epic numbers continue from the Chassis roadmap (Epics 1 to 9), so they start at 10. Documentation lines name pages in `pushrod-docs` (the Docusaurus site); the screenshot IDs are for `pushrod-docs/static/img/screenshots/`.
+**Status:** proposed for review. No issues are filed yet. When approved, issues are filed as `chassis: [epic.issue] Title` with the labels in each table, plus a new `chassis-v3` label (and `chassis-v3-mvp` for the MVP column); the labels `data`, `debugger`, `devtools`, `ide`, `localization`, `testing`, and `vcs` are also new and must be created first. mockups are drawn for every issue with a user interface, and the work is added to the [Order of Execution](roadmaps/ORDER_OF_EXECUTION.md) after Chassis v2. Epic numbers continue from the Chassis roadmap (Epics 1 to 9), so they start at 10. Documentation lines name pages in `pushrod-docs` (the Docusaurus site); the screenshot IDs are for `pushrod-docs/static/img/screenshots/`.
+
+**Revised 2026-12-08** after review: debugging is handed to VS Code and RustRover instead of a built-in debugger (Epic 10); new IDE bridges (Epic 17) and project targets with an SDL-based target catalog (Epic 18); the diff view moved into the team epic (12.7); and the code editor's second tier moved to the end as an optional phase (Epic 21). Epics after 16 were renumbered.
 
 ## Principles
 
@@ -18,17 +20,20 @@ This roadmap answers the question of what would make Chassis a premier tool for 
 - **Every check is configurable** with a safe default, as for the assistant (Chassis 9.10).
 - **Out of process when it runs someone else's code:** third-party widgets (design host), plugins, and custom editors run in separate processes, so they can't crash Chassis.
 - **Flat and simple**, per Pushrod's [design philosophy](../DESIGN_PHILOSOPHY.md): highlights and overlays are outlines and dithers, never shadows or translucency.
+- **Use the developer's IDE, don't replace it:** debugging and heavy editing happen in VS Code or RustRover, which Chassis configures and links to (Epics 10 and 17). Chassis's own editor stays light; its second tier is optional and last.
+- **Every platform SDL supports, nothing it doesn't:** project targets come from SDL's platform list for the chosen backend, so a Pushrod application behaves the same everywhere it can be built.
 - **Reuse Pushrod:** new UI is built from Pushrod and `pushrod-extra-widgets`, and anything useful outside Chassis (devtools, form reload, background work, components, design-time info, text form format) goes into Pushrod itself.
 
 ## MVP Definition
 
 The Chassis v3 MVP is a version in which a developer can:
 
-1. Press F5 to debug the application: stop at breakpoints in handler code or on a widget's event, step, and inspect the call stack and variables (10.1 to 10.4).
-2. Change a form while the application runs and see the change immediately, without losing what was typed, and rebuild only when new code is needed (10.5, 11.1 to 11.3).
-3. Work on the same project with others in git: read form changes as text in `git diff`, merge two branches' form changes, and run `chassis check` in CI (12.1 to 12.3, 12.5).
-4. Use widgets from any widget library added to the project, on the palette and the canvas, presented the way their authors intend (13.1, 13.5).
-5. Build a form once as a frame and reuse it on other forms (13.2).
+1. Debug the application in VS Code or RustRover with one click, using configurations Chassis generates and keeps current; jump from Chassis to the same file and line in the IDE; and stop when a chosen widget's event fires (10.1 to 10.3).
+2. Change a form while the application runs and see the change immediately, without losing what was typed, and rebuild only when new code is needed (10.4, 11.1 to 11.3).
+3. Choose the systems the application is for, from the platforms SDL supports, let the toolchain doctor install what's missing, and build them all from one computer (18.1 to 18.4).
+4. Work on the same project with others in git: read form changes as text in `git diff`, merge two branches' form changes, and run `chassis check` in CI (12.1 to 12.3, 12.5).
+5. Use widgets from any widget library added to the project, on the palette and the canvas, presented the way their authors intend (13.1, 13.5).
+6. Build a form once as a frame and reuse it on other forms (13.2).
 
 Everything else in this roadmap follows the MVP.
 
@@ -36,212 +41,177 @@ Everything else in this roadmap follows the MVP.
 
 | Epic | Title | Summary | Issues | MVP issues |
 |---|---|---|---|---|
-| 10 | [Run and debug](#epic-10-run-and-debug) | Debug the application from Chassis, inspect the running app's widgets live, and see where its frame time and texture memory go. | 7 | 5 |
+| 10 | [Debug in your IDE and inspect live](#epic-10-debug-in-your-ide-and-inspect-live) | Debug the application in VS Code or RustRover with configurations Chassis generates, inspect the running app's widgets live, and see where its frame time and texture memory go. | 6 | 4 |
 | 11 | [Hot reload](#epic-11-hot-reload) | Change forms and resources in Chassis and see them in the running application without rebuilding. | 4 | 3 |
-| 12 | [Team-friendly project files](#epic-12-team-friendly-project-files) | Readable diffs, real merges, and command-line checks for form and resource files, so teams can work on the same project in git. | 6 | 4 |
+| 12 | [Team-friendly project files](#epic-12-team-friendly-project-files) | Readable diffs, real merges, and command-line checks for form and resource files, so teams can work on the same project in git. | 7 | 4 |
 | 13 | [Reusable components](#epic-13-reusable-components) | Third-party widgets drawn on the canvas, reusable frames, non-visual components, a design-time API for widget authors, and a component manager. | 7 | 3 |
 | 14 | [Data and reports](#epic-14-data-and-reports) | Connect forms to databases and files, bind lists, tables, and fields to the data, and produce printable reports. | 6 | 0 |
 | 15 | [Testing](#epic-15-testing) | Run the project's tests from Chassis, record UI tests by clicking through a form, and review golden-image changes. | 5 | 0 |
 | 16 | [Rust project integration](#epic-16-rust-project-integration) | Bring Chassis to existing Cargo projects and workspaces, and make Cargo, rustfmt, Clippy, docs, and run settings part of the IDE. | 5 | 0 |
-| 17 | [Code editor tier 2](#epic-17-code-editor-tier-2) | Folding, multiple cursors, a minimap, project-wide replace, a diff view, and snippets in `chassis-code-editor`. | 6 | 0 |
-| 18 | [Preview and safety nets](#epic-18-preview-and-safety-nets) | See a form at several sizes, scales, and languages at once, and never lose work to a crash. | 5 | 0 |
-| 19 | [Extensibility and onboarding](#epic-19-extensibility-and-onboarding) | Plugins that add commands, panels, generators, and checks, and a first-run experience that teaches Chassis by doing. | 4 | 0 |
-| | **Total** | | **55** | **15** |
+| 17 | [IDE bridges](#epic-17-ide-bridges) | Small VS Code and IntelliJ extensions that connect the developer's IDE to Chassis: open forms in the designer, jump from code to the widget, keep handlers in sync, and start debugging. | 3 | 0 |
+| 18 | [Project targets](#epic-18-project-targets) | Build, run, and package the application for other operating systems and architectures from one project, limited to the platforms SDL supports, with a doctor that installs what's missing. | 7 | 4 |
+| 19 | [Preview and safety nets](#epic-19-preview-and-safety-nets) | See a form at several sizes, scales, and languages at once, and never lose work to a crash. | 5 | 0 |
+| 20 | [Extensibility and onboarding](#epic-20-extensibility-and-onboarding) | Plugins that add commands, panels, generators, and checks, and a first-run experience that teaches Chassis by doing. | 4 | 0 |
+| 21 | [Code editor tier 2](#epic-21-code-editor-tier-2) | Folding, multiple cursors, a minimap, project-wide replace, a diff view, and snippets in `chassis-code-editor`. | 5 | 0 |
+| | **Total** | | **64** | **18** |
 
 ```mermaid
 flowchart TB
-  V2["Chassis v2 (ROADMAP_CHASSIS.md)"] --> E10["10 Run and debug"]
+  V2["Chassis v2 (ROADMAP_CHASSIS.md)"] --> E10["10 Debug in your IDE, inspect live"]
   E10 --> E11["11 Hot reload"]
+  V2 --> E18["18 Project targets"]
   V2 --> E12["12 Team-friendly files"]
   V2 --> E13["13 Reusable components"]
   E13 --> E14["14 Data and reports"]
   E10 --> E15["15 Testing"]
   V2 --> E16["16 Rust project integration"]
-  V2 --> E17["17 Code editor tier 2"]
-  E12 --> E18["18 Preview and safety nets"]
-  E17 --> E18
-  E13 --> E19["19 Extensibility and onboarding"]
-  E12 --> E19
+  E10 --> E17["17 IDE bridges"]
+  E12 --> E19["19 Preview and safety nets"]
+  E13 --> E20["20 Extensibility and onboarding"]
+  E12 --> E20
+  E20 -.-> E21["21 Code editor tier 2 (optional)"]
 ```
 
-## Epic 10: Run and debug
+## Epic 10: Debug in your IDE and inspect live
 
-Debug the application from Chassis, inspect the running app's widgets live, and see where its frame time and texture memory go.
+Debug the application in VS Code or RustRover with configurations Chassis generates, inspect the running app's widgets live, and see where its frame time and texture memory go.
 
-**Problem.** Run (6.2) builds and launches the application, and that is all. Finding out why a handler misbehaves means leaving Chassis for another debugger, and there is no way to see the running application's widget tree, properties, or events: the things Chassis already knows how to show at design time.
+**Problem.** Run (6.2) builds and launches the application, and that is all. Finding out why a handler misbehaves means setting up a debugger by hand, and there is no way to see the running application's widget tree, properties, or events: the things Chassis already knows how to show at design time.
 
-**Scope.** An integrated debugger that speaks the Debug Adapter Protocol, so it works with `lldb-dap` and CodeLLDB on every platform, with breakpoints in handler code and on events. A small, debug-only **devtools** channel in Pushrod lets Chassis inspect and adjust the running application and show a performance overlay. Nothing in this epic is active in release builds.
+**Scope.** Chassis doesn't build its own debugger. VS Code (with CodeLLDB or `lldb-dap`) and RustRover already debug Rust well, so Chassis generates their debug configurations from the project, opens files at the right line in the developer's IDE, and turns "break on this event" into a breakpoint on the generated handler. What only Chassis can do stays in Chassis: a small, debug-only **devtools** channel in Pushrod lets it inspect and adjust the running application and show a performance overlay. Nothing in this epic is active in release builds.
 
 ```mermaid
 flowchart LR
-  CH["Chassis"] -- "DAP (stdio)" --> DA["lldb-dap / CodeLLDB"]
-  DA -- "LLDB" --> APP["Running application"]
+  CH["Chassis"] -- "generates" --> CFG[".vscode/launch.json, .idea/runConfigurations/"]
+  CFG --> IDE["VS Code (CodeLLDB / lldb-dap) or RustRover"]
+  CH -- "open file:line" --> IDE
+  IDE -- "debugs" --> APP["Running application"]
   CH -- "devtools (local socket + token)" --> DT["pushrod devtools agent (debug builds)"]
   DT --- APP
 ```
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [10.1](#101-debug-adapter-client-launch-attach-and-the-debug-session) | Debug adapter client: launch, attach, and the debug session | Chassis starts the application under a Debug Adapter Protocol adapter and manages the session. | `chassis`, `chassis-v3`, `debugger`, `size/L` | N | Y | V3.1 | L | `chassis/src/debug/dap.rs` (new), `chassis/src/debug/session.rs` (new), `chassis/src/shell/toolbar.rs`, `pushrod-docs` |
-| [10.2](#102-breakpoints-in-the-code-view) | Breakpoints in the code view | Line, conditional, and hit-count breakpoints and logpoints in the gutter, kept with the project. | `chassis`, `chassis-v3`, `code-editor`, `debugger`, `size/M` | Y | Y | V3.1 | M | `chassis/src/debug/breakpoints.rs` (new), `chassis-code-editor/src/gutter.rs`, `pushrod-docs` |
-| [10.3](#103-debug-views-call-stack-variables-watches-and-the-current-line) | Debug views: call stack, variables, watches, and the current line | When stopped, show where and why, the call stack, locals and watches, and step through code. | `chassis`, `chassis-v3`, `debugger`, `size/M` | Y | Y | V3.1 | M | `chassis/src/debug/views.rs` (new), `chassis/src/shell/panes.rs`, `pushrod-docs` |
-| [10.4](#104-event-breakpoints-stop-when-a-widgets-event-fires) | Event breakpoints: stop when a widget's event fires | From the Events tab or the design surface, break when a chosen event on a chosen widget runs its handler. | `chassis`, `chassis-v3`, `debugger`, `events`, `size/S` | Y | Y | V3.1 | S | `chassis/src/debug/event_breakpoints.rs` (new), `chassis/src/inspector/events_tab.rs`, `pushrod-docs` |
-| [10.5](#105-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) | Pushrod devtools agent: a debug-only channel into a running application | An opt-in Pushrod feature that lets a tool on the same computer read the widget tree, properties, events, and frame statistics of a running app. | `chassis`, `chassis-v3`, `core`, `devtools`, `size/L` | N | Y | V3.1 | L | `src/devtools/` (new, feature `devtools`), `src/engine.rs`, `chassis/src/codegen/`, `pushrod-docs` |
-| [10.6](#106-live-inspector-the-running-applications-widgets-in-chassis) | Live inspector: the running application's widgets in Chassis | Browse the running app's widget tree, pick a widget on screen, see and temporarily change its properties, and watch its events. | `chassis`, `chassis-v3`, `devtools`, `inspector`, `size/M` | Y | N | V3.1 | M | `chassis/src/devtools/inspector.rs` (new), `chassis/src/inspector/`, `pushrod-docs` |
-| [10.7](#107-performance-overlay-frame-time-invalidations-and-texture-memory) | Performance overlay: frame time, invalidations, and texture memory | Show what the running app spends on each frame, which widgets repaint, and how much texture memory it holds. | `chassis`, `chassis-v3`, `devtools`, `performance`, `size/S` | Y | N | V3.1 | S | `chassis/src/devtools/performance.rs` (new), `src/devtools/`, `pushrod-docs` |
+| [10.1](#101-debug-configurations-for-vs-code-and-rustrover) | Debug configurations for VS Code and RustRover | Generate and keep up to date the IDE's debug configurations for the project, so debugging starts with one click in the developer's own IDE. | `build`, `chassis`, `chassis-v3`, `debugger`, `size/M` | Y | Y | V3.1 | M | `chassis/src/debug/ide_config.rs` (new), `chassis/src/project/`, `pushrod-docs` |
+| [10.2](#102-open-in-your-ide-jump-to-a-file-and-line-and-start-debugging-there) | Open in your IDE: jump to a file and line, and start debugging there | From the Code tab, the error list, tests, and the debug button, open the right file at the right line in the preferred IDE. | `chassis`, `chassis-v3`, `debugger`, `size/S` | Y | Y | V3.1 | S | `chassis/src/debug/open_in_ide.rs` (new), `chassis/src/shell/toolbar.rs`, `pushrod-docs` |
+| [10.3](#103-event-breakpoints-in-the-generated-debug-configurations) | Event breakpoints in the generated debug configurations | From the Events tab or the design surface, ask the IDE's debugger to stop when a chosen widget's event runs its handler. | `chassis`, `chassis-v3`, `debugger`, `events`, `size/S` | Y | Y | V3.1 | S | `chassis/src/debug/event_breakpoints.rs` (new), `chassis/src/inspector/events_tab.rs`, `pushrod-docs` |
+| [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) | Pushrod devtools agent: a debug-only channel into a running application | An opt-in Pushrod feature that lets a tool on the same computer read the widget tree, properties, events, and frame statistics of a running app. | `chassis`, `chassis-v3`, `core`, `devtools`, `size/L` | N | Y | V3.1 | L | `src/devtools/` (new, feature `devtools`), `src/engine.rs`, `chassis/src/codegen/`, `pushrod-docs` |
+| [10.5](#105-live-inspector-the-running-applications-widgets-in-chassis) | Live inspector: the running application's widgets in Chassis | Browse the running app's widget tree, pick a widget on screen, see and temporarily change its properties, and watch its events. | `chassis`, `chassis-v3`, `devtools`, `inspector`, `size/M` | Y | N | V3.1 | M | `chassis/src/devtools/inspector.rs` (new), `chassis/src/inspector/`, `pushrod-docs` |
+| [10.6](#106-performance-overlay-frame-time-invalidations-and-texture-memory) | Performance overlay: frame time, invalidations, and texture memory | Show what the running app spends on each frame, which widgets repaint, and how much texture memory it holds. | `chassis`, `chassis-v3`, `devtools`, `performance`, `size/S` | Y | N | V3.1 | S | `chassis/src/devtools/performance.rs` (new), `src/devtools/`, `pushrod-docs` |
 
-### 10.1: Debug adapter client: launch, attach, and the debug session
+### 10.1: Debug configurations for VS Code and RustRover
 
-*Proposed issue `chassis: [10.1] Debug adapter client: launch, attach, and the debug session` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
+*Proposed issue `chassis: [10.1] Debug configurations for VS Code and RustRover` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
-**Problem Statement.** Run (6.2) can't stop at a line or show a variable. Developers coming from Delphi or Visual Studio expect F5 to debug, not just launch.
-
-**Solution / Scope.** Chassis is a DAP client. The Debug Adapter Protocol separates the IDE from the debugger, the way the Language Server Protocol separates the editor from the compiler; `lldb-dap` (part of LLVM, formerly `lldb-vscode`) and CodeLLDB both implement it for Rust (sources: LLVM lldb-dap documentation; Debug Adapter Protocol specification).
-
-- **Find an adapter:** `lldb-dap` on the `PATH`, a configured path, or CodeLLDB if installed. If none is found, offer the install command for the platform and fall back to Run without debugging.
-- **Launch (F5):** build with debug info (`cargo build` with the JSON message format, as 6.2 does), then send `initialize`, `launch` with the binary, arguments, working directory, and environment from the run configuration (16.5), the breakpoints, and `configurationDone`.
-- **Attach:** pick a running process of the project's binary.
-- **Session state** (running, stopped, exited) drives the toolbar: Continue (F5), Pause, Stop (Shift+F5), Restart (Ctrl+Shift+F5), Step Over (F10), Step Into (F11), Step Out (Shift+F11).
-- **Output:** the program's stdout and stderr and the adapter's output go to the output panel (extra-widgets 4.13 log view).
-- **Protocol:** a small DAP client over stdio with `serde_json` (the `dap` crate's types can be used where they fit).
-
-**Acceptance Criteria.**
-
-- F5 builds and starts the application under `lldb-dap` on Linux, macOS, and Windows; Stop ends it
-- Attach to a running instance works
-- Without an adapter, Chassis says how to install one and still runs the app
-- The program's output appears in the output panel while debugging
-- Every DAP message can be logged to a file for troubleshooting (a setting)
-
-**Parallelism / Dependencies.** Not parallelizable. Depends on: Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run; Extra widgets 4.13 [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) Log view (append-only output).
-
-**Technical Stack.** Rust, Pushrod, Debug Adapter Protocol, `lldb-dap` or CodeLLDB, `serde_json`
-
-**Documentation.** `pushrod-docs/docs/chassis/debugging.md` ("Debugging", Chassis group, new). Screenshots: `chassis-debug-toolbar`.
-
-**Epic grouping.** Epic 10: Run and debug. Complexity: **L**. Affected modules: `chassis/src/debug/dap.rs` (new), `chassis/src/debug/session.rs` (new), `chassis/src/shell/toolbar.rs`, `pushrod-docs`.
-
-**Sketch.**
-
-```
-[▶ Run] [🐞 Debug ▾]  [⏸] [⏹] [⟳]  [↷ Over] [↓ Into] [↑ Out]      ● Debugging: contacts (stopped)
-```
-
-### 10.2: Breakpoints in the code view
-
-*Proposed issue `chassis: [10.2] Breakpoints in the code view` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
-
-**Problem Statement.** A debugger is only useful if stopping where you want is one click away.
+**Problem Statement.** Setting up a Rust debugger by hand is fiddly: the right extension, a `launch.json` that builds with Cargo first, the working directory, environment variables, and arguments. Developers coming from Delphi or Visual Studio expect debugging to just work. VS Code and RustRover already debug Rust well, so Chassis shouldn't build another debugger; it should set theirs up.
 
 **Solution / Scope.**
 
-- **Gutter:** click to toggle a breakpoint (F9 at the caret). A filled red circle is enabled, a hollow circle is disabled, and a circle with a dot is conditional. Right-click to edit the condition, hit count, or log message (a logpoint prints instead of stopping).
-- **Breakpoints window:** lists them all, with enable/disable and delete.
-- **Sent to the adapter** with `setBreakpoints`; verified breakpoints stay solid, unverified ones are shown hollow with the adapter's reason.
-- **Kept across edits:** breakpoints move with their lines as code is edited, and are saved in the workspace settings (1.5), not in the project.
+- **VS Code:** write `.vscode/launch.json` entries for CodeLLDB (`"type": "lldb"`, with its `cargo` build step) and for `lldb-dap`, named `Chassis: <binary>`. Entries Chassis didn't write are left alone; Chassis's own are marked with a `"chassisGenerated": true` property so they can be updated safely.
+- **RustRover and other IntelliJ IDEs:** write shared run configurations as project files in `.idea/runConfigurations/` (JetBrains's "Store as project file" location; Chassis checks that `.idea/runConfigurations` isn't ignored by git and offers to un-ignore it), using the Cargo command type with the same binary, arguments, and environment.
+- **What goes in:** the binary from the project's Cargo target, the working directory, arguments and environment from the project's run settings (and, once run configurations exist (16.5), one entry per run configuration), and the `pushrod` devtools feature for debug builds (10.4).
+- **Kept current:** regenerated when the project's binary, run settings, or targets change; a setting turns generation off per IDE. Files are written only when they change, so they don't churn in git.
+- **Preferred IDE:** a workspace setting (1.5): VS Code, RustRover, another IntelliJ IDE, or none. Chassis detects installed IDEs and suggests the CodeLLDB extension when VS Code has no Rust debugger.
 
 **Acceptance Criteria.**
 
-- Clicking the gutter sets a breakpoint, and the program stops there
-- Conditions, hit counts, and logpoints work
-- Breakpoints follow their lines as code above them changes
-- Breakpoints persist between sessions in workspace settings
+- A new project gets a `launch.json` that starts the app under CodeLLDB in VS Code with one click
+- The same project gets a shared run configuration that RustRover shows in its run menu and can debug
+- Changing the run arguments in Chassis updates both files
+- Entries written by hand are never changed
+- Generation can be turned off per IDE
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.1](#101-debug-adapter-client-launch-attach-and-the-debug-session) Debug adapter client: launch, attach, and the debug session; Chassis 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189)) Code view; Pushrod 11.2 [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) Chassis: Code editor view: gutter, visible-line rendering, caret; Chassis 1.5 ([#200](https://github.com/KenSuenobu/rust-pushrod/issues/200)) Workspace settings.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run; Chassis 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)) Project model; Chassis 1.5 ([#200](https://github.com/KenSuenobu/rust-pushrod/issues/200)) Workspace settings.
 
-**Technical Stack.** Rust, Pushrod, chassis-code-editor, DAP
+**Technical Stack.** Rust, `serde_json`, JetBrains run configuration XML
 
-**Documentation.** `pushrod-docs/docs/chassis/debugging.md` (update). Screenshots: `chassis-debug-breakpoints`.
+**Documentation.** `pushrod-docs/docs/chassis/debugging.md` ("Debugging", Chassis group, new). Screenshots: `chassis-debug-settings`.
 
-**Epic grouping.** Epic 10: Run and debug. Complexity: **M**. Affected modules: `chassis/src/debug/breakpoints.rs` (new), `chassis-code-editor/src/gutter.rs`, `pushrod-docs`.
+**Epic grouping.** Epic 10: Debug in your IDE and inspect live. Complexity: **M**. Affected modules: `chassis/src/debug/ide_config.rs` (new), `chassis/src/project/`, `pushrod-docs`.
 
 **Sketch.**
 
 ```
- 41 │   fn on_save_clicked(state: &mut AppState, ui: &mut Ui<AppState>) {
-●42 │       let name = ui.text(ids::NAME_FIELD);
-◉43 │       if name.is_empty() {            ← condition: state.count > 3
- 44 │           return;
+Settings ▸ Debugging
+  Preferred IDE        [ VS Code ▾ ]      detected: VS Code 1.106, RustRover 2026.3
+  Generate for         ☑ VS Code (.vscode/launch.json)   ☑ RustRover (.idea/runConfigurations)
+  Debugger (VS Code)   ( ) lldb-dap  (•) CodeLLDB        ✓ CodeLLDB installed
 ```
 
-### 10.3: Debug views: call stack, variables, watches, and the current line
+### 10.2: Open in your IDE: jump to a file and line, and start debugging there
 
-*Proposed issue `chassis: [10.3] Debug views: call stack, variables, watches, and the current line` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
+*Proposed issue `chassis: [10.2] Open in your IDE: jump to a file and line, and start debugging there` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
-**Problem Statement.** Stopping is only half of debugging; the developer needs to see the state.
+**Problem Statement.** Chassis's own editor is deliberately light (the code editor's first tier). When a developer needs real debugging or heavy editing, getting from Chassis to the same place in their IDE should take one click.
 
 **Solution / Scope.**
 
-- **Current line:** when stopped, the code view opens the file and highlights the line (a yellow bar and an arrow in the gutter); the status bar says why (breakpoint, step, pause, panic).
-- **Debug drawer** (replaces the inspector while debugging, or docks below):
-  - **Call stack:** threads and frames; clicking a frame shows its source and variables. Frames from the standard library and dependencies are dimmed and can be hidden.
-  - **Variables:** a tree (extra-widgets 4.1) of locals and arguments, expanded lazily with `variables` requests; values can be copied.
-  - **Watches:** expressions evaluated with `evaluate` at each stop.
-- **Panics:** stop on panic (a setting, default on) with the panic message shown.
+- **Open in IDE** (Ctrl+Alt+O) on the Code tab, the error list (6.3), and failing tests: VS Code is opened with `code --goto <file>:<line>:<column>`, JetBrains IDEs with their command-line launcher (`rustrover --line <line> <file>`); the project folder is opened if it isn't already.
+- **Debug button:** next to Run, a **Debug in VS Code** or **Debug in RustRover** button (from the preferred IDE) opens the project in the IDE with Chassis's configuration selected. With the IDE bridge installed (Epic 17), Chassis starts the debug session directly.
+- **From the designer:** "Go to handler in IDE" in the events context menu (5.1).
+- **No IDE:** the buttons are hidden and Run behaves as in 6.2.
 
 **Acceptance Criteria.**
 
-- Stopping shows the current line, the reason, the call stack, and locals
-- Expanding a struct or `Vec` loads its children on demand
-- Watches update at each stop
-- A panic stops the program with the message shown
+- Open in IDE opens VS Code and RustRover at the same file, line, and column
+- Debug in VS Code opens the project with the Chassis configuration selected
+- Go to handler in IDE works from the design surface
+- Without a preferred IDE, the buttons are hidden
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.1](#101-debug-adapter-client-launch-attach-and-the-debug-session) Debug adapter client: launch, attach, and the debug session; Extra widgets 4.1 [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) Tree view (outline).
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.1](#101-debug-configurations-for-vs-code-and-rustrover) Debug configurations for VS Code and RustRover; Chassis 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189)) Code view; Chassis 5.1 ([#192](https://github.com/KenSuenobu/rust-pushrod/issues/192)) Events context menu.
 
-**Technical Stack.** Rust, Pushrod, DAP
+**Technical Stack.** Rust, the IDEs' command-line launchers
 
-**Documentation.** `pushrod-docs/docs/chassis/debugging.md` (update). Screenshots: `chassis-debug-stopped`.
+**Documentation.** `pushrod-docs/docs/chassis/debugging.md` (update). Screenshots: `chassis-open-in-ide`.
 
-**Epic grouping.** Epic 10: Run and debug. Complexity: **M**. Affected modules: `chassis/src/debug/views.rs` (new), `chassis/src/shell/panes.rs`, `pushrod-docs`.
+**Epic grouping.** Epic 10: Debug in your IDE and inspect live. Complexity: **S**. Affected modules: `chassis/src/debug/open_in_ide.rs` (new), `chassis/src/shell/toolbar.rs`, `pushrod-docs`.
 
 **Sketch.**
 
 ```
-┌ Call stack ─────────────┐┌ Variables ──────────────────────┐
-│▶ on_save_clicked  :43   ││ ▾ state: AppState               │
-│  dispatch         :218  ││     count: 4                    │
-│  Engine::run      :3190 ││   ▸ contacts: Vec<Contact> (12) │
-└─────────────────────────┘│   name: "Jane Doe"              │
-                           └─────────────────────────────────┘
+[▶ Run] [🐞 Debug in VS Code ▾]          Code ▸ contacts.rs:43   [Open in VS Code ⌥⌘O]
 ```
 
-### 10.4: Event breakpoints: stop when a widget's event fires
+### 10.3: Event breakpoints in the generated debug configurations
 
-*Proposed issue `chassis: [10.4] Event breakpoints: stop when a widget's event fires` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
+*Proposed issue `chassis: [10.3] Event breakpoints in the generated debug configurations` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
-**Problem Statement.** In a form-based app, "stop when Save is clicked" is more natural than finding the right line.
+**Problem Statement.** In a form-based app, "stop when Save is clicked" is more natural than finding the right line, and only Chassis knows which function handles which widget's event.
 
 **Solution / Scope.**
 
 - **Where:** a "Break on this event" item in the events context menu (5.1) and a toggle in the inspector's Events tab (5.2); events with an event breakpoint show a red dot beside the code indicator (5.5).
-- **How:** handlers have names Chassis generates (`on_<widget>_<event>`, 5.3), so an event breakpoint is a function breakpoint on that handler (`setFunctionBreakpoints`; `lldb-dap` supports function breakpoints). Events without a handler can't have one; the menu item says so.
-- **Kept** with the other breakpoints (10.2).
+- **How:** handlers have names Chassis generates (`on_<widget>_<event>`, 5.3), so an event breakpoint is a function breakpoint on that handler. For VS Code, Chassis adds `breakpoint set -n <handler>` to the generated configuration's `preRunCommands` (CodeLLDB and `lldb-dap` both run LLDB commands there). For RustRover, which keeps breakpoints in its own workspace, Chassis copies the function name and shows how to add a method breakpoint, or adds it through the IDE bridge (17.3) when installed.
+- **Events without a handler** can't have one; the menu item says so.
+- **Kept** in the workspace settings (1.5), not in the project.
 
 **Acceptance Criteria.**
 
-- Turning on "Break on this event" for a button's click stops the program when it's clicked
+- Turning on "Break on this event" for a button's click makes VS Code stop in its handler when it's clicked
 - The design surface and Events tab show which events have event breakpoints
+- For RustRover, the function name is copied and the steps are shown
 - Events without a handler explain why they can't have one
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.2](#102-breakpoints-in-the-code-view) Breakpoints in the code view; Chassis 5.1 ([#192](https://github.com/KenSuenobu/rust-pushrod/issues/192)) Events context menu; Chassis 5.2 ([#193](https://github.com/KenSuenobu/rust-pushrod/issues/193)) Inspector Events tab; Chassis 5.5 ([#194](https://github.com/KenSuenobu/rust-pushrod/issues/194)) Code indicator on the design surface.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.1](#101-debug-configurations-for-vs-code-and-rustrover) Debug configurations for VS Code and RustRover; Chassis 5.1 ([#192](https://github.com/KenSuenobu/rust-pushrod/issues/192)) Events context menu; Chassis 5.2 ([#193](https://github.com/KenSuenobu/rust-pushrod/issues/193)) Inspector Events tab; Chassis 5.5 ([#194](https://github.com/KenSuenobu/rust-pushrod/issues/194)) Code indicator on the design surface.
 
-**Technical Stack.** Rust, Pushrod, DAP
+**Technical Stack.** Rust, Pushrod, LLDB commands
 
 **Documentation.** `pushrod-docs/docs/chassis/debugging.md` (update). Screenshots: `chassis-debug-event-breakpoint`.
 
-**Epic grouping.** Epic 10: Run and debug. Complexity: **S**. Affected modules: `chassis/src/debug/event_breakpoints.rs` (new), `chassis/src/inspector/events_tab.rs`, `pushrod-docs`.
+**Epic grouping.** Epic 10: Debug in your IDE and inspect live. Complexity: **S**. Affected modules: `chassis/src/debug/event_breakpoints.rs` (new), `chassis/src/inspector/events_tab.rs`, `pushrod-docs`.
 
 **Sketch.**
 
 ```
  [ Save ] ●⚡   right-click → Events ▸ ✓ clicked (has code)   [Break on this event]
+ .vscode/launch.json → "preRunCommands": ["breakpoint set -n on_save_clicked"]
 ```
 
-### 10.5: Pushrod devtools agent: a debug-only channel into a running application
+### 10.4: Pushrod devtools agent: a debug-only channel into a running application
 
-*Proposed issue `chassis: [10.5] Pushrod devtools agent: a debug-only channel into a running application` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
+*Proposed issue `chassis: [10.4] Pushrod devtools agent: a debug-only channel into a running application` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
-**Problem Statement.** Chassis can show a form at design time, but once the app runs, its widgets are out of reach. The live inspector (10.6), the performance overlay (10.7), and hot reload (Epic 11) all need a way in.
+**Problem Statement.** Chassis can show a form at design time, but once the app runs, its widgets are out of reach. The live inspector (10.5), the performance overlay (10.6), and hot reload (Epic 11) all need a way in.
 
 **Solution / Scope.**
 
@@ -264,7 +234,7 @@ flowchart LR
 
 **Documentation.** `pushrod-docs/docs/guides/devtools.md` ("Devtools", Guides, new) and `pushrod-docs/docs/chassis/debugging.md` (update).
 
-**Epic grouping.** Epic 10: Run and debug. Complexity: **L**. Affected modules: `src/devtools/` (new, feature `devtools`), `src/engine.rs`, `chassis/src/codegen/`, `pushrod-docs`.
+**Epic grouping.** Epic 10: Debug in your IDE and inspect live. Complexity: **L**. Affected modules: `src/devtools/` (new, feature `devtools`), `src/engine.rs`, `chassis/src/codegen/`, `pushrod-docs`.
 
 **Sketch.**
 
@@ -280,15 +250,15 @@ sequenceDiagram
   A-->>C: tree reply
 ```
 
-### 10.6: Live inspector: the running application's widgets in Chassis
+### 10.5: Live inspector: the running application's widgets in Chassis
 
-*Proposed issue `chassis: [10.6] Live inspector: the running application's widgets in Chassis` · Chassis v3, phase V3.1 (Debug and reload)*
+*Proposed issue `chassis: [10.5] Live inspector: the running application's widgets in Chassis` · Chassis v3, phase V3.1 (Debug, reload, and targets)*
 
 **Problem Statement.** Layout and state bugs show up in the running app, not in the designer: a label is clipped at runtime, a button stays disabled. Qt has GammaRay and Xcode has its view debugger for exactly this.
 
 **Solution / Scope.**
 
-- **Live tab** in the project drawer while the app runs: the widget tree from the agent (10.5), with names from the form file.
+- **Live tab** in the project drawer while the app runs: the widget tree from the agent (10.4), with names from the form file.
 - **Pick (Ctrl+Shift+C):** click a widget in the running app to select it; hovering outlines widgets in the app (`highlight`).
 - **Properties:** the inspector shows live values (refreshing as they change); edits apply to the running app only and are marked "live". "Apply to form" copies a live value back into the form file as an undoable designer edit.
 - **Events:** a filtered event log for the selected widget (extra-widgets 4.13).
@@ -300,13 +270,13 @@ sequenceDiagram
 - A live property edit changes the app immediately and can be applied to the form
 - The selected widget's events stream into the log
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.5](#105-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Extra widgets 4.1 [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) Tree view (outline); Extra widgets 4.5 [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) Property grid (name and value inspector).
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Extra widgets 4.1 [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) Tree view (outline); Extra widgets 4.5 [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) Property grid (name and value inspector).
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/live-inspector.md` ("Live inspector", Chassis group, new). Screenshots: `chassis-live-inspector`.
 
-**Epic grouping.** Epic 10: Run and debug. Complexity: **M**. Affected modules: `chassis/src/devtools/inspector.rs` (new), `chassis/src/inspector/`, `pushrod-docs`.
+**Epic grouping.** Epic 10: Debug in your IDE and inspect live. Complexity: **M**. Affected modules: `chassis/src/devtools/inspector.rs` (new), `chassis/src/inspector/`, `pushrod-docs`.
 
 **Sketch.**
 
@@ -318,9 +288,9 @@ Project ▸ Live (contacts, pid 4120)         Inspector ─ name_field (live)
     ▸ name_field  ◀ picked
 ```
 
-### 10.7: Performance overlay: frame time, invalidations, and texture memory
+### 10.6: Performance overlay: frame time, invalidations, and texture memory
 
-*Proposed issue `chassis: [10.7] Performance overlay: frame time, invalidations, and texture memory` · Chassis v3, phase V3.1 (Debug and reload)*
+*Proposed issue `chassis: [10.6] Performance overlay: frame time, invalidations, and texture memory` · Chassis v3, phase V3.1 (Debug, reload, and targets)*
 
 **Problem Statement.** Slow or memory-hungry forms are hard to diagnose without numbers. Pushrod caches every widget in a texture, so texture memory and repaint counts are the numbers that matter.
 
@@ -328,7 +298,7 @@ Project ▸ Live (contacts, pid 4120)         Inspector ─ name_field (live)
 
 - **Chassis panel:** a frame-time chart (last 10 s), counts of invalidated and repainted widgets per frame, and texture count and bytes (with the budget from Pushrod 1.20, if set).
 - **Overlay in the app** (toggle from Chassis): repainted widgets flash with a dithered outline for 250 ms (flat, per the design philosophy), so constant repaints stand out.
-- **Hot list:** the widgets that repainted most in the last 10 s, clickable to select them in the live inspector (10.6).
+- **Hot list:** the widgets that repainted most in the last 10 s, clickable to select them in the live inspector (10.5).
 
 **Acceptance Criteria.**
 
@@ -336,13 +306,13 @@ Project ▸ Live (contacts, pid 4120)         Inspector ─ name_field (live)
 - The repaint overlay shows which widgets repaint
 - The hot list selects widgets in the live inspector
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.5](#105-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Pushrod 1.20 [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) Layers and invalidation: cache hints, texture memory budget, incremental pipeline.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Pushrod 1.20 [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) Layers and invalidation: cache hints, texture memory budget, incremental pipeline.
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/live-inspector.md` (update). Screenshots: `chassis-performance`.
 
-**Epic grouping.** Epic 10: Run and debug. Complexity: **S**. Affected modules: `chassis/src/devtools/performance.rs` (new), `src/devtools/`, `pushrod-docs`.
+**Epic grouping.** Epic 10: Debug in your IDE and inspect live. Complexity: **S**. Affected modules: `chassis/src/devtools/performance.rs` (new), `src/devtools/`, `pushrod-docs`.
 
 **Sketch.**
 
@@ -357,7 +327,7 @@ Change forms and resources in Chassis and see them in the running application wi
 
 **Problem.** Every change to a form means stopping the app, rebuilding, and getting back to where you were. Forms and resources are data that Pushrod loads at run time, so most changes don't need a rebuild at all.
 
-**Scope.** Debug builds read the resource file from disk instead of the copy embedded in the binary, and the devtools agent (10.5) replaces a form in place when Chassis saves it, keeping the widgets' state where it can. Only changes that need new code (a new handler) trigger a rebuild, and then the app restarts where it was.
+**Scope.** Debug builds read the resource file from disk instead of the copy embedded in the binary, and the devtools agent (10.4) replaces a form in place when Chassis saves it, keeping the widgets' state where it can. Only changes that need new code (a new handler) trigger a rebuild, and then the app restarts where it was.
 
 ```mermaid
 flowchart LR
@@ -375,7 +345,7 @@ flowchart LR
 
 ### 11.1: Development resource loading: read the resource file from disk in debug builds
 
-*Proposed issue `chassis: [11.1] Development resource loading: read the resource file from disk in debug builds` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
+*Proposed issue `chassis: [11.1] Development resource loading: read the resource file from disk in debug builds` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
 **Problem Statement.** Generated applications embed the resource file at compile time (`Resources::from_bytes(include_bytes!(...))`), so a changed form can only reach the app by rebuilding.
 
@@ -410,7 +380,7 @@ let resources = Resources::from_bytes(include_bytes!("../resources.prsc"))?;
 
 ### 11.2: Reload a form in place, keeping widget state
 
-*Proposed issue `chassis: [11.2] Reload a form in place, keeping widget state` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
+*Proposed issue `chassis: [11.2] Reload a form in place, keeping widget state` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
 **Problem Statement.** Reloading a form by rebuilding it from scratch would lose what the developer typed and where they were, which defeats the point.
 
@@ -430,7 +400,7 @@ let resources = Resources::from_bytes(include_bytes!("../resources.prsc"))?;
 - A broken form file leaves the app unchanged and reports the error
 - Tests cover kept, added, removed, and renamed widgets with the headless backend
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: Chassis [11.1](#111-development-resource-loading-read-the-resource-file-from-disk-in-debug-builds) Development resource loading: read the resource file from disk in debug builds; Chassis [10.5](#105-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Pushrod 6.4 [#63](https://github.com/KenSuenobu/rust-pushrod/issues/63) Form loader: build a form from a form file; Chassis 5.7 ([#166](https://github.com/KenSuenobu/rust-pushrod/issues/166)) Event wiring generation.
+**Parallelism / Dependencies.** Not parallelizable. Depends on: Chassis [11.1](#111-development-resource-loading-read-the-resource-file-from-disk-in-debug-builds) Development resource loading: read the resource file from disk in debug builds; Chassis [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Pushrod 6.4 [#63](https://github.com/KenSuenobu/rust-pushrod/issues/63) Form loader: build a form from a form file; Chassis 5.7 ([#166](https://github.com/KenSuenobu/rust-pushrod/issues/166)) Event wiring generation.
 
 **Technical Stack.** Rust, Pushrod
 
@@ -449,7 +419,7 @@ notes_area        →                       → (removed; focus → email)
 
 ### 11.3: Save to the running app: hot reload from Chassis
 
-*Proposed issue `chassis: [11.3] Save to the running app: hot reload from Chassis` · Chassis v3, phase V3.1 (Debug and reload) · MVP*
+*Proposed issue `chassis: [11.3] Save to the running app: hot reload from Chassis` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
 **Problem Statement.** The reload machinery is only useful if it happens on save without thinking about it.
 
@@ -483,7 +453,7 @@ status: ⟳ Reloaded main_form in 38 ms        |  ⚠ Rebuild needed: on_save_cl
 
 ### 11.4: Fast restart: rebuild and return to the same form
 
-*Proposed issue `chassis: [11.4] Fast restart: rebuild and return to the same form` · Chassis v3, phase V3.1 (Debug and reload)*
+*Proposed issue `chassis: [11.4] Fast restart: rebuild and return to the same form` · Chassis v3, phase V3.1 (Debug, reload, and targets)*
 
 **Problem Statement.** A rebuild that drops the developer back at the start screen costs more than the build itself.
 
@@ -536,6 +506,7 @@ flowchart LR
 | [12.4](#124-conflict-editor-in-chassis) | Conflict editor in Chassis | Open a conflicted resource file and resolve each conflict by picking ours, theirs, or a value, with the form shown on both sides. | `chassis`, `chassis-v3`, `designer`, `size/M`, `vcs` | Y | N | V3.2 | M | `chassis/src/vcs/conflicts.rs` (new), `pushrod-docs` |
 | [12.5](#125-chassis-check-validate-a-project-in-ci) | `chassis check`: validate a project in CI | A command-line check of forms, resources, handlers, accessibility, and translations, with machine-readable output for CI. | `chassis`, `chassis-v3`, `ci`, `cli`, `quality`, `size/M` | Y | Y | V3.2 | M | `chassis/src/cli/check.rs` (new), `pushrod-docs` |
 | [12.6](#126-visual-diff-compare-two-versions-of-a-form) | Visual diff: compare two versions of a form | Show a form as it was at another commit beside how it is now, with changed widgets marked. | `chassis`, `chassis-v3`, `designer`, `size/M`, `vcs` | Y | N | V3.2 | M | `chassis/src/vcs/visual_diff.rs` (new), `pushrod-docs` |
+| [12.7](#127-diff-view) | Diff view | A side-by-side and inline diff of two texts, used for source control, merges, and generated-code changes. | `chassis`, `chassis-v3`, `code-editor`, `size/M`, `vcs` | Y | N | V3.2 | M | `chassis-code-editor/src/diff.rs` (new), `pushrod-docs` |
 
 ### 12.1: Canonical text rendering of form and resource files
 
@@ -757,6 +728,39 @@ error  strings/fr: 4 strings missing a translation
 │ [ Save ]             │ │ Email [__________] +  │
 └──────────────────────┘ │ [ Save changes ]   ~  │
                          └───────────────────────┘
+```
+
+### 12.7: Diff view
+
+*Proposed issue `chassis: [12.7] Diff view` · Chassis v3, phase V3.2 (Teams and components)*
+
+**Problem Statement.** Source control status (2.10), the text form of resource files (12.1), and the assistant's review mode (9.7) all need to show changes.
+
+**Solution / Scope.**
+
+- **Diff engine:** line diff with word-level highlights within changed lines (the `similar` crate).
+- **Views:** side by side (with synchronized scrolling) and inline; changed regions in flat colors with markers in the gutter; next and previous change.
+- **API** for other parts of Chassis: `DiffView::new(left, right, language)`.
+
+**Acceptance Criteria.**
+
+- Side-by-side and inline views show line and word changes
+- Scrolling stays in sync
+- Next and previous change navigate
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.2 [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) Chassis: Code editor view: gutter, visible-line rendering, caret.
+
+**Technical Stack.** Rust, `similar`
+
+**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+
+**Epic grouping.** Epic 12: Team-friendly project files. Complexity: **M**. Affected modules: `chassis-code-editor/src/diff.rs` (new), `pushrod-docs`.
+
+**Sketch.**
+
+```
+ 42 │ let name = ui.text(NAME);      │ 42 │ let name = ui.text(NAME).trim();
+-43 │ if name.is_empty() { return; } │+43 │ if name.is_empty() { return show_error(); }
 ```
 
 ## Epic 13: Reusable components
@@ -1493,7 +1497,7 @@ flowchart LR
 
 ### 16.1: Open existing Cargo crates and workspaces
 
-*Proposed issue `chassis: [16.1] Open existing Cargo crates and workspaces` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [16.1] Open existing Cargo crates and workspaces` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Chassis's project model (2.1) assumes Chassis created the project. Teams with existing code can't use it without restructuring.
 
@@ -1565,7 +1569,7 @@ Dependencies                       version   latest
 
 ### 16.3: rustfmt and Clippy
 
-*Proposed issue `chassis: [16.3] rustfmt and Clippy` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [16.3] rustfmt and Clippy` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Rust developers expect formatting and lint warnings without running separate commands.
 
@@ -1596,7 +1600,7 @@ Dependencies                       version   latest
 
 ### 16.4: F1 help: widget documentation and Rust docs
 
-*Proposed issue `chassis: [16.4] F1 help: widget documentation and Rust docs` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [16.4] F1 help: widget documentation and Rust docs` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Looking up a widget's options or a function's signature means leaving Chassis to search.
 
@@ -1628,7 +1632,7 @@ Dependencies                       version   latest
 
 ### 16.5: Run configurations
 
-*Proposed issue `chassis: [16.5] Run configurations` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [16.5] Run configurations` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Run (6.2) always does the same thing; real projects need release builds, features, arguments, and environment variables (such as `DATABASE_URL`, 14.2).
 
@@ -1657,229 +1661,414 @@ Dependencies                       version   latest
 [Release · demo-db ▾] [▶ Run] [🐞 Debug]
 ```
 
-## Epic 17: Code editor tier 2
+## Epic 17: IDE bridges
 
-Folding, multiple cursors, a minimap, project-wide replace, a diff view, and snippets in `chassis-code-editor`.
+Small VS Code and IntelliJ extensions that connect the developer's IDE to Chassis: open forms in the designer, jump from code to the widget, keep handlers in sync, and start debugging.
 
-**Problem.** The code editor (Pushrod Epic 11) deliberately ships Tier 1 features only. Developers who live in VS Code or RustRover will miss the next tier quickly.
+**Problem.** Developers will keep writing most of their Rust in VS Code or RustRover. Without a link back, they switch windows by hand, lose their place, and can't tell from the code which widget a handler belongs to.
 
-**Scope.** Add the Tier 2 features that Epic 11 lists as out of scope, plus a diff view that the team features (Epic 12) and source control (2.10) reuse. Language servers stay with rust-analyzer (5.8).
+**Scope.** Chassis stays a self-contained application written in Rust; the bridges are thin, optional extensions that talk to a running Chassis over a local, token-protected channel built on the command catalog and the MCP server Chassis already has (9.1, 9.2). They show Chassis's information in the IDE and send commands back. They draw nothing of the designer themselves.
 
 ```mermaid
 flowchart LR
-  CE["chassis-code-editor (Tier 1)"] --> F["folding"] & MC["multiple cursors"] & MM["minimap"] & DV["diff view"] & SN["snippets"]
+  VS["VS Code extension (TypeScript)"] -- "bridge (local socket + token)" --> CH["Chassis"]
+  JB["IntelliJ / RustRover plugin (Kotlin)"] -- "bridge" --> CH
+  CH -- "command catalog (9.1)" --> CMD["designer commands"]
 ```
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [17.1](#171-code-folding) | Code folding | Fold functions, blocks, `impl`s, modules, comments, and `use` groups. | `chassis`, `chassis-v3`, `code-editor`, `size/S` | Y | N | V3.4 | S | `chassis-code-editor/src/folding.rs` (new), `pushrod-docs` |
-| [17.2](#172-multiple-cursors-and-column-selection) | Multiple cursors and column selection | Edit in several places at once: add cursors with Alt+click or Ctrl+D, and select columns with Alt+drag. | `chassis`, `chassis-v3`, `code-editor`, `size/M` | Y | N | V3.4 | M | `chassis-code-editor/src/selection.rs`, `chassis-code-editor/src/command.rs`, `pushrod-docs` |
-| [17.3](#173-minimap) | Minimap | A narrow overview of the whole file at the right edge, for navigation. | `chassis`, `chassis-v3`, `code-editor`, `size/S` | Y | N | V3.4 | S | `chassis-code-editor/src/minimap.rs` (new), `pushrod-docs` |
-| [17.4](#174-find-and-replace-across-the-project-with-regular-expressions) | Find and replace across the project, with regular expressions | Search and replace in all files, with regex, case, and whole-word options and a preview. | `chassis`, `chassis-v3`, `code-editor`, `size/S`, `usability` | Y | N | V3.4 | S | `chassis/src/search/replace.rs` (new), `pushrod-docs` |
-| [17.5](#175-diff-view) | Diff view | A side-by-side and inline diff of two texts, used for source control, merges, and generated-code changes. | `chassis`, `chassis-v3`, `code-editor`, `size/M`, `vcs` | Y | N | V3.2 | M | `chassis-code-editor/src/diff.rs` (new), `pushrod-docs` |
-| [17.6](#176-snippets) | Snippets | Insert common code with a few keystrokes: handler bodies, dialog calls, task spawns, with tab stops. | `chassis`, `chassis-v3`, `code-editor`, `size/S`, `usability` | Y | N | V3.4 | S | `chassis-code-editor/src/snippets.rs` (new), `pushrod-docs` |
+| [17.1](#171-bridge-protocol-chassis-commands-for-other-editors) | Bridge protocol: Chassis commands for other editors | A versioned local protocol through which an IDE extension finds a running Chassis, opens a project or form, and calls designer commands. | `chassis`, `chassis-v3`, `ide`, `size/M` | N | N | V3.4 | M | `chassis/src/bridge/` (new), `pushrod-docs` |
+| [17.2](#172-vs-code-extension) | VS Code extension | Open in Chassis, code lenses on handlers, Show in designer, handler sync, and Debug from Chassis's configuration. | `chassis`, `chassis-v3`, `ide`, `size/M` | Y | N | V3.4 | M | `ide/vscode/` (new, TypeScript), `pushrod-docs` |
+| [17.3](#173-intellij-and-rustrover-plugin) | IntelliJ and RustRover plugin | The same features as the VS Code extension for RustRover and IntelliJ IDEA with the Rust plugin, plus event breakpoints. | `chassis`, `chassis-v3`, `ide`, `size/M` | Y | N | V3.4 | M | `ide/intellij/` (new, Kotlin), `pushrod-docs` |
 
-### 17.1: Code folding
+### 17.1: Bridge protocol: Chassis commands for other editors
 
-*Proposed issue `chassis: [17.1] Code folding` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [17.1] Bridge protocol: Chassis commands for other editors` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
-**Problem Statement.** Handler files grow long; folding keeps the part being worked on in view.
+**Problem Statement.** Each IDE extension needs the same things from Chassis. Without one shared protocol, every extension reinvents it and breaks when Chassis changes.
 
 **Solution / Scope.**
 
-- **Ranges** from the tree-sitter syntax tree (Pushrod 11.5), so they're correct for Rust.
-- **Gutter arrows**, Ctrl+Shift+[ and ] to fold and unfold, Fold All and Unfold All; generated regions can start folded (a setting).
-- **Folded lines** show a `⋯` marker with the line count; search and go-to-line unfold as needed.
+- **Discovery:** a running Chassis writes `~/.chassis/bridge.json` (per-user, readable only by the user) with a local socket path or pipe name and a random token; one entry per open project.
+- **Transport:** JSON-RPC 2.0 over the local socket, the same framing as the MCP server (9.2), so the command catalog (9.1) is the single list of what can be done.
+- **Methods:** `openProject`, `openForm`, `selectWidget`, `handlersForFile` (which functions handle which widget events, with line numbers), `generateHandler`, `revealHandler`, `startDebug` (10.1's configuration name), and notifications `formSaved` and `handlersChanged`.
+- **Versioned:** `hello` returns the protocol version and the methods available; extensions degrade gracefully.
+- **Safety:** nothing listens on the network; requests without the token are refused; destructive commands still go through Chassis's undo stack.
 
 **Acceptance Criteria.**
 
-- Functions, impls, modules, comments, and use groups fold
-- Folds survive edits elsewhere in the file
-- Find unfolds a match inside a fold
+- A test client discovers a running Chassis, opens a form, and selects a widget
+- `handlersForFile` returns each handler's widget, event, and line
+- Requests without the token are refused
+- An older client is told which methods are missing
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.5 [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) Chassis: Code editor syntax highlighting with tree-sitter.
+**Parallelism / Dependencies.** Not parallelizable. Depends on: Chassis 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)) Command catalog: every designer command by name, with typed arguments; Chassis 9.2 ([#313](https://github.com/KenSuenobu/rust-pushrod/issues/313)) MCP server inside Chassis.
 
-**Technical Stack.** Rust, tree-sitter
+**Technical Stack.** Rust, JSON-RPC 2.0, `interprocess` (local sockets)
 
-**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+**Documentation.** `pushrod-docs/docs/chassis/ide-bridges.md` ("IDE bridges", Chassis group, new).
 
-**Epic grouping.** Epic 17: Code editor tier 2. Complexity: **S**. Affected modules: `chassis-code-editor/src/folding.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 17: IDE bridges. Complexity: **M**. Affected modules: `chassis/src/bridge/` (new), `pushrod-docs`.
 
 **Sketch.**
 
 ```
-▸ 12 │ fn on_load(state: &mut AppState, ui: &mut Ui<AppState>) { ⋯ 18 lines }
-▾ 31 │ fn on_save_clicked(…) {
+~/.chassis/bridge.json  { "projects": [ { "root": "~/src/contacts", "socket": "/run/user/1000/chassis-4120.sock", "token": "…" } ] }
+→ {"jsonrpc":"2.0","id":1,"method":"handlersForFile","params":{"file":"src/main_form.rs"}}
+← [{"function":"on_save_clicked","widget":"save_button","event":"clicked","line":41}]
 ```
 
-### 17.2: Multiple cursors and column selection
+### 17.2: VS Code extension
 
-*Proposed issue `chassis: [17.2] Multiple cursors and column selection` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [17.2] VS Code extension` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
-**Problem Statement.** Renaming several fields or aligning values is slow one cursor at a time.
+**Problem Statement.** Most Rust developers use VS Code. Seeing which widget a function belongs to, and getting to it in the designer, should be one click.
 
 **Solution / Scope.**
 
-- **Cursors:** Alt+click adds one, Ctrl+D adds the next match of the selection, Ctrl+Shift+L adds all matches, Esc returns to one.
-- **Column selection:** Alt+drag or Alt+Shift+arrows.
-- **Every edit command** applies at every cursor as one undo step; key bindings follow the platform tables (Pushrod 1.28).
+- **Open in Chassis:** on a `.prsc` file or a project folder (explorer context menu and command palette); starts Chassis if it isn't running.
+- **Code lenses** above each generated handler: `save_button · clicked — Show in designer`, from `handlersForFile`.
+- **Handler sync:** when Chassis generates or renames a handler (`handlersChanged`), the extension refreshes lenses; when a handler is deleted in code, Chassis's Events tab shows it as missing.
+- **Saving a form in Chassis** shows a status bar note and, with hot reload (Epic 11), reloads the running app.
+- **Debug:** a `Chassis: Debug` command starts the configuration from 10.1, and `startDebug` from Chassis does the same.
+- **Published** to the VS Code Marketplace and Open VSX under the project's name; no telemetry.
 
 **Acceptance Criteria.**
 
-- Typing, deleting, and pasting work at every cursor
-- Ctrl+D and Ctrl+Shift+L add cursors at matches
-- Column selection works
-- Each multi-cursor edit undoes as one step
+- Open in Chassis opens the form in the designer
+- Each handler shows a code lens naming its widget and event, and Show in designer selects the widget
+- Generating a handler in Chassis updates the lenses without a reload
+- Debug in VS Code from Chassis starts a debug session
+- The extension works without Chassis running and says how to start it
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.1 [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) Chassis: Code editor crate and editing core; Pushrod 11.4 [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) Chassis: Code editor undo and redo.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [17.1](#171-bridge-protocol-chassis-commands-for-other-editors) Bridge protocol: Chassis commands for other editors; Chassis [10.1](#101-debug-configurations-for-vs-code-and-rustrover) Debug configurations for VS Code and RustRover.
 
-**Technical Stack.** Rust
+**Technical Stack.** TypeScript, VS Code extension API
 
-**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+**Documentation.** `pushrod-docs/docs/chassis/ide-bridges.md` (update). Screenshots: `chassis-vscode-codelens`.
 
-**Epic grouping.** Epic 17: Code editor tier 2. Complexity: **M**. Affected modules: `chassis-code-editor/src/selection.rs`, `chassis-code-editor/src/command.rs`, `pushrod-docs`.
+**Epic grouping.** Epic 17: IDE bridges. Complexity: **M**. Affected modules: `ide/vscode/` (new, TypeScript), `pushrod-docs`.
 
 **Sketch.**
 
 ```
-let name│  = …
-let email│ = …      ← three cursors, typing applies to all
-let phone│ = …
+    save_button · clicked — Show in designer
+41  fn on_save_clicked(state: &mut AppState, ui: &mut Ui<AppState>) {
 ```
 
-### 17.3: Minimap
+### 17.3: IntelliJ and RustRover plugin
 
-*Proposed issue `chassis: [17.3] Minimap` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [17.3] IntelliJ and RustRover plugin` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
-**Problem Statement.** Long files are hard to navigate by scrolling.
+**Problem Statement.** RustRover users should get the same link to Chassis, and RustRover keeps breakpoints in its own workspace, so event breakpoints (10.3) need the IDE's help there.
 
 **Solution / Scope.**
 
-- **Flat rendering:** each line drawn as short blocks in syntax colors (no text), the visible region as a gray dithered band (design philosophy: no translucency).
-- **Markers** for errors, breakpoints, search matches, and changes.
-- **Click or drag** to scroll; a setting to hide it.
+- **The VS Code extension's features** (17.2) as gutter icons and intentions: Open in Chassis, Show in designer, handler sync, and Debug.
+- **Event breakpoints:** when an event breakpoint is turned on in Chassis, the plugin adds a method breakpoint on the handler through the IDE's breakpoint API, and removes it when turned off.
+- **Published** to the JetBrains Marketplace; no telemetry.
 
 **Acceptance Criteria.**
 
-- The minimap shows the file and the visible region
-- Clicking scrolls there
-- Error and search markers appear
+- Open in Chassis and Show in designer work in RustRover
+- Turning on an event breakpoint in Chassis adds a breakpoint on the handler in RustRover
+- Debug from Chassis starts RustRover's run configuration from 10.1
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.2 [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) Chassis: Code editor view: gutter, visible-line rendering, caret.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [17.1](#171-bridge-protocol-chassis-commands-for-other-editors) Bridge protocol: Chassis commands for other editors; Chassis [10.3](#103-event-breakpoints-in-the-generated-debug-configurations) Event breakpoints in the generated debug configurations.
+
+**Technical Stack.** Kotlin, IntelliJ Platform SDK
+
+**Documentation.** `pushrod-docs/docs/chassis/ide-bridges.md` (update). Screenshots: `chassis-rustrover-gutter`.
+
+**Epic grouping.** Epic 17: IDE bridges. Complexity: **M**. Affected modules: `ide/intellij/` (new, Kotlin), `pushrod-docs`.
+
+**Sketch.**
+
+```
+ ◆ 41  fn on_save_clicked(...)      ◆ = save_button · clicked  (click: Show in designer)
+```
+
+## Epic 18: Project targets
+
+Build, run, and package the application for other operating systems and architectures from one project, limited to the platforms SDL supports, with a doctor that installs what's missing.
+
+**Problem.** Rust can cross-compile, but setting it up is where other IDEs leave developers alone: the right `rustup` target, a linker, the C toolchain SDL needs, the Windows SDK, an Apple SDK that may only be used on a Mac, and a different recipe for each. Most developers give up and build only for the computer in front of them.
+
+**Scope.** A project lists its targets (the host by default) and, separately, its backend (Chassis 6.6). The targets offered come from a catalog of the platforms SDL builds for, so a Pushrod application is consistent everywhere it can be built. A toolchain doctor checks and installs what each target needs, using the established tools (`rustup`, `cargo-zigbuild`, `cargo-xwin`, `cross`). Chassis then builds, runs, and packages each target, and can write a CI workflow for the targets the computer can't build.
+
+```mermaid
+flowchart LR
+  CAT["Target catalog (per backend)"] --> PT["Project targets"]
+  PT --> DOC["Toolchain doctor"]
+  DOC --> BLD["Build all: dist/<target>/"]
+  BLD --> RUN["Run: native, Wine, QEMU, device"]
+  BLD --> PKG["Package per target (7.4)"]
+  PT --> CI["CI workflow for targets this computer can't build"]
+```
+
+| Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
+|---|---|---|---|---|---|---|---|---|
+| [18.1](#181-target-catalog-the-platforms-sdl-supports-per-backend) | Target catalog: the platforms SDL supports, per backend | A data file of the targets Chassis offers, keyed by backend, with a support level and the effective minimum OS for each. | `build`, `chassis`, `chassis-v3`, `size/S` | Y | Y | V3.1 | S | `chassis/data/targets.toml` (new), `chassis/src/build/catalog.rs` (new), `pushrod-docs` |
+| [18.2](#182-project-targets-choose-where-the-application-runs) | Project targets: choose where the application runs | A per-project list of targets, the host by default, shown next to Run and saved with the project. | `build`, `chassis`, `chassis-v3`, `size/M` | Y | Y | V3.1 | M | `chassis/src/build/targets.rs` (new), `chassis/src/project/`, `chassis/src/shell/toolbar.rs`, `pushrod-docs` |
+| [18.3](#183-toolchain-doctor) | Toolchain doctor | Check what each chosen target needs, explain what's missing, and install it with one click where possible. | `build`, `chassis`, `chassis-v3`, `size/M` | Y | Y | V3.1 | M | `chassis/src/build/doctor.rs` (new), `pushrod-docs` |
+| [18.4](#184-build-for-every-target) | Build for every target | Build the application for each ready target, with SDL bundled and linked statically, into `dist/<target>/`. | `build`, `chassis`, `chassis-v3`, `size/M` | N | Y | V3.1 | M | `chassis/src/build/build_all.rs` (new), `chassis/src/build/`, `pushrod-docs` |
+| [18.5](#185-run-on-another-target-wine-qemu-or-a-device) | Run on another target: Wine, QEMU, or a device | Run the active target's build where the computer can: natively, under Wine, under QEMU through `cross`, or copied to a device. | `build`, `chassis`, `chassis-v3`, `size/M` | Y | N | V3.4 | M | `chassis/src/build/run_target.rs` (new), `pushrod-docs` |
+| [18.6](#186-package-for-each-target) | Package for each target | Use Chassis's packaging (7.4) for every target: installers or archives per operating system. | `build`, `chassis`, `chassis-v3`, `size/S` | Y | N | V3.4 | S | `chassis/src/build/package.rs`, `pushrod-docs` |
+| [18.7](#187-ci-workflow-generator) | CI workflow generator | Write a GitHub Actions workflow that builds, checks, and packages every project target on the right runner. | `build`, `chassis`, `chassis-v3`, `size/S` | Y | N | V3.4 | S | `chassis/src/build/ci.rs` (new), `pushrod-docs` |
+
+### 18.1: Target catalog: the platforms SDL supports, per backend
+
+*Proposed issue `chassis: [18.1] Target catalog: the platforms SDL supports, per backend` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
+
+**Problem Statement.** Offering every target Rust knows would invite targets where Pushrod can't run. Pushrod draws through SDL, so the honest list is the platforms SDL builds for, and that list differs between SDL2 and SDL3.
+
+**Solution / Scope.**
+
+- **Entries** per backend (SDL2, SDL3): the Rust target triple, a display name, the support level, the effective minimum OS, how it is built (native, `cargo-zigbuild`, `cargo-xwin`, `cross`, or Mac only), and how it can be run (native, Wine, QEMU, device, or not from here).
+- **Levels:**
+  - **Supported** (tested in Pushrod's CI): Windows x64 and ARM64, macOS universal (Apple Silicon and Intel), Linux x64 and ARM64.
+  - **Community** (builds, not tested in CI): Linux ARMv7 (for example a Raspberry Pi), FreeBSD.
+  - **Experimental** (Pushrod may need work): Android, iOS, WebAssembly through Emscripten.
+- **Minimum OS** is the stricter of SDL's and Rust's for that target; both sources are recorded in the file.
+- **Excluded:** game consoles (their SDKs are under NDA) and platforms SDL dropped in SDL3 (UWP, OS/2, macOS before 10.14) for the SDL3 backend; vintage machines such as the Atari ST are in Pushrod's research backlog.
+- **Kept in step with Pushrod's CI matrix:** a CI check fails if a Supported target isn't tested there.
+
+**Acceptance Criteria.**
+
+- The catalog lists different targets for SDL2 and SDL3
+- Each target shows its level, minimum OS, and how it is built and run
+- A Supported target missing from Pushrod's CI matrix fails a check
+- Consoles and the Atari ST are not offered
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis 6.6 ([#224](https://github.com/KenSuenobu/rust-pushrod/issues/224)) Backend choice: SDL2 or SDL3.
+
+**Technical Stack.** Rust, TOML
+
+**Documentation.** `pushrod-docs/docs/chassis/targets.md` ("Targets", Chassis group, new).
+
+**Epic grouping.** Epic 18: Project targets. Complexity: **S**. Affected modules: `chassis/data/targets.toml` (new), `chassis/src/build/catalog.rs` (new), `pushrod-docs`.
+
+**Sketch.**
+
+```
+[[sdl3]]
+triple   = "aarch64-unknown-linux-gnu"   name = "Linux ARM64"   level = "supported"
+min_os   = "glibc 2.17 (cargo-zigbuild)" build = "zigbuild"     run = ["qemu", "device"]
+```
+
+### 18.2: Project targets: choose where the application runs
+
+*Proposed issue `chassis: [18.2] Project targets: choose where the application runs` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
+
+**Problem Statement.** Developers need to say once, in the project, which systems the application is for, instead of remembering Cargo flags for each build.
+
+**Solution / Scope.**
+
+- **Targets panel** in the project settings: the catalog's entries for the project's backend (18.1), grouped by level, with check boxes; the host target is checked and can't be removed.
+- **Active target** next to Run: Run, Debug (10.1), and Test use it; any target other than the host shows how it will run (18.5).
+- **Saved** in the project file (2.1), so the team shares one list; each target's build options (for example a glibc version for Linux) are saved with it.
+- **Changing the backend** (6.6) keeps the targets both backends offer and lists the ones that will be dropped before applying.
+
+**Acceptance Criteria.**
+
+- A new project has only the host target
+- Checking Windows ARM64 and Linux ARM64 saves them with the project
+- The active target shows next to Run
+- Switching backend lists the targets it would drop
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.1](#181-target-catalog-the-platforms-sdl-supports-per-backend) Target catalog: the platforms SDL supports, per backend; Chassis 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)) Project model.
 
 **Technical Stack.** Rust, Pushrod
 
-**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+**Documentation.** `pushrod-docs/docs/chassis/targets.md` (update). Screenshots: `chassis-targets`.
 
-**Epic grouping.** Epic 17: Code editor tier 2. Complexity: **S**. Affected modules: `chassis-code-editor/src/minimap.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 18: Project targets. Complexity: **M**. Affected modules: `chassis/src/build/targets.rs` (new), `chassis/src/project/`, `chassis/src/shell/toolbar.rs`, `pushrod-docs`.
 
 **Sketch.**
 
 ```
-│ code …                         ▐▬▬ ▬
-│                                ▐▬ ▬▬▬   ← visible region (dithered)
-│                                ▐▬▬▬ ▬ •error
+Targets (SDL3)                         Active: [ Linux x64 (this computer) ▾ ]
+ Supported   ☑ Linux x64 (host)  ☑ Windows x64  ☐ Windows ARM64  ☑ macOS universal  ☐ Linux ARM64
+ Community   ☐ Linux ARMv7  ☐ FreeBSD
+ Experimental ☐ Android  ☐ iOS  ☐ WebAssembly
 ```
 
-### 17.4: Find and replace across the project, with regular expressions
+### 18.3: Toolchain doctor
 
-*Proposed issue `chassis: [17.4] Find and replace across the project, with regular expressions` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [18.3] Toolchain doctor` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
-**Problem Statement.** Find in project (1.6) finds; renaming a string or a pattern across files still means editing each one.
+**Problem Statement.** Cross-compiling fails in confusing ways when one piece is missing. The doctor turns that into a checklist with fixes.
 
 **Solution / Scope.**
 
-- **Replace field** in the project search panel; regex with capture groups (`regex` crate), case-sensitive, whole word, include and exclude globs.
-- **Preview:** each match with before and after; uncheck matches to skip; Replace All applies as one undo step per file.
-- **Form files:** matching strings in resources (the string table) are included, through the designer's own edit commands.
+- **Checks per target** (from the catalog's build method): the `rustup` target; Zig and `cargo-zigbuild` for Linux and macOS-from-Mac universal builds; `cargo-xwin` for Windows MSVC from Linux or macOS (it downloads the Microsoft CRT and Windows SDK after the user accepts Microsoft's license); Docker or Podman and `cross` for targets that need a full C toolchain; the Android NDK; Xcode for Apple targets.
+- **Fix buttons** run the install commands (`rustup target add …`, `cargo install --locked …`) in the output panel, with the command shown first.
+- **Explains what can't be done here:** building for macOS or iOS on a computer that isn't a Mac isn't offered, because Apple's SDK license only allows it on Apple computers; the doctor suggests a CI workflow (18.7) instead.
+- **Runs** when targets change and before Build all, and from the command line as `chassis doctor`.
 
 **Acceptance Criteria.**
 
-- Replacing across files shows a preview and applies only checked matches
-- Regex capture groups work
-- Strings in the resource file are replaced through undoable edits
+- Each chosen target shows ready, fixable, or not possible here, with the reason
+- Fix installs a missing `rustup` target and `cargo-zigbuild`
+- On Linux, macOS targets are marked not possible here and suggest CI
+- `chassis doctor` prints the same checklist and exits non-zero if a target isn't ready
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis 1.6 ([#216](https://github.com/KenSuenobu/rust-pushrod/issues/216)) Find in project.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.2](#182-project-targets-choose-where-the-application-runs) Project targets: choose where the application runs.
 
-**Technical Stack.** Rust, `regex`
+**Technical Stack.** Rust, rustup, cargo-zigbuild, cargo-xwin, cross
 
-**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+**Documentation.** `pushrod-docs/docs/chassis/targets.md` (update). Screenshots: `chassis-toolchain-doctor`.
 
-**Epic grouping.** Epic 17: Code editor tier 2. Complexity: **S**. Affected modules: `chassis/src/search/replace.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 18: Project targets. Complexity: **M**. Affected modules: `chassis/src/build/doctor.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
 ```
-Find  [on_(\w+)_clicked]  .* Aa ab      Replace [handle_$1_click]
-☑ src/handlers.rs:12  on_save_clicked → handle_save_click
+Toolchain doctor
+ ✓ Linux x64        native
+ ⚠ Windows x64      needs cargo-xwin            [Fix: cargo install --locked cargo-xwin]
+ ✓ Linux ARM64      cargo-zigbuild 0.20, zig 0.15
+ ✗ macOS universal  needs a Mac (Apple SDK license) — [Add a CI workflow]
 ```
 
-### 17.5: Diff view
+### 18.4: Build for every target
 
-*Proposed issue `chassis: [17.5] Diff view` · Chassis v3, phase V3.2 (Teams and components)*
+*Proposed issue `chassis: [18.4] Build for every target` · Chassis v3, phase V3.1 (Debug, reload, and targets) · MVP*
 
-**Problem Statement.** Source control status (2.10), the text form of resource files (12.1), and the assistant's review mode (9.7) all need to show changes.
+**Problem Statement.** A cross build is only useful if the result runs on a computer that has nothing installed.
 
 **Solution / Scope.**
 
-- **Diff engine:** line diff with word-level highlights within changed lines (the `similar` crate).
-- **Views:** side by side (with synchronized scrolling) and inline; changed regions in flat colors with markers in the gutter; next and previous change.
-- **API** for other parts of Chassis: `DiffView::new(left, right, language)`.
+- **Build all** (and Build for the active target): runs the catalog's build command per target (`cargo build`, `cargo zigbuild`, `cargo xwin build`, or `cross build`) with Pushrod's `bundled` and `static-link` features, so SDL is compiled for the target and nothing needs installing there.
+- **Output:** the binary and its resources in `dist/<target>/`; macOS universal binaries are merged with `lipo` (or `cargo-zigbuild`'s `universal2-apple-darwin`).
+- **Progress and errors** per target in the output panel and the error list (6.3); one target failing doesn't stop the others.
+- **Command line:** `chassis build --all-targets`.
 
 **Acceptance Criteria.**
 
-- Side-by-side and inline views show line and word changes
-- Scrolling stays in sync
-- Next and previous change navigate
+- Build all produces a running Windows x64 binary from Linux
+- Each target's output is in `dist/<target>/` with no system SDL needed
+- A failing target is reported and the others still build
+- `chassis build --all-targets` does the same from a script
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.2 [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) Chassis: Code editor view: gutter, visible-line rendering, caret.
+**Parallelism / Dependencies.** Not parallelizable. Depends on: Chassis [18.3](#183-toolchain-doctor) Toolchain doctor; Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run.
 
-**Technical Stack.** Rust, `similar`
+**Technical Stack.** Rust, Cargo, cargo-zigbuild, cargo-xwin, cross
 
-**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+**Documentation.** `pushrod-docs/docs/chassis/targets.md` (update). Screenshots: `chassis-build-all`.
 
-**Epic grouping.** Epic 17: Code editor tier 2. Complexity: **M**. Affected modules: `chassis-code-editor/src/diff.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 18: Project targets. Complexity: **M**. Affected modules: `chassis/src/build/build_all.rs` (new), `chassis/src/build/`, `pushrod-docs`.
 
 **Sketch.**
 
 ```
- 42 │ let name = ui.text(NAME);      │ 42 │ let name = ui.text(NAME).trim();
--43 │ if name.is_empty() { return; } │+43 │ if name.is_empty() { return show_error(); }
+Build all (4 targets)   linux-x64 ✓ 12 s   windows-x64 ✓ 31 s   linux-arm64 ✓ 18 s   macos ⊘ CI only
+dist/
+  x86_64-pc-windows-msvc/contacts.exe
+  aarch64-unknown-linux-gnu/contacts
 ```
 
-### 17.6: Snippets
+### 18.5: Run on another target: Wine, QEMU, or a device
 
-*Proposed issue `chassis: [17.6] Snippets` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [18.5] Run on another target: Wine, QEMU, or a device` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
-**Problem Statement.** Handlers repeat the same patterns: show a message, open a dialog, start a background task.
+**Problem Statement.** Building for Windows on Linux is half the job if the developer can't try it.
 
 **Solution / Scope.**
 
-- **Snippets** with tab stops and placeholders (`${1:name}`), triggered by a prefix and Tab or from completion (5.8).
-- **Built-in set** for Pushrod: message dialog, file dialog, `ui.spawn` (14.1), set a property by ID, open a form.
-- **User snippets** in the workspace settings.
+- **Run methods** from the catalog: native; Wine for Windows builds on Linux and macOS; QEMU user-mode emulation through `cross run` for other Linux architectures; **copy to device** over SSH (host, user, and folder saved in workspace settings) for a Raspberry Pi or similar, then run it there with its output streamed back.
+- **Run configurations** (16.5) can name a target and run method.
+- **Clear limits:** Android, iOS, and WebAssembly show how to run them with their own tools instead.
 
 **Acceptance Criteria.**
 
-- Typing a prefix and Tab inserts the snippet with tab stops
-- Built-in Pushrod snippets compile once filled in
-- User snippets can be added
+- A Windows build runs under Wine from Chassis on Linux
+- A Linux ARM64 build runs under QEMU through `cross run`
+- Copy to device runs the app on a Raspberry Pi and streams its output
+- Targets that can't run here say how to run them
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.3 [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.4](#184-build-for-every-target) Build for every target; Chassis [16.5](#165-run-configurations) Run configurations.
 
-**Technical Stack.** Rust
+**Technical Stack.** Rust, Wine, QEMU, cross, SSH
 
-**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+**Documentation.** `pushrod-docs/docs/chassis/targets.md` (update).
 
-**Epic grouping.** Epic 17: Code editor tier 2. Complexity: **S**. Affected modules: `chassis-code-editor/src/snippets.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 18: Project targets. Complexity: **M**. Affected modules: `chassis/src/build/run_target.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
 ```
-msgbox⇥  →  ui.message(${1:"Title"}, ${2:"Message"}, Buttons::Ok);
+[▶ Run ▾]  Linux x64 (native) · Windows x64 (Wine) · Linux ARM64 (QEMU) · Linux ARM64 (pi@raspberrypi.local)
 ```
 
-## Epic 18: Preview and safety nets
+### 18.6: Package for each target
+
+*Proposed issue `chassis: [18.6] Package for each target` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
+
+**Problem Statement.** Packaging (7.4) produces a release for the host. With targets, one release should cover every system the project is for.
+
+**Solution / Scope.**
+
+- **Package all:** after Build all, run 7.4's packaging per target (for example an `.msi` or `.zip` for Windows, an `.app` in a `.dmg` for macOS on a Mac or in CI, a `.tar.gz` or AppImage for Linux), into `dist/packages/`.
+- **Names** include the version and target; a `SHA256SUMS` file lists them.
+- **Targets that can only be packaged elsewhere** (macOS from Linux) are left to the CI workflow (18.7).
+
+**Acceptance Criteria.**
+
+- Package all produces one package per ready target
+- Package names include version and target
+- A checksum file lists every package
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.4](#184-build-for-every-target) Build for every target; Chassis 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)) Packaging and releases.
+
+**Technical Stack.** Rust, the packaging tools 7.4 chooses
+
+**Documentation.** `pushrod-docs/docs/chassis/targets.md` (update).
+
+**Epic grouping.** Epic 18: Project targets. Complexity: **S**. Affected modules: `chassis/src/build/package.rs`, `pushrod-docs`.
+
+**Sketch.**
+
+```
+dist/packages/  contacts-1.2.0-x86_64-pc-windows-msvc.zip  contacts-1.2.0-x86_64-unknown-linux-gnu.tar.gz  SHA256SUMS
+```
+
+### 18.7: CI workflow generator
+
+*Proposed issue `chassis: [18.7] CI workflow generator` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
+
+**Problem Statement.** Some targets can't be built on the developer's computer (macOS from Linux), and releases should be built the same way every time.
+
+**Solution / Scope.**
+
+- **Generate** `.github/workflows/chassis.yml`: a matrix with one job per target on a matching runner (macOS targets on a macOS runner), using the catalog's build method, then `chassis check` (12.5) and packaging (18.6), with artifacts uploaded.
+- **Regenerated** when targets change; hand edits outside the marked block are kept.
+- **Other CI services** are left for plugins (Epic 20).
+
+**Acceptance Criteria.**
+
+- The generated workflow builds every project target, including macOS on a macOS runner
+- It runs `chassis check` and uploads the packages
+- Changing targets updates the matrix and keeps hand edits
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.4](#184-build-for-every-target) Build for every target; Chassis [12.5](#125-chassis-check-validate-a-project-in-ci) `chassis check`: validate a project in CI.
+
+**Technical Stack.** GitHub Actions YAML
+
+**Documentation.** `pushrod-docs/docs/chassis/targets.md` (update).
+
+**Epic grouping.** Epic 18: Project targets. Complexity: **S**. Affected modules: `chassis/src/build/ci.rs` (new), `pushrod-docs`.
+
+**Sketch.**
+
+```yaml
+# chassis:begin (generated)
+strategy: { matrix: { include: [ {target: x86_64-pc-windows-msvc, os: windows-latest}, {target: universal2-apple-darwin, os: macos-latest} ] } }
+# chassis:end
+```
+
+## Epic 19: Preview and safety nets
 
 See a form at several sizes, scales, and languages at once, and never lose work to a crash.
 
@@ -1895,15 +2084,15 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [18.1](#181-preview-variants-several-sizes-and-scale-factors-at-once) | Preview variants: several sizes and scale factors at once | Show a form at several window sizes and scale factors side by side, updating as it's edited. | `chassis`, `chassis-v3`, `designer`, `size/M` | Y | N | V3.4 | M | `chassis/src/designer/variants.rs` (new), `pushrod-docs` |
-| [18.2](#182-pseudo-localization-and-language-preview) | Pseudo-localization and language preview | Preview a form in each language, and in a pseudo-locale that lengthens and accents every string to find truncation early. | `chassis`, `chassis-v3`, `designer`, `localization`, `size/S` | Y | N | V3.4 | S | `chassis/src/designer/pseudo_locale.rs` (new), `pushrod-docs` |
-| [18.3](#183-theme-preview) | Theme preview | Preview forms with each theme once Pushrod theming exists. | `chassis`, `chassis-v3`, `designer`, `future`, `size/S`, `theming` | Y | N | V3.4 | S | `chassis/src/designer/variants.rs`, `pushrod-docs` |
-| [18.4](#184-autosave-and-crash-recovery) | Autosave and crash recovery | Chassis keeps a journal of unsaved changes and offers to restore them after a crash. | `chassis`, `chassis-v3`, `reliability`, `size/M` | N | N | V3.4 | M | `chassis/src/project/journal.rs` (new), `pushrod-docs` |
-| [18.5](#185-local-history) | Local history | Every save keeps a snapshot, so earlier versions of a form or file can be compared and restored without source control. | `chassis`, `chassis-v3`, `reliability`, `size/S`, `vcs` | Y | N | V3.4 | S | `chassis/src/project/local_history.rs` (new), `pushrod-docs` |
+| [19.1](#191-preview-variants-several-sizes-and-scale-factors-at-once) | Preview variants: several sizes and scale factors at once | Show a form at several window sizes and scale factors side by side, updating as it's edited. | `chassis`, `chassis-v3`, `designer`, `size/M` | Y | N | V3.4 | M | `chassis/src/designer/variants.rs` (new), `pushrod-docs` |
+| [19.2](#192-pseudo-localization-and-language-preview) | Pseudo-localization and language preview | Preview a form in each language, and in a pseudo-locale that lengthens and accents every string to find truncation early. | `chassis`, `chassis-v3`, `designer`, `localization`, `size/S` | Y | N | V3.4 | S | `chassis/src/designer/pseudo_locale.rs` (new), `pushrod-docs` |
+| [19.3](#193-theme-preview) | Theme preview | Preview forms with each theme once Pushrod theming exists. | `chassis`, `chassis-v3`, `designer`, `future`, `size/S`, `theming` | Y | N | V3.4 | S | `chassis/src/designer/variants.rs`, `pushrod-docs` |
+| [19.4](#194-autosave-and-crash-recovery) | Autosave and crash recovery | Chassis keeps a journal of unsaved changes and offers to restore them after a crash. | `chassis`, `chassis-v3`, `reliability`, `size/M` | N | N | V3.4 | M | `chassis/src/project/journal.rs` (new), `pushrod-docs` |
+| [19.5](#195-local-history) | Local history | Every save keeps a snapshot, so earlier versions of a form or file can be compared and restored without source control. | `chassis`, `chassis-v3`, `reliability`, `size/S`, `vcs` | Y | N | V3.4 | S | `chassis/src/project/local_history.rs` (new), `pushrod-docs` |
 
-### 18.1: Preview variants: several sizes and scale factors at once
+### 19.1: Preview variants: several sizes and scale factors at once
 
-*Proposed issue `chassis: [18.1] Preview variants: several sizes and scale factors at once` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [19.1] Preview variants: several sizes and scale factors at once` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Layouts that look right at the design size break at others, and nobody checks until a user does.
 
@@ -1925,7 +2114,7 @@ flowchart LR
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` (update). Screenshots: `chassis-preview-variants`.
 
-**Epic grouping.** Epic 18: Preview and safety nets. Complexity: **M**. Affected modules: `chassis/src/designer/variants.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 19: Preview and safety nets. Complexity: **M**. Affected modules: `chassis/src/designer/variants.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
@@ -1935,17 +2124,17 @@ flowchart LR
 └──────────────┘ └───────────────┘ └────────────────┘
 ```
 
-### 18.2: Pseudo-localization and language preview
+### 19.2: Pseudo-localization and language preview
 
-*Proposed issue `chassis: [18.2] Pseudo-localization and language preview` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [19.2] Pseudo-localization and language preview` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Translations are often 30% or more longer than English, and truncation is found only after translating.
 
 **Solution / Scope.**
 
-- **Language selector** in the preview variants (18.1) and the design surface: any language from the string table (2.9).
+- **Language selector** in the preview variants (19.1) and the design surface: any language from the string table (2.9).
 - **Pseudo-locale:** each string wrapped in brackets, accented, and lengthened by 40% (`[Šåvé çhåñgéš ~~~~]`), so hard-coded strings (not bracketed) and truncation both stand out.
-- **Problems** reported as in 18.1.
+- **Problems** reported as in 19.1.
 
 **Acceptance Criteria.**
 
@@ -1953,13 +2142,13 @@ flowchart LR
 - The pseudo-locale lengthens every resource string and reveals hard-coded ones
 - Truncation is marked
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.1](#181-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once; Chassis 2.9 ([#218](https://github.com/KenSuenobu/rust-pushrod/issues/218)) Localization.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [19.1](#191-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once; Chassis 2.9 ([#218](https://github.com/KenSuenobu/rust-pushrod/issues/218)) Localization.
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/localization.md` (update).
 
-**Epic grouping.** Epic 18: Preview and safety nets. Complexity: **S**. Affected modules: `chassis/src/designer/pseudo_locale.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 19: Preview and safety nets. Complexity: **S**. Affected modules: `chassis/src/designer/pseudo_locale.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
@@ -1967,15 +2156,15 @@ flowchart LR
 [ Save changes ]  →  [ [Šåvé çhåñgéš ~~~~] ]   "Cancel" (hard-coded, not bracketed) ⚠
 ```
 
-### 18.3: Theme preview
+### 19.3: Theme preview
 
-*Proposed issue `chassis: [18.3] Theme preview` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [19.3] Theme preview` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** When applications can be themed, designers need to see each theme without running the app.
 
 **Solution / Scope.**
 
-- **Theme selector** in the preview variants (18.1), listing the project's themes and Pushrod's built-in ones.
+- **Theme selector** in the preview variants (19.1), listing the project's themes and Pushrod's built-in ones.
 - **Contrast checks** (3.11) run per theme.
 - **Waits** for Pushrod's theme work (Pushrod 8.1); until then, this issue stays in the backlog.
 
@@ -1984,13 +2173,13 @@ flowchart LR
 - Each theme renders as a variant
 - Contrast problems are reported per theme
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.1](#181-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once; Pushrod 8.1 [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) Theme for colors and metrics (future).
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [19.1](#191-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once; Pushrod 8.1 [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) Theme for colors and metrics (future).
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` (update).
 
-**Epic grouping.** Epic 18: Preview and safety nets. Complexity: **S**. Affected modules: `chassis/src/designer/variants.rs`, `pushrod-docs`.
+**Epic grouping.** Epic 19: Preview and safety nets. Complexity: **S**. Affected modules: `chassis/src/designer/variants.rs`, `pushrod-docs`.
 
 **Sketch.**
 
@@ -1998,16 +2187,16 @@ flowchart LR
 ┌ Default ┐ ┌ High contrast ┐ ┌ Dark (future) ┐
 ```
 
-### 18.4: Autosave and crash recovery
+### 19.4: Autosave and crash recovery
 
-*Proposed issue `chassis: [18.4] Autosave and crash recovery` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [19.4] Autosave and crash recovery` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Any crash (in Chassis, a widget library through the design host, or the machine) loses everything since the last save.
 
 **Solution / Scope.**
 
 - **Journal:** every few seconds of idle time (and on focus loss), unsaved forms, resources, and code buffers are written to `.chassis/recovery/` (outside version control, listed in `.gitignore`), atomically.
-- **After a crash:** on reopening the project, a dialog lists recovered items with their times and offers Restore, Compare (diff view, 17.5), or Discard.
+- **After a crash:** on reopening the project, a dialog lists recovered items with their times and offers Restore, Compare (diff view, 12.7), or Discard.
 - **Settings:** interval, and whether to autosave to the real files instead (off by default).
 
 **Acceptance Criteria.**
@@ -2016,13 +2205,13 @@ flowchart LR
 - Restored edits are identical to what was unsaved
 - The journal is cleared on a normal save and exit
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: Chassis 2.2 ([#172](https://github.com/KenSuenobu/rust-pushrod/issues/172)) New, open, and save; Chassis [17.5](#175-diff-view) Diff view.
+**Parallelism / Dependencies.** Not parallelizable. Depends on: Chassis 2.2 ([#172](https://github.com/KenSuenobu/rust-pushrod/issues/172)) New, open, and save; Chassis [12.7](#127-diff-view) Diff view.
 
 **Technical Stack.** Rust
 
 **Documentation.** `pushrod-docs/docs/chassis/projects.md` (update).
 
-**Epic grouping.** Epic 18: Preview and safety nets. Complexity: **M**. Affected modules: `chassis/src/project/journal.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 19: Preview and safety nets. Complexity: **M**. Affected modules: `chassis/src/project/journal.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
@@ -2033,16 +2222,16 @@ Chassis closed unexpectedly. Recovered changes:
                          [Discard] [Restore]
 ```
 
-### 18.5: Local history
+### 19.5: Local history
 
-*Proposed issue `chassis: [18.5] Local history` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [19.5] Local history` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Not everything is committed, and undo history is lost when Chassis closes.
 
 **Solution / Scope.**
 
 - **Snapshots** of forms (as 12.1 text) and code files on every save in `.chassis/history/`, pruned by age and size (settings).
-- **History view:** a list of snapshots per file with times; compare with the current version (diff view, 17.5, or visual diff, 12.6) and restore.
+- **History view:** a list of snapshots per file with times; compare with the current version (diff view, 12.7, or visual diff, 12.6) and restore.
 
 **Acceptance Criteria.**
 
@@ -2050,13 +2239,13 @@ Chassis closed unexpectedly. Recovered changes:
 - Comparing and restoring a snapshot works
 - Old snapshots are pruned by the settings
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [18.4](#184-autosave-and-crash-recovery) Autosave and crash recovery; Chassis [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files; Chassis [17.5](#175-diff-view) Diff view; Chassis [12.6](#126-visual-diff-compare-two-versions-of-a-form) Visual diff: compare two versions of a form.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [19.4](#194-autosave-and-crash-recovery) Autosave and crash recovery; Chassis [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files; Chassis [12.7](#127-diff-view) Diff view; Chassis [12.6](#126-visual-diff-compare-two-versions-of-a-form) Visual diff: compare two versions of a form.
 
 **Technical Stack.** Rust
 
 **Documentation.** `pushrod-docs/docs/chassis/projects.md` (update).
 
-**Epic grouping.** Epic 18: Preview and safety nets. Complexity: **S**. Affected modules: `chassis/src/project/local_history.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 19: Preview and safety nets. Complexity: **S**. Affected modules: `chassis/src/project/local_history.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
@@ -2064,7 +2253,7 @@ Chassis closed unexpectedly. Recovered changes:
 main_form history:  14:02 · 13:47 · 11:20 · yesterday 17:05      [Compare] [Restore]
 ```
 
-## Epic 19: Extensibility and onboarding
+## Epic 20: Extensibility and onboarding
 
 Plugins that add commands, panels, generators, and checks, and a first-run experience that teaches Chassis by doing.
 
@@ -2081,14 +2270,14 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [19.1](#191-plugin-api-commands-panels-generators-and-checks) | Plugin API: commands, panels, generators, and checks | Plugins run as separate processes, call the command catalog, add commands and menu items, show panels built from form files, and add project checks. | `api`, `chassis`, `chassis-v3`, `extensibility`, `size/L` | N | N | V3.4 | L | `chassis/src/plugins/` (new), `chassis-plugin/` (new crate: Rust client library), `pushrod-docs` |
-| [19.2](#192-plugin-manager-and-permissions) | Plugin manager and permissions | Install, enable, disable, and update plugins, and grant each only the permissions it needs. | `chassis`, `chassis-v3`, `extensibility`, `size/M` | Y | N | V3.4 | M | `chassis/src/plugins/manager.rs` (new), `pushrod-docs` |
-| [19.3](#193-start-page) | Start page | A first screen with recent projects, new-project templates, the example projects, and what's new. | `chassis`, `chassis-v3`, `size/S`, `usability` | Y | N | V3.4 | S | `chassis/src/shell/start_page.rs` (new), `pushrod-docs` |
-| [19.4](#194-interactive-tutorial-build-your-first-form) | Interactive tutorial: build your first form | A guided tour that has the user build a small working app in Chassis, one highlighted step at a time. | `chassis`, `chassis-v3`, `documentation`, `size/M`, `usability` | Y | N | V3.4 | M | `chassis/src/tutorial/` (new), `pushrod-docs` |
+| [20.1](#201-plugin-api-commands-panels-generators-and-checks) | Plugin API: commands, panels, generators, and checks | Plugins run as separate processes, call the command catalog, add commands and menu items, show panels built from form files, and add project checks. | `api`, `chassis`, `chassis-v3`, `extensibility`, `size/L` | N | N | V3.4 | L | `chassis/src/plugins/` (new), `chassis-plugin/` (new crate: Rust client library), `pushrod-docs` |
+| [20.2](#202-plugin-manager-and-permissions) | Plugin manager and permissions | Install, enable, disable, and update plugins, and grant each only the permissions it needs. | `chassis`, `chassis-v3`, `extensibility`, `size/M` | Y | N | V3.4 | M | `chassis/src/plugins/manager.rs` (new), `pushrod-docs` |
+| [20.3](#203-start-page) | Start page | A first screen with recent projects, new-project templates, the example projects, and what's new. | `chassis`, `chassis-v3`, `size/S`, `usability` | Y | N | V3.4 | S | `chassis/src/shell/start_page.rs` (new), `pushrod-docs` |
+| [20.4](#204-interactive-tutorial-build-your-first-form) | Interactive tutorial: build your first form | A guided tour that has the user build a small working app in Chassis, one highlighted step at a time. | `chassis`, `chassis-v3`, `documentation`, `size/M`, `usability` | Y | N | V3.4 | M | `chassis/src/tutorial/` (new), `pushrod-docs` |
 
-### 19.1: Plugin API: commands, panels, generators, and checks
+### 20.1: Plugin API: commands, panels, generators, and checks
 
-*Proposed issue `chassis: [19.1] Plugin API: commands, panels, generators, and checks` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [20.1] Plugin API: commands, panels, generators, and checks` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Teams want their own generators, checks, and tools in the IDE. Loading Rust code into Chassis isn't possible without a stable ABI, and in-process plugins could crash it.
 
@@ -2113,7 +2302,7 @@ flowchart LR
 
 **Documentation.** `pushrod-docs/docs/chassis/plugins.md` ("Writing plugins", Chassis group, new).
 
-**Epic grouping.** Epic 19: Extensibility and onboarding. Complexity: **L**. Affected modules: `chassis/src/plugins/` (new), `chassis-plugin/` (new crate: Rust client library), `pushrod-docs`.
+**Epic grouping.** Epic 20: Extensibility and onboarding. Complexity: **L**. Affected modules: `chassis/src/plugins/` (new), `chassis-plugin/` (new crate: Rust client library), `pushrod-docs`.
 
 **Sketch.**
 
@@ -2127,9 +2316,9 @@ sequenceDiagram
   P->>C: catalog.run "form.add_widget" {…}
 ```
 
-### 19.2: Plugin manager and permissions
+### 20.2: Plugin manager and permissions
 
-*Proposed issue `chassis: [19.2] Plugin manager and permissions` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [20.2] Plugin manager and permissions` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Plugins run code on the developer's computer and can change the project; installing one should be deliberate and visible.
 
@@ -2145,13 +2334,13 @@ sequenceDiagram
 - Calls outside granted permissions are refused
 - Plugins can be enabled per project and disabled
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [19.1](#191-plugin-api-commands-panels-generators-and-checks) Plugin API: commands, panels, generators, and checks; Chassis 9.7 ([#318](https://github.com/KenSuenobu/rust-pushrod/issues/318)) Assistant activity, review mode, and safety.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [20.1](#201-plugin-api-commands-panels-generators-and-checks) Plugin API: commands, panels, generators, and checks; Chassis 9.7 ([#318](https://github.com/KenSuenobu/rust-pushrod/issues/318)) Assistant activity, review mode, and safety.
 
 **Technical Stack.** Rust, Cargo
 
 **Documentation.** `pushrod-docs/docs/chassis/plugins.md` (update).
 
-**Epic grouping.** Epic 19: Extensibility and onboarding. Complexity: **M**. Affected modules: `chassis/src/plugins/manager.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 20: Extensibility and onboarding. Complexity: **M**. Affected modules: `chassis/src/plugins/manager.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
@@ -2159,15 +2348,15 @@ sequenceDiagram
 acme-crud 0.2.0   wants: read project, edit project      [Cancel] [Install]
 ```
 
-### 19.3: Start page
+### 20.3: Start page
 
-*Proposed issue `chassis: [19.3] Start page` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [20.3] Start page` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** Chassis opens to an empty window, which tells a new user nothing.
 
 **Solution / Scope.**
 
-- **Sections:** recent projects (with pins), New from template (6.4), Open an example (Epic 8, copied to a chosen folder), Open Folder (16.1), Learn (the tutorial, 19.4, and the docs), and What's new in this version.
+- **Sections:** recent projects (with pins), New from template (6.4), Open an example (Epic 8, copied to a chosen folder), Open Folder (16.1), Learn (the tutorial, 20.4, and the docs), and What's new in this version.
 - **Shown** when no project is open; a setting to skip it.
 
 **Acceptance Criteria.**
@@ -2182,7 +2371,7 @@ acme-crud 0.2.0   wants: read project, edit project      [Cancel] [Install]
 
 **Documentation.** `pushrod-docs/docs/chassis/getting-started.md` (update). Screenshots: `chassis-start-page`.
 
-**Epic grouping.** Epic 19: Extensibility and onboarding. Complexity: **S**. Affected modules: `chassis/src/shell/start_page.rs` (new), `pushrod-docs`.
+**Epic grouping.** Epic 20: Extensibility and onboarding. Complexity: **S**. Affected modules: `chassis/src/shell/start_page.rs` (new), `pushrod-docs`.
 
 **Sketch.**
 
@@ -2191,9 +2380,9 @@ Chassis                     Recent: contacts · invoices · stopwatch
 [New project ▸]  [Open folder]  [Examples ▸]  [Take the tour]
 ```
 
-### 19.4: Interactive tutorial: build your first form
+### 20.4: Interactive tutorial: build your first form
 
-*Proposed issue `chassis: [19.4] Interactive tutorial: build your first form` · Chassis v3, phase V3.4 (Rust integration, editor, polish, and extensibility)*
+*Proposed issue `chassis: [20.4] Interactive tutorial: build your first form` · Chassis v3, phase V3.4 (Rust integration, IDE bridges, polish, and extensibility)*
 
 **Problem Statement.** A rapid-application-development tool should prove itself in the first ten minutes.
 
@@ -2209,13 +2398,13 @@ Chassis                     Recent: contacts · invoices · stopwatch
 - Each step detects completion and moves on
 - The tour can be skipped, resumed, and restarted
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [19.3](#193-start-page) Start page; Extra widgets 1.3 [#254](https://github.com/KenSuenobu/rust-pushrod/issues/254) Popover: a floating panel anchored to a control; Chassis 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)) Command catalog: every designer command by name, with typed arguments.
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis [20.3](#203-start-page) Start page; Extra widgets 1.3 [#254](https://github.com/KenSuenobu/rust-pushrod/issues/254) Popover: a floating panel anchored to a control; Chassis 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)) Command catalog: every designer command by name, with typed arguments.
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/getting-started.md` (update). Screenshots: `chassis-tutorial-step`.
 
-**Epic grouping.** Epic 19: Extensibility and onboarding. Complexity: **M**. Affected modules: `chassis/src/tutorial/` (new), `pushrod-docs`.
+**Epic grouping.** Epic 20: Extensibility and onboarding. Complexity: **M**. Affected modules: `chassis/src/tutorial/` (new), `pushrod-docs`.
 
 **Sketch.**
 
@@ -2226,30 +2415,221 @@ Chassis                     Recent: contacts · invoices · stopwatch
     └─────└───────────────────────────────────────┘
 ```
 
+## Epic 21: Code editor tier 2
+
+Folding, multiple cursors, a minimap, project-wide replace, a diff view, and snippets in `chassis-code-editor`.
+
+**Problem.** The code editor (Pushrod Epic 11) deliberately ships Tier 1 features only. Developers who live in VS Code or RustRover will miss the next tier quickly.
+
+**Scope.** Add the Tier 2 features that Epic 11 lists as out of scope, plus a diff view that the team features (Epic 12) and source control (2.10) reuse. Language servers stay with rust-analyzer (5.8).
+
+```mermaid
+flowchart LR
+  CE["chassis-code-editor (Tier 1)"] --> F["folding"] & MC["multiple cursors"] & MM["minimap"] & DV["diff view"] & SN["snippets"]
+```
+
+| Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
+|---|---|---|---|---|---|---|---|---|
+| [21.1](#211-code-folding) | Code folding | Fold functions, blocks, `impl`s, modules, comments, and `use` groups. | `chassis`, `chassis-v3`, `code-editor`, `size/S` | Y | N | V3.5 | S | `chassis-code-editor/src/folding.rs` (new), `pushrod-docs` |
+| [21.2](#212-multiple-cursors-and-column-selection) | Multiple cursors and column selection | Edit in several places at once: add cursors with Alt+click or Ctrl+D, and select columns with Alt+drag. | `chassis`, `chassis-v3`, `code-editor`, `size/M` | Y | N | V3.5 | M | `chassis-code-editor/src/selection.rs`, `chassis-code-editor/src/command.rs`, `pushrod-docs` |
+| [21.3](#213-minimap) | Minimap | A narrow overview of the whole file at the right edge, for navigation. | `chassis`, `chassis-v3`, `code-editor`, `size/S` | Y | N | V3.5 | S | `chassis-code-editor/src/minimap.rs` (new), `pushrod-docs` |
+| [21.4](#214-find-and-replace-across-the-project-with-regular-expressions) | Find and replace across the project, with regular expressions | Search and replace in all files, with regex, case, and whole-word options and a preview. | `chassis`, `chassis-v3`, `code-editor`, `size/S`, `usability` | Y | N | V3.5 | S | `chassis/src/search/replace.rs` (new), `pushrod-docs` |
+| [21.5](#215-snippets) | Snippets | Insert common code with a few keystrokes: handler bodies, dialog calls, task spawns, with tab stops. | `chassis`, `chassis-v3`, `code-editor`, `size/S`, `usability` | Y | N | V3.5 | S | `chassis-code-editor/src/snippets.rs` (new), `pushrod-docs` |
+
+### 21.1: Code folding
+
+*Proposed issue `chassis: [21.1] Code folding` · Chassis v3, phase V3.5 (Optional: code editor tier 2)*
+
+**Problem Statement.** Handler files grow long; folding keeps the part being worked on in view.
+
+**Solution / Scope.**
+
+- **Ranges** from the tree-sitter syntax tree (Pushrod 11.5), so they're correct for Rust.
+- **Gutter arrows**, Ctrl+Shift+[ and ] to fold and unfold, Fold All and Unfold All; generated regions can start folded (a setting).
+- **Folded lines** show a `⋯` marker with the line count; search and go-to-line unfold as needed.
+
+**Acceptance Criteria.**
+
+- Functions, impls, modules, comments, and use groups fold
+- Folds survive edits elsewhere in the file
+- Find unfolds a match inside a fold
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.5 [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) Chassis: Code editor syntax highlighting with tree-sitter.
+
+**Technical Stack.** Rust, tree-sitter
+
+**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+
+**Epic grouping.** Epic 21: Code editor tier 2. Complexity: **S**. Affected modules: `chassis-code-editor/src/folding.rs` (new), `pushrod-docs`.
+
+**Sketch.**
+
+```
+▸ 12 │ fn on_load(state: &mut AppState, ui: &mut Ui<AppState>) { ⋯ 18 lines }
+▾ 31 │ fn on_save_clicked(…) {
+```
+
+### 21.2: Multiple cursors and column selection
+
+*Proposed issue `chassis: [21.2] Multiple cursors and column selection` · Chassis v3, phase V3.5 (Optional: code editor tier 2)*
+
+**Problem Statement.** Renaming several fields or aligning values is slow one cursor at a time.
+
+**Solution / Scope.**
+
+- **Cursors:** Alt+click adds one, Ctrl+D adds the next match of the selection, Ctrl+Shift+L adds all matches, Esc returns to one.
+- **Column selection:** Alt+drag or Alt+Shift+arrows.
+- **Every edit command** applies at every cursor as one undo step; key bindings follow the platform tables (Pushrod 1.28).
+
+**Acceptance Criteria.**
+
+- Typing, deleting, and pasting work at every cursor
+- Ctrl+D and Ctrl+Shift+L add cursors at matches
+- Column selection works
+- Each multi-cursor edit undoes as one step
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.1 [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) Chassis: Code editor crate and editing core; Pushrod 11.4 [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) Chassis: Code editor undo and redo.
+
+**Technical Stack.** Rust
+
+**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+
+**Epic grouping.** Epic 21: Code editor tier 2. Complexity: **M**. Affected modules: `chassis-code-editor/src/selection.rs`, `chassis-code-editor/src/command.rs`, `pushrod-docs`.
+
+**Sketch.**
+
+```
+let name│  = …
+let email│ = …      ← three cursors, typing applies to all
+let phone│ = …
+```
+
+### 21.3: Minimap
+
+*Proposed issue `chassis: [21.3] Minimap` · Chassis v3, phase V3.5 (Optional: code editor tier 2)*
+
+**Problem Statement.** Long files are hard to navigate by scrolling.
+
+**Solution / Scope.**
+
+- **Flat rendering:** each line drawn as short blocks in syntax colors (no text), the visible region as a gray dithered band (design philosophy: no translucency).
+- **Markers** for errors, breakpoints, search matches, and changes.
+- **Click or drag** to scroll; a setting to hide it.
+
+**Acceptance Criteria.**
+
+- The minimap shows the file and the visible region
+- Clicking scrolls there
+- Error and search markers appear
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.2 [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) Chassis: Code editor view: gutter, visible-line rendering, caret.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+
+**Epic grouping.** Epic 21: Code editor tier 2. Complexity: **S**. Affected modules: `chassis-code-editor/src/minimap.rs` (new), `pushrod-docs`.
+
+**Sketch.**
+
+```
+│ code …                         ▐▬▬ ▬
+│                                ▐▬ ▬▬▬   ← visible region (dithered)
+│                                ▐▬▬▬ ▬ •error
+```
+
+### 21.4: Find and replace across the project, with regular expressions
+
+*Proposed issue `chassis: [21.4] Find and replace across the project, with regular expressions` · Chassis v3, phase V3.5 (Optional: code editor tier 2)*
+
+**Problem Statement.** Find in project (1.6) finds; renaming a string or a pattern across files still means editing each one.
+
+**Solution / Scope.**
+
+- **Replace field** in the project search panel; regex with capture groups (`regex` crate), case-sensitive, whole word, include and exclude globs.
+- **Preview:** each match with before and after; uncheck matches to skip; Replace All applies as one undo step per file.
+- **Form files:** matching strings in resources (the string table) are included, through the designer's own edit commands.
+
+**Acceptance Criteria.**
+
+- Replacing across files shows a preview and applies only checked matches
+- Regex capture groups work
+- Strings in the resource file are replaced through undoable edits
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Chassis 1.6 ([#216](https://github.com/KenSuenobu/rust-pushrod/issues/216)) Find in project.
+
+**Technical Stack.** Rust, `regex`
+
+**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+
+**Epic grouping.** Epic 21: Code editor tier 2. Complexity: **S**. Affected modules: `chassis/src/search/replace.rs` (new), `pushrod-docs`.
+
+**Sketch.**
+
+```
+Find  [on_(\w+)_clicked]  .* Aa ab      Replace [handle_$1_click]
+☑ src/handlers.rs:12  on_save_clicked → handle_save_click
+```
+
+### 21.5: Snippets
+
+*Proposed issue `chassis: [21.5] Snippets` · Chassis v3, phase V3.5 (Optional: code editor tier 2)*
+
+**Problem Statement.** Handlers repeat the same patterns: show a message, open a dialog, start a background task.
+
+**Solution / Scope.**
+
+- **Snippets** with tab stops and placeholders (`${1:name}`), triggered by a prefix and Tab or from completion (5.8).
+- **Built-in set** for Pushrod: message dialog, file dialog, `ui.spawn` (14.1), set a property by ID, open a form.
+- **User snippets** in the workspace settings.
+
+**Acceptance Criteria.**
+
+- Typing a prefix and Tab inserts the snippet with tab stops
+- Built-in Pushrod snippets compile once filled in
+- User snippets can be added
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: Pushrod 11.3 [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods.
+
+**Technical Stack.** Rust
+
+**Documentation.** `pushrod-docs/docs/chassis/code.md` (update).
+
+**Epic grouping.** Epic 21: Code editor tier 2. Complexity: **S**. Affected modules: `chassis-code-editor/src/snippets.rs` (new), `pushrod-docs`.
+
+**Sketch.**
+
+```
+msgbox⇥  →  ui.message(${1:"Title"}, ${2:"Message"}, Buttons::Ok);
+```
+
 ## Work Order
 
 Work in this order. Items in the same phase can run in parallel when their dependencies allow (the Parallel column). Chassis v3 starts after Chassis v2.
 
-**Phase V3.1: Debug and reload**
+**Phase V3.1: Debug, reload, and targets**
 
-- [10.1](#101-debug-adapter-client-launch-attach-and-the-debug-session) Debug adapter client: launch, attach, and the debug session (MVP)
-- [10.5](#105-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application (MVP)
+- [10.1](#101-debug-configurations-for-vs-code-and-rustrover) Debug configurations for VS Code and RustRover (MVP)
+- [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application (MVP)
 - [11.1](#111-development-resource-loading-read-the-resource-file-from-disk-in-debug-builds) Development resource loading: read the resource file from disk in debug builds (MVP)
-- [10.2](#102-breakpoints-in-the-code-view) Breakpoints in the code view (MVP)
-- [10.3](#103-debug-views-call-stack-variables-watches-and-the-current-line) Debug views: call stack, variables, watches, and the current line (MVP)
-- [10.6](#106-live-inspector-the-running-applications-widgets-in-chassis) Live inspector: the running application's widgets in Chassis
-- [10.7](#107-performance-overlay-frame-time-invalidations-and-texture-memory) Performance overlay: frame time, invalidations, and texture memory
+- [18.1](#181-target-catalog-the-platforms-sdl-supports-per-backend) Target catalog: the platforms SDL supports, per backend (MVP)
+- [10.2](#102-open-in-your-ide-jump-to-a-file-and-line-and-start-debugging-there) Open in your IDE: jump to a file and line, and start debugging there (MVP)
+- [10.3](#103-event-breakpoints-in-the-generated-debug-configurations) Event breakpoints in the generated debug configurations (MVP)
+- [10.5](#105-live-inspector-the-running-applications-widgets-in-chassis) Live inspector: the running application's widgets in Chassis
+- [10.6](#106-performance-overlay-frame-time-invalidations-and-texture-memory) Performance overlay: frame time, invalidations, and texture memory
 - [11.2](#112-reload-a-form-in-place-keeping-widget-state) Reload a form in place, keeping widget state (MVP)
-- [10.4](#104-event-breakpoints-stop-when-a-widgets-event-fires) Event breakpoints: stop when a widget's event fires (MVP)
+- [18.2](#182-project-targets-choose-where-the-application-runs) Project targets: choose where the application runs (MVP)
 - [11.3](#113-save-to-the-running-app-hot-reload-from-chassis) Save to the running app: hot reload from Chassis (MVP)
+- [18.3](#183-toolchain-doctor) Toolchain doctor (MVP)
 - [11.4](#114-fast-restart-rebuild-and-return-to-the-same-form) Fast restart: rebuild and return to the same form
+- [18.4](#184-build-for-every-target) Build for every target (MVP)
 
 **Phase V3.2: Teams and components**
 
 - [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files (MVP)
+- [12.7](#127-diff-view) Diff view
 - [13.1](#131-design-host-draw-the-projects-own-widget-libraries-on-the-canvas) Design host: draw the project's own widget libraries on the canvas (MVP)
 - [16.2](#162-cargotoml-editor-dependencies-and-features) Cargo.toml editor: dependencies and features
-- [17.5](#175-diff-view) Diff view
 - [12.2](#122-git-diff-driver-for-resource-files) Git diff driver for resource files (MVP)
 - [12.3](#123-three-way-structural-merge-of-resource-files) Three-way structural merge of resource files (MVP)
 - [12.5](#125-chassis-check-validate-a-project-in-ci) `chassis check`: validate a project in CI (MVP)
@@ -2276,47 +2656,58 @@ Work in this order. Items in the same phase can run in parallel when their depen
 - [14.4](#144-data-aware-binding-lists-tables-the-data-grid-and-fields) Data-aware binding: lists, tables, the data grid, and fields
 - [14.6](#146-report-output-pdf-export-and-printing) Report output: PDF export and printing
 
-**Phase V3.4: Rust integration, editor, polish, and extensibility**
+**Phase V3.4: Rust integration, IDE bridges, polish, and extensibility**
 
 - [16.1](#161-open-existing-cargo-crates-and-workspaces) Open existing Cargo crates and workspaces
 - [16.3](#163-rustfmt-and-clippy) rustfmt and Clippy
 - [16.4](#164-f1-help-widget-documentation-and-rust-docs) F1 help: widget documentation and Rust docs
 - [16.5](#165-run-configurations) Run configurations
-- [17.1](#171-code-folding) Code folding
-- [17.2](#172-multiple-cursors-and-column-selection) Multiple cursors and column selection
-- [17.3](#173-minimap) Minimap
-- [17.4](#174-find-and-replace-across-the-project-with-regular-expressions) Find and replace across the project, with regular expressions
-- [17.6](#176-snippets) Snippets
-- [18.1](#181-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once
-- [18.4](#184-autosave-and-crash-recovery) Autosave and crash recovery
-- [19.1](#191-plugin-api-commands-panels-generators-and-checks) Plugin API: commands, panels, generators, and checks
-- [18.2](#182-pseudo-localization-and-language-preview) Pseudo-localization and language preview
-- [18.3](#183-theme-preview) Theme preview
-- [18.5](#185-local-history) Local history
-- [19.2](#192-plugin-manager-and-permissions) Plugin manager and permissions
-- [19.3](#193-start-page) Start page
-- [19.4](#194-interactive-tutorial-build-your-first-form) Interactive tutorial: build your first form
+- [17.1](#171-bridge-protocol-chassis-commands-for-other-editors) Bridge protocol: Chassis commands for other editors
+- [18.6](#186-package-for-each-target) Package for each target
+- [18.7](#187-ci-workflow-generator) CI workflow generator
+- [19.1](#191-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once
+- [19.4](#194-autosave-and-crash-recovery) Autosave and crash recovery
+- [20.1](#201-plugin-api-commands-panels-generators-and-checks) Plugin API: commands, panels, generators, and checks
+- [17.2](#172-vs-code-extension) VS Code extension
+- [17.3](#173-intellij-and-rustrover-plugin) IntelliJ and RustRover plugin
+- [18.5](#185-run-on-another-target-wine-qemu-or-a-device) Run on another target: Wine, QEMU, or a device
+- [19.2](#192-pseudo-localization-and-language-preview) Pseudo-localization and language preview
+- [19.3](#193-theme-preview) Theme preview
+- [19.5](#195-local-history) Local history
+- [20.2](#202-plugin-manager-and-permissions) Plugin manager and permissions
+- [20.3](#203-start-page) Start page
+- [20.4](#204-interactive-tutorial-build-your-first-form) Interactive tutorial: build your first form
+
+**Phase V3.5: Optional: code editor tier 2**
+
+- [21.1](#211-code-folding) Code folding
+- [21.2](#212-multiple-cursors-and-column-selection) Multiple cursors and column selection
+- [21.3](#213-minimap) Minimap
+- [21.4](#214-find-and-replace-across-the-project-with-regular-expressions) Find and replace across the project, with regular expressions
+- [21.5](#215-snippets) Snippets
 
 ## Action Plan
 
 ```mermaid
 flowchart LR
-  V2["Chassis v2"] --> A["V3.1 Debug and reload"]
+  V2["Chassis v2"] --> A["V3.1 Debug, reload, and targets"]
   A --> B["V3.2 Teams and components"]
   B --> Cc["V3.3 Data and testing"]
-  B --> D["V3.4 Integration, editor, polish, extensibility"]
+  B --> D["V3.4 Integration, IDE bridges, polish, extensibility"]
   Cc --> D
+  D -.-> E["V3.5 Optional: code editor tier 2"]
   P["Pushrod: devtools, form reload, components, design-time API, background work"] --> A
   P --> B
   P --> Cc
 ```
 
-- **V3.1 Debug and reload** (the MVP's first half): the DAP client and debug views, the Pushrod devtools agent, and hot reload. Demo: debug a handler, then change a form while the app runs.
-- **V3.2 Teams and components** (the MVP's second half): the text form format, git diff and merge, `chassis check`, the design host, frames, the design-time API, and the diff view. Demo: two branches change a form and merge cleanly; a third-party widget is placed from the palette.
+- **V3.1 Debug, reload, and targets** (the MVP's first half): IDE debug configurations, Open in IDE, event breakpoints, the Pushrod devtools agent, hot reload, the target catalog, the toolchain doctor, and Build all. Demo: debug a handler in VS Code from Chassis, change a form while the app runs, then build it for Windows and Linux ARM64 from one Linux computer.
+- **V3.2 Teams and components** (the MVP's second half): the text form format, git diff and merge, `chassis check`, the diff view, the design host, frames, and the design-time API. Demo: two branches change a form and merge cleanly; a third-party widget is placed from the palette.
 - **V3.3 Data and testing:** background work, data sources, the query designer, data-aware binding, reports, the test explorer, and the UI test recorder. Demo: a master–detail database form with a recorded UI test and a PDF report.
-- **V3.4 Integration, editor, polish, and extensibility:** existing projects, Rust tooling, the editor's second tier, preview variants, autosave, plugins, and the tutorial. Demo: adopt an existing crate, then build a form through the tutorial.
+- **V3.4 Integration, IDE bridges, polish, and extensibility:** existing projects, Rust tooling, the VS Code and RustRover bridges, running and packaging other targets, the CI workflow, preview variants, autosave, plugins, and the tutorial. Demo: adopt an existing crate, jump between RustRover and the designer, then release packages for every target.
+- **V3.5 Optional: code editor tier 2:** folding, multiple cursors, a minimap, project-wide find and replace, and snippets, for developers who prefer to stay in Chassis. It is last because most developers will edit code in their IDE.
 
-Each phase ends with a checkpoint video, like the Order of Execution's other phases. Issues 10.5, 11.2, 13.3, 13.4, 13.5, 14.1 change the Pushrod crates, so they are filed with the `pushrod:` title prefix in the Pushrod project, and must land before the Chassis issues that use them.
+Each phase ends with a checkpoint video, like the Order of Execution's other phases. Issues 10.4, 11.2, 13.3, 13.4, 13.5, 14.1 change the Pushrod crates, so they are filed with the `pushrod:` title prefix in the Pushrod project, and must land before the Chassis issues that use them.
 
 ## Open Questions
 
@@ -2324,12 +2715,22 @@ Each phase ends with a checkpoint video, like the Order of Execution's other pha
 - **Binary vs. text resource files.** This roadmap keeps the binary `.prsc` format and adds a canonical text rendering for diffs and merges (12.1 to 12.3). Making the text format the stored format (as Delphi did with DFM files) would make hosted code review work without CI help, at the cost of load speed and a format change.
 - **Async runtime for data (14.1, 14.2).** `sqlx` needs an async runtime; Pushrod has none. The bridge makes Tokio an optional feature rather than a requirement of Pushrod.
 - **Plugins out of process (19.1).** Recommended for safety and language independence; in-process WebAssembly plugins would be faster but add a runtime.
-- **Minimum Rust version.** New dependencies (`sqlx`, `notify`, a PDF writer) must fit the project's Rust version policy (see the hardening review in `docs/LOOK_AND_FEEL_AUDIT.md`).
+- **Debugger in Chassis or in the IDE.** Decided: debugging is handed to VS Code and RustRover (Epic 10), which already do it well. A built-in Debug Adapter Protocol client remains possible later as a plugin (Epic 20) if developers ask for it.
+- **Targets in the MVP.** Project targets (18.1 to 18.4) are proposed for the MVP because cross-compiling is hard to set up in other IDEs and easy to get right once. They could move to V3.4 if the MVP needs to be smaller.
+- **Rust version.** New dependencies (`sqlx`, `notify`, a PDF writer) follow the project's policy: the minimum supported Rust version stays near the latest stable release.
 
 ## Sources
 
-- [Getting started with lldb-dap](https://lldb.llvm.org/use/lldbdap.html) (LLVM): a DAP server for LLDB, usable from any IDE that supports the protocol; supports function and conditional breakpoints.
-- [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/) (specification).
+- [Getting started with lldb-dap](https://lldb.llvm.org/use/lldbdap.html) (LLVM): a DAP server for LLDB, usable from any IDE that supports the protocol; runs LLDB commands before launch and supports function breakpoints.
+- [CodeLLDB](https://github.com/vadimcn/codelldb/blob/master/MANUAL.md) (VS Code extension): its manual documents the `cargo` launch property and `preRunCommands`.
+- [Run/debug configurations](https://www.jetbrains.com/help/rust/run-debug-configuration.html) (RustRover documentation): configurations stored as project files in `.idea/runConfigurations`.
+- [Command line interface](https://code.visualstudio.com/docs/configure/command-line) (VS Code documentation): `code --goto file:line:column`.
+- [Platform support](https://doc.rust-lang.org/rustc/platform-support.html) (The rustc book): Rust's target tiers.
+- [SDL platforms](https://wiki.libsdl.org/SDL3/README-platforms) (SDL wiki): the platforms SDL3 is known to work on, including consoles through NDA-only forks.
+- [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild): cross-compiling with Zig as the linker, including a chosen glibc version and macOS universal binaries.
+- [cargo-xwin](https://github.com/rust-cross/cargo-xwin): building Windows MSVC targets from Linux and macOS with the Microsoft CRT and Windows SDK.
+- [cross](https://github.com/cross-rs/cross): cross-compiling and running tests through Docker images and QEMU.
+- [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf) (Apple): Apple's SDKs may only be used on Apple-branded computers.
 - [gitattributes](https://www.kernel.org/pub/software/scm/git/docs/gitattributes.html) (Git manual): `diff` and `merge` attributes, external diff drivers and `textconv`.
 - [Machine-readable output](https://nexte.st/docs/machine-readable) (cargo-nextest): JSON test lists, JUnit output, and experimental libtest JSON.
 - [Finish the libtest json output experiment](https://rust-lang.github.io/rust-project-goals/2026/libtest-json.html) (Rust project goals 2026): libtest's JSON output is still being stabilized.
