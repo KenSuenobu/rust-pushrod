@@ -1,6 +1,6 @@
 # Look-and-feel audit
 
-> **Related:** [design philosophy](../DESIGN_PHILOSOPHY.md) · [mockups](mockups/) · [Order of Execution, Part 6](roadmaps/ORDER_OF_EXECUTION.md#part-6-pushrod-04-widgets-match-their-mockups)
+> **Related:** [design philosophy](../DESIGN_PHILOSOPHY.md) · [mockups](mockups/) · [Order of Execution, Part 6](roadmaps/ORDER_OF_EXECUTION.md#part-6-pushrod-04-widgets-match-their-mockups) · [Part 7](roadmaps/ORDER_OF_EXECUTION.md#part-7-pushrod-public-release-hardening)
 
 A record of where the implemented widgets draw or behave differently from their mockups and from platform conventions, and the issue that corrects each one. The corrections are the next work in the [Order of Execution](roadmaps/ORDER_OF_EXECUTION.md) (Part 6, steps 116 to 135), shipped in the 0.4 release line before Chassis M3.
 
@@ -72,11 +72,42 @@ The checkpoint at the end of Part 6 (step 135) shows every widget above beside i
 |---|---|---|
 | 133 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | Caps Lock indicator in password fields |
 | 134 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | Primary selection on X11 and Wayland (select to copy, middle-click to paste) |
-| 156 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | Text field context menu (after context menus, #88) |
+| 170 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | Text field context menu (after context menus, #88) |
 
 **SDL3 transition.** SDL2 can't turn the input method off for password fields on every platform; SDL3 can, with its password text input types. #439 does what SDL2 allows, records each platform's result in the IME guide, and comments every workaround. The SDL3 backend ([#135](https://github.com/KenSuenobu/rust-pushrod/issues/135), roadmap 10.5) lists the full parity table: password input type, input area, on-demand clipboard, primary selection, Caps Lock state, and macOS secure input.
 
 Every safety check these add is a setting with a safe default: word stops while masked, copying while masked, the input method in password fields, macOS secure input, line breaks and overflow on paste, the Caps Lock warning, the primary selection, and the context menu.
+
+## Public release hardening review, 2026-12-08
+
+**Reviewed:** release 0.4.8 (commit `afea0cc`): the open issues, the Order of Execution, and the code, looking for what a library needs before it is announced to the public.
+
+**Already solid:** no `unwrap` or `expect` in library code, and the only `panic!` calls are documented and have `try_` alternatives; lints for missing docs, `Debug` impls, and undocumented panics and errors, with warnings failing CI; CI on Linux, macOS, and Windows, plus the minimum Rust version, semver checks, a publish dry run, and golden Showcase screenshots; the form reader's size limits.
+
+### Findings, now Order of Execution Part 7
+
+| Step | Issue | Area | Finding |
+|---|---|---|---|
+| 136 | [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | GPU resets | Nothing handles `SDL_RENDER_TARGETS_RESET` or `SDL_RENDER_DEVICE_RESET`. Every widget is cached in a render-target texture, and Direct3D drops render-target contents on Win+L, full-screen switches, and sleep, so windows go blank on Windows. |
+| 137 | [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | Text editing | The text field's caret, deletion, selection, and `max_length` count `char`s, splitting accents, emoji, flags, and Hangul. |
+| 138 | [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | Logging | A stray `eprintln!` in `texture.rs`, five discarded `Result`s in the SDL2 backend, and no logging facade. |
+| 139 | [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | Memory safety | `unsafe_textures` means freeing textures by hand, with no leak or double-free tests; 9 of 22 `unsafe` sites have a `SAFETY` comment. |
+| 140 | [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | Panics | No audit that application panics can't unwind across C or Objective-C calls (an abort since Rust 1.81); no written panic policy. |
+| 141 | [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | Images | Images larger than the GPU's maximum texture size fail to load. |
+| 142 | [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | Showcase | No pages for the list view, tab view, or scroll bar, and the completeness test can't see that. |
+| 143 | [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | Texture memory | Moved forward: long-running applications need a texture memory budget. |
+| 144 | [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | Lifecycle | Moved forward: applications need a close-request callback to ask before discarding unsaved work. |
+| 145 | [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | CI | Only default features are tested; dependency lower bounds are never checked. |
+| 146 | [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | CI | The core crate doesn't use SDL, but its tests never run under Miri. |
+| 147 | [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | Fuzzing | No fuzz or property tests for form files, resources, masks, validators, or text editing. |
+| 148 | [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | Supply chain | No `SECURITY.md`, `cargo-deny`, or Dependabot. |
+
+Step 149 is the checkpoint: Pushrod public release, hardened.
+
+### Open questions for the maintainer
+
+- **Minimum Rust version.** `rust-version = "1.100"` is the current stable release, so every user must have the newest compiler. A published policy (for example, stable minus two) is friendlier for a public crate.
+- **The modal backdrop (#433).** Dither or blur is still undecided.
 
 ## Adding an audit
 
