@@ -126,7 +126,9 @@ parameter under `# Arguments`, and `# Returns`). Run it before opening a pull re
 ## Before opening a pull request
 
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and
-  `cargo test --workspace` pass on the current Rust release (Rust 1.100 or newer, edition 2024).
+  `cargo test --workspace` pass on the current Rust release (Rust 1.100 or newer, edition 2024). The minimum supported Rust
+  version stays near the latest stable release (the current one or the one before it); see
+  [Keeping the minimum Rust version current](pushrod-docs/docs/contributing/ci.md#keeping-the-minimum-rust-version-current).
 - Every non-private item has a full doc header, and `python3 scripts/check_docs.py` passes. Both
   crates enable `missing_docs`, `clippy::missing_panics_doc`, and `clippy::missing_errors_doc`,
   and CI treats warnings as errors. `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`

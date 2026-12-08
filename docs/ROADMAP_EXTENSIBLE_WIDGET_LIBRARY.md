@@ -27,7 +27,7 @@ This roadmap builds on the core modernization in #10 (`dyn Widget` tree, `Widget
 - **Fictional sample data only.** Demos, examples, tests, mockups, documentation, and issue text never contain real names or personal information; use placeholders such as Jane Doe, jane.doe@example.com, Anytown, and /home/user (see CONTRIBUTING.md).
 - **Documented as it's built.** The Docusaurus site in `pushrod-docs/` has a five-minute quick start, guides for applications, events, and widgets, and one page per widget under **Widgets**. Every issue lists the pages it adds or updates, and the docs ship in the same PR as the code.
 - **Core and widgets are separate crates.** `pushrod` is the core (engine, tree, events, paint helpers); `pushrod-widgets` holds the standard widgets and uses only public core API. Other widget libraries can extend or replace it (1.22), so a fancier look never requires changing the core.
-- **Backends are crates.** The core and the widgets never name SDL. `pushrod-sdl2` implements the backend today; `pushrod-sdl3` (10.5) and an Atari ST backend (10.4) plug in the same way, so applications switch by changing one dependency.
+- **Backends are crates.** The core and the widgets never name SDL. `pushrod-sdl2` implements the backend today; `pushrod-sdl3` (10.5) plugs in the same way, so applications switch by changing one dependency. (An Atari ST backend, 10.4, is in the research backlog.)
 - **Documentation ships with the code.** Every user-visible change includes its Docusaurus pages, rustdoc, screenshots, and changelog entry in the same pull request; outdated documentation is a bug (CONTRIBUTING.md).
 - **Chassis components are labeled.** Work that exists for the Chassis designer (the code editor, Epic 11) carries the `chassis` label and a "Chassis:" title, and lives in `chassis-*` crates that any Pushrod application can still use.
 - **Usability first.** A control is added because it makes ordinary applications easier to use, not because another toolkit had it. Ideas that didn't meet that bar are listed under *Parked*.
@@ -65,7 +65,7 @@ Everything else (actions and shortcuts, bindings, drag and drop, lists, tables, 
 | 7 (#17) | Quality, documentation, and release | CI, golden-image tests, a widget gallery, a guide for writing widgets, a changelog, and the crates.io release. | 17 | 10 |
 | 8 (#18) | Theming and skins (distant future) | Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; different looks can already be built as separate widget libraries (1.22). | 3 | 0 |
 | 9 (#79) | Event model and callbacks | A modern event vocabulary, capture/bubble propagation, reusable input controllers, event filters, actions and shortcuts, property bindings, callback handles, and drag and drop. | 12 | 5 |
-| 10 (#103) | Rendering backends, drawing modes, and vintage hardware | Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral paint API, high-DPI, live vs. outline drawing for slow and vintage machines, a no_std core, and an experimental Atari ST backend. | 6 | 2 |
+| 10 (#103) | Rendering backends, drawing modes, and vintage hardware | Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral paint API, high-DPI, live vs. outline drawing for slow and vintage machines, a no_std core, future desktop integration (tray icon and system notifications), and an Atari ST backend kept for research. | 8 | 2 |
 | 11 (#141) | Chassis: code editor (chassis-code-editor) | A lightweight code editor component ("Monaco lite", Tier 1 features only) for Chassis's code-behind view, built as its own crate on Pushrod. | 9 | 0 |
 | 12 (#288) | Pushrod Showcase: an interactive demo of every widget | One application that shows every widget Pushrod provides, live: try it, change its properties, watch its events, and read the code. | 7 | 0 |
 
@@ -3293,20 +3293,22 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ## Epic 10: Rendering backends, drawing modes, and vintage hardware (#103)
 
-Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral paint API, high-DPI, live vs. outline drawing for slow and vintage machines, a no_std core, and an experimental Atari ST backend.
+Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral paint API, high-DPI, live vs. outline drawing for slow and vintage machines, a no_std core, future desktop integration (tray icon and system notifications), and an Atari ST backend kept for research.
 
 **Problem.** Pushrod should run well on slow GPUs and, ideally, on vintage hardware such as the Atari ST. Two things stand in the way: dragging and resizing redraw content continuously (expensive on slow hardware), and widgets paint directly onto an SDL2 canvas, which ties every widget to SDL2.
 
-**Scope.** Add a feedback mode (live or outline) for anything that moves or resizes; route all painting through a small backend-neutral `Painter` trait whose default backend is SDL2 with GPU texture caching; split out a `no_std` + `alloc` core; then explore an Atari ST/TOS backend. SDL2 remains the default and does the heavy lifting on modern systems.
+**Scope.** Add a feedback mode (live or outline) for anything that moves or resizes; route all painting through a small backend-neutral `Painter` trait whose default backend is SDL2 with GPU texture caching; split out a `no_std` + `alloc` core; and, after the SDL3 backend, add a tray icon (10.7) and system notifications (10.8). The Atari ST/TOS backend (10.4) is parked as research until Rust's m68k support is reliable. SDL2 remains the default and does the heavy lifting on modern systems.
 
-**Dependencies.** The backend-neutral paint API (10.2 (#106)) is MVP and should land before the widget count grows. Drawing modes (10.1 (#105)) follow the input controllers (9.4 (#96)). The no_std core (10.3 (#107)) and the Atari ST backend (10.4 (#108)) are future work.
+**Dependencies.** The backend-neutral paint API (10.2 (#106)) is MVP and should land before the widget count grows. Drawing modes (10.1 (#105)) follow the input controllers (9.4 (#96)). The no_std core (10.3 (#107)) is future work. The tray icon (10.7 (#481)) and system notifications (10.8 (#482)) need the SDL3 backend (10.5 (#135)). The Atari ST backend (10.4 (#108)) is research only and nothing depends on it.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
 | 10.1 (#105) | Drawing modes: live or outline feedback while moving and resizing | Live mode redraws content as things move; outline mode shows only a dotted rectangle until the move ends. Switchable at run time, with a system-wide event. | `chassis`, `core`, `enhancement`, `parallelizable`, `performance`, `portability`, `size/M` | Y | N | M | `src/engine.rs`, `src/cache.rs`, `src/controllers.rs` |
 | 10.3 (#107) | no_std + alloc core crate | Split the widget tree, events, and widgets into a core crate that builds without the standard library. | `core`, `enhancement`, `future`, `parallelizable`, `portability`, `size/L` | Y | N | L | `src/lib.rs`, `Cargo.toml`, `pushrod-widgets/Cargo.toml` |
-| 10.4 (#108) | Experimental: Atari ST / TOS backend | Run Pushrod applications on an Atari ST: 68000 target, TOS input, monochrome or low-color drawing, outline mode, direct drawing. | `enhancement`, `future`, `parallelizable`, `portability`, `size/L` | Y | N | L | `pushrod-tos (new crate)` |
+| 10.4 (#108) | Research: Atari ST / TOS backend | Research only: run Pushrod applications on an Atari ST. Reopen when Rust's m68k target reliably builds `core` and `alloc` for a plain 68000. | `enhancement`, `future`, `portability`, `research`, `size/L` | Y | N | L | `pushrod-tos (new crate)` |
 | 10.5 (#135) | SDL3 backend (pushrod-sdl3) | A second backend crate on SDL3, a drop-in replacement for pushrod-sdl2. | `enhancement`, `parallelizable`, `platform`, `rendering`, `size/M` | Y | N | M | `pushrod-sdl3/ (new crate)` |
+| 10.7 (#481) | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) | A tray icon with Pushrod's artwork and a Pushrod-drawn menu, on the SDL3 backend. | `enhancement`, `future`, `platform`, `size/M` | Y | N | M | `src/desktop/tray.rs` (new), `pushrod-sdl3/src/tray.rs` (new) |
+| 10.8 (#482) | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't | One `notify` call: a toast while the window is visible, the system's notification while it isn't. | `enhancement`, `future`, `platform`, `size/M` | Y | N | M | `src/desktop/notify.rs` (new), `pushrod-sdl3/src/notify.rs` (new) |
 
 ### 10.1 (#105): Drawing modes: live or outline feedback while moving and resizing
 
@@ -3390,7 +3392,9 @@ Like every widget, it can also receive application-defined custom events in `han
 
 **Sources.** [Rust platform support: m68k-unknown-none-elf](https://doc.rust-lang.org/rustc/platform-support/m68k-unknown-none-elf.html)
 
-### 10.4 (#108): Experimental: Atari ST / TOS backend
+### 10.4 (#108): Research: Atari ST / TOS backend
+
+**Research status (2026-12-08).** Moved to the research backlog: not scheduled, and nothing in Pushrod or Chassis depends on it. Reopen when Rust's m68k support can reliably build `core` and `alloc` for a plain 68000 (today `m68k-unknown-none-elf` is a Tier 3 target with no guaranteed builds) and a Rust hello-world `.PRG` runs in Hatari. Until then, 10.3 (#107) checks the `no_std` build in CI on a Tier 2 embedded target.
 
 **Problem Statement.** It would be ideal for a Pushrod application to run on the Atari ST. Rust can already produce TOS programs for the 68000, but SDL2 isn't available there and an 8 MHz 68000 with 512 KB to 4 MB of RAM can't afford a texture per widget.
 
@@ -3462,6 +3466,63 @@ Like every widget, it can also receive application-defined custom events in `han
 **Technical Stack.** Rust, SDL3 (sdl3 crate)
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/platforms/backends.md` ("Backends", Platforms, update). Guides: update the guide or concept page covering: Backends. Rustdoc: `pushrod_sdl3::run`. Examples: examples run with either backend. Screenshots: n/a.
+
+### 10.7 (#481): Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3)
+
+**Problem Statement.** Applications that keep running in the background (sync tools, timers, monitors, chat) need a way to be reached while their window is closed: an icon in the system tray (the notification area on Windows, the menu bar extras on macOS, status icons on Linux). Pushrod has none.
+
+The tray lives outside the application's window, where the operating system is in charge. Under the design philosophy's boundary rule, Pushrod works with the OS there and supplies its own artwork where it can.
+
+**Solution / Scope.**
+
+- **`Tray::new(icon, tooltip)`** with Pushrod's own icon artwork (an image resource, sharp at each scale factor), a tooltip, and `set_icon` for status changes (syncing, paused, error).
+- **Menu drawn by Pushrod:** where the platform reports left clicks (SDL's tray left-click callback), Pushrod suppresses the OS menu and opens its own menu (2.11 (#37)) in a small borderless window next to the icon, so the menu looks like the rest of the application. Where the platform can't, the same menu definition is shown as the OS tray menu. Menus come from the same action and menu resources as the application's other menus (9.5 (#97), 6.11 (#154)).
+- **Events:** `TrayClicked { button }`, `TrayDoubleClicked`, and the actions' own `Triggered`.
+- **SDL3 only:** SDL's tray API arrived in SDL 3.2, so this needs the SDL3 backend (10.5 (#135)); the SDL2 backend reports it as unsupported.
+- **Linux:** tray support varies by desktop (some hide status icons without an extension); `Tray::is_supported()` lets applications fall back to keeping a window open.
+
+**Acceptance Criteria.**
+
+- The tray icon shows Pushrod's artwork at 1x and 2x and changes with `set_icon`
+- Left-click opens Pushrod's own menu next to the icon on platforms that report left clicks; elsewhere the OS menu shows the same items
+- Menu items run their actions; `TrayClicked` is emitted
+- `is_supported()` is false on the SDL2 backend and on desktops without a tray
+- A sample "sync tool" example runs with its window closed
+
+**Parallelism / Dependencies.** Parallelizable. Requires 10.5 (#135), 2.11 (#37), 9.5 (#97), and 6.11 (#154).
+
+**Technical Stack.** Rust, Pushrod, SDL3 tray API
+
+**Documentation.** Add `pushrod-docs/docs/guides/tray-and-notifications.md` ("Tray icon and notifications", in **Guides**)
+
+
+### 10.8 (#482): System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't
+
+**Problem Statement.** Toasts (extra widgets 6.11) only reach users while the application's window is visible. A background application finishing a long task, or receiving a message, needs the operating system's notifications to get attention while hidden or minimized.
+
+Notifications are drawn by the operating system, outside the window, so under the design philosophy's boundary rule Pushrod supplies the content and its own icon, and lets the system draw them.
+
+**Solution / Scope.**
+
+- **`ui.notify(Notification { title, body, icon, actions })`:** while the window is visible and focused, shows a toast (extra widgets 6.11, drawn by Pushrod); otherwise sends a system notification with the application's icon. A setting can force either.
+- **Actions:** clicking the notification raises the window and emits `NotificationActivated { id, action }`; action buttons where the platform supports them.
+- **Implementation:** a cross-platform notification crate (for example `notify-rust`, or SDL's notification API if one becomes available) behind a `notifications` feature; Windows needs the application to be registered with an app ID (documented, and done by packaging, Chassis 7.4).
+- **Respect the system:** no notifications when the user has turned them off for the application; never more than the platform's rate limits.
+
+**Acceptance Criteria.**
+
+- With the window visible, `ui.notify` shows a toast
+- With the window hidden or minimized, a system notification appears on Linux, macOS, and Windows
+- Clicking it raises the window and emits `NotificationActivated`
+- A setting forces toasts only or system notifications only
+- Without the `notifications` feature, `notify` falls back to toasts
+
+**Parallelism / Dependencies.** Parallelizable. Requires 10.5 (#135) and extra widgets 6.11 (#477).
+
+**Technical Stack.** Rust, Pushrod, a notification crate (optional feature)
+
+**Documentation.** Add `pushrod-docs/docs/guides/tray-and-notifications.md` ("Tray icon and notifications", in **Guides**)
+
 
 ## Epic 11: Chassis: code editor (chassis-code-editor) (#141)
 
@@ -3903,7 +3964,6 @@ Work in this order. Items in the same step can be done in parallel unless their 
 - 6.8 (#67) Bind actions by name from form files
 - 6.9 (#68) Design-mode hooks for Chassis
 - 10.3 (#107) no_std + alloc core crate
-- 10.4 (#108) Experimental: Atari ST / TOS backend
 - 1.20 (#113) Layers and invalidation: cache hints, texture memory budget, incremental pipeline
 - 1.22 (#131) Widget libraries: extend or replace pushrod-widgets
 - 10.5 (#135) SDL3 backend (pushrod-sdl3)
@@ -3947,6 +4007,8 @@ Work in this order. Items in the same step can be done in parallel unless their 
 
 **13. Distant future**
 
+- 10.7 (#481) Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3)
+- 10.8 (#482) System notifications (toast while visible, the system's notification while hidden)
 - 8.1 (#74) Theme for colors and metrics (future)
 - 8.2 (#75) Skins: image-based widget rendering (future)
 
@@ -3957,6 +4019,14 @@ Considered and closed as *not planned*, to keep Pushrod focused on usability. Ea
 | Issue | Title | Why parked |
 |---|---|---|
 | 3.5 (#43) | Labeled field rows | Text fields with built-in labels (2.6 (#32)) cover this. |
+
+### Research backlog
+
+Open issues that are not scheduled. Each says what would have to change before work starts.
+
+| Issue | Title | Reopen when |
+|---|---|---|
+| 10.4 (#108) | Research: Atari ST / TOS backend | Rust's m68k target reliably builds `core` and `alloc` for a plain 68000, and a Rust `.PRG` runs in Hatari. |
 
 ### Moved to pushrod-extra-widgets
 
