@@ -420,12 +420,26 @@ def icons():
 
 @sb("2.9", 1)
 def alert():
-    c = C(440, 170); c.rect(0, 0, 440, 170, fill=GRAY, outline=None); c.dither(0, 0, 440, 170, MID)
-    c.window(30, 14, 380, 140)
-    c.poly([(60, 64), (84, 64), (72, 42)], fill=(250, 200, 0), outline=BLACK); c.text(69, 46, "!", BLACK, 13)
-    c.text(100, 36, "Delete \"report.txt\"?"); c.text(100, 58, "This cannot be undone.", DARK, 13)
-    c.button(200, 108, 90, 26, "Delete", default=True); c.button(304, 108, 90, 26, "Cancel")
-    return [("Alert open (the rest of the window is drawn but inert)", c, "Return = Delete (default), Escape = Cancel")]
+    from PIL import ImageFilter
+    c = C(440, 190, bg=WHITE)
+    # the window behind the dialog: menu bar, a list, and a form
+    c.rect(0, 0, 440, 22, fill=WHITE); c.text(8, 2, "File   Edit   View", BLACK, 13)
+    c.listbox(10, 32, 150, ["report.txt", "notes.md", "budget.csv", "photo.png", "todo.txt"], selected=(0,))
+    c.text(176, 36, "Name:", BLACK, 13); c.field(226, 34, 200, "report.txt")
+    c.text(176, 70, "Size:", BLACK, 13); c.field(226, 68, 200, "12 KB")
+    c.button(336, 150, 90, 26, "Open")
+    # darkened and softened once, on the GPU, when the dialog opens (ModalStyle default: shade 64, blur 2)
+    from generate import S as _S
+    c.img = c.img.filter(ImageFilter.GaussianBlur(2 * _S))
+    shade = Image.new("RGB", c.img.size, (0, 0, 0)); c.img = Image.blend(c.img, shade, 64 / 255); c.d = ImageDraw.Draw(c.img)
+    # the dialog, with GEM's outlined frame: border, 2-pixel white gap, outline
+    x, y, w, h = 40, 24, 360, 140
+    c.rect(x - 4, y - 4, w + 8, h + 8, fill=None, outline=BLACK); c.rect(x - 3, y - 3, w + 6, h + 6, fill=None, outline=WHITE, width=2)
+    c.window(x, y, w, h)
+    c.poly([(70, 74), (94, 74), (82, 52)], fill=(250, 200, 0), outline=BLACK); c.text(79, 56, "!", BLACK, 13)
+    c.text(110, 46, "Delete \"report.txt\"?"); c.text(110, 68, "This cannot be undone.", DARK, 13)
+    c.button(196, 122, 90, 26, "Delete", default=True); c.button(298, 122, 90, 26, "Cancel")
+    return [("Alert open: the window behind is darkened and softened; the dialog has GEM's outlined frame", c, "Return = Delete (default), Escape = Cancel")]
 
 
 @sb("2.10")
@@ -2406,6 +2420,30 @@ def gestures():
     d = C(240, 150); d.listbox(10, 10, 200, ["Row 31", "Row 32", "Row 33", "Row 34", "Row 35", "Row 36"], scroll=True)
     for k in range(3): d.line(224, 30 + k * 30, 224, 50 + k * 30, MID)
     return [("Pinch with two fingers", a, "Pinch(scale)"), ("Zoomed in", b, None), ("Flick: the list keeps scrolling, then slows", d, "Scrolled (kinetic)")]
+
+@sb("10.7")
+def tray_icon():
+    def taskbar(c, y, w):
+        c.rect(0, y, w, 28, fill=(60, 60, 60), outline=None); c.text(w - 60, y + 5, "4:12 PM", (230, 230, 230), 12)
+        for k, x in enumerate((w - 150, w - 124)): c.rect(x, y + 7, 14, 14, fill=(150, 150, 150), outline=None)
+        c.rect(w - 98, y + 4, 22, 20, fill=(90, 90, 90), outline=None)
+        c.rect(w - 94, y + 7, 14, 14, fill=WHITE); c.rect(w - 91, y + 10, 8, 8, fill=BLACK, outline=None)
+    a = C(360, 200, bg=(120, 140, 160)); a.rect(0, 0, 360, 200, fill=(120, 140, 160), outline=None); taskbar(a, 172, 360)
+    a.text(12, 12, "(desktop; the application's window is hidden)", WHITE, 12)
+    b = C(360, 200, bg=(120, 140, 160)); b.rect(0, 0, 360, 200, fill=(120, 140, 160), outline=None); taskbar(b, 172, 360)
+    b.menu(150, 50, 170, [("Open Sync Tool", "", ""), ("Pause syncing", "", ""), ("", "", "sep"), ("Settings…", "", ""), ("Quit", "", "")], hover=1)
+    b.pointer(268, 182)
+    return [("Tray icon: Pushrod's own artwork", a, None),
+            ("Left-click: a menu drawn by Pushrod (the OS menu where the platform can't)", b, "TrayClicked; then Triggered(pause)")]
+
+@sb("10.8")
+def system_notifications():
+    a = C(330, 180, bg=WHITE); a.rect(0, 0, 330, 180, fill=WHITE); a.text(12, 12, "(application window, visible)", MID, 12)
+    a.rect(120, 124, 200, 40, fill=WHITE); a.rect(120, 124, 4, 40, fill=BLACK, outline=None); a.text(134, 134, "Sync finished", BLACK, 13)
+    b = C(330, 180, bg=(120, 140, 160)); b.rect(0, 0, 330, 180, fill=(120, 140, 160), outline=None)
+    b.text(12, 12, "(window hidden or minimized)", WHITE, 12); b.rect(100, 40, 220, 64, fill=(245, 245, 245), outline=GRAY)
+    b.text(112, 50, "Sync Tool", DARK, 12); b.text(112, 70, "Sync finished", BLACK, 13); b.text(112, 108, "drawn by the operating system", WHITE, 11)
+    return [("Window visible: ui.notify() shows a toast", a, "ToastShown"), ("Window hidden: the same call uses the system's notification", b, "NotificationSent")]
 
 def main():
     for key, fn in SB.items():
