@@ -26,10 +26,10 @@ Work them in step order. Fix the golden tests first: until then, the state golde
 | 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | Table view header | ✅ Fixed. Gray cells and gray dividers instead of white cells and black dividers; a small `▾` after the title instead of an 8 x 8 px triangle at the cell's right edge; the scroll bar starts below the header. | [4.9-1](mockups/4.9-1.png) |
 | 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | Progress bar | The fill touches the border instead of sitting 2 px inside it. | [4.1-1](mockups/4.1-1.png) |
 | 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | Glyph button | Only `←` `↑` `→` `↓` are drawn as shapes; `▲` `▼` `◀` `▶` fall through to the font, which lacks them, so drop-down buttons (the Popover page) are empty. | [xw-1.3-1](mockups/xw-1.3-1.png) |
-| 126 | [#433](https://github.com/KenSuenobu/rust-pushrod/issues/433) | Modal backdrop | The window behind a dialog is darkened and blurred, which the design philosophy rules out; the mockup uses a 50% dither. | [2.9-1](mockups/2.9-1.png) |
-| 127 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | Alert | The warning icon is a yellow square instead of a triangle. | [2.9-1](mockups/2.9-1.png) |
+| – | [#433](https://github.com/KenSuenobu/rust-pushrod/issues/433) | Modal backdrop | Closed, not planned (2026-12-08): the darkened, softened backdrop stays. The design philosophy now names it as the one exception to "no blur", and mockup 2.9 was redrawn to match the code. | [2.9-1](mockups/2.9-1.png) |
+| 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | Alert | The warning icon is a yellow square instead of a triangle. | [2.9-1](mockups/2.9-1.png) |
 
-The checkpoint at the end of Part 6 (step 135) shows every widget above beside its mockup, together with the text input fixes below.
+The checkpoint at the end of Part 6 (step 134) shows every widget above beside its mockup, together with the text input fixes below.
 
 ### Widgets that match
 
@@ -60,19 +60,19 @@ The checkpoint at the end of Part 6 (step 135) shows every widget above beside i
 
 | Step | Issue | Area | What's wrong |
 |---|---|---|---|
-| 128 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | Password editing | Word movement, word delete, and double-click stop at spaces and dashes inside the secret, showing the length of each part. Live: Ctrl+Backspace in `ab-cd ef` deleted only `ef`. Qt moves to the start or end instead. |
-| 129 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | Paste | Pasted text is typed one character at a time: 14 characters fired 14 `TextChanged` events; masks and limits judge single characters; the paste merges into the typing's undo step; line breaks vanish (`Anytown` + `Suite 4` becomes `AnytownSuite 4`). |
-| 130 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | Clipboard | The engine reads the clipboard on every pass while a field has focus. macOS is adding alerts for apps that read the pasteboard without a paste action, so this would raise them. |
-| 131 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | Input methods | Password fields keep the input method on and report the caret position, so the platform's candidate window shows what is typed. GTK, macOS, and Windows turn it off for passwords. |
-| 132 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | Key bindings | One fixed key set for every platform: wrong on macOS (Ctrl+A, Cmd+arrows, Cmd+Delete), Alt+arrows move by word on PCs, no Ctrl+Insert, Shift+Delete, or Shift+Insert, and AltGr characters also run Copy or Paste. |
+| 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | Password editing | Word movement, word delete, and double-click stop at spaces and dashes inside the secret, showing the length of each part. Live: Ctrl+Backspace in `ab-cd ef` deleted only `ef`. Qt moves to the start or end instead. |
+| 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | Paste | Pasted text is typed one character at a time: 14 characters fired 14 `TextChanged` events; masks and limits judge single characters; the paste merges into the typing's undo step; line breaks vanish (`Anytown` + `Suite 4` becomes `AnytownSuite 4`). |
+| 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | Clipboard | The engine reads the clipboard on every pass while a field has focus. macOS is adding alerts for apps that read the pasteboard without a paste action, so this would raise them. |
+| 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | Input methods | Password fields keep the input method on and report the caret position, so the platform's candidate window shows what is typed. GTK, macOS, and Windows turn it off for passwords. |
+| 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | Key bindings | One fixed key set for every platform: wrong on macOS (Ctrl+A, Cmd+arrows, Cmd+Delete), Alt+arrows move by word on PCs, no Ctrl+Insert, Shift+Delete, or Shift+Insert, and AltGr characters also run Copy or Paste. |
 
 ### Missing features
 
 | Step | Issue | Feature |
 |---|---|---|
-| 133 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | Caps Lock indicator in password fields |
-| 134 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | Primary selection on X11 and Wayland (select to copy, middle-click to paste) |
-| 170 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | Text field context menu (after context menus, #88) |
+| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | Caps Lock indicator in password fields |
+| 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | Primary selection on X11 and Wayland (select to copy, middle-click to paste) |
+| 179 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | Text field context menu (after context menus, #88) |
 
 **SDL3 transition.** SDL2 can't turn the input method off for password fields on every platform; SDL3 can, with its password text input types. #439 does what SDL2 allows, records each platform's result in the IME guide, and comments every workaround. The SDL3 backend ([#135](https://github.com/KenSuenobu/rust-pushrod/issues/135), roadmap 10.5) lists the full parity table: password input type, input area, on-demand clipboard, primary selection, Caps Lock state, and macOS secure input.
 
@@ -88,26 +88,30 @@ Every safety check these add is a setting with a safe default: word stops while 
 
 | Step | Issue | Area | Finding |
 |---|---|---|---|
-| 136 | [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | GPU resets | Nothing handles `SDL_RENDER_TARGETS_RESET` or `SDL_RENDER_DEVICE_RESET`. Every widget is cached in a render-target texture, and Direct3D drops render-target contents on Win+L, full-screen switches, and sleep, so windows go blank on Windows. |
-| 137 | [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | Text editing | The text field's caret, deletion, selection, and `max_length` count `char`s, splitting accents, emoji, flags, and Hangul. |
-| 138 | [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | Logging | A stray `eprintln!` in `texture.rs`, five discarded `Result`s in the SDL2 backend, and no logging facade. |
-| 139 | [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | Memory safety | `unsafe_textures` means freeing textures by hand, with no leak or double-free tests; 9 of 22 `unsafe` sites have a `SAFETY` comment. |
-| 140 | [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | Panics | No audit that application panics can't unwind across C or Objective-C calls (an abort since Rust 1.81); no written panic policy. |
-| 141 | [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | Images | Images larger than the GPU's maximum texture size fail to load. |
-| 142 | [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | Showcase | No pages for the list view, tab view, or scroll bar, and the completeness test can't see that. |
-| 143 | [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | Texture memory | Moved forward: long-running applications need a texture memory budget. |
-| 144 | [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | Lifecycle | Moved forward: applications need a close-request callback to ask before discarding unsaved work. |
-| 145 | [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | CI | Only default features are tested; dependency lower bounds are never checked. |
-| 146 | [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | CI | The core crate doesn't use SDL, but its tests never run under Miri. |
-| 147 | [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | Fuzzing | No fuzz or property tests for form files, resources, masks, validators, or text editing. |
-| 148 | [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | Supply chain | No `SECURITY.md`, `cargo-deny`, or Dependabot. |
+| 135 | [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | GPU resets | Nothing handles `SDL_RENDER_TARGETS_RESET` or `SDL_RENDER_DEVICE_RESET`. Every widget is cached in a render-target texture, and Direct3D drops render-target contents on Win+L, full-screen switches, and sleep, so windows go blank on Windows. |
+| 136 | [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | Text editing | The text field's caret, deletion, selection, and `max_length` count `char`s, splitting accents, emoji, flags, and Hangul. |
+| 137 | [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | Logging | A stray `eprintln!` in `texture.rs`, five discarded `Result`s in the SDL2 backend, and no logging facade. |
+| 138 | [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | Memory safety | `unsafe_textures` means freeing textures by hand, with no leak or double-free tests; 9 of 22 `unsafe` sites have a `SAFETY` comment. |
+| 139 | [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | Panics | No audit that application panics can't unwind across C or Objective-C calls (an abort since Rust 1.81); no written panic policy. |
+| 140 | [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | Images | Images larger than the GPU's maximum texture size fail to load. |
+| 141 | [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | Showcase | No pages for the list view, tab view, or scroll bar, and the completeness test can't see that. |
+| 142 | [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | Texture memory | Moved forward: long-running applications need a texture memory budget. |
+| 143 | [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | Lifecycle | Moved forward: applications need a close-request callback to ask before discarding unsaved work. |
+| 144 | [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | CI | Only default features are tested; dependency lower bounds are never checked. |
+| 145 | [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | CI | The core crate doesn't use SDL, but its tests never run under Miri. |
+| 146 | [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | Fuzzing | No fuzz or property tests for form files, resources, masks, validators, or text editing. |
+| 147 | [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | Supply chain | No `SECURITY.md`, `cargo-deny`, or Dependabot. |
 
 Step 149 is the checkpoint: Pushrod public release, hardened.
 
-### Open questions for the maintainer
+### Decisions
 
-- **Minimum Rust version.** `rust-version = "1.100"` is the current stable release, so every user must have the newest compiler. A published policy (for example, stable minus two) is friendlier for a public crate.
-- **The modal backdrop (#433).** Dither or blur is still undecided.
+The questions this review left open were decided on 2026-12-08.
+
+- **Minimum Rust version.** Stays near the latest stable release (the current one or the one before it). Recorded in CONTRIBUTING.md and the CI page of the documentation site.
+- **The modal backdrop (#433).** Keep the blur: see the audit table above and DESIGN_PHILOSOPHY.md.
+- **Atari ST (#108).** Moved to a research backlog, at the end of the order of execution, with a reopening condition. Chassis 6.6 (#224) is now only the SDL2 or SDL3 backend choice, and #107 checks the `no_std` build in CI on a Tier 2 embedded target.
+- **Tray icon and system notifications.** Recorded as future issues #481 and #482, after the SDL3 backend.
 
 ## Adding an audit
 

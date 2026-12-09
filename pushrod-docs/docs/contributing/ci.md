@@ -57,6 +57,12 @@ Crate manifests (every `Cargo.toml`) are not checked: their `authors` and contac
 
 ## Keeping the minimum Rust version current
 
+**Policy:** Pushrod's minimum supported Rust version stays near the latest stable release: the
+current stable release, or the one before it. Pushrod is young and uses new language and library
+features as they arrive, so it doesn't promise to build on older compilers. Raising
+`rust-version` is not treated as a breaking change, but it is listed under `Changed` in
+`CHANGELOG.md` so users can see it.
+
 `rust-version` in the workspace `Cargo.toml` is the minimum supported Rust version, and CI tests it on
 Linux. When a new stable Rust is released, raise `rust-version` and the `1.100.0` entry in the
 workflow matrix together, in one pull request, so they never disagree.
