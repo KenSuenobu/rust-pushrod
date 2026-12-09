@@ -21,8 +21,8 @@ jobs:
         # Linux runs the minimum supported version (rust-version in Cargo.toml) and the latest
         # stable; macOS and Windows run the latest stable.
         include:
-          - { os: ubuntu-latest, toolchain: "1.100.0" }
-          - { os: ubuntu-latest, toolchain: stable }
+          - { os: ubuntu-24.04, toolchain: "1.100.0" }
+          - { os: ubuntu-24.04, toolchain: stable }
           - { os: macos-latest, toolchain: stable }
           - { os: windows-latest, toolchain: stable }
     env:
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install SDL2 (Linux)
         if: runner.os == 'Linux'
-        run: sudo add-apt-repository -y universe && sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - name: Install SDL2 (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -127,11 +127,11 @@ jobs:
 
   golden:
     name: Golden-image rendering tests and showcase tour (Xvfb)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install SDL2 and Xvfb
-        run: sudo add-apt-repository -y universe && sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev xvfb
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev xvfb
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Render every widget and the contacts screens, and compare with tests/golden
@@ -158,11 +158,11 @@ jobs:
 
   benchmarks:
     name: Performance benchmarks (stored baseline)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install SDL2
-        run: sudo add-apt-repository -y universe && sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
@@ -183,11 +183,11 @@ jobs:
     # Runs once the crates have a published release to compare against: set the repository
     # variable SEMVER_CHECKS to "true" after the first release.
     if: github.event_name == 'pull_request' && vars.SEMVER_CHECKS == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install SDL2
-        run: sudo add-apt-repository -y universe && sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
@@ -195,13 +195,13 @@ jobs:
 
   docs:
     name: Documentation checks (widget pages, checked samples)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Every standard and extra widget module has a page
         run: python3 scripts/check_widget_pages.py
       - name: Install SDL2
-        run: sudo add-apt-repository -y universe && sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Checked code samples compile
@@ -215,7 +215,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install SDL2
-        run: sudo add-apt-repository -y universe && sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
@@ -230,7 +230,7 @@ jobs:
 
   sample-data:
     name: Sample data (no real e-mail addresses or home paths)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Only reserved example domains and placeholder home paths
