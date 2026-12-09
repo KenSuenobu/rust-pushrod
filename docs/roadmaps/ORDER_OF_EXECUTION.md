@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v2 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**289 steps:** 276 issues and 13 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**318 steps:** 303 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -24,15 +24,18 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | [Part 3: Pushrod Showcase, the interactive demo of every widget](#part-3-pushrod-showcase-the-interactive-demo-of-every-widget) | 71 to 78 (8) | One application that shows every widget and core feature live, with a property panel, an event log, and source code. |
 | [Part 4: Chassis M1: core without UI](#part-4-chassis-m1-core-without-ui) | 79 to 84 (6) | Project model, resource access, code generation, and a command-line generator, all testable without a window. |
 | [Part 5: Chassis M2: shell and project](#part-5-chassis-m2-shell-and-project) | 85 to 115 (31) | The main window, three panes, Designer/Code tabs, commands, and the project drawer with resource editors. |
-| [Part 6: Pushrod 0.4, widgets match their mockups](#part-6-pushrod-04-widgets-match-their-mockups) | 116 to 135 (20) | Corrections from the look-and-feel and text input audits: every widget draws as its mockup shows, and text fields keep secrets, paste, and bind keys the way each platform does. |
-| [Part 7: Chassis M3: form designer](#part-7-chassis-m3-form-designer) | 136 to 152 (17) | Design surface, palette, drag and drop, selection, snapping, containers, layouts, and undo. |
-| [Part 8: Chassis M4: inspector, events, and code](#part-8-chassis-m4-inspector-events-and-code) | 153 to 176 (24) | Property inspector, events menu and indicators, handler creation, and the code view. |
-| [Part 9: Chassis M5: build, run, and release (MVP)](#part-9-chassis-m5-build-run-and-release-mvp) | 177 to 182 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
-| [Part 10: Chassis example projects](#part-10-chassis-example-projects) | 183 to 191 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
-| [Part 11: Chassis v2](#part-11-chassis-v2) | 192 to 227 (36) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
-| [Part 12: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-12-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 228 to 254 (27) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
-| [Part 13: Extra widgets 3, specialized views and assistants](#part-13-extra-widgets-3-specialized-views-and-assistants) | 255 to 273 (19) | Specialized views and assistants in `pushrod-extra-widgets`. |
-| [Part 14: Remaining Pushrod backlog](#part-14-remaining-pushrod-backlog) | 274 to 289 (16) | Pushrod issues not needed by Chassis, in roadmap order. |
+| [Part 6: Pushrod 0.4, widgets match their mockups](#part-6-pushrod-04-widgets-match-their-mockups) | 116 to 134 (19) | Corrections from the look-and-feel and text input audits: every widget draws as its mockup shows, and text fields keep secrets, paste, and bind keys the way each platform does. |
+| [Part 7: Pushrod public release hardening](#part-7-pushrod-public-release-hardening) | 135 to 148 (14) | Hardening before the public announcement: GPU resets, Unicode text editing, memory and panic safety, logging, CI for features, Miri, fuzzing, and the supply chain. |
+| [Part 8: Pushrod polish: consistent behavior on every platform](#part-8-pushrod-polish-consistent-behavior-on-every-platform) | 149 to 159 (11) | Pushrod-drawn pointer shapes, a keyboard-only focus ring, form validation, remembered layout, locale formatting, animation, system preferences, right-to-left layout, gestures, and widget images: the same on every platform. |
+| [Part 9: Chassis M3: form designer](#part-9-chassis-m3-form-designer) | 160 to 176 (17) | Design surface, palette, drag and drop, selection, snapping, containers, layouts, and undo. |
+| [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22) | Property inspector, events menu and indicators, handler creation, and the code view. |
+| [Part 11: Chassis M5: build, run, and release (MVP)](#part-11-chassis-m5-build-run-and-release-mvp) | 199 to 204 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
+| [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
+| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 248 (35) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
+| [Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-14-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 249 to 279 (31) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
+| [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 280 to 300 (21) | Specialized views and assistants in `pushrod-extra-widgets`. |
+| [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 301 to 317 (17) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
+| [Part 17: Research backlog](#part-17-research-backlog) | 318 to 318 (1) | Parked ideas with a stated reopening condition: the Atari ST backend. |
 
 ## Step index
 
@@ -163,170 +166,199 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | pushrod: [fix 4.9] Table view header: white cells, black dividers, sort triangle at the right (done) |
 | 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border |
 | 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing |
-| 126 | [#433](https://github.com/KenSuenobu/rust-pushrod/issues/433) | pushrod: [fix 6.7] Modal backdrop: dither the window behind a dialog instead of blurring it |
-| 127 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle |
-| 128 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks |
-| 129 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole |
-| 130 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass |
-| 131 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed |
-| 132 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application |
-| 133 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields |
-| 134 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste |
-| **135** | checkpoint | **Pushrod 0.4: widgets match their mockups** |
-| 136 | [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | pushrod: [9.3] Event filters: observe or intercept another widget's events |
-| 137 | [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | pushrod: [10.1] Drawing modes: live or outline feedback while moving and resizing |
-| 138 | [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | pushrod: [5.10] Flow layout (wrapping rows) |
-| 139 | [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | pushrod: [2.13] Tooltips |
-| 140 | [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | pushrod: [6.9] Design-mode hooks for Chassis |
-| 141 | [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | extra-widgets: [2.6] Tool palette (grid of tool buttons) |
-| 142 | [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | extra-widgets: [4.9] Breadcrumb bar (path control) |
-| 143 | [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | extra-widgets: [4.14] Canvas view (zoomable surface of items) |
-| 144 | [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | chassis: [3.1] Design surface |
-| 145 | [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) | chassis: [3.2] Widget palette |
-| 146 | [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) | chassis: [3.4] Selection, move, and resize |
-| 147 | [#181](https://github.com/KenSuenobu/rust-pushrod/issues/181) | chassis: [3.3] Drag and drop placement |
-| 148 | [#182](https://github.com/KenSuenobu/rust-pushrod/issues/182) | chassis: [3.5] Snapping and alignment |
-| 149 | [#183](https://github.com/KenSuenobu/rust-pushrod/issues/183) | chassis: [3.7] Clipboard and undo |
-| 150 | [#184](https://github.com/KenSuenobu/rust-pushrod/issues/184) | chassis: [3.6] Containers, z-order, and tab order |
-| 151 | [#185](https://github.com/KenSuenobu/rust-pushrod/issues/185) | chassis: [3.8] Layout managers in the designer |
-| **152** | checkpoint | **Chassis M3: form designer complete** |
-| 153 | [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | pushrod: [9.9] Pointer cursor per widget |
-| 154 | [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | pushrod: [3.6] Choice button: pop-up list and click-to-cycle modes |
-| 155 | [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | pushrod: [2.19] Context menus |
-| 156 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | pushrod: [2.26] Text field context menu: Cut, Copy, Paste, Delete, Select All |
-| 157 | [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | pushrod: [1.20] Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
-| 158 | [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | pushrod: [11.1] Chassis: Code editor crate and editing core |
-| 159 | [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | pushrod: [11.2] Chassis: Code editor view: gutter, visible-line rendering, caret |
-| 160 | [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | pushrod: [11.3] Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
-| 161 | [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | pushrod: [11.4] Chassis: Code editor undo and redo |
-| 162 | [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | pushrod: [11.5] Chassis: Code editor syntax highlighting with tree-sitter |
-| 163 | [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | pushrod: [11.8] Chassis: Code editor API for the Chassis designer |
-| 164 | [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | extra-widgets: [2.9] Drag value (numeric scrubber) |
-| 165 | [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | extra-widgets: [4.5] Property grid (name and value inspector) |
-| 166 | [#186](https://github.com/KenSuenobu/rust-pushrod/issues/186) | chassis: [4.1] Inspector drawer |
-| 167 | [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | chassis: [4.2] Property grid |
-| 168 | [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) | chassis: [4.3] Typed property editors |
-| 169 | [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) | chassis: [5.4] Code view |
-| 170 | [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | chassis: [5.3] Create and open handlers |
-| 171 | [#191](https://github.com/KenSuenobu/rust-pushrod/issues/191) | chassis: [4.4] Names and IDs |
-| 172 | [#192](https://github.com/KenSuenobu/rust-pushrod/issues/192) | chassis: [5.1] Events context menu |
-| 173 | [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | chassis: [5.2] Inspector Events tab |
-| 174 | [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | chassis: [5.5] Code indicator on the design surface |
-| 175 | [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | chassis: [5.6] Keep handlers in sync |
-| **176** | checkpoint | **Chassis M4: inspector, events, and code complete** |
-| 177 | [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) | extra-widgets: [4.13] Log view (append-only output) |
-| 178 | [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | chassis: [6.2] Build and run |
-| 179 | [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | chassis: [7.1] CI and golden screenshots |
-| 180 | [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | chassis: [7.2] Chassis documentation |
-| 181 | [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | chassis: [7.3] Sample project |
-| **182** | checkpoint | **Chassis MVP released** |
-| 183 | [#208](https://github.com/KenSuenobu/rust-pushrod/issues/208) | chassis: [8.1] Hello, Chassis |
-| 184 | [#209](https://github.com/KenSuenobu/rust-pushrod/issues/209) | chassis: [8.2] Temperature converter |
-| 185 | [#210](https://github.com/KenSuenobu/rust-pushrod/issues/210) | chassis: [8.3] Tip calculator |
-| 186 | [#211](https://github.com/KenSuenobu/rust-pushrod/issues/211) | chassis: [8.4] Settings dialog |
-| 187 | [#212](https://github.com/KenSuenobu/rust-pushrod/issues/212) | chassis: [8.5] Image viewer |
-| 188 | [#213](https://github.com/KenSuenobu/rust-pushrod/issues/213) | chassis: [8.6] Stopwatch |
-| 189 | [#214](https://github.com/KenSuenobu/rust-pushrod/issues/214) | chassis: [8.7] Quiz |
-| 190 | [#215](https://github.com/KenSuenobu/rust-pushrod/issues/215) | chassis: [8.8] Dice roller |
-| **191** | checkpoint | **All example projects built** |
-| 192 | [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98) | pushrod: [9.6] Property bindings: keep two properties in sync |
-| 193 | [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | pushrod: [2.18] Multi-line text area |
-| 194 | [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | pushrod: [2.22] Link label |
-| 195 | [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | pushrod: [1.16] Multiple windows: separate OS windows, each with its own engine |
-| 196 | [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | pushrod: [6.8] Bind actions by name from form files |
-| 197 | [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) | pushrod: [10.3] no_std + alloc core crate |
-| 198 | [#108](https://github.com/KenSuenobu/rust-pushrod/issues/108) | pushrod: [10.4] Experimental: Atari ST / TOS backend |
-| 199 | [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | pushrod: [10.5] SDL3 backend (pushrod-sdl3) |
-| 200 | [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | extra-widgets: [4.15] Rich text view (formatted, read-only) |
-| 201 | [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | chassis: [1.5] Workspace settings |
-| 202 | [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | chassis: [2.7] Menu editor |
-| 203 | [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | chassis: [3.9] Form preview |
-| 204 | [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | chassis: [4.5] Multiple selection editing |
-| 205 | [#204](https://github.com/KenSuenobu/rust-pushrod/issues/204) | chassis: [6.3] Error list |
-| 206 | [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) | chassis: [6.4] Project templates |
-| 207 | [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) | chassis: [7.4] Packaging and releases |
-| 208 | [#216](https://github.com/KenSuenobu/rust-pushrod/issues/216) | chassis: [1.6] Find in project |
-| 209 | [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) | chassis: [1.7] Multiple windows per project |
-| 210 | [#218](https://github.com/KenSuenobu/rust-pushrod/issues/218) | chassis: [2.9] Localization |
-| 211 | [#219](https://github.com/KenSuenobu/rust-pushrod/issues/219) | chassis: [2.10] Source control status |
-| 212 | [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) | chassis: [3.10] Visual form inheritance |
-| 213 | [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) | chassis: [3.11] Accessibility and usability checks |
-| 214 | [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) | chassis: [4.6] Data bindings in the inspector |
-| 215 | [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | chassis: [5.8] Code intelligence with rust-analyzer |
-| 216 | [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | chassis: [6.6] Build targets, including the Atari ST |
-| 217 | [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | chassis: [9.1] Command catalog: every designer command by name, with typed arguments |
-| 218 | [#313](https://github.com/KenSuenobu/rust-pushrod/issues/313) | chassis: [9.2] MCP server inside Chassis |
-| 219 | [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) | chassis: [9.3] Assistant tools: read the project |
-| 220 | [#315](https://github.com/KenSuenobu/rust-pushrod/issues/315) | chassis: [9.4] Assistant tools: edit forms and resources |
-| 221 | [#316](https://github.com/KenSuenobu/rust-pushrod/issues/316) | chassis: [9.5] Assistant tools: events, handler code, and builds |
-| 222 | [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) | chassis: [9.6] Assistant tool: a picture of the form |
-| 223 | [#318](https://github.com/KenSuenobu/rust-pushrod/issues/318) | chassis: [9.7] Assistant activity, review mode, and safety |
-| 224 | [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) | chassis: [9.8] Connect dialog and assistant guide |
-| 225 | [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) | chassis: [9.10] Assistant settings: every check is configurable |
-| 226 | [#320](https://github.com/KenSuenobu/rust-pushrod/issues/320) | chassis: [9.9] Assistant drawer: chat inside Chassis |
-| **227** | checkpoint | **Chassis v2 released** |
-| 228 | [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | pushrod: [5.9] Stack layout (one child visible at a time) |
-| 229 | [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | pushrod: [4.2] Spin box |
-| 230 | [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | pushrod: [4.6] Combo box |
-| 231 | [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | extra-widgets: [1.2] Extra widgets gallery example |
-| 232 | [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) | extra-widgets: [2.1] Menu button and split button |
-| 233 | [#50](https://github.com/KenSuenobu/rust-pushrod/issues/50) | extra-widgets: [2.2] Segmented control |
-| 234 | [#259](https://github.com/KenSuenobu/rust-pushrod/issues/259) | extra-widgets: [2.3] Stepper (up and down arrows) |
-| 235 | [#127](https://github.com/KenSuenobu/rust-pushrod/issues/127) | extra-widgets: [2.4] Dial (rotary knob) |
-| 236 | [#54](https://github.com/KenSuenobu/rust-pushrod/issues/54) | extra-widgets: [2.5] Level indicator (meter) |
-| 237 | [#306](https://github.com/KenSuenobu/rust-pushrod/issues/306) | extra-widgets: [2.10] Range slider (two thumbs) |
-| 238 | [#260](https://github.com/KenSuenobu/rust-pushrod/issues/260) | extra-widgets: [3.1] Calendar (month view) |
-| 239 | [#91](https://github.com/KenSuenobu/rust-pushrod/issues/91) | extra-widgets: [3.2] Date picker |
-| 240 | [#261](https://github.com/KenSuenobu/rust-pushrod/issues/261) | extra-widgets: [3.3] Time field and date-time field |
-| 241 | [#46](https://github.com/KenSuenobu/rust-pushrod/issues/46) | extra-widgets: [3.4] Color well and color picker |
-| 242 | [#129](https://github.com/KenSuenobu/rust-pushrod/issues/129) | extra-widgets: [3.5] Font chooser |
-| 243 | [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262) | extra-widgets: [3.6] Path field (file or folder with Browse) |
-| 244 | [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307) | extra-widgets: [3.10] Token field (tags in a field) |
-| 245 | [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) | extra-widgets: [4.1] Tree view (outline) |
-| 246 | [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263) | extra-widgets: [4.6] Check list |
-| 247 | [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264) | extra-widgets: [4.7] Editable list (add, remove, reorder) |
-| 248 | [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) | extra-widgets: [5.2] Accordion (one section open at a time) |
-| 249 | [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) | extra-widgets: [5.3] Sidebar (navigation list) |
-| 250 | [#267](https://github.com/KenSuenobu/rust-pushrod/issues/267) | extra-widgets: [6.1] Input dialog (ask for one value) |
-| 251 | [#268](https://github.com/KenSuenobu/rust-pushrod/issues/268) | extra-widgets: [6.2] Progress dialog |
-| 252 | [#269](https://github.com/KenSuenobu/rust-pushrod/issues/269) | extra-widgets: [6.3] Task dialog (alert with details and options) |
-| 253 | [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) | extra-widgets: [6.10] Recent files menu |
-| **254** | checkpoint | **pushrod-extra-widgets MVP released** |
-| 255 | [#270](https://github.com/KenSuenobu/rust-pushrod/issues/270) | extra-widgets: [2.7] Ruler |
-| 256 | [#271](https://github.com/KenSuenobu/rust-pushrod/issues/271) | extra-widgets: [2.8] Shortcut field (key combination recorder) |
-| 257 | [#272](https://github.com/KenSuenobu/rust-pushrod/issues/272) | extra-widgets: [3.7] Image well |
-| 258 | [#273](https://github.com/KenSuenobu/rust-pushrod/issues/273) | extra-widgets: [3.8] New password (enter, confirm, strength) |
-| 259 | [#274](https://github.com/KenSuenobu/rust-pushrod/issues/274) | extra-widgets: [3.9] Character picker |
-| 260 | [#45](https://github.com/KenSuenobu/rust-pushrod/issues/45) | extra-widgets: [4.2] Column browser |
-| 261 | [#275](https://github.com/KenSuenobu/rust-pushrod/issues/275) | extra-widgets: [4.3] Icon grid view |
-| 262 | [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276) | extra-widgets: [4.4] Data grid (editable table) |
-| 263 | [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277) | extra-widgets: [4.10] Filter field (live filter for lists, tables, and trees) |
-| 264 | [#278](https://github.com/KenSuenobu/rust-pushrod/issues/278) | extra-widgets: [4.8] Dual list (list builder) |
-| 265 | [#279](https://github.com/KenSuenobu/rust-pushrod/issues/279) | extra-widgets: [4.11] Rule editor (query builder) |
-| 266 | [#280](https://github.com/KenSuenobu/rust-pushrod/issues/280) | extra-widgets: [4.12] Image viewer (zoom and pan) |
-| 267 | [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) | extra-widgets: [5.4] Document tabs (closable and reorderable) |
-| 268 | [#282](https://github.com/KenSuenobu/rust-pushrod/issues/282) | extra-widgets: [6.4] Wizard (step-by-step assistant) |
-| 269 | [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283) | extra-widgets: [6.5] Settings dialog |
-| 270 | [#284](https://github.com/KenSuenobu/rust-pushrod/issues/284) | extra-widgets: [6.6] About dialog |
-| 271 | [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285) | extra-widgets: [6.7] Find and replace bar |
-| 272 | [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | extra-widgets: [6.8] Keyboard shortcuts editor |
-| **273** | checkpoint | **Extra widgets 3 released** |
-| 274 | [#99](https://github.com/KenSuenobu/rust-pushrod/issues/99) | pushrod: [9.7] Callback handles: disconnect, block, and unblock |
-| 275 | [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | pushrod: [1.11] Application lifecycle: startup and close-request callbacks |
-| 276 | [#119](https://github.com/KenSuenobu/rust-pushrod/issues/119) | pushrod: [5.8] Grid layout |
-| 277 | [#86](https://github.com/KenSuenobu/rust-pushrod/issues/86) | pushrod: [2.17] Switch (on/off slide toggle) |
-| 278 | [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) | pushrod: [2.20] Message bar (non-modal inline notice) |
-| 279 | [#128](https://github.com/KenSuenobu/rust-pushrod/issues/128) | pushrod: [4.10] Busy spinner |
-| 280 | [#291](https://github.com/KenSuenobu/rust-pushrod/issues/291) | pushrod: [2.23] Selectable label text |
-| 281 | [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) | pushrod: [2.24] Count badge on buttons, tabs, and rows |
-| 282 | [#293](https://github.com/KenSuenobu/rust-pushrod/issues/293) | pushrod: [4.11] Empty-state text for list, table, and other views |
-| 283 | [#294](https://github.com/KenSuenobu/rust-pushrod/issues/294) | pushrod: [4.12] Arithmetic in number fields |
-| 284 | [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) | pushrod: [1.9] Dirty-rectangle redraw |
-| 285 | [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | pushrod: [11.6] Chassis: Code editor find |
-| 286 | [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | pushrod: [11.7] Chassis: Code editor auto-indent and bracket matching |
-| 287 | [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | pushrod: [11.9] Chassis: Code editor documentation, example, and tests |
-| 288 | [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | pushrod: [8.1] Theme for colors and metrics (future) |
-| 289 | [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) | pushrod: [8.2] Skins: image-based widget rendering (future) |
+| 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle |
+| 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks |
+| 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole |
+| 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass |
+| 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed |
+| 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application |
+| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields |
+| 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste |
+| **134** | checkpoint | **Pushrod 0.4: widgets match their mockups** |
+| 135 | [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | pushrod: [1.30] Recover from GPU render target and device resets |
+| 136 | [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | pushrod: [fix 2.6] Text field: move, delete, and select by grapheme cluster, not by char |
+| 137 | [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | pushrod: [7.12] Logging through the `log` facade: no stray prints, no silently dropped errors |
+| 138 | [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | pushrod: [7.11] Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
+| 139 | [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | pushrod: [7.13] Panic boundaries: no unwinding across FFI, and a written panic policy |
+| 140 | [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | pushrod: [fix 2.7] Images larger than the GPU's maximum texture size |
+| 141 | [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | pushrod: [fix 12.2] Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them |
+| 142 | [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | pushrod: [1.20] Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
+| 143 | [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | pushrod: [1.11] Application lifecycle: startup and close-request callbacks |
+| 144 | [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | pushrod: [7.14] CI: build and test every optional feature, and minimal dependency versions |
+| 145 | [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | pushrod: [7.15] Run the core crate's tests under Miri |
+| 146 | [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | pushrod: [7.16] Fuzz and property tests for form files, resources, masks, validators, and text editing |
+| 147 | [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | pushrod: [7.17] Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
+| **148** | checkpoint | **Pushrod public release: hardened** |
+| 149 | [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | pushrod: [9.9] Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
+| 150 | [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | pushrod: [1.31] Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
+| 151 | [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | pushrod: [6.14] Form validation: field errors, an error summary, and OK only when the form is valid |
+| 152 | [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | pushrod: [1.32] Remember window and layout state: size, position, split positions, column widths, and more |
+| 153 | [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | pushrod: [1.33] Locale: number and date formatting, and translations of Pushrod's own text |
+| 154 | [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | pushrod: [1.34] Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
+| 155 | [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | pushrod: [8.3] Follow system preferences: high contrast, reduced motion, text size, and dark mode |
+| 156 | [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | pushrod: [5.11] Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
+| 157 | [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | pushrod: [9.12] Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
+| 158 | [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | pushrod: [1.35] Render a widget to an image |
+| **159** | checkpoint | **Pushrod polish: consistent behavior on every platform** |
+| 160 | [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | pushrod: [9.3] Event filters: observe or intercept another widget's events |
+| 161 | [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | pushrod: [10.1] Drawing modes: live or outline feedback while moving and resizing |
+| 162 | [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | pushrod: [5.10] Flow layout (wrapping rows) |
+| 163 | [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | pushrod: [2.13] Tooltips |
+| 164 | [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | pushrod: [6.9] Design-mode hooks for Chassis |
+| 165 | [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | extra-widgets: [2.6] Tool palette (grid of tool buttons) |
+| 166 | [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | extra-widgets: [4.9] Breadcrumb bar (path control) |
+| 167 | [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | extra-widgets: [4.14] Canvas view (zoomable surface of items) |
+| 168 | [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | chassis: [3.1] Design surface |
+| 169 | [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) | chassis: [3.2] Widget palette |
+| 170 | [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) | chassis: [3.4] Selection, move, and resize |
+| 171 | [#181](https://github.com/KenSuenobu/rust-pushrod/issues/181) | chassis: [3.3] Drag and drop placement |
+| 172 | [#182](https://github.com/KenSuenobu/rust-pushrod/issues/182) | chassis: [3.5] Snapping and alignment |
+| 173 | [#183](https://github.com/KenSuenobu/rust-pushrod/issues/183) | chassis: [3.7] Clipboard and undo |
+| 174 | [#184](https://github.com/KenSuenobu/rust-pushrod/issues/184) | chassis: [3.6] Containers, z-order, and tab order |
+| 175 | [#185](https://github.com/KenSuenobu/rust-pushrod/issues/185) | chassis: [3.8] Layout managers in the designer |
+| **176** | checkpoint | **Chassis M3: form designer complete** |
+| 177 | [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | pushrod: [3.6] Choice button: pop-up list and click-to-cycle modes |
+| 178 | [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | pushrod: [2.19] Context menus |
+| 179 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | pushrod: [2.26] Text field context menu: Cut, Copy, Paste, Delete, Select All |
+| 180 | [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | pushrod: [11.1] Chassis: Code editor crate and editing core |
+| 181 | [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | pushrod: [11.2] Chassis: Code editor view: gutter, visible-line rendering, caret |
+| 182 | [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | pushrod: [11.3] Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
+| 183 | [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | pushrod: [11.4] Chassis: Code editor undo and redo |
+| 184 | [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | pushrod: [11.5] Chassis: Code editor syntax highlighting with tree-sitter |
+| 185 | [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | pushrod: [11.8] Chassis: Code editor API for the Chassis designer |
+| 186 | [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | extra-widgets: [2.9] Drag value (numeric scrubber) |
+| 187 | [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | extra-widgets: [4.5] Property grid (name and value inspector) |
+| 188 | [#186](https://github.com/KenSuenobu/rust-pushrod/issues/186) | chassis: [4.1] Inspector drawer |
+| 189 | [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | chassis: [4.2] Property grid |
+| 190 | [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) | chassis: [4.3] Typed property editors |
+| 191 | [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) | chassis: [5.4] Code view |
+| 192 | [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | chassis: [5.3] Create and open handlers |
+| 193 | [#191](https://github.com/KenSuenobu/rust-pushrod/issues/191) | chassis: [4.4] Names and IDs |
+| 194 | [#192](https://github.com/KenSuenobu/rust-pushrod/issues/192) | chassis: [5.1] Events context menu |
+| 195 | [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | chassis: [5.2] Inspector Events tab |
+| 196 | [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | chassis: [5.5] Code indicator on the design surface |
+| 197 | [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | chassis: [5.6] Keep handlers in sync |
+| **198** | checkpoint | **Chassis M4: inspector, events, and code complete** |
+| 199 | [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) | extra-widgets: [4.13] Log view (append-only output) |
+| 200 | [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | chassis: [6.2] Build and run |
+| 201 | [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | chassis: [7.1] CI and golden screenshots |
+| 202 | [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | chassis: [7.2] Chassis documentation |
+| 203 | [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | chassis: [7.3] Sample project |
+| **204** | checkpoint | **Chassis MVP released** |
+| 205 | [#208](https://github.com/KenSuenobu/rust-pushrod/issues/208) | chassis: [8.1] Hello, Chassis |
+| 206 | [#209](https://github.com/KenSuenobu/rust-pushrod/issues/209) | chassis: [8.2] Temperature converter |
+| 207 | [#210](https://github.com/KenSuenobu/rust-pushrod/issues/210) | chassis: [8.3] Tip calculator |
+| 208 | [#211](https://github.com/KenSuenobu/rust-pushrod/issues/211) | chassis: [8.4] Settings dialog |
+| 209 | [#212](https://github.com/KenSuenobu/rust-pushrod/issues/212) | chassis: [8.5] Image viewer |
+| 210 | [#213](https://github.com/KenSuenobu/rust-pushrod/issues/213) | chassis: [8.6] Stopwatch |
+| 211 | [#214](https://github.com/KenSuenobu/rust-pushrod/issues/214) | chassis: [8.7] Quiz |
+| 212 | [#215](https://github.com/KenSuenobu/rust-pushrod/issues/215) | chassis: [8.8] Dice roller |
+| **213** | checkpoint | **All example projects built** |
+| 214 | [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98) | pushrod: [9.6] Property bindings: keep two properties in sync |
+| 215 | [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | pushrod: [2.18] Multi-line text area |
+| 216 | [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | pushrod: [2.22] Link label |
+| 217 | [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | pushrod: [1.16] Multiple windows: separate OS windows, each with its own engine |
+| 218 | [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | pushrod: [6.8] Bind actions by name from form files |
+| 219 | [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) | pushrod: [10.3] no_std + alloc core crate |
+| 220 | [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | pushrod: [10.5] SDL3 backend (pushrod-sdl3) |
+| 221 | [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | extra-widgets: [4.15] Rich text view (formatted, read-only) |
+| 222 | [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | chassis: [1.5] Workspace settings |
+| 223 | [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | chassis: [2.7] Menu editor |
+| 224 | [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | chassis: [3.9] Form preview |
+| 225 | [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | chassis: [4.5] Multiple selection editing |
+| 226 | [#204](https://github.com/KenSuenobu/rust-pushrod/issues/204) | chassis: [6.3] Error list |
+| 227 | [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) | chassis: [6.4] Project templates |
+| 228 | [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) | chassis: [7.4] Packaging and releases |
+| 229 | [#216](https://github.com/KenSuenobu/rust-pushrod/issues/216) | chassis: [1.6] Find in project |
+| 230 | [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) | chassis: [1.7] Multiple windows per project |
+| 231 | [#218](https://github.com/KenSuenobu/rust-pushrod/issues/218) | chassis: [2.9] Localization |
+| 232 | [#219](https://github.com/KenSuenobu/rust-pushrod/issues/219) | chassis: [2.10] Source control status |
+| 233 | [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) | chassis: [3.10] Visual form inheritance |
+| 234 | [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) | chassis: [3.11] Accessibility and usability checks |
+| 235 | [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) | chassis: [4.6] Data bindings in the inspector |
+| 236 | [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | chassis: [5.8] Code intelligence with rust-analyzer |
+| 237 | [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | chassis: [6.6] Backend choice: SDL2 or SDL3 |
+| 238 | [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | chassis: [9.1] Command catalog: every designer command by name, with typed arguments |
+| 239 | [#313](https://github.com/KenSuenobu/rust-pushrod/issues/313) | chassis: [9.2] MCP server inside Chassis |
+| 240 | [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) | chassis: [9.3] Assistant tools: read the project |
+| 241 | [#315](https://github.com/KenSuenobu/rust-pushrod/issues/315) | chassis: [9.4] Assistant tools: edit forms and resources |
+| 242 | [#316](https://github.com/KenSuenobu/rust-pushrod/issues/316) | chassis: [9.5] Assistant tools: events, handler code, and builds |
+| 243 | [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) | chassis: [9.6] Assistant tool: a picture of the form |
+| 244 | [#318](https://github.com/KenSuenobu/rust-pushrod/issues/318) | chassis: [9.7] Assistant activity, review mode, and safety |
+| 245 | [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) | chassis: [9.8] Connect dialog and assistant guide |
+| 246 | [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) | chassis: [9.10] Assistant settings: every check is configurable |
+| 247 | [#320](https://github.com/KenSuenobu/rust-pushrod/issues/320) | chassis: [9.9] Assistant drawer: chat inside Chassis |
+| **248** | checkpoint | **Chassis v2 released** |
+| 249 | [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | pushrod: [5.9] Stack layout (one child visible at a time) |
+| 250 | [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | pushrod: [4.2] Spin box |
+| 251 | [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | pushrod: [4.6] Combo box |
+| 252 | [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | extra-widgets: [1.2] Extra widgets gallery example |
+| 253 | [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) | extra-widgets: [2.1] Menu button and split button |
+| 254 | [#50](https://github.com/KenSuenobu/rust-pushrod/issues/50) | extra-widgets: [2.2] Segmented control |
+| 255 | [#259](https://github.com/KenSuenobu/rust-pushrod/issues/259) | extra-widgets: [2.3] Stepper (up and down arrows) |
+| 256 | [#127](https://github.com/KenSuenobu/rust-pushrod/issues/127) | extra-widgets: [2.4] Dial (rotary knob) |
+| 257 | [#54](https://github.com/KenSuenobu/rust-pushrod/issues/54) | extra-widgets: [2.5] Level indicator (meter) |
+| 258 | [#306](https://github.com/KenSuenobu/rust-pushrod/issues/306) | extra-widgets: [2.10] Range slider (two thumbs) |
+| 259 | [#260](https://github.com/KenSuenobu/rust-pushrod/issues/260) | extra-widgets: [3.1] Calendar (month view) |
+| 260 | [#91](https://github.com/KenSuenobu/rust-pushrod/issues/91) | extra-widgets: [3.2] Date picker |
+| 261 | [#261](https://github.com/KenSuenobu/rust-pushrod/issues/261) | extra-widgets: [3.3] Time field and date-time field |
+| 262 | [#46](https://github.com/KenSuenobu/rust-pushrod/issues/46) | extra-widgets: [3.4] Color well and color picker |
+| 263 | [#129](https://github.com/KenSuenobu/rust-pushrod/issues/129) | extra-widgets: [3.5] Font chooser |
+| 264 | [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262) | extra-widgets: [3.6] Path field (file or folder with Browse) |
+| 265 | [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307) | extra-widgets: [3.10] Token field (tags in a field) |
+| 266 | [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) | extra-widgets: [4.1] Tree view (outline) |
+| 267 | [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263) | extra-widgets: [4.6] Check list |
+| 268 | [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264) | extra-widgets: [4.7] Editable list (add, remove, reorder) |
+| 269 | [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) | extra-widgets: [5.2] Accordion (one section open at a time) |
+| 270 | [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) | extra-widgets: [5.3] Sidebar (navigation list) |
+| 271 | [#267](https://github.com/KenSuenobu/rust-pushrod/issues/267) | extra-widgets: [6.1] Input dialog (ask for one value) |
+| 272 | [#268](https://github.com/KenSuenobu/rust-pushrod/issues/268) | extra-widgets: [6.2] Progress dialog |
+| 273 | [#269](https://github.com/KenSuenobu/rust-pushrod/issues/269) | extra-widgets: [6.3] Task dialog (alert with details and options) |
+| 274 | [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) | extra-widgets: [6.10] Recent files menu |
+| 275 | [#475](https://github.com/KenSuenobu/rust-pushrod/issues/475) | extra-widgets: [2.11] Sparkline (word-sized trend line) |
+| 276 | [#478](https://github.com/KenSuenobu/rust-pushrod/issues/478) | extra-widgets: [2.12] Pagination (page navigator) |
+| 277 | [#479](https://github.com/KenSuenobu/rust-pushrod/issues/479) | extra-widgets: [2.13] Rating (stars) |
+| 278 | [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477) | extra-widgets: [6.11] Toast notifications |
+| **279** | checkpoint | **pushrod-extra-widgets MVP released** |
+| 280 | [#270](https://github.com/KenSuenobu/rust-pushrod/issues/270) | extra-widgets: [2.7] Ruler |
+| 281 | [#271](https://github.com/KenSuenobu/rust-pushrod/issues/271) | extra-widgets: [2.8] Shortcut field (key combination recorder) |
+| 282 | [#272](https://github.com/KenSuenobu/rust-pushrod/issues/272) | extra-widgets: [3.7] Image well |
+| 283 | [#273](https://github.com/KenSuenobu/rust-pushrod/issues/273) | extra-widgets: [3.8] New password (enter, confirm, strength) |
+| 284 | [#274](https://github.com/KenSuenobu/rust-pushrod/issues/274) | extra-widgets: [3.9] Character picker |
+| 285 | [#45](https://github.com/KenSuenobu/rust-pushrod/issues/45) | extra-widgets: [4.2] Column browser |
+| 286 | [#275](https://github.com/KenSuenobu/rust-pushrod/issues/275) | extra-widgets: [4.3] Icon grid view |
+| 287 | [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276) | extra-widgets: [4.4] Data grid (editable table) |
+| 288 | [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277) | extra-widgets: [4.10] Filter field (live filter for lists, tables, and trees) |
+| 289 | [#278](https://github.com/KenSuenobu/rust-pushrod/issues/278) | extra-widgets: [4.8] Dual list (list builder) |
+| 290 | [#279](https://github.com/KenSuenobu/rust-pushrod/issues/279) | extra-widgets: [4.11] Rule editor (query builder) |
+| 291 | [#280](https://github.com/KenSuenobu/rust-pushrod/issues/280) | extra-widgets: [4.12] Image viewer (zoom and pan) |
+| 292 | [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) | extra-widgets: [5.4] Document tabs (closable and reorderable) |
+| 293 | [#282](https://github.com/KenSuenobu/rust-pushrod/issues/282) | extra-widgets: [6.4] Wizard (step-by-step assistant) |
+| 294 | [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283) | extra-widgets: [6.5] Settings dialog |
+| 295 | [#284](https://github.com/KenSuenobu/rust-pushrod/issues/284) | extra-widgets: [6.6] About dialog |
+| 296 | [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285) | extra-widgets: [6.7] Find and replace bar |
+| 297 | [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | extra-widgets: [6.8] Keyboard shortcuts editor |
+| 298 | [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474) | extra-widgets: [4.16] Charts: line, bar, area, and donut |
+| 299 | [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | extra-widgets: [5.5] Dock layout: tabbed panes that can be rearranged and pulled out |
+| **300** | checkpoint | **Extra widgets 3 released** |
+| 301 | [#99](https://github.com/KenSuenobu/rust-pushrod/issues/99) | pushrod: [9.7] Callback handles: disconnect, block, and unblock |
+| 302 | [#119](https://github.com/KenSuenobu/rust-pushrod/issues/119) | pushrod: [5.8] Grid layout |
+| 303 | [#86](https://github.com/KenSuenobu/rust-pushrod/issues/86) | pushrod: [2.17] Switch (on/off slide toggle) |
+| 304 | [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) | pushrod: [2.20] Message bar (non-modal inline notice) |
+| 305 | [#128](https://github.com/KenSuenobu/rust-pushrod/issues/128) | pushrod: [4.10] Busy spinner |
+| 306 | [#291](https://github.com/KenSuenobu/rust-pushrod/issues/291) | pushrod: [2.23] Selectable label text |
+| 307 | [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) | pushrod: [2.24] Count badge on buttons, tabs, and rows |
+| 308 | [#293](https://github.com/KenSuenobu/rust-pushrod/issues/293) | pushrod: [4.11] Empty-state text for list, table, and other views |
+| 309 | [#294](https://github.com/KenSuenobu/rust-pushrod/issues/294) | pushrod: [4.12] Arithmetic in number fields |
+| 310 | [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) | pushrod: [1.9] Dirty-rectangle redraw |
+| 311 | [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | pushrod: [11.6] Chassis: Code editor find |
+| 312 | [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | pushrod: [11.7] Chassis: Code editor auto-indent and bracket matching |
+| 313 | [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | pushrod: [11.9] Chassis: Code editor documentation, example, and tests |
+| 314 | [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | pushrod: [10.7] Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
+| 315 | [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) | pushrod: [10.8] System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't |
+| 316 | [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | pushrod: [8.1] Theme for colors and metrics (future) |
+| 317 | [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) | pushrod: [8.2] Skins: image-based widget rendering (future) |
+| 318 | [#108](https://github.com/KenSuenobu/rust-pushrod/issues/108) | pushrod: [10.4] Research: Atari ST / TOS backend |
 
 ## Part 1: Pushrod v0.1, dialog applications
 
@@ -340,7 +372,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Status:** done (issue closed). Its video can be a recap of the finished work.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -357,7 +389,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Status:** done (issue closed). Its video can be a recap of the finished work.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -390,7 +422,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** Define Pushrod's event enum and naming once; rename the PR #10 events.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -407,7 +439,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** Widgets paint through a small Painter trait instead of an SDL2 canvas, so other backends become possible without touching widgets.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -565,7 +597,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** One window showing every widget and state.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -748,7 +780,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** One-off custom drawing without writing a widget struct.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Mockups:** [2.10-1.png](../mockups/2.10-1.png)
 
@@ -764,7 +796,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** Text with background and border.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Mockups:** [2.1-1.png](../mockups/2.1-1.png)
 
@@ -779,7 +811,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** Horizontal or vertical divider line.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Mockups:** [2.14-1.png](../mockups/2.14-1.png)
 
@@ -793,7 +825,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** A frame with a title in its top border, grouping related controls.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Mockups:** [3.3-1.png](../mockups/3.3-1.png)
 
@@ -808,7 +840,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** Display a PNG/BMP image centered, stretched, scaled to fit, or tiled.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Mockups:** [2.7-1.png](../mockups/2.7-1.png)
 
@@ -940,7 +972,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** Children never draw or receive input outside their parent.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -1196,7 +1228,7 @@ Everything needed to build and ship real dialog-style applications with Pushrod,
 
 **Delivers:** Publish the modernized library (answers #1 and #8).
 
-**Builds on:** every earlier step in this part (it is the release).
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -1265,7 +1297,7 @@ Forms, form files, and resources by ID (the runtime foundation for Chassis), plu
 
 **Delivers:** Create widgets by type name, the prerequisite for loading forms.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -1657,7 +1689,7 @@ The main window, three panes, Designer/Code tabs, commands, and the project draw
 
 **Delivers:** Children keep margins or stretch when their parent is resized.
 
-**Builds on:** nothing earlier; can start immediately.
+**Builds on:** nothing.
 
 **Show on video:**
 
@@ -2245,29 +2277,13 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] The Popover page's drop-down buttons show a down triangle, matching mockup xw-1.3.
 - [ ] A unit test covers the mapping.
 
-### Step 126: Modal backdrop: dither the window behind a dialog instead of blurring it
-
-**Issue:** [#433](https://github.com/KenSuenobu/rust-pushrod/issues/433) `pushrod: [fix 6.7] Modal backdrop: dither the window behind a dialog instead of blurring it`
-
-**Delivers:** By default the window behind a dialog stays sharp under a 50% gray dither, with no blur or translucency; the blur stays available as an option.
-
-**Builds on:** step 51.
-
-**Mockups:** [2.9-1.png](../mockups/2.9-1.png)
-
-**Show on video:**
-
-- [ ] With default settings, the window behind a dialog is drawn sharp, under a 50% gray dither; no blur, no translucency.
-- [ ] `ModalStyle { blur: 2, shade: .. }` still works when an application asks for it.
-- [ ] Mockup 2.9 shows the GEM outlined frame; the alert golden matches it.
-
-### Step 127: Alert: the warning icon is a triangle
+### Step 126: Alert: the warning icon is a triangle
 
 **Issue:** [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) `pushrod: [fix 2.9] Alert: the warning icon is a triangle`
 
 **Delivers:** The warning alert's icon is a yellow triangle with a 1 px black outline and a black `!`, as in mockup 2.9.
 
-**Builds on:** step 52, step 126.
+**Builds on:** step 52.
 
 **Mockups:** [2.9-1.png](../mockups/2.9-1.png)
 
@@ -2277,7 +2293,7 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] `AlertParts::icon` still returns the icon part; restyling tests pass.
 - [ ] Alert goldens updated.
 
-### Step 128: Password fields: no word stops while masked
+### Step 127: Password fields: no word stops while masked
 
 **Issue:** [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) `pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks`
 
@@ -2296,7 +2312,7 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] `masked_word_stops(true)` restores word stops; `masked_copy(true)` lets Copy and Cut work. Both are listed by `properties()` and settable by name.
 - [ ] Tests in `pushrod-widgets/tests/text_field.rs` cover each row of the table above, with text containing spaces, dashes, and symbols, and assert that accessibility exposes only the length.
 
-### Step 129: Paste is one edit
+### Step 128: Paste is one edit
 
 **Issue:** [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) `pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole`
 
@@ -2316,13 +2332,13 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] An input method commit of three characters emits one `TextChanged` and is one undo step.
 - [ ] Tests cover each criterion.
 
-### Step 130: Clipboard: read it when the user pastes
+### Step 129: Clipboard: read it when the user pastes
 
 **Issue:** [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) `pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass`
 
 **Delivers:** The engine reads the clipboard only for a paste, never by polling, so macOS pasteboard privacy prompts never fire and pastes are never stale.
 
-**Builds on:** step 129.
+**Builds on:** step 128.
 
 **Show on video:**
 
@@ -2332,7 +2348,7 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] With a password field focused, nothing reads the clipboard until the user pastes.
 - [ ] `has_clipboard_text()` exists on the backend trait and never reads contents.
 
-### Step 131: Password fields: input method off
+### Step 130: Password fields: input method off
 
 **Issue:** [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) `pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed`
 
@@ -2350,13 +2366,13 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] The engine never sends a caret rectangle for a password field. A headless test checks the purpose passed to the backend and that no rectangle is sent.
 - [ ] On macOS, secure event input is on only while a masked field has focus in the active window. A test with a mock backend checks every on and off transition.
 
-### Step 132: Text editing key bindings per platform
+### Step 131: Text editing key bindings per platform
 
 **Issue:** [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) `pushrod: [1.28] Text editing key bindings per platform, replaceable by the application`
 
 **Delivers:** Shared edit commands with Windows/Linux and macOS key maps that applications can replace; AltGr no longer triggers shortcuts.
 
-**Builds on:** step 85, step 87, step 128, step 129.
+**Builds on:** step 85, step 87, step 127, step 128.
 
 **Mockups:** [1.28-1.png](../mockups/1.28-1.png)
 
@@ -2368,7 +2384,7 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] An application can rebind Select All to F2 for one field without affecting others.
 - [ ] Tests drive every row of the default table for both presets.
 
-### Step 133: Caps Lock indicator in password fields
+### Step 132: Caps Lock indicator in password fields
 
 **Issue:** [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) `pushrod: [2.25] Caps Lock indicator in password fields`
 
@@ -2387,13 +2403,13 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] The tooltip appears on hover when #77 is present.
 - [ ] Goldens: `text-field-password-caps-lock`.
 
-### Step 134: Primary selection on X11 and Wayland
+### Step 133: Primary selection on X11 and Wayland
 
 **Issue:** [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) `pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste`
 
 **Delivers:** Selecting offers the text as the primary selection and a middle click pastes it; never from masked fields.
 
-**Builds on:** step 129, step 130.
+**Builds on:** step 128, step 129.
 
 **Mockups:** [1.29-1.png](../mockups/1.29-1.png)
 
@@ -2405,15 +2421,404 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 - [ ] With `set_primary_selection(false)`, nothing is offered and a middle click does nothing.
 - [ ] The headless backend records primary selection writes and reads for tests, and nothing is read until a middle click.
 
-### Step 135: Checkpoint: Pushrod 0.4: widgets match their mockups
+### Step 134: Checkpoint: Pushrod 0.4: widgets match their mockups
 
-**Video:** Open the Showcase and the extra-widgets Showcase beside the mockups: focus outlines, the default button, the text field, check boxes and radio buttons on gray pages, list and table frames, the table header, the progress bar, the Popover's arrows, and an alert over a dithered window. Then the text field: a password with no word stops, no input method, and the Caps Lock indicator; a two-line paste as one edit and one undo; macOS and PC key bindings; and the primary selection under X11.
+**Video:** Open the Showcase and the extra-widgets Showcase beside the mockups: focus outlines, the default button, the text field, check boxes and radio buttons on gray pages, list and table frames, the table header, the progress bar, the Popover's arrows, and an alert over a darkened, softened window. Then the text field: a password with no word stops, no input method, and the Caps Lock indicator; a two-line paste as one edit and one undo; macOS and PC key bindings; and the primary selection under X11.
 
-## Part 7: Chassis M3: form designer
+## Part 7: Pushrod public release hardening
+
+Hardening from a review of release 0.4.8 before Pushrod is announced to the public: GPU reset recovery, Unicode-correct text editing, memory and panic safety, logging, oversized images, the missing Showcase pages, and CI for features, Miri, fuzzing, and the supply chain. The texture memory budget and close-request callbacks move here from later parts, because long-running applications and unsaved work need them. See the [hardening review](../LOOK_AND_FEEL_AUDIT.md#public-release-hardening-review-2026-12-08).
+
+### Step 135: Recover from GPU resets
+
+**Issue:** [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) `pushrod: [1.30] Recover from GPU render target and device resets`
+
+**Delivers:** After a render-target or device reset (Win+L, full-screen switches, sleep and resume on Windows), every widget redraws and every GPU resource is rebuilt, with no leaks or double frees.
+
+**Builds on:** step 5, step 23.
+
+**Show on video:**
+
+- [ ] Under the headless backend, a simulated targets reset invalidates every widget, and the next frame repaints them all.
+- [ ] A simulated device reset rebuilds the texture store, the compositor, the glyph atlas, and the image cache. A texture-count check shows no leak, and no old handle is destroyed (counted by the headless backend). The AddressSanitizer job from #454 later runs resets too.
+- [ ] By hand on Windows, the Showcase and the extra-widgets Showcase draw correctly after Win+L and unlock, after toggling full screen, and after sleep and resume.
+- [ ] Applications receive `EngineEvent::RenderReset`.
+
+### Step 136: Text field: grapheme clusters
+
+**Issue:** [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) `pushrod: [fix 2.6] Text field: move, delete, and select by grapheme cluster, not by char`
+
+**Delivers:** The caret, selection, deletion, and length limits work on user-perceived characters, so accents, emoji, flags, and Hangul are never split.
+
+**Builds on:** step 38, step 127.
+
+**Show on video:**
+
+- [ ] For each row of the table above, Left and Right step over the whole cluster, Backspace and Delete remove the whole cluster, and a click never lands inside one.
+- [ ] `max_length(3)` accepts three emoji.
+- [ ] A password field shows one bullet per cluster.
+- [ ] Property tests: random strings mixing ASCII, combining marks, ZWJ emoji, flags, and Hangul, with random edits, never leave the caret or selection off a cluster boundary, and never panic.
+
+### Step 137: Logging through the `log` facade
+
+**Issue:** [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) `pushrod: [7.12] Logging through the `log` facade: no stray prints, no silently dropped errors`
+
+**Delivers:** No library code prints to the console; dropped errors are returned or logged, and applications can turn on Pushrod's logging.
+
+**Builds on:** step 23.
+
+**Show on video:**
+
+- [ ] Running the Showcase without a logger prints nothing to stdout or stderr.
+- [ ] With `env_logger` installed in the Showcase, `RUST_LOG=pushrod=debug` shows texture and font activity.
+- [ ] No `let _ =` or `.ok();` on a `Result` remains in library code without a comment explaining why it is safe to ignore.
+- [ ] `clippy::print_stdout` and `clippy::print_stderr` are denied in the library crates.
+
+### Step 138: Texture lifetime safety
+
+**Issue:** [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) `pushrod: [7.11] Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe`
+
+**Delivers:** A soak test and an AddressSanitizer job prove textures are neither leaked nor freed twice; every `unsafe` block is documented and the widget crates forbid `unsafe`.
+
+**Builds on:** step 23, step 135, step 137.
+
+**Show on video:**
+
+- [ ] The soak test passes, with the texture count back at baseline, and runs in CI.
+- [ ] The AddressSanitizer job passes and is required for merging.
+- [ ] `clippy::undocumented_unsafe_blocks` is clean.
+- [ ] Both widget crates `forbid(unsafe_code)`.
+- [ ] Deliberately skipping one `destroy` makes the soak test fail, which shows the test works; revert the change afterwards.
+
+### Step 139: Panic boundaries
+
+**Issue:** [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) `pushrod: [7.13] Panic boundaries: no unwinding across FFI, and a written panic policy`
+
+**Delivers:** No application panic can unwind across a C or Objective-C call, and the panic policy is published.
+
+**Builds on:** step 4, step 23.
+
+**Show on video:**
+
+- [ ] An audit table of every FFI callback site, and how each is protected, is in the PR body.
+- [ ] Panic tests pass on Linux and macOS in CI.
+- [ ] The policy page is published, and every panicking public method links its `try_` alternative.
+
+### Step 140: Images larger than the GPU allows
+
+**Issue:** [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) `pushrod: [fix 2.7] Images larger than the GPU's maximum texture size`
+
+**Delivers:** Oversized images are scaled to fit or refused with a clear error, and the Image widget shows its missing state.
+
+**Builds on:** step 31, step 137.
+
+**Show on video:**
+
+- [ ] A 20000 x 12000 PNG loads scaled down to fit the renderer's limit and appears in the Image widget.
+- [ ] With `scale_oversized = false`, the same image gives `Error::ImageTooLarge`, and the widget shows its missing state.
+- [ ] An image over `max_decode_pixels` is refused without being decoded (checked by its header size).
+- [ ] Tests use generated images; nothing large is checked into the repository.
+
+### Step 141: Showcase: list view, tab view, scroll bar
+
+**Issue:** [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) `pushrod: [fix 12.2] Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them`
+
+**Delivers:** The three missing Showcase pages, and a completeness test that finds any public widget without a page.
+
+**Builds on:** step 72, step 77.
+
+**Show on video:**
+
+- [ ] All three pages appear in the Showcase and in the scripted tour, with golden images.
+- [ ] Removing one of them from the registry makes the completeness test fail.
+- [ ] Every public widget type in `pushrod-widgets` is registered or explicitly excluded with a reason.
+
+### Step 142: Layers and invalidation: cache hints, texture memory budget, incremental pipeline
+
+**Issue:** [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) `pushrod: [1.20] Layers and invalidation: cache hints, texture memory budget, incremental pipeline`
+
+**Delivers:** Decide which widgets get their own GPU texture, cap texture memory, and invalidate layout, paint, and compositing separately.
+
+**Builds on:** step 5, step 47.
+
+**Show on video:**
+
+- [ ] Cache hints honored; Auto measurably reduces texture count on the gallery
+- [ ] Memory budget enforced with eviction
+- [ ] Moving a widget re-composites without repainting
+- [ ] Golden images unchanged
+
+### Step 143: Application lifecycle: startup and close-request callbacks
+
+**Issue:** [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) `pushrod: [1.11] Application lifecycle: startup and close-request callbacks`
+
+**Delivers:** Run code before the first frame; confirm or veto closing the window.
+
+**Builds on:** step 4.
+
+**Show on video:**
+
+- [ ] `on_start` runs once before the first draw
+- [ ] `on_close_request` can veto
+- [ ] Tests via `Engine::dispatch`
+
+### Step 144: CI: every optional feature and minimal versions
+
+**Issue:** [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) `pushrod: [7.14] CI: build and test every optional feature, and minimal dependency versions`
+
+**Delivers:** CI builds and tests each optional feature and combination, checks the lowest dependency versions, and builds docs the way docs.rs does.
+
+**Builds on:** step 2.
+
+**Show on video:**
+
+- [ ] The feature jobs pass and are required for merging.
+- [ ] The minimal-versions job passes, with any raised requirements noted in the CHANGELOG.
+- [ ] The docs build with docs.rs's settings passes.
+
+### Step 145: Miri for the core crate
+
+**Issue:** [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) `pushrod: [7.15] Run the core crate's tests under Miri`
+
+**Delivers:** The core crate's tests run under Miri in CI.
+
+**Builds on:** step 2, step 63.
+
+**Show on video:**
+
+- [ ] The Miri job passes and is required for merging.
+- [ ] Every Miri-ignored test has a reason, and fewer than 10% of the core tests are ignored.
+
+### Step 146: Fuzz and property tests
+
+**Issue:** [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) `pushrod: [7.16] Fuzz and property tests for form files, resources, masks, validators, and text editing`
+
+**Delivers:** Fuzz targets for form files, resources, masks, and validators, and property tests for text editing.
+
+**Builds on:** step 63, step 64, step 65, step 136.
+
+**Show on video:**
+
+- [ ] Four fuzz targets build, and each runs 10 minutes without a crash.
+- [ ] The nightly job uploads crashing inputs as artifacts.
+- [ ] The text editing property tests run in normal `cargo test` with a fixed case count.
+- [ ] Each crash found during this work is fixed and has a regression test.
+
+### Step 147: Security policy and supply chain
+
+**Issue:** [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) `pushrod: [7.17] Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot`
+
+**Delivers:** `SECURITY.md`, `cargo-deny` for advisories and licenses, and Dependabot.
+
+**Builds on:** step 2.
+
+**Show on video:**
+
+- [ ] `SECURITY.md` is in the repository root and linked from the README and the docs site.
+- [ ] The `cargo-deny` job passes and is required for merging, with every exception commented in `deny.toml`.
+- [ ] Dependabot opens its first update pull requests.
+
+### Step 148: Checkpoint: Pushrod public release: hardened
+
+**Video:** Show the Showcase surviving Win+L, a full-screen switch, and sleep and resume on Windows; a family emoji and an accented name edited in a text field; the soak test, sanitizer, Miri, feature, fuzz, and cargo-deny jobs green in CI; the new Showcase pages; and an application asking to save before it closes.
+
+## Part 8: Pushrod polish: consistent behavior on every platform
+
+Features every application benefits from, all drawn and handled by Pushrod itself so an application looks and behaves the same on every operating system: Pushrod's own pointer shapes, a keyboard-only focus ring, form validation, remembered window and layout state, locale formatting, animation, system preferences, right-to-left layout, gestures, and rendering widgets to images. See the issues filed after the widget survey of 2026-12-08.
+
+### Step 149: Pointer shapes: Pushrod's own pointer set
+
+**Issue:** [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) `pushrod: [9.9] Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback`
+
+**Delivers:** Pushrod draws its own pointer artwork, identical on every system, with shapes per region of a widget, feedback while dragging, busy states, custom shapes, and hiding while typing.
+
+**Builds on:** step 4.
+
+**Mockups:** [9.9-1.png](../mockups/9.9-1.png)
+
+**Show on video:**
+
+- [ ] Every shape in the mockup is drawn by Pushrod and looks identical on Linux, macOS, and Windows (golden images of the artwork at 1x and 2x)
+- [ ] A split view shows column-resize only over its divider, and keeps it while dragging outside the divider
+- [ ] A text field shows an I-beam over its text and an arrow over its clear button
+- [ ] Dragging over a target that refuses shows no-drop; over one that accepts, copy or move
+- [ ] `ui.set_busy(Busy::Wait)` and `Busy::Progress` show the right shapes and restore afterwards
+- [ ] A custom shape from an image resource appears with its hotspot
+- [ ] The pointer hides while typing and returns on mouse movement; the setting turns it off
+- [ ] `PointerStyle::System` uses the platform's cursors instead
+- [ ] `PointerShapeChanged` is emitted
+
+### Step 150: Keyboard-only focus ring
+
+**Issue:** [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) `pushrod: [1.31] Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks`
+
+**Delivers:** The focus outline appears after keyboard navigation and hides after mouse clicks, as on macOS, Windows, and the web.
+
+**Builds on:** step 18, step 117.
+
+**Mockups:** [1.31-1.png](../mockups/1.31-1.png)
+
+**Show on video:**
+
+- [ ] Clicking a button gives it focus without an outline
+- [ ] Pressing Tab shows the outline on the next control; clicking hides it again
+- [ ] Mnemonics and arrow-key navigation show the outline
+- [ ] Text fields always show their caret and ring when focused
+- [ ] `FocusRing::Always` and `Never` work
+- [ ] Golden images for each case
+
+### Step 151: Form validation
+
+**Issue:** [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) `pushrod: [6.14] Form validation: field errors, an error summary, and OK only when the form is valid`
+
+**Delivers:** Field error marks and messages, an error summary, and OK only when the form is valid.
+
+**Builds on:** step 38, step 43, step 51, step 63.
+
+**Mockups:** [6.14-1.png](../mockups/6.14-1.png)
+
+**Show on video:**
+
+- [ ] Leaving an invalid field marks it and shows its message; typing doesn't
+- [ ] The summary lists every error; clicking one focuses its field
+- [ ] OK stays disabled until the form is valid; with the setting off, OK shows the summary and keeps the dialog open
+- [ ] All six validator kinds work, with translatable messages
+- [ ] Validators round-trip through form files
+- [ ] Screen readers hear the error message on the field
+- [ ] Golden images for each mockup frame
+
+### Step 152: Remember window and layout state
+
+**Issue:** [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) `pushrod: [1.32] Remember window and layout state: size, position, split positions, column widths, and more`
+
+**Delivers:** Applications reopen as they were left: window, split positions, column widths, tabs, and expanded nodes.
+
+**Builds on:** step 48, step 90, step 91, step 99.
+
+**Show on video:**
+
+- [ ] Resizing the window, moving a split divider, widening a column, and choosing a tab are all restored on the next launch
+- [ ] A window saved on a second display that has since been unplugged opens on the main display
+- [ ] Widgets with `persist(false)` aren't saved
+- [ ] Renamed widgets fall back to defaults without errors
+- [ ] Headless tests cover save, restore, and clamping
+
+### Step 153: Locale formatting and translated built-in text
+
+**Issue:** [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) `pushrod: [1.33] Locale: number and date formatting, and translations of Pushrod's own text`
+
+**Delivers:** Numbers and dates follow the user's locale, and Pushrod's own text is translated.
+
+**Builds on:** step 13, step 38, step 67.
+
+**Mockups:** [1.33-1.png](../mockups/1.33-1.png)
+
+**Show on video:**
+
+- [ ] With `de-DE`, a numeric field shows and accepts `1.234,56`; with `en-US`, `1,234.56`
+- [ ] Dates follow the locale's order; the first day of the week follows the locale
+- [ ] Pushrod's own buttons and dialogs appear translated for each shipped language
+- [ ] An application can override any built-in string
+- [ ] Changing the locale at run time updates visible text
+- [ ] Without the `locale` feature, English formats are used and everything still builds
+
+### Step 154: Animation
+
+**Issue:** [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) `pushrod: [1.34] Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion`
+
+**Delivers:** Smooth position and size changes with easing, off for reduced motion.
+
+**Builds on:** step 22, step 61.
+
+**Mockups:** [1.34-1.png](../mockups/1.34-1.png)
+
+**Show on video:**
+
+- [ ] A drawer opens over about 180 ms with ease-out, repainting only the drawer and the area it reveals
+- [ ] Cancelling stops at the current value
+- [ ] With reduced motion on, the drawer opens at once and `AnimationFinished` still fires
+- [ ] Animations stop cleanly when their widget is removed
+- [ ] The engine sleeps again when no animation is running
+
+### Step 155: Follow system preferences
+
+**Issue:** [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) `pushrod: [8.3] Follow system preferences: high contrast, reduced motion, text size, and dark mode`
+
+**Delivers:** High contrast, reduced motion, and text size from the operating system, drawn by Pushrod.
+
+**Builds on:** step 19, step 25, step 154.
+
+**Mockups:** [8.3-1.png](../mockups/8.3-1.png)
+
+**Show on video:**
+
+- [ ] Turning on high contrast in the OS redraws the application with 2-pixel borders and pure black and white
+- [ ] Reduced motion stops animations
+- [ ] A larger system text size enlarges text and forms adjust
+- [ ] Preferences are read on Linux, macOS, and Windows, and changes apply without restarting
+- [ ] An application can opt out of each preference
+- [ ] Dark mode is reported and applied once 8.1 exists
+
+### Step 156: Right-to-left layout
+
+**Issue:** [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) `pushrod: [5.11] Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons`
+
+**Delivers:** Forms, menus, scroll bars, and dialogs mirror for right-to-left languages.
+
+**Builds on:** step 13, step 41, step 42, step 43, step 153.
+
+**Mockups:** [5.11-1.png](../mockups/5.11-1.png)
+
+**Show on video:**
+
+- [ ] A form in RTL places labels on the right, fields to their left, and the scroll bar on the left
+- [ ] Menus and submenus open leftward; dialog buttons reverse
+- [ ] Text fields align text to the right
+- [ ] Every standard widget has an RTL golden image
+- [ ] `FromLocale` picks RTL for Arabic and Hebrew locales
+
+### Step 157: Touch and trackpad gestures
+
+**Issue:** [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) `pushrod: [9.12] Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling`
+
+**Delivers:** Pinch, two-finger pan, and kinetic scrolling, the same on every platform.
+
+**Builds on:** step 17, step 45.
+
+**Mockups:** [9.12-1.png](../mockups/9.12-1.png)
+
+**Show on video:**
+
+- [ ] Pinching over an image viewer zooms around the pinch center
+- [ ] Two-finger trackpad scrolling is smooth (fractional), and a flick coasts and slows
+- [ ] Reduced motion stops coasting
+- [ ] Gestures work the same on Linux, macOS, and Windows with a touch screen or trackpad
+- [ ] Gesture events can be recorded and replayed in headless tests
+
+### Step 158: Render a widget to an image
+
+**Issue:** [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) `pushrod: [1.35] Render a widget to an image`
+
+**Delivers:** Any widget to an image or PNG, with or without a window.
+
+**Builds on:** step 5, step 46.
+
+**Show on video:**
+
+- [ ] A form renders to a PNG identical to what is on screen (compared with the golden-image harness)
+- [ ] Scale 2 doubles the resolution
+- [ ] Rendering a hidden or off-screen widget works
+- [ ] Works with the headless backend
+
+### Step 159: Checkpoint: Pushrod polish: consistent behavior on every platform
+
+**Video:** Show Pushrod's pointer shapes over a split view, a table header, and a refused drop; the focus ring appearing only after Tab; a form refusing OK until it is valid; an application reopening exactly as it was left; German and French number and date formats; a drawer animating open and then opening instantly with reduced motion; high contrast from the system; a right-to-left form; pinch to zoom; and a chart exported to PNG.
+
+## Part 9: Chassis M3: form designer
 
 Design surface, palette, drag and drop, selection, snapping, containers, layouts, and undo. Pushrod work and extra widgets this phase needs come first.
 
-### Step 136: Event filters: observe or intercept another widget's events
+### Step 160: Event filters: observe or intercept another widget's events
 
 **Issue:** [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) `pushrod: [9.3] Event filters: observe or intercept another widget's events`
 
@@ -2427,7 +2832,7 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Stop prevents delivery
 - [ ] Removal works
 
-### Step 137: Drawing modes: live or outline feedback while moving and resizing
+### Step 161: Drawing modes: live or outline feedback while moving and resizing
 
 **Issue:** [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) `pushrod: [10.1] Drawing modes: live or outline feedback while moving and resizing`
 
@@ -2446,7 +2851,7 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] `ui.set_drawing_mode` switches at run time; in-progress interactions finish in their starting mode
 - [ ] Each change broadcasts `DrawingModeChanged { old, new, reason }`
 
-### Step 138: Flow layout (wrapping rows)
+### Step 162: Flow layout (wrapping rows)
 
 **Issue:** [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) `pushrod: [5.10] Flow layout (wrapping rows)`
 
@@ -2461,7 +2866,7 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Reflows on resize
 - [ ] Height-for-width measurement
 
-### Step 139: Tooltips
+### Step 163: Tooltips
 
 **Issue:** [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) `pushrod: [2.13] Tooltips`
 
@@ -2477,13 +2882,13 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Stays inside the window; never under the pointer
 - [ ] Emits the corresponding `EngineEvent` (9.10)
 
-### Step 140: Design-mode hooks for Chassis
+### Step 164: Design-mode hooks for Chassis
 
 **Issue:** [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) `pushrod: [6.9] Design-mode hooks for Chassis`
 
 **Delivers:** Select, move, resize, and edit widgets without triggering their behavior.
 
-**Builds on:** step 61, step 136, step 87, step 50, step 40.
+**Builds on:** step 61, step 160, step 87, step 50, step 40.
 
 **Show on video:**
 
@@ -2491,13 +2896,13 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Select/move/resize/reparent, undoable
 - [ ] Back to run mode restores behavior
 
-### Step 141: Tool palette (grid of tool buttons)
+### Step 165: Tool palette (grid of tool buttons)
 
 **Issue:** [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) `extra-widgets: [2.6] Tool palette (grid of tool buttons)`
 
 **Delivers:** A grid of icon buttons with one-of-many selection and optional drag out, for tools, swatches, or components.
 
-**Builds on:** step 101, step 94, step 139, step 138, step 86.
+**Builds on:** step 101, step 94, step 163, step 162, step 86.
 
 **Mockups:** [xw-2.6-1.png](../mockups/xw-2.6-1.png)
 
@@ -2507,7 +2912,7 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Grid and List layouts, group header rows, and tooltips
 - [ ] Grid reflows with width; keyboard navigation
 
-### Step 142: Breadcrumb bar (path control)
+### Step 166: Breadcrumb bar (path control)
 
 **Issue:** [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) `extra-widgets: [4.9] Breadcrumb bar (path control)`
 
@@ -2523,7 +2928,7 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Overflow collapses into a menu
 - [ ] Keyboard navigation
 
-### Step 143: Canvas view (zoomable surface of items)
+### Step 167: Canvas view (zoomable surface of items)
 
 **Issue:** [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) `extra-widgets: [4.14] Canvas view (zoomable surface of items)`
 
@@ -2540,13 +2945,13 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Widgets and custom-painted items; connectors between items
 - [ ] Only visible items are painted
 
-### Step 144: Design surface
+### Step 168: Design surface
 
 **Issue:** [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) `chassis: [3.1] Design surface`
 
 **Delivers:** The open form on a dotted grid, in Pushrod design mode.
 
-**Builds on:** step 108, step 80, step 140, step 64, step 143.
+**Builds on:** step 108, step 80, step 164, step 64, step 167.
 
 **Mockups:** [chassis-1.png](../mockups/chassis-1.png)
 
@@ -2556,13 +2961,13 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Widgets don't react in the designer
 - [ ] Grid size and visibility adjustable
 
-### Step 145: Widget palette
+### Step 169: Widget palette
 
 **Issue:** [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) `chassis: [3.2] Widget palette`
 
 **Delivers:** Every registered widget type, searchable and grouped, including layouts.
 
-**Builds on:** step 106, step 60, step 100, step 141.
+**Builds on:** step 106, step 60, step 100, step 165.
 
 **Mockups:** [chassis-1.png](../mockups/chassis-1.png)
 
@@ -2571,13 +2976,13 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] All registered types listed and searchable
 - [ ] A widget library added to the project appears in the palette
 
-### Step 146: Selection, move, and resize
+### Step 170: Selection, move, and resize
 
 **Issue:** [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) `chassis: [3.4] Selection, move, and resize`
 
 **Delivers:** Click, Shift+click, marquee; eight handles; keyboard nudge.
 
-**Builds on:** step 144, step 137.
+**Builds on:** step 168, step 161.
 
 **Mockups:** [chassis-1.png](../mockups/chassis-1.png)
 
@@ -2586,13 +2991,13 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] All gestures work and update the inspector live
 - [ ] Multi-selection moves together
 
-### Step 147: Drag and drop placement
+### Step 171: Drag and drop placement
 
 **Issue:** [#181](https://github.com/KenSuenobu/rust-pushrod/issues/181) `chassis: [3.3] Drag and drop placement`
 
 **Delivers:** Drag from the palette; outline preview; drop creates and selects.
 
-**Builds on:** step 144, step 145, step 86.
+**Builds on:** step 168, step 169, step 86.
 
 **Mockups:** [chassis-2.png](../mockups/chassis-2.png)
 
@@ -2601,13 +3006,13 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Outline follows the pointer and snaps; drop creates and selects
 - [ ] Escape cancels; one undo removes the widget
 
-### Step 148: Snapping and alignment
+### Step 172: Snapping and alignment
 
 **Issue:** [#182](https://github.com/KenSuenobu/rust-pushrod/issues/182) `chassis: [3.5] Snapping and alignment`
 
 **Delivers:** Grid snap, guides to neighbors, align and distribute commands.
 
-**Builds on:** step 146.
+**Builds on:** step 170.
 
 **Mockups:** [chassis-2.png](../mockups/chassis-2.png)
 
@@ -2616,39 +3021,39 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Guides appear when edges or centers line up
 - [ ] Align and distribute work on multi-selections
 
-### Step 149: Clipboard and undo
+### Step 173: Clipboard and undo
 
 **Issue:** [#183](https://github.com/KenSuenobu/rust-pushrod/issues/183) `chassis: [3.7] Clipboard and undo`
 
 **Delivers:** Cut, copy, paste, duplicate; every designer change undoable.
 
-**Builds on:** step 146, step 87.
+**Builds on:** step 170, step 87.
 
 **Show on video:**
 
 - [ ] Every change undoes and redoes exactly
 - [ ] Pasted widgets get unique names
 
-### Step 150: Containers, z-order, and tab order
+### Step 174: Containers, z-order, and tab order
 
 **Issue:** [#184](https://github.com/KenSuenobu/rust-pushrod/issues/184) `chassis: [3.6] Containers, z-order, and tab order`
 
 **Delivers:** Drop into group boxes and containers; bring forward and back; set the Tab order.
 
-**Builds on:** step 146, step 18, step 30, step 45.
+**Builds on:** step 170, step 18, step 30, step 45.
 
 **Show on video:**
 
 - [ ] Moving a group box moves its children
 - [ ] Tab order edits persist to the resource file
 
-### Step 151: Layout managers in the designer
+### Step 175: Layout managers in the designer
 
 **Issue:** [#185](https://github.com/KenSuenobu/rust-pushrod/issues/185) `chassis: [3.8] Layout managers in the designer`
 
 **Delivers:** Insert widgets into Column, Row, Form, and Grid layouts; spacers; breadcrumb; live resize.
 
-**Builds on:** step 147, step 146, step 41, step 42, step 43, step 142.
+**Builds on:** step 171, step 170, step 41, step 42, step 43, step 166.
 
 **Mockups:** [chassis-layout-1.png](../mockups/chassis-layout-1.png), [chassis-layout-2.png](../mockups/chassis-layout-2.png), [chassis-layout-3.png](../mockups/chassis-layout-3.png), [chassis-layout-4.png](../mockups/chassis-layout-4.png), [chassis-layout-5.png](../mockups/chassis-layout-5.png), [chassis-layout-6.png](../mockups/chassis-layout-6.png)
 
@@ -2659,28 +3064,15 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 - [ ] Reordering by drag, and undo, work inside layouts
 - [ ] Breadcrumb and Escape select parents
 
-### Step 152: Checkpoint: Chassis M3: form designer complete
+### Step 176: Checkpoint: Chassis M3: form designer complete
 
 **Video:** Build the contact dialog by dragging widgets, then again with layouts; resize it live.
 
-## Part 8: Chassis M4: inspector, events, and code
+## Part 10: Chassis M4: inspector, events, and code
 
 Property inspector, events menu and indicators, handler creation, and the code view. Pushrod work and extra widgets this phase needs come first.
 
-### Step 153: Pointer cursor per widget
-
-**Issue:** [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) `pushrod: [9.9] Pointer cursor per widget`
-
-**Delivers:** Widgets choose the pointer shape (I-beam over text, resize arrows, hand over links).
-
-**Builds on:** step 4.
-
-**Show on video:**
-
-- [ ] Cursor changes on hover and restores on exit
-- [ ] Busy cursor while `ui.set_busy(true)`
-
-### Step 154: Choice button: pop-up list and click-to-cycle modes
+### Step 177: Choice button: pop-up list and click-to-cycle modes
 
 **Issue:** [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) `pushrod: [3.6] Choice button: pop-up list and click-to-cycle modes`
 
@@ -2696,7 +3088,7 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Cycle mode advances and reverses
 - [ ] Parts are retrievable and modifiable as described
 
-### Step 155: Context menus
+### Step 178: Context menus
 
 **Issue:** [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) `pushrod: [2.19] Context menus`
 
@@ -2711,13 +3103,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Opens on secondary click, long-press, and Menu key
 - [ ] Dynamic menus via callback
 
-### Step 156: Text field context menu
+### Step 179: Text field context menu
 
 **Issue:** [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) `pushrod: [2.26] Text field context menu: Cut, Copy, Paste, Delete, Select All`
 
 **Delivers:** Right-click a text field for Cut, Copy, Paste, Delete, and Select All, with Cut and Copy disabled while masked.
 
-**Builds on:** step 129, step 130, step 132, step 155.
+**Builds on:** step 128, step 129, step 131, step 178.
 
 **Mockups:** [2.26-1.png](../mockups/2.26-1.png)
 
@@ -2730,22 +3122,7 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] `context_menu(false)` opens nothing.
 - [ ] Goldens for both menus in the mockup.
 
-### Step 157: Layers and invalidation: cache hints, texture memory budget, incremental pipeline
-
-**Issue:** [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) `pushrod: [1.20] Layers and invalidation: cache hints, texture memory budget, incremental pipeline`
-
-**Delivers:** Decide which widgets get their own GPU texture, cap texture memory, and invalidate layout, paint, and compositing separately.
-
-**Builds on:** step 5, step 47.
-
-**Show on video:**
-
-- [ ] Cache hints honored; Auto measurably reduces texture count on the gallery
-- [ ] Memory budget enforced with eviction
-- [ ] Moving a widget re-composites without repainting
-- [ ] Golden images unchanged
-
-### Step 158: Chassis: Code editor crate and editing core
+### Step 180: Chassis: Code editor crate and editing core
 
 **Issue:** [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) `pushrod: [11.1] Chassis: Code editor crate and editing core`
 
@@ -2759,13 +3136,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] A 100,000-line file opens and edits without noticeable delay
 - [ ] Core has no dependency on drawing or the backend
 
-### Step 159: Chassis: Code editor view: gutter, visible-line rendering, caret
+### Step 181: Chassis: Code editor view: gutter, visible-line rendering, caret
 
 **Issue:** [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) `pushrod: [11.2] Chassis: Code editor view: gutter, visible-line rendering, caret`
 
 **Delivers:** The `CodeEditor` widget: draws line numbers, the visible lines, the current line, and the caret, and scrolls through files of any length.
 
-**Builds on:** step 158, step 45, step 25, step 48, step 157, step 14, step 13.
+**Builds on:** step 180, step 45, step 25, step 48, step 142, step 14, step 13.
 
 **Mockups:** [11.2-1.png](../mockups/11.2-1.png)
 
@@ -2776,13 +3153,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Sharp at 1x and 2x (1.10)
 - [ ] Line numbers and current-line band as in the mockup
 
-### Step 160: Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods
+### Step 182: Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods
 
 **Issue:** [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) `pushrod: [11.3] Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods`
 
 **Delivers:** Editing with the keyboard and mouse the way users expect from a code editor.
 
-**Builds on:** step 159, step 17, step 58, step 85, step 18.
+**Builds on:** step 181, step 17, step 58, step 85, step 18.
 
 **Mockups:** [11.3-1.png](../mockups/11.3-1.png)
 
@@ -2792,13 +3169,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Composition text from an input method appears inline
 - [ ] `TextChanged` and `SelectionChanged` carry the changed range
 
-### Step 161: Chassis: Code editor undo and redo
+### Step 183: Chassis: Code editor undo and redo
 
 **Issue:** [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) `pushrod: [11.4] Chassis: Code editor undo and redo`
 
 **Delivers:** Undo and redo every edit, with consecutive typing grouped into one step.
 
-**Builds on:** step 87, step 158.
+**Builds on:** step 87, step 180.
 
 **Show on video:**
 
@@ -2806,13 +3183,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Undo restores the previous selection
 - [ ] Chassis edits undo as one step
 
-### Step 162: Chassis: Code editor syntax highlighting with tree-sitter
+### Step 184: Chassis: Code editor syntax highlighting with tree-sitter
 
 **Issue:** [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) `pushrod: [11.5] Chassis: Code editor syntax highlighting with tree-sitter`
 
 **Delivers:** Highlight code incrementally as it is edited, with a small, flat color scheme.
 
-**Builds on:** step 159.
+**Builds on:** step 181.
 
 **Mockups:** [11.5-1.png](../mockups/11.5-1.png)
 
@@ -2822,13 +3199,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Editing re-parses incrementally, not the whole file
 - [ ] Rust highlighted out of the box; other languages registrable
 
-### Step 163: Chassis: Code editor API for the Chassis designer
+### Step 185: Chassis: Code editor API for the Chassis designer
 
 **Issue:** [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) `pushrod: [11.8] Chassis: Code editor API for the Chassis designer`
 
 **Delivers:** Let Chassis insert, find, and protect generated code: double-click a control and land in its event handler.
 
-**Builds on:** step 162, step 161.
+**Builds on:** step 184, step 183.
 
 **Mockups:** [11.8-1.png](../mockups/11.8-1.png)
 
@@ -2838,13 +3215,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Guarded ranges refuse edits and track surrounding edits
 - [ ] Generated insertions undo as one step
 
-### Step 164: Drag value (numeric scrubber)
+### Step 186: Drag value (numeric scrubber)
 
 **Issue:** [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) `extra-widgets: [2.9] Drag value (numeric scrubber)`
 
 **Delivers:** A compact number that changes as you drag it sideways, and becomes a text field when clicked.
 
-**Builds on:** step 101, step 38, step 17, step 153.
+**Builds on:** step 101, step 38, step 17, step 149.
 
 **Mockups:** [xw-2.9-1.png](../mockups/xw-2.9-1.png)
 
@@ -2854,13 +3231,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Click to type; Escape cancels
 - [ ] Range, decimals, prefix, and suffix
 
-### Step 165: Property grid (name and value inspector)
+### Step 187: Property grid (name and value inspector)
 
 **Issue:** [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) `extra-widgets: [4.5] Property grid (name and value inspector)`
 
 **Delivers:** Categorized name/value rows with an editor per value type.
 
-**Builds on:** step 101, step 61, step 43, step 38, step 34, step 154, step 92.
+**Builds on:** step 101, step 61, step 43, step 38, step 34, step 177, step 92.
 
 **Mockups:** [xw-4.5-1.png](../mockups/xw-4.5-1.png)
 
@@ -2870,7 +3247,7 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Typed editors and custom editors by kind
 - [ ] Works from Pushrod property introspection and from any source
 
-### Step 166: Inspector drawer
+### Step 188: Inspector drawer
 
 **Issue:** [#186](https://github.com/KenSuenobu/rust-pushrod/issues/186) `chassis: [4.1] Inspector drawer`
 
@@ -2885,13 +3262,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Follows the selection in the designer and the caret's handler in the code view
 - [ ] Collapses and restores
 
-### Step 167: Property grid
+### Step 189: Property grid
 
 **Issue:** [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) `chassis: [4.2] Property grid`
 
 **Delivers:** Every property from introspection, grouped and labeled.
 
-**Builds on:** step 166, step 61, step 43, step 165.
+**Builds on:** step 188, step 61, step 43, step 187.
 
 **Mockups:** [chassis-1.png](../mockups/chassis-1.png), [chassis-layout-4.png](../mockups/chassis-layout-4.png)
 
@@ -2901,13 +3278,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Changes show in the designer immediately and undo
 - [ ] Layout settings for the selection's parent layout appear in an "In <layout>" section
 
-### Step 168: Typed property editors
+### Step 190: Typed property editors
 
 **Issue:** [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) `chassis: [4.3] Typed property editors`
 
 **Delivers:** Text, number, check, choice, color, font, string-resource, and image editors.
 
-**Builds on:** step 167, step 112, step 113, step 38, step 34, step 154, step 25, step 164.
+**Builds on:** step 189, step 112, step 113, step 38, step 34, step 177, step 25, step 186.
 
 **Mockups:** [chassis-1.png](../mockups/chassis-1.png)
 
@@ -2917,13 +3294,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Behavior flags appear as grouped check boxes
 - [ ] Text and images can reference resources by ID
 
-### Step 169: Code view
+### Step 191: Code view
 
 **Issue:** [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) `chassis: [5.4] Code view`
 
 **Delivers:** The Code tab: the form's handler file in the Chassis code editor.
 
-**Builds on:** step 108, step 159, step 160, step 163.
+**Builds on:** step 108, step 181, step 182, step 185.
 
 **Mockups:** [chassis-4.png](../mockups/chassis-4.png)
 
@@ -2932,13 +3309,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Guarded lines can't be edited; bodies can
 - [ ] Caret in a handler selects its widget
 
-### Step 170: Create and open handlers
+### Step 192: Create and open handlers
 
 **Issue:** [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) `chassis: [5.3] Create and open handlers`
 
 **Delivers:** Choosing an event (or double-clicking a widget) creates or opens its handler.
 
-**Builds on:** step 169, step 80, step 79, step 163.
+**Builds on:** step 191, step 80, step 79, step 185.
 
 **Mockups:** [chassis-3.png](../mockups/chassis-3.png), [chassis-4.png](../mockups/chassis-4.png)
 
@@ -2948,26 +3325,26 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] New stubs compile immediately
 - [ ] Undo removes the stub and its wiring
 
-### Step 171: Names and IDs
+### Step 193: Names and IDs
 
 **Issue:** [#191](https://github.com/KenSuenobu/rust-pushrod/issues/191) `chassis: [4.4] Names and IDs`
 
 **Delivers:** Validated, unique Rust identifiers; renames carried into constants and handlers.
 
-**Builds on:** step 167, step 170, step 68, step 163.
+**Builds on:** step 189, step 192, step 68, step 185.
 
 **Show on video:**
 
 - [ ] Invalid or duplicate names refused with a message
 - [ ] Renaming renames handlers and the project still builds
 
-### Step 172: Events context menu
+### Step 194: Events context menu
 
 **Issue:** [#192](https://github.com/KenSuenobu/rust-pushrod/issues/192) `chassis: [5.1] Events context menu`
 
 **Delivers:** Right-click lists the widget's events, with a dot where code exists.
 
-**Builds on:** step 170, step 79, step 155.
+**Builds on:** step 192, step 79, step 178.
 
 **Mockups:** [chassis-3.png](../mockups/chassis-3.png)
 
@@ -2977,13 +3354,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Dots and handler names reflect the code file
 - [ ] Choosing an event opens or creates its handler
 
-### Step 173: Inspector Events tab
+### Step 195: Inspector Events tab
 
 **Issue:** [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) `chassis: [5.2] Inspector Events tab`
 
 **Delivers:** Every event with its handler name or "add..."; count on the tab.
 
-**Builds on:** step 166, step 170, step 79.
+**Builds on:** step 188, step 192, step 79.
 
 **Mockups:** [chassis-4.png](../mockups/chassis-4.png)
 
@@ -2992,13 +3369,13 @@ Property inspector, events menu and indicators, handler creation, and the code v
 - [ ] Matches the context menu's information
 - [ ] Count updates as handlers are added and removed
 
-### Step 174: Code indicator on the design surface
+### Step 196: Code indicator on the design surface
 
 **Issue:** [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) `chassis: [5.5] Code indicator on the design surface`
 
 **Delivers:** Corner mark on widgets that have handlers.
 
-**Builds on:** step 144, step 80.
+**Builds on:** step 168, step 80.
 
 **Mockups:** [chassis-1.png](../mockups/chassis-1.png)
 
@@ -3006,28 +3383,28 @@ Property inspector, events menu and indicators, handler creation, and the code v
 
 - [ ] Appears and disappears as handlers are added and removed
 
-### Step 175: Keep handlers in sync
+### Step 197: Keep handlers in sync
 
 **Issue:** [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) `chassis: [5.6] Keep handlers in sync`
 
 **Delivers:** Renames, deletions, and orphaned handlers.
 
-**Builds on:** step 170, step 82.
+**Builds on:** step 192, step 82.
 
 **Show on video:**
 
 - [ ] Renames update handler names and wiring
 - [ ] Deleting a widget never silently deletes code
 
-### Step 176: Checkpoint: Chassis M4: inspector, events, and code complete
+### Step 198: Checkpoint: Chassis M4: inspector, events, and code complete
 
 **Video:** Select widgets, edit properties, right-click for events, create handlers, and write code in the Code tab.
 
-## Part 9: Chassis M5: build, run, and release (MVP)
+## Part 11: Chassis M5: build, run, and release (MVP)
 
 Build and run from Chassis, CI, documentation, and the sample project. Completes the Chassis MVP. Pushrod work and extra widgets this phase needs come first.
 
-### Step 177: Log view (append-only output)
+### Step 199: Log view (append-only output)
 
 **Issue:** [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) `extra-widgets: [4.13] Log view (append-only output)`
 
@@ -3043,20 +3420,20 @@ Build and run from Chassis, CI, documentation, and the sample project. Completes
 - [ ] Follows the tail unless the user scrolled up
 - [ ] Select and copy; levels marked without relying on color
 
-### Step 178: Build and run
+### Step 200: Build and run
 
 **Issue:** [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) `chassis: [6.2] Build and run`
 
 **Delivers:** Run (F5) builds with Cargo and launches the application; output panel.
 
-**Builds on:** step 109, step 81, step 177.
+**Builds on:** step 109, step 81, step 199.
 
 **Show on video:**
 
 - [ ] F5 builds and launches the app
 - [ ] Build output visible; failures reported
 
-### Step 179: CI and golden screenshots
+### Step 201: CI and golden screenshots
 
 **Issue:** [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) `chassis: [7.1] CI and golden screenshots`
 
@@ -3069,47 +3446,47 @@ Build and run from Chassis, CI, documentation, and the sample project. Completes
 - [ ] Core tests from M1 onward
 - [ ] Golden images for designer, events menu, and code view
 
-### Step 180: Chassis documentation
+### Step 202: Chassis documentation
 
 **Issue:** [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) `chassis: [7.2] Chassis documentation`
 
 **Delivers:** A Chassis section on the docs site with a start-to-finish tutorial.
 
-**Builds on:** step 178, step 3.
+**Builds on:** step 200, step 3.
 
 **Show on video:**
 
 - [ ] All pages published with screenshots from Chassis itself
 - [ ] Tutorial reproduces the sample project
 
-### Step 181: Sample project
+### Step 203: Sample project
 
 **Issue:** [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) `chassis: [7.3] Sample project`
 
 **Delivers:** The contacts sample, built with Chassis, fictional data only.
 
-**Builds on:** step 178, step 83.
+**Builds on:** step 200, step 83.
 
 **Show on video:**
 
 - [ ] Builds and runs in CI
 - [ ] Matches the tutorial
 
-### Step 182: Checkpoint: Chassis MVP released
+### Step 204: Checkpoint: Chassis MVP released
 
 **Video:** Press F5: the contact dialog builds and runs. Publish the Chassis MVP.
 
-## Part 10: Chassis example projects
+## Part 12: Chassis example projects
 
 Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against.
 
-### Step 183: Hello, Chassis
+### Step 205: Hello, Chassis
 
 **Issue:** [#208](https://github.com/KenSuenobu/rust-pushrod/issues/208) `chassis: [8.1] Hello, Chassis`
 
 **Delivers:** The smallest Chassis application: one form, a label, and a button that counts clicks.
 
-**Builds on:** step 178, step 83, step 179, step 33, step 51.
+**Builds on:** step 200, step 83, step 201, step 33, step 51.
 
 **Mockups:** [chassis-example-hello-1.png](../mockups/chassis-example-hello-1.png)
 
@@ -3120,13 +3497,13 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 184: Temperature converter
+### Step 206: Temperature converter
 
 **Issue:** [#209](https://github.com/KenSuenobu/rust-pushrod/issues/209) `chassis: [8.2] Temperature converter`
 
 **Delivers:** Two linked fields that convert between Celsius and Fahrenheit as you type.
 
-**Builds on:** step 178, step 83, step 179, step 38, step 37, step 43.
+**Builds on:** step 200, step 83, step 201, step 38, step 37, step 43.
 
 **Mockups:** [chassis-example-temperature-1.png](../mockups/chassis-example-temperature-1.png)
 
@@ -3137,13 +3514,13 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 185: Tip calculator
+### Step 207: Tip calculator
 
 **Issue:** [#210](https://github.com/KenSuenobu/rust-pushrod/issues/210) `chassis: [8.3] Tip calculator`
 
 **Delivers:** Enter a bill, pick a tip percentage, and split it between people.
 
-**Builds on:** step 178, step 83, step 179, step 35, step 37, step 30, step 42.
+**Builds on:** step 200, step 83, step 201, step 35, step 37, step 30, step 42.
 
 **Mockups:** [chassis-example-tip-calculator-1.png](../mockups/chassis-example-tip-calculator-1.png)
 
@@ -3154,13 +3531,13 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 186: Settings dialog
+### Step 208: Settings dialog
 
 **Issue:** [#211](https://github.com/KenSuenobu/rust-pushrod/issues/211) `chassis: [8.4] Settings dialog`
 
 **Delivers:** A classic preferences dialog with OK, Cancel, and Apply.
 
-**Builds on:** step 178, step 83, step 179, step 51, step 33, step 34, step 35, step 30.
+**Builds on:** step 200, step 83, step 201, step 51, step 33, step 34, step 35, step 30.
 
 **Mockups:** [chassis-example-settings-dialog-1.png](../mockups/chassis-example-settings-dialog-1.png)
 
@@ -3171,13 +3548,13 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 187: Image viewer
+### Step 209: Image viewer
 
 **Issue:** [#212](https://github.com/KenSuenobu/rust-pushrod/issues/212) `chassis: [8.5] Image viewer`
 
 **Delivers:** Browse a set of pictures stored in the resource file.
 
-**Builds on:** step 178, step 83, step 179, step 31, step 45, step 69.
+**Builds on:** step 200, step 83, step 201, step 31, step 45, step 69.
 
 **Mockups:** [chassis-example-image-viewer-1.png](../mockups/chassis-example-image-viewer-1.png)
 
@@ -3188,13 +3565,13 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 188: Stopwatch
+### Step 210: Stopwatch
 
 **Issue:** [#213](https://github.com/KenSuenobu/rust-pushrod/issues/213) `chassis: [8.6] Stopwatch`
 
 **Delivers:** Start, stop, lap, and reset, with a progress bar for the current minute.
 
-**Builds on:** step 178, step 83, step 179, step 22, step 36.
+**Builds on:** step 200, step 83, step 201, step 22, step 36.
 
 **Mockups:** [chassis-example-stopwatch-1.png](../mockups/chassis-example-stopwatch-1.png)
 
@@ -3205,13 +3582,13 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 189: Quiz
+### Step 211: Quiz
 
 **Issue:** [#214](https://github.com/KenSuenobu/rust-pushrod/issues/214) `chassis: [8.7] Quiz`
 
 **Delivers:** A short multiple-choice quiz whose questions live in the resource file.
 
-**Builds on:** step 178, step 83, step 179, step 35, step 36, step 52, step 69.
+**Builds on:** step 200, step 83, step 201, step 35, step 36, step 52, step 69.
 
 **Mockups:** [chassis-example-quiz-1.png](../mockups/chassis-example-quiz-1.png)
 
@@ -3222,13 +3599,13 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 190: Dice roller
+### Step 212: Dice roller
 
 **Issue:** [#215](https://github.com/KenSuenobu/rust-pushrod/issues/215) `chassis: [8.8] Dice roller`
 
 **Delivers:** Roll one to four dice and keep a running total.
 
-**Builds on:** step 178, step 83, step 179, step 97, step 37, step 42, step 69.
+**Builds on:** step 200, step 83, step 201, step 97, step 37, step 42, step 69.
 
 **Mockups:** [chassis-example-dice-1.png](../mockups/chassis-example-dice-1.png)
 
@@ -3239,15 +3616,15 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 - [ ] Golden screenshots match the mockup
 - [ ] README lists the Chassis and Pushrod features it exercises
 
-### Step 191: Checkpoint: All example projects built
+### Step 213: Checkpoint: All example projects built
 
 **Video:** Tour the eight examples; show each one's CI test and golden screenshots.
 
-## Part 11: Chassis v2
+## Part 13: Chassis v2
 
 The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. Pushrod work and extra widgets it needs come first.
 
-### Step 192: Property bindings: keep two properties in sync
+### Step 214: Property bindings: keep two properties in sync
 
 **Issue:** [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98) `pushrod: [9.6] Property bindings: keep two properties in sync`
 
@@ -3261,7 +3638,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] No infinite loops
 - [ ] Unbind
 
-### Step 193: Multi-line text area
+### Step 215: Multi-line text area
 
 **Issue:** [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) `pushrod: [2.18] Multi-line text area`
 
@@ -3276,7 +3653,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Editing, selection, clipboard, undo
 - [ ] Smooth with 10,000 lines
 
-### Step 194: Link label
+### Step 216: Link label
 
 **Issue:** [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) `pushrod: [2.22] Link label`
 
@@ -3292,7 +3669,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] URL targets open the system browser unless the callback cancels
 - [ ] Hover cursor and focus outline
 
-### Step 195: Multiple windows: separate OS windows, each with its own engine
+### Step 217: Multiple windows: separate OS windows, each with its own engine
 
 **Issue:** [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) `pushrod: [1.16] Multiple windows: separate OS windows, each with its own engine`
 
@@ -3307,7 +3684,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Closing one window doesn't end the application unless it's the last
 - [ ] Works in both callback and event-loop styles
 
-### Step 196: Bind actions by name from form files
+### Step 218: Bind actions by name from form files
 
 **Issue:** [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) `pushrod: [6.8] Bind actions by name from form files`
 
@@ -3320,7 +3697,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Actions bind at load time
 - [ ] Missing actions reported
 
-### Step 197: no_std + alloc core crate
+### Step 219: no_std + alloc core crate
 
 **Issue:** [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) `pushrod: [10.3] no_std + alloc core crate`
 
@@ -3332,28 +3709,15 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 - [ ] `pushrod-core` builds for a `no_std` target with `alloc`
 - [ ] `pushrod` API unchanged
+- [ ] CI builds `pushrod-core` for `thumbv7em-none-eabihf` (a Tier 2 `no_std` target) on every pull request, so the `no_std` build can't silently break
 
-### Step 198: Experimental: Atari ST / TOS backend
-
-**Issue:** [#108](https://github.com/KenSuenobu/rust-pushrod/issues/108) `pushrod: [10.4] Experimental: Atari ST / TOS backend`
-
-**Delivers:** Run Pushrod applications on an Atari ST: 68000 target, TOS input, monochrome or low-color drawing, outline mode, direct drawing.
-
-**Builds on:** step 5, step 137, step 197.
-
-**Show on video:**
-
-- [ ] A Pushrod form with a button and callback runs in the Hatari emulator
-- [ ] Size and speed measured and documented
-- [ ] Runs on real ST hardware
-
-### Step 199: SDL3 backend (pushrod-sdl3)
+### Step 220: SDL3 backend (pushrod-sdl3)
 
 **Issue:** [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) `pushrod: [10.5] SDL3 backend (pushrod-sdl3)`
 
 **Delivers:** A second backend crate on SDL3, a drop-in replacement for pushrod-sdl2.
 
-**Builds on:** step 23, step 46, step 130, step 131, step 133, step 134.
+**Builds on:** step 23, step 46, step 129, step 130, step 132, step 133.
 
 **Show on video:**
 
@@ -3364,13 +3728,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] The text input audit's headless tests (#438, #439, #441, #442) pass on both backends
 - [ ] The IME guide has an SDL2 vs SDL3 table for password fields
 
-### Step 200: Rich text view (formatted, read-only)
+### Step 221: Rich text view (formatted, read-only)
 
 **Issue:** [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) `extra-widgets: [4.15] Rich text view (formatted, read-only)`
 
 **Delivers:** Read-only formatted text: headings, bold and italic, lists, code, and links, from Markdown or styled spans.
 
-**Builds on:** step 101, step 13, step 21, step 45, step 194.
+**Builds on:** step 101, step 13, step 21, step 45, step 216.
 
 **Mockups:** [xw-4.15-1.png](../mockups/xw-4.15-1.png)
 
@@ -3380,7 +3744,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Select and copy
 - [ ] Links emit an event or open in the browser
 
-### Step 201: Workspace settings
+### Step 222: Workspace settings
 
 **Issue:** [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) `chassis: [1.5] Workspace settings`
 
@@ -3393,13 +3757,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Restarting restores the layout and reopens the last project
 - [ ] Recent projects in the File menu
 
-### Step 202: Menu editor
+### Step 223: Menu editor
 
 **Issue:** [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) `chassis: [2.7] Menu editor`
 
 **Delivers:** Design menu bars and context menus stored in the resource file.
 
-**Builds on:** step 110, step 67, step 196, step 93.
+**Builds on:** step 110, step 67, step 218, step 93.
 
 **Show on video:**
 
@@ -3407,46 +3771,46 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Items bind to actions by name
 - [ ] Menus load at run time by ID
 
-### Step 203: Form preview
+### Step 224: Form preview
 
 **Issue:** [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) `chassis: [3.9] Form preview`
 
 **Delivers:** Run the form live inside Chassis without building.
 
-**Builds on:** step 144, step 195.
+**Builds on:** step 168, step 217.
 
 **Show on video:**
 
 - [ ] Preview behaves like the running form except for handlers
 - [ ] Tab order and resizing can be tested
 
-### Step 204: Multiple selection editing
+### Step 225: Multiple selection editing
 
 **Issue:** [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) `chassis: [4.5] Multiple selection editing`
 
 **Delivers:** Edit the properties several selected widgets share.
 
-**Builds on:** step 167.
+**Builds on:** step 189.
 
 **Show on video:**
 
 - [ ] Shared properties shown; differing values blank
 - [ ] One edit applies to all, undoable in one step
 
-### Step 205: Error list
+### Step 226: Error list
 
 **Issue:** [#204](https://github.com/KenSuenobu/rust-pushrod/issues/204) `chassis: [6.3] Error list`
 
 **Delivers:** Compiler errors listed and linked to the code view.
 
-**Builds on:** step 178, step 169.
+**Builds on:** step 200, step 191.
 
 **Show on video:**
 
 - [ ] Errors listed and navigable
 - [ ] Handler errors marked in the events list
 
-### Step 206: Project templates
+### Step 227: Project templates
 
 **Issue:** [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) `chassis: [6.4] Project templates`
 
@@ -3458,46 +3822,46 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 - [ ] Each template builds and runs unchanged
 
-### Step 207: Packaging and releases
+### Step 228: Packaging and releases
 
 **Issue:** [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) `chassis: [7.4] Packaging and releases`
 
 **Delivers:** `cargo install chassis` and downloadable builds.
 
-**Builds on:** step 179, step 180, step 55, step 49.
+**Builds on:** step 201, step 202, step 55, step 49.
 
 **Show on video:**
 
 - [ ] `cargo install chassis` works
 - [ ] Release builds start on a clean machine
 
-### Step 208: Find in project
+### Step 229: Find in project
 
 **Issue:** [#216](https://github.com/KenSuenobu/rust-pushrod/issues/216) `chassis: [1.6] Find in project`
 
 **Delivers:** Search forms, widget names and properties, resources, and code from one place.
 
-**Builds on:** step 80, step 169, step 89.
+**Builds on:** step 80, step 191, step 89.
 
 **Show on video:**
 
 - [ ] One search covers forms, resources, and code
 - [ ] Every result navigates to its source
 
-### Step 209: Multiple windows per project
+### Step 230: Multiple windows per project
 
 **Issue:** [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) `chassis: [1.7] Multiple windows per project`
 
 **Delivers:** Design applications with several windows, each its own form, and choose which opens first.
 
-**Builds on:** step 109, step 82, step 195.
+**Builds on:** step 109, step 82, step 217.
 
 **Show on video:**
 
 - [ ] A project with two windows builds and runs both
 - [ ] Startup window configurable
 
-### Step 210: Localization
+### Step 231: Localization
 
 **Issue:** [#218](https://github.com/KenSuenobu/rust-pushrod/issues/218) `chassis: [2.9] Localization`
 
@@ -3511,7 +3875,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Designer previews any language
 - [ ] Missing translations listed
 
-### Step 211: Source control status
+### Step 232: Source control status
 
 **Issue:** [#219](https://github.com/KenSuenobu/rust-pushrod/issues/219) `chassis: [2.10] Source control status`
 
@@ -3525,13 +3889,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Branch shown in the status bar
 - [ ] No effect outside Git repositories
 
-### Step 212: Visual form inheritance
+### Step 233: Visual form inheritance
 
 **Issue:** [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) `chassis: [3.10] Visual form inheritance`
 
 **Delivers:** Base a form on another form and override only what differs.
 
-**Builds on:** step 151, step 80, step 67.
+**Builds on:** step 175, step 80, step 67.
 
 **Show on video:**
 
@@ -3539,13 +3903,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Overrides survive base changes
 - [ ] Inherited widgets visibly marked
 
-### Step 213: Accessibility and usability checks
+### Step 234: Accessibility and usability checks
 
 **Issue:** [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) `chassis: [3.11] Accessibility and usability checks`
 
 **Delivers:** Warn about missing labels, Tab order gaps, mnemonic conflicts, and tiny click targets.
 
-**Builds on:** step 150, step 83, step 62, step 59.
+**Builds on:** step 174, step 83, step 62, step 59.
 
 **Show on video:**
 
@@ -3553,13 +3917,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Problems navigate to the widget
 - [ ] `chassis check` reports them
 
-### Step 214: Data bindings in the inspector
+### Step 235: Data bindings in the inspector
 
 **Issue:** [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) `chassis: [4.6] Data bindings in the inspector`
 
 **Delivers:** Bind a widget property to another property or to application state without writing code.
 
-**Builds on:** step 167, step 192.
+**Builds on:** step 189, step 214.
 
 **Show on video:**
 
@@ -3567,13 +3931,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Bindings round-trip through the resource file
 - [ ] Bound properties marked in the inspector
 
-### Step 215: Code intelligence with rust-analyzer
+### Step 236: Code intelligence with rust-analyzer
 
 **Issue:** [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) `chassis: [5.8] Code intelligence with rust-analyzer`
 
 **Delivers:** Completion, hover, signature help, and inline errors in the Code tab, through the Language Server Protocol.
 
-**Builds on:** step 169, step 163.
+**Builds on:** step 191, step 185.
 
 **Show on video:**
 
@@ -3581,26 +3945,27 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Errors appear inline while typing
 - [ ] Chassis works when rust-analyzer is absent
 
-### Step 216: Build targets, including the Atari ST
+### Step 237: Backend choice: SDL2 or SDL3
 
-**Issue:** [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) `chassis: [6.6] Build targets, including the Atari ST`
+**Issue:** [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) `chassis: [6.6] Backend choice: SDL2 or SDL3`
 
-**Delivers:** Choose a build target and backend: desktop SDL2, SDL3 when available, and the experimental Atari ST backend.
+**Delivers:** Choose the project's backend, SDL2 or SDL3, next to Run; Chassis sets the Cargo feature.
 
-**Builds on:** step 178, step 199, step 198.
+**Builds on:** step 200, step 220.
 
 **Show on video:**
 
-- [ ] Switching targets builds the right backend
-- [ ] Atari ST build produces a runnable program in an emulator
+- [ ] Switching between SDL2 and SDL3 changes the backend feature and the next build uses it
+- [ ] The choice is saved with the project and shown next to Run
+- [ ] SDL3 is shown as unavailable, with the reason, until Pushrod's SDL3 backend exists
 
-### Step 217: Command catalog: every designer command by name, with typed arguments
+### Step 238: Command catalog: every designer command by name, with typed arguments
 
 **Issue:** [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) `chassis: [9.1] Command catalog: every designer command by name, with typed arguments`
 
 **Delivers:** Each designer command gets a stable name, typed arguments, a description, and a JSON schema, and can be run without the mouse or menus.
 
-**Builds on:** step 107, step 147, step 167, step 60, step 61.
+**Builds on:** step 107, step 171, step 189, step 60, step 61.
 
 **Show on video:**
 
@@ -3609,13 +3974,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Readable errors with suggestions for near misses
 - [ ] A group of commands undoes as one step
 
-### Step 218: MCP server inside Chassis
+### Step 239: MCP server inside Chassis
 
 **Issue:** [#313](https://github.com/KenSuenobu/rust-pushrod/issues/313) `chassis: [9.2] MCP server inside Chassis`
 
 **Delivers:** Chassis listens for MCP clients on this computer only, behind a token, when the user turns it on.
 
-**Builds on:** step 217, step 12.
+**Builds on:** step 238, step 12.
 
 **Mockups:** [chassis-assistant-2.png](../mockups/chassis-assistant-2.png)
 
@@ -3626,13 +3991,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Works with Streamable HTTP and stdio
 - [ ] Turning it off disconnects clients at once
 
-### Step 219: Assistant tools: read the project
+### Step 240: Assistant tools: read the project
 
 **Issue:** [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) `chassis: [9.3] Assistant tools: read the project`
 
 **Delivers:** Tools that let an assistant look: the project, forms, widget types and their properties, the selection, resources, and build errors.
 
-**Builds on:** step 218, step 60, step 61.
+**Builds on:** step 239, step 60, step 61.
 
 **Show on video:**
 
@@ -3641,13 +4006,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Large forms can be read by subtree
 - [ ] No read tool changes anything
 
-### Step 220: Assistant tools: edit forms and resources
+### Step 241: Assistant tools: edit forms and resources
 
 **Issue:** [#315](https://github.com/KenSuenobu/rust-pushrod/issues/315) `chassis: [9.4] Assistant tools: edit forms and resources`
 
 **Delivers:** Tools that create forms, add, move, and delete widgets, set properties and layout, and edit resources, each validated and undoable.
 
-**Builds on:** step 219.
+**Builds on:** step 240.
 
 **Show on video:**
 
@@ -3656,13 +4021,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] One assistant turn is one undo step
 - [ ] Transcript tests run in CI without a model
 
-### Step 221: Assistant tools: events, handler code, and builds
+### Step 242: Assistant tools: events, handler code, and builds
 
 **Issue:** [#316](https://github.com/KenSuenobu/rust-pushrod/issues/316) `chassis: [9.5] Assistant tools: events, handler code, and builds`
 
 **Delivers:** Tools to list a widget's events, read and write a handler's code, build the project, and read the errors.
 
-**Builds on:** step 219, step 169, step 178.
+**Builds on:** step 240, step 191, step 200.
 
 **Show on video:**
 
@@ -3671,13 +4036,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Outside edits to handler files are picked up
 - [ ] The API summary is generated from the code, not hand-written
 
-### Step 222: Assistant tool: a picture of the form
+### Step 243: Assistant tool: a picture of the form
 
 **Issue:** [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) `chassis: [9.6] Assistant tool: a picture of the form`
 
 **Delivers:** A tool that returns an image of a form, so the assistant can see what it built.
 
-**Builds on:** step 218, step 203, step 46.
+**Builds on:** step 239, step 224, step 46.
 
 **Show on video:**
 
@@ -3685,13 +4050,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Optional name labels
 - [ ] Size limited and configurable
 
-### Step 223: Assistant activity, review mode, and safety
+### Step 244: Assistant activity, review mode, and safety
 
 **Issue:** [#318](https://github.com/KenSuenobu/rust-pushrod/issues/318) `chassis: [9.7] Assistant activity, review mode, and safety`
 
 **Delivers:** Chassis shows when an assistant is connected and what it changed, and can hold its changes as a preview to apply or discard.
 
-**Builds on:** step 220, step 221, step 103, step 177.
+**Builds on:** step 241, step 242, step 103, step 199.
 
 **Mockups:** [chassis-assistant-1.png](../mockups/chassis-assistant-1.png), [chassis-assistant-3.png](../mockups/chassis-assistant-3.png)
 
@@ -3702,13 +4067,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Review mode previews, then applies or discards as one step
 - [ ] Stop works mid-turn; with default settings destructive actions confirm and nothing outside the project is reachable
 
-### Step 224: Connect dialog and assistant guide
+### Step 245: Connect dialog and assistant guide
 
 **Issue:** [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) `chassis: [9.8] Connect dialog and assistant guide`
 
 **Delivers:** A dialog with the address, token, and ready-to-paste setup for common clients, and a guide page with a worked example.
 
-**Builds on:** step 218.
+**Builds on:** step 239.
 
 **Mockups:** [chassis-assistant-2.png](../mockups/chassis-assistant-2.png)
 
@@ -3719,13 +4084,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Guide reproduces on the sample project
 - [ ] Privacy statement in the dialog and the guide
 
-### Step 225: Assistant settings: every check is configurable
+### Step 246: Assistant settings: every check is configurable
 
 **Issue:** [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) `chassis: [9.10] Assistant settings: every check is configurable`
 
 **Delivers:** One settings page where each assistant check, confirmation, and limit can be turned on, off, or adjusted, with safe defaults.
 
-**Builds on:** step 223, step 43.
+**Builds on:** step 244, step 43.
 
 **Mockups:** [chassis-assistant-5.png](../mockups/chassis-assistant-5.png)
 
@@ -3737,13 +4102,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Project settings can tighten but never loosen the user's settings
 - [ ] Each setting has a test showing the tools obey it
 
-### Step 226: Assistant drawer: chat inside Chassis
+### Step 247: Assistant drawer: chat inside Chassis
 
 **Issue:** [#320](https://github.com/KenSuenobu/rust-pushrod/issues/320) `chassis: [9.9] Assistant drawer: chat inside Chassis`
 
 **Delivers:** A chat panel in Chassis that talks to a model directly and uses the same tools, for people who want one window.
 
-**Builds on:** step 223, step 225, step 12, step 193, step 200, step 103.
+**Builds on:** step 244, step 246, step 12, step 215, step 221, step 103.
 
 **Mockups:** [chassis-assistant-4.png](../mockups/chassis-assistant-4.png)
 
@@ -3754,15 +4119,15 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Key stored in the system keychain; nothing sent without one
 - [ ] Provider trait with the Claude API implemented
 
-### Step 227: Checkpoint: Chassis v2 released
+### Step 248: Checkpoint: Chassis v2 released
 
-**Video:** Show the v2 features, including an Atari ST build running in an emulator.
+**Video:** Show the v2 features, including switching a project between the SDL2 and SDL3 backends.
 
-## Part 12: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)
+## Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)
 
 The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. Pushrod work these need comes first.
 
-### Step 228: Stack layout (one child visible at a time)
+### Step 249: Stack layout (one child visible at a time)
 
 **Issue:** [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) `pushrod: [5.9] Stack layout (one child visible at a time)`
 
@@ -3775,7 +4140,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Switching pages hides others and keeps their state
 - [ ] Size policy: largest or current
 
-### Step 229: Spin box
+### Step 250: Spin box
 
 **Issue:** [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) `pushrod: [4.2] Spin box`
 
@@ -3791,7 +4156,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Typed values clamp
 - [ ] Parts are retrievable and modifiable as described
 
-### Step 230: Combo box
+### Step 251: Combo box
 
 **Issue:** [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) `pushrod: [4.6] Combo box`
 
@@ -3806,7 +4171,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Typing filters; arrow opens; choosing fills
 - [ ] Parts are retrievable and modifiable as described
 
-### Step 231: Extra widgets gallery example
+### Step 252: Extra widgets gallery example
 
 **Issue:** [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) `extra-widgets: [1.2] Extra widgets gallery example`
 
@@ -3822,7 +4187,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Golden images captured in CI
 - [ ] Contributing guide says new widgets must be added to the gallery
 
-### Step 232: Menu button and split button
+### Step 253: Menu button and split button
 
 **Issue:** [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) `extra-widgets: [2.1] Menu button and split button`
 
@@ -3838,7 +4203,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Split button: main part runs the default action, arrow part opens the menu
 - [ ] Menu items are actions with shortcuts and enabled state
 
-### Step 233: Segmented control
+### Step 254: Segmented control
 
 **Issue:** [#50](https://github.com/KenSuenobu/rust-pushrod/issues/50) `extra-widgets: [2.2] Segmented control`
 
@@ -3854,13 +4219,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Per-segment disabled state, text, and icons
 - [ ] Keyboard navigation and selection
 
-### Step 234: Stepper (up and down arrows)
+### Step 255: Stepper (up and down arrows)
 
 **Issue:** [#259](https://github.com/KenSuenobu/rust-pushrod/issues/259) `extra-widgets: [2.3] Stepper (up and down arrows)`
 
 **Delivers:** A pair of small up/down arrows that step a value, attachable to any field.
 
-**Builds on:** step 101, step 32, step 22, step 17, step 192.
+**Builds on:** step 101, step 32, step 22, step 17, step 214.
 
 **Mockups:** [xw-2.3-1.png](../mockups/xw-2.3-1.png)
 
@@ -3870,7 +4235,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Limits disable the matching arrow unless wrapping
 - [ ] Buddy binding keeps another widget in step
 
-### Step 235: Dial (rotary knob)
+### Step 256: Dial (rotary knob)
 
 **Issue:** [#127](https://github.com/KenSuenobu/rust-pushrod/issues/127) `extra-widgets: [2.4] Dial (rotary knob)`
 
@@ -3886,7 +4251,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Wrapping mode for angles
 - [ ] Notches and optional value text
 
-### Step 236: Level indicator (meter)
+### Step 257: Level indicator (meter)
 
 **Issue:** [#54](https://github.com/KenSuenobu/rust-pushrod/issues/54) `extra-widgets: [2.5] Level indicator (meter)`
 
@@ -3902,7 +4267,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Warning and critical thresholds visible without color
 - [ ] Optional text and editable mode
 
-### Step 237: Range slider (two thumbs)
+### Step 258: Range slider (two thumbs)
 
 **Issue:** [#306](https://github.com/KenSuenobu/rust-pushrod/issues/306) `extra-widgets: [2.10] Range slider (two thumbs)`
 
@@ -3918,7 +4283,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Dragging the span moves both
 - [ ] Keyboard control of each thumb
 
-### Step 238: Calendar (month view)
+### Step 259: Calendar (month view)
 
 **Issue:** [#260](https://github.com/KenSuenobu/rust-pushrod/issues/260) `extra-widgets: [3.1] Calendar (month view)`
 
@@ -3934,13 +4299,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Min/max limits and marked days
 - [ ] Keyboard navigation by day and month
 
-### Step 239: Date picker
+### Step 260: Date picker
 
 **Issue:** [#91](https://github.com/KenSuenobu/rust-pushrod/issues/91) `extra-widgets: [3.2] Date picker`
 
 **Delivers:** A date field with a drop-down month calendar.
 
-**Builds on:** step 102, step 238, step 38, step 32.
+**Builds on:** step 102, step 259, step 38, step 32.
 
 **Mockups:** [xw-3.2-1.png](../mockups/xw-3.2-1.png)
 
@@ -3950,13 +4315,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Min/max enforced
 - [ ] Up/Down steps the date part under the caret
 
-### Step 240: Time field and date-time field
+### Step 261: Time field and date-time field
 
 **Issue:** [#261](https://github.com/KenSuenobu/rust-pushrod/issues/261) `extra-widgets: [3.3] Time field and date-time field`
 
 **Delivers:** A time entry with steppable parts, and a combined date-and-time field.
 
-**Builds on:** step 234, step 239, step 38.
+**Builds on:** step 255, step 260, step 38.
 
 **Mockups:** [xw-3.3-1.png](../mockups/xw-3.3-1.png)
 
@@ -3966,13 +4331,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] 12- and 24-hour formats
 - [ ] Date-time field keeps one combined value
 
-### Step 241: Color well and color picker
+### Step 262: Color well and color picker
 
 **Issue:** [#46](https://github.com/KenSuenobu/rust-pushrod/issues/46) `extra-widgets: [3.4] Color well and color picker`
 
 **Delivers:** A swatch button that opens a color picker with swatches, sliders, and a hex field.
 
-**Builds on:** step 102, step 141, step 37, step 38, step 86.
+**Builds on:** step 102, step 165, step 37, step 38, step 86.
 
 **Mockups:** [xw-3.4-1.png](../mockups/xw-3.4-1.png)
 
@@ -3982,7 +4347,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Popover and inline use
 - [ ] Drag a color between wells
 
-### Step 242: Font chooser
+### Step 263: Font chooser
 
 **Issue:** [#129](https://github.com/KenSuenobu/rust-pushrod/issues/129) `extra-widgets: [3.5] Font chooser`
 
@@ -3998,7 +4363,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Preview text editable
 - [ ] Popover and dialog use
 
-### Step 243: Path field (file or folder with Browse)
+### Step 264: Path field (file or folder with Browse)
 
 **Issue:** [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262) `extra-widgets: [3.6] Path field (file or folder with Browse)`
 
@@ -4014,13 +4379,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Typed, browsed, and dropped paths
 - [ ] Missing-path mark when required
 
-### Step 244: Token field (tags in a field)
+### Step 265: Token field (tags in a field)
 
 **Issue:** [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307) `extra-widgets: [3.10] Token field (tags in a field)`
 
 **Delivers:** A text field whose entries become removable tokens, with optional suggestions.
 
-**Builds on:** step 102, step 38, step 138, step 89.
+**Builds on:** step 102, step 38, step 162, step 89.
 
 **Mockups:** [xw-3.10-1.png](../mockups/xw-3.10-1.png)
 
@@ -4030,7 +4395,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Wraps to more lines as tokens are added
 - [ ] Suggestions, validation, and uniqueness
 
-### Step 245: Tree view (outline)
+### Step 266: Tree view (outline)
 
 **Issue:** [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) `extra-widgets: [4.1] Tree view (outline)`
 
@@ -4046,7 +4411,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Lazy children from a data source
 - [ ] Optional columns and drag to reparent
 
-### Step 246: Check list
+### Step 267: Check list
 
 **Issue:** [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263) `extra-widgets: [4.6] Check list`
 
@@ -4062,7 +4427,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Space toggles the selected rows
 - [ ] Check-all header with mixed state
 
-### Step 247: Editable list (add, remove, reorder)
+### Step 268: Editable list (add, remove, reorder)
 
 **Issue:** [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264) `extra-widgets: [4.7] Editable list (add, remove, reorder)`
 
@@ -4078,7 +4443,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Validation and uniqueness
 - [ ] Buttons disabled when not applicable
 
-### Step 248: Accordion (one section open at a time)
+### Step 269: Accordion (one section open at a time)
 
 **Issue:** [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) `extra-widgets: [5.2] Accordion (one section open at a time)`
 
@@ -4094,13 +4459,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Open section fills the height
 - [ ] Keyboard navigation between headers
 
-### Step 249: Sidebar (navigation list)
+### Step 270: Sidebar (navigation list)
 
 **Issue:** [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) `extra-widgets: [5.3] Sidebar (navigation list)`
 
 **Delivers:** A list of sections with icons and headings that switches the page beside it.
 
-**Builds on:** step 101, step 89, step 228.
+**Builds on:** step 101, step 89, step 249.
 
 **Mockups:** [xw-5.3-1.png](../mockups/xw-5.3-1.png)
 
@@ -4110,13 +4475,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Bound to a stack layout
 - [ ] Keyboard navigation
 
-### Step 250: Input dialog (ask for one value)
+### Step 271: Input dialog (ask for one value)
 
 **Issue:** [#267](https://github.com/KenSuenobu/rust-pushrod/issues/267) `extra-widgets: [6.1] Input dialog (ask for one value)`
 
 **Delivers:** A one-call modal dialog asking for a single text, number, or choice.
 
-**Builds on:** step 101, step 51, step 38, step 229, step 230.
+**Builds on:** step 101, step 51, step 38, step 250, step 251.
 
 **Mockups:** [xw-6.1-1.png](../mockups/xw-6.1-1.png)
 
@@ -4126,7 +4491,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Validation disables OK
 - [ ] Completion receives None on Cancel
 
-### Step 251: Progress dialog
+### Step 272: Progress dialog
 
 **Issue:** [#268](https://github.com/KenSuenobu/rust-pushrod/issues/268) `extra-widgets: [6.2] Progress dialog`
 
@@ -4142,13 +4507,13 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Determinate and busy progress
 - [ ] Cancel reported to the task
 
-### Step 252: Task dialog (alert with details and options)
+### Step 273: Task dialog (alert with details and options)
 
 **Issue:** [#269](https://github.com/KenSuenobu/rust-pushrod/issues/269) `extra-widgets: [6.3] Task dialog (alert with details and options)`
 
 **Delivers:** An alert with a main instruction, expandable details, a "don't ask again" box, and command choices.
 
-**Builds on:** step 101, step 52, step 92, step 34, step 193, step 51.
+**Builds on:** step 101, step 52, step 92, step 34, step 215, step 51.
 
 **Mockups:** [xw-6.3-1.png](../mockups/xw-6.3-1.png)
 
@@ -4158,7 +4523,7 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Check box state returned
 - [ ] Command choices with descriptions
 
-### Step 253: Recent files menu
+### Step 274: Recent files menu
 
 **Issue:** [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) `extra-widgets: [6.10] Recent files menu`
 
@@ -4174,15 +4539,85 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 - [ ] Numbered items with mnemonics; Clear Menu
 - [ ] Persists across runs; missing files handled
 
-### Step 254: Checkpoint: pushrod-extra-widgets MVP released
+### Step 275: Sparkline
+
+**Issue:** [#475](https://github.com/KenSuenobu/rust-pushrod/issues/475) `extra-widgets: [2.11] Sparkline (word-sized trend line)`
+
+**Delivers:** Word-sized trend lines for table cells and text.
+
+**Builds on:** step 101.
+
+**Mockups:** [xw-2.11-1.png](../mockups/xw-2.11-1.png)
+
+**Show on video:**
+
+- [ ] Draws as in the mockup at row height
+- [ ] Works as a table cell renderer
+- [ ] Bars mode and min/max markers work
+- [ ] The description gives the first, last, min, and max values for screen readers
+
+### Step 276: Pagination
+
+**Issue:** [#478](https://github.com/KenSuenobu/rust-pushrod/issues/478) `extra-widgets: [2.12] Pagination (page navigator)`
+
+**Delivers:** A page navigator for long result sets.
+
+**Builds on:** step 101.
+
+**Mockups:** [xw-2.12-1.png](../mockups/xw-2.12-1.png)
+
+**Show on video:**
+
+- [ ] Shows the right set of page numbers at the start, middle, and end
+- [ ] Keyboard navigation works
+- [ ] Rows-per-page changes emit an event
+- [ ] Works with the data grid
+
+### Step 277: Rating
+
+**Issue:** [#479](https://github.com/KenSuenobu/rust-pushrod/issues/479) `extra-widgets: [2.13] Rating (stars)`
+
+**Delivers:** Flat stars for entering or showing a rating.
+
+**Builds on:** step 101.
+
+**Mockups:** [xw-2.13-1.png](../mockups/xw-2.13-1.png)
+
+**Show on video:**
+
+- [ ] Draws as in the mockup
+- [ ] Hover previews, click and arrow keys set
+- [ ] Read-only mode ignores input
+- [ ] Screen readers announce the value as "4 of 5"
+
+### Step 278: Toast notifications
+
+**Issue:** [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477) `extra-widgets: [6.11] Toast notifications`
+
+**Delivers:** Short-lived messages with an optional action, stacked in a corner, drawn by Pushrod.
+
+**Builds on:** step 85, step 101, step 154.
+
+**Mockups:** [xw-6.11-1.png](../mockups/xw-6.11-1.png)
+
+**Show on video:**
+
+- [ ] A toast appears, runs its action, and closes after its timeout
+- [ ] Hovering pauses the timeout
+- [ ] Several toasts stack and the oldest leaves first
+- [ ] Screen readers announce toasts
+- [ ] Toasts are reachable with the keyboard
+- [ ] With reduced motion, toasts appear without sliding
+
+### Step 279: Checkpoint: pushrod-extra-widgets MVP released
 
 **Video:** Publish `pushrod-extra-widgets`; tour the gallery: pickers in popovers, tree and check lists, accordion and sidebar, and the one-call dialogs.
 
-## Part 13: Extra widgets 3, specialized views and assistants
+## Part 15: Extra widgets 3, specialized views and assistants
 
 Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these need comes first.
 
-### Step 255: Ruler
+### Step 280: Ruler
 
 **Issue:** [#270](https://github.com/KenSuenobu/rust-pushrod/issues/270) `extra-widgets: [2.7] Ruler`
 
@@ -4198,7 +4633,7 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Follows an attached container's scroll
 - [ ] Pointer tracking line and draggable markers
 
-### Step 256: Shortcut field (key combination recorder)
+### Step 281: Shortcut field (key combination recorder)
 
 **Issue:** [#271](https://github.com/KenSuenobu/rust-pushrod/issues/271) `extra-widgets: [2.8] Shortcut field (key combination recorder)`
 
@@ -4214,7 +4649,7 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Escape cancels, Backspace clears
 - [ ] Conflicts reported inline
 
-### Step 257: Image well
+### Step 282: Image well
 
 **Issue:** [#272](https://github.com/KenSuenobu/rust-pushrod/issues/272) `extra-widgets: [3.7] Image well`
 
@@ -4230,13 +4665,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Drop feedback outline
 - [ ] Optional square crop
 
-### Step 258: New password (enter, confirm, strength)
+### Step 283: New password (enter, confirm, strength)
 
 **Issue:** [#273](https://github.com/KenSuenobu/rust-pushrod/issues/273) `extra-widgets: [3.8] New password (enter, confirm, strength)`
 
 **Delivers:** Two password fields with a strength meter and a match check.
 
-**Builds on:** step 236, step 38, step 192.
+**Builds on:** step 257, step 38, step 214.
 
 **Mockups:** [xw-3.8-1.png](../mockups/xw-3.8-1.png)
 
@@ -4246,13 +4681,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Match check and show/hide
 - [ ] Acceptable state bindable to OK
 
-### Step 259: Character picker
+### Step 284: Character picker
 
 **Issue:** [#274](https://github.com/KenSuenobu/rust-pushrod/issues/274) `extra-widgets: [3.9] Character picker`
 
 **Delivers:** A searchable grid of characters by block, with a preview and code point.
 
-**Builds on:** step 101, step 13, step 38, step 45, step 154.
+**Builds on:** step 101, step 13, step 38, step 45, step 177.
 
 **Mockups:** [xw-3.9-1.png](../mockups/xw-3.9-1.png)
 
@@ -4262,7 +4697,7 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Preview with name and code point
 - [ ] Grid virtualized for large blocks
 
-### Step 260: Column browser
+### Step 285: Column browser
 
 **Issue:** [#45](https://github.com/KenSuenobu/rust-pushrod/issues/45) `extra-widgets: [4.2] Column browser`
 
@@ -4278,7 +4713,7 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Keyboard navigation across columns
 - [ ] Horizontal scrolling keeps the selection visible
 
-### Step 261: Icon grid view
+### Step 286: Icon grid view
 
 **Issue:** [#275](https://github.com/KenSuenobu/rust-pushrod/issues/275) `extra-widgets: [4.3] Icon grid view`
 
@@ -4294,13 +4729,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Rubber-band and keyboard selection, type-to-find
 - [ ] Drag and drop and in-place rename
 
-### Step 262: Data grid (editable table)
+### Step 287: Data grid (editable table)
 
 **Issue:** [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276) `extra-widgets: [4.4] Data grid (editable table)`
 
 **Delivers:** A table whose cells edit in place with typed editors, with row add and delete.
 
-**Builds on:** step 239, step 91, step 38, step 34, step 154.
+**Builds on:** step 260, step 91, step 38, step 34, step 177.
 
 **Mockups:** [xw-4.4-1.png](../mockups/xw-4.4-1.png)
 
@@ -4310,13 +4745,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Spreadsheet-style keyboard editing
 - [ ] Add and delete rows through the data source
 
-### Step 263: Filter field (live filter for lists, tables, and trees)
+### Step 288: Filter field (live filter for lists, tables, and trees)
 
 **Issue:** [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277) `extra-widgets: [4.10] Filter field (live filter for lists, tables, and trees)`
 
 **Delivers:** A search field bound to a list, table, or tree that hides non-matching rows as you type.
 
-**Builds on:** step 245, step 38, step 89, step 91.
+**Builds on:** step 266, step 38, step 89, step 91.
 
 **Mockups:** [xw-4.10-1.png](../mockups/xw-4.10-1.png)
 
@@ -4326,13 +4761,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Tree filtering keeps ancestors
 - [ ] Custom matching and no-match message
 
-### Step 264: Dual list (list builder)
+### Step 289: Dual list (list builder)
 
 **Issue:** [#278](https://github.com/KenSuenobu/rust-pushrod/issues/278) `extra-widgets: [4.8] Dual list (list builder)`
 
 **Delivers:** Available and chosen lists side by side, with buttons to move items between them and order the chosen list.
 
-**Builds on:** step 263, step 89, step 33, step 86.
+**Builds on:** step 288, step 89, step 33, step 86.
 
 **Mockups:** [xw-4.8-1.png](../mockups/xw-4.8-1.png)
 
@@ -4342,13 +4777,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Order the chosen list
 - [ ] Buttons disabled when not applicable
 
-### Step 265: Rule editor (query builder)
+### Step 290: Rule editor (query builder)
 
 **Issue:** [#279](https://github.com/KenSuenobu/rust-pushrod/issues/279) `extra-widgets: [4.11] Rule editor (query builder)`
 
 **Delivers:** Rows of "field, operator, value" with add and remove buttons, joined by All or Any.
 
-**Builds on:** step 239, step 154, step 38, step 32, step 42.
+**Builds on:** step 260, step 177, step 38, step 32, step 42.
 
 **Mockups:** [xw-4.11-1.png](../mockups/xw-4.11-1.png)
 
@@ -4358,13 +4793,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Add, remove, and optional nested groups
 - [ ] Rules returned as plain, serializable data
 
-### Step 266: Image viewer (zoom and pan)
+### Step 291: Image viewer (zoom and pan)
 
 **Issue:** [#280](https://github.com/KenSuenobu/rust-pushrod/issues/280) `extra-widgets: [4.12] Image viewer (zoom and pan)`
 
 **Delivers:** An image in a scrollable view with zoom to fit, actual size, zoom by wheel, and drag to pan.
 
-**Builds on:** step 101, step 31, step 45, step 17, step 153.
+**Builds on:** step 101, step 31, step 45, step 17, step 149.
 
 **Mockups:** [xw-4.12-1.png](../mockups/xw-4.12-1.png)
 
@@ -4374,13 +4809,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Drag to pan
 - [ ] Tiled drawing for large images
 
-### Step 267: Document tabs (closable and reorderable)
+### Step 292: Document tabs (closable and reorderable)
 
 **Issue:** [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) `extra-widgets: [5.4] Document tabs (closable and reorderable)`
 
 **Delivers:** A tab bar for open documents: close buttons, a modified mark, drag to reorder, and overflow.
 
-**Builds on:** step 101, step 90, step 86, step 155, step 93.
+**Builds on:** step 101, step 90, step 86, step 178, step 93.
 
 **Mockups:** [xw-5.4-1.png](../mockups/xw-5.4-1.png)
 
@@ -4390,13 +4825,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Drag to reorder and context menu
 - [ ] Overflow arrows and tab list menu
 
-### Step 268: Wizard (step-by-step assistant)
+### Step 293: Wizard (step-by-step assistant)
 
 **Issue:** [#282](https://github.com/KenSuenobu/rust-pushrod/issues/282) `extra-widgets: [6.4] Wizard (step-by-step assistant)`
 
 **Delivers:** Pages shown one at a time with Back, Next, and Finish, and a list of steps.
 
-**Builds on:** step 101, step 228, step 51, step 33.
+**Builds on:** step 101, step 249, step 51, step 33.
 
 **Mockups:** [xw-6.4-1.png](../mockups/xw-6.4-1.png)
 
@@ -4406,13 +4841,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Step list and conditional pages
 - [ ] Summary page optional
 
-### Step 269: Settings dialog
+### Step 294: Settings dialog
 
 **Issue:** [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283) `extra-widgets: [6.5] Settings dialog`
 
 **Delivers:** A sidebar of categories, a page per category, and OK, Cancel, and Apply.
 
-**Builds on:** step 249, step 228, step 43, step 51, step 90.
+**Builds on:** step 270, step 249, step 43, step 51, step 90.
 
 **Mockups:** [xw-6.5-1.png](../mockups/xw-6.5-1.png)
 
@@ -4422,13 +4857,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Apply enabled only on changes; OK applies and closes
 - [ ] Restore Defaults per page and optional search
 
-### Step 270: About dialog
+### Step 295: About dialog
 
 **Issue:** [#284](https://github.com/KenSuenobu/rust-pushrod/issues/284) `extra-widgets: [6.6] About dialog`
 
 **Delivers:** The application's icon, name, version, copyright, website, and credits and license pages.
 
-**Builds on:** step 101, step 51, step 31, step 194, step 193.
+**Builds on:** step 101, step 51, step 31, step 216, step 215.
 
 **Mockups:** [xw-6.6-1.png](../mockups/xw-6.6-1.png)
 
@@ -4438,13 +4873,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Credits and license pages
 - [ ] Values from Cargo metadata
 
-### Step 271: Find and replace bar
+### Step 296: Find and replace bar
 
 **Issue:** [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285) `extra-widgets: [6.7] Find and replace bar`
 
 **Delivers:** A bar with find and replace fields, match options, a match count, and next and previous.
 
-**Builds on:** step 101, step 38, step 34, step 32, step 193, step 85.
+**Builds on:** step 101, step 38, step 34, step 32, step 215, step 85.
 
 **Mockups:** [xw-6.7-1.png](../mockups/xw-6.7-1.png)
 
@@ -4454,13 +4889,13 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Case, whole word, and regular expression options
 - [ ] Replace and Replace All through the Searchable trait
 
-### Step 272: Keyboard shortcuts editor
+### Step 297: Keyboard shortcuts editor
 
 **Issue:** [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) `extra-widgets: [6.8] Keyboard shortcuts editor`
 
 **Delivers:** A filterable table of actions and their shortcuts, edited with the shortcut field.
 
-**Builds on:** step 256, step 263, step 91, step 85.
+**Builds on:** step 281, step 288, step 91, step 85.
 
 **Mockups:** [xw-6.8-1.png](../mockups/xw-6.8-1.png)
 
@@ -4470,15 +4905,51 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] Conflict detection with reassign
 - [ ] Reset one or all
 
-### Step 273: Checkpoint: Extra widgets 3 released
+### Step 298: Charts
+
+**Issue:** [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474) `extra-widgets: [4.16] Charts: line, bar, area, and donut`
+
+**Delivers:** Line, bar, area, and donut charts that read in monochrome, with hover values and export.
+
+**Builds on:** step 27, step 101, step 158, step 163.
+
+**Mockups:** [xw-4.16-1.png](../mockups/xw-4.16-1.png)
+
+**Show on video:**
+
+- [ ] Line, bar, area, and donut charts draw as in the mockup
+- [ ] Series are distinguishable in pure black and white
+- [ ] Hover shows a tooltip; clicks emit events
+- [ ] A 100,000-point series draws in under 16 ms
+- [ ] The chart exports to PNG
+- [ ] Screen readers can read the values
+
+### Step 299: Dock layout
+
+**Issue:** [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) `extra-widgets: [5.5] Dock layout: tabbed panes that can be rearranged and pulled out`
+
+**Delivers:** Tabbed panes users can rearrange, float, and have restored.
+
+**Builds on:** step 86, step 99, step 152, step 217, step 292.
+
+**Mockups:** [xw-5.5-1.png](../mockups/xw-5.5-1.png)
+
+**Show on video:**
+
+- [ ] Panes can be tabbed together, moved to any side, and floated
+- [ ] Drop guides and the dithered preview match the mockup
+- [ ] The layout is restored on the next launch
+- [ ] Every pane can be reached and moved with the keyboard
+
+### Step 300: Checkpoint: Extra widgets 3 released
 
 **Video:** Tour the specialized widgets: column browser, icon grid, data grid, rule editor, wizard, settings dialog, find bar, and shortcuts editor.
 
-## Part 14: Remaining Pushrod backlog
+## Part 16: Remaining Pushrod backlog
 
-Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays last, as the distant future it was planned to be.
+Pushrod issues not needed by Chassis, in roadmap order, including the future tray icon and system notifications (after the SDL3 backend). Theming (Epic 8) stays last, as the distant future it was planned to be.
 
-### Step 274: Callback handles: disconnect, block, and unblock
+### Step 301: Callback handles: disconnect, block, and unblock
 
 **Issue:** [#99](https://github.com/KenSuenobu/rust-pushrod/issues/99) `pushrod: [9.7] Callback handles: disconnect, block, and unblock`
 
@@ -4491,21 +4962,7 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Disconnect removes; block suppresses until unblock
 - [ ] Scoped blocking restores state even on early return
 
-### Step 275: Application lifecycle: startup and close-request callbacks
-
-**Issue:** [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) `pushrod: [1.11] Application lifecycle: startup and close-request callbacks`
-
-**Delivers:** Run code before the first frame; confirm or veto closing the window.
-
-**Builds on:** step 4.
-
-**Show on video:**
-
-- [ ] `on_start` runs once before the first draw
-- [ ] `on_close_request` can veto
-- [ ] Tests via `Engine::dispatch`
-
-### Step 276: Grid layout
+### Step 302: Grid layout
 
 **Issue:** [#119](https://github.com/KenSuenobu/rust-pushrod/issues/119) `pushrod: [5.8] Grid layout`
 
@@ -4520,7 +4977,7 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Spans, stretch, alignment, spacing
 - [ ] Correct min/preferred sizes from cell hints
 
-### Step 277: Switch (on/off slide toggle)
+### Step 303: Switch (on/off slide toggle)
 
 **Issue:** [#86](https://github.com/KenSuenobu/rust-pushrod/issues/86) `pushrod: [2.17] Switch (on/off slide toggle)`
 
@@ -4534,7 +4991,7 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 
 - [ ] Click, drag, Space toggle
 
-### Step 278: Message bar (non-modal inline notice)
+### Step 304: Message bar (non-modal inline notice)
 
 **Issue:** [#89](https://github.com/KenSuenobu/rust-pushrod/issues/89) `pushrod: [2.20] Message bar (non-modal inline notice)`
 
@@ -4550,7 +5007,7 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Action buttons fire callbacks
 - [ ] Parts are retrievable and modifiable as described
 
-### Step 279: Busy spinner
+### Step 305: Busy spinner
 
 **Issue:** [#128](https://github.com/KenSuenobu/rust-pushrod/issues/128) `pushrod: [4.10] Busy spinner`
 
@@ -4566,13 +5023,13 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Static fallback in outline mode
 - [ ] Fits inline with text and inside buttons
 
-### Step 280: Selectable label text
+### Step 306: Selectable label text
 
 **Issue:** [#291](https://github.com/KenSuenobu/rust-pushrod/issues/291) `pushrod: [2.23] Selectable label text`
 
 **Delivers:** Text in labels can be selected with the mouse or keyboard and copied.
 
-**Builds on:** step 38, step 153, step 21.
+**Builds on:** step 38, step 149, step 21.
 
 **Mockups:** [2.23-1.png](../mockups/2.23-1.png)
 
@@ -4582,7 +5039,7 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Works across wrapped lines
 - [ ] No caret or editing; off by default
 
-### Step 281: Count badge on buttons, tabs, and rows
+### Step 307: Count badge on buttons, tabs, and rows
 
 **Issue:** [#292](https://github.com/KenSuenobu/rust-pushrod/issues/292) `pushrod: [2.24] Count badge on buttons, tabs, and rows`
 
@@ -4598,7 +5055,7 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Zero hides it; large counts are capped
 - [ ] Same look everywhere through one paint helper
 
-### Step 282: Empty-state text for list, table, and other views
+### Step 308: Empty-state text for list, table, and other views
 
 **Issue:** [#293](https://github.com/KenSuenobu/rust-pushrod/issues/293) `pushrod: [4.11] Empty-state text for list, table, and other views`
 
@@ -4614,13 +5071,13 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Table headers stay visible
 - [ ] Custom placeholder widget supported
 
-### Step 283: Arithmetic in number fields
+### Step 309: Arithmetic in number fields
 
 **Issue:** [#294](https://github.com/KenSuenobu/rust-pushrod/issues/294) `pushrod: [4.12] Arithmetic in number fields`
 
 **Delivers:** Type a simple calculation into a number field and it is replaced by the result.
 
-**Builds on:** step 38, step 229.
+**Builds on:** step 38, step 250.
 
 **Mockups:** [4.12-1.png](../mockups/4.12-1.png)
 
@@ -4630,7 +5087,7 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Result clamped and validated like typed numbers
 - [ ] Off by default; invalid expressions marked
 
-### Step 284: Dirty-rectangle redraw
+### Step 310: Dirty-rectangle redraw
 
 **Issue:** [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) `pushrod: [1.9] Dirty-rectangle redraw`
 
@@ -4644,13 +5101,13 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Golden tests (7.2) pass
 - [ ] Benchmark in the PR
 
-### Step 285: Chassis: Code editor find
+### Step 311: Chassis: Code editor find
 
 **Issue:** [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) `pushrod: [11.6] Chassis: Code editor find`
 
 **Delivers:** A find bar inside the editor: type to search, step through matches.
 
-**Builds on:** step 38, step 32, step 160.
+**Builds on:** step 38, step 32, step 182.
 
 **Mockups:** [11.6-1.png](../mockups/11.6-1.png)
 
@@ -4660,13 +5117,13 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Stepping wraps around the file
 - [ ] Escape returns focus to the editor at the current match
 
-### Step 286: Chassis: Code editor auto-indent and bracket matching
+### Step 312: Chassis: Code editor auto-indent and bracket matching
 
 **Issue:** [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) `pushrod: [11.7] Chassis: Code editor auto-indent and bracket matching`
 
 **Delivers:** New lines keep and adjust indentation, and the bracket matching the one at the caret is boxed.
 
-**Builds on:** step 162, step 160.
+**Builds on:** step 184, step 182.
 
 **Mockups:** [11.7-1.png](../mockups/11.7-1.png)
 
@@ -4676,13 +5133,13 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Typing '}' on a blank line outdents it
 - [ ] Matching brackets boxed; brackets in strings ignored
 
-### Step 287: Chassis: Code editor documentation, example, and tests
+### Step 313: Chassis: Code editor documentation, example, and tests
 
 **Issue:** [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) `pushrod: [11.9] Chassis: Code editor documentation, example, and tests`
 
 **Delivers:** Document the code editor on the site, ship an example editor, and cover it with golden-image tests.
 
-**Builds on:** step 46, step 163, step 285, step 286.
+**Builds on:** step 46, step 185, step 311, step 312.
 
 **Show on video:**
 
@@ -4690,7 +5147,43 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 - [ ] Golden images for each mockup state
 - [ ] Benchmarks in CI
 
-### Step 288: Theme for colors and metrics (future)
+### Step 314: Tray icon
+
+**Issue:** [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) `pushrod: [10.7] Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3)`
+
+**Delivers:** A tray icon with Pushrod's artwork and a Pushrod-drawn menu, on the SDL3 backend.
+
+**Builds on:** step 67, step 85, step 93, step 220.
+
+**Mockups:** [10.7-1.png](../mockups/10.7-1.png)
+
+**Show on video:**
+
+- [ ] The tray icon shows Pushrod's artwork at 1x and 2x and changes with `set_icon`
+- [ ] Left-click opens Pushrod's own menu next to the icon on platforms that report left clicks; elsewhere the OS menu shows the same items
+- [ ] Menu items run their actions; `TrayClicked` is emitted
+- [ ] `is_supported()` is false on the SDL2 backend and on desktops without a tray
+- [ ] A sample "sync tool" example runs with its window closed
+
+### Step 315: System notifications
+
+**Issue:** [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) `pushrod: [10.8] System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't`
+
+**Delivers:** One notify call: a toast while the window is visible, the system's notification while it isn't.
+
+**Builds on:** step 220, step 278.
+
+**Mockups:** [10.8-1.png](../mockups/10.8-1.png)
+
+**Show on video:**
+
+- [ ] With the window visible, `ui.notify` shows a toast
+- [ ] With the window hidden or minimized, a system notification appears on Linux, macOS, and Windows
+- [ ] Clicking it raises the window and emits `NotificationActivated`
+- [ ] A setting forces toasts only or system notifications only
+- [ ] Without the `notifications` feature, `notify` falls back to toasts
+
+### Step 316: Theme for colors and metrics (future)
 
 **Issue:** [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) `pushrod: [8.1] Theme for colors and metrics (future)`
 
@@ -4702,14 +5195,32 @@ Pushrod issues not needed by Chassis, in roadmap order. Theming (Epic 8) stays l
 
 - [ ] (Future) classic theme matches goldens
 
-### Step 289: Skins: image-based widget rendering (future)
+### Step 317: Skins: image-based widget rendering (future)
 
 **Issue:** [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) `pushrod: [8.2] Skins: image-based widget rendering (future)`
 
 **Delivers:** Let a skin replace paint with nine-slice images.
 
-**Builds on:** step 288.
+**Builds on:** step 316.
 
 **Show on video:**
 
 - [ ] (Future) sample skin renders the gallery
+## Part 17: Research backlog
+
+Ideas that are not scheduled. Each issue says what would have to change before it is reopened. Nothing above depends on them.
+
+### Step 318: Research: Atari ST / TOS backend
+
+**Issue:** [#108](https://github.com/KenSuenobu/rust-pushrod/issues/108) `pushrod: [10.4] Research: Atari ST / TOS backend`
+
+**Delivers:** Research only: run Pushrod applications on an Atari ST. Reopen when Rust's m68k target reliably builds `core` and `alloc` for a plain 68000 (see the issue's research status).
+
+**Builds on:** step 5, step 161, step 219.
+
+**Show on video:**
+
+- [ ] A Pushrod form with a button and callback runs in the Hatari emulator
+- [ ] Size and speed measured and documented
+- [ ] Runs on real ST hardware
+

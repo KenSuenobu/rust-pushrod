@@ -19,9 +19,9 @@ developers know what to expect and what to propose.
 
 **Performance.** A flat widget is a fill, a border, and some text. That is cheap on any GPU and
 on SDL2's software renderer, and it stays cheap on slow and vintage hardware (the outline drawing
-mode and the possible Atari ST target depend on it). Each widget paints into its own texture only
+mode, and the Atari ST target being researched, depend on it). Each widget paints into its own texture only
 when it changes, and frames are composed by blitting those textures. There is no per-frame
-shading, blurring, or blending to pay for.
+shading, blurring, or blending to pay for, apart from the one modal backdrop described below.
 
 **A clean, consistent look.** Every widget is drawn from the same few primitives, so a dialog
 looks like one piece no matter who wrote its widgets. Pushrod draws everything itself, with no
@@ -56,14 +56,23 @@ Each widget's exact look and behavior is specified in its own roadmap file under
 
 ## What Pushrod doesn't do
 
-- No glass, translucency, or blur.
+- No glass, translucency, or blur, with one deliberate exception: behind a modal dialog, the
+  window is lightly darkened and softened so the dialog stands out. It is done on the GPU by
+  scaling the frame down and back up, with no CPU pixel work, and an application can turn it off
+  (`ModalStyle`). The dialog itself stays flat, with GEM's outlined frame.
 - No beveled edges, 3D shading, or embossing.
 - No rounded corners on widgets.
 - No gradients and no shadows, including under menus and pop-ups. (Pop-up shadows may be
   reconsidered after the MVP; they aren't needed for the look.)
 - No decorative animation. Animation only where it carries information (a progress bar's busy
-  mode, the busy spinner), and it stops when nothing is happening.
-- No OS-native menus, dialogs, or controls.
+  mode, the busy spinner), and it stops when nothing is happening. Short transitions that show
+  where something goes (a drawer or expander opening, a toast arriving) are allowed: they move or
+  resize, never fade, and are off when the user asks for reduced motion.
+- No OS-native menus, dialogs, or controls. **Inside the window, Pushrod draws everything,** so an
+  application looks and behaves the same on every system: controls, menus, dialogs, pointer
+  shapes, and notifications such as toasts. **Outside the window, Pushrod works with the
+  operating system** and supplies its own artwork where it can: the window frame, the taskbar or
+  dock icon, the clipboard, and, in the future, a tray icon and system notifications.
 - No widget added just because another toolkit has it. If ordinary applications don't need it,
   it is parked.
 

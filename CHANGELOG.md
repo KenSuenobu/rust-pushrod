@@ -18,6 +18,9 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Changed
 
 - [0] Chassis v3 roadmap proposed in docs/ROADMAP_CHASSIS_V3.md for review, revised 2026-12-08: IDE debugging hand-off, IDE bridges, project targets, and the code editor tier 2 moved last [kenji]
+- [0] Public release hardening review: issues #452 to #462 become Order of Execution Part 7, with #113 and #26 moved forward [kenji]
+- [0] Polish and widget survey: pointer shapes (#101) and #465 to #479 added to the roadmaps and the Order of Execution [kenji]
+- [0] Design decisions: keep the modal backdrop blur (#433 closed), allow short transitions, state the inside/outside-the-window rule; minimum Rust version stays near the latest stable; Atari ST (#108) moved to a research backlog and Chassis 6.6 (#224) narrowed to the backend choice; tray icon (#481) and system notifications (#482) recorded as future issues [kenji]
 
 ## [0.4.8] - 2026-12-05
 

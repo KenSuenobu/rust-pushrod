@@ -1466,20 +1466,12 @@
      "order": 5
     },
     {
-     "number": 108,
-     "url": "https://github.com/KenSuenobu/rust-pushrod/issues/108",
-     "title": "pushrod: [10.4] Experimental: Atari ST / TOS backend",
-     "phase": "Pushrod prerequisites",
-     "kind": "Pushrod",
-     "order": 6
-    },
-    {
      "number": 135,
      "url": "https://github.com/KenSuenobu/rust-pushrod/issues/135",
      "title": "pushrod: [10.5] SDL3 backend (pushrod-sdl3)",
      "phase": "Pushrod prerequisites",
      "kind": "Pushrod",
-     "order": 7
+     "order": 6
     },
     {
      "number": 200,
@@ -1487,7 +1479,7 @@
      "title": "chassis: [1.5] Workspace settings",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 8
+     "order": 7
     },
     {
      "number": 201,
@@ -1495,7 +1487,7 @@
      "title": "chassis: [2.7] Menu editor",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 9
+     "order": 8
     },
     {
      "number": 202,
@@ -1503,7 +1495,7 @@
      "title": "chassis: [3.9] Form preview",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 10
+     "order": 9
     },
     {
      "number": 203,
@@ -1511,7 +1503,7 @@
      "title": "chassis: [4.5] Multiple selection editing",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 11
+     "order": 10
     },
     {
      "number": 204,
@@ -1519,7 +1511,7 @@
      "title": "chassis: [6.3] Error list",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 12
+     "order": 11
     },
     {
      "number": 205,
@@ -1527,7 +1519,7 @@
      "title": "chassis: [6.4] Project templates",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 13
+     "order": 12
     },
     {
      "number": 206,
@@ -1535,7 +1527,7 @@
      "title": "chassis: [7.4] Packaging and releases",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 14
+     "order": 13
     },
     {
      "number": 216,
@@ -1543,7 +1535,7 @@
      "title": "chassis: [1.6] Find in project",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 15
+     "order": 14
     },
     {
      "number": 217,
@@ -1551,7 +1543,7 @@
      "title": "chassis: [1.7] Multiple windows per project",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 16
+     "order": 15
     },
     {
      "number": 218,
@@ -1559,7 +1551,7 @@
      "title": "chassis: [2.9] Localization",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 17
+     "order": 16
     },
     {
      "number": 219,
@@ -1567,7 +1559,7 @@
      "title": "chassis: [2.10] Source control status",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 18
+     "order": 17
     },
     {
      "number": 220,
@@ -1575,7 +1567,7 @@
      "title": "chassis: [3.10] Visual form inheritance",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 19
+     "order": 18
     },
     {
      "number": 221,
@@ -1583,7 +1575,7 @@
      "title": "chassis: [3.11] Accessibility and usability checks",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 20
+     "order": 19
     },
     {
      "number": 222,
@@ -1591,7 +1583,7 @@
      "title": "chassis: [4.6] Data bindings in the inspector",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 21
+     "order": 20
     },
     {
      "number": 223,
@@ -1599,15 +1591,15 @@
      "title": "chassis: [5.8] Code intelligence with rust-analyzer",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 22
+     "order": 21
     },
     {
      "number": 224,
      "url": "https://github.com/KenSuenobu/rust-pushrod/issues/224",
-     "title": "chassis: [6.6] Build targets, including the Atari ST",
+     "title": "chassis: [6.6] Backend choice: SDL2 or SDL3",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 23
+     "order": 22
     },
     {
      "number": 312,
@@ -1615,7 +1607,7 @@
      "title": "chassis: [9.1] Command catalog: every designer command by name, with typed arguments",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 24
+     "order": 23
     },
     {
      "number": 313,
@@ -1623,7 +1615,7 @@
      "title": "chassis: [9.2] MCP server inside Chassis",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 25
+     "order": 24
     },
     {
      "number": 314,
@@ -1631,7 +1623,7 @@
      "title": "chassis: [9.3] Assistant tools: read the project",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 26
+     "order": 25
     },
     {
      "number": 315,
@@ -1639,7 +1631,7 @@
      "title": "chassis: [9.4] Assistant tools: edit forms and resources",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 27
+     "order": 26
     },
     {
      "number": 316,
@@ -1647,7 +1639,7 @@
      "title": "chassis: [9.5] Assistant tools: events, handler code, and builds",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 28
+     "order": 27
     },
     {
      "number": 317,
@@ -1655,7 +1647,7 @@
      "title": "chassis: [9.6] Assistant tool: a picture of the form",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 29
+     "order": 28
     },
     {
      "number": 318,
@@ -1663,7 +1655,7 @@
      "title": "chassis: [9.7] Assistant activity, review mode, and safety",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 30
+     "order": 29
     },
     {
      "number": 319,
@@ -1671,7 +1663,7 @@
      "title": "chassis: [9.8] Connect dialog and assistant guide",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 31
+     "order": 30
     },
     {
      "number": 322,
@@ -1679,7 +1671,7 @@
      "title": "chassis: [9.10] Assistant settings: every check is configurable",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 32
+     "order": 31
     },
     {
      "number": 320,
@@ -1687,7 +1679,7 @@
      "title": "chassis: [9.9] Assistant drawer: chat inside Chassis",
      "phase": "Chassis v2",
      "kind": "Chassis",
-     "order": 33
+     "order": 32
     }
    ]
   },
