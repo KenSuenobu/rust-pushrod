@@ -52,17 +52,40 @@ MVP scope: **68 of 134 active issues**, delivered in two release stages. The MVP
 
 Everything else (actions and shortcuts, bindings, drag and drop, lists, tables, tabs, menus, toolbars, file chooser, text areas, multiple windows, the SDL3 backend, Chassis design mode, theming) follows the MVP.
 
+## Release 1.0
+
+The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x on crates.io). **Pushrod 1.0** is the first release with a semver promise, and it ships **together with the Chassis MVP** ([`ROADMAP_CHASSIS.md`](ROADMAP_CHASSIS.md#mvp-definition)). Decided in the 1.0 scope review (2026-12-09); the GitHub milestone is **Pushrod 1.0**, and the work order is in [Release plan: Pushrod 1.0 and the Chassis MVP](roadmaps/ORDER_OF_EXECUTION.md#release-plan-pushrod-10-and-the-chassis-mvp).
+
+**In 1.0** (32 issues): only what the core and the key Chassis features need.
+
+- **Fixes to MVP widgets:** #431, #432, #434, #436, #437, #438, #439, #457.
+- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453), texture lifetime safety 7.11 (#454), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462).
+- **API freeze:** application lifecycle 1.11 (#26), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
+- **What Chassis needs from the core:** design-mode hooks 6.9 (#68), event filters 9.3 (#95), drawing modes 10.1 (#105), layers and invalidation 1.20 (#113), flow layout 5.10 (#121).
+- **Widgets:** multi-line text area 2.18 (#87), context menus 2.19 (#88) and the text field's menu 2.26 (#443), tooltips 2.13 (#77), choice button 3.6 (#44).
+- **Polish:** keyboard-only focus ring 1.31 (#465), pointer shapes 9.9 (#101), form validation 6.14 (#466), remembered window and layout state 1.32 (#467), locale 1.33 (#468).
+
+**Decisions.**
+
+- **Multiple windows** ship in 1.x (1.16 (#82)); 1.0 settles only the API shape (1.36 (#484)) so they can be added without breaking changes.
+- **SDL3** is a separate backend crate in a 1.x (10.5 (#135)), once SDL3 itself is mature. The backend trait grows only through methods with default implementations.
+- **no_std** is dropped: the core requires `std` (10.3 (#107), closed as not planned).
+- **Form file format** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters ([`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
+- **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
+
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), Caps Lock indicator 2.25 (#441), primary selection 1.29 (#442), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471), gestures 9.12 (#472), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog.
+
 ## Epics
 
 | Epic | Title | Summary | Issues | MVP issues |
 |---|---|---|---|---|
-| 1 (#11) | Core: behavior flags, focus, timing, and performance | Shared behavior every widget gets for free: behavior flags and visual states, event masks, keyboard focus and mnemonics, timers, GPU text, and tree editing. | 35 | 21 |
+| 1 (#11) | Core: behavior flags, focus, timing, and performance | Shared behavior every widget gets for free: behavior flags and visual states, event masks, keyboard focus and mnemonics, timers, GPU text, and tree editing. | 36 | 21 |
 | 2 (#12) | Core dialog widgets | The widgets every dialog needs: labels, buttons, check boxes, radio groups, text fields, images, alerts, menus, tooltips, toolbars, and more. | 26 | 10 |
 | 3 (#13) | Value and choice controls | Scroll bar, slider, group box, choice button, split view, and expander. | 6 | 3 |
 | 4 (#14) | Lists, tables, progress, spin boxes, and tabs | Progress bar, spin box, tab view, list view, table view, and combo box. | 9 | 1 |
 | 5 (#15) | Composition, clipping, and layout managers | Clip children to parents, composite widgets with retrievable parts, a scrollable Container with its own content area, autoresizing, and simple, extensible layout managers. | 11 | 6 |
 | 6 (#16) | Forms and form files (foundation for Chassis) | Widget registry, property introspection, a binary form file format, loader and writer, generated ID constants, modal dialogs, named actions, and design-mode hooks. | 14 | 10 |
-| 7 (#17) | Quality, documentation, and release | CI, golden-image tests, a widget gallery, a guide for writing widgets, a changelog, and the crates.io release. | 17 | 10 |
+| 7 (#17) | Quality, documentation, and release | CI, golden-image tests, a widget gallery, a guide for writing widgets, a changelog, and the crates.io release. | 18 | 10 |
 | 8 (#18) | Theming and skins (distant future) | Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; different looks can already be built as separate widget libraries (1.22). | 3 | 0 |
 | 9 (#79) | Event model and callbacks | A modern event vocabulary, capture/bubble propagation, reusable input controllers, event filters, actions and shortcuts, property bindings, callback handles, and drag and drop. | 12 | 5 |
 | 10 (#103) | Rendering backends, drawing modes, and vintage hardware | Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral paint API, high-DPI, live vs. outline drawing for slow and vintage machines, a no_std core, future desktop integration (tray icon and system notifications), and an Atari ST backend kept for research. | 8 | 2 |
@@ -119,7 +142,7 @@ Findings from Raph Levien's *Advice for the Next 100 Rust GUIs* (Linebender, 202
 | Input methods (IME) are hard and often incomplete | 1.19 (#112), 2.6 (#32) |
 | Layers avoid re-rendering but cost memory; use hints like repaint boundaries | 1.20 (#113), 10.2 (#106) |
 | Retained mode needs stable identity and reliable caching | Stable `WidgetId`s throughout; layout and atlas caching |
-| Clear module boundaries with specs; separate the design layer from the engine | 7.6 (#114), 10.3 (#107) |
+| Clear module boundaries with specs; separate the design layer from the engine | 7.6 (#114) (10.3 (#107), a `no_std` core, was dropped for 1.0) |
 | Virtualized lists need an incremental data-model interface | 4.5 (#52) |
 | Precompute the static parts of a design | 6.4 (#63) |
 | Performance gaps signal missed optimizations; measure | 7.7 (#115) |
@@ -207,6 +230,7 @@ Shared behavior every widget gets for free: behavior flags and visual states, ev
 | 1.33 (#468) | Locale: number and date formatting, and translations of Pushrod's own text | Locale-aware numbers and dates, and translations of Pushrod's own text. | `enhancement`, `parallelizable`, `size/M`, `text`, `usability` | Y | N | M | `src/locale.rs` (new), `pushrod-widgets` |
 | 1.34 (#469) | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion | Smooth position and size changes with easing, finishing at once for reduced motion. | `enhancement`, `parallelizable`, `rendering`, `size/M` | Y | N | M | `src/animation.rs` (new), `src/engine.rs` |
 | 1.35 (#473) | Render a widget to an image | Render any widget to an RGBA image or PNG, with or without a window. | `api`, `enhancement`, `parallelizable`, `rendering`, `size/S` | Y | N | S | `src/engine.rs`, `src/backend/`, `pushrod-sdl2/src/backend.rs` |
+| 1.36 (#484) | Multiple windows: settle the application and window API before 1.0 | Design the multi-window API now, with today's single-window start-up as its one-window case, so multiple windows (#82) ship in 1.x without breaking changes. | `architecture`, `core`, `enhancement`, `parallelizable`, `size/M` | Y | 1.0 | M | `src/engine.rs`, `pushrod-sdl2`, `docs/specs/` |
 
 ### 1.1 (#19): Widget behavior flags and visual states
 
@@ -1188,6 +1212,25 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 
 **Documentation.** Add `pushrod-docs/docs/guides/rendering-to-images.md` ("Rendering widgets to images", in **Guides**)
 
+
+### 1.36 (#484): Multiple windows: settle the application and window API before 1.0
+
+**Problem Statement.** Multiple windows (1.16 (#82)) give each OS window its own engine, which changes how an application starts and how the run loop owns windows. If 1.0 freezes today's single-window entry point, adding multiple windows in a 1.x would break it.
+
+**Solution / Scope.** Design the multi-window API before 1.0, with today's single-window start-up as its one-window case; shipping multiple windows stays in 1.x (#82). Decide how an application owns windows and how the run loop dispatches events by window; how callbacks reach state shared across windows and learn their window; per-window close requests, with the application quitting when the last window closes (aligns with 1.11 (#26)); modal dialogs owned by a parent window. Types that will gain window-related fields or variants become `#[non_exhaustive]` now.
+
+**Acceptance Criteria.**
+
+- A written design in `docs/specs/`, with the single-window case shown as a subset
+- Any public type or signature that would have to change for multiple windows is changed (or made `#[non_exhaustive]`) before 1.0
+- Examples, the Showcase and Chassis build unchanged, or with changes listed in the changelog
+- #82 is updated to implement against this design in 1.x without breaking changes
+
+**Parallelism / Dependencies.** Parallelizable. Requires 1.11 (#26). Enables 1.16 (#82) and 7.18 (#485).
+
+**Technical Stack.** Rust, `src/engine.rs`, `pushrod-sdl2`
+
+**Documentation.** A `docs/specs/` page for the application and window model; update the application guide in `pushrod-docs/` if start-up code changes.
 
 ## Epic 2: Core dialog widgets (#12)
 
@@ -2415,6 +2458,7 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 | 7.15 (#460) | Run the core crate's tests under Miri | The core crate's tests run under Miri in CI. | `ci`, `quality`, `reliability`, `size/S` | Y | N | S | `.github/workflows/ci.yml`, `src/` |
 | 7.16 (#461) | Fuzz and property tests for form files, resources, masks, validators, and text editing | Fuzz targets for form files, resources, masks, and validators, and property tests for text editing. | `forms`, `quality`, `reliability`, `size/M`, `text` | Y | N | M | `fuzz/` (new), `pushrod-widgets/tests/` |
 | 7.17 (#462) | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot | `SECURITY.md`, `cargo-deny`, and Dependabot. | `ci`, `documentation`, `quality`, `release`, `size/S` | Y | N | S | `SECURITY.md` (new), `deny.toml` (new), `.github/` |
+| 7.18 (#485) | API freeze review for 1.0: backend trait, form format promise, and semver checks | One review of the public API and the form format before the 1.0 tag, so planned 1.x work is additive; `cargo semver-checks` in CI. | `architecture`, `quality`, `release`, `size/M` | N | 1.0 | M | `src/`, `pushrod-widgets`, `pushrod-sdl2`, `docs/FORM_FORMAT.md` |
 
 ### 7.1 (#69): CI: build, test, clippy, fmt, doc with SDL2
 
@@ -2844,6 +2888,33 @@ Pushrod is Apache-2.0 and ships the Open Sans font under the OFL, so dependency 
 
 **Documentation.** Link `SECURITY.md` from the docs site's footer or about page in `pushrod-docs/`.
 
+
+### 7.18 (#485): API freeze review for 1.0: backend trait, form format promise, and semver checks
+
+**Problem Statement.** Pushrod 1.0 promises semantic versioning: nothing public may break until 2.0. Before the tag, the public API of `pushrod`, `pushrod-widgets` and `pushrod-sdl2`, and the form file format, need one deliberate review so that planned 1.x work can be added without breaking changes.
+
+**Solution / Scope.**
+
+- **Backend trait:** can grow only through methods with default implementations, so `pushrod-sdl3` (10.5 (#135)) arrives in a 1.x without breaking 1.0 backends or applications; no SDL types in the core or widget APIs.
+- **Form file format:** version 1 is frozen at 1.0; 1.x may only add (records, properties or widget types that older loaders skip), never remove or change; larger changes wait for 2.0 with a converter from version 1. Written into `FORM_FORMAT.md` and tested against committed version-1 sample forms.
+- **Planned 1.x additions:** confirm each can be added without breaking changes, or change the API now. This covers multiple windows (#82, shape in 1.36 (#484)), combo box (#53), spin box (#49), callback handles (#99), bindings (#98), right-to-left layout (#471) and theming (Epic 8).
+- **Mechanics:** `#[non_exhaustive]` enums and option structs where they will grow, builders instead of public fields, sealed traits where outside implementations aren't supported, no unintended public dependency types, and `cargo semver-checks` in CI.
+- **MSRV policy:** stays near the latest stable; raising it is allowed in a minor release.
+- **Out of scope:** a `no_std` core (10.3 (#107)) is dropped.
+
+**Acceptance Criteria.**
+
+- A written review lists every public item changed for 1.0 and why
+- The backend trait's growth rule is documented, and a test backend implements only the required methods
+- `FORM_FORMAT.md` states the 1.x compatibility promise, and a test loads the committed version-1 sample forms
+- `cargo semver-checks` runs in CI against the latest published version
+- The MSRV policy is in the README and the docs site
+
+**Parallelism / Dependencies.** Not parallelizable: last before the 1.0 tag. Requires 1.36 (#484), 6.9 (#68), 1.11 (#26), 7.16 (#461).
+
+**Technical Stack.** Rust, `cargo semver-checks`
+
+**Documentation.** A stability and versioning page in `pushrod-docs/` (semver, MSRV, form format promise).
 
 ## Epic 8: Theming and skins (distant future) (#18)
 
@@ -3299,12 +3370,12 @@ Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral
 
 **Scope.** Add a feedback mode (live or outline) for anything that moves or resizes; route all painting through a small backend-neutral `Painter` trait whose default backend is SDL2 with GPU texture caching; split out a `no_std` + `alloc` core; and, after the SDL3 backend, add a tray icon (10.7) and system notifications (10.8). The Atari ST/TOS backend (10.4) is parked as research until Rust's m68k support is reliable. SDL2 remains the default and does the heavy lifting on modern systems.
 
-**Dependencies.** The backend-neutral paint API (10.2 (#106)) is MVP and should land before the widget count grows. Drawing modes (10.1 (#105)) follow the input controllers (9.4 (#96)). The no_std core (10.3 (#107)) is future work. The tray icon (10.7 (#481)) and system notifications (10.8 (#482)) need the SDL3 backend (10.5 (#135)). The Atari ST backend (10.4 (#108)) is research only and nothing depends on it.
+**Dependencies.** The backend-neutral paint API (10.2 (#106)) is MVP and should land before the widget count grows. Drawing modes (10.1 (#105)) follow the input controllers (9.4 (#96)). The no_std core (10.3 (#107)) was dropped in the 1.0 scope review: the core requires `std`. The tray icon (10.7 (#481)) and system notifications (10.8 (#482)) need the SDL3 backend (10.5 (#135)). The Atari ST backend (10.4 (#108)) is research only and nothing depends on it.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
 | 10.1 (#105) | Drawing modes: live or outline feedback while moving and resizing | Live mode redraws content as things move; outline mode shows only a dotted rectangle until the move ends. Switchable at run time, with a system-wide event. | `chassis`, `core`, `enhancement`, `parallelizable`, `performance`, `portability`, `size/M` | Y | N | M | `src/engine.rs`, `src/cache.rs`, `src/controllers.rs` |
-| 10.3 (#107) | no_std + alloc core crate | Split the widget tree, events, and widgets into a core crate that builds without the standard library. | `core`, `enhancement`, `future`, `parallelizable`, `portability`, `size/L` | Y | N | L | `src/lib.rs`, `Cargo.toml`, `pushrod-widgets/Cargo.toml` |
+| 10.3 (#107) | no_std + alloc core crate | Split the widget tree, events, and widgets into a core crate that builds without the standard library. | `core`, `enhancement`, `future`, `parallelizable`, `portability`, `size/L` | Y | Dropped | L | `src/lib.rs`, `Cargo.toml`, `pushrod-widgets/Cargo.toml` |
 | 10.4 (#108) | Research: Atari ST / TOS backend | Research only: run Pushrod applications on an Atari ST. Reopen when Rust's m68k target reliably builds `core` and `alloc` for a plain 68000. | `enhancement`, `future`, `portability`, `research`, `size/L` | Y | N | L | `pushrod-tos (new crate)` |
 | 10.5 (#135) | SDL3 backend (pushrod-sdl3) | A second backend crate on SDL3, a drop-in replacement for pushrod-sdl2. | `enhancement`, `parallelizable`, `platform`, `rendering`, `size/M` | Y | N | M | `pushrod-sdl3/ (new crate)` |
 | 10.7 (#481) | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) | A tray icon with Pushrod's artwork and a Pushrod-drawn menu, on the SDL3 backend. | `enhancement`, `future`, `platform`, `size/M` | Y | N | M | `src/desktop/tray.rs` (new), `pushrod-sdl3/src/tray.rs` (new) |
@@ -3374,6 +3445,8 @@ Like every widget, it can also receive application-defined custom events in `han
 **Documentation.** Docusaurus page: `pushrod-docs/docs/platforms/backend-neutral-paint-api.md` ("Backend-neutral paint API", Platforms, new). Guides: 'Backends' section. Rustdoc: `Painter` trait, `Sdl2Painter`, `CachePolicy`. Examples: Test backend used in widget tests. Screenshots: n/a.
 
 ### 10.3 (#107): no_std + alloc core crate
+
+**Status (2026-12-09).** Dropped in the 1.0 scope review and closed as not planned: the core requires `std`. Kept for the record.
 
 **Problem Statement.** Vintage targets have no Rust standard library; Rust's m68k bare-metal target builds only `core` and `alloc`.
 
@@ -3963,7 +4036,7 @@ Work in this order. Items in the same step can be done in parallel unless their 
 - 1.16 (#82) Multiple windows: separate OS windows, each with its own engine
 - 6.8 (#67) Bind actions by name from form files
 - 6.9 (#68) Design-mode hooks for Chassis
-- 10.3 (#107) no_std + alloc core crate
+- 10.3 (#107) no_std + alloc core crate (dropped)
 - 1.20 (#113) Layers and invalidation: cache hints, texture memory budget, incremental pipeline
 - 1.22 (#131) Widget libraries: extend or replace pushrod-widgets
 - 10.5 (#135) SDL3 backend (pushrod-sdl3)

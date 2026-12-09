@@ -49,6 +49,19 @@ only requires the length to be at least `56`).
 - A reader accepts its own version and older, and rejects a newer one (`UnsupportedVersion`).
 - New properties do **not** need a bump: they use new tags (see below) that old readers skip.
 
+### Compatibility promise
+
+From Pushrod 1.0, format version 1 is frozen:
+
+- **1.x only adds.** A 1.x release may add records, property tags or widget types that older readers
+  skip; it never removes or changes the meaning of anything a version-1 reader understands. Every 1.x
+  reader still loads every version-1 file.
+- **Larger changes wait for 2.0**, and 2.0 ships a converter that turns version-1 files into the new
+  format.
+
+The API freeze review (7.18, #485) adds a test that loads committed version-1 sample forms with every
+release.
+
 ## Strings
 
 The string pool is `count: u32`, then each string as `length: u32` and that many UTF-8 bytes.
