@@ -304,8 +304,8 @@ debugging and the other [Chassis V3](ROADMAP_CHASSIS_V3.md) features are not par
 | 3 ([#159](https://github.com/KenSuenobu/rust-pushrod/issues/159)) | Form designer | Design surface, palette, drag and drop, selection, snapping, containers, layouts, and undo. | 11 | 8 |
 | 4 ([#160](https://github.com/KenSuenobu/rust-pushrod/issues/160)) | Inspector | The right-hand drawer: identity, typed property editors, names and IDs. | 6 | 4 |
 | 5 ([#161](https://github.com/KenSuenobu/rust-pushrod/issues/161)) | Events and code | Events menu with code indicators, inspector Events tab, handler creation, the code view, and generated wiring. | 8 | 7 |
-| 6 ([#162](https://github.com/KenSuenobu/rust-pushrod/issues/162)) | Build and run | Code generation rules, a command-line generator, build and run, error list, templates. | 6 | 3 |
-| 7 ([#163](https://github.com/KenSuenobu/rust-pushrod/issues/163)) | Quality, documentation, and release | CI and golden screenshots, documentation, the sample project, packaging. | 4 | 3 |
+| 6 ([#162](https://github.com/KenSuenobu/rust-pushrod/issues/162)) | Build and run | Code generation rules, a command-line generator, build and run, error list, templates. | 7 | 3 |
+| 7 ([#163](https://github.com/KenSuenobu/rust-pushrod/issues/163)) | Quality, documentation, and release | CI and golden screenshots, documentation, the sample project, packaging. | 5 | 3 |
 | 8 ([#207](https://github.com/KenSuenobu/rust-pushrod/issues/207)) | Example projects | Small, complete applications built with Chassis at the MVP, kept in the repository for learning and testing. | 8 | 0 |
 | 9 ([#311](https://github.com/KenSuenobu/rust-pushrod/issues/311)) | AI assistant (MCP) | Let an AI assistant such as Claude see and edit the open project through the Model Context Protocol, then offer the same help inside Chassis. | 10 | 0 |
 
@@ -1318,6 +1318,7 @@ Code generation rules, a command-line generator, build and run, error list, temp
 | 6.4 ([#205](https://github.com/KenSuenobu/rust-pushrod/issues/205)) | Project templates | Start from an empty app, a dialog app, or the contacts sample. | `chassis`, `chassis-v2`, `parallelizable`, `project`, `size/S` | Y | N | post | S | `chassis/templates/` |
 | 6.5 ([#167](https://github.com/KenSuenobu/rust-pushrod/issues/167)) | Command-line generator | `chassis generate` regenerates IDs and wiring without opening the UI. | `chassis`, `chassis-mvp`, `cli`, `codegen`, `parallelizable`, `size/S` | Y | Y | M1 | S | `chassis/src/cli.rs` |
 | 6.6 ([#224](https://github.com/KenSuenobu/rust-pushrod/issues/224)) | Backend choice: SDL2 or SDL3 | Choose the project's backend, SDL2 or SDL3 (when available), next to Run; Chassis sets the Cargo feature. | `build`, `chassis`, `chassis-v2`, `parallelizable`, `size/M` | Y | N | post | M | `chassis/src/build/backend.rs` |
+| 6.7 ([#489](https://github.com/KenSuenobu/rust-pushrod/issues/489)) | Project setting: file chooser (Pushrod, or native on Windows and macOS) | Pick the project's file chooser style; Chassis regenerates the start-up code. Linux always uses Pushrod's. | `chassis`, `chassis-v2`, `codegen`, `project`, `size/S` | N | N | post | S | `chassis/src/project/settings.rs`, `chassis/src/codegen/` |
 
 ### 6.1: Code generation rules
 
@@ -1437,6 +1438,34 @@ Code generation rules, a command-line generator, build and run, error list, temp
 
 **Documentation.** `pushrod-docs/docs/chassis/getting-started.md` ("Getting started with Chassis", Chassis group, update).
 
+### 6.7: Project setting: file chooser (Pushrod, or native on Windows and macOS)
+
+*Issue [#489](https://github.com/KenSuenobu/rust-pushrod/issues/489) · Chassis v2*
+
+**Problem Statement.** A project should decide in one place whether its Open and Save dialogs are Pushrod's chooser or the system's (Pushrod 2.27).
+
+**Solution / Scope.**
+
+- **Project Settings → Platform → File chooser:**
+  - **Pushrod (same on every platform)**, the default;
+  - **Native on Windows and macOS, Pushrod elsewhere.**
+- `chassis generate` writes the matching call into generated start-up code, never user code.
+- Preview and Run use the setting. The designer always uses Pushrod's chooser.
+- Help text says Linux and other systems always use Pushrod's chooser, and that a Flatpak build needs a filesystem permission for it (7.5).
+- Templates default to Pushrod.
+
+**Acceptance Criteria.**
+
+- The setting is saved and regenerates start-up code.
+- Run shows the chosen style on Windows and macOS, and Pushrod's chooser on Linux.
+- Changing the setting never edits user code.
+
+**Parallelism / Dependencies.** Not parallelizable. Chassis: 6.1 ([#165](https://github.com/KenSuenobu/rust-pushrod/issues/165)), 6.5 ([#167](https://github.com/KenSuenobu/rust-pushrod/issues/167)). Pushrod: Pushrod 2.27 [#488](https://github.com/KenSuenobu/rust-pushrod/issues/488) File chooser: optional native chooser on Windows and macOS.
+
+**Technical Stack.** Rust, Chassis code generation.
+
+**Documentation.** `pushrod-docs/docs/chassis/` projects page, section "File chooser". Screenshot: `chassis-project-file-chooser.png`.
+
 ## Epic 7: Quality, documentation, and release ([#163](https://github.com/KenSuenobu/rust-pushrod/issues/163))
 
 CI and golden screenshots, documentation, the sample project, packaging.
@@ -1451,6 +1480,7 @@ CI and golden screenshots, documentation, the sample project, packaging.
 | 7.2 ([#198](https://github.com/KenSuenobu/rust-pushrod/issues/198)) | Chassis documentation | A Chassis section on the docs site with a start-to-finish tutorial. | `chassis`, `chassis-mvp`, `documentation`, `parallelizable`, `size/M` | Y | Y | M5 | M | `pushrod-docs/docs/chassis/` |
 | 7.3 ([#199](https://github.com/KenSuenobu/rust-pushrod/issues/199)) | Sample project: the Pushrod Showcase, rebuilt in Chassis | The Pushrod Showcase, designed in Chassis: every page a form, resizable, with fictional data only. | `chassis`, `chassis-mvp`, `example`, `parallelizable`, `size/L` | Y | Y | M5 | L | `examples/chassis-showcase/`, `pushrod-docs` |
 | 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)) | Packaging and releases | `cargo install chassis` and downloadable builds. | `chassis`, `chassis-v2`, `parallelizable`, `release`, `size/M` | Y | N | post | M | `chassis/Cargo.toml`, `.github/workflows/release.yml` |
+| 7.5 ([#490](https://github.com/KenSuenobu/rust-pushrod/issues/490)) | Package apps as Flatpak with justified filesystem permissions | Package → Flatpak for the project, with a filesystem permission chosen and justified so Pushrod's chooser can see the user's files. | `chassis`, `chassis-v2`, `parallelizable`, `platform`, `release`, `size/M` | Y | N | post | M | `chassis/src/package/flatpak.rs` (new), `chassis/src/project/settings.rs` |
 
 ### 7.1: CI and golden screenshots
 
@@ -1530,6 +1560,34 @@ CI and golden screenshots, documentation, the sample project, packaging.
 **Technical Stack.** Rust, GitHub Actions
 
 **Documentation.** `pushrod-docs/docs/chassis/overview.md` ("Chassis overview", Chassis group, update).
+
+### 7.5: Package apps as Flatpak with justified filesystem permissions
+
+*Issue [#490](https://github.com/KenSuenobu/rust-pushrod/issues/490) · Chassis v2*
+
+**Problem Statement.** On Linux, desktop apps usually ship as Flatpak, which runs them sandboxed. Pushrod's file chooser runs inside the app, so it needs a static filesystem permission to see the user's files. Flatpak's guidance is to limit static access, and stores flag broad access. Developers using Chassis shouldn't have to work this out themselves.
+
+**Solution / Scope.**
+
+- **Package → Flatpak** generates the manifest (freedesktop runtime, `flatpak-cargo-generator`), the `.desktop` file, AppStream metadata and icons, and builds a `.flatpak` bundle.
+- **Project Settings → Platform → Filesystem access:** Home folder (the default), Whole system, specific XDG folders, or None. Each choice needs a one-line justification, which is written into the manifest and the AppStream description.
+- **Warning:** choosing None for a project with Open or Save warns that the chooser will see only the sandbox.
+- **Other permissions** follow the project's features: display, GPU, and network only if used.
+- **Doctor check:** lists every permission and why it is there.
+- **Out of scope:** publishing to Flathub, and packaging Chassis itself (7.4).
+
+**Acceptance Criteria.**
+
+- A sample project builds a Flatpak that installs and runs on Ubuntu LTS and Fedora, and its Pushrod chooser opens files in the home folder.
+- The permission and its justification appear in the manifest and the AppStream description.
+- Choosing None with Open or Save shows the warning.
+- `appstreamcli validate` and `desktop-file-validate` pass.
+
+**Parallelism / Dependencies.** Parallelizable. Chassis: 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)), 6.7 ([#489](https://github.com/KenSuenobu/rust-pushrod/issues/489)). Pushrod: Pushrod 2.27 [#488](https://github.com/KenSuenobu/rust-pushrod/issues/488).
+
+**Technical Stack.** Rust, `flatpak-builder`, GitHub Actions.
+
+**Documentation.** A new `pushrod-docs/docs/chassis/` page, "Packaging for Linux (Flatpak)". Screenshot: `chassis-package-flatpak.png`.
 
 ## Epic 8: Example projects ([#207](https://github.com/KenSuenobu/rust-pushrod/issues/207))
 
@@ -2143,6 +2201,8 @@ Work in this order; items in the same phase can run in parallel unless their dep
 - 4.6 ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)) Data bindings in the inspector
 - 5.8 ([#223](https://github.com/KenSuenobu/rust-pushrod/issues/223)) Code intelligence with rust-analyzer
 - 6.6 ([#224](https://github.com/KenSuenobu/rust-pushrod/issues/224)) Backend choice: SDL2 or SDL3
+- 6.7 ([#489](https://github.com/KenSuenobu/rust-pushrod/issues/489)) Project setting: file chooser (Pushrod, or native on Windows and macOS)
+- 7.5 ([#490](https://github.com/KenSuenobu/rust-pushrod/issues/490)) Package apps as Flatpak with justified filesystem permissions
 - 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)) Command catalog: every designer command by name, with typed arguments
 - 9.2 ([#313](https://github.com/KenSuenobu/rust-pushrod/issues/313)) MCP server inside Chassis
 - 9.3 ([#314](https://github.com/KenSuenobu/rust-pushrod/issues/314)) Assistant tools: read the project
@@ -2182,7 +2242,7 @@ flowchart LR
 | **Chassis M4: inspector, events, and code** | Property inspector, events menu and indicators, handler creation, and the code view. | 4.1 ([#186](https://github.com/KenSuenobu/rust-pushrod/issues/186)), 4.2 ([#187](https://github.com/KenSuenobu/rust-pushrod/issues/187)), 4.3 ([#188](https://github.com/KenSuenobu/rust-pushrod/issues/188)), 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189)), 5.3 ([#190](https://github.com/KenSuenobu/rust-pushrod/issues/190)), 4.4 ([#191](https://github.com/KenSuenobu/rust-pushrod/issues/191)), 5.1 ([#192](https://github.com/KenSuenobu/rust-pushrod/issues/192)), 5.2 ([#193](https://github.com/KenSuenobu/rust-pushrod/issues/193)), 5.5 ([#194](https://github.com/KenSuenobu/rust-pushrod/issues/194)), 5.6 ([#195](https://github.com/KenSuenobu/rust-pushrod/issues/195)) | M3 done; Pushrod event metadata (6.13), context menu (2.19), choice button (3.6), code editor (Epic 11) |
 | **Chassis M5: build, run, and release (MVP)** | Build and run from Chassis, CI, documentation, and the sample project. Completes the Chassis MVP. | 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)), 7.1 ([#197](https://github.com/KenSuenobu/rust-pushrod/issues/197)), 7.2 ([#198](https://github.com/KenSuenobu/rust-pushrod/issues/198)), 7.3 ([#199](https://github.com/KenSuenobu/rust-pushrod/issues/199)) | M4 done |
 | **Chassis examples** | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. | 8.1 ([#208](https://github.com/KenSuenobu/rust-pushrod/issues/208)), 8.2 ([#209](https://github.com/KenSuenobu/rust-pushrod/issues/209)), 8.3 ([#210](https://github.com/KenSuenobu/rust-pushrod/issues/210)), 8.4 ([#211](https://github.com/KenSuenobu/rust-pushrod/issues/211)), 8.5 ([#212](https://github.com/KenSuenobu/rust-pushrod/issues/212)), 8.6 ([#213](https://github.com/KenSuenobu/rust-pushrod/issues/213)), 8.7 ([#214](https://github.com/KenSuenobu/rust-pushrod/issues/214)), 8.8 ([#215](https://github.com/KenSuenobu/rust-pushrod/issues/215)) | Chassis MVP released; each example can be built independently by anyone |
-| **Chassis v2** | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, the SDL2 or SDL3 backend choice, and an AI assistant through MCP. | 1.5 ([#200](https://github.com/KenSuenobu/rust-pushrod/issues/200)), 2.7 ([#201](https://github.com/KenSuenobu/rust-pushrod/issues/201)), 3.9 ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)), 4.5 ([#203](https://github.com/KenSuenobu/rust-pushrod/issues/203)), 6.3 ([#204](https://github.com/KenSuenobu/rust-pushrod/issues/204)), 6.4 ([#205](https://github.com/KenSuenobu/rust-pushrod/issues/205)), 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)), 1.6 ([#216](https://github.com/KenSuenobu/rust-pushrod/issues/216)), 1.7 ([#217](https://github.com/KenSuenobu/rust-pushrod/issues/217)), 2.9 ([#218](https://github.com/KenSuenobu/rust-pushrod/issues/218)), 2.10 ([#219](https://github.com/KenSuenobu/rust-pushrod/issues/219)), 3.10 ([#220](https://github.com/KenSuenobu/rust-pushrod/issues/220)), 3.11 ([#221](https://github.com/KenSuenobu/rust-pushrod/issues/221)), 4.6 ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)), 5.8 ([#223](https://github.com/KenSuenobu/rust-pushrod/issues/223)), 6.6 ([#224](https://github.com/KenSuenobu/rust-pushrod/issues/224)), 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)), 9.2 ([#313](https://github.com/KenSuenobu/rust-pushrod/issues/313)), 9.3 ([#314](https://github.com/KenSuenobu/rust-pushrod/issues/314)), 9.4 ([#315](https://github.com/KenSuenobu/rust-pushrod/issues/315)), 9.5 ([#316](https://github.com/KenSuenobu/rust-pushrod/issues/316)), 9.6 ([#317](https://github.com/KenSuenobu/rust-pushrod/issues/317)), 9.7 ([#318](https://github.com/KenSuenobu/rust-pushrod/issues/318)), 9.8 ([#319](https://github.com/KenSuenobu/rust-pushrod/issues/319)), 9.10 ([#322](https://github.com/KenSuenobu/rust-pushrod/issues/322)), 9.9 ([#320](https://github.com/KenSuenobu/rust-pushrod/issues/320)) | Chassis MVP released |
+| **Chassis v2** | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, the SDL2 or SDL3 backend choice, the file chooser setting, Flatpak packaging, and an AI assistant through MCP. | 1.5 ([#200](https://github.com/KenSuenobu/rust-pushrod/issues/200)), 2.7 ([#201](https://github.com/KenSuenobu/rust-pushrod/issues/201)), 3.9 ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)), 4.5 ([#203](https://github.com/KenSuenobu/rust-pushrod/issues/203)), 6.3 ([#204](https://github.com/KenSuenobu/rust-pushrod/issues/204)), 6.4 ([#205](https://github.com/KenSuenobu/rust-pushrod/issues/205)), 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)), 1.6 ([#216](https://github.com/KenSuenobu/rust-pushrod/issues/216)), 1.7 ([#217](https://github.com/KenSuenobu/rust-pushrod/issues/217)), 2.9 ([#218](https://github.com/KenSuenobu/rust-pushrod/issues/218)), 2.10 ([#219](https://github.com/KenSuenobu/rust-pushrod/issues/219)), 3.10 ([#220](https://github.com/KenSuenobu/rust-pushrod/issues/220)), 3.11 ([#221](https://github.com/KenSuenobu/rust-pushrod/issues/221)), 4.6 ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)), 5.8 ([#223](https://github.com/KenSuenobu/rust-pushrod/issues/223)), 6.6 ([#224](https://github.com/KenSuenobu/rust-pushrod/issues/224)), 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)), 9.2 ([#313](https://github.com/KenSuenobu/rust-pushrod/issues/313)), 9.3 ([#314](https://github.com/KenSuenobu/rust-pushrod/issues/314)), 9.4 ([#315](https://github.com/KenSuenobu/rust-pushrod/issues/315)), 9.5 ([#316](https://github.com/KenSuenobu/rust-pushrod/issues/316)), 9.6 ([#317](https://github.com/KenSuenobu/rust-pushrod/issues/317)), 9.7 ([#318](https://github.com/KenSuenobu/rust-pushrod/issues/318)), 9.8 ([#319](https://github.com/KenSuenobu/rust-pushrod/issues/319)), 9.10 ([#322](https://github.com/KenSuenobu/rust-pushrod/issues/322)), 9.9 ([#320](https://github.com/KenSuenobu/rust-pushrod/issues/320)), 6.7 ([#489](https://github.com/KenSuenobu/rust-pushrod/issues/489)), 7.5 ([#490](https://github.com/KenSuenobu/rust-pushrod/issues/490)) | Chassis MVP released |
 
 ### Example projects
 

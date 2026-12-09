@@ -110,12 +110,12 @@ Releases after the MVP:
 
 ## Decisions
 
-Decided 2026-12-09, except where marked open. Each one is also recorded in the issue where the work happens.
+Decided 2026-12-09. Each one is also recorded in the issue where the work happens.
 
 | Decision | Issue | Outcome |
 |---|---|---|
 | Linux packaging | 3.3 | **Flatpak** (Flathub). |
-| File access from the Flatpak sandbox | 3.3 | **Open; recommendation below.** Keep the Pushrod-drawn file chooser, with a static filesystem permission (`home` for most apps, `host` for Files and Terminal), rather than the desktop's portal file dialog. The reason is consistency: the portal dialog is GNOME's, KDE's or COSMIC's own, so it would differ on every desktop. |
+| File chooser and file access | 3.3 | **Pushrod's chooser by default everywhere.** An app may opt into the native chooser on systems that have one (Windows and macOS: Pushrod 2.27, #488). Linux and other systems always use Pushrod's chooser, so each Flatpak gets a justified static filesystem permission: `home` for most apps, `host` for Files and Terminal. No portal dialog. Chassis gets the matching setting (6.7, #489) and Flatpak packaging (7.5, #490) in Chassis v2. |
 | Menu presentation | 2.12 | **Both.** The in-window menu bar stays the default, and NeXT's vertical main menu is a user preference in Preferences (8.4) that applies to every Pushrod app. |
 | Editing core for the Text Editor | 5.2 | **The `chassis-code-editor` core** (Pushrod 11.1–11.3), which is more flexible than the text area and already handles large files and a gutter. |
 
@@ -870,7 +870,7 @@ The rules every Pushrod app follows, so consistency doesn't depend on each devel
 |---|---|---|---|---|---|---|---|
 | 3.1 | Suite workspace: `pushrod-apps/` with one crate per app and shared CI | Workspace layout, naming, shared lints, and CI that builds and tests every app on three platforms. | `app`, `ci`, `suite-mvp`, `size/S` | N | Y | S | `pushrod-apps/` (new), `.github/workflows/` |
 | 3.2 | App metadata and icons: one manifest for every platform | A manifest generates the `.desktop` file and AppStream metadata, the Windows icon and version resource, and the macOS `Info.plist` and icon. | `app`, `platform`, `release`, `suite-mvp`, `parallelizable`, `size/M` | Y | Y | M | `pushrod-apps/xtask/`, `pushrod-docs` |
-| 3.3 | Linux packaging: Flatpak, and file access from the sandbox | Flatpak is decided; settle how sandboxed apps open files through Pushrod's own chooser, and each app's permissions. | `app`, `platform`, `release`, `suite-mvp`, `size/S` | Y | Y | S | `docs/`, `pushrod-docs` |
+| 3.3 | Linux packaging: Flatpak, and file access from the sandbox | Record the Flatpak and file chooser decisions, and each app's filesystem permissions and their reasons. | `app`, `platform`, `release`, `suite-mvp`, `size/S` | Y | Y | S | `docs/`, `pushrod-docs` |
 | 3.4 | Linux packages: Flatpak | Build each app's Flatpak in CI, with icons, desktop integration and the permissions from 3.3. | `app`, `platform`, `release`, `suite-mvp`, `size/M` | N | Y | M | `pushrod-apps/packaging/linux/`, `.github/workflows/` |
 | 3.5 | Windows installer and code signing | MSI or MSIX per app, with Start menu entries, file associations, and a signed installer. | `app`, `platform`, `release`, `suite-mvp`, `parallelizable`, `size/M` | Y | Y | M | `pushrod-apps/packaging/windows/`, `.github/workflows/` |
 | 3.6 | macOS app bundle, signing, and notarization | `.app` bundles in a DMG, signed with Developer ID and notarized, so Gatekeeper opens them. | `app`, `macos`, `platform`, `release`, `suite-mvp`, `parallelizable`, `size/M` | Y | Y | M | `pushrod-apps/packaging/macos/`, `.github/workflows/` |
@@ -931,20 +931,25 @@ The rules every Pushrod app follows, so consistency doesn't depend on each devel
 - **Integration:** the same shelf and places as Files, the app's own document types as filters, previews, and recent documents.
 - **Portability:** one code path on Windows, macOS and Linux, tested with golden screenshots.
 
+**Decision (2026-12-09).**
+- **Pushrod's chooser by default everywhere.** An app may opt into the native chooser on systems that have one, Windows and macOS (Pushrod 2.27, #488). Every suite app keeps Pushrod's.
+- **Linux and other systems always use Pushrod's chooser.** There is no portal dialog, so the self-contained rule holds on Linux.
+- **If Pushrod's chooser proves to be the wrong choice,** the fallback is the native chooser on Windows and macOS only.
+
 **Solution / Scope.**
-- **Recommended**, to be confirmed: keep the Pushrod chooser, with a static filesystem permission per app, each justified in the manifest:
+- **Static filesystem permission per app,** each justified in the manifest:
   - `home` for Calculator, Text Editor, Image Viewer and Preferences;
   - `host` for Files and Terminal, which need the whole system.
-- **Accepted cost:** the store shows a broad-access warning, and the sandbox is weaker. This is documented in the install page.
+- **Accepted cost:** the store shows a broad-access warning, and the sandbox is weaker. This is documented on the install page.
 - **Other permissions:**
   - Terminal runs host shells through `flatpak-spawn --host` (9.2);
   - Files talks to UDisks2 over D-Bus (6.14) and uses the host trash (6.7);
   - single instance (1.8) uses a socket in the app's runtime directory.
 - **Publishing:** Flathub, plus `.flatpak` bundles on GitHub Releases.
-- **Alternative, if the warning is unacceptable:** use the portal file dialog for Open and Save only, as the one exception to the self-contained rule.
+- **Chassis** gets the same pieces in v2: the file chooser project setting (6.7, #489), and Package → Flatpak with justified permissions (7.5, #490). The suite's packaging can use them once they exist.
 
 **Acceptance Criteria.**
-- [ ] The file-access approach is confirmed and recorded in `docs/` and the packaging page.
+- [ ] The decision is recorded in `docs/` and the packaging page.
 - [ ] Each app's permissions are listed with their reasons.
 - [ ] 3.4 builds to match.
 

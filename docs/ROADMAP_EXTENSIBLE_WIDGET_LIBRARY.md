@@ -80,7 +80,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 | Epic | Title | Summary | Issues | MVP issues |
 |---|---|---|---|---|
 | 1 (#11) | Core: behavior flags, focus, timing, and performance | Shared behavior every widget gets for free: behavior flags and visual states, event masks, keyboard focus and mnemonics, timers, GPU text, and tree editing. | 36 | 21 |
-| 2 (#12) | Core dialog widgets | The widgets every dialog needs: labels, buttons, check boxes, radio groups, text fields, images, alerts, menus, tooltips, toolbars, and more. | 26 | 10 |
+| 2 (#12) | Core dialog widgets | The widgets every dialog needs: labels, buttons, check boxes, radio groups, text fields, images, alerts, menus, tooltips, toolbars, and more. | 27 | 10 |
 | 3 (#13) | Value and choice controls | Scroll bar, slider, group box, choice button, split view, and expander. | 6 | 3 |
 | 4 (#14) | Lists, tables, progress, spin boxes, and tabs | Progress bar, spin box, tab view, list view, table view, and combo box. | 9 | 1 |
 | 5 (#15) | Composition, clipping, and layout managers | Clip children to parents, composite widgets with retrievable parts, a scrollable Container with its own content area, autoresizing, and simple, extensible layout managers. | 11 | 6 |
@@ -1260,6 +1260,7 @@ The widgets every dialog needs: labels, buttons, check boxes, radio groups, text
 | 2.24 (#292) | Count badge on buttons, tabs, and rows | A small count or dot drawn on a corner of a button, tab, or list row. | `enhancement`, `parallelizable`, `size/S`, `usability`, `widget` | Y | N | S | `src/paint.rs`, `pushrod-widgets/src/image_button.rs`, `pushrod-widgets/src/tab_view.rs`, `pushrod-widgets/src/list_view.rs` |
 | 2.25 (#441) | Caps Lock indicator in password fields | A masked field shows when Caps Lock is on. | `enhancement`, `input`, `size/S`, `usability`, `widget` | Y | N | S | `src/input.rs`, `src/event.rs`, `pushrod-widgets/src/text_field.rs` |
 | 2.26 (#443) | Text field context menu: Cut, Copy, Paste, Delete, Select All | Cut, Copy, Paste, Delete, and Select All on right-click, with Cut and Copy disabled while masked. | `enhancement`, `input`, `size/S`, `usability`, `widget` | Y | N | S | `pushrod-widgets/src/text_field.rs`, `pushrod-widgets/src/menu.rs` |
+| 2.27 (#488) | File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else | Opt-in system Open and Save dialogs on Windows and macOS; the Pushrod chooser stays the default, and Linux and other systems always use it. | `chassis`, `enhancement`, `macos`, `parallelizable`, `platform`, `size/M`, `widget` | Y | N | M | `pushrod-widgets/src/file_chooser.rs`, `pushrod-sdl2/src/native_dialogs/` (new), `pushrod-docs` |
 
 ### 2.1 (#27): Boxed label widget
 
@@ -1561,6 +1562,41 @@ It is hidden when focus leaves.
 
 **Documentation.** Update `pushrod-docs/docs/widgets/text-field.md` (and `pushrod-docs/docs/guides/text-input-and-ime.md` where it applies) for the behavior that changed, including every new setting and its default.
 
+
+### 2.27 (#488): File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else
+
+**Problem Statement.** Pushrod's own file chooser (2.12 (#38)) keeps Open and Save the same everywhere. On Windows and macOS, though, users expect the system panels, with iCloud, OneDrive and network locations.
+
+Decided 2026-12-09:
+- The Pushrod chooser stays the default everywhere.
+- An application may opt into the native chooser on systems that have one (Windows and macOS).
+- Every other system (Linux, the BSDs) always uses Pushrod's chooser.
+
+Milestone: Chassis v2.
+
+**Solution / Scope.**
+
+- `FileChooserStyle::{Pushrod, NativeWhereAvailable}` per application, default `Pushrod`. `FileChooser::open` and `save` keep their signatures and completion closures.
+- Native backends live behind the backend crate:
+  - `IFileOpenDialog` and `IFileSaveDialog` on Windows;
+  - `NSOpenPanel` and `NSSavePanel` on macOS;
+  - both modal to the parent window, with filters, folder and name mapped.
+- On Linux and other systems, `NativeWhereAvailable` uses the Pushrod chooser (no portal, no GTK or Qt dialog). If a native dialog fails to open, Pushrod's is used and a warning is logged.
+- Parts, extra buttons and restyling apply only to the Pushrod chooser. Engine events fire for both.
+- `DESIGN_PHILOSOPHY.md` records this as the one opt-in exception to "no OS-native dialogs".
+
+**Acceptance Criteria.**
+
+- The default style shows the Pushrod chooser on every platform, unchanged.
+- `NativeWhereAvailable` shows the system dialogs on Windows and macOS, with the same filters and results.
+- `NativeWhereAvailable` shows the Pushrod chooser on Linux.
+- Headless and golden tests force the Pushrod style.
+
+**Parallelism / Dependencies.** Parallelizable. Requires 2.12 (#38) and 10.6 (#134). Enables Chassis 6.7 (#489).
+
+**Technical Stack.** Rust, `windows` (COM dialogs), `objc2-app-kit`.
+
+**Documentation.** Update `pushrod-docs/docs/widgets/file-chooser.md` (section "Native chooser on Windows and macOS") and the design philosophy page. Screenshots: `file-chooser-native-windows.png`, `file-chooser-native-macos.png`.
 
 ## Epic 3: Value and choice controls (#13)
 

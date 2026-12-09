@@ -7,7 +7,7 @@ The work is organized in six GitHub projects. This file lists what each contains
 | **Pushrod Core MVP** | Pushrod's MVP: v0.1 (dialog applications) and v0.2 (forms and resources). | 77 |
 | **Pushrod Showcase** | The interactive demo of every widget and core feature, built right after the Pushrod MVP. | 8 |
 | **Chassis MVP** | The Chassis MVP (phases M1 to M5) and the post-MVP Pushrod work it depends on. | 86 |
-| **Chassis v2** | Chassis v2 and the additional Pushrod work it needs. | 32 |
+| **Chassis v2** | Chassis v2 and the additional Pushrod work it needs. | 34 |
 | **Extra Widgets** | The pushrod-extra-widgets crate: larger and compound widgets outside the Pushrod MVP. | 52 |
 | **Chassis Examples** | Example projects built with Chassis once it reaches the MVP; open for anyone to pick up. | 9 |
 
@@ -236,10 +236,10 @@ After the Chassis MVP. Pushrod prerequisites first, then the v2 issues. Roadmap:
 | 2 | [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | pushrod: [2.18] Multi-line text area |
 | 3 | [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | pushrod: [1.16] Multiple windows: separate OS windows, each with its own engine |
 | 4 | [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | pushrod: [6.8] Bind actions by name from form files |
-| 5 | [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) | pushrod: [10.3] no_std + alloc core crate |
+| 5 | [#488](https://github.com/KenSuenobu/rust-pushrod/issues/488) | pushrod: [2.27] File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else |
 | 6 | [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | pushrod: [10.5] SDL3 backend (pushrod-sdl3) |
 
-### Chassis v2 (26)
+### Chassis v2 (28)
 
 | Order | Issue | Title |
 |---|---|---|
@@ -269,6 +269,8 @@ After the Chassis MVP. Pushrod prerequisites first, then the v2 issues. Roadmap:
 | 30 | [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) | chassis: [9.8] Connect dialog and assistant guide |
 | 31 | [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) | chassis: [9.10] Assistant settings: every check is configurable |
 | 32 | [#320](https://github.com/KenSuenobu/rust-pushrod/issues/320) | chassis: [9.9] Assistant drawer: chat inside Chassis |
+| 33 | [#489](https://github.com/KenSuenobu/rust-pushrod/issues/489) | chassis: [6.7] Project setting: file chooser (Pushrod, or native on Windows and macOS) |
+| 34 | [#490](https://github.com/KenSuenobu/rust-pushrod/issues/490) | chassis: [7.5] Package apps as Flatpak with justified filesystem permissions |
 
 ## Extra Widgets
 
