@@ -108,15 +108,16 @@ Releases after the MVP:
 - The shell's panels (1.11) need multiple windows (Pushrod 1.16, #82).
 - Files uses drag and drop (Pushrod 9.8, #100), which is already done.
 
-## Decisions needed
+## Decisions
 
-These change what gets built. Each one is an issue in this roadmap, so it is recorded where the work happens.
+Decided 2026-12-09, except where marked open. Each one is also recorded in the issue where the work happens.
 
-| Decision | Issue | Options |
+| Decision | Issue | Outcome |
 |---|---|---|
-| Linux packaging and file access | 3.3 | **Flatpak**: the sandbox normally opens files through the desktop's own file dialog, which clashes with the Pushrod-drawn file chooser, so it would need a filesystem permission or a portal-backed exception. **.deb and AppImage**: no sandbox, so files open through Pushrod's own chooser. **Both**. |
-| Menu presentation | 2.12 | The in-window menu bar (today, 2.11 #37) as the only style, or NeXT's vertical main menu as an option the user picks in Preferences. |
-| Editing core for the Text Editor | 5.2 | Pushrod's text area (2.18, #87), or the `chassis-code-editor` editing core (Pushrod 11.1–11.3), which already handles large files and a gutter. |
+| Linux packaging | 3.3 | **Flatpak** (Flathub). |
+| File access from the Flatpak sandbox | 3.3 | **Open; recommendation below.** Keep the Pushrod-drawn file chooser, with a static filesystem permission (`home` for most apps, `host` for Files and Terminal), rather than the desktop's portal file dialog. The reason is consistency: the portal dialog is GNOME's, KDE's or COSMIC's own, so it would differ on every desktop. |
+| Menu presentation | 2.12 | **Both.** The in-window menu bar stays the default, and NeXT's vertical main menu is a user preference in Preferences (8.4) that applies to every Pushrod app. |
+| Editing core for the Text Editor | 5.2 | **The `chassis-code-editor` core** (Pushrod 11.1–11.3), which is more flexible than the text area and already handles large files and a gutter. |
 
 ## Epics
 
@@ -584,7 +585,7 @@ The rules every Pushrod app follows, so consistency doesn't depend on each devel
 | 2.9 | GUIdelines: feedback | Progress, busy pointer, toasts vs. alerts, no sounds, and errors. | `documentation`, `guidelines`, `parallelizable`, `size/S` | Y | N | S | `pushrod-docs` |
 | 2.10 | GUIdelines: wording | Labels, capitalization, messages, and plain language. | `documentation`, `guidelines`, `parallelizable`, `size/S` | Y | N | S | `pushrod-docs` |
 | 2.11 | GUIdelines conformance kit | The `pushrod-guidelines` crate: tests that check an app's menus, shortcuts, dialog buttons, spacing and wording. | `quality`, `guidelines`, `size/L` | N | N | L | `pushrod-guidelines/` (new), `pushrod-docs` |
-| 2.12 | Menu presentation: optional NeXT-style vertical main menu | Decide on, and if accepted add, a vertical main menu as a user preference alongside the menu bar. | `enhancement`, `nextstep`, `widget`, `size/L` | N | N | L | `pushrod-widgets/src/menu/`, `pushrod-docs` |
+| 2.12 | Menu presentation: optional NeXT-style vertical main menu | A vertical main menu as a user preference alongside the menu bar, for every Pushrod app. | `enhancement`, `nextstep`, `widget`, `size/L` | N | N | L | `pushrod-widgets/src/menu/`, `pushrod-docs` |
 
 ### 2.1: GUIdelines: principles and the GUIdelines section of the docs
 
@@ -841,24 +842,25 @@ The rules every Pushrod app follows, so consistency doesn't depend on each devel
 
 ### 2.12: Menu presentation: optional NeXT-style vertical main menu
 
-**Problem Statement.** NeXTSTEP's main menu was a vertical column at the top-left, with submenus that could be torn off and kept open. Pushrod's menu bar (2.11, #37) is horizontal and inside the window. Whether the vertical menu is offered is a design decision, and it has to be made before the GUIdelines are final.
+**Problem Statement.** NeXTSTEP's main menu was a vertical column at the top-left, with submenus that could be torn off and kept open. Pushrod's menu bar (2.11, #37) is horizontal and inside the window.
+
+**Decision (2026-12-09).** Offer both. The menu bar stays the default, and the vertical main menu is a user preference in Preferences (8.4), not an app choice.
 
 **Solution / Scope.**
-- **Decision first:** the menu bar only, or a vertical main menu as a user preference in Preferences (8.4), not an app choice.
-- **If accepted,** the same menus (1.3) are presented as a vertical, movable menu column inside the app's main window area, with:
+- The same menus (1.3) are presented as a vertical, movable menu column inside the app's main window area, with:
   - tear-off submenus as panels (1.11);
   - the position remembered.
 - **Consistency.** Keyboard alternatives and mnemonics are identical in both presentations.
 
 **Acceptance Criteria.**
-- [ ] The decision is recorded in the GUIdelines.
-- [ ] If accepted: switching the preference changes every Pushrod app's menus after restart, and every command is reachable both ways.
+- [ ] The GUIdelines describe both presentations.
+- [ ] Switching the preference changes every Pushrod app's menus after restart, and every command is reachable both ways.
 
 **Parallelism / Dependencies.** Requires 1.3. Tear-offs need 1.11.
 
 **Technical Stack.** Rust, `pushrod-widgets::menu`.
 
-**Documentation.** `pushrod-docs/docs/guidelines/menus-and-keyboard.md`, section "Menu presentation". Screenshot: `vertical-main-menu.png` (if accepted).
+**Documentation.** `pushrod-docs/docs/guidelines/menus-and-keyboard.md`, section "Menu presentation". Screenshot: `vertical-main-menu.png`.
 
 ---
 
@@ -868,8 +870,8 @@ The rules every Pushrod app follows, so consistency doesn't depend on each devel
 |---|---|---|---|---|---|---|---|
 | 3.1 | Suite workspace: `pushrod-apps/` with one crate per app and shared CI | Workspace layout, naming, shared lints, and CI that builds and tests every app on three platforms. | `app`, `ci`, `suite-mvp`, `size/S` | N | Y | S | `pushrod-apps/` (new), `.github/workflows/` |
 | 3.2 | App metadata and icons: one manifest for every platform | A manifest generates the `.desktop` file and AppStream metadata, the Windows icon and version resource, and the macOS `Info.plist` and icon. | `app`, `platform`, `release`, `suite-mvp`, `parallelizable`, `size/M` | Y | Y | M | `pushrod-apps/xtask/`, `pushrod-docs` |
-| 3.3 | Decision: Linux packaging and file access (Flatpak, .deb, AppImage) | Decide the Linux formats and how sandboxed apps open files through Pushrod's own chooser. | `app`, `platform`, `release`, `suite-mvp`, `size/S` | Y | Y | S | `docs/`, `pushrod-docs` |
-| 3.4 | Linux packages | Build the formats chosen in 3.3 in CI, with icons and desktop integration. | `app`, `platform`, `release`, `suite-mvp`, `size/M` | N | Y | M | `pushrod-apps/packaging/linux/`, `.github/workflows/` |
+| 3.3 | Linux packaging: Flatpak, and file access from the sandbox | Flatpak is decided; settle how sandboxed apps open files through Pushrod's own chooser, and each app's permissions. | `app`, `platform`, `release`, `suite-mvp`, `size/S` | Y | Y | S | `docs/`, `pushrod-docs` |
+| 3.4 | Linux packages: Flatpak | Build each app's Flatpak in CI, with icons, desktop integration and the permissions from 3.3. | `app`, `platform`, `release`, `suite-mvp`, `size/M` | N | Y | M | `pushrod-apps/packaging/linux/`, `.github/workflows/` |
 | 3.5 | Windows installer and code signing | MSI or MSIX per app, with Start menu entries, file associations, and a signed installer. | `app`, `platform`, `release`, `suite-mvp`, `parallelizable`, `size/M` | Y | Y | M | `pushrod-apps/packaging/windows/`, `.github/workflows/` |
 | 3.6 | macOS app bundle, signing, and notarization | `.app` bundles in a DMG, signed with Developer ID and notarized, so Gatekeeper opens them. | `app`, `macos`, `platform`, `release`, `suite-mvp`, `parallelizable`, `size/M` | Y | Y | M | `pushrod-apps/packaging/macos/`, `.github/workflows/` |
 | 3.7 | Release workflow: tagged builds for all three platforms | A tag builds, signs and publishes every package with checksums and release notes. | `app`, `ci`, `release`, `suite-mvp`, `size/M` | N | Y | M | `.github/workflows/apps-release.yml` |
@@ -920,45 +922,55 @@ The rules every Pushrod app follows, so consistency doesn't depend on each devel
 
 **Documentation.** `pushrod-docs/docs/apps/packaging.md` ("Packaging an app"), section "Metadata and icons". Documentation only, no screenshots.
 
-### 3.3: Decision: Linux packaging and file access (Flatpak, .deb, AppImage)
+### 3.3: Linux packaging: Flatpak, and file access from the sandbox
 
-**Problem Statement.** The usual way to ship desktop apps on Ubuntu and Pop!_OS is Flatpak or Snap, which run apps in a sandbox and open user files through the desktop's own file dialog. That conflicts with Pushrod's rule that every dialog is drawn by Pushrod (self-contained), and Files needs broad filesystem access anyway.
+**Problem Statement.** The suite ships on Linux as **Flatpak** (decided 2026-12-09), the usual way to ship desktop apps on Ubuntu and Pop!_OS. Flatpak runs apps in a sandbox. The normal way out is a portal: the desktop's own file dialog grants access to the file the user picks. That conflicts with Pushrod's rule that every dialog is drawn by Pushrod. The Flatpak documentation says static filesystem access should be limited, using portals instead wherever possible, and GNOME Software flags broad filesystem access as unsafe.
 
-**Solution / Scope.** Decide, and record the decision in the docs and in this roadmap. The options:
-- **Flatpak with filesystem permission** (`--filesystem=home` or `host`): Pushrod's chooser works, but Flathub reviewers may question it, and it weakens the sandbox.
-- **Flatpak with a portal exception:** only file access goes through the desktop's file dialog. This breaks the self-contained rule for one dialog.
-- **.deb and AppImage, no sandbox:** Pushrod's chooser works everywhere, but distribution is less convenient.
-- **A mix:** for example .deb and AppImage for Files and Terminal (which need the whole system), and Flatpak for the rest.
+**Why keep the Pushrod-drawn chooser.**
+- **Consistency:** the same layout, keyboard, shortcuts and behavior on every platform and every desktop. The portal dialog is GNOME's, KDE's or COSMIC's own chooser, so it would differ on each one: exactly the inconsistency the suite exists to remove.
+- **Integration:** the same shelf and places as Files, the app's own document types as filters, previews, and recent documents.
+- **Portability:** one code path on Windows, macOS and Linux, tested with golden screenshots.
 
-The decision also covers where the apps are published (GitHub Releases, Flathub, a PPA).
+**Solution / Scope.**
+- **Recommended**, to be confirmed: keep the Pushrod chooser, with a static filesystem permission per app, each justified in the manifest:
+  - `home` for Calculator, Text Editor, Image Viewer and Preferences;
+  - `host` for Files and Terminal, which need the whole system.
+- **Accepted cost:** the store shows a broad-access warning, and the sandbox is weaker. This is documented in the install page.
+- **Other permissions:**
+  - Terminal runs host shells through `flatpak-spawn --host` (9.2);
+  - Files talks to UDisks2 over D-Bus (6.14) and uses the host trash (6.7);
+  - single instance (1.8) uses a socket in the app's runtime directory.
+- **Publishing:** Flathub, plus `.flatpak` bundles on GitHub Releases.
+- **Alternative, if the warning is unacceptable:** use the portal file dialog for Open and Save only, as the one exception to the self-contained rule.
 
 **Acceptance Criteria.**
-- [ ] A recorded decision with reasons, in `docs/` and in the packaging page.
-- [ ] 3.4 is updated to match.
+- [ ] The file-access approach is confirmed and recorded in `docs/` and the packaging page.
+- [ ] Each app's permissions are listed with their reasons.
+- [ ] 3.4 builds to match.
 
 **Parallelism / Dependencies.** Parallelizable. Blocks 3.4.
 
-**Technical Stack.** None (decision).
+**Technical Stack.** Flatpak manifests.
 
-**Documentation.** `pushrod-docs/docs/apps/packaging.md`, section "Linux". Documentation only, no screenshots.
+**Documentation.** `pushrod-docs/docs/apps/packaging.md`, section "Linux"; `pushrod-docs/docs/apps/install.md`, section "Permissions". Documentation only, no screenshots.
 
 ### 3.4: Linux packages
 
 **Problem Statement.** Linux users need installable packages that integrate with their desktop: menu entries, icons and file associations.
 
 **Solution / Scope.**
-- Build the formats chosen in 3.3 in CI, with the generated metadata (3.2).
+- Build a Flatpak per app in CI (`flatpak-builder`, using the freedesktop runtime), with the generated metadata (3.2) and the permissions from 3.3.
 - **Integration:** desktop entries, MIME associations, and icons in the hicolor theme.
 - **Smoke test:** install each package in a clean container and start the app headless.
 
 **Acceptance Criteria.**
-- [ ] Packages install on Ubuntu LTS and Fedora (or as decided).
+- [ ] Flatpaks install and run on Ubuntu LTS, Fedora and Pop!_OS.
 - [ ] Apps appear in the desktop's app menu with icons.
 - [ ] File associations work.
 
 **Parallelism / Dependencies.** Requires 3.2 and 3.3.
 
-**Technical Stack.** `cargo-deb`, `appimagetool`, and/or `flatpak-builder`.
+**Technical Stack.** `flatpak-builder`, `flatpak-cargo-generator`.
 
 **Documentation.** `pushrod-docs/docs/apps/packaging.md`, section "Linux"; `pushrod-docs/docs/apps/install.md` ("Installing the apps"). Documentation only, no screenshots.
 
@@ -1282,7 +1294,7 @@ A plain-text editor for notes, configuration files and code, which every desktop
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
 | 5.1 | Text Editor: project and document app on the shell | A document app from the template, with a text document type. | `app`, `chassis`, `size/S` | N | N | S | `pushrod-apps/text-editor/`, `pushrod-docs` |
-| 5.2 | Text Editor: editing core (decision and integration) | Choose Pushrod's text area or the code editor core, and integrate it with undo, the clipboard and selection. | `app`, `text`, `size/M` | N | N | M | `pushrod-apps/text-editor/`, `pushrod-docs` |
+| 5.2 | Text Editor: editing core | Build the editor on the `chassis-code-editor` core, integrated with undo, the clipboard and selection. | `app`, `text`, `size/M` | N | N | M | `pushrod-apps/text-editor/`, `pushrod-docs` |
 | 5.3 | Text Editor: documents in tabs and windows | Several documents per window in closable, reorderable tabs, and moving tabs to new windows. | `app`, `usability`, `size/M` | N | N | M | `pushrod-apps/text-editor/`, `pushrod-docs` |
 | 5.4 | Text Editor: find and replace | The find bar: match case, whole word, regular expressions, and replace all with one undo step. | `app`, `text`, `parallelizable`, `size/M` | Y | N | M | `pushrod-apps/text-editor/`, `pushrod-docs` |
 | 5.5 | Text Editor: encodings and line endings | Detect and convert UTF-8, UTF-16 and legacy encodings and LF or CRLF; shown in the status bar. | `app`, `text`, `parallelizable`, `size/M` | Y | N | M | `pushrod-apps/text-editor/`, `pushrod-docs` |
@@ -1311,25 +1323,28 @@ A plain-text editor for notes, configuration files and code, which every desktop
 
 **Documentation.** `pushrod-docs/docs/apps/text-editor.md` ("Text Editor"). Screenshot: `text-editor.png`.
 
-### 5.2: Text Editor: editing core (decision and integration)
+### 5.2: Text Editor: editing core
 
-**Problem Statement.** Two editing components will exist: Pushrod's text area (2.18, #87), which is simple, and the Chassis code editor core (11.1–11.3), which has a gutter, renders only visible lines and has its own undo. The editor needs one of them.
+**Problem Statement.** The Text Editor needs an editing component that handles large files, line numbers and its own undo.
+
+**Decision (2026-12-09).** Use the `chassis-code-editor` core (Pushrod 11.1–11.3: editing core, view with gutter and visible-line rendering, and input). It is more flexible than Pushrod's text area (2.18, #87).
 
 **Solution / Scope.**
-- **Decide**, and record the reasons. The expected choice is the code editor core, for large files and line numbers.
-- **Integrate:**
+- Embed the code editor core in plain-text mode, with highlighting off unless 5.7 turns it on.
+- Integrate:
   - undo and redo through the standard menu;
   - the clipboard;
   - selection behavior per the GUIdelines (2.6);
   - drag and drop of text.
+- Anything the editor needs that the core lacks is filed against the code editor epic (#141), so Chassis's Code tab gets it too.
 
 **Acceptance Criteria.**
-- [ ] The decision is recorded.
 - [ ] Editing, undo, the clipboard and selection behave per the GUIdelines.
+- [ ] Gaps found in the core are filed on the code editor epic.
 
-**Parallelism / Dependencies.** Requires #87 or #142–#144.
+**Parallelism / Dependencies.** Requires #142, #143, #144 and #145.
 
-**Technical Stack.** Rust.
+**Technical Stack.** Rust, `chassis-code-editor`.
 
 **Documentation.** `pushrod-docs/docs/apps/text-editor.md`, section "Editing". Documentation only, no screenshots.
 
@@ -2078,7 +2093,7 @@ NeXT had one Preferences application for settings shared by every app. Pushrod's
   - reduced motion (#469 and #470);
   - high contrast;
   - pointer size;
-  - menu presentation (2.12, if accepted).
+  - menu presentation (2.12).
 - **Live preview** in a sample area.
 
 **Acceptance Criteria.**
@@ -2171,6 +2186,7 @@ A terminal emulator with the same shortcuts, selection, menus and tabs as the re
 **Solution / Scope.**
 - `portable-pty`: Unix PTYs on Linux and macOS, ConPTY on Windows.
 - Start the user's shell (or a profile's shell), pass size changes, and detect exit.
+- In the Flatpak (3.3), start host shells through `flatpak-spawn --host`.
 - Environment: `TERM=xterm-256color` and `COLORTERM=truecolor`.
 
 **Acceptance Criteria.**
@@ -2366,8 +2382,8 @@ The order assumes Pushrod 1.0 and the Chassis MVP are released ([Release plan](r
 12. 1.13 Chassis template
 13. 1.14 Shell guide, reference app, Showcase page
 14. 3.2 App metadata and icons
-15. 3.3 Decision: Linux packaging
-16. 3.4 Linux packages
+15. 3.3 Linux packaging: file access from the sandbox
+16. 3.4 Linux packages: Flatpak
 17. 3.5 Windows installer and signing
 18. 3.6 macOS bundle, signing and notarization
 19. 3.7 Release workflow
