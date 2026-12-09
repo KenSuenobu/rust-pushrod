@@ -153,7 +153,7 @@ The steps below keep their numbers; the release takes them in step order, and st
 | [200](#step-200-build-and-run) | [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | chassis: [6.2] Build and run |
 | [201](#step-201-ci-and-golden-screenshots) | [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | chassis: [7.1] CI and golden screenshots |
 | [202](#step-202-chassis-documentation) | [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | chassis: [7.2] Chassis documentation |
-| [203](#step-203-sample-project) | [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | chassis: [7.3] Sample project |
+| [203](#step-203-sample-project-the-pushrod-showcase-rebuilt-in-chassis) | [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | chassis: [7.3] Sample project: the Pushrod Showcase, rebuilt in Chassis |
 
 **Chassis code editor (all of Tier 1)**
 
@@ -411,7 +411,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 200 | [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | chassis: [6.2] Build and run |
 | 201 | [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | chassis: [7.1] CI and golden screenshots |
 | 202 | [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | chassis: [7.2] Chassis documentation |
-| 203 | [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | chassis: [7.3] Sample project |
+| 203 | [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | chassis: [7.3] Sample project: the Pushrod Showcase, rebuilt in Chassis |
 | **204** | checkpoint | **Chassis MVP released** |
 | 205 | [#208](https://github.com/KenSuenobu/rust-pushrod/issues/208) | chassis: [8.1] Hello, Chassis |
 | 206 | [#209](https://github.com/KenSuenobu/rust-pushrod/issues/209) | chassis: [8.2] Temperature converter |
@@ -3627,22 +3627,24 @@ Build and run from Chassis, CI, documentation, and the sample project. Completes
 - [ ] All pages published with screenshots from Chassis itself
 - [ ] Tutorial reproduces the sample project
 
-### Step 203: Sample project
+### Step 203: Sample project: the Pushrod Showcase, rebuilt in Chassis
 
-**Issue:** [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) `chassis: [7.3] Sample project`
+**Issue:** [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) `chassis: [7.3] Sample project: the Pushrod Showcase, rebuilt in Chassis`
 
-**Delivers:** The contacts sample, built with Chassis, fictional data only.
+**Delivers:** The Pushrod Showcase, designed in Chassis: every page a form, resizable, with fictional data only.
 
 **Builds on:** step 200, step 83.
 
 **Show on video:**
 
-- [ ] Builds and runs in CI
-- [ ] Matches the tutorial
+- [ ] Opens, builds and runs from Chassis (F5) and in CI
+- [ ] Every page of the hand-written Showcase, matching its golden screenshots
+- [ ] Resizes from minimum size to full screen without overlap or clipping
+- [ ] The tutorial builds one of its pages end to end
 
 ### Step 204: Checkpoint: Chassis MVP released
 
-**Video:** Press F5: the contact dialog builds and runs. Publish the Chassis MVP.
+**Video:** Press F5: the Pushrod Showcase, built in Chassis, builds and runs. Publish the Chassis MVP.
 
 ## Part 12: Chassis example projects
 
