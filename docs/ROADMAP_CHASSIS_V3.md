@@ -1170,9 +1170,9 @@ Inspector · contacts_db (DatabaseSource)
 **Sketch.**
 
 ```
-SELECT id, name, email FROM contacts WHERE name ILIKE $1    [▶ Run]  $1 = '%jo%'
- id │ name        │ email
-  3 │ Jo Example  │ jo@example.com
+SELECT id, name, email FROM contacts WHERE name ILIKE $1    [▶ Run]  $1 = '%name%'
+ id │ name         │ email
+  3 │ Name Example │ name@example.com
 → struct ContactRow { id: i64, name: String, email: Option<String> }
 ```
 
