@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Changed
+
+- [0] Public release hardening review: issues #452 to #462 become Order of Execution Part 7, with #113 and #26 moved forward [kenji]
+
 ## [0.4.8] - 2026-12-05
 
 ### Fixed
