@@ -1999,7 +1999,7 @@ dist/
 **Sketch.**
 
 ```
-[▶ Run ▾]  Linux x64 (native) · Windows x64 (Wine) · Linux ARM64 (QEMU) · Linux ARM64 (pi@raspberrypi.local)
+[▶ Run ▾]  Linux x64 (native) · Windows x64 (Wine) · Linux ARM64 (QEMU) · Linux ARM64 (user@device.example.com)
 ```
 
 ### 18.6: Package for each target
