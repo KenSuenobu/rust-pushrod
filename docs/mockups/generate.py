@@ -2222,6 +2222,191 @@ def key_bindings():
     return [("Default bindings by platform (an application can replace any of them)", c, None)]
 
 
+# ---- polish: pointer shapes, focus ring, validation, locale, motion, preferences, RTL, gestures ----
+ERR = (176, 0, 0)
+
+def cursor(c, x, y, kind):
+    """Pushrod's own pointer artwork (flat, black with a white outline), drawn in a 20x20 cell at (x, y)."""
+    def dbl(x1, y1, x2, y2):
+        import math
+        c.line(x1, y1, x2, y2, BLACK, 2)
+        for (ax, ay, bx, by) in ((x1, y1, x2, y2), (x2, y2, x1, y1)):
+            ang = math.atan2(ay - by, ax - bx)
+            pts = [(ax, ay), (ax - 6 * math.cos(ang - 0.5), ay - 6 * math.sin(ang - 0.5)), (ax - 6 * math.cos(ang + 0.5), ay - 6 * math.sin(ang + 0.5))]
+            c.poly(pts, fill=BLACK)
+    cx, cy = x + 10, y + 10
+    if kind == "arrow": c.pointer(x + 4, y + 1)
+    elif kind == "text": c.ibeam(cx, y + 2)
+    elif kind == "pointer":
+        pts = [(x + 7, y + 1), (x + 10, y + 1), (x + 10, y + 8), (x + 17, y + 9), (x + 17, y + 15), (x + 14, y + 19),
+               (x + 7, y + 19), (x + 3, y + 13), (x + 3, y + 10), (x + 7, y + 12)]
+        c.poly(pts, fill=WHITE, outline=BLACK); c.d.line([(px * S, py * S) for px, py in pts + [pts[0]]], fill=BLACK, width=S)
+        for fx in (12, 14): c.line(x + fx, y + 9, x + fx, y + 12)
+    elif kind in ("wait", "progress"):
+        ox = x + (6 if kind == "progress" else 0)
+        if kind == "progress": c.pointer(x, y + 1)
+        c.poly([(ox + 5, y + 3), (ox + 15, y + 3), (ox + 10, y + 10)], fill=WHITE, outline=BLACK)
+        c.poly([(ox + 10, y + 10), (ox + 5, y + 17), (ox + 15, y + 17)], fill=BLACK)
+        c.line(ox + 4, y + 3, ox + 16, y + 3); c.line(ox + 4, y + 17, ox + 16, y + 17)
+    elif kind == "crosshair": c.line(cx, y + 1, cx, y + 19); c.line(x + 1, cy, x + 19, cy)
+    elif kind == "move": dbl(cx, y + 1, cx, y + 19); dbl(x + 1, cy, x + 19, cy)
+    elif kind == "ew": dbl(x + 1, cy, x + 19, cy)
+    elif kind == "ns": dbl(cx, y + 1, cx, y + 19)
+    elif kind == "nwse": dbl(x + 3, y + 3, x + 17, y + 17)
+    elif kind == "nesw": dbl(x + 17, y + 3, x + 3, y + 17)
+    elif kind == "col":
+        c.line(cx - 1, y + 3, cx - 1, y + 17, BLACK, 2); c.line(cx + 2, y + 3, cx + 2, y + 17, BLACK, 2)
+        c.poly([(x + 1, cy), (x + 6, cy - 4), (x + 6, cy + 4)], fill=BLACK); c.poly([(x + 20, cy), (x + 15, cy - 4), (x + 15, cy + 4)], fill=BLACK)
+    elif kind == "row":
+        c.line(x + 3, cy - 1, x + 17, cy - 1, BLACK, 2); c.line(x + 3, cy + 2, x + 17, cy + 2, BLACK, 2)
+        c.poly([(cx, y + 1), (cx - 4, y + 6), (cx + 4, y + 6)], fill=BLACK); c.poly([(cx, y + 20), (cx - 4, y + 15), (cx + 4, y + 15)], fill=BLACK)
+    elif kind in ("no", "nodrop"):
+        if kind == "nodrop": c.pointer(x, y)
+        ox = x + (6 if kind == "nodrop" else 2); oy = y + (6 if kind == "nodrop" else 2)
+        c.ellipse(ox, oy, 14, 14, fill=WHITE, outline=BLACK, width=2); c.line(ox + 3, oy + 11, ox + 11, oy + 3, BLACK, 2)
+    elif kind in ("grab", "grabbing"):
+        if kind == "grab":
+            pts = [(x + 4, y + 9), (x + 4, y + 4), (x + 7, y + 4), (x + 7, y + 8), (x + 7, y + 2), (x + 10, y + 2), (x + 10, y + 8),
+                   (x + 10, y + 3), (x + 13, y + 3), (x + 13, y + 8), (x + 13, y + 5), (x + 16, y + 5), (x + 16, y + 15), (x + 13, y + 19),
+                   (x + 7, y + 19), (x + 2, y + 13), (x + 2, y + 10)]
+        else:
+            pts = [(x + 4, y + 9), (x + 16, y + 9), (x + 16, y + 15), (x + 13, y + 19), (x + 7, y + 19), (x + 3, y + 14)]
+        c.poly(pts, fill=WHITE, outline=BLACK); c.d.line([(px * S, py * S) for px, py in pts + [pts[0]]], fill=BLACK, width=S)
+        if kind == "grabbing":
+            for fx in (7, 10, 13): c.line(x + fx, y + 9, x + fx, y + 12)
+    elif kind == "copy":
+        c.pointer(x, y); c.rect(x + 11, y + 10, 9, 9, fill=WHITE); c.line(x + 15, y + 12, x + 15, y + 17); c.line(x + 13, y + 14, x + 18, y + 14)
+    elif kind in ("zoomin", "zoomout"):
+        c.ellipse(x + 2, y + 2, 12, 12, fill=WHITE, outline=BLACK, width=2); c.line(x + 12, y + 12, x + 18, y + 18, BLACK, 3)
+        c.line(x + 5, y + 8, x + 11, y + 8)
+        if kind == "zoomin": c.line(x + 8, y + 5, x + 8, y + 11)
+    elif kind == "help": c.pointer(x, y); c.text(x + 11, y + 5, "?", BLACK, 13)
+    elif kind == "cell": c.rect(cx - 2, y + 2, 4, 16, fill=WHITE); c.rect(x + 2, cy - 2, 16, 4, fill=WHITE); c.rect(cx - 2, cy - 2, 4, 4, fill=WHITE, outline=None)
+
+@sb("9.9")
+def pointer_shapes():
+    kinds = [("arrow", "Arrow"), ("text", "Text"), ("pointer", "Link"), ("wait", "Wait"), ("progress", "Progress"), ("crosshair", "Crosshair"),
+             ("move", "Move"), ("ew", "Resize E-W"), ("ns", "Resize N-S"), ("nwse", "Resize NW-SE"), ("nesw", "Resize NE-SW"), ("col", "Column"),
+             ("row", "Row"), ("no", "Not allowed"), ("nodrop", "No drop"), ("copy", "Copy"), ("grab", "Grab"), ("grabbing", "Grabbing"),
+             ("zoomin", "Zoom in"), ("zoomout", "Zoom out"), ("help", "Help"), ("cell", "Cell")]
+    a = C(560, 4 * 56 + 10, bg=WHITE)
+    for n, (k, lab) in enumerate(kinds):
+        x = 10 + (n % 6) * 92; y = 8 + (n // 6) * 56
+        a.rect(x + 30, y, 28, 28, fill=PANEL, outline=GRAY); cursor(a, x + 34, y + 4, k); a.ctext(x, y + 30, 88, 18, lab, DARK, 11)
+    b = C(300, 150); b.rect(10, 10, 130, 130, fill=WHITE); b.rect(146, 10, 144, 130, fill=WHITE); b.rect(140, 10, 6, 130, fill=PANEL)
+    cursor(b, 133, 60, "col"); b.text(20, 20, "Files", DARK, 12); b.text(156, 20, "Preview", DARK, 12)
+    d = C(300, 150); cols = [("Name", 110), ("Size", 70), ("Kind", 100)]; x = 10
+    for t, w in cols:
+        d.rect(x, 20, w, 22, fill=WHITE); d.text(x + 6, 22, t, BLACK, 13); x += w
+    for r in range(4): d.rect(10, 42 + r * 20, 280, 20, fill=WHITE)
+    cursor(d, 110, 21, "col")
+    e = C(300, 150); e.rect(10, 20, 120, 100, fill=WHITE); e.text(20, 26, "Trash", DARK, 12); e.rect(170, 20, 120, 100, fill=WHITE); e.dither(170, 20, 120, 100, GRAY)
+    e.text(180, 26, "Read-only", DARK, 12); e.rect(60, 70, 60, 22, fill=PANEL); e.text(66, 72, "a.prsc", BLACK, 12); cursor(e, 214, 64, "nodrop")
+    f = C(300, 150); f.field(20, 40, 220, "Jane Doe"); f.rect(222, 43, 16, 16, fill=WHITE, outline=None); f.text(225, 40, "×", DARK, 14)
+    cursor(f, 80, 40, "text"); cursor(f, 226, 66, "arrow"); f.text(20, 80, "I-beam over the text, arrow over the clear button", DARK, 11)
+    return [("Pushrod's own pointer set: the same artwork on every system", a, None),
+            ("Split view: column-resize over the divider only", b, "PointerShapeChanged(col_resize)"),
+            ("Table header edge: column resize", d, None),
+            ("Dragging over a target that refuses", e, "DragOver(refused)"),
+            ("Shape per region of one widget", f, None)]
+
+@sb("1.31")
+def keyboard_focus_ring():
+    a = C(300, 90); a.button(20, 30, 90, 26, "Save", pressed=True); a.button(124, 30, 90, 26, "Cancel"); a.pointer(70, 46)
+    b = C(300, 90); b.button(20, 30, 90, 26, "Save"); b.button(124, 30, 90, 26, "Cancel")
+    d = C(300, 90); d.button(20, 30, 90, 26, "Save"); d.button(124, 30, 90, 26, "Cancel", focused=True)
+    e = C(300, 90); e.button(20, 30, 90, 26, "Save"); e.button(124, 30, 90, 26, "Cancel", pressed=True); e.pointer(170, 46)
+    return [("1. Click Save with the mouse", a, "Clicked"), ("2. After the click: no focus outline", b, "FocusChanged (outline hidden)"),
+            ("3. Press Tab: the outline appears", d, "FocusChanged (outline shown)"), ("4. Click again: the outline hides", e, None)]
+
+def _err_field(c, x, y, w, text, msg=None, focused=False):
+    c.field(x, y, w, text, focused=focused)
+    if msg:
+        c.rect(x, y, w, 22, outline=ERR); c.rect(x + 1, y + 1, w - 2, 20, outline=ERR)
+        c.text(x, y + 24, msg, ERR, 11)
+
+@sb("6.14")
+def form_validation():
+    def form(c, name, email, name_msg=None, email_msg=None, summary=None, ok=True, focus=None):
+        y0 = 10
+        if summary:
+            h = 20 + 18 * len(summary); c.rect(10, y0, 300, h, fill=WHITE, outline=ERR)
+            c.text(18, y0 + 2, "Fix these before saving:", ERR, 12)
+            for n, s in enumerate(summary): c.text(26, y0 + 20 + n * 18, "• " + s, BLACK, 12)
+            y0 += h + 10
+        c.text(14, y0 + 2, "Name:", BLACK, 13); _err_field(c, 70, y0, 230, name, name_msg, focus == "name")
+        y1 = y0 + (44 if name_msg else 32)
+        c.text(14, y1 + 2, "Email:", BLACK, 13); _err_field(c, 70, y1, 230, email, email_msg, focus == "email")
+        y2 = y1 + (44 if email_msg else 32)
+        c.button(210, y2 + 4, 90, 26, "OK", default=True, disabled=not ok)
+    a = C(320, 200); form(a, "", "jo@", focus="email")
+    b = C(320, 200); form(b, "", "jo@", email_msg="Enter a whole address, like jo@example.com", ok=False, focus=None)
+    d = C(320, 260); form(d, "", "jo@", name_msg="Name is required", email_msg="Enter a whole address, like jo@example.com",
+                          summary=["Name is required", "Email is not a whole address"], ok=False)
+    e = C(320, 200); form(e, "Jo Example", "jo@example.com", ok=True)
+    return [("1. Typing: no errors yet", a, None), ("2. Leaving an invalid field: mark and message", b, "ValidationChanged(email: invalid)"),
+            ("3. Save pressed: summary; OK stays off", d, "ValidationFailed(2)"), ("4. All fixed: OK on", e, "ValidationChanged(valid)")]
+
+@sb("1.33")
+def locale_formatting():
+    def panel(c, amount, date, opn, cancel, first):
+        c.text(12, 12, "Amount:", BLACK, 13); c.field(90, 10, 120, amount)
+        c.text(12, 44, "Due:", BLACK, 13); c.field(90, 42, 120, date)
+        days = ["M", "T", "W", "T", "F", "S", "S"] if first == "mon" else ["S", "M", "T", "W", "T", "F", "S"]
+        for n, dname in enumerate(days): c.ctext(12 + n * 26, 76, 26, 18, dname, DARK, 11)
+        c.button(12, 108, 90, 24, opn); c.button(110, 108, 90, 24, cancel)
+    a = C(230, 145); panel(a, "1,234.56", "11/24/2026", "Open", "Cancel", "sun")
+    b = C(230, 145); panel(b, "1.234,56", "24.11.2026", "Öffnen", "Abbrechen", "mon")
+    d = C(230, 145); panel(d, "1 234,56", "24/11/2026", "Ouvrir", "Annuler", "mon")
+    return [("English (United States)", a, None), ("German (Germany)", b, None), ("French (France)", d, "LocaleChanged")]
+
+@sb("1.34")
+def animation():
+    out = []
+    for n, (ms, w) in enumerate([(0, 0), (60, 70), (120, 130), (180, 160)]):
+        c = C(250, 120, bg=WHITE); c.rect(0, 0, 250, 120, fill=WHITE)
+        if w: c.rect(0, 0, w, 120, fill=PANEL); c.text(8, 8, "Project"[: max(0, w // 12)], DARK, 12)
+        c.text(w + 10, 50, "Editor", MID, 12)
+        out.append((f"{ms} ms", c, "eased (ease-out)" if n == 1 else None))
+    r = C(250, 120, bg=WHITE); r.rect(0, 0, 160, 120, fill=PANEL); r.text(8, 8, "Project", DARK, 12); r.text(170, 50, "Editor", MID, 12)
+    out.append(("Reduced motion: opens at once", r, "no animation"))
+    return out
+
+@sb("8.3")
+def system_preferences():
+    a = C(260, 110); a.text(12, 14, "Name:", BLACK, 13); a.field(70, 12, 170, "Jane Doe"); a.checkbox(12, 46, "Subscribe", "on"); a.button(150, 74, 90, 26, "OK", default=True)
+    b = C(260, 110, bg=WHITE); b.rect(0, 0, 260, 110, fill=WHITE)
+    b.text(12, 14, "Name:", BLACK, 13); b.rect(70, 12, 170, 22, fill=WHITE, outline=BLACK, width=2); b.text(74, 13, "Jane Doe")
+    b.rect(12, 46, 16, 16, fill=WHITE, outline=BLACK, width=2); b.rect(16, 50, 8, 8, fill=BLACK, outline=None); b.text(34, 44, "Subscribe")
+    b.rect(150, 74, 90, 26, fill=WHITE, outline=BLACK, width=3); b.ctext(150, 74, 90, 26, "OK")
+    d = C(260, 110, bg=(48, 48, 48)); d.rect(0, 0, 260, 110, fill=(48, 48, 48), outline=None)
+    d.text(12, 14, "Name:", (230, 230, 230), 13); d.rect(70, 12, 170, 22, fill=(30, 30, 30), outline=(150, 150, 150)); d.text(74, 13, "Jane Doe", (230, 230, 230))
+    d.rect(150, 74, 90, 26, fill=(70, 70, 70), outline=(200, 200, 200)); d.ctext(150, 74, 90, 26, "OK", (230, 230, 230))
+    return [("Default", a, None), ("System high contrast: thicker borders, pure black and white", b, "PreferencesChanged(high_contrast)"),
+            ("System dark mode (once theming exists)", d, "PreferencesChanged(dark)")]
+
+@sb("5.11")
+def right_to_left():
+    a = C(320, 150); a.rect(0, 0, 320, 22, fill=WHITE); a.text(8, 2, "File   Edit", BLACK, 13)
+    a.text(12, 36, "Name:", BLACK, 13); a.field(70, 34, 200, "Jane Doe"); a.scrollbar(296, 30, 110)
+    a.button(150, 112, 70, 24, "OK", default=True); a.button(226, 112, 60, 24, "Cancel")
+    b = C(320, 150); b.rect(0, 0, 320, 22, fill=WHITE); t = "Edit   File"; b.text(312 - b.tw(t, 13), 2, t, BLACK, 13)
+    b.text(320 - 12 - b.tw("Name:", 13), 36, "Name:", BLACK, 13); b.field(50, 34, 200, ""); b.text(246 - b.tw("(text runs right to left)", 12), 36, "(text runs right to left)", DARK, 12)
+    b.scrollbar(8, 30, 110); b.button(100, 112, 70, 24, "OK", default=True); b.button(34, 112, 60, 24, "Cancel")
+    return [("Left to right", a, None), ("Right to left: rows, labels, scroll bar, menus, and button order mirror", b, "LayoutDirection(rtl)")]
+
+@sb("9.12")
+def gestures():
+    def img(c, x, y, w, h, scale=1.0):
+        c.rect(x, y, w, h, fill=WHITE)
+        s2 = int(40 * scale); c.rect(x + w // 2 - s2 // 2, y + h // 2 - s2 // 2, s2, s2, fill=GRAY); c.ellipse(x + w // 2 - s2 // 4, y + h // 2 - s2 // 4, s2 // 2, s2 // 2, fill=MID)
+    a = C(240, 150); img(a, 10, 10, 220, 130); a.ellipse(80, 60, 12, 12, fill=BLACK); a.ellipse(150, 90, 12, 12, fill=BLACK)
+    a.line(70, 50, 84, 64); a.line(170, 110, 156, 96)
+    b = C(240, 150); img(b, 10, 10, 220, 130, 2.0)
+    d = C(240, 150); d.listbox(10, 10, 200, ["Row 31", "Row 32", "Row 33", "Row 34", "Row 35", "Row 36"], scroll=True)
+    for k in range(3): d.line(224, 30 + k * 30, 224, 50 + k * 30, MID)
+    return [("Pinch with two fingers", a, "Pinch(scale)"), ("Zoomed in", b, None), ("Flick: the list keeps scrolling, then slows", d, "Scrolled (kinetic)")]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

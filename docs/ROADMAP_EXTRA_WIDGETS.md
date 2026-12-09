@@ -18,7 +18,7 @@ A deep dive into the Pushrod widgets in the issues list, and a survey of the wid
 
 ## MVP Definition
 
-The extra-widgets MVP is its first crates.io release: milestones **X1** and **X2**, 34 of 52 issues (label `extra-widgets-mvp`). It is separate from, and comes after, the Pushrod MVP. X1 comes first because the Chassis MVP needs 10 of its issues (label `chassis`): popover, tool palette, drag value, property grid, breadcrumb bar, log view, canvas view, drawer, command palette, and the crate itself. X2 adds the controls, pickers, lists, panels, and dialogs most applications reach for. X3 (specialized views and assistants) follows the MVP.
+The extra-widgets MVP is its first crates.io release: milestones **X1** and **X2**, 38 of 58 issues (label `extra-widgets-mvp`). It is separate from, and comes after, the Pushrod MVP. X1 comes first because the Chassis MVP needs 10 of its issues (label `chassis`): popover, tool palette, drag value, property grid, breadcrumb bar, log view, canvas view, drawer, command palette, and the crate itself. X2 adds the controls, pickers, lists, panels, and dialogs most applications reach for. X3 (specialized views and assistants) follows the MVP.
 
 An application using the MVP can:
 
@@ -31,8 +31,8 @@ An application using the MVP can:
 | Milestone | Result | Issues | MVP |
 |---|---|---|---|
 | **Extra widgets 1: crate and Chassis widgets** | The crate, its showcase pages, the popover, and the generic widgets the Chassis MVP uses: tool palette, property grid, breadcrumb bar, drawer, drag value, log view, canvas view, and command palette. | 11 | Yes |
-| **Extra widgets 2: everyday controls and pickers** | Controls and pickers most applications reach for: menu and split buttons, segmented control, stepper, dial, level indicator, calendar, date and time pickers, color and font choosers, path field, tree view, check and editable lists, accordion, sidebar, and the common dialogs. | 23 | Yes |
-| **Extra widgets 3: specialized views and assistants** | Specialized views and assistants: ruler, shortcut field, image well, new-password, character picker, column browser, icon grid, data grid, dual list, filter field, rule editor, image viewer, document tabs, wizard, settings and about dialogs, find bar, and shortcuts editor. | 18 | No |
+| **Extra widgets 2: everyday controls and pickers** | Controls and pickers most applications reach for: menu and split buttons, segmented control, stepper, dial, level indicator, calendar, date and time pickers, color and font choosers, path field, tree view, check and editable lists, accordion, sidebar, and the common dialogs, sparklines, pagination, ratings, and toasts. | 27 | Yes |
+| **Extra widgets 3: specialized views and assistants** | Specialized views and assistants: ruler, shortcut field, image well, new-password, character picker, column browser, icon grid, data grid, dual list, filter field, rule editor, image viewer, document tabs, wizard, settings and about dialogs, find bar, shortcuts editor, charts, and a dock layout. | 20 | No |
 
 ## Review of the widgets already in the issues
 
@@ -151,11 +151,11 @@ The same pass added behaviors to the core and standard widgets rather than new w
 | Epic | Title | Summary | Issues | MVP issues |
 |---|---|---|---|---|
 | 1 ([#246](https://github.com/KenSuenobu/rust-pushrod/issues/246)) | Crate and foundations | The crate, registration, gallery, and the popover every picker uses. | 3 | 3 |
-| 2 ([#247](https://github.com/KenSuenobu/rust-pushrod/issues/247)) | Buttons and value controls | Menu and split buttons, segmented control, stepper, dial, level indicator, tool palette, ruler, shortcut field. | 10 | 8 |
+| 2 ([#247](https://github.com/KenSuenobu/rust-pushrod/issues/247)) | Buttons and value controls | Menu and split buttons, segmented control, stepper, dial, level indicator, tool palette, ruler, shortcut field, sparkline, pagination, rating. | 13 | 11 |
 | 3 ([#248](https://github.com/KenSuenobu/rust-pushrod/issues/248)) | Pickers and special fields | Calendar, date and time pickers, color and font choosers, path field, image well, new-password, character picker. | 10 | 7 |
-| 4 ([#249](https://github.com/KenSuenobu/rust-pushrod/issues/249)) | Data views | Tree view, column browser, icon grid, data grid, property grid, check list, editable list, dual list, breadcrumb bar, filter field, rule editor, image viewer. | 15 | 8 |
-| 5 ([#250](https://github.com/KenSuenobu/rust-pushrod/issues/250)) | Panels and navigation | Drawer, accordion, sidebar, document tabs. | 4 | 3 |
-| 6 ([#251](https://github.com/KenSuenobu/rust-pushrod/issues/251)) | Dialogs and assistants | Input, progress, and task dialogs, wizard, settings and about dialogs, find bar, shortcuts editor. | 10 | 5 |
+| 4 ([#249](https://github.com/KenSuenobu/rust-pushrod/issues/249)) | Data views | Tree view, column browser, icon grid, data grid, property grid, check list, editable list, dual list, breadcrumb bar, filter field, rule editor, image viewer, charts. | 16 | 8 |
+| 5 ([#250](https://github.com/KenSuenobu/rust-pushrod/issues/250)) | Panels and navigation | Drawer, accordion, sidebar, document tabs, dock layout. | 5 | 3 |
+| 6 ([#251](https://github.com/KenSuenobu/rust-pushrod/issues/251)) | Dialogs and assistants | Input, progress, and task dialogs, wizard, settings and about dialogs, find bar, shortcuts editor, toasts. | 11 | 6 |
 
 ## Epic 1: Crate and foundations ([#246](https://github.com/KenSuenobu/rust-pushrod/issues/246))
 
@@ -279,7 +279,7 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 ## Epic 2: Buttons and value controls ([#247](https://github.com/KenSuenobu/rust-pushrod/issues/247))
 
-Menu and split buttons, segmented control, stepper, dial, level indicator, tool palette, ruler, shortcut field.
+Menu and split buttons, segmented control, stepper, dial, level indicator, tool palette, ruler, shortcut field, sparkline, pagination, rating.
 
 **Problem.** Toolkits share a set of small controls beyond the standard button, slider, and spin box: a button that opens a menu, a row of linked choices, bare up/down arrows, a rotary dial, a level meter, a palette of tools, a ruler, and a field that records a key combination.
 
@@ -297,6 +297,9 @@ Menu and split buttons, segmented control, stepper, dial, level indicator, tool 
 | 2.8 ([#271](https://github.com/KenSuenobu/rust-pushrod/issues/271)) | Shortcut field (key combination recorder) | A field that records the key combination pressed while it has focus. | `extra-widgets`, `parallelizable`, `size/S`, `widget` | Y | N | X3 | S | `pushrod-extra-widgets/src/shortcut_field.rs (new)`, `pushrod-docs` |
 | 2.9 ([#302](https://github.com/KenSuenobu/rust-pushrod/issues/302)) | Drag value (numeric scrubber) | A compact number that changes as you drag it sideways, and becomes a text field when clicked. | `chassis`, `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X1 | S | `pushrod-extra-widgets/src/drag_value.rs (new)`, `pushrod-docs` |
 | 2.10 ([#306](https://github.com/KenSuenobu/rust-pushrod/issues/306)) | Range slider (two thumbs) | A slider with two thumbs selecting a lower and an upper value. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X2 | S | `pushrod-extra-widgets/src/range_slider.rs (new)`, `pushrod-docs` |
+| 2.11 ([#475](https://github.com/KenSuenobu/rust-pushrod/issues/475)) | Sparkline (word-sized trend line) | A tiny line or bar trend with no axes, sized for a table cell or a line of text. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X2 | S | `pushrod-extra-widgets/src/sparkline.rs (new)`, `pushrod-docs` |
+| 2.12 ([#478](https://github.com/KenSuenobu/rust-pushrod/issues/478)) | Pagination (page navigator) | Previous and next, the first and last pages, neighbors of the current page, and gaps, with an optional rows-per-page field. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X2 | S | `pushrod-extra-widgets/src/pagination.rs (new)`, `pushrod-docs` |
+| 2.13 ([#479](https://github.com/KenSuenobu/rust-pushrod/issues/479)) | Rating (stars) | Flat stars for entering or showing a rating. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X2 | S | `pushrod-extra-widgets/src/rating.rs (new)`, `pushrod-docs` |
 
 ### 2.1: Menu button and split button
 
@@ -629,6 +632,106 @@ Like every Pushrod widget, it can also receive application-defined custom events
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/range-slider.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
+### 2.11: Sparkline (word-sized trend line)
+
+*Issue [#475](https://github.com/KenSuenobu/rust-pushrod/issues/475)* · *Extra widgets 2: everyday controls and pickers*
+
+**Widget roadmap:** [`docs/extra-widgets/sparkline.md`](extra-widgets/sparkline.md)
+
+**Problem Statement.** A table of figures hides trends; a full chart per row is too big.
+
+**Solution / Scope.** `Sparkline { values }`: a tiny line (or bars) with no axes, sized to fit a table cell or a line of text; the last point marked; optional min and max markers and a reference line. Usable as a cell renderer in table views and data grids. Its accessibility description gives the first, last, min, and max values.
+
+*Ideas from:* Edward Tufte's sparklines, Excel sparklines. Names and behavior are Pushrod's own.
+
+![xw-2.11-1.png](mockups/xw-2.11-1.png)
+
+| Event emitted | When | Application callback |
+|---|---|---|
+| (none) | Display only: no events of its own | (none) |
+
+Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
+
+**Acceptance Criteria.**
+
+- Draws at row height as in the mockup
+- Works as a table cell renderer
+- Bars mode and min/max markers
+- Screen readers get first, last, min, and max
+
+**Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.1 ([#252](https://github.com/KenSuenobu/rust-pushrod/issues/252))
+
+**Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
+
+**Documentation.** `pushrod-docs/docs/extra-widgets/sparkline.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
+### 2.12: Pagination (page navigator)
+
+*Issue [#478](https://github.com/KenSuenobu/rust-pushrod/issues/478)* · *Extra widgets 2: everyday controls and pickers*
+
+**Widget roadmap:** [`docs/extra-widgets/pagination.md`](extra-widgets/pagination.md)
+
+**Problem Statement.** Long result sets shown a page at a time (database queries, search results) need a standard page navigator.
+
+**Solution / Scope.** `Pagination { page, pages }`: previous and next buttons, the first and last pages, neighbors of the current page, and gaps shown as …; an optional rows-per-page field. Arrows move between page buttons; Home and End jump to the ends. Works with the data grid (4.4).
+
+*Ideas from:* Web and data-table pagination controls. Names and behavior are Pushrod's own.
+
+![xw-2.12-1.png](mockups/xw-2.12-1.png)
+
+| Event emitted | When | Application callback |
+|---|---|---|
+| `PageChanged { id, page }` | A page is chosen | `on_page_change(id, ..)` |
+| `PageSizeChanged { id, rows }` | Rows per page changed | `on_page_size_change(id, ..)` |
+
+Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
+
+**Acceptance Criteria.**
+
+- The right page numbers at the start, middle, and end
+- Keyboard navigation
+- Rows-per-page events
+- Works with the data grid
+
+**Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.1 ([#252](https://github.com/KenSuenobu/rust-pushrod/issues/252))
+
+**Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
+
+**Documentation.** `pushrod-docs/docs/extra-widgets/pagination.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
+### 2.13: Rating (stars)
+
+*Issue [#479](https://github.com/KenSuenobu/rust-pushrod/issues/479)* · *Extra widgets 2: everyday controls and pickers*
+
+**Widget roadmap:** [`docs/extra-widgets/rating.md`](extra-widgets/rating.md)
+
+**Problem Statement.** Ratings are a common input and display in catalogs, reviews, and media libraries.
+
+**Solution / Scope.** `Rating { value, max }` drawn as flat stars (filled or outlined); hover previews a value, click sets it, arrow keys change it with focus; a read-only mode for display; optional half steps. Screen readers hear "4 of 5".
+
+*Ideas from:* Media library and review ratings across platforms. Names and behavior are Pushrod's own.
+
+![xw-2.13-1.png](mockups/xw-2.13-1.png)
+
+| Event emitted | When | Application callback |
+|---|---|---|
+| `RatingChanged { id, value }` | Click or arrow key | `on_rating_change(id, ..)` |
+
+Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
+
+**Acceptance Criteria.**
+
+- Draws as in the mockup
+- Hover previews; click and arrows set
+- Read-only mode
+- Accessible value
+
+**Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.1 ([#252](https://github.com/KenSuenobu/rust-pushrod/issues/252))
+
+**Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
+
+**Documentation.** `pushrod-docs/docs/extra-widgets/rating.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
 ## Epic 3: Pickers and special fields ([#248](https://github.com/KenSuenobu/rust-pushrod/issues/248))
 
@@ -974,7 +1077,7 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 ## Epic 4: Data views ([#249](https://github.com/KenSuenobu/rust-pushrod/issues/249))
 
-Tree view, column browser, icon grid, data grid, property grid, check list, editable list, dual list, breadcrumb bar, filter field, rule editor, image viewer.
+Tree view, column browser, icon grid, data grid, property grid, check list, editable list, dual list, breadcrumb bar, filter field, rule editor, image viewer, charts.
 
 **Problem.** The standard list and table views cover flat, read-only data. Applications also need hierarchies, editable grids, name/value inspectors, lists with check boxes or add/remove buttons, paths, live filtering, query building, and zoomable images.
 
@@ -997,6 +1100,7 @@ Tree view, column browser, icon grid, data grid, property grid, check list, edit
 | 4.13 ([#303](https://github.com/KenSuenobu/rust-pushrod/issues/303)) | Log view (append-only output) | A read-only, scrolling view of lines that follows the newest line, for build output and logs. | `chassis`, `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X1 | S | `pushrod-extra-widgets/src/log_view.rs (new)`, `pushrod-docs` |
 | 4.14 ([#304](https://github.com/KenSuenobu/rust-pushrod/issues/304)) | Canvas view (zoomable surface of items) | A scrollable, zoomable surface holding positioned items, with selection, rubber band, and moving. | `chassis`, `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/L`, `widget` | Y | Y | X1 | L | `pushrod-extra-widgets/src/canvas_view.rs (new)`, `pushrod-docs` |
 | 4.15 ([#308](https://github.com/KenSuenobu/rust-pushrod/issues/308)) | Rich text view (formatted, read-only) | Read-only formatted text: headings, bold and italic, lists, code, and links, from Markdown or styled spans. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/M`, `widget` | Y | Y | X2 | M | `pushrod-extra-widgets/src/rich_text_view.rs (new)`, `pushrod-docs` |
+| 4.16 ([#474](https://github.com/KenSuenobu/rust-pushrod/issues/474)) | Charts: line, bar, area, and donut | Line, bar, area, and donut charts with axes, legends, hover values, and monochrome-safe series. | `extra-widgets`, `parallelizable`, `size/L`, `widget` | Y | N | X3 | L | `pushrod-extra-widgets/src/charts.rs (new)`, `pushrod-docs` |
 
 ### 4.1: Tree view (outline)
 
@@ -1499,9 +1603,46 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/rich-text-view.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+### 4.16: Charts: line, bar, area, and donut
+
+*Issue [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474)* · *Extra widgets 3: specialized views and assistants*
+
+**Widget roadmap:** [`docs/extra-widgets/charts.md`](extra-widgets/charts.md)
+
+**Problem Statement.** Dashboards, reports, and monitoring tools need charts, and there is nothing in Pushrod to draw one; applications fall back to images made elsewhere.
+
+**Solution / Scope.** `Chart` with `LineSeries`, `BarSeries` (grouped or stacked), `AreaSeries`, and `DonutChart`: axes with readable tick values, labels, light gridlines, and a legend. Each series also gets a marker or fill pattern (solid, hollow, dark, light, dithered), so charts read in monochrome and for color-blind users. Hovering shows the value in a tooltip (Pushrod 2.13); series longer than the plot's width are reduced to one point per pixel column with min and max kept; charts export through Pushrod's render-to-image (Pushrod 1.35, #473); the accessibility description lists series and values, and a data table view can be toggled.
+
+*Ideas from:* Qt Charts, Swift Charts, Excel's chart types, Edward Tufte's data-ink guidance. Names and behavior are Pushrod's own.
+
+![xw-4.16-1.png](mockups/xw-4.16-1.png)
+
+| Event emitted | When | Application callback |
+|---|---|---|
+| `PointClicked { id, series, index }` | A point or bar is clicked | `on_point_click(id, ..)` |
+| `SliceClicked { id, index }` | A donut slice is clicked | `on_slice_click(id, ..)` |
+| `PointHovered { id, series, index }` | Hover over a value | `on_point_hover(id, ..)` |
+
+Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
+
+**Acceptance Criteria.**
+
+- Line, bar, area, and donut charts as in the mockup
+- Series distinguishable in pure black and white
+- Hover tooltips and click events
+- 100,000 points draw in under 16 ms
+- Export to PNG
+- Values readable by screen readers
+
+**Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.1 ([#252](https://github.com/KenSuenobu/rust-pushrod/issues/252)); Pushrod: Pushrod 2.10 [#36](https://github.com/KenSuenobu/rust-pushrod/issues/36) Custom paint widget (closure-drawn), Pushrod 2.13 [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) Tooltips
+
+**Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
+
+**Documentation.** `pushrod-docs/docs/extra-widgets/charts.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
 ## Epic 5: Panels and navigation ([#250](https://github.com/KenSuenobu/rust-pushrod/issues/250))
 
-Drawer, accordion, sidebar, document tabs.
+Drawer, accordion, sidebar, document tabs, dock layout.
 
 **Problem.** Larger windows organize their content with collapsible side panels, one-open-at-a-time sections, a sidebar of sections, and tabs for open documents that close and reorder.
 
@@ -1513,6 +1654,7 @@ Drawer, accordion, sidebar, document tabs.
 | 5.2 ([#265](https://github.com/KenSuenobu/rust-pushrod/issues/265)) | Accordion (one section open at a time) | A stack of titled sections where opening one closes the others. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X2 | S | `pushrod-extra-widgets/src/accordion.rs (new)`, `pushrod-docs` |
 | 5.3 ([#266](https://github.com/KenSuenobu/rust-pushrod/issues/266)) | Sidebar (navigation list) | A list of sections with icons and headings that switches the page beside it. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X2 | S | `pushrod-extra-widgets/src/sidebar.rs (new)`, `pushrod-docs` |
 | 5.4 ([#281](https://github.com/KenSuenobu/rust-pushrod/issues/281)) | Document tabs (closable and reorderable) | A tab bar for open documents: close buttons, a modified mark, drag to reorder, and overflow. | `extra-widgets`, `parallelizable`, `size/M`, `widget` | Y | N | X3 | M | `pushrod-extra-widgets/src/document_tabs.rs (new)`, `pushrod-docs` |
+| 5.5 ([#476](https://github.com/KenSuenobu/rust-pushrod/issues/476)) | Dock layout: tabbed panes that can be rearranged and pulled out | Tabbed panes around a central area that users can move to any side, group, or float in their own window. | `extra-widgets`, `parallelizable`, `size/L`, `widget` | Y | N | X3 | L | `pushrod-extra-widgets/src/dock_layout.rs (new)`, `pushrod-docs` |
 
 ### 5.1: Drawer (collapsible side panel)
 
@@ -1649,9 +1791,45 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/document-tabs.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+### 5.5: Dock layout: tabbed panes that can be rearranged and pulled out
+
+*Issue [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476)* · *Extra widgets 3: specialized views and assistants*
+
+**Widget roadmap:** [`docs/extra-widgets/dock-layout.md`](extra-widgets/dock-layout.md)
+
+**Problem Statement.** Tool-heavy applications (editors, IDEs, analysis tools) need panes users can arrange: group them as tabs, move them to another side, or pull one out into its own window. Split views and drawers can't be rearranged by the user.
+
+**Solution / Scope.** `DockLayout` holds tabbed pane groups on any side or in the center (tabs from document tabs, 5.4). Dragging a tab shows drop guides (center, left, right, top, bottom) and a dithered preview of where it will land; dropping outside the window floats it in its own window (Pushrod 1.16). Panes can be closed, hidden, and restored from a menu; the layout is saved and restored (Pushrod 1.32, #467), keyed by pane names; Ctrl+Tab cycles panes and every pane can be reached and moved with the keyboard.
+
+*Ideas from:* Qt dock widgets, Visual Studio and JetBrains tool windows, Delphi docking. Names and behavior are Pushrod's own.
+
+![xw-5.5-1.png](mockups/xw-5.5-1.png)
+
+| Event emitted | When | Application callback |
+|---|---|---|
+| `PaneMoved { id, pane, to }` | A pane is dropped in a new place | `on_pane_move(id, ..)` |
+| `PaneFloated { id, pane }` | A pane is pulled out | `on_pane_float(id, ..)` |
+| `PaneClosed { id, pane }` | A pane is closed | `on_pane_close(id, ..)` |
+| `DockPreview { id, target }` | While dragging over a drop guide | (none) |
+
+Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
+
+**Acceptance Criteria.**
+
+- Tab, move, and float panes
+- Drop guides and dithered preview as in the mockup
+- Layout restored on the next launch
+- Keyboard access to every pane
+
+**Parallelism / Dependencies.** Parallelizable. Extra widgets: 5.4 ([#281](https://github.com/KenSuenobu/rust-pushrod/issues/281)); Pushrod: Pushrod 3.9 [#47](https://github.com/KenSuenobu/rust-pushrod/issues/47) Split view (panes with draggable dividers), Pushrod 9.8 [#100](https://github.com/KenSuenobu/rust-pushrod/issues/100) Drag and drop within the application, Pushrod 1.16 [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) Multiple windows: separate OS windows, each with its own engine
+
+**Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
+
+**Documentation.** `pushrod-docs/docs/extra-widgets/dock-layout.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
 ## Epic 6: Dialogs and assistants ([#251](https://github.com/KenSuenobu/rust-pushrod/issues/251))
 
-Input, progress, and task dialogs, wizard, settings and about dialogs, find bar, shortcuts editor.
+Input, progress, and task dialogs, wizard, settings and about dialogs, find bar, shortcuts editor, toasts.
 
 **Problem.** Every toolkit ships a few ready-made dialogs that applications would otherwise build by hand, each slightly differently.
 
@@ -1669,6 +1847,7 @@ Input, progress, and task dialogs, wizard, settings and about dialogs, find bar,
 | 6.8 ([#286](https://github.com/KenSuenobu/rust-pushrod/issues/286)) | Keyboard shortcuts editor | A filterable table of actions and their shortcuts, edited with the shortcut field. | `extra-widgets`, `parallelizable`, `size/M`, `widget` | Y | N | X3 | M | `pushrod-extra-widgets/src/shortcuts_editor.rs (new)`, `pushrod-docs` |
 | 6.9 ([#305](https://github.com/KenSuenobu/rust-pushrod/issues/305)) | Command palette | A pop-up search box listing every command; type a few letters, press Return, and it runs. | `chassis`, `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/M`, `widget` | Y | Y | X1 | M | `pushrod-extra-widgets/src/command_palette.rs (new)`, `pushrod-docs` |
 | 6.10 ([#309](https://github.com/KenSuenobu/rust-pushrod/issues/309)) | Recent files menu | An Open Recent submenu that remembers the last files, with Clear and missing-file handling. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/S`, `widget` | Y | Y | X2 | S | `pushrod-extra-widgets/src/recent_files_menu.rs (new)`, `pushrod-docs` |
+| 6.11 ([#477](https://github.com/KenSuenobu/rust-pushrod/issues/477)) | Toast notifications | Short-lived messages in a corner of the window, with an optional action such as Undo, that stack and clear themselves. | `extra-widgets`, `extra-widgets-mvp`, `parallelizable`, `size/M`, `widget` | Y | Y | X2 | M | `pushrod-extra-widgets/src/toasts.rs (new)`, `pushrod-docs` |
 
 ### 6.1: Input dialog (ask for one value)
 
@@ -1999,6 +2178,43 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/recent-files-menu.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+### 6.11: Toast notifications
+
+*Issue [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477)* · *Extra widgets 2: everyday controls and pickers*
+
+**Widget roadmap:** [`docs/extra-widgets/toasts.md`](extra-widgets/toasts.md)
+
+**Problem Statement.** Applications need to confirm actions briefly (Saved, Deleted, with Undo) without a dialog the user must dismiss. The message bar (Pushrod 2.20) stays inline until closed; there is nothing transient.
+
+**Solution / Scope.** `ToastHost` in a corner of the window (bottom right by default), drawn by Pushrod: `ui.toast(text)` with an optional action (a Pushrod action, 9.5) and a kind (info, success, warning, error: a colored edge bar, with the text carrying the meaning). Toasts disappear after a timeout (default 5 s, longer with an action), pause while hovered or focused, and close with ×; several stack with the newest at the bottom, up to a maximum (default 3). They slide in using Pushrod animation (1.34, #469), instantly with reduced motion; no fades. A shortcut moves focus to the newest toast; screen readers announce them politely.
+
+*Ideas from:* Android snackbars, Windows and macOS in-app notifications, web toast libraries. Names and behavior are Pushrod's own.
+
+![xw-6.11-1.png](mockups/xw-6.11-1.png)
+
+| Event emitted | When | Application callback |
+|---|---|---|
+| `ToastShown { id }` | A toast appears | `on_toast_shown(..)` |
+| `ToastAction { id, action }` | Its action is chosen | the action's own callback |
+| `ToastClosed { id, reason }` | Timeout, ×, or replaced | `on_toast_closed(..)` |
+
+Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
+
+**Acceptance Criteria.**
+
+- Appears, runs its action, closes after its timeout
+- Hover pauses the timeout
+- Several stack; the oldest leaves first
+- Announced by screen readers
+- Keyboard reachable
+- No sliding with reduced motion
+
+**Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.1 ([#252](https://github.com/KenSuenobu/rust-pushrod/issues/252)); Pushrod: Pushrod 9.5 [#97](https://github.com/KenSuenobu/rust-pushrod/issues/97) Actions and keyboard shortcuts: shared commands for menus, toolbars, and buttons
+
+**Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
+
+**Documentation.** `pushrod-docs/docs/extra-widgets/toasts.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
 ## Work Order
 
 Work in this order; items in the same milestone can run in parallel unless their dependencies say otherwise. Each item also needs the Pushrod issues it lists; the [Order of Execution](roadmaps/ORDER_OF_EXECUTION.md) places every item after them.
@@ -2029,7 +2245,7 @@ The crate, its showcase pages, the popover, and the generic widgets the Chassis 
 
 **Extra widgets 2: everyday controls and pickers** (MVP)
 
-Controls and pickers most applications reach for: menu and split buttons, segmented control, stepper, dial, level indicator, calendar, date and time pickers, color and font choosers, path field, tree view, check and editable lists, accordion, sidebar, and the common dialogs.
+Controls and pickers most applications reach for: menu and split buttons, segmented control, stepper, dial, level indicator, calendar, date and time pickers, color and font choosers, path field, tree view, check and editable lists, accordion, sidebar, and the common dialogs, sparklines, pagination, ratings, and toasts.
 
 1. 2.1 ([#258](https://github.com/KenSuenobu/rust-pushrod/issues/258)) Menu button and split button
 2. 2.2 ([#50](https://github.com/KenSuenobu/rust-pushrod/issues/50)) Segmented control
@@ -2054,10 +2270,14 @@ Controls and pickers most applications reach for: menu and split buttons, segmen
 21. 6.2 ([#268](https://github.com/KenSuenobu/rust-pushrod/issues/268)) Progress dialog
 22. 6.3 ([#269](https://github.com/KenSuenobu/rust-pushrod/issues/269)) Task dialog (alert with details and options)
 23. 6.10 ([#309](https://github.com/KenSuenobu/rust-pushrod/issues/309)) Recent files menu
+24. 2.11 ([#475](https://github.com/KenSuenobu/rust-pushrod/issues/475)) Sparkline (word-sized trend line)
+25. 2.12 ([#478](https://github.com/KenSuenobu/rust-pushrod/issues/478)) Pagination (page navigator)
+26. 2.13 ([#479](https://github.com/KenSuenobu/rust-pushrod/issues/479)) Rating (stars)
+27. 6.11 ([#477](https://github.com/KenSuenobu/rust-pushrod/issues/477)) Toast notifications
 
 **Extra widgets 3: specialized views and assistants**
 
-Specialized views and assistants: ruler, shortcut field, image well, new-password, character picker, column browser, icon grid, data grid, dual list, filter field, rule editor, image viewer, document tabs, wizard, settings and about dialogs, find bar, and shortcuts editor.
+Specialized views and assistants: ruler, shortcut field, image well, new-password, character picker, column browser, icon grid, data grid, dual list, filter field, rule editor, image viewer, document tabs, wizard, settings and about dialogs, find bar, shortcuts editor, charts, and a dock layout.
 
 1. 2.7 ([#270](https://github.com/KenSuenobu/rust-pushrod/issues/270)) Ruler
 2. 2.8 ([#271](https://github.com/KenSuenobu/rust-pushrod/issues/271)) Shortcut field (key combination recorder)
@@ -2077,6 +2297,8 @@ Specialized views and assistants: ruler, shortcut field, image well, new-passwor
 16. 6.6 ([#284](https://github.com/KenSuenobu/rust-pushrod/issues/284)) About dialog
 17. 6.7 ([#285](https://github.com/KenSuenobu/rust-pushrod/issues/285)) Find and replace bar
 18. 6.8 ([#286](https://github.com/KenSuenobu/rust-pushrod/issues/286)) Keyboard shortcuts editor
+19. 4.16 ([#474](https://github.com/KenSuenobu/rust-pushrod/issues/474)) Charts: line, bar, area, and donut
+20. 5.5 ([#476](https://github.com/KenSuenobu/rust-pushrod/issues/476)) Dock layout: tabbed panes that can be rearranged and pulled out
 
 ## Chassis
 

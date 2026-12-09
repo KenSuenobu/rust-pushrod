@@ -1188,6 +1188,121 @@ def recent_files_menu():
     return [("Open Recent: numbered files, long paths shortened in the middle, a missing file dimmed, Clear Menu", a, "RecentChosen(path)")]
 
 
+# ============================================================================
+# Polish additions: charts, sparkline, dock layout, toasts, pagination, rating
+# ============================================================================
+from generate import S as _S
+import math as _m
+
+def _axes(c, x, y, w, h, ymax, step, labels):
+    for k in range(0, ymax + 1, step):
+        yy = y + h - int(h * k / ymax); c.line(x, yy, x + w, yy, GRAY); c.text(x - 8 - c.tw(str(k), 11), yy - 8, str(k), DARK, 11)
+    c.line(x, y, x, y + h); c.line(x, y + h, x + w, y + h)
+    for n, l in enumerate(labels):
+        lx = x + int((n + 0.5) * w / len(labels)); c.text(lx - c.tw(l, 11) / 2, y + h + 4, l, DARK, 11)
+
+@xw("4.16")
+def charts():
+    data = [12, 18, 15, 24, 30, 27]; data2 = [8, 10, 14, 13, 19, 22]; mon = ["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"]
+    a = C(330, 210, bg=WHITE); a.rect(0, 0, 330, 210, fill=WHITE); _axes(a, 40, 20, 270, 150, 30, 10, mon)
+    for series, col, dash in ((data, BLACK, False), (data2, DARK, True)):
+        pts = [(40 + int((n + 0.5) * 270 / 6), 20 + 150 - int(150 * v / 30)) for n, v in enumerate(series)]
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]): a.line(x1, y1, x2, y2, col, 2)
+        for px, py in pts:
+            if dash: a.rect(px - 3, py - 3, 6, 6, fill=WHITE, outline=col)
+            else: a.ellipse(px - 3, py - 3, 6, 6, fill=col, outline=col)
+    a.tooltip(195, 26, "Oct: 30 orders")
+    b = C(330, 210, bg=WHITE); b.rect(0, 0, 330, 210, fill=WHITE); _axes(b, 40, 20, 270, 150, 30, 10, mon)
+    for n, v in enumerate(data):
+        bx = 40 + int(n * 270 / 6) + 10; bh = int(150 * v / 30); b.rect(bx, 170 - bh, 25, bh, fill=DARK, outline=BLACK)
+        vh = int(150 * data2[n] / 30); b.rect(bx + 25, 170 - vh, 10, vh, fill=WHITE, outline=BLACK)
+    d = C(330, 210, bg=WHITE); d.rect(0, 0, 330, 210, fill=WHITE)
+    parts = [(45, BLACK, "Hardware"), (30, DARK, "Software"), (25, GRAY, "Support")]; ang = -90
+    for v, col, lab in parts:
+        a2 = ang + 360 * v / 100
+        d.d.pieslice([(20 * _S, 20 * _S), (190 * _S, 190 * _S)], ang, a2, fill=col, outline=WHITE, width=2 * _S); ang = a2
+    d.ellipse(65, 65, 80, 80, fill=WHITE, outline=WHITE)
+    for n, (v, col, lab) in enumerate(parts): d.rect(205, 60 + n * 26, 14, 14, fill=col); d.text(226, 57 + n * 26, f"{lab} {v}%", BLACK, 12)
+    return [("Line chart: two series, markers, hover value", a, "PointHovered(series, index)"), ("Bar chart: grouped bars", b, None),
+            ("Donut chart with legend (flat fills, no gradients)", d, "SliceClicked(index)")]
+
+@xw("2.11")
+def sparkline():
+    a = C(380, 140, bg=WHITE); a.rect(0, 0, 380, 140, fill=WHITE)
+    rows = [("Orders", [3, 5, 4, 6, 8, 7, 9, 12], "12"), ("Returns", [4, 3, 3, 2, 3, 2, 1, 1], "1"), ("Signups", [2, 2, 5, 3, 6, 4, 7, 6], "6")]
+    for n, (lab, vals, last) in enumerate(rows):
+        y = 16 + n * 38; a.text(12, y, lab, BLACK, 13); a.text(320, y, last, BLACK, 13)
+        pts = [(120 + k * 24, y + 22 - int(vals[k] * 22 / 12)) for k in range(len(vals))]
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]): a.line(x1, y1, x2, y2, BLACK, 1)
+        a.ellipse(pts[-1][0] - 2, pts[-1][1] - 2, 4, 4, fill=BLACK)
+        a.line(12, y + 30, 368, y + 30, GRAY)
+    return [("Sparklines in table rows: trend only, no axes; the last point marked", a, None)]
+
+@xw("5.5")
+def dock_layout():
+    def frame(c, drop=None, floating=False):
+        c.rect(0, 0, 460, 260, fill=PANEL)
+        c.rect(6, 6, 130, 248, fill=WHITE); c.rect(6, 6, 65, 22, fill=PANEL); c.text(12, 8, "Project", BLACK, 12); c.text(78, 8, "Outline", DARK, 12)
+        c.rect(142, 6, 312, 170, fill=WHITE); c.rect(142, 6, 90, 22, fill=PANEL); c.text(148, 8, "main.rs  ×", BLACK, 12)
+        if not floating:
+            c.rect(142, 182, 312, 72, fill=WHITE); c.rect(142, 182, 60, 22, fill=PANEL); c.text(148, 184, "Output", BLACK, 12)
+        if drop:
+            dx, dy, dw, dh = drop; c.dither(dx, dy, dw, dh, MID); c.rect(dx, dy, dw, dh, outline=BLACK, width=2)
+    a = C(460, 260); frame(a)
+    b = C(460, 260); frame(b, drop=(330, 28, 124, 148))
+    for (gx, gy) in ((298, 76), (270, 76), (326, 76), (298, 48), (298, 104)): b.rect(gx, gy, 22, 22, fill=WHITE)
+    b.rect(332, 210, 70, 22, fill=PANEL); b.text(338, 212, "Output", BLACK, 12); b.pointer(380, 224)
+    d = C(460, 260); frame(d, floating=True); d.rect(250, 120, 190, 110, fill=PANEL); d.rect(250, 120, 190, 22, fill=WHITE); d.text(256, 122, "Output", BLACK, 12)
+    d.rect(256, 148, 178, 76, fill=WHITE)
+    return [("Docked panes, tabbed together", a, None), ("Dragging a tab: drop guides; the target area is dithered", b, "DockPreview(right)"),
+            ("Pulled out into its own window", d, "PaneFloated")]
+
+@xw("6.11")
+def toasts():
+    def toast(c, x, y, w, text, action=None, kind=None):
+        c.rect(x, y, w, 40, fill=WHITE); c.rect(x, y, 4, 40, fill=BLACK if kind != "warn" else (204, 160, 0), outline=None)
+        c.text(x + 14, y + 10, text, BLACK, 13)
+        if action: c.text(x + w - 70, y + 10, action, BLACK, 13, underline_index=0)
+        c.text(x + w - 18, y + 9, "×", DARK, 14)
+    a = C(420, 220, bg=WHITE); a.rect(0, 0, 420, 220, fill=WHITE); a.text(12, 12, "(application window)", MID, 12)
+    toast(a, 120, 160, 290, "Contact deleted", "Undo")
+    b = C(420, 220, bg=WHITE); b.rect(0, 0, 420, 220, fill=WHITE); b.text(12, 12, "(application window)", MID, 12)
+    toast(b, 120, 66, 290, "Saved contacts.prsc"); toast(b, 120, 112, 290, "Disk almost full", kind="warn"); toast(b, 120, 160, 290, "Contact deleted", "Undo")
+    d = C(420, 220, bg=WHITE); d.rect(0, 0, 420, 220, fill=WHITE); d.text(12, 12, "(application window)", MID, 12)
+    toast(d, 120, 112, 290, "Disk almost full", kind="warn"); toast(d, 120, 160, 290, "Contact deleted", "Undo"); d.pointer(300, 176)
+    return [("A toast in the corner; Undo is an action", a, "ToastShown"), ("Several stack; the newest at the bottom", b, None),
+            ("Hovering pauses the timer; the oldest has gone", d, "ToastClosed(timeout)")]
+
+@xw("2.12")
+def pagination():
+    def pg(c, cur, y=20):
+        x = 12; items = ["‹", "1", "…", "4", "5", "6", "…", "20", "›"] if cur == 5 else ["‹", "1", "2", "3", "4", "5", "…", "20", "›"]
+        for it in items:
+            w = 28
+            sel = it == str(cur)
+            c.rect(x, y, w, 26, fill=BLACK if sel else WHITE, outline=None if it == "…" else BLACK) if it != "…" else None
+            c.ctext(x, y, w, 26, it, WHITE if sel else BLACK, 13); x += w + 4
+        c.text(x + 12, y + 3, "Rows per page:", DARK, 12); c.field(x + 110, y + 2, 44, "25")
+    a = C(520, 70); pg(a, 1)
+    b = C(520, 70); pg(b, 5)
+    return [("First page", a, None), ("Page 5 of 20: neighbors, first and last, gaps shown as …", b, "PageChanged(5)")]
+
+def _star(c, cx, cy, r, filled):
+    pts = []
+    for k in range(10):
+        rr = r if k % 2 == 0 else r * 0.45; ang = -_m.pi / 2 + k * _m.pi / 5
+        pts.append((cx + rr * _m.cos(ang), cy + rr * _m.sin(ang)))
+    c.poly(pts, fill=BLACK if filled else WHITE, outline=BLACK)
+    c.d.line([(px * _S, py * _S) for px, py in pts + [pts[0]]], fill=BLACK, width=_S)
+
+@xw("2.13")
+def rating():
+    a = C(220, 60); [_star(a, 24 + k * 30, 30, 12, k < 3) for k in range(5)]
+    b = C(220, 60); [_star(b, 24 + k * 30, 30, 12, k < 4) for k in range(5)]; b.pointer(112, 34)
+    d = C(220, 60); [_star(d, 24 + k * 30, 30, 12, k < 4) for k in range(5)]; d.dotted(6, 12, 152, 36)
+    return [("3 of 5", a, None), ("Hover previews 4", b, None), ("Clicked, or Right arrow with focus", d, "RatingChanged(4)")]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))

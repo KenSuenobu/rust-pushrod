@@ -56,15 +56,15 @@ Everything else (actions and shortcuts, bindings, drag and drop, lists, tables, 
 
 | Epic | Title | Summary | Issues | MVP issues |
 |---|---|---|---|---|
-| 1 (#11) | Core: behavior flags, focus, timing, and performance | Shared behavior every widget gets for free: behavior flags and visual states, event masks, keyboard focus and mnemonics, timers, GPU text, and tree editing. | 27 | 21 |
-| 2 (#12) | Core dialog widgets | The widgets every dialog needs: labels, buttons, check boxes, radio groups, text fields, images, alerts, menus, tooltips, toolbars, and more. | 24 | 10 |
+| 1 (#11) | Core: behavior flags, focus, timing, and performance | Shared behavior every widget gets for free: behavior flags and visual states, event masks, keyboard focus and mnemonics, timers, GPU text, and tree editing. | 35 | 21 |
+| 2 (#12) | Core dialog widgets | The widgets every dialog needs: labels, buttons, check boxes, radio groups, text fields, images, alerts, menus, tooltips, toolbars, and more. | 26 | 10 |
 | 3 (#13) | Value and choice controls | Scroll bar, slider, group box, choice button, split view, and expander. | 6 | 3 |
 | 4 (#14) | Lists, tables, progress, spin boxes, and tabs | Progress bar, spin box, tab view, list view, table view, and combo box. | 9 | 1 |
-| 5 (#15) | Composition, clipping, and layout managers | Clip children to parents, composite widgets with retrievable parts, a scrollable Container with its own content area, autoresizing, and simple, extensible layout managers. | 10 | 6 |
-| 6 (#16) | Forms and form files (foundation for Chassis) | Widget registry, property introspection, a binary form file format, loader and writer, generated ID constants, modal dialogs, named actions, and design-mode hooks. | 13 | 10 |
-| 7 (#17) | Quality, documentation, and release | CI, golden-image tests, a widget gallery, a guide for writing widgets, a changelog, and the crates.io release. | 10 | 10 |
-| 8 (#18) | Theming and skins (distant future) | Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; different looks can already be built as separate widget libraries (1.22). | 2 | 0 |
-| 9 (#79) | Event model and callbacks | A modern event vocabulary, capture/bubble propagation, reusable input controllers, event filters, actions and shortcuts, property bindings, callback handles, and drag and drop. | 11 | 5 |
+| 5 (#15) | Composition, clipping, and layout managers | Clip children to parents, composite widgets with retrievable parts, a scrollable Container with its own content area, autoresizing, and simple, extensible layout managers. | 11 | 6 |
+| 6 (#16) | Forms and form files (foundation for Chassis) | Widget registry, property introspection, a binary form file format, loader and writer, generated ID constants, modal dialogs, named actions, and design-mode hooks. | 14 | 10 |
+| 7 (#17) | Quality, documentation, and release | CI, golden-image tests, a widget gallery, a guide for writing widgets, a changelog, and the crates.io release. | 17 | 10 |
+| 8 (#18) | Theming and skins (distant future) | Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; different looks can already be built as separate widget libraries (1.22). | 3 | 0 |
+| 9 (#79) | Event model and callbacks | A modern event vocabulary, capture/bubble propagation, reusable input controllers, event filters, actions and shortcuts, property bindings, callback handles, and drag and drop. | 12 | 5 |
 | 10 (#103) | Rendering backends, drawing modes, and vintage hardware | Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral paint API, high-DPI, live vs. outline drawing for slow and vintage machines, a no_std core, and an experimental Atari ST backend. | 6 | 2 |
 | 11 (#141) | Chassis: code editor (chassis-code-editor) | A lightweight code editor component ("Monaco lite", Tier 1 features only) for Chassis's code-behind view, built as its own crate on Pushrod. | 9 | 0 |
 | 12 (#288) | Pushrod Showcase: an interactive demo of every widget | One application that shows every widget Pushrod provides, live: try it, change its properties, watch its events, and read the code. | 7 | 0 |
@@ -199,6 +199,14 @@ Shared behavior every widget gets for free: behavior flags and visual states, ev
 | 1.20 (#113) | Layers and invalidation: cache hints, texture memory budget, incremental pipeline | Decide which widgets get their own GPU texture, cap texture memory, and invalidate layout, paint, and compositing separately. | `core`, `parallelizable`, `performance`, `size/M` | Y | N | M | `src/cache.rs`, `src/texture.rs`, `src/widget.rs` |
 | 1.21 (#130) | Split the standard widgets into the pushrod-widgets crate | Make Pushrod a Cargo workspace: `pushrod` is the core, and the standard widgets move to their own crate, `pushrod-widgets`. | `architecture`, `enhancement`, `mvp`, `size/S` | N | v0.1 | S | `Cargo.toml (workspace)`, `src/root_widget.rs (new)`, `pushrod-widgets/ (new crate)` |
 | 1.22 (#131) | Widget libraries: extend or replace pushrod-widgets | Make it straightforward for a separate crate to add widgets alongside pushrod-widgets, or to replace it with a different look. | `architecture`, `chassis`, `enhancement`, `extensibility`, `parallelizable`, `size/M` | Y | N | M | `src/registry.rs`, `pushrod-widgets/src/lib.rs`, `examples/widget-library/ (new crate)` |
+| 1.28 (#440) | Text editing key bindings per platform, replaceable by the application | Edit commands with Windows/Linux and macOS key maps that applications can replace; AltGr no longer triggers shortcuts. | `core`, `enhancement`, `input`, `macos`, `platform`, `size/M`, `usability` | Y | N | M | `src/text/` (new), `src/engine.rs`, `pushrod-widgets/src/text_field.rs` |
+| 1.29 (#442) | Primary selection on X11 and Wayland: select to copy, middle-click to paste | Select to copy and middle-click to paste on X11 and Wayland, never from masked fields. | `core`, `enhancement`, `input`, `platform`, `size/S` | Y | N | S | `src/backend/`, `pushrod-sdl2/src/backend.rs`, `pushrod-widgets/src/text_field.rs` |
+| 1.30 (#452) | Recover from GPU render target and device resets | Redraw every widget after a render-target reset and rebuild GPU resources after a device reset. | `bug`, `core`, `platform`, `reliability`, `rendering`, `size/M` | N | N | M | `src/engine.rs`, `pushrod-sdl2/src/{input,texture,compositor,font,image_cache}.rs` |
+| 1.31 (#465) | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks | Show the focus outline after keyboard navigation and hide it after mouse clicks. | `enhancement`, `parallelizable`, `size/S`, `usability` | Y | N | S | `src/focus.rs`, `src/paint.rs`, `src/engine.rs` |
+| 1.32 (#467) | Remember window and layout state: size, position, split positions, column widths, and more | Save and restore window size and position, split positions, column widths, tabs, and expanded nodes. | `enhancement`, `parallelizable`, `size/M`, `usability` | Y | N | M | `src/state.rs` (new), `src/engine.rs`, `pushrod-widgets` |
+| 1.33 (#468) | Locale: number and date formatting, and translations of Pushrod's own text | Locale-aware numbers and dates, and translations of Pushrod's own text. | `enhancement`, `parallelizable`, `size/M`, `text`, `usability` | Y | N | M | `src/locale.rs` (new), `pushrod-widgets` |
+| 1.34 (#469) | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion | Smooth position and size changes with easing, finishing at once for reduced motion. | `enhancement`, `parallelizable`, `rendering`, `size/M` | Y | N | M | `src/animation.rs` (new), `src/engine.rs` |
+| 1.35 (#473) | Render a widget to an image | Render any widget to an RGBA image or PNG, with or without a window. | `api`, `enhancement`, `parallelizable`, `rendering`, `size/S` | Y | N | S | `src/engine.rs`, `src/backend/`, `pushrod-sdl2/src/backend.rs` |
 
 ### 1.1 (#19): Widget behavior flags and visual states
 
@@ -938,6 +946,249 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/concepts/text.md` ("Text", Concepts, update). Guides: update the guide or concept page covering: Text (wrapping section). Rustdoc: `Wrap`, `Text::wrap`. Examples: Wrapped paragraph in the showcase. Screenshots: Text page screenshot.
 
+### 1.28 (#440): Text editing key bindings per platform, replaceable by the application
+
+**Problem Statement.** `TextField::on_key` hard-codes its keys. Any key with Ctrl or GUI (Cmd) is a command for `a`, `c`, `x`, and `v`, and Ctrl or Alt means "by word". That doesn't match any one platform:
+
+- **macOS:**
+  - Ctrl+A selects all, where it should move to the start of the line.
+  - Cmd+Left and Cmd+Right move one character, where they should go to the start and end of the line.
+  - Cmd+Delete does nothing, where it should delete to the start of the line.
+- **Windows and Linux:**
+  - Alt+Left and Alt+Right move by word, which is not the convention there.
+  - Ctrl+Insert, Shift+Delete, and Shift+Insert (copy, cut, paste) do nothing. Qt supports them.
+- **AltGr layouts:** on Windows, AltGr arrives as Ctrl+Alt. On Polish, German, and other layouts, AltGr+C or AltGr+V types a character, and today that same press also runs Copy or Paste.
+- **No way to change them:** an application can't change or add bindings, and the text area (#87), the selectable label (#291), and the code editor (#144) would each have to repeat this logic.
+
+**Solution / Scope.**
+
+- **Shared commands.** Add `pushrod::text::EditCommand`: move (character, word, line start and end), each with a select variant, plus delete back and forward (character, word, to line start and end), SelectAll, Copy, Cut, Paste, Undo, and Redo.
+- **Key maps.** Add `pushrod::text::KeyBindings`, a map from `(Key, Modifiers)` to `EditCommand`. Presets: `KeyBindings::pc()`, `KeyBindings::mac()`, and `KeyBindings::platform()`, which picks by `target_os` and is the default. The defaults are the table in the mockup, including the macOS Emacs keys (Ctrl+A, Ctrl+E, Ctrl+K).
+- **Engine-wide and per field.** `Engine::set_key_bindings` sets the bindings for the whole application; `TextField::key_bindings(..)` overrides them for one field. Both can replace, add, or remove single bindings.
+- **AltGr.** On Windows and Linux, a key with both Ctrl and Alt is never a command.
+- **The text field looks up commands** instead of matching keys:
+  - Undo and Redo go to the engine's Undo and Redo actions (#81, #97), so the field's edits stay on the one undo stack.
+  - Word commands still follow the password rules from the password editing fix (#436).
+- **Menus show the right keys.** Shortcut labels (in menus and in the context menu, #443) come from the active bindings, so macOS shows Cmd and the others show Ctrl.
+
+**Acceptance Criteria.**
+
+- With `KeyBindings::mac()`: Option+Left and Option+Right move by word; Cmd+Left and Cmd+Right go to the line ends; Cmd+Delete deletes to the start; Ctrl+A goes to the start; Cmd+A selects all.
+- With `KeyBindings::pc()`: Ctrl+Left and Ctrl+Right move by word; Alt+Left does nothing in the field; Ctrl+Insert, Shift+Delete, and Shift+Insert copy, cut, and paste.
+- Ctrl+Alt+V types the character from the text event and doesn't paste.
+- An application can rebind Select All to F2 for one field without affecting others.
+- Tests drive every row of the default table for both presets.
+
+**Parallelism / Dependencies.** Parallelizable. After the password editing fix (#436) and "Paste is one edit" (#437). Uses actions (#97) and undo (#81), both done. The text area (#87), selectable label (#291), and code editor (#144) use it when they are built.
+
+**Technical Stack.** Rust, `src/text/` (new module), `src/engine.rs`, `pushrod-widgets/src/text_field.rs`.
+
+**Documentation.** Update `pushrod-docs/docs/widgets/text-field.md` (and `pushrod-docs/docs/guides/text-input-and-ime.md` where it applies) for the behavior that changed, including every new setting and its default.
+
+
+### 1.29 (#442): Primary selection on X11 and Wayland: select to copy, middle-click to paste
+
+**Problem Statement.** On Linux and the BSDs, users expect two clipboards. Selecting text puts it in the *primary selection*, and a middle click pastes it, separately from Ctrl+C and Ctrl+V. Pushrod fields support neither, so selecting in a Pushrod field and middle-clicking in a terminal pastes something else, and middle-clicking in a Pushrod field does nothing.
+
+SDL added primary selection support for X11 and Wayland in 2.26 (`SDL_SetPrimarySelectionText` and `SDL_GetPrimarySelectionText`). The `sdl2` crate Pushrod uses (0.38) exposes it as `ClipboardUtil::set_primary_selection_text` and `primary_selection_text`.
+
+**Solution / Scope.**
+
+- **Backend:** add `Backend::set_primary_selection_text` and `primary_selection_text`, with defaults that do nothing, implemented in `pushrod-sdl2`.
+- **When a selection is finished,** the text field offers it as the primary selection: on mouse release after a drag, after a double or triple click, after a Shift+key selection, and after Select All. Never on every drag move.
+- **A middle click** in an enabled, editable field moves the caret to the click and inserts the primary selection there. The engine reads the primary selection only in response to that click, using the request-then-deliver path from #438, and inserts it as one edit with `insert_text`.
+- **Masked fields** never offer their text as the primary selection unless `masked_copy(true)` is set (#436).
+- **Setting:** `Engine::set_primary_selection(bool)`, default `true` on Linux and the BSDs and `false` elsewhere (where it does nothing anyway).
+
+**Acceptance Criteria.**
+
+- Under X11, selecting `Anytown` in a field makes `xclip -selection primary -o` print `Anytown`; a middle click in another Pushrod field inserts it there, with one `TextChanged`.
+- Text selected in another application middle-click pastes into a Pushrod field.
+- Selecting in a masked password field leaves the primary selection unchanged.
+- With `set_primary_selection(false)`, nothing is offered and a middle click does nothing.
+- The headless backend records primary selection writes and reads for tests, and nothing is read until a middle click.
+
+**Parallelism / Dependencies.** Parallelizable. After "Paste is one edit" (#437) and "Clipboard: read it when the user pastes" (#438). Uses the masked-copy setting from the password editing fix.
+
+**Technical Stack.** Rust, `src/backend/`, `pushrod-sdl2/src/backend.rs`, `src/engine.rs`, `pushrod-widgets/src/text_field.rs`.
+
+**Documentation.** Update `pushrod-docs/docs/widgets/text-field.md` (and `pushrod-docs/docs/guides/text-input-and-ime.md` where it applies) for the behavior that changed, including every new setting and its default.
+
+
+### 1.30 (#452): Recover from GPU render target and device resets
+
+**Problem Statement.** Pushrod caches every widget in an SDL render-target texture and redraws a widget only when it is invalidated. SDL can take those textures away:
+
+- **`SDL_RENDER_TARGETS_RESET`:** render-target contents are lost and must be redrawn. Direct3D doesn't keep a copy of render-target memory, so it happens on Windows with Alt+Enter, the screensaver, Win+L, another program going full-screen, a driver update, sleep and resume, and remote desktop.
+- **`SDL_RENDER_DEVICE_RESET`:** the device itself was reset, and every texture must be recreated (Direct3D 11, Android).
+
+Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`pushrod-sdl2/src/input.rs`) drops both. After a reset, cached widgets show black or garbage until something happens to invalidate them, and after a device reset the texture handles Pushrod holds are dead.
+
+**Solution / Scope.**
+
+- **New input events.** Add `InputEvent::RenderTargetsReset` and `InputEvent::RenderDeviceReset`, translated in `to_input_event` and passed through the event mask.
+- **Targets reset.** The engine calls `WidgetCache::invalidate_all()` and redraws everything on the next frame. Textures are kept.
+- **Device reset.** The backend rebuilds every GPU resource:
+  - each widget texture in the `TextureStore`;
+  - the compositor's textures;
+  - the glyph atlas in `FontCache`;
+  - the `ImageCache`.
+
+  Forget the old handles **without** destroying them, because SDL already freed them; destroying them would be a double free with `unsafe_textures`. Then invalidate everything.
+- **Engine event.** Emit an engine event (`EngineEvent::RenderReset { device }`) so applications that draw their own textures can rebuild them, per the event rule (9.10, #109).
+- **Test hook.** Add a backend method to simulate each event, and use it in tests.
+
+**Acceptance Criteria.**
+
+- Under the headless backend, a simulated targets reset invalidates every widget, and the next frame repaints them all.
+- A simulated device reset rebuilds the texture store, the compositor, the glyph atlas, and the image cache. A texture-count check shows no leak, and no old handle is destroyed (counted by the headless backend). The AddressSanitizer job from #454 later runs resets too.
+- By hand on Windows, the Showcase and the extra-widgets Showcase draw correctly after Win+L and unlock, after toggling full screen, and after sleep and resume.
+- Applications receive `EngineEvent::RenderReset`.
+
+**Parallelism / Dependencies.** Not parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Add a "GPU resets" section to `pushrod-docs/docs/platforms/backends.md`: when the events happen, what Pushrod does, and what an application that keeps its own textures must do.
+
+
+### 1.31 (#465): Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks
+
+**Problem Statement.** Pushrod draws a dotted focus outline whenever a widget has focus, including right after it was clicked with the mouse. Users who click don't need it, and it makes buttons look selected; users who navigate with the keyboard need it. macOS, Windows, and web browsers show the focus indicator only after keyboard navigation.
+
+**Solution / Scope.**
+
+- **Track how focus moved:** the engine records whether the last focus change came from the keyboard (Tab, Shift+Tab, arrow keys between controls, mnemonics, Return or Escape moving focus) or from the pointer.
+- **Show the outline** (`paint::state_overlay`, after #424) only when the focus came from the keyboard. A pointer click on any widget hides it; the next keyboard navigation shows it again.
+- **Text fields and text areas** always show their caret and focus ring when focused, because typing needs them.
+- **Setting:** `Engine::set_focus_ring(FocusRing::Keyboard)` (default), `FocusRing::Always` (today's behavior), or `FocusRing::Never`.
+- **Accessibility is unchanged:** screen readers still get every focus change.
+- **Engine event:** `FocusRingVisibilityChanged { visible }`.
+
+**Acceptance Criteria.**
+
+- Clicking a button gives it focus without an outline
+- Pressing Tab shows the outline on the next control; clicking hides it again
+- Mnemonics and arrow-key navigation show the outline
+- Text fields always show their caret and ring when focused
+- `FocusRing::Always` and `Never` work
+- Golden images for each case
+
+**Parallelism / Dependencies.** Parallelizable. Requires 1.4 (#20) and the focus outline fix (#424).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** Add `pushrod-docs/docs/concepts/focus.md` ("Focus", in **Concepts**)
+
+
+### 1.32 (#467): Remember window and layout state: size, position, split positions, column widths, and more
+
+**Problem Statement.** Users expect an application to reopen the way they left it: the same window size and position, the same pane sizes, column widths, and selected tab. Every application has to write this by hand today, and most don't.
+
+**Solution / Scope.**
+
+- **`Persist` trait** for widgets with layout state users change: window (size, position, maximized, which display), split view (divider positions), table view (column widths and order, sort), tab view (selected tab), tree view and expander (expanded nodes), list view (scroll position, optional). Keyed by widget name, so it survives form edits that keep names.
+- **`ui.save_state()` and `ui.restore_state()`**, called automatically on close and after loading a form (setting, default on), storing a small file in the platform's configuration directory under the application's name (or a path the application chooses).
+- **Safe restore:** a window restored onto a display that no longer exists, or off-screen, is moved onto the nearest visible display; sizes are clamped to the minimum sizes.
+- **Opt out** per widget (`persist(false)`) or entirely.
+- **Engine events:** `StateSaved`, `StateRestored`.
+
+**Acceptance Criteria.**
+
+- Resizing the window, moving a split divider, widening a column, and choosing a tab are all restored on the next launch
+- A window saved on a second display that has since been unplugged opens on the main display
+- Widgets with `persist(false)` aren't saved
+- Renamed widgets fall back to defaults without errors
+- Headless tests cover save, restore, and clamping
+
+**Parallelism / Dependencies.** Parallelizable. Requires 1.10 (#25), 3.9 (#47), 4.9 (#92), and 4.4 (#51).
+
+**Technical Stack.** Rust, Pushrod, `serde`, `directories` (configuration paths)
+
+**Documentation.** Add `pushrod-docs/docs/guides/remembering-state.md` ("Remembering window and layout state", in **Guides**)
+
+
+### 1.33 (#468): Locale: number and date formatting, and translations of Pushrod's own text
+
+**Problem Statement.** Pushrod formats every number with a decimal point and every date month-first, and its own text (OK, Cancel, the file chooser, context menus) is English only. A German user typing `1.234,56` gets an error; a French user sees a calendar starting on Sunday and buttons in English.
+
+**Solution / Scope.**
+
+- **Locale** detected from the operating system at start-up and overridable with `Engine::set_locale("de-DE")`; changing it emits `LocaleChanged` (already a broadcast event) and re-renders text.
+- **Numbers:** numeric text fields (2.6) and spin boxes display and parse with the locale's decimal and grouping separators; the stored value is unchanged.
+- **Dates and times:** date order, separators, month and day names, and the first day of the week for the date picker, calendar, and time fields (extra widgets 3.1 to 3.3).
+- **Pushrod's own text** (button captions, file chooser, alerts, context menus, accessibility descriptions) comes from a built-in string table, shipped in English with contributed translations, replaceable by the application's own resources (6.11).
+- **Implementation:** ICU4X (`icu_decimal`, `icu_datetime`, `icu_calendar`) behind a `locale` feature, with a small built-in fallback (English formats) when the feature is off.
+
+**Acceptance Criteria.**
+
+- With `de-DE`, a numeric field shows and accepts `1.234,56`; with `en-US`, `1,234.56`
+- Dates follow the locale's order; the first day of the week follows the locale
+- Pushrod's own buttons and dialogs appear translated for each shipped language
+- An application can override any built-in string
+- Changing the locale at run time updates visible text
+- Without the `locale` feature, English formats are used and everything still builds
+
+**Parallelism / Dependencies.** Parallelizable. Requires 2.6 (#32), 6.11 (#154), and 1.18 (#111).
+
+**Technical Stack.** Rust, Pushrod, ICU4X (optional feature)
+
+**Documentation.** Add `pushrod-docs/docs/guides/localization.md` ("Localization", in **Guides**)
+
+
+### 1.34 (#469): Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion
+
+**Problem Statement.** Pushrod can deliver a tick each frame (1.5), but nothing builds on it: drawers, expanders, and accordions snap open, which is hard to follow, and each widget that wants motion has to write its own timing code.
+
+**Solution / Scope.**
+
+- **`ui.animate(id, property, to, duration, easing)`** changes a numeric, size, or position property over time through property introspection (6.2 (#61)), invalidating only the animated widget each frame; returns a handle to cancel. Easing: `Linear`, `EaseIn`, `EaseOut`, `EaseInOut`.
+- **Within the design philosophy:** position and size only, so no fades: translucency isn't allowed. Short by default (150 to 200 ms).
+- **Reduced motion:** `Engine::set_reduced_motion(true)` makes every animation finish at once (8.3 (#470) sets it from the system preference).
+- **Built-in uses:** drawer, expander, and accordion opening and closing; busy spinner (4.10) frames; toasts sliding in (extra widgets 6.11).
+- **Events:** `AnimationStarted`, `AnimationFinished { id, property, cancelled }`.
+
+**Acceptance Criteria.**
+
+- A drawer opens over about 180 ms with ease-out, repainting only the drawer and the area it reveals
+- Cancelling stops at the current value
+- With reduced motion on, the drawer opens at once and `AnimationFinished` still fires
+- Animations stop cleanly when their widget is removed
+- The engine sleeps again when no animation is running
+
+**Parallelism / Dependencies.** Parallelizable. Requires 1.5 (#21) and 6.2 (#61).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** Add `pushrod-docs/docs/concepts/animation.md` ("Animation", in **Concepts**)
+
+
+### 1.35 (#473): Render a widget to an image
+
+**Problem Statement.** Applications need a widget's picture for several things: exporting a chart, making thumbnails, showing the dragged item under the pointer (9.8), or attaching a screenshot to a bug report. Pushrod renders widgets this way internally for golden tests but offers no public API.
+
+**Solution / Scope.**
+
+- **`ui.render_to_image(id, scale) -> Result<Image>`**: the widget and its children, at a scale factor, as RGBA pixels, including state overlays.
+- **`Image::save_png(path)`** and access to the raw pixels.
+- **Works headless** (the headless backend), so applications can export without a window.
+- **Drag images:** drag and drop (9.8 (#100)) can use it to show the dragged item.
+- **Event:** `WidgetRendered { id }`.
+
+**Acceptance Criteria.**
+
+- A form renders to a PNG identical to what is on screen (compared with the golden-image harness)
+- Scale 2 doubles the resolution
+- Rendering a hidden or off-screen widget works
+- Works with the headless backend
+
+**Parallelism / Dependencies.** Parallelizable. Requires 10.2 (#106) and 7.2 (#70).
+
+**Technical Stack.** Rust, Pushrod, `png`
+
+**Documentation.** Add `pushrod-docs/docs/guides/rendering-to-images.md` ("Rendering widgets to images", in **Guides**)
+
+
 ## Epic 2: Core dialog widgets (#12)
 
 The widgets every dialog needs: labels, buttons, check boxes, radio groups, text fields, images, alerts, menus, tooltips, toolbars, and more.
@@ -964,6 +1215,8 @@ The widgets every dialog needs: labels, buttons, check boxes, radio groups, text
 | 2.22 (#126) | Link label | Clickable text that looks like a link and opens a URL or runs a callback. | `enhancement`, `parallelizable`, `size/S`, `usability`, `widget` | Y | N | S | `pushrod-widgets/src/link_label.rs (new)` |
 | 2.23 (#291) | Selectable label text | Text in labels can be selected with the mouse or keyboard and copied. | `enhancement`, `parallelizable`, `size/S`, `usability`, `widget` | Y | N | S | `pushrod-widgets/src/text.rs` |
 | 2.24 (#292) | Count badge on buttons, tabs, and rows | A small count or dot drawn on a corner of a button, tab, or list row. | `enhancement`, `parallelizable`, `size/S`, `usability`, `widget` | Y | N | S | `src/paint.rs`, `pushrod-widgets/src/image_button.rs`, `pushrod-widgets/src/tab_view.rs`, `pushrod-widgets/src/list_view.rs` |
+| 2.25 (#441) | Caps Lock indicator in password fields | A masked field shows when Caps Lock is on. | `enhancement`, `input`, `size/S`, `usability`, `widget` | Y | N | S | `src/input.rs`, `src/event.rs`, `pushrod-widgets/src/text_field.rs` |
+| 2.26 (#443) | Text field context menu: Cut, Copy, Paste, Delete, Select All | Cut, Copy, Paste, Delete, and Select All on right-click, with Cut and Copy disabled while masked. | `enhancement`, `input`, `size/S`, `usability`, `widget` | Y | N | S | `pushrod-widgets/src/text_field.rs`, `pushrod-widgets/src/menu.rs` |
 
 ### 2.1 (#27): Boxed label widget
 
@@ -1189,6 +1442,83 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/concepts/badges.md` ("Badges", Concepts, new). Guides: none beyond the pages listed; link it from related guides where useful. Rustdoc: `Badge`. Examples: Badges in the showcase. Screenshots: Badge screenshot.
 
+### 2.25 (#441): Caps Lock indicator in password fields
+
+**Problem Statement.** A masked field gives no sign that Caps Lock is on, so a user can type a wrong password over and over without seeing why. macOS and Windows password fields both warn about Caps Lock. Pushrod can't tell either: `Modifiers` (`src/input.rs`) has Shift, Ctrl, Alt, and GUI, but no lock state.
+
+**Solution / Scope.**
+
+**1. Know the lock state.**
+- Add `Modifiers::CAPS_LOCK`, set from SDL's `KMOD_CAPS` on key events.
+- Add `EventCtx::caps_lock()`, which returns the current state from the backend, so a field that gains focus knows the state before any key is pressed.
+
+**2. The indicator.** While a masked field has focus and Caps Lock is on, draw a 14 x 16 px indicator inside the edit box's trailing edge, before any accessories:
+- an up-pointing triangle over a short bar, in the dark gray of the other accessory glyphs;
+- text never runs under it, the same rule as for accessories.
+
+It is hidden when focus leaves.
+
+**3. Tooltip and accessibility.**
+- Hovering over the indicator shows a "Caps Lock is on" tooltip, once tooltips (#77) exist.
+- The field's accessibility description gains "Caps Lock is on" while the indicator shows.
+
+**4. Setting.** `TextField::caps_lock_warning(bool)`, default `true` for password fields and `false` otherwise. Any field may turn it on. List it in `properties()`.
+
+**Acceptance Criteria.**
+
+- With Caps Lock on, a focused password field shows the indicator, and toggling Caps Lock while focused shows and hides it immediately.
+- Focusing a password field while Caps Lock is already on shows the indicator before any key is pressed.
+- The indicator never overlaps text or the reveal accessory.
+- `caps_lock_warning(false)` hides it.
+- The tooltip appears on hover when #77 is present.
+- Goldens: `text-field-password-caps-lock`.
+
+**Parallelism / Dependencies.** Parallelizable. After the text field look fix (#426), which changes the edit box geometry. The tooltip part waits for #77.
+
+**Technical Stack.** Rust, `src/input.rs`, `src/event.rs`, `pushrod-sdl2/src/input.rs`, `pushrod-widgets/src/text_field.rs` and `text_field/glyphs.rs`.
+
+**Documentation.** Update `pushrod-docs/docs/widgets/text-field.md` (and `pushrod-docs/docs/guides/text-input-and-ime.md` where it applies) for the behavior that changed, including every new setting and its default.
+
+
+### 2.26 (#443): Text field context menu: Cut, Copy, Paste, Delete, Select All
+
+**Problem Statement.** Every platform's text fields have a context menu with the clipboard commands: Windows, macOS, GTK, and Qt (whose line edit builds one with `createStandardContextMenu`). A Pushrod text field has none, so a right-click does nothing, and users who work with the mouse have no way to copy or paste.
+
+**Solution / Scope.** Once context menus (#88) exist, give `TextField` a standard menu: **Cut**, **Copy**, **Paste**, **Delete**, a separator, then **Select All**.
+
+**Opening:**
+- It opens the way #88 opens context menus: secondary click, long-press, the Menu key, and Shift+F10.
+- A right-click outside the selection first moves the caret to the click, as on the other platforms.
+
+**When each item is enabled:**
+- **Cut, Copy, Delete:** need a selection. Cut and Copy are also disabled while the field is masked, unless `masked_copy(true)` (#436).
+- **Paste:** enabled when `Backend::has_clipboard_text()` says there is text. That call checks without reading the contents (#438), so opening the menu never triggers a pasteboard privacy prompt.
+- **Read-only and disabled fields:** Cut, Paste, and Delete are disabled.
+
+**What the items do:**
+- The shortcut column comes from the active key bindings (#440).
+- Each item runs the same `EditCommand` as its key, so Paste inserts with the single-edit path.
+
+**Settings and extension:**
+- `TextField::context_menu(bool)`, default `true`, listed in `properties()`.
+- Applications can add items through #88's `on_context_menu`.
+
+**Acceptance Criteria.**
+
+- Right-clicking a selection in a normal field opens the menu at the pointer; Copy puts the selection on the system clipboard.
+- In a masked field, Cut and Copy are disabled; Paste and Select All work.
+- Paste is disabled when the clipboard holds no text, and opening the menu reads no clipboard contents (checked with the headless backend's read counter).
+- Shortcuts show Cmd on macOS and Ctrl elsewhere.
+- `context_menu(false)` opens nothing.
+- Goldens for both menus in the mockup.
+
+**Parallelism / Dependencies.** Parallelizable. After context menus (#88), "Paste is one edit" (#437) and "Clipboard: read it when the user pastes" (#438), and key bindings (#440).
+
+**Technical Stack.** Rust, `pushrod-widgets/src/text_field.rs`, `pushrod-widgets/src/menu.rs`.
+
+**Documentation.** Update `pushrod-docs/docs/widgets/text-field.md` (and `pushrod-docs/docs/guides/text-input-and-ime.md` where it applies) for the behavior that changed, including every new setting and its default.
+
+
 ## Epic 3: Value and choice controls (#13)
 
 Scroll bar, slider, group box, choice button, split view, and expander.
@@ -1398,6 +1728,7 @@ Clip children to parents, composite widgets with retrievable parts, a scrollable
 | 5.8 (#119) | Grid layout | Rows and columns of cells with spans, per-row/column stretch, and alignment. | `enhancement`, `layout`, `parallelizable`, `size/M` | Y | N | M | `layout/grid.rs (new)` |
 | 5.9 (#120) | Stack layout (one child visible at a time) | Children occupy the same area; one is shown at a time (pages, wizards, tab contents). | `enhancement`, `layout`, `parallelizable`, `size/S` | Y | N | S | `layout/stack.rs (new)` |
 | 5.10 (#121) | Flow layout (wrapping rows) | Children placed left to right, wrapping to the next row when the width runs out. | `enhancement`, `layout`, `parallelizable`, `size/S` | Y | N | S | `layout/flow.rs (new)` |
+| 5.11 (#471) | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons | Mirror rows, forms, scroll bars, menus, and dialog buttons for right-to-left languages. | `enhancement`, `layout`, `parallelizable`, `size/M`, `text` | Y | N | M | `src/layout/`, `pushrod-widgets` |
 
 ### 5.1 (#56): Clip children to their parent's bounds
 
@@ -1671,6 +2002,33 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/layouts/flow.md` ("Flow", Layouts, new). Guides: 'Layouts' section. Rustdoc: `Flow`. Examples: Tag list example. Screenshots: Gallery tile.
 
+### 5.11 (#471): Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons
+
+**Problem Statement.** Parley (1.18) shapes Arabic and Hebrew text correctly, but the layout around it stays left to right: labels on the left, scroll bars on the right, menus opening rightward. To a right-to-left reader the whole form reads backwards.
+
+**Solution / Scope.**
+
+- **`LayoutDirection`:** `Ltr`, `Rtl`, or `FromLocale` (default, from 1.33 (#468)'s locale), set on the engine and overridable per subtree.
+- **Mirrored in RTL:** row layouts (first child on the right), form layouts (labels on the right), alignment (`Leading`/`Trailing` replace `Left`/`Right` in the API, with the old names kept as aliases), scroll bars (vertical bar on the left), menu bars (right to left) and submenus (open leftward), dialog button order, tree indentation, sliders (values increase leftward), text field alignment, and the expander arrow.
+- **Not mirrored:** numbers, clocks, media controls, images, and anything the application marks `no_mirror`.
+- **Golden tests** render each standard widget in both directions.
+- **Event:** `LayoutDirectionChanged`.
+
+**Acceptance Criteria.**
+
+- A form in RTL places labels on the right, fields to their left, and the scroll bar on the left
+- Menus and submenus open leftward; dialog buttons reverse
+- Text fields align text to the right
+- Every standard widget has an RTL golden image
+- `FromLocale` picks RTL for Arabic and Hebrew locales
+
+**Parallelism / Dependencies.** Parallelizable. Requires 1.18 (#111), 5.5 (#116), 5.6 (#117), 5.7 (#118), and 1.33 (#468).
+
+**Technical Stack.** Rust, Pushrod, Parley
+
+**Documentation.** Add `pushrod-docs/docs/concepts/right-to-left.md` ("Right-to-left layout", in **Concepts**)
+
+
 ## Epic 6: Forms and form files (foundation for Chassis) (#16)
 
 Widget registry, property introspection, a binary form file format, loader and writer, generated ID constants, modal dialogs, named actions, and design-mode hooks.
@@ -1693,6 +2051,7 @@ Widget registry, property introspection, a binary form file format, loader and w
 | 6.11 (#154) | Resource kinds: strings, images, icons, files, menus, and alerts | Extend the resource file format beyond forms: string tables, images, icons, arbitrary files, menus, and alerts, each with a stable ID. | `chassis`, `enhancement`, `forms`, `mvp`, `parallelizable`, `resources`, `size/M` | Y | v0.2 | M | `src/form/format.rs`, `docs/FORM_FORMAT.md` |
 | 6.12 (#155) | Typed resource IDs: generated constants per resource kind | Generate typed ID constants for every resource kind and for the widgets inside each form, so code refers to resources by name. | `chassis`, `codegen`, `enhancement`, `forms`, `mvp`, `parallelizable`, `resources`, `size/S` | Y | v0.2 | S | `src/resource/id.rs (new)`, `src/form/codegen.rs` |
 | 6.13 (#156) | Event metadata in the widget registry | Each registered widget type declares the events it emits, its default event, and each event's payload, so tools like Chassis can list them. | `chassis`, `enhancement`, `events`, `forms`, `parallelizable`, `size/M` | Y | N | M | `src/registry.rs`, `pushrod-widgets (all widgets)` |
+| 6.14 (#466) | Form validation: field errors, an error summary, and OK only when the form is valid | Field error marks and messages, an error summary, and OK enabled only when the form is valid. | `enhancement`, `forms`, `parallelizable`, `size/M`, `usability` | Y | N | M | `src/form/validation.rs` (new), `pushrod-widgets` |
 
 ### 6.1 (#60): Widget registry and factory
 
@@ -2005,6 +2364,37 @@ Names come from the resource file's symbol table (converted to `SCREAMING_SNAKE_
 
 **Status:** done (#156). `EventInfo` and `PayloadField` are in `src/registry.rs`; `WidgetRegistry::register_with_events` declares a widget's own events, `events`, `all_events` (own, then the core's `SHARED_EVENTS`), and `default_event` read them. `pushrod_widgets::register` declares `Clicked` (button, glyph button), `Toggled` (check box, radio button), `ValueChanged` and `EditingFinished` (slider), and `TextChanged` and `EditingFinished` (text field). Widgets with no events of their own (text, labels, group box, progress bar, separator, frame, panel) and the display-only image declare none. The test is `declared_events_match_the_events_a_widget_emits` in `pushrod-widgets/tests/registry.rs`.
 
+### 6.14 (#466): Form validation: field errors, an error summary, and OK only when the form is valid
+
+**Problem Statement.** Each text field can check its own input (2.6), but nothing ties a form together: there is no standard way to mark a field as wrong, explain why, list every problem, or keep OK from closing a dialog with bad data. Every application reinvents it, differently.
+
+**Solution / Scope.**
+
+- **Validators** attach to any widget with a value: `Required`, `Length(min, max)`, `Pattern(regex)`, `Range(min, max)`, `Matches(other_field)`, and `Custom(fn)`, each with a message (from a string resource, so it can be translated, 1.33 (#468)).
+- **When to check:** `on_leave` (default: not while the user is still typing), `on_change`, or `on_submit`, per form, overridable per field.
+- **Marking a field:** a 2-pixel error outline around the edit box in the error color (a new palette entry, dark red by default, replaceable by themes) and the message below the field in small text, as in the mockup. Accessibility: the field's description includes the message.
+- **`ValidationSummary` widget:** a box listing every current error; clicking one focuses its field. Optional.
+- **Dialogs (6.7 (#66)):** the default button (OK) is disabled while the form is invalid (setting: `disable_default_when_invalid`, default on), or, with the setting off, pressing it runs `on_submit` checks, shows the summary, focuses the first invalid field, and keeps the dialog open.
+- **Form files:** validators are stored with the form (6.3) so Chassis can edit them in the inspector.
+- **Events:** `ValidationChanged { id, valid, message }` and `ValidationFailed { count }`.
+
+**Acceptance Criteria.**
+
+- Leaving an invalid field marks it and shows its message; typing doesn't
+- The summary lists every error; clicking one focuses its field
+- OK stays disabled until the form is valid; with the setting off, OK shows the summary and keeps the dialog open
+- All six validator kinds work, with translatable messages
+- Validators round-trip through form files
+- Screen readers hear the error message on the field
+- Golden images for each mockup frame
+
+**Parallelism / Dependencies.** Parallelizable. Requires 2.6 (#32), 6.7 (#66), 5.7 (#118), and 6.3 (#62).
+
+**Technical Stack.** Rust, Pushrod, `regex`
+
+**Documentation.** Add `pushrod-docs/docs/concepts/validation.md` ("Form validation", in **Concepts**)
+
+
 ## Epic 7: Quality, documentation, and release (#17)
 
 CI, golden-image tests, a widget gallery, a guide for writing widgets, a changelog, and the crates.io release.
@@ -2018,6 +2408,13 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
 | 7.3 (#71) | Widget gallery example | One window showing every widget and state. | `documentation`, `enhancement`, `good first issue`, `mvp`, `parallelizable`, `size/S` | Y | v0.1 | S | `pushrod-sdl2/examples/gallery.rs (new)` |
+| 7.11 (#454) | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe | A texture leak soak test, an AddressSanitizer job, documented `unsafe`, and no `unsafe` in the widget crates. | `ci`, `quality`, `reliability`, `rendering`, `size/M` | Y | N | M | `pushrod-sdl2`, `.github/workflows/ci.yml` |
+| 7.12 (#455) | Logging through the `log` facade: no stray prints, no silently dropped errors | The `log` facade, no prints in library code, and no silently dropped errors. | `core`, `quality`, `reliability`, `size/S` | Y | N | S | all library crates |
+| 7.13 (#456) | Panic boundaries: no unwinding across FFI, and a written panic policy | No application panic can unwind across a C or Objective-C call; a written panic policy. | `core`, `macos`, `platform`, `quality`, `reliability`, `size/S` | Y | N | S | `pushrod-sdl2`, `pushrod-docs` |
+| 7.14 (#459) | CI: build and test every optional feature, and minimal dependency versions | CI tests each optional feature and combination, minimal dependency versions, and the docs.rs build. | `build`, `ci`, `quality`, `size/S` | Y | N | S | `.github/workflows/ci.yml` |
+| 7.15 (#460) | Run the core crate's tests under Miri | The core crate's tests run under Miri in CI. | `ci`, `quality`, `reliability`, `size/S` | Y | N | S | `.github/workflows/ci.yml`, `src/` |
+| 7.16 (#461) | Fuzz and property tests for form files, resources, masks, validators, and text editing | Fuzz targets for form files, resources, masks, and validators, and property tests for text editing. | `forms`, `quality`, `reliability`, `size/M`, `text` | Y | N | M | `fuzz/` (new), `pushrod-widgets/tests/` |
+| 7.17 (#462) | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot | `SECURITY.md`, `cargo-deny`, and Dependabot. | `ci`, `documentation`, `quality`, `release`, `size/S` | Y | N | S | `SECURITY.md` (new), `deny.toml` (new), `.github/` |
 
 ### 7.1 (#69): CI: build, test, clippy, fmt, doc with SDL2
 
@@ -2225,6 +2622,229 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/guides/reference-application.md` ("Reference application", Guides, new). Guides: update the guide or concept page covering: a new Reference application tutorial that walks through it. Rustdoc: n/a. Examples: the app itself. Screenshots: Screenshots of its main screens.
 
+### 7.11 (#454): Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe
+
+**Problem Statement.** `pushrod-sdl2` uses the `sdl2` crate's `unsafe_textures` feature: textures are not freed when dropped, and Pushrod frees them by hand (`TextureStore`, `compositor::destroy_all`, `Sdl2Painter`). That is fast, but a missed `destroy` is a GPU memory leak and an extra one is a use-after-free, and nothing tests for either. Of the 22 `unsafe` sites in `pushrod-sdl2`, only 9 have a `SAFETY` comment. `pushrod-widgets` and `pushrod-extra-widgets` have no `unsafe` at all, but nothing stops it from being added.
+
+**Solution / Scope.**
+
+- **Live texture count.** `TextureStore`, the compositor, the font cache, and the image cache each report how many textures they hold, and a test-only `Backend::live_textures()` adds them up.
+- **Soak test** (`pushrod-sdl2/tests/soak.rs`, under Xvfb in CI). For 5,000 iterations:
+  - add and remove widgets and dialogs;
+  - resize widgets and the window;
+  - change fonts and scale factors;
+  - open and close menus and popovers.
+  - simulate render-target and device resets (#452).
+
+  Afterwards the live texture count is back at its baseline.
+- **AddressSanitizer job** in CI (nightly, `-Zsanitizer=address`, Linux) running the SDL tests and the soak test.
+- **Documented `unsafe`:** a `// SAFETY:` comment on every `unsafe` block in `pushrod-sdl2`, enforced with `#[warn(clippy::undocumented_unsafe_blocks)]`.
+- **No `unsafe` in the widget crates:** add `#[forbid(unsafe_code)]` to `pushrod-widgets` and `pushrod-extra-widgets`. For the core crate's one `unsafe` (in `form/codegen.rs`), document it or remove it, then add `#[deny(unsafe_code)]` with a single allowed site.
+
+**Acceptance Criteria.**
+
+- The soak test passes, with the texture count back at baseline, and runs in CI.
+- The AddressSanitizer job passes and is required for merging.
+- `clippy::undocumented_unsafe_blocks` is clean.
+- Both widget crates `forbid(unsafe_code)`.
+- Deliberately skipping one `destroy` makes the soak test fail, which shows the test works; revert the change afterwards.
+
+**Parallelism / Dependencies.** Parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Add an "Engineering: memory and safety" page under the contributor docs in `pushrod-docs/docs/` that explains `unsafe_textures`, the soak test, and the sanitizer job.
+
+
+### 7.12 (#455): Logging through the `log` facade: no stray prints, no silently dropped errors
+
+**Problem Statement.** - **A stray debug print.** `pushrod-sdl2/src/texture.rs` still prints a `[create_or_resize_texture]` line with `eprintln!` every time it creates a texture. A library should never write to the console on its own.
+- **Dropped errors.** `pushrod-sdl2/src/backend.rs` discards four results (`push_custom_event`, `set_size`, the painter's `take_errors`, and `set_clipboard_text`), and `drawable.rs` discards one. When these fail, nobody finds out.
+- **No log output.** There is no logging facade, so an application can't see what Pushrod is doing when something goes wrong in the field.
+
+**Solution / Scope.**
+
+- **Add the `log` crate** (a facade: it prints nothing unless the application installs a logger) to `pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and `pushrod-extra-widgets`.
+- **Remove every `eprintln!` and `println!`** from library code. Only the `pushrod-form-ids` binary may print.
+- **Handle each discarded result:**
+  - return it where the caller can act on it;
+  - otherwise log it with `log::warn!` and a `[module::function]` prefix, matching the existing message style.
+  - The painter's errors (`take_errors`) are logged at `warn`.
+- **Log levels:**
+  - `debug` for texture creation, font loading, and backend start;
+  - `trace` for per-frame details;
+  - `info` only for start and stop.
+- **Guard the rule:** a CI check (a small script or `clippy::print_stdout` and `clippy::print_stderr` set to deny in the library crates) keeps prints out.
+
+**Acceptance Criteria.**
+
+- Running the Showcase without a logger prints nothing to stdout or stderr.
+- With `env_logger` installed in the Showcase, `RUST_LOG=pushrod=debug` shows texture and font activity.
+- No `let _ =` or `.ok();` on a `Result` remains in library code without a comment explaining why it is safe to ignore.
+- `clippy::print_stdout` and `clippy::print_stderr` are denied in the library crates.
+
+**Parallelism / Dependencies.** Parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Add a "Logging" section to the troubleshooting or backends page in `pushrod-docs/docs/`: install a logger, then filter by target.
+
+
+### 7.13 (#456): Panic boundaries: no unwinding across FFI, and a written panic policy
+
+**Problem Statement.** Applications run their own code inside Pushrod callbacks (`on_click`, `on_text_change`, event filters, timers). A panic there unwinds through Pushrod's frames, which is normal Rust behavior. But if any of those frames are inside an `extern "C"` call, unwinding is undefined behavior and, since Rust 1.81, aborts the process. The candidates:
+
+- the Objective-C message sends in `pushrod-sdl2/src/drawable.rs` (macOS);
+- any SDL callback Pushrod registers (event watches, hints, timers).
+
+Nothing documents what happens when an application's code panics, or which Pushrod methods panic (`WidgetCache::add_child` and composite part names do, and both have `try_` versions).
+
+**Solution / Scope.**
+
+- **Audit every FFI boundary** in `pushrod-sdl2` where Rust code can be called back from C or Objective-C. Make sure no application callback runs inside one. If one must, wrap it in `catch_unwind`, store the panic, and resume it with `resume_unwind` once control is back in Rust.
+- **A test** with a callback that panics during each kind of dispatch: the panic reaches the application's `run` call as a normal panic, not an abort, on Linux and macOS.
+- **The panic policy page:**
+  - application panics propagate out of `run`;
+  - Pushrod methods that panic are listed, each with its `try_` alternative;
+  - state after a caught panic is not guaranteed.
+- **The `clippy::missing_panics_doc` lint** stays on, and every public panicking method links its `try_` version.
+
+**Acceptance Criteria.**
+
+- An audit table of every FFI callback site, and how each is protected, is in the PR body.
+- Panic tests pass on Linux and macOS in CI.
+- The policy page is published, and every panicking public method links its `try_` alternative.
+
+**Parallelism / Dependencies.** Parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Add `pushrod-docs/docs/guides/errors-and-panics.md` with the panic policy and the list of panicking methods.
+
+
+### 7.14 (#459): CI: build and test every optional feature, and minimal dependency versions
+
+**Problem Statement.** CI builds and tests only the default features. The optional ones never get tested on their own:
+
+- `parley` (with `swash`), the alternative text engine, which docs.rs documents;
+- `accesskit`;
+- `pushrod-sdl2`'s `bundled`, which is only built.
+
+A change can break a feature, or a combination of features, without CI noticing. The `Cargo.toml` version requirements are also never tested at their lower bounds, so a published crate can claim to work with a dependency version it doesn't actually build with.
+
+**Solution / Scope.**
+
+- **Every feature, alone and together.** Add `cargo hack --each-feature --no-dev-deps check` and `cargo hack --feature-powerset --depth 2 test` for `pushrod`, `pushrod-widgets`, and `pushrod-sdl2` on Linux.
+- **Minimal versions:** a `cargo +nightly update -Z minimal-versions && cargo check --workspace` job. Raise any version requirement that turns out to be too low.
+- **docs.rs:** build the docs with the docs.rs feature set (`--features parley`) and `RUSTDOCFLAGS=--cfg docsrs`.
+
+**Acceptance Criteria.**
+
+- The feature jobs pass and are required for merging.
+- The minimal-versions job passes, with any raised requirements noted in the CHANGELOG.
+- The docs build with docs.rs's settings passes.
+
+**Parallelism / Dependencies.** Parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Add a "Features" table (what each optional feature does and costs) to the installation page in `pushrod-docs/docs/`.
+
+
+### 7.15 (#460): Run the core crate's tests under Miri
+
+**Problem Statement.** The core `pushrod` crate doesn't depend on SDL. Its widget cache, geometry, undo stack, layout, form reader and writer, and resource sets are pure Rust, and its tests could run under Miri, which detects undefined behavior and memory errors that ordinary tests miss. Nothing runs Miri today.
+
+**Solution / Scope.**
+
+- **CI job:** `cargo +nightly miri test -p pushrod`, on Linux.
+- **Skip what Miri can't run** (file I/O beyond what Miri supports, tests that are very slow under Miri) with `#[cfg_attr(miri, ignore)]`, each with a one-line reason.
+- **The core crate's one `unsafe`** (`form/codegen.rs`) is covered by at least one test that runs under Miri.
+
+**Acceptance Criteria.**
+
+- The Miri job passes and is required for merging.
+- Every Miri-ignored test has a reason, and fewer than 10% of the core tests are ignored.
+
+**Parallelism / Dependencies.** Parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Mention the Miri job in the contributor guide's testing section in `pushrod-docs/docs/`.
+
+
+### 7.16 (#461): Fuzz and property tests for form files, resources, masks, validators, and text editing
+
+**Problem Statement.** Pushrod reads form files and resource sets that applications ship and that Chassis writes, and its text field runs masks and validators on whatever the user types or pastes. The form format already enforces size limits (`FormError::TooLarge`), but no fuzzing or property testing shows that malformed input always produces an error rather than a panic, a hang, or a huge allocation.
+
+**Solution / Scope.**
+
+**`cargo-fuzz` targets** in `fuzz/`, each run for 10 minutes in a scheduled nightly CI job, with a corpus seeded from the test fixtures:
+- `form_load`: bytes into the form reader (`src/form/loader.rs`, `format.rs`).
+- `form_roundtrip`: load, write, and load again, with equal results.
+- `resource_set`: resource sets and resource IDs.
+- `mask_and_validate`: random mask templates and input, through the mask and validator code.
+
+**Property tests** (`proptest`) for text editing: random sequences of typing, pasting, deleting, moving, and selecting on random Unicode text, with and without masks, `max_length`, and the password setting. Each step checks:
+- the caret and selection are in range and on a cluster boundary (see #453);
+- the text satisfies the mask and length;
+- nothing panics.
+
+**Limits:** document the reader's limits, and make sure a fuzz input can't allocate more than the documented maximum.
+
+**Regressions:** every crash found gets a test.
+
+**Acceptance Criteria.**
+
+- Four fuzz targets build, and each runs 10 minutes without a crash.
+- The nightly job uploads crashing inputs as artifacts.
+- The text editing property tests run in normal `cargo test` with a fixed case count.
+- Each crash found during this work is fixed and has a regression test.
+
+**Parallelism / Dependencies.** Parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Add a "Fuzzing" section to the contributor guide's testing section in `pushrod-docs/docs/`.
+
+
+### 7.17 (#462): Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot
+
+**Problem Statement.** A public library needs a way to report vulnerabilities privately and checks on what it depends on. The repository has:
+- no `SECURITY.md`;
+- no license or advisory checking of dependencies;
+- no automated dependency updates.
+
+Pushrod is Apache-2.0 and ships the Open Sans font under the OFL, so dependency licenses matter.
+
+**Solution / Scope.**
+
+- **`SECURITY.md`:**
+  - the supported versions (the latest 0.x minor);
+  - how to report privately (GitHub private vulnerability reporting, with a fictional placeholder contact in examples);
+  - the response time to expect;
+  - how fixes are released.
+- **`deny.toml` with `cargo-deny` in CI:**
+  - `advisories` (RustSec): fail on vulnerabilities, warn on unmaintained crates;
+  - `licenses`: allow Apache-2.0, MIT, BSD, Zlib, ISC, Unicode, and the OFL for the bundled font; fail on anything else;
+  - `bans`: report duplicate versions;
+  - `sources`: crates.io only.
+- **`.github/dependabot.yml`:** weekly updates for Cargo, the GitHub Actions, and `pushrod-docs`'s npm packages, with grouped minor updates.
+- **Repository settings:** turn on private vulnerability reporting (a step for the maintainer; list it in the PR).
+
+**Acceptance Criteria.**
+
+- `SECURITY.md` is in the repository root and linked from the README and the docs site.
+- The `cargo-deny` job passes and is required for merging, with every exception commented in `deny.toml`.
+- Dependabot opens its first update pull requests.
+
+**Parallelism / Dependencies.** Parallelizable. 
+
+**Technical Stack.** 
+
+**Documentation.** Link `SECURITY.md` from the docs site's footer or about page in `pushrod-docs/`.
+
+
 ## Epic 8: Theming and skins (distant future) (#18)
 
 Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; different looks can already be built as separate widget libraries (1.22).
@@ -2239,6 +2859,7 @@ Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; differe
 |---|---|---|---|---|---|---|---|
 | 8.1 (#74) | Theme for colors and metrics (future) | Move hard-coded colors and metrics into a theme; the default reproduces today's look. | `future`, `parallelizable`, `size/M`, `theming` | Y | N | M | `src/paint.rs`, `src/theme.rs (new)` |
 | 8.2 (#75) | Skins: image-based widget rendering (future) | Let a skin replace paint with nine-slice images. | `future`, `parallelizable`, `size/L`, `theming` | Y | N | L | `src/theme.rs`, `src/paint.rs` |
+| 8.3 (#470) | Follow system preferences: high contrast, reduced motion, text size, and dark mode | Follow the system's high contrast, reduced motion, text size, and (with theming) dark mode. | `enhancement`, `platform`, `size/M`, `theming`, `usability` | Y | N | M | `src/preferences.rs` (new), `pushrod-sdl2` |
 
 ### 8.1 (#74): Theme for colors and metrics (future)
 
@@ -2272,6 +2893,37 @@ Placeholder: an optional theme layer for pushrod-widgets. Not scheduled; differe
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/concepts/skins.md` ("Skins", Concepts, new). Guides: (Future). Rustdoc: (Future). Examples: n/a. Screenshots: n/a.
 
+### 8.3 (#470): Follow system preferences: high contrast, reduced motion, text size, and dark mode
+
+**Problem Statement.** People set preferences in their operating system because they need them: higher contrast, less motion, larger text, a dark appearance. A Pushrod application ignores all of them today.
+
+**Solution / Scope.**
+
+- **Read the preferences** at start-up and when they change: high contrast, reduced motion, text scale, and light or dark appearance, using a small module per platform (Windows UI settings, macOS appearance and accessibility settings, the XDG desktop portal on Linux; SDL3's system theme where available, 10.5 (#135)).
+- **Apply them, drawn by Pushrod:**
+  - **High contrast:** borders become 2 pixels, colors pure black and white, and the focus outline solid (per the mockup), through per-state appearance (1.17 (#104)).
+  - **Reduced motion:** turns on 1.34 (#469)'s reduced motion.
+  - **Text scale:** multiplies font sizes (1.24 (#137)) and lays forms out again.
+  - **Dark:** switches to a dark theme once theming exists (8.1 (#74)); until then, reported only.
+- **Every preference can be ignored** by the application (`Engine::follow_preferences(Preferences::all())` by default; remove any).
+- **Event:** `PreferencesChanged { .. }` (broadcast).
+
+**Acceptance Criteria.**
+
+- Turning on high contrast in the OS redraws the application with 2-pixel borders and pure black and white
+- Reduced motion stops animations
+- A larger system text size enlarges text and forms adjust
+- Preferences are read on Linux, macOS, and Windows, and changes apply without restarting
+- An application can opt out of each preference
+- Dark mode is reported and applied once 8.1 exists
+
+**Parallelism / Dependencies.** Parallelizable. Requires 1.17 (#104), 1.24 (#137), and 1.34 (#469). Dark mode waits for 8.1 (#74).
+
+**Technical Stack.** Rust, Pushrod, platform settings APIs
+
+**Documentation.** Add `pushrod-docs/docs/guides/system-preferences.md` ("System preferences", in **Guides**)
+
+
 ## Epic 9: Event model and callbacks (#79)
 
 A modern event vocabulary, capture/bubble propagation, reusable input controllers, event filters, actions and shortcuts, property bindings, callback handles, and drag and drop.
@@ -2291,7 +2943,8 @@ A modern event vocabulary, capture/bubble propagation, reusable input controller
 | 9.6 (#98) | Property bindings: keep two properties in sync | Bind a source widget property to a target property, one-way or two-way, with optional conversion. | `enhancement`, `events`, `parallelizable`, `size/M` | Y | N | M | `src/binding.rs (new)`, `src/engine.rs` |
 | 9.7 (#99) | Callback handles: disconnect, block, and unblock | Every registration returns a handle to remove or temporarily silence the callback. | `enhancement`, `events`, `parallelizable`, `size/S` | Y | N | S | `src/engine.rs` |
 | 9.8 (#100) | Drag and drop within the application | Drag data between widgets (list to list, file icon to drop zone) with drop targets and feedback. | `chassis`, `enhancement`, `events`, `parallelizable`, `size/L`, `usability` | Y | N | L | `src/dnd.rs (new)`, `src/cache.rs` |
-| 9.9 (#101) | Pointer cursor per widget | Widgets choose the pointer shape (I-beam over text, resize arrows, hand over links). | `enhancement`, `events`, `parallelizable`, `size/S`, `usability` | Y | N | S | `src/widget.rs`, `src/cache.rs` |
+| 9.9 (#101) | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback | Pushrod's own pointer artwork, shapes per region of a widget, drag feedback, busy states, custom shapes, and hiding while typing. | `enhancement`, `events`, `parallelizable`, `size/M`, `usability` | Y | N | M | `src/pointer.rs` (new), `src/widget.rs`, `src/cache.rs`, `pushrod-sdl2/src/cursor.rs` (new) |
+| 9.12 (#472) | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling | Pinch, two-finger pan, and kinetic scrolling, recognized by Pushrod for the same behavior everywhere. | `enhancement`, `events`, `input`, `parallelizable`, `size/M` | Y | N | M | `src/input/gestures.rs` (new), `src/controllers.rs`, `src/container.rs` |
 
 ### 9.1 (#93): Event vocabulary: modern event names and structure
 
@@ -2496,22 +3149,55 @@ Like every widget, it can also receive application-defined custom events in `han
 
 **Status:** done (#100). `src/dnd.rs`, `src/cache/dnd.rs`, `Engine::set_drag_source`/`set_drop_target`/`on_drop`, `InputEvent::FilesDropped` (SDL `DropFile`); tests in `pushrod-widgets/tests/drag_and_drop.rs`; example `pushrod-widgets/examples/drag_and_drop.rs`. Docs: `pushrod-docs/docs/events/drag-and-drop-within-the-application.md`. There is no list widget yet; the "lists" are any widgets.
 
-### 9.9 (#101): Pointer cursor per widget
+### 9.9 (#101): Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback
 
-**Problem Statement.** The pointer shape tells users what will happen: text can be selected, an edge can be resized, a link can be followed.
+**Problem Statement.** The pointer's shape tells users what will happen: text can be selected, a divider can be dragged, a link can be followed, a drop will be refused. Three things are missing today:
 
-**Solution / Scope.** Optional `cursor` on `WidgetCore` (`Arrow`, `IBeam`, `Hand`, `ResizeHorizontal`, `ResizeVertical`, `Move`, `Wait`, `Crosshair`) applied on `PointerEntered` using SDL system cursors; text fields default to I-beam.
+- **No shapes at all:** the pointer is always the system arrow.
+- **One shape per widget isn't enough:** a split view needs a resize arrow over its divider and a normal arrow over its panes; a text field needs an I-beam over its text and an arrow over its clear button; a table needs column-resize arrows only at header edges.
+- **System cursors differ by platform:** each operating system draws its own set, and SDL2 offers only twelve shapes. Using them would make a Pushrod application look different on every system, against Pushrod's goal of consistency.
+
+**Solution / Scope.**
+
+**Pushrod draws its own pointer set**, so the pointer looks the same on every system:
+
+- **`PointerShape`** (in `pushrod`): `Arrow`, `Text`, `Link`, `Wait`, `Progress` (busy but still responsive), `Crosshair`, `Move`, `ResizeEW`, `ResizeNS`, `ResizeNWSE`, `ResizeNESW`, `ColumnResize`, `RowResize`, `NotAllowed`, `NoDrop`, `Copy`, `Grab`, `Grabbing`, `ZoomIn`, `ZoomOut`, `Help`, `Cell`, and `Custom(ResourceId)`.
+- **Artwork:** each shape is drawn by Pushrod in the flat style (black with a one-pixel white outline, per the mockup) at the display's scale factor (1x, 2x, ...), and handed to the backend as a hardware cursor (SDL's color-cursor API), so it moves as smoothly as a system cursor. Redrawn when the scale factor changes (1.10 (#25)).
+- **Setting:** `Engine::set_pointer_style(PointerStyle::Pushrod)` (default) or `PointerStyle::System`, which maps each shape to the closest SDL system cursor (SDL2's twelve, SDL3's larger set) for applications that prefer native pointers.
+
+**Shapes per region:**
+- `Widget::pointer_shape(&self, point) -> Option<PointerShape>` is asked when the pointer moves over a widget; `None` falls back to the widget's `cursor` property, then to the parent's.
+- **Pointer capture:** while a widget has captured the pointer (dragging a divider or a thumb), its shape stays until release, even outside the widget.
+
+**Feedback during drag and drop (9.8 (#100)):** `Copy`, `Move` (the item's own pointer), `NoDrop` over targets that refuse, decided by the target's `accepts` answer.
+
+**Busy:** `ui.set_busy(Busy::Wait)` blocks input and shows `Wait`; `Busy::Progress` keeps input and shows `Progress`; both can be limited to one widget subtree.
+
+**Custom shapes:** `PointerShape::Custom(id)` from an image resource with a hotspot (6.11 (#154)); 1x and 2x images if supplied, otherwise scaled.
+
+**Hide while typing** (as macOS and Windows do): the pointer hides on the first key typed into a text field and reappears when the mouse moves. A setting, default on.
+
+**Defaults for existing widgets:** text field and text area `Text` over the edit area and `Arrow` over accessories; link label `Link`; split view `ColumnResize` or `RowResize` over dividers; table view `ColumnResize` at header edges; disabled widgets `Arrow`. Extra widgets add theirs (canvas `Grab`/`Grabbing`, image viewer `ZoomIn`, data grid `Cell`).
+
+**Engine event:** `PointerShapeChanged { shape }`.
 
 **Acceptance Criteria.**
 
-- Cursor changes on hover and restores on exit
-- Busy cursor while `ui.set_busy(true)`
+- Every shape in the mockup is drawn by Pushrod and looks identical on Linux, macOS, and Windows (golden images of the artwork at 1x and 2x)
+- A split view shows column-resize only over its divider, and keeps it while dragging outside the divider
+- A text field shows an I-beam over its text and an arrow over its clear button
+- Dragging over a target that refuses shows no-drop; over one that accepts, copy or move
+- `ui.set_busy(Busy::Wait)` and `Busy::Progress` show the right shapes and restore afterwards
+- A custom shape from an image resource appears with its hotspot
+- The pointer hides while typing and returns on mouse movement; the setting turns it off
+- `PointerStyle::System` uses the platform's cursors instead
+- `PointerShapeChanged` is emitted
 
-**Parallelism / Dependencies.** Parallelizable. Requires 9.1 (#93).
+**Parallelism / Dependencies.** Parallelizable. Requires 9.1 (#93). Uses 9.8 (#100) for drag feedback, 1.10 (#25) for scale factors, and 6.11 (#154) for custom shapes.
 
-**Technical Stack.** Rust, SDL2 cursors
+**Technical Stack.** Rust, SDL2 color cursors (`SDL_CreateColorCursor`) and system cursors; SDL3 equivalents in 10.5 (#135)
 
-**Documentation.** Docusaurus page: `pushrod-docs/docs/events/pointer-cursor-per-widget.md` ("Pointer cursor per widget", Events, new). Guides: Usability section. Rustdoc: `set_cursor`. Examples: n/a. Screenshots: n/a.
+**Documentation.** Add `pushrod-docs/docs/events/pointer-shapes.md` ("Pointer shapes", in **Events**)
 
 ### 9.10 (#109): Engine events: every internal action Pushrod performs emits an event
 
@@ -2577,6 +3263,33 @@ Like every widget, it can also receive application-defined custom events in `han
 **Documentation.** Docusaurus page: `pushrod-docs/docs/guides/handling-events.md` ("Handling events", Guides, update). Guides: Two ways to handle events (events guide). Rustdoc: `Engine::event_loop`, `next_event`, `next_event_with`. Examples: Quick start shows both styles. Screenshots: n/a.
 
 **Sources.** [GEM AES object structure (flags, states, object tree)](https://www.seasip.info/Gem/aestruct.html)
+
+### 9.12 (#472): Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling
+
+**Problem Statement.** Trackpads and touch screens are how many people scroll and zoom, and Pushrod only understands mouse wheels and clicks: no pinch to zoom an image, no smooth trackpad scrolling, and scrolling that stops dead instead of coasting after a flick.
+
+**Solution / Scope.**
+
+- **Raw input:** SDL touch-finger events and precise (fractional) wheel deltas, from both SDL2 and SDL3.
+- **Recognized by Pushrod itself**, so behavior is the same on every platform: `Pinch { scale, center }`, `Rotate { angle }`, `Pan { delta }` (two fingers), `LongPress`, and `Swipe`, as input controllers (9.4 (#96)) any widget can attach.
+- **Smooth and kinetic scrolling** in containers, list views, and table views: precise trackpad deltas, and after a flick the content keeps moving and slows down (deceleration configurable; off with reduced motion, 1.34 (#469)).
+- **Touch:** a single finger on a scrollable area scrolls it rather than selecting.
+- **Users:** the image viewer and canvas view (extra widgets 4.12, 4.14) use pinch and pan; maps and charts can too.
+
+**Acceptance Criteria.**
+
+- Pinching over an image viewer zooms around the pinch center
+- Two-finger trackpad scrolling is smooth (fractional), and a flick coasts and slows
+- Reduced motion stops coasting
+- Gestures work the same on Linux, macOS, and Windows with a touch screen or trackpad
+- Gesture events can be recorded and replayed in headless tests
+
+**Parallelism / Dependencies.** Parallelizable. Requires 9.4 (#96) and 5.3 (#58).
+
+**Technical Stack.** Rust, Pushrod, SDL touch and wheel events
+
+**Documentation.** Add `pushrod-docs/docs/events/gestures.md` ("Gestures", in **Events**)
+
 
 ## Epic 10: Rendering backends, drawing modes, and vintage hardware (#103)
 
@@ -3196,7 +3909,31 @@ Work in this order. Items in the same step can be done in parallel unless their 
 - 10.5 (#135) SDL3 backend (pushrod-sdl3)
 - 6.13 (#156) Event metadata in the widget registry
 
-**11. After MVP: Chassis code editor**
+**11. Public release hardening, text input, and polish**
+
+- 1.30 (#452) Recover from GPU render target and device resets
+- 7.12 (#455) Logging through the `log` facade: no stray prints, no silently dropped errors
+- 7.11 (#454) Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe
+- 7.13 (#456) Panic boundaries: no unwinding across FFI, and a written panic policy
+- 7.14 (#459) CI: build and test every optional feature, and minimal dependency versions
+- 7.15 (#460) Run the core crate's tests under Miri
+- 7.16 (#461) Fuzz and property tests for form files, resources, masks, validators, and text editing
+- 7.17 (#462) Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot
+- 1.28 (#440) Text editing key bindings per platform, replaceable by the application
+- 1.29 (#442) Primary selection on X11 and Wayland: select to copy, middle-click to paste
+- 2.25 (#441) Caps Lock indicator in password fields
+- 2.26 (#443) Text field context menu: Cut, Copy, Paste, Delete, Select All
+- 1.31 (#465) Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks
+- 6.14 (#466) Form validation: field errors, an error summary, and OK only when the form is valid
+- 1.32 (#467) Remember window and layout state: size, position, split positions, column widths, and more
+- 1.33 (#468) Locale: number and date formatting, and translations of Pushrod's own text
+- 1.34 (#469) Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion
+- 8.3 (#470) Follow system preferences: high contrast, reduced motion, text size, and dark mode
+- 5.11 (#471) Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons
+- 9.12 (#472) Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling
+- 1.35 (#473) Render a widget to an image
+
+**12. After MVP: Chassis code editor**
 
 - 11.1 (#142) Chassis: Code editor crate and editing core
 - 11.2 (#143) Chassis: Code editor view: gutter, visible-line rendering, caret
@@ -3208,7 +3945,7 @@ Work in this order. Items in the same step can be done in parallel unless their 
 - 11.8 (#149) Chassis: Code editor API for the Chassis designer
 - 11.9 (#150) Chassis: Code editor documentation, example, and tests
 
-**12. Distant future**
+**13. Distant future**
 
 - 8.1 (#74) Theme for colors and metrics (future)
 - 8.2 (#75) Skins: image-based widget rendering (future)
