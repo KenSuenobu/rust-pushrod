@@ -23,6 +23,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] Design decisions: keep the modal backdrop blur (#433 closed), allow short transitions, state the inside/outside-the-window rule; minimum Rust version stays near the latest stable; Atari ST (#108) moved to a research backlog and Chassis 6.6 (#224) narrowed to the backend choice; tray icon (#481) and system notifications (#482) recorded as future issues [kenji]
 - [0] Pushrod 1.0 scope decided: released with the Chassis MVP; new issues #484 and #485, #107 dropped, and a release plan in the Order of Execution [kenji]
 - [0] CI runs on the new runner images: Linux jobs pin `ubuntu-24.04` (the `ubuntu-latest` 26.04 image has no Ubuntu package archive configured), and Windows unpacks SDL with PowerShell (the Windows 2025 VS 2026 image has no `unzip`) [kenji]
+- [0] Desktop app suite roadmap proposed in docs/ROADMAP_DESKTOP_APP_SUITE.md, and the Chassis sample project (#199) becomes the Pushrod Showcase rebuilt in Chassis [kenji]
 
 ## [0.4.8] - 2026-12-05
 

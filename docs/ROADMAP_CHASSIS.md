@@ -1449,7 +1449,7 @@ CI and golden screenshots, documentation, the sample project, packaging.
 |---|---|---|---|---|---|---|---|---|
 | 7.1 ([#197](https://github.com/KenSuenobu/rust-pushrod/issues/197)) | CI and golden screenshots | Build, test, and compare Chassis's own screens with goldens. | `chassis`, `chassis-mvp`, `parallelizable`, `quality`, `size/M` | Y | Y | M5 | M | `.github/workflows/ci.yml`, `chassis/tests/` |
 | 7.2 ([#198](https://github.com/KenSuenobu/rust-pushrod/issues/198)) | Chassis documentation | A Chassis section on the docs site with a start-to-finish tutorial. | `chassis`, `chassis-mvp`, `documentation`, `parallelizable`, `size/M` | Y | Y | M5 | M | `pushrod-docs/docs/chassis/` |
-| 7.3 ([#199](https://github.com/KenSuenobu/rust-pushrod/issues/199)) | Sample project | The contacts sample, built with Chassis, fictional data only. | `chassis`, `chassis-mvp`, `example`, `parallelizable`, `size/S` | Y | Y | M5 | S | `examples/chassis-contacts/` |
+| 7.3 ([#199](https://github.com/KenSuenobu/rust-pushrod/issues/199)) | Sample project: the Pushrod Showcase, rebuilt in Chassis | The Pushrod Showcase, designed in Chassis: every page a form, resizable, with fictional data only. | `chassis`, `chassis-mvp`, `example`, `parallelizable`, `size/L` | Y | Y | M5 | L | `examples/chassis-showcase/`, `pushrod-docs` |
 | 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)) | Packaging and releases | `cargo install chassis` and downloadable builds. | `chassis`, `chassis-v2`, `parallelizable`, `release`, `size/M` | Y | N | post | M | `chassis/Cargo.toml`, `.github/workflows/release.yml` |
 
 ### 7.1: CI and golden screenshots
@@ -1477,7 +1477,7 @@ CI and golden screenshots, documentation, the sample project, packaging.
 
 **Problem Statement.** The workflow must be learnable without reading the source.
 
-**Solution / Scope.** A Chassis group on the documentation site: overview, getting started (build the contact form end to end), designing forms (including layouts), the inspector, events and code, projects and resources, keyboard shortcuts. Written alongside each phase, finished here; follows CONTRIBUTING.md's documentation rules.
+**Solution / Scope.** A Chassis group on the documentation site: overview, getting started (build one page of the Chassis Showcase, 7.3, end to end), designing forms (including layouts), the inspector, events and code, projects and resources, keyboard shortcuts. Written alongside each phase, finished here; follows CONTRIBUTING.md's documentation rules.
 
 **Acceptance Criteria.**
 
@@ -1490,20 +1490,23 @@ CI and golden screenshots, documentation, the sample project, packaging.
 
 **Documentation.** `pushrod-docs/docs/chassis/overview.md` ("Chassis overview", Chassis group, update).
 
-### 7.3: Sample project
+### 7.3: Sample project: the Pushrod Showcase, rebuilt in Chassis
 
 *Issue [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) · Chassis M5: build, run, and release (MVP)*
 
-**Problem Statement.** Users and tests need a real project made with Chassis.
+**Problem Statement.** Users and tests need a real project made with Chassis, and Chassis needs to prove it can build a full application. The first application Chassis builds is the Pushrod Showcase, which today is written by hand (`pushrod-showcase/`).
 
-**Solution / Scope.** The contacts application (Jane Doe, jane.doe@example.com, 555-0100), created in Chassis, kept in the repository, regenerated with `chassis generate` in CI, and used by the tutorial.
+**Solution / Scope.** Rebuild the Showcase in Chassis as `examples/chassis-showcase/`, kept in the repository and regenerated with `chassis generate` in CI. The main window and every page are forms in the project's `.prsc` file; handlers come from the Events menu; the property panel and event log keep their logic. Every form uses layouts so the window resizes cleanly, and window size and split positions are remembered (Pushrod 1.32 (#467)). Same pages as the hand-written Showcase, compared with golden screenshots. Fictional data only, with sample e-mail addresses in the form name@example.com. Anything Chassis made harder than hand-written code is filed as a Chassis issue. The hand-written Showcase is retired once the Chassis version covers every page.
 
 **Acceptance Criteria.**
 
-- Builds and runs in CI
-- Matches the tutorial
+- Opens, builds and runs from Chassis (F5) and in CI
+- Every page of `pushrod-showcase/` exists, with golden screenshots matching the hand-written version
+- The window resizes from its minimum size to full screen without overlap or clipping
+- The getting-started tutorial (7.2) builds one of its pages end to end
+- Issues found while building it are filed and linked from #199
 
-**Parallelism / Dependencies.** Parallelizable. Chassis: 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)), 6.5 ([#167](https://github.com/KenSuenobu/rust-pushrod/issues/167))
+**Parallelism / Dependencies.** Parallelizable. Chassis: 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)), 6.5 ([#167](https://github.com/KenSuenobu/rust-pushrod/issues/167)); Pushrod: 12 ([#288](https://github.com/KenSuenobu/rust-pushrod/issues/288)), 1.32 ([#467](https://github.com/KenSuenobu/rust-pushrod/issues/467))
 
 **Technical Stack.** Rust
 
@@ -2109,7 +2112,7 @@ Work in this order; items in the same phase can run in parallel unless their dep
 - 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run
 - 7.1 ([#197](https://github.com/KenSuenobu/rust-pushrod/issues/197)) CI and golden screenshots
 - 7.2 ([#198](https://github.com/KenSuenobu/rust-pushrod/issues/198)) Chassis documentation
-- 7.3 ([#199](https://github.com/KenSuenobu/rust-pushrod/issues/199)) Sample project
+- 7.3 ([#199](https://github.com/KenSuenobu/rust-pushrod/issues/199)) Sample project: the Pushrod Showcase, rebuilt in Chassis
 
 **Chassis examples**
 
