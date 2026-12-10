@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Glyph Button page: one-character buttons, normal, disabled, and activate-on-press.
+//! The Glyph Button page: one-character buttons, normal, disabled, activate-on-press, and the
+//! triangle arrows.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -39,7 +40,7 @@ impl Page for GlyphButtonPage {
     }
 
     fn description(&self) -> &'static str {
-        "A small button that shows one character: normal, colored, disabled, and on press."
+        "A small button that shows one character: normal, colored, disabled, on press, and arrows."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
@@ -80,6 +81,15 @@ impl Page for GlyphButtonPage {
                     .activate_on_press(),
             ),
         );
+
+        label(ui, root, 10, 82, 480, "Arrows: up, down, left, right");
+
+        for (x, glyph) in [(10, '▲'), (52, '▼'), (94, '◀'), (136, '▶')] {
+            ui.widgets().add_child(
+                root,
+                Box::new(GlyphButton::new(glyph).at(x, 104).size(32, 32)),
+            );
+        }
 
         root
     }

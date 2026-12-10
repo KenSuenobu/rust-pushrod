@@ -21,10 +21,22 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] Public release hardening review: issues #452 to #462 become Order of Execution Part 7, with #113 and #26 moved forward [kenji]
 - [0] Polish and widget survey: pointer shapes (#101) and #465 to #479 added to the roadmaps and the Order of Execution [kenji]
 - [0] Design decisions: keep the modal backdrop blur (#433 closed), allow short transitions, state the inside/outside-the-window rule; minimum Rust version stays near the latest stable; Atari ST (#108) moved to a research backlog and Chassis 6.6 (#224) narrowed to the backend choice; tray icon (#481) and system notifications (#482) recorded as future issues [kenji]
+- [0] Pushrod 1.0 scope decided: released with the Chassis MVP; new issues #484 and #485, #107 dropped, and a release plan in the Order of Execution [kenji]
+- [0] CI runs on the new runner images: Linux jobs pin `ubuntu-24.04` (the `ubuntu-latest` 26.04 image has no Ubuntu package archive configured), and Windows unpacks SDL with PowerShell (the Windows 2025 VS 2026 image has no `unzip`) [kenji]
+- [0] Desktop app suite roadmap proposed in docs/ROADMAP_DESKTOP_APP_SUITE.md, and the Chassis sample project (#199) becomes the Pushrod Showcase rebuilt in Chassis [kenji]
+- [0] File chooser decision: Pushrod's chooser by default, native optional on Windows and macOS only; #488, #489 and #490 added to Chassis v2, with Order of Execution steps 248 to 250 [kenji]
+
+## [0.4.10] - 2026-12-10
 
 ### Fixed
 
-- [#492] The Chassis v3 roadmap sketch uses an example.com address, so the sample data check passes again [KenSuenobu]
+- [#432] Glyph button draws the triangle arrows as filled shapes [KenSuenobu]
+
+## [0.4.9] - 2026-12-10
+
+### Fixed
+
+- [#431] Progress bar fill sits 2 px inside the border [KenSuenobu]
 
 ## [0.4.8] - 2026-12-05
 

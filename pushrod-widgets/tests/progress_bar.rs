@@ -73,11 +73,41 @@ fn fraction_is_value_over_max_and_clamped() {
 
 #[test]
 fn determinate_fill_is_proportional() {
-    // 102 wide: a 100 pixel track inside the frame.
-    assert_eq!(fills(&bar(100.0, 40.0)), vec![Rect::new(1, 1, 40, 14)]);
-    assert_eq!(fills(&bar(200.0, 100.0)), vec![Rect::new(1, 1, 50, 14)]);
-    assert_eq!(fills(&bar(100.0, 100.0)), vec![Rect::new(1, 1, 100, 14)]);
+    // 104 wide: a 100 pixel track, 2 pixels inside the outer edge.
+    let bar = |max, value| bar(max, value).size(104, 16);
+
+    assert_eq!(fills(&bar(100.0, 40.0)), vec![Rect::new(2, 2, 40, 12)]);
+    assert_eq!(fills(&bar(200.0, 100.0)), vec![Rect::new(2, 2, 50, 12)]);
+    assert_eq!(fills(&bar(100.0, 100.0)), vec![Rect::new(2, 2, 100, 12)]);
     assert!(fills(&bar(100.0, 0.0)).is_empty());
+}
+
+#[test]
+fn matches_the_mockup_geometry() {
+    // Mockup 4.1 draws a 210 pixel bar: fill `(w - 4) * fraction`, block 40 pixels wide.
+    let mockup = |bar: ProgressBar| fills(&bar.size(210, 16));
+
+    assert!(mockup(ProgressBar::new(1.0)).is_empty());
+    assert_eq!(
+        mockup(ProgressBar::new(1.0).value(0.4)),
+        vec![Rect::new(2, 2, 82, 12)]
+    );
+    assert_eq!(
+        mockup(ProgressBar::new(1.0).value(1.0)),
+        vec![Rect::new(2, 2, 206, 12)]
+    );
+    assert_eq!(
+        mockup(ProgressBar::indeterminate()),
+        vec![Rect::new(2, 2, 40, 12)]
+    );
+}
+
+#[test]
+fn a_narrow_bar_narrows_the_busy_block() {
+    // Only 20 pixels of track: the block fills it and has nowhere to travel.
+    let bar = ProgressBar::indeterminate().size(24, 16);
+
+    assert_eq!(fills(&bar), vec![Rect::new(2, 2, 20, 12)]);
 }
 
 #[test]
@@ -90,7 +120,16 @@ fn paints_a_white_track_and_a_frame() {
 
 #[test]
 fn a_tiny_bar_does_not_panic() {
-    for (w, h) in [(0, 0), (1, 1), (2, 2), (3, 3), (50, 2)] {
+    for (w, h) in [
+        (0, 0),
+        (1, 1),
+        (2, 2),
+        (3, 3),
+        (4, 4),
+        (5, 5),
+        (50, 2),
+        (50, 4),
+    ] {
         let bar = ProgressBar::indeterminate().size(w, h);
 
         painted(&bar);
@@ -126,15 +165,15 @@ fn set_max_rescales_the_fill() {
 
     bar.set_max(200.0);
     assert_eq!(bar.max(), 200.0);
-    assert_eq!(fills(&bar), vec![Rect::new(1, 1, 25, 14)]);
+    assert_eq!(fills(&bar), vec![Rect::new(2, 2, 25, 12)]);
 }
 
 #[test]
 fn indeterminate_draws_a_block_that_sweeps_and_returns() {
-    let mut bar = ProgressBar::indeterminate().size(102, 16);
+    let mut bar = ProgressBar::indeterminate().size(104, 16);
 
-    // At the start the block sits at the left, a quarter of the track wide.
-    assert_eq!(fills(&bar), vec![Rect::new(1, 1, 25, 14)]);
+    // At the start the block sits at the left, 40 pixels wide.
+    assert_eq!(fills(&bar), vec![Rect::new(2, 2, 40, 12)]);
     assert_eq!(bar.sweep_position(), 0.0);
 
     bar.set_value(None);
@@ -143,7 +182,7 @@ fn indeterminate_draws_a_block_that_sweeps_and_returns() {
 
 #[test]
 fn ticks_move_the_block_back_and_forth_and_keep_animating() {
-    let (mut engine, id) = engine_with(ProgressBar::indeterminate().size(102, 16));
+    let (mut engine, id) = engine_with(ProgressBar::indeterminate().size(104, 16));
     let start = Instant::now();
 
     engine.widgets().request_animation(id);
@@ -159,7 +198,7 @@ fn ticks_move_the_block_back_and_forth_and_keep_animating() {
     // A full sweep: at the right end.
     engine.advance(start + SWEEP, &mut ());
     assert!((get(&mut engine, id).sweep_position() - 1.0).abs() < 1e-3);
-    assert_eq!(fills(get(&mut engine, id)), vec![Rect::new(76, 1, 25, 14)]);
+    assert_eq!(fills(get(&mut engine, id)), vec![Rect::new(62, 2, 40, 12)]);
 
     // On the way back.
     engine.advance(start + SWEEP + SWEEP / 2, &mut ());
@@ -226,7 +265,7 @@ fn going_determinate_while_busy_stops_the_animation() {
 
 #[test]
 fn outline_mode_is_static_stripes_and_requests_no_ticks() {
-    let (mut engine, id) = engine_with(ProgressBar::indeterminate().size(102, 16));
+    let (mut engine, id) = engine_with(ProgressBar::indeterminate().size(104, 16));
     let start = Instant::now();
 
     engine
@@ -242,9 +281,9 @@ fn outline_mode_is_static_stripes_and_requests_no_ticks() {
 
     // Stripes 4 pixels wide, every 8 pixels, across the 100 pixel track.
     assert_eq!(stripes.len(), 13);
-    assert_eq!(stripes[0], Rect::new(1, 1, 4, 14));
-    assert_eq!(stripes[1], Rect::new(9, 1, 4, 14));
-    assert_eq!(stripes[12], Rect::new(97, 1, 4, 14));
+    assert_eq!(stripes[0], Rect::new(2, 2, 4, 12));
+    assert_eq!(stripes[1], Rect::new(10, 2, 4, 12));
+    assert_eq!(stripes[12], Rect::new(98, 2, 4, 12));
 
     engine.widgets().request_animation(id);
     engine.advance(start, &mut ());
@@ -290,7 +329,7 @@ fn style_colors_override_the_frame_and_fill() {
         Color::RGBA(1, 2, 3, 255)
     )));
     assert!(calls.contains(&PaintCall::FillRect(
-        Rect::new(1, 1, 50, 14),
+        Rect::new(2, 2, 49, 12),
         Color::RGBA(9, 8, 7, 255)
     )));
 }
