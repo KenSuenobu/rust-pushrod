@@ -164,7 +164,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 121 | [#428](https://github.com/KenSuenobu/rust-pushrod/issues/428) | pushrod: [fix 10.2] Transparent widgets show a white box on gray parents (done) |
 | ✅ 122 | [#429](https://github.com/KenSuenobu/rust-pushrod/issues/429) | pushrod: [fix 4.5] List view and table view: the outer frame is hidden by the rows (done) |
 | ✅ 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | pushrod: [fix 4.9] Table view header: white cells, black dividers, sort triangle at the right (done) |
-| 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border |
+| ✅ 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border (done) |
 | 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing |
 | 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle |
 | 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks |
@@ -2258,8 +2258,8 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] 0%, 40%, 100%, and busy match mockup 4.1, with a 1 px white gap inside the border.
-- [ ] Goldens `progress-empty`, `progress-half`, `progress-full`, `progress-indeterminate`, and `showcase-progress-bar.png` updated.
+- [x] 0%, 40%, 100%, and busy match mockup 4.1, with a 1 px white gap inside the border.
+- [x] Goldens `progress-empty`, `progress-half`, `progress-full`, `progress-indeterminate`, and `showcase-progress-bar.png` updated.
 
 ### Step 125: Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing
 
