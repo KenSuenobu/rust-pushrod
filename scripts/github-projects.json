@@ -1458,9 +1458,9 @@
      "order": 4
     },
     {
-     "number": 107,
-     "url": "https://github.com/KenSuenobu/rust-pushrod/issues/107",
-     "title": "pushrod: [10.3] no_std + alloc core crate",
+     "number": 488,
+     "url": "https://github.com/KenSuenobu/rust-pushrod/issues/488",
+     "title": "pushrod: [2.27] File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else",
      "phase": "Pushrod prerequisites",
      "kind": "Pushrod",
      "order": 5
@@ -1680,6 +1680,22 @@
      "phase": "Chassis v2",
      "kind": "Chassis",
      "order": 32
+    },
+    {
+     "number": 489,
+     "url": "https://github.com/KenSuenobu/rust-pushrod/issues/489",
+     "title": "chassis: [6.7] Project setting: file chooser (Pushrod, or native on Windows and macOS)",
+     "phase": "Chassis v2",
+     "kind": "Chassis",
+     "order": 33
+    },
+    {
+     "number": 490,
+     "url": "https://github.com/KenSuenobu/rust-pushrod/issues/490",
+     "title": "chassis: [7.5] Package apps as Flatpak with justified filesystem permissions",
+     "phase": "Chassis v2",
+     "kind": "Chassis",
+     "order": 34
     }
    ]
   },
