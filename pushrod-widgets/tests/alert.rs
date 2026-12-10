@@ -14,6 +14,7 @@
 
 //! Tests for the alert: modality, Return and Escape, the completion index, and its parts.
 
+use pushrod::backend::headless::{PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::TypedParts;
@@ -27,6 +28,7 @@ use pushrod::widget::{Behavior, Widget, WidgetId};
 use pushrod_widgets::alert::{
     Alert, AlertExt, AlertHandle, AlertKind, BUTTON_HEIGHT, BUTTON_WIDTH, HEIGHT, MIN_WIDTH,
 };
+use pushrod_widgets::boxed_label::BoxedLabel;
 use pushrod_widgets::button::Button;
 use pushrod_widgets::text::Text;
 use std::cell::RefCell;
@@ -507,6 +509,37 @@ fn each_kind_has_its_own_icon() {
     assert_eq!(symbols, vec!["i", "!", "\u{00d7}", "?"]);
     assert_eq!(AlertKind::default(), AlertKind::Info);
     assert_ne!(AlertKind::Warning.colors(), AlertKind::Error.colors());
+}
+
+#[test]
+fn only_a_warning_has_a_triangle_icon() {
+    for kind in [
+        AlertKind::Info,
+        AlertKind::Warning,
+        AlertKind::Error,
+        AlertKind::Question,
+    ] {
+        let mut cache = WidgetCache::new();
+
+        cache.add(Box::new(RootWidget::new(size(480, 320))));
+
+        let alert = cache.add(Box::new(Alert::new(kind, "T", "M", &["OK"], 0)));
+        let icon = cache.get_as::<Alert>(alert).unwrap().typed_parts().icon;
+        let mut painter = RecordingPainter::default();
+
+        cache
+            .get_as::<BoxedLabel>(icon)
+            .unwrap()
+            .paint(&mut painter);
+
+        // A box has a rectangular border; the triangle is outlined row by row.
+        let boxed = painter
+            .calls
+            .iter()
+            .any(|call| matches!(call, PaintCall::Rect(..)));
+
+        assert_eq!(boxed, kind != AlertKind::Warning, "{kind:?}");
+    }
 }
 
 #[test]

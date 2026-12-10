@@ -218,7 +218,7 @@ ui.alert(
 );
 ```
 
-![The delete alert centered over the darkened, blurred window: a yellow warning symbol, Delete "Jane Doe"?, The contact card is removed from the list. This cannot be undone., and Delete and Cancel buttons](/img/screenshots/contacts-confirm-delete.png)
+![The delete alert centered over the darkened, blurred window: a yellow warning triangle, Delete "Jane Doe"?, The contact card is removed from the list. This cannot be undone., and Delete and Cancel buttons](/img/screenshots/contacts-confirm-delete.png)
 
 ### High-DPI and the window size
 

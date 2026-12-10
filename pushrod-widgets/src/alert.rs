@@ -26,7 +26,7 @@
 //! * **Clicking** a button chooses it.
 //!
 //! Every piece is an ordinary part ([`AlertParts`]) that can be retrieved and restyled: the icon
-//! is a `BoxedLabel`, the title and message are `Text`s, and each button is a `Button`.
+//! is a `BoxedLabel` (drawn as a triangle for a warning), the title and message are `Text`s, and each button is a `Button`.
 //! Buttons can be added, removed, and made the default after the alert is open.
 //!
 //! ```text
@@ -99,6 +99,9 @@ const TITLE_FONT_SIZE: u16 = 16;
 /// The icon's font size, in points.
 const ICON_FONT_SIZE: u16 = 20;
 
+/// The font size, in points, of the `!` inside the warning triangle.
+const WARNING_FONT_SIZE: u16 = 17;
+
 /// The list of parts that holds the buttons (`"button:0"`, `"button:1"`, ...).
 const BUTTON_LIST: &str = "button";
 
@@ -108,7 +111,7 @@ pub enum AlertKind {
     /// Information: a white `i` on blue.
     #[default]
     Info,
-    /// A warning: a black `!` on yellow.
+    /// A warning: a black `!` in a yellow triangle with a black outline.
     Warning,
     /// An error: a white `×` on red.
     Error,
@@ -139,7 +142,7 @@ impl AlertKind {
     pub fn colors(self) -> (Color, Color) {
         match self {
             AlertKind::Info => (Color::RGB(64, 128, 224), Color::WHITE),
-            AlertKind::Warning => (Color::RGB(255, 204, 0), Color::BLACK),
+            AlertKind::Warning => (Color::RGB(250, 200, 0), Color::BLACK),
             AlertKind::Error => (Color::RGB(200, 32, 32), Color::WHITE),
             AlertKind::Question => (Color::RGB(48, 80, 144), Color::WHITE),
         }
@@ -282,6 +285,12 @@ impl Composite for Alert {
             .font(Font::new("", ICON_FONT_SIZE, FontStyle::BOLD))
             .font_color(symbol)
             .border_color(Color::BLACK);
+
+        if self.kind == AlertKind::Warning {
+            icon = icon
+                .triangle()
+                .font(Font::new("", WARNING_FONT_SIZE, FontStyle::NORMAL));
+        }
 
         icon.set_color(fill);
         parts.add("icon", icon);
