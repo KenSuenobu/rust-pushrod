@@ -21,8 +21,8 @@ jobs:
         # Linux runs the minimum supported version (rust-version in Cargo.toml) and the latest
         # stable; macOS and Windows run the latest stable.
         include:
-          - { os: ubuntu-latest, toolchain: "1.100.0" }
-          - { os: ubuntu-latest, toolchain: stable }
+          - { os: ubuntu-24.04, toolchain: "1.100.0" }
+          - { os: ubuntu-24.04, toolchain: stable }
           - { os: macos-latest, toolchain: stable }
           - { os: windows-latest, toolchain: stable }
     env:
@@ -46,7 +46,7 @@ jobs:
           curl -fsSL -o sdl2.zip "$base/SDL/releases/download/release-2.30.9/SDL2-devel-2.30.9-VC.zip"
           curl -fsSL -o ttf.zip "$base/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-devel-2.22.0-VC.zip"
           curl -fsSL -o image.zip "$base/SDL_image/releases/download/release-2.8.2/SDL2_image-devel-2.8.2-VC.zip"
-          for z in sdl2 ttf image; do unzip -q -o "$z.zip"; done
+          for z in sdl2 ttf image; do powershell -NoProfile -Command "Expand-Archive -Force -LiteralPath '$z.zip' -DestinationPath '.'"; done
           # The linker finds the .lib files through LIB; the tests find the .dll files through PATH.
           libs=""
           for d in SDL2-2.30.9 SDL2_ttf-2.22.0 SDL2_image-2.8.2; do
@@ -112,7 +112,7 @@ jobs:
           base=https://github.com/libsdl-org
           curl -fsSL -o ttf.zip "$base/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-devel-2.22.0-VC.zip"
           curl -fsSL -o image.zip "$base/SDL_image/releases/download/release-2.8.2/SDL2_image-devel-2.8.2-VC.zip"
-          for z in ttf image; do unzip -q -o "$z.zip"; done
+          for z in ttf image; do powershell -NoProfile -Command "Expand-Archive -Force -LiteralPath '$z.zip' -DestinationPath '.'"; done
           libs=""
           for d in SDL2_ttf-2.22.0 SDL2_image-2.8.2; do
             dir=$(cygpath -w "$SDL_DIR/$d/lib/x64")
@@ -127,7 +127,7 @@ jobs:
 
   golden:
     name: Golden-image rendering tests and showcase tour (Xvfb)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install SDL2 and Xvfb
@@ -158,7 +158,7 @@ jobs:
 
   benchmarks:
     name: Performance benchmarks (stored baseline)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install SDL2
@@ -183,7 +183,7 @@ jobs:
     # Runs once the crates have a published release to compare against: set the repository
     # variable SEMVER_CHECKS to "true" after the first release.
     if: github.event_name == 'pull_request' && vars.SEMVER_CHECKS == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install SDL2
@@ -195,7 +195,7 @@ jobs:
 
   docs:
     name: Documentation checks (widget pages, checked samples)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Every standard and extra widget module has a page
@@ -230,7 +230,7 @@ jobs:
 
   sample-data:
     name: Sample data (no real e-mail addresses or home paths)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Only reserved example domains and placeholder home paths
