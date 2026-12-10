@@ -6,7 +6,7 @@ description: A display-only bar showing how far along a task is, or a busy anima
 
 # Progress Bar
 
-`ProgressBar` (module `pushrod_widgets::progress_bar`): a display-only bar with the same semantics as the HTML `<progress>` element. With a value between `0` and `max` it is *determinate*: a black fill covers `value / max` of a white track. With no value it is *indeterminate*: a black block sweeps back and forth to show the application is busy.
+`ProgressBar` (module `pushrod_widgets::progress_bar`): a display-only bar with the same semantics as the HTML `<progress>` element. With a value between `0` and `max` it is *determinate*: a black fill covers `value / max` of a white track, 2 pixels inside the outer edge so a 1 pixel white gap shows inside the border. With no value it is *indeterminate*: a black block sweeps back and forth to show the application is busy.
 
 ![A Progress Bar tile: an empty bar, a 40% bar, a busy bar, and a busy bar in outline mode drawn as static stripes](/img/screenshots/progress-bar.png)
 
@@ -94,7 +94,7 @@ stateDiagram-v2
 ## Notes
 
 - A value below `0` or above `max` is drawn as empty or full. A value that is not a number, or a `max` that is not a positive, finite number, draws an empty bar.
-- The block takes 1.5 seconds (`SWEEP`) to cross the bar in each direction and is a quarter of the track wide.
+- The block takes 1.5 seconds (`SWEEP`) to cross the bar in each direction and is 40 pixels wide (narrower on a bar too small to hold it). It sits 2 pixels inside the outer edge, as the fill does.
 - In **outline mode** a busy bar is drawn as static black stripes and stops asking for ticks, so it costs nothing. A determinate bar looks the same in both modes. Today the application calls `set_outline_mode`; the drawing-mode switch of [issue 10.1](https://github.com/KenSuenobu/rust-pushrod/issues/105) will call it for every bar.
 - Colors set with `set_style` override the frame (`border_color`) and the fill (`foreground`).
 

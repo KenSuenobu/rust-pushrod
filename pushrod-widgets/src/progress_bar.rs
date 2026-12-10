@@ -19,7 +19,8 @@
 //! `<progress>` element.
 //!
 //! * With a value between `0` and `max` the bar is *determinate*: a black fill covers
-//!   `value / max` of the white track.
+//!   `value / max` of the white track.  The fill, like the busy block and the stripes, sits 2
+//!   pixels inside the outer edge, which leaves a 1 pixel gap inside the frame.
 //! * With no value (`set_indeterminate()`, or `value: None`) the bar is *indeterminate*: a black
 //!   block sweeps back and forth ([`SWEEP`] each way) to show the application is busy.
 //! * In *outline* mode (`set_outline_mode(true)`, which the drawing-mode switch of a later
@@ -49,6 +50,12 @@ use std::time::Duration;
 
 /// How long the busy block takes to cross the bar in one direction.
 pub const SWEEP: Duration = Duration::from_millis(1500);
+
+/// The distance from the outer edge to the fill: the 1 pixel frame and a 1 pixel gap.
+const INSET: u32 = 2;
+
+/// The width of the busy block, narrowed on a bar too small to hold it.
+const BLOCK: u32 = 40;
 
 /// The width of one stripe (and of the gap between stripes) in the static outline-mode bar.
 const STRIPE: i32 = 4;
@@ -198,11 +205,16 @@ impl Widget for ProgressBar {
         paint::fill(p, style.background.unwrap_or(Color::WHITE));
         paint::border(p, bounds, frame, 1);
 
-        if bounds.w <= 2 || bounds.h <= 2 {
+        if bounds.w <= INSET * 2 || bounds.h <= INSET * 2 {
             return;
         }
 
-        let inner = Rect::new(1, 1, bounds.w - 2, bounds.h - 2);
+        let inner = Rect::new(
+            INSET as i32,
+            INSET as i32,
+            bounds.w - INSET * 2,
+            bounds.h - INSET * 2,
+        );
 
         match self.fraction() {
             Some(fraction) => {
@@ -214,7 +226,7 @@ impl Widget for ProgressBar {
             }
             None if self.outline => Self::paint_stripes(p, inner, ink),
             None => {
-                let block = (inner.w / 4).max(1);
+                let block = BLOCK.min(inner.w);
                 let x = inner.x + ((inner.w - block) as f64 * self.sweep_position()).round() as i32;
 
                 p.fill_rect(Rect::new(x, inner.y, block, inner.h), ink);
