@@ -10,7 +10,7 @@ description: A one-call modal alert with an icon, a title, a message, and button
 
 It is a [composite widget](../guides/composite-widgets.md) opened as a [modal dialog](../forms/modal-dialogs.md). Its icon, title, message, and buttons are ordinary widgets with their own IDs, and an application can find and restyle each one.
 
-![A warning alert open over the main window, which is darkened and blurred: a yellow icon with an exclamation mark, the title Delete "report.txt"?, the message This cannot be undone., and Delete (the default, with a heavier border) and Cancel buttons](/img/screenshots/alert.png)
+![A warning alert open over the main window, which is darkened and blurred: a yellow triangle with a black outline and an exclamation mark, the title Delete "report.txt"?, the message This cannot be undone., and Delete (the default, with a heavier border) and Cancel buttons](/img/screenshots/alert.png)
 
 ## Creating it
 
@@ -54,7 +54,7 @@ pub fn build() -> Engine<Files> {
 
 | Argument | Type | Meaning |
 |---|---|---|
-| `kind` | `AlertKind` | Picks the icon: `Info` (white `i` on blue), `Warning` (black `!` on yellow), `Error` (white `×` on red), or `Question` (white `?` on dark blue). |
+| `kind` | `AlertKind` | Picks the icon: `Info` (white `i` on blue), `Warning` (black `!` in a yellow [triangle](./boxed-label.md) with a black outline), `Error` (white `×` on red), or `Question` (white `?` on dark blue). |
 | `title` | `&str` | The first line, in a larger font. |
 | `message` | `&str` | The text under the title. It wraps at spaces onto two lines. |
 | `buttons` | `&[&str]` | The button labels, left to right. An empty list gets one `OK` button. |

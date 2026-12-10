@@ -18,6 +18,9 @@
 //! A display-only label: a fill, centered text, and a border, composed from the core's
 //! `paint::fill`, `paint::text`, and `paint::border` helpers.  It is the reference example of
 //! composing paint helpers into a widget.
+//!
+//! [`BoxedLabel::triangle`] swaps the box for a warning-sign triangle, which keeps the same
+//! fill, border, and text settings.
 
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::color::Color;
@@ -49,7 +52,14 @@ pub struct BoxedLabel {
     msg: String,
     border_color: Color,
     border_width: u8,
+    triangle: bool,
 }
+
+/// The triangle's width, as a proportion of [`TRIANGLE_RATIO_H`] (mockup 2.9).
+const TRIANGLE_RATIO_W: u32 = 24;
+
+/// The triangle's height, as a proportion of [`TRIANGLE_RATIO_W`] (mockup 2.9).
+const TRIANGLE_RATIO_H: u32 = 22;
 
 impl Widget for BoxedLabel {
     /// Returns the label's shared state.
@@ -124,7 +134,9 @@ impl Widget for BoxedLabel {
         AccessInfo::of(self, Role::Label).with_name(&self.msg)
     }
 
-    /// Fills the background, draws the centered text inside the border, then the border.
+    /// Fills the background, draws the centered text inside the border, then the border.  A
+    /// [triangle](BoxedLabel::triangle) is filled, outlined, and lettered the same way, and
+    /// everything around it is left transparent.
     ///
     /// # Arguments
     ///
@@ -132,6 +144,12 @@ impl Widget for BoxedLabel {
     fn paint(&self, p: &mut dyn Painter) {
         let (size, style) = (self.get_size(), self.style());
         let width = style.border_width.unwrap_or(self.border_width);
+
+        if self.triangle {
+            self.paint_triangle(p, width);
+            return;
+        }
+
         let inset = i32::from(width);
         let inner = Rect::new(
             inset,
@@ -178,6 +196,7 @@ impl BoxedLabel {
             msg: msg.into(),
             border_color: Color::BLACK,
             border_width: 1,
+            triangle: false,
         };
 
         // The mockups draw this face white on any parent, so it is not transparent.
@@ -275,6 +294,89 @@ impl BoxedLabel {
     pub fn border_width(mut self, width: u8) -> Self {
         self.border_width = width;
         self
+    }
+
+    /// Draws the label as an upward triangle (a warning sign) instead of a box.  The triangle is
+    /// the largest one of 24 by 22 proportions that fits the widget, centered in it.  The fill,
+    /// border color, and border width apply to it, and the text sits in its lower part.
+    ///
+    /// # Returns
+    ///
+    /// The label, for chaining.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod_widgets::boxed_label::BoxedLabel;
+    ///
+    /// let sign = BoxedLabel::new("!").size(32, 32).triangle();
+    /// ```
+    #[must_use]
+    pub fn triangle(mut self) -> Self {
+        self.triangle = true;
+        self
+    }
+
+    /// Paints the triangle one pixel row at a time: the fill, then the outline at both ends of
+    /// the row (the whole of the bottom row), and last the text.
+    ///
+    /// # Arguments
+    ///
+    /// * `p` - The painter, targeting the widget.
+    /// * `border_width` - The outline's width in pixels; `0` draws no outline.
+    fn paint_triangle(&self, p: &mut dyn Painter, border_width: u8) {
+        let (size, style) = (self.get_size(), self.style());
+        let fill = style.background.unwrap_or(self.get_color());
+        let outline = style.border_color.unwrap_or(self.border_color);
+        let width = size.w.min(size.h * TRIANGLE_RATIO_W / TRIANGLE_RATIO_H) as i32;
+        let height = (width as u32 * TRIANGLE_RATIO_H / TRIANGLE_RATIO_W) as i32;
+        let left = (size.w as i32 - width) / 2;
+        let top = (size.h as i32 - height) / 2;
+
+        p.erase_rect(Rect::new(0, 0, size.w, size.h));
+
+        // How far each row's ends are from the box's sides: half the width at the apex, and
+        // nothing at the base.
+        let half = (width - 1) / 2;
+        let steps = (height - 1).max(1);
+        let inset = |row: i32| (half * (steps - row) + steps / 2) / steps;
+
+        for row in 0..height {
+            let start = inset(row);
+            let span = (width - 2 * start) as u32;
+            let y = top + row;
+            let x = left + start;
+
+            p.fill_rect(Rect::new(x, y, span, 1), fill);
+
+            if border_width == 0 {
+                continue;
+            }
+
+            if row >= height - i32::from(border_width) {
+                p.fill_rect(Rect::new(x, y, span, 1), outline);
+                continue;
+            }
+
+            // A run reaching back to the row above keeps a shallow edge unbroken.
+            let step = if row == 0 { 0 } else { inset(row - 1) - start };
+            let run = (step.max(i32::from(border_width)) as u32).min(span);
+
+            p.fill_rect(Rect::new(x, y, run, 1), outline);
+            p.fill_rect(Rect::new(x + (span - run) as i32, y, run, 1), outline);
+        }
+
+        // The text is centered below the narrow upper quarter.
+        let quarter = height / 4;
+
+        paint::text(
+            p,
+            Rect::new(left, top + quarter, width as u32, (height - quarter) as u32),
+            style.font.as_ref().unwrap_or(&self.style),
+            style.foreground.unwrap_or(self.style.font_color),
+            &self.msg,
+            Truncate::End,
+        );
     }
 
     /// Sets the text, and invalidates the widget.

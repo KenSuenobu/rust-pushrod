@@ -88,3 +88,77 @@ fn tiny_widgets_do_not_underflow() {
 fn is_in_the_prelude() {
     let _ = PreludeBoxedLabel::new("ok");
 }
+
+/// The rectangles filled with `color`, in painting order.
+fn filled(calls: &[PaintCall], color: Color) -> Vec<Rect> {
+    calls
+        .iter()
+        .filter_map(|c| match c {
+            PaintCall::FillRect(bounds, used) if *used == color => Some(*bounds),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_triangle_is_filled_outlined_and_centered() {
+    let mut label = BoxedLabel::new("!").size(32, 32).triangle();
+    label.set_color(Color::GREEN);
+    let calls = painted(&label);
+    let rows = filled(&calls, Color::GREEN);
+    let outline = filled(&calls, Color::BLACK);
+
+    // 32 by 29, the 24 by 22 proportions, with one pixel above and two below.
+    assert_eq!(rows.len(), 29);
+    assert_eq!(rows.first(), Some(&Rect::new(15, 1, 2, 1)));
+    assert_eq!(rows.last(), Some(&Rect::new(0, 29, 32, 1)));
+    // Both sides get a pixel on every row, and the base is one black run.
+    assert_eq!(outline.len(), 28 * 2 + 1);
+    assert_eq!(outline.last(), Some(&Rect::new(0, 29, 32, 1)));
+    // Nothing paints the whole box, and there is no square border.
+    assert!(
+        !calls
+            .iter()
+            .any(|c| matches!(c, PaintCall::Fill(..) | PaintCall::Rect(..)))
+    );
+    assert!(matches!(calls.last(), Some(PaintCall::Text(..))));
+}
+
+#[test]
+fn a_wide_triangle_has_an_unbroken_outline() {
+    let mut label = BoxedLabel::new("").size(100, 22).triangle();
+    label.set_color(Color::GREEN);
+    label.set_border_color(Color::RED);
+    let outline = filled(&painted(&label), Color::RED);
+
+    // Each left run ends where the run above it began.
+    let left: Vec<Rect> = outline[..outline.len() - 1]
+        .iter()
+        .step_by(2)
+        .copied()
+        .collect();
+
+    for pair in left.windows(2) {
+        assert!(pair[1].x + pair[1].w as i32 >= pair[0].x);
+    }
+}
+
+#[test]
+fn a_triangle_without_a_border_is_only_filled() {
+    let mut label = BoxedLabel::new("!").size(32, 32).border_width(0).triangle();
+    label.set_color(Color::GREEN);
+
+    assert!(filled(&painted(&label), Color::BLACK).is_empty());
+}
+
+#[test]
+fn tiny_triangles_do_not_underflow() {
+    for side in 0..4 {
+        painted(
+            &BoxedLabel::new("!")
+                .size(side, side)
+                .border_width(4)
+                .triangle(),
+        );
+    }
+}

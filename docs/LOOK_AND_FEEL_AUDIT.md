@@ -27,7 +27,7 @@ Work them in step order. Fix the golden tests first: until then, the state golde
 | 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | Progress bar | ✅ Fixed. The fill touches the border instead of sitting 2 px inside it. | [4.1-1](mockups/4.1-1.png) |
 | 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | Glyph button | ✅ Fixed. Only `←` `↑` `→` `↓` are drawn as shapes; `▲` `▼` `◀` `▶` fall through to the font, which lacks them, so drop-down buttons (the Popover page) are empty. | [xw-1.3-1](mockups/xw-1.3-1.png) |
 | – | [#433](https://github.com/KenSuenobu/rust-pushrod/issues/433) | Modal backdrop | Closed, not planned (2026-12-08): the darkened, softened backdrop stays. The design philosophy now names it as the one exception to "no blur", and mockup 2.9 was redrawn to match the code. | [2.9-1](mockups/2.9-1.png) |
-| 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | Alert | The warning icon is a yellow square instead of a triangle. | [2.9-1](mockups/2.9-1.png) |
+| 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | Alert | ✅ Fixed. The warning icon is a yellow square instead of a triangle. | [2.9-1](mockups/2.9-1.png) |
 
 The checkpoint at the end of Part 6 (step 134) shows every widget above beside its mockup, together with the text input fixes below.
 

@@ -39,6 +39,7 @@ Add it like any widget: `engine.add_widget(status())`.
 | `font_color(color)` | `Color` | black | The text color. |
 | `border_color(color)` | `Color` | black | The border color. |
 | `border_width(width)` | `u8` | `1` | Border width in pixels; `0` draws no border. |
+| `triangle()` | none | off | Draws an upward triangle (a warning sign) instead of a box: the largest one of 24 by 22 proportions that fits the widget, centered, with the text in its lower part. The fill and border settings apply to it, and the area around it is transparent. The [warning alert](./alert.md) uses it for its icon. |
 | `set_color(color)` | `Color` | white | The fill color (from `Widget`). |
 
 ## Methods
