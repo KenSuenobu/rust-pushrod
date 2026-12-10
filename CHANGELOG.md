@@ -22,6 +22,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] Polish and widget survey: pointer shapes (#101) and #465 to #479 added to the roadmaps and the Order of Execution [kenji]
 - [0] Design decisions: keep the modal backdrop blur (#433 closed), allow short transitions, state the inside/outside-the-window rule; minimum Rust version stays near the latest stable; Atari ST (#108) moved to a research backlog and Chassis 6.6 (#224) narrowed to the backend choice; tray icon (#481) and system notifications (#482) recorded as future issues [kenji]
 
+### Fixed
+
+- [#492] The Chassis v3 roadmap sketch uses an example.com address, so the sample data check passes again [KenSuenobu]
+
 ## [0.4.8] - 2026-12-05
 
 ### Fixed
