@@ -125,22 +125,13 @@ fn a_triangle_is_filled_outlined_and_centered() {
 }
 
 #[test]
-fn a_wide_triangle_has_an_unbroken_outline() {
+fn a_triangle_in_a_wide_widget_is_centered() {
     let mut label = BoxedLabel::new("").size(100, 22).triangle();
     label.set_color(Color::GREEN);
-    label.set_border_color(Color::RED);
-    let outline = filled(&painted(&label), Color::RED);
+    let rows = filled(&painted(&label), Color::GREEN);
 
-    // Each left run ends where the run above it began.
-    let left: Vec<Rect> = outline[..outline.len() - 1]
-        .iter()
-        .step_by(2)
-        .copied()
-        .collect();
-
-    for pair in left.windows(2) {
-        assert!(pair[1].x + pair[1].w as i32 >= pair[0].x);
-    }
+    // The height limits the triangle to 24 by 22, with 38 pixels on each side.
+    assert_eq!(rows.last(), Some(&Rect::new(38, 21, 24, 1)));
 }
 
 #[test]

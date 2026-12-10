@@ -358,9 +358,7 @@ impl BoxedLabel {
                 continue;
             }
 
-            // A run reaching back to the row above keeps a shallow edge unbroken.
-            let step = if row == 0 { 0 } else { inset(row - 1) - start };
-            let run = (step.max(i32::from(border_width)) as u32).min(span);
+            let run = u32::from(border_width).min(span);
 
             p.fill_rect(Rect::new(x, y, run, 1), outline);
             p.fill_rect(Rect::new(x + (span - run) as i32, y, run, 1), outline);
