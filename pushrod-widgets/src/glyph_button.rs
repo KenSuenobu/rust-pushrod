@@ -23,8 +23,8 @@
 //! is emitted when the mouse button is released inside it.  With
 //! [`Behavior::ACTIVATE_ON_PRESS`] it emits `Clicked` as soon as it is pressed, then repeats
 //! after 400 ms and every 100 ms after that for as long as it is held with the pointer inside.
-//! The arrow characters `←` `↑` `→` `↓` (U+2190 to U+2193) are drawn as flat filled triangles, so
-//! they look the same whatever font is loaded; any other character is drawn with the font.
+//! Arrow characters (listed on [`GlyphButton::new`]) are drawn as flat filled triangles, so they
+//! look the same whatever font is loaded; any other character is drawn with the font.
 //!
 //! The repeat is driven by the core's animation ticks (`Event::Tick`), so it needs no timer from
 //! the application.
@@ -52,7 +52,7 @@ pub const REPEAT_DELAY: Duration = Duration::from_millis(400);
 /// The time between repeats once a held button has started repeating.
 pub const REPEAT_INTERVAL: Duration = Duration::from_millis(100);
 
-/// The four arrow characters a `GlyphButton` draws itself.
+/// The four directions of the arrow characters a `GlyphButton` draws itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Arrow {
     Left,
@@ -62,7 +62,7 @@ enum Arrow {
 }
 
 impl Arrow {
-    /// Maps `←` `↑` `→` `↓` to an arrow.
+    /// Maps an arrow character to the direction it points in.
     ///
     /// # Arguments
     ///
@@ -70,13 +70,17 @@ impl Arrow {
     ///
     /// # Returns
     ///
-    /// The arrow, or `None` for any other character.
+    /// The arrow, or `None` for any character not listed on [`GlyphButton::new`].
     fn from_glyph(glyph: char) -> Option<Self> {
         match glyph {
-            '\u{2190}' => Some(Self::Left),
-            '\u{2191}' => Some(Self::Up),
-            '\u{2192}' => Some(Self::Right),
-            '\u{2193}' => Some(Self::Down),
+            // ← ◀ ◂
+            '\u{2190}' | '\u{25C0}' | '\u{25C2}' => Some(Self::Left),
+            // ↑ ▲ ▴
+            '\u{2191}' | '\u{25B2}' | '\u{25B4}' => Some(Self::Up),
+            // → ▶ ▸
+            '\u{2192}' | '\u{25B6}' | '\u{25B8}' => Some(Self::Right),
+            // ↓ ▼ ▾
+            '\u{2193}' | '\u{25BC}' | '\u{25BE}' => Some(Self::Down),
             _ => None,
         }
     }
@@ -236,7 +240,7 @@ impl Widget for GlyphButton {
 
         paint::fill(p, background);
 
-        // The built-in font has no arrows, so the four arrow characters are drawn as shapes.
+        // The built-in font has no arrows, so the arrow characters are drawn as shapes.
         match Arrow::from_glyph(self.glyph) {
             Some(arrow) => arrow.paint(p, size, foreground),
             None => {
@@ -350,6 +354,16 @@ impl GlyphButton {
     ///
     /// The button is 24 by 24 pixels at the upper left-hand corner of its parent, with the
     /// engine's default font and a black glyph.  Its face is white until set with `set_color`.
+    ///
+    /// These arrow characters are drawn as filled triangles; any other character is drawn with
+    /// the font.
+    ///
+    /// | Direction | Characters |
+    /// |---|---|
+    /// | Up | `↑` U+2191, `▲` U+25B2, `▴` U+25B4 |
+    /// | Down | `↓` U+2193, `▼` U+25BC, `▾` U+25BE |
+    /// | Left | `←` U+2190, `◀` U+25C0, `◂` U+25C2 |
+    /// | Right | `→` U+2192, `▶` U+25B6, `▸` U+25B8 |
     ///
     /// ```rust
     /// use pushrod_widgets::glyph_button::GlyphButton;
@@ -485,8 +499,8 @@ impl GlyphButton {
         self.glyph
     }
 
-    /// Sets the glyph font, and invalidates the button.  The four arrow characters are drawn as
-    /// shapes, so the font changes only other glyphs.
+    /// Sets the glyph font, and invalidates the button.  Arrow characters are drawn as shapes, so
+    /// the font changes only other glyphs.
     ///
     /// # Arguments
     ///

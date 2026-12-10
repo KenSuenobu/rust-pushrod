@@ -40,7 +40,7 @@ Register the click callback with `engine.on_click(id, ..)`, as for a `Button`.
 |---|---|
 | `set_glyph(glyph)` | Sets the character and invalidates the widget (only when it changed). |
 | `get_glyph()` | Returns the character. |
-| `set_font(font)` / `get_font()` | The glyph font; invalidates the widget. The four arrow characters are drawn as shapes, so the font changes only other glyphs. |
+| `set_font(font)` / `get_font()` | The glyph font; invalidates the widget. [Arrow characters](#notes) are drawn as shapes, so the font changes only other glyphs. |
 | `set_font_color(color)` / `get_font_color()` | The glyph color; invalidates the widget. |
 | `is_selected()` | `true` while the button is drawn pressed. |
 
@@ -81,7 +81,14 @@ sequenceDiagram
 - The pressed look follows `VisualState::PRESSED`, which the mouse sets and clears; setting that flag yourself with `set_state` draws the button pressed too.
 - The repeat is driven by the core's animation ticks (`Event::Tick`), so the application needs no timer. The delay and interval are the public constants `REPEAT_DELAY` (400 ms) and `REPEAT_INTERVAL` (100 ms).
 - Without `activate_on_press` it behaves like a [Button](button.md): `Clicked` is emitted when the mouse button is released inside it.
-- The arrow characters `←` `↑` `→` `↓` (U+2190 to U+2193) are drawn as flat filled triangles, so they look the same whatever font is loaded (the built-in font has no arrows). Any other character is drawn with the font.
+- Arrow characters are drawn as flat filled triangles, so they look the same whatever font is loaded (the built-in font has no arrows). Any other character is drawn with the font. The arrow characters are:
+
+  | Direction | Characters |
+  |---|---|
+  | Up | `↑` U+2191, `▲` U+25B2, `▴` U+25B4 |
+  | Down | `↓` U+2193, `▼` U+25BC, `▾` U+25BE |
+  | Left | `←` U+2190, `◀` U+25C0, `◂` U+25C2 |
+  | Right | `→` U+2192, `▶` U+25B6, `▸` U+25B8 |
 - The fill is white until set with `set_color`.
 
 ## Planned
