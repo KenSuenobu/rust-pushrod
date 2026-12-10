@@ -165,7 +165,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | ✅ 122 | [#429](https://github.com/KenSuenobu/rust-pushrod/issues/429) | pushrod: [fix 4.5] List view and table view: the outer frame is hidden by the rows (done) |
 | ✅ 123 | [#430](https://github.com/KenSuenobu/rust-pushrod/issues/430) | pushrod: [fix 4.9] Table view header: white cells, black dividers, sort triangle at the right (done) |
 | ✅ 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border (done) |
-| 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing |
+| ✅ 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing (done) |
 | 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle |
 | 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks |
 | 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole |
@@ -2273,9 +2273,9 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] `GlyphButton::new('▼')` (and each character above) draws a filled triangle in the right direction.
-- [ ] The Popover page's drop-down buttons show a down triangle, matching mockup xw-1.3.
-- [ ] A unit test covers the mapping.
+- [x] `GlyphButton::new('▼')` (and each character above) draws a filled triangle in the right direction.
+- [x] The Popover page's drop-down buttons show a down triangle, matching mockup xw-1.3.
+- [x] A unit test covers the mapping.
 
 ### Step 126: Alert: the warning icon is a triangle
 

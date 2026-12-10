@@ -98,7 +98,7 @@ impl Page for PopoverPage {
             10,
             10,
             540,
-            "Click a \u{25BC} button. Escape, a click outside, or Done closes the popover.",
+            "Click an arrow button. Escape, a click outside, or Done closes the popover.",
         );
 
         // As in the mockup: "Due:", the field, and the ▼ button the popover points at.

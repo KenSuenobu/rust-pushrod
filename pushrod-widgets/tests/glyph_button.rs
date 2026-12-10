@@ -294,6 +294,22 @@ fn arrow_points_the_right_way() {
 }
 
 #[test]
+fn triangle_characters_draw_like_the_matching_arrow() {
+    let draw = |glyph| format!("{:?}", painted(&GlyphButton::new(glyph).size(26, 26)));
+
+    for (arrow, triangles) in [
+        ('↑', ['▲', '▴']),
+        ('↓', ['▼', '▾']),
+        ('←', ['◀', '◂']),
+        ('→', ['▶', '▸']),
+    ] {
+        for triangle in triangles {
+            assert_eq!(draw(triangle), draw(arrow), "{triangle}");
+        }
+    }
+}
+
+#[test]
 fn font_and_glyph_color_are_set_after_creation() {
     use pushrod::color::FontStyle;
     use pushrod::font::Font;
