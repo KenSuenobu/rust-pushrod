@@ -615,10 +615,12 @@ impl Backend for Sdl2Backend {
             return;
         }
 
-        self.secure_input = on;
-
-        if let Err(error) = secure_event_input::set(on) {
-            self.report(error);
+        // Record the state only once the system call succeeds, so the flag stays
+        // in step with the system's secure event input count and `Drop` never
+        // makes an unpaired call.
+        match secure_event_input::set(on) {
+            Ok(()) => self.secure_input = on,
+            Err(error) => self.report(error),
         }
     }
 
