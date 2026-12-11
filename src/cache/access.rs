@@ -18,7 +18,7 @@
 
 use super::WidgetCache;
 use crate::accessibility::AccessAction;
-use crate::event::{EngineEvent, Event, EventCtx, EventPhase};
+use crate::event::{EngineEvent, Event, EventPhase};
 use crate::registry::PropertyValue;
 use crate::widget::WidgetId;
 
@@ -56,7 +56,7 @@ impl WidgetCache {
             return None;
         }
 
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
 
         match action {
             AccessAction::Click => {

@@ -35,7 +35,7 @@ use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::font::FontRegistry;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
-use crate::input::InputEvent;
+use crate::input::{InputEvent, Modifiers};
 use crate::paint::{CachePolicy, Painter, TextStyle};
 use crate::widget::WidgetId;
 use std::collections::{HashMap, VecDeque};
@@ -367,6 +367,8 @@ pub struct HeadlessBackend {
     /// The number of times the engine read the clipboard ([`Backend::clipboard_text`]), so a test
     /// can prove it is read only to paste.
     pub clipboard_reads: usize,
+    /// Whether the pretend keyboard has Caps Lock on.
+    pub caps_lock: bool,
     /// The URLs the engine asked to open.
     pub opened_urls: Vec<String>,
     /// The font registry the engine gave the backend when the run loop started.
@@ -547,13 +549,28 @@ impl Backend for HeadlessBackend {
     ///
     /// # Returns
     ///
-    /// The scripted events, or [`InputEvent::Quit`] if there are none.
+    /// The scripted events, or [`InputEvent::Quit`] if there are none.  On key events,
+    /// [`Modifiers::CAPS_LOCK`] is set from [`HeadlessBackend::caps_lock`], whatever the script
+    /// said, so the two always agree.
     fn poll_events(&mut self, _wait: Option<Duration>) -> Vec<InputEvent> {
         if self.script.is_empty() {
             return vec![InputEvent::Quit];
         }
 
-        self.script.drain(..).collect()
+        let caps_lock = self.caps_lock;
+
+        self.script
+            .drain(..)
+            .map(|mut event| {
+                if let InputEvent::KeyDown { modifiers, .. } | InputEvent::KeyUp { modifiers, .. } =
+                    &mut event
+                {
+                    modifiers.set(Modifiers::CAPS_LOCK, caps_lock);
+                }
+
+                event
+            })
+            .collect()
     }
 
     /// A headless backend cannot be woken.
@@ -660,6 +677,15 @@ impl Backend for HeadlessBackend {
     /// An empty list.
     fn take_notices(&mut self) -> Vec<EngineEvent> {
         Vec::new()
+    }
+
+    /// Returns [`HeadlessBackend::caps_lock`].
+    ///
+    /// # Returns
+    ///
+    /// The scripted Caps Lock state.
+    fn caps_lock(&self) -> bool {
+        self.caps_lock
     }
 
     /// Reads the stored clipboard text and counts the read in

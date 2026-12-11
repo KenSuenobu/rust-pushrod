@@ -31,6 +31,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Fixed
 
 - [#438] The clipboard is read only when the user pastes, never polled while a field has focus [KenSuenobu]
+- [#436] Hidden passwords no longer stop the word keys between words [KenSuenobu]
+
+### Added
+
+- [#441] Password fields show an indicator while Caps Lock is on [KenSuenobu]
 
 ## [0.4.11] - 2026-12-10
 

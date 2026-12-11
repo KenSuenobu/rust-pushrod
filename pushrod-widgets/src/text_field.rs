@@ -30,15 +30,26 @@
 //!   [`Widget::text_input_rect`], so the platform's
 //!   candidate window follows it.  See the guide *Text Input and IME*.
 //! * **Clipboard:** Ctrl or Command with `A` (select all), `C` (copy), `X` (cut) and `V`
-//!   (paste).  A password field neither copies nor cuts.  The clipboard is read only when the
+//!   (paste).  A password field neither copies nor cuts, unless
+//!   [`TextField::masked_copy`] allows it.  The clipboard is read only when the
 //!   user pastes: the field asks with `EventCtx::request_paste` and inserts the
 //!   [`Event::PasteText`] the engine answers with.
+//! * **Masked passwords:** while the characters are hidden, the text is one unit: the word keys
+//!   go to the start or end, word deletion removes everything on that side of the caret, and a
+//!   double click selects all, so none of them shows where the secret has spaces or symbols.
+//!   [`TextField::masked_word_stops`] restores the word stops, and revealing the password does too
+//!   for as long as it is shown.  A [`Mask`] template's literals are still stepped over while
+//!   typing: the application defines the template, not the secret.
 //! * **Restricting input:** a [`Mask`] (`"99/99/9999"`) or a [`Validator`] refuses any edit that
 //!   would make the text [`Validity::Invalid`]; the edit simply does not happen.
 //!   [`IntegerField`] and [`NumberField`] build fields that accept numbers within a range.
 //!   `set_text` is for the application and skips these rules.
 //! * **Accessories:** a glyph button at the leading and/or trailing edge, *inside* the edit
 //!   area; the text never runs underneath one.  See [`Accessory`].
+//! * **Caps Lock warning:** while a password field has the focus and Caps Lock is on, an
+//!   indicator (an up-pointing triangle over a short bar) is drawn inside the trailing edge,
+//!   before any accessory; the text never runs underneath it, and the accessibility description
+//!   gains "Caps Lock is on".  See [`TextField::caps_lock_warning`].
 //! * **Label:** `with_label("Name:")` draws a label to the left of the edit area.
 //! * **Focus:** a solid one-pixel ring two pixels outside the edit area.  The edit area is inset
 //!   by two pixels on every side to make room for it, so a field needs to be at least 26 pixels
@@ -57,7 +68,9 @@ use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
-use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
+use pushrod::properties::{
+    Property, core_properties, expect_bool, expect_text, set_core_property, track,
+};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
 use std::cell::{Cell, RefCell};
@@ -80,6 +93,19 @@ const LABEL_GAP: u32 = 6;
 
 /// How long the caret stays on, then off, in milliseconds.
 const BLINK_MS: u64 = 500;
+
+/// The width of the Caps Lock indicator, in pixels.
+const CAPS_WIDTH: u32 = 14;
+
+/// The height of the Caps Lock indicator, in pixels.
+const CAPS_HEIGHT: u32 = 16;
+
+/// The space between the Caps Lock indicator and the right side of the edit area when there is no
+/// trailing accessory, in pixels.
+const CAPS_INSET: u32 = 6;
+
+/// What a screen reader is told while the Caps Lock indicator shows.
+const CAPS_DESCRIPTION: &str = "Caps Lock is on";
 
 /// The bullet drawn for each character of a password.
 const BULLET: char = '\u{2022}';
@@ -109,6 +135,8 @@ struct Layout {
     edit: Rect,
     leading: Rect,
     trailing: Rect,
+    /// Where the Caps Lock indicator goes; `None` while it is not showing.
+    caps: Option<Rect>,
     text: Rect,
 }
 
@@ -157,6 +185,8 @@ pub struct TextField {
     label: Option<String>,
     password: bool,
     revealed: bool,
+    masked_word_stops: bool,
+    masked_copy: bool,
     mask: Option<Mask>,
     validator: Option<Box<dyn Validator>>,
     leading: Option<Accessory>,
@@ -168,6 +198,10 @@ pub struct TextField {
     scroll: Cell<i32>,
     metrics: RefCell<Metrics>,
     preedit: Option<Preedit>,
+    /// Whether Caps Lock was on at the last event.
+    caps_lock: bool,
+    /// The application's choice for the Caps Lock warning; `None` follows `password`.
+    caps_lock_warning: Option<bool>,
 }
 
 impl Widget for TextField {
@@ -216,6 +250,12 @@ impl Widget for TextField {
         let mut list = core_properties(self);
 
         list.push(Property::text("text", self.text()));
+        list.push(Property::bool("masked_word_stops", self.masked_word_stops));
+        list.push(Property::bool("masked_copy", self.masked_copy));
+        list.push(Property::bool(
+            "caps_lock_warning",
+            self.warns_of_caps_lock(),
+        ));
 
         list
     }
@@ -242,6 +282,21 @@ impl Widget for TextField {
 
                 track(self, |w| w.set_text(&t))
             }
+            "masked_word_stops" => {
+                let b = expect_bool(name, value)?;
+
+                track(self, |w| w.masked_word_stops = b)
+            }
+            "masked_copy" => {
+                let b = expect_bool(name, value)?;
+
+                track(self, |w| w.masked_copy = b)
+            }
+            "caps_lock_warning" => {
+                let on = expect_bool(name, value)?;
+
+                track(self, |w| w.set_caps_lock_warning(on))
+            }
             _ => set_core_property(self, name, value),
         }
     }
@@ -250,14 +305,15 @@ impl Widget for TextField {
     ///
     /// # Returns
     ///
-    /// The widget's role, name, value, state, and actions.
+    /// The widget's role, name, value, state, and actions.  While the Caps Lock indicator shows,
+    /// the description ends with "Caps Lock is on".
     fn accessibility(&self) -> AccessInfo {
         let name = self
             .label
             .as_deref()
             .filter(|l| !l.is_empty())
             .unwrap_or(&self.placeholder);
-        let (role, value) = if self.password && !self.revealed {
+        let (role, value) = if self.is_masked() {
             // Never expose a password: only how many characters there are.
             (
                 Role::PasswordInput,
@@ -269,8 +325,17 @@ impl Widget for TextField {
             (Role::TextInput, self.text())
         };
 
-        AccessInfo::of(self, role)
-            .with_name(name)
+        let mut info = AccessInfo::of(self, role);
+
+        if self.shows_caps_indicator() {
+            if !info.description.is_empty() {
+                info.description.push_str(". ");
+            }
+
+            info.description.push_str(CAPS_DESCRIPTION);
+        }
+
+        info.with_name(name)
             .with_value(value)
             .with_selection(TextSelection {
                 anchor: self.anchor,
@@ -280,8 +345,8 @@ impl Widget for TextField {
     }
 
     /// Draws the label, the edit area with its one-pixel border (and, while focused, the ring
-    /// around it), the accessories, and the text (or the placeholder) clipped to the room between
-    /// the accessories.  The selection is drawn inverted and the caret as a one-pixel line.
+    /// around it), the accessories, the Caps Lock indicator when it shows, and the text (or the
+    /// placeholder) clipped to the room between them.  The selection is drawn inverted and the caret as a one-pixel line.
     ///
     /// Colors set with [`Widget::set_style`] override the background (`background`), the border
     /// and accessories (`border_color`), and the text (`foreground`).
@@ -466,6 +531,10 @@ impl Widget for TextField {
 
         p.clip(None);
 
+        if let Some(area) = layout.caps {
+            glyphs::caps_lock(p, area, style.border_color.unwrap_or(glyphs::SOFT_INK));
+        }
+
         // The accessories.
         for (accessory, area) in [
             (self.leading, layout.leading),
@@ -512,6 +581,8 @@ impl Widget for TextField {
     /// [`Propagation::Continue`] for Return, Tab, Escape and anything else, so a default button or
     /// the focus order still sees them.
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
+        self.track_caps_lock(ctx.caps_lock());
+
         match event {
             Event::TextComposing { text, cursor, .. } => {
                 self.compose(text, *cursor);
@@ -619,6 +690,8 @@ impl TextField {
             label: None,
             password: false,
             revealed: false,
+            masked_word_stops: false,
+            masked_copy: false,
             mask: None,
             validator: None,
             leading: None,
@@ -630,6 +703,8 @@ impl TextField {
             scroll: Cell::new(0),
             metrics: RefCell::new(Metrics::default()),
             preedit: None,
+            caps_lock: false,
+            caps_lock_warning: None,
         };
 
         field.set_behavior(Behavior::FOCUSABLE);
@@ -742,7 +817,10 @@ impl TextField {
         self
     }
 
-    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut.
+    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut
+    /// (see [`masked_copy`](Self::masked_copy)).  While the characters are hidden, word movement,
+    /// word deletion and double click treat the whole text as one word (see
+    /// [`masked_word_stops`](Self::masked_word_stops)).
     ///
     /// # Returns
     ///
@@ -750,6 +828,60 @@ impl TextField {
     #[must_use]
     pub fn password(mut self) -> Self {
         self.password = true;
+        self
+    }
+
+    /// Sets whether the word keys and double click stop between words while a password is hidden.
+    ///
+    /// Off by default: the stops would show how long each part of the secret is, and where its
+    /// spaces and symbols are.  Has no effect on a field that is not a password, or while the
+    /// password is revealed; both always stop between words.
+    ///
+    /// # Arguments
+    ///
+    /// * `stops` - `true` to stop between words while hidden.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_word_stops(mut self, stops: bool) -> Self {
+        self.masked_word_stops = stops;
+        self
+    }
+
+    /// Sets whether Copy and Cut work in a password field.
+    ///
+    /// Off by default.  When on, they put the real characters on the clipboard, whether the
+    /// password is hidden or revealed.  Has no effect on a field that is not a password, which can
+    /// always copy and cut.
+    ///
+    /// # Arguments
+    ///
+    /// * `allowed` - `true` to allow Copy and Cut.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_copy(mut self, allowed: bool) -> Self {
+        self.masked_copy = allowed;
+        self
+    }
+
+    /// Chooses whether the field warns that Caps Lock is on while it has the focus.  It is on for
+    /// a [`password`](TextField::password) field and off for any other until this is called.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to show the indicator.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn caps_lock_warning(mut self, on: bool) -> Self {
+        self.set_caps_lock_warning(on);
         self
     }
 
@@ -906,14 +1038,46 @@ impl TextField {
         self.revealed
     }
 
+    /// Returns whether the field is set to warn of Caps Lock.
+    fn warns_of_caps_lock(&self) -> bool {
+        self.caps_lock_warning.unwrap_or(self.password)
+    }
+
+    /// Records the application's choice for the Caps Lock warning, and repaints.
+    fn set_caps_lock_warning(&mut self, on: bool) {
+        self.caps_lock_warning = Some(on);
+        self.set_invalidated(true);
+    }
+
+    /// Records the Caps Lock state, repainting if that shows or hides the indicator.
+    fn track_caps_lock(&mut self, on: bool) {
+        if self.caps_lock != on {
+            self.caps_lock = on;
+
+            if self.focused && self.warns_of_caps_lock() {
+                self.set_invalidated(true);
+            }
+        }
+    }
+
+    /// Returns whether the Caps Lock indicator shows right now.
+    fn shows_caps_indicator(&self) -> bool {
+        self.focused && self.caps_lock && self.warns_of_caps_lock()
+    }
+
     /// Returns the selection, ordered.
     fn selection(&self) -> (usize, usize) {
         (self.anchor.min(self.caret), self.anchor.max(self.caret))
     }
 
+    /// Returns whether the characters are hidden: a password that is not revealed.
+    fn is_masked(&self) -> bool {
+        self.password && !self.revealed
+    }
+
     /// Returns the characters as they are drawn: the text, or `mask` for each when masked.
     fn shown(&self, mask: char) -> Vec<char> {
-        if self.password && !self.revealed {
+        if self.is_masked() {
             vec![mask; self.chars.len()]
         } else {
             self.chars.clone()
@@ -979,12 +1143,34 @@ impl TextField {
             None => Rect::new(edit.x + edit.w as i32 - 1, edit.y + 1, 0, 0),
         };
         let left = leading.x + leading.w as i32 + PADDING as i32;
-        let right = trailing.x - PADDING as i32;
+
+        // The indicator sits before the trailing accessory, if there is one.  A field too narrow
+        // to fit it clear of the leading accessory, or too short to hold it, goes without.
+        let caps_right = match self.trailing {
+            Some(_) => trailing.x - PADDING as i32,
+            None => edit.x + edit.w as i32 - CAPS_INSET as i32,
+        };
+        let caps = self
+            .shows_caps_indicator()
+            .then(|| {
+                Rect::new(
+                    caps_right - CAPS_WIDTH as i32,
+                    edit.y + (edit.h as i32 - CAPS_HEIGHT as i32) / 2 + 1,
+                    CAPS_WIDTH,
+                    CAPS_HEIGHT,
+                )
+            })
+            .filter(|area| {
+                area.x >= leading.x + leading.w as i32
+                    && area.y + area.h as i32 <= edit.y + edit.h as i32
+            });
+        let right = caps.map_or(trailing.x, |area| area.x) - PADDING as i32;
 
         Layout {
             edit,
             leading,
             trailing,
+            caps,
             text: Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side),
         }
     }
@@ -1056,8 +1242,18 @@ impl TextField {
         self.restart_blink();
     }
 
-    /// Returns the start of the word before `from`.
+    /// Returns whether word commands must treat the text as one word, so they show nothing about
+    /// a hidden password.
+    fn is_one_word(&self) -> bool {
+        self.is_masked() && !self.masked_word_stops
+    }
+
+    /// Returns the start of the word before `from`; the start of the text when it is one word.
     fn word_before(&self, from: usize) -> usize {
+        if self.is_one_word() {
+            return 0;
+        }
+
         let mut i = from;
 
         while i > 0 && !self.chars[i - 1].is_alphanumeric() {
@@ -1071,8 +1267,12 @@ impl TextField {
         i
     }
 
-    /// Returns the end of the word after `from`.
+    /// Returns the end of the word after `from`; the end of the text when it is one word.
     fn word_after(&self, from: usize) -> usize {
+        if self.is_one_word() {
+            return self.chars.len();
+        }
+
         let mut i = from;
 
         while i < self.chars.len() && !self.chars[i].is_alphanumeric() {
@@ -1342,7 +1542,7 @@ impl TextField {
     /// Runs a clipboard or select-all shortcut: `a`, `c`, `x` or `v`.
     fn shortcut(&mut self, c: char, ctx: &mut EventCtx) {
         let (from, to) = self.selection();
-        let copyable = !self.password && from != to;
+        let copyable = (!self.password || self.masked_copy) && from != to;
 
         match c.to_ascii_lowercase() {
             'a' => {

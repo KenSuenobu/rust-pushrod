@@ -60,7 +60,7 @@ The checkpoint at the end of Part 6 (step 134) shows every widget above beside i
 
 | Step | Issue | Area | What's wrong |
 |---|---|---|---|
-| 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | Password editing | Word movement, word delete, and double-click stop at spaces and dashes inside the secret, showing the length of each part. Live: Ctrl+Backspace in `ab-cd ef` deleted only `ef`. Qt moves to the start or end instead. |
+| 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | Password editing | ✅ Fixed. Word movement, word delete, and double-click stop at spaces and dashes inside the secret, showing the length of each part. Live: Ctrl+Backspace in `ab-cd ef` deleted only `ef`. Qt moves to the start or end instead. |
 | 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | Paste | Pasted text is typed one character at a time: 14 characters fired 14 `TextChanged` events; masks and limits judge single characters; the paste merges into the typing's undo step; line breaks vanish (`Anytown` + `Suite 4` becomes `AnytownSuite 4`). |
 | 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | Clipboard | ✅ Fixed. The engine reads the clipboard on every pass while a field has focus. macOS is adding alerts for apps that read the pasteboard without a paste action, so this would raise them. |
 | 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | Input methods | Password fields keep the input method on and report the caret position, so the platform's candidate window shows what is typed. GTK, macOS, and Windows turn it off for passwords. |
@@ -70,7 +70,7 @@ The checkpoint at the end of Part 6 (step 134) shows every widget above beside i
 
 | Step | Issue | Feature |
 |---|---|---|
-| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | Caps Lock indicator in password fields |
+| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | ✅ Done. Caps Lock indicator in password fields |
 | 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | Primary selection on X11 and Wayland (select to copy, middle-click to paste) |
 | 179 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | Text field context menu (after context menus, #88) |
 

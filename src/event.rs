@@ -1518,6 +1518,7 @@ pub struct EventCtx {
     paste_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
     modifiers: Modifiers,
+    caps_lock: bool,
 }
 
 impl EventCtx {
@@ -1540,12 +1541,32 @@ impl EventCtx {
         self.modifiers = modifiers;
     }
 
+    /// Returns whether Caps Lock is on, as the backend last reported it.  Unlike
+    /// [`EventCtx::modifiers`] it does not wait for a key press, so a `Widget` that gains the
+    /// focus knows the state at once.
+    ///
+    /// # Returns
+    ///
+    /// `true` while Caps Lock is on.
+    pub fn caps_lock(&self) -> bool {
+        self.caps_lock
+    }
+
+    /// Records the Caps Lock state, for [`EventCtx::caps_lock`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether Caps Lock is on.
+    pub(crate) fn set_caps_lock(&mut self, on: bool) {
+        self.caps_lock = on;
+    }
+
     /// Asks to paste, for the `Widget` currently handling an event.
     ///
     /// The clipboard is read only in answer to this call, never in the background.  After the
     /// handler returns, the engine reads the system clipboard once, before it routes the next
-    /// input event, and sends the `Widget` [`Event::PasteText`] with the text.  Nothing is sent when the clipboard holds no
-    /// text.  Does nothing outside event handling.
+    /// input event, and sends the `Widget` [`Event::PasteText`] with the text.  Nothing is sent
+    /// when the clipboard holds no text.  Does nothing outside event handling.
     pub fn request_paste(&mut self) {
         if let Some(id) = self.source {
             self.paste_requests.push(id);

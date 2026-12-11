@@ -12,7 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Text Field page: a labeled, editable field.
+//! The Text Field page: labeled, editable fields.  The password field shows that word movement,
+//! word deletion and double click treat hidden text as one word; reveal it with the eye to get
+//! the word stops back.  The property panel has its `masked_word_stops` and `masked_copy`
+//! settings.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -42,7 +45,7 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 150));
+        let root = page_root(ui, size(520, 170));
 
         label(
             ui,
@@ -50,7 +53,7 @@ impl Page for TextFieldPage {
             10,
             10,
             480,
-            "Click a field and type; Ctrl+V or Cmd+V pastes",
+            "Click a field and type; try Caps Lock in the password",
         );
 
         let cache = ui.widgets();
@@ -84,8 +87,17 @@ impl Page for TextFieldPage {
                     .with_label("Password")
                     .password()
                     .with_trailing(Accessory::RevealPassword)
-                    .with_text("sample-pass"),
+                    .with_text("my sample-pass"),
             ),
+        );
+
+        label(
+            ui,
+            root,
+            10,
+            142,
+            500,
+            "Hidden password: Ctrl+arrows and double-click act on all of it",
         );
 
         root
