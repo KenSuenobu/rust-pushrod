@@ -45,13 +45,23 @@
 //!   password field neither copies nor cuts, unless
 //!   [`TextField::masked_copy`] allows it.  The clipboard is read only when the
 //!   user pastes: the field asks with `EventCtx::request_paste` and inserts the
-//!   [`Event::PasteText`] the engine answers with.
+//!   [`Event::PasteText`] the engine answers with, through [`TextField::insert_text`].
+//! * **Primary selection:** on X11 and Wayland a finished selection (mouse release after a drag,
+//!   a double or triple click, a Shift+key selection, Select All) is offered as the primary
+//!   selection, never on every drag move, and a middle click moves the caret and pastes it
+//!   as one edit.  A password field offers nothing unless [`TextField::masked_copy`] allows it.
+//!   [`Engine::set_primary_selection`](pushrod::engine::Engine::set_primary_selection) turns it off.
 //! * **Masked passwords:** while the characters are hidden, the text is one unit: the word keys
 //!   go to the start or end, word deletion removes everything on that side of the caret, and a
 //!   double click selects all, so none of them shows where the secret has spaces or symbols.
 //!   [`TextField::masked_word_stops`] restores the word stops, and revealing the password does too
 //!   for as long as it is shown.  A [`Mask`] template's literals are still stepped over while
 //!   typing: the application defines the template, not the secret.
+//! * **Paste is one edit:** a paste, and an input method commit of more than one character, go
+//!   through [`TextField::insert_text`].  Line breaks follow [`PasteLineBreaks`] (a space by
+//!   default), tabs become spaces and other control characters are dropped; the result is judged
+//!   as a whole by the mask, validator and maximum length ([`PasteOverflow`]), and lands as one
+//!   `TextChanged` and one undo step, or not at all.
 //! * **Restricting input:** a [`Mask`] (`"99/99/9999"`) or a [`Validator`] refuses any edit that
 //!   would make the text [`Validity::Invalid`]; the edit simply does not happen.
 //!   [`IntegerField`] and [`NumberField`] build fields that accept numbers within a range.
@@ -67,7 +77,8 @@
 //!   by two pixels on every side to make room for it, so a field needs to be at least 26 pixels
 //!   high for the default font.
 //!
-//! It emits `TextChanged { id }` after every edit (not after `set_text`), and
+//! It emits `TextChanged { id }` after every edit (not after `set_text`; once for a whole paste),
+//! and
 //! `EditingFinished { id }` on Return and when the field loses the focus.  Return is not
 //! consumed, so a default button still sees it.  A clickable accessory emits
 //! `AccessoryClicked { id, which }`.
@@ -91,8 +102,10 @@ use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
 pub mod glyphs;
+pub mod paste;
 pub mod validate;
 
+pub use paste::{PasteLineBreaks, PasteOverflow};
 use validate::{IntegerValidator, Mask, NumberValidator, Validator, Validity};
 
 /// The space between the border and the text or an accessory, in pixels.
@@ -272,6 +285,8 @@ pub struct TextField {
     scroll: Cell<i32>,
     metrics: RefCell<Metrics>,
     preedit: Option<Preedit>,
+    paste_line_breaks: PasteLineBreaks,
+    paste_overflow: PasteOverflow,
     /// Whether Caps Lock was on at the last event.
     caps_lock: bool,
     /// The application's choice for the Caps Lock warning; `None` follows `password`.
@@ -329,6 +344,11 @@ impl Widget for TextField {
 
         list.push(Property::text("text", self.text()));
         list.push(Property::text(
+            "paste_line_breaks",
+            self.paste_line_breaks.name(),
+        ));
+        list.push(Property::text("paste_overflow", self.paste_overflow.name()));
+        list.push(Property::text(
             "masked_input_method",
             self.masked_input_method.name(),
         ));
@@ -364,6 +384,20 @@ impl Widget for TextField {
                 let t = expect_text(name, value)?.to_string();
 
                 track(self, |w| w.set_text(&t))
+            }
+            "paste_line_breaks" => {
+                let setting =
+                    PasteLineBreaks::from_name(expect_text(name, value)?).ok_or_else(|| {
+                        Error::property(name, "expected space, first_line, or remove")
+                    })?;
+
+                track(self, |w| w.paste_line_breaks = setting)
+            }
+            "paste_overflow" => {
+                let setting = PasteOverflow::from_name(expect_text(name, value)?)
+                    .ok_or_else(|| Error::property(name, "expected truncate or reject"))?;
+
+                track(self, |w| w.paste_overflow = setting)
             }
             "masked_input_method" => {
                 let setting = MaskedInputMethod::from_name(expect_text(name, value)?)
@@ -710,11 +744,11 @@ impl Widget for TextField {
             }
             Event::TextEntered { text, .. } => {
                 self.preedit = None;
-                self.type_text(text, ctx);
+                self.enter_text(text, ctx);
                 Propagation::Stop
             }
             Event::PasteText { text, .. } => {
-                self.type_text(text, ctx);
+                self.insert_text(text, ctx);
                 Propagation::Stop
             }
             Event::KeyPressed { key, modifiers, .. } => self.on_key(*key, *modifiers, ctx),
@@ -729,6 +763,19 @@ impl Widget for TextField {
                 self.on_press(local.x, local.y, *count, ctx);
                 Propagation::Stop
             }
+            Event::PointerPressed {
+                button: MouseButton::Middle,
+                position,
+                ..
+            } if ctx.primary_selection() => {
+                let index = self.index_at(position.x - ctx.origin().x);
+
+                // The caret goes to the click; the engine reads the primary selection only now
+                // and answers with `Event::PasteText`.
+                self.move_caret(index, false);
+                ctx.request_primary_paste();
+                Propagation::Stop
+            }
             Event::PointerMoved { position, .. } if self.dragging => {
                 let index = self.index_at(position.x - ctx.origin().x);
 
@@ -740,6 +787,7 @@ impl Widget for TextField {
                 ..
             } if self.dragging => {
                 self.dragging = false;
+                self.offer_selection(ctx);
                 Propagation::Stop
             }
             Event::FocusGained { .. } => {
@@ -824,6 +872,8 @@ impl TextField {
             scroll: Cell::new(0),
             metrics: RefCell::new(Metrics::default()),
             preedit: None,
+            paste_line_breaks: PasteLineBreaks::default(),
+            paste_overflow: PasteOverflow::default(),
             caps_lock: false,
             caps_lock_warning: None,
             key_bindings: None,
@@ -937,6 +987,40 @@ impl TextField {
     #[must_use]
     pub fn max_length(mut self, limit: usize) -> Self {
         self.max_length = Some(limit);
+        self
+    }
+
+    /// Sets what a paste (or an input method commit) does with line breaks.
+    ///
+    /// # Arguments
+    ///
+    /// * `setting` - [`PasteLineBreaks::Space`] (the default) turns each into a space,
+    ///   [`PasteLineBreaks::FirstLine`] keeps only the first line, and
+    ///   [`PasteLineBreaks::Remove`] joins the lines.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn paste_line_breaks(mut self, setting: PasteLineBreaks) -> Self {
+        self.paste_line_breaks = setting;
+        self
+    }
+
+    /// Sets what a paste (or an input method commit) does when it would go past
+    /// [`max_length`](TextField::max_length).
+    ///
+    /// # Arguments
+    ///
+    /// * `setting` - [`PasteOverflow::Truncate`] (the default) keeps what fits;
+    ///   [`PasteOverflow::Reject`] changes nothing.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn paste_overflow(mut self, setting: PasteOverflow) -> Self {
+        self.paste_overflow = setting;
         self
     }
 
@@ -1655,26 +1739,9 @@ impl TextField {
         let at = from.min(base.len());
 
         let (text, caret) = if let Some(mask) = &self.mask {
-            if at == base.len() {
-                match mask.append(&base, c) {
-                    Some(text) => (text.clone(), text.len()),
-                    None => return,
-                }
-            } else {
-                // Inside the text a typed character overwrites, hopping over literals.
-                let mut text = base.clone();
-                let mut index = at;
-
-                while mask.literal_at(index).is_some_and(|l| l != c) {
-                    index += 1;
-                }
-
-                if index >= text.len() || !mask.accepts(index, c) {
-                    return;
-                }
-
-                text[index] = c;
-                (text, index + 1)
+            match place_masked(mask, &base, at, c) {
+                Some(placed) => placed,
+                None => return,
             }
         } else {
             let mut text = base;
@@ -1686,11 +1753,103 @@ impl TextField {
         self.commit(text, caret, ctx);
     }
 
-    /// Types text (typed or pasted) one character at a time.
-    fn type_text(&mut self, text: &str, ctx: &mut EventCtx) {
-        for c in text.chars().filter(|c| !c.is_control()) {
-            self.type_char(c, ctx);
+    /// Handles text from `TextEntered`: one character is typing, which merges into the undo step
+    /// of the typing before it; more than one (an input method commit) is inserted as one edit.
+    fn enter_text(&mut self, text: &str, ctx: &mut EventCtx) {
+        let mut chars = text.chars();
+
+        match (chars.next(), chars.next()) {
+            (Some(c), None) if !c.is_control() => self.type_char(c, ctx),
+            (Some(_), None) | (None, _) => {}
+            _ => {
+                self.insert_text(text, ctx);
+            }
         }
+    }
+
+    /// Inserts text at the caret, replacing the selection, as one edit: what a paste and an input
+    /// method commit do.
+    ///
+    /// The text is normalized first ([`paste::normalize`]: line breaks follow
+    /// [`paste_line_breaks`](TextField::paste_line_breaks), tabs become spaces, other control
+    /// characters go).  Then the result is judged as a whole:
+    ///
+    /// * **Mask:** the characters are placed the way typing would place them; if any does not
+    ///   fit, nothing is inserted.
+    /// * **Validator:** an `Invalid` result inserts nothing; `Intermediate` is allowed.
+    /// * **Maximum length:** [`PasteOverflow::Truncate`] keeps what fits,
+    ///   [`PasteOverflow::Reject`] inserts nothing.
+    ///
+    /// An insertion emits exactly one `TextChanged`, leaves the caret after the inserted text, and
+    /// ends the undo step before and after itself ([`EventCtx::end_undo_step`]), so it is one undo
+    /// step of its own.  A refused insertion changes nothing and emits nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text to insert, such as the clipboard's.
+    /// * `ctx` - The context used to emit `TextChanged` and end the undo step.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the text changed; `false` if the insertion was refused or changed nothing.
+    pub fn insert_text(&mut self, text: &str, ctx: &mut EventCtx) -> bool {
+        let inserted: Vec<char> = paste::normalize(text, self.paste_line_breaks)
+            .chars()
+            .collect();
+
+        if inserted.is_empty() {
+            return false;
+        }
+
+        let Some((candidate, caret)) = self.with_inserted(&inserted) else {
+            return false;
+        };
+
+        if candidate == self.chars || !self.acceptable(&candidate) {
+            return false;
+        }
+
+        ctx.end_undo_step();
+        self.commit(candidate, caret, ctx);
+        ctx.end_undo_step();
+        true
+    }
+
+    /// Builds the text an insertion would leave, on a copy, without changing the field.
+    ///
+    /// # Arguments
+    ///
+    /// * `inserted` - The normalized characters to insert.
+    ///
+    /// # Returns
+    ///
+    /// The new text and the caret after the inserted characters, or `None` if the mask refuses a
+    /// character or the insertion is too long and [`PasteOverflow::Reject`] is set.
+    fn with_inserted(&self, inserted: &[char]) -> Option<(Vec<char>, usize)> {
+        let (from, to) = self.selection();
+        let base = self.without(from, to)?;
+        let at = from.min(base.len());
+
+        if let Some(mask) = &self.mask {
+            return inserted.iter().try_fold((base, at), |(text, at), c| {
+                place_masked(mask, &text, at, *c)
+            });
+        }
+
+        let room = self
+            .max_length
+            .map_or(inserted.len(), |limit| limit.saturating_sub(base.len()));
+        let kept = if inserted.len() <= room {
+            inserted
+        } else if self.paste_overflow == PasteOverflow::Truncate {
+            &inserted[..room]
+        } else {
+            return None;
+        };
+        let mut text = base;
+
+        text.splice(at..at, kept.iter().copied());
+        Some((text, at + kept.len()))
     }
 
     /// Handles a left-button press at (`x`, `y`) in the field's own coordinates.
@@ -1726,12 +1885,29 @@ impl TextField {
                 self.anchor = self.word_before(at.max(1).min(self.chars.len())).min(at);
                 self.caret = self.word_after(self.anchor).max(at);
                 self.restart_blink();
+                self.offer_selection(ctx);
             }
             _ => {
                 self.anchor = 0;
                 self.caret = self.chars.len();
                 self.restart_blink();
+                self.offer_selection(ctx);
             }
+        }
+    }
+
+    /// Offers the selected text as the primary selection, when a selection is finished.  Does
+    /// nothing without a selection, and never for a password field unless
+    /// [`TextField::masked_copy`] allows it.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The event context the offer goes through.
+    fn offer_selection(&self, ctx: &mut EventCtx) {
+        let (from, to) = self.selection();
+
+        if from != to && (!self.password || self.masked_copy) {
+            ctx.set_primary_selection_text(self.selected_text());
         }
     }
 
@@ -1812,12 +1988,30 @@ impl TextField {
             EditCommand::MoveWordRight => self.move_caret(self.word_after(caret), false),
             EditCommand::MoveLineStart => self.move_caret(0, false),
             EditCommand::MoveLineEnd => self.move_caret(len, false),
-            EditCommand::SelectLeft => self.move_caret(caret.saturating_sub(1), true),
-            EditCommand::SelectRight => self.move_caret(caret + 1, true),
-            EditCommand::SelectWordLeft => self.move_caret(self.word_before(caret), true),
-            EditCommand::SelectWordRight => self.move_caret(self.word_after(caret), true),
-            EditCommand::SelectLineStart => self.move_caret(0, true),
-            EditCommand::SelectLineEnd => self.move_caret(len, true),
+            EditCommand::SelectLeft => {
+                self.move_caret(caret.saturating_sub(1), true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectRight => {
+                self.move_caret(caret + 1, true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectWordLeft => {
+                self.move_caret(self.word_before(caret), true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectWordRight => {
+                self.move_caret(self.word_after(caret), true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectLineStart => {
+                self.move_caret(0, true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectLineEnd => {
+                self.move_caret(len, true);
+                self.offer_selection(ctx);
+            }
             EditCommand::DeleteBack
             | EditCommand::DeleteForward
             | EditCommand::DeleteWordBack
@@ -1840,6 +2034,7 @@ impl TextField {
                 self.anchor = 0;
                 self.caret = len;
                 self.restart_blink();
+                self.offer_selection(ctx);
             }
             EditCommand::Copy if copyable => ctx.set_clipboard_text(self.selected_text()),
             EditCommand::Cut if copyable => {
@@ -1853,6 +2048,42 @@ impl TextField {
             _ => {}
         }
     }
+}
+
+/// Places one character in masked text the way typing does: at the end it fills in the literals
+/// that come first; inside the text it overwrites, hopping over literals.
+///
+/// # Arguments
+///
+/// * `mask` - The mask.
+/// * `text` - The text so far.
+/// * `at` - Where the character goes.
+/// * `c` - The character.
+///
+/// # Returns
+///
+/// The new text and the caret after the character, or `None` if the character does not fit.
+fn place_masked(mask: &Mask, text: &[char], at: usize, c: char) -> Option<(Vec<char>, usize)> {
+    if at >= text.len() {
+        let text = mask.append(text, c)?;
+        let caret = text.len();
+
+        return Some((text, caret));
+    }
+
+    let mut text = text.to_vec();
+    let mut index = at;
+
+    while mask.literal_at(index).is_some_and(|l| l != c) {
+        index += 1;
+    }
+
+    if index >= text.len() || !mask.accepts(index, c) {
+        return None;
+    }
+
+    text[index] = c;
+    Some((text, index + 1))
 }
 
 impl Default for TextField {

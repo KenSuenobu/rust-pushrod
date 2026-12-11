@@ -84,6 +84,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+/// Whether the primary selection is used by default: on for Linux and the BSDs, off elsewhere.
+const DEFAULT_PRIMARY_SELECTION: bool = cfg!(all(
+    unix,
+    not(target_os = "macos"),
+    not(target_os = "ios"),
+    not(target_os = "android")
+));
+
 /// How long an idle loop blocks waiting for an event before checking again, in milliseconds.
 const IDLE_WAIT_MS: u32 = 1000;
 
@@ -912,6 +920,8 @@ pub struct Engine<S = ()> {
     secure_input: bool,
     /// Whether the backend currently has secure event input on.
     secure_input_on: bool,
+    /// Whether text fields offer and paste the primary selection (X11 and Wayland).
+    primary_selection: bool,
     /// The Undo and Redo actions [`Engine::add_undo_actions`] made, whose shortcuts follow the
     /// key bindings.
     standard_history_actions: Option<(ActionId, ActionId)>,
@@ -980,6 +990,8 @@ impl<S> Engine<S> {
     /// A new `Engine` with no `Widget`s other than the root, and no callbacks.
     pub fn new(size: Size, frame_rate: u32) -> Self {
         let mut widget_cache = WidgetCache::default();
+
+        widget_cache.set_primary_selection(DEFAULT_PRIMARY_SELECTION);
         widget_cache.add(Box::new(RootWidget::new(Size::new(size.w, size.h))));
 
         Self {
@@ -1004,6 +1016,7 @@ impl<S> Engine<S> {
             text_input_rect: None,
             secure_input: true,
             secure_input_on: false,
+            primary_selection: DEFAULT_PRIMARY_SELECTION,
             standard_history_actions: None,
             window_active: true,
             accessibility: None,
@@ -1616,6 +1629,13 @@ impl<S> Engine<S> {
             backend.set_clipboard_text(&text);
         }
 
+        // A finished selection is offered only when the setting is on; either way it is dropped.
+        if let Some(text) = self.widget_cache.take_primary_write()
+            && self.primary_selection
+        {
+            backend.set_primary_selection_text(&text);
+        }
+
         self.deliver_pastes(backend);
     }
 
@@ -1630,6 +1650,20 @@ impl<S> Engine<S> {
     fn deliver_pastes(&mut self, backend: &mut dyn Backend) {
         for id in self.widget_cache.take_paste_requests() {
             let Some(text) = backend.clipboard_text() else {
+                continue;
+            };
+            let generated = self.widget_cache.deliver_paste(id, text);
+            let expanded = self.expand_custom(generated);
+
+            self.pasted.extend(expanded);
+        }
+
+        // The primary selection is read only to answer a middle click, and only when it is on.
+        for id in self.widget_cache.take_primary_requests() {
+            if !self.primary_selection {
+                continue;
+            }
+            let Some(text) = backend.primary_selection_text() else {
                 continue;
             };
             let generated = self.widget_cache.deliver_paste(id, text);
@@ -3047,6 +3081,29 @@ impl<S> Engine<S> {
         self.secure_input = on;
     }
 
+    /// Turns on or off the primary selection: the second clipboard of X11 and Wayland, where
+    /// selecting text offers it and a middle click pastes it.  The default is on for Linux and the
+    /// BSDs and off elsewhere, where the backend has no primary selection anyway.
+    ///
+    /// While it is off, nothing is offered and a middle click pastes nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to offer selections and paste them on a middle click.
+    pub fn set_primary_selection(&mut self, on: bool) {
+        self.primary_selection = on;
+        self.widget_cache.set_primary_selection(on);
+    }
+
+    /// Returns whether the primary selection is used (see [`Engine::set_primary_selection`]).
+    ///
+    /// # Returns
+    ///
+    /// `true` if it is used.
+    pub fn primary_selection(&self) -> bool {
+        self.primary_selection
+    }
+
     /// Returns whether secure event input is used for password fields
     /// (see [`Engine::set_secure_input`]).
     ///
@@ -3242,7 +3299,8 @@ impl<S> Engine<S> {
     }
 
     /// Applies the undo rules to an event before callbacks see it: records text edits, ends the
-    /// merge run when focus changes, and runs the Undo and Redo actions.
+    /// merge run when focus changes or a widget sends `UndoStepEnded`, and runs the Undo and Redo
+    /// actions.
     ///
     /// # Arguments
     ///
@@ -3261,6 +3319,7 @@ impl<S> Engine<S> {
                 self.undo.seal();
                 self.undo.forget_baseline(*id);
             }
+            Event::UndoStepEnded { .. } => self.undo.seal(),
             Event::TextChanged { id } if self.undo.text_undo() && !self.undo.is_replaying() => {
                 let Some(after) = self.editable_text(*id) else {
                     return;

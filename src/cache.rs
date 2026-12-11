@@ -108,9 +108,13 @@ pub struct WidgetCache {
     composition_cleared: bool,
     animating: Vec<WidgetId>,
     paste_requests: Vec<WidgetId>,
+    primary_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
+    primary_write: Option<String>,
     /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
     caps_lock: bool,
+    /// Whether the primary selection is in use, for [`EventCtx::primary_selection`].
+    primary_selection: bool,
     /// The application's text editing key bindings, for [`EventCtx::key_bindings`].
     key_bindings: Rc<KeyBindings>,
     /// The undo and redo requests `Widget`s made, for the engine.
@@ -171,8 +175,11 @@ impl WidgetCache {
             composition_cleared: false,
             animating: Vec::new(),
             paste_requests: Vec::new(),
+            primary_requests: Vec::new(),
             clipboard_write: None,
+            primary_write: None,
             caps_lock: false,
+            primary_selection: false,
             key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
             removed: HashSet::new(),
@@ -195,6 +202,15 @@ impl WidgetCache {
         self.caps_lock = on;
     }
 
+    /// Records whether the primary selection is in use, for [`EventCtx::primary_selection`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether the primary selection is in use.
+    pub fn set_primary_selection(&mut self, on: bool) {
+        self.primary_selection = on;
+    }
+
     /// Returns a context for delivering events, carrying what every `Widget` may ask about.
     ///
     /// # Returns
@@ -204,6 +220,7 @@ impl WidgetCache {
         let mut ctx = EventCtx::default();
 
         ctx.set_caps_lock(self.caps_lock);
+        ctx.set_primary_selection(self.primary_selection);
         ctx.set_key_bindings(Rc::clone(&self.key_bindings));
         ctx
     }
@@ -257,6 +274,26 @@ impl WidgetCache {
     /// The `Widget`s that asked to paste, in order, one entry per request.
     pub fn take_paste_requests(&mut self) -> Vec<WidgetId> {
         std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Takes the primary selection paste requests `Widget`s made with
+    /// [`EventCtx::request_primary_paste`](crate::event::EventCtx::request_primary_paste) since the
+    /// last call.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s that asked, in order, one entry per request.
+    pub fn take_primary_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.primary_requests)
+    }
+
+    /// Takes the text a `Widget` offered as the primary selection since the last call.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if none was offered.
+    pub fn take_primary_write(&mut self) -> Option<String> {
+        self.primary_write.take()
     }
 
     /// Sends [`Event::PasteText`] to the `Widget` that asked to paste.  A `Widget` that has since
@@ -892,6 +929,11 @@ impl WidgetCache {
         self.animating.extend(ctx.take_animation_requests());
 
         self.paste_requests.extend(ctx.take_paste_requests());
+        self.primary_requests.extend(ctx.take_primary_requests());
+
+        if let Some(text) = ctx.take_primary_write() {
+            self.primary_write = Some(text);
+        }
         self.history_requests.extend(ctx.take_history_requests());
 
         if let Some(text) = ctx.take_clipboard_write() {

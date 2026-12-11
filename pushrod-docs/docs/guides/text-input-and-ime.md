@@ -16,8 +16,11 @@ operating system shows a **candidate window** next to the caret. Pushrod handles
 - The composition text appears **inline at the caret**, underlined. The input method's own cursor
   is drawn inside it, and the part the input method has selected gets a thicker underline.
 - Each update **replaces** the composition. Nothing is added to the field yet.
-- When the user commits, the final text is **inserted** (replacing any selection), like typed text,
-  and the underline disappears.
+- When the user commits, the final text is **inserted** (replacing any selection) and the
+  underline disappears. A commit of more than one character is inserted the way a paste is: as
+  **one** edit, checked as a whole by the field's mask, validator and maximum length, with one
+  `TextChanged` and one undo step. See
+  [Paste is one edit](../widgets/text-field.md#paste-is-one-edit).
 - The candidate window appears **beside the caret** and follows it as the text scrolls.
 - A **password** field never shows what is being composed, and turns the input method off where
   the platform allows it, so no candidate window shows the secret (see
@@ -38,7 +41,7 @@ sequenceDiagram
     IME->>E: Composition "にほん"
     E->>F: TextComposing
     IME->>E: Text "日本" (commit)
-    E->>F: TextEntered (inserted, one TextChanged per character)
+    E->>F: TextEntered (inserted as one edit: one TextChanged, one undo step)
     E-->>E: CompositionEnded { committed: true }
 ```
 
@@ -111,6 +114,12 @@ A widget that edits text needs three things:
 To paste, call `ctx.request_paste()` from `handle_event` (on the Paste command) and insert the text
 of the `Event::PasteText` that follows. Never read the clipboard any other way: the engine reads it
 only to answer a request, so a focused field does not trigger the macOS clipboard access alert.
+
+For the primary selection on X11 and Wayland, call `ctx.set_primary_selection_text(text)` when the
+user finishes a selection (never on every drag move), and call `ctx.request_primary_paste()` on a
+middle click; the engine reads the primary selection only then and answers with the same
+`Event::PasteText`. Skip the offer for hidden passwords. `Engine::set_primary_selection(false)`
+turns both off; it is on by default on Linux and the BSDs and off elsewhere.
 
 For the editing keys, don't match keys yourself: look the press up with
 `ctx.key_bindings().command(key, modifiers)` and run the `EditCommand` you get. Then your widget

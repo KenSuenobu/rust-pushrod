@@ -23,7 +23,7 @@ fn painted(cache: &WidgetCache, id: u32) -> Vec<PaintCall> {
 fn focused(field: TextField) -> (WidgetCache, u32) {
     let mut cache = WidgetCache::new();
 
-    // The tests press Ctrl+key, so use the Windows and Linux bindings on every platform.
+    // Ctrl+A selects all in the Windows and Linux bindings, whatever the platform.
     cache.set_key_bindings(KeyBindings::pc());
     cache.add(Box::new(Panel::new().at(0, 0).size(400, 200)));
 

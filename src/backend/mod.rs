@@ -361,6 +361,28 @@ pub trait Backend {
     /// * `text` - The text to store.
     fn set_clipboard_text(&mut self, text: &str);
 
+    /// Offers text as the primary selection, the second clipboard of X11 and Wayland that a
+    /// middle click pastes.  The default does nothing, for platforms without one.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The selected text to offer.
+    fn set_primary_selection_text(&mut self, text: &str) {
+        let _ = text;
+    }
+
+    /// Reads the primary selection.
+    ///
+    /// The engine calls this only to answer a middle click a `Widget` asked to paste, never in the
+    /// background.  The default has no primary selection.
+    ///
+    /// # Returns
+    ///
+    /// The selected text, or `None` if there is none or the platform has no primary selection.
+    fn primary_selection_text(&mut self) -> Option<String> {
+        None
+    }
+
     /// Returns whether Caps Lock is on right now.  The engine reads it on every pass, for
     /// [`EventCtx::caps_lock`](crate::event::EventCtx::caps_lock).
     ///

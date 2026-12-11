@@ -26,6 +26,18 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] Desktop app suite roadmap proposed in docs/ROADMAP_DESKTOP_APP_SUITE.md, and the Chassis sample project (#199) becomes the Pushrod Showcase rebuilt in Chassis [kenji]
 - [0] File chooser decision: Pushrod's chooser by default, native optional on Windows and macOS only; #488, #489 and #490 added to Chassis v2, with Order of Execution steps 248 to 250 [kenji]
 
+## [0.4.15] - 2026-12-11
+
+### Added
+
+- [#442] Primary selection on X11 and Wayland: select to copy, middle-click to paste [KenSuenobu]
+
+## [0.4.14] - 2026-12-11
+
+### Fixed
+
+- [#437] A paste is one edit: one TextChanged, one undo step, checked as a whole [KenSuenobu]
+
 ## [0.4.13] - 2026-12-11
 
 ### Added

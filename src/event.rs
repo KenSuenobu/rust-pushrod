@@ -66,6 +66,7 @@
 //! | Semantic | `SelectionChanged` | The selection in a list, table, or tab set changes. |
 //! | Semantic | `TextChanged` | The text of an editor changes. |
 //! | Semantic | `EditingFinished` | An editor loses focus or the user confirms its text. |
+//! | Semantic | `UndoStepEnded` | An editor ends the current undo step, so its next edit is never merged into the last one. |
 //! | Semantic | `Dropped` | A drag payload, or files from the OS, was dropped on an accepting target. |
 //! | Semantic | `AccessoryClicked` | A custom accessory button inside an editor is clicked; `which` is its side. |
 //! | Semantic | `Triggered` | A named action is triggered (menu, shortcut, toolbar). |
@@ -883,6 +884,8 @@ pub enum EventKind {
     TextChanged,
     /// See [`Event::EditingFinished`].
     EditingFinished,
+    /// See [`Event::UndoStepEnded`].
+    UndoStepEnded,
     /// See [`Event::AccessoryClicked`].
     AccessoryClicked,
     /// See [`Event::Dropped`].
@@ -955,6 +958,7 @@ impl EventKind {
             | K::SelectionChanged
             | K::TextChanged
             | K::EditingFinished
+            | K::UndoStepEnded
             | K::AccessoryClicked
             | K::Dropped
             | K::Triggered
@@ -1156,6 +1160,13 @@ pub enum Event {
         /// The widget that was edited.
         id: WidgetId,
     },
+    /// Widget `id` ended the current undo step: the next edit recorded is never merged into the
+    /// last one.  Queued with [`EventCtx::end_undo_step`]; a text field sends one before and after
+    /// a paste, so the paste is exactly one undo step.
+    UndoStepEnded {
+        /// The widget that ended the step.
+        id: WidgetId,
+    },
     /// An accessory button inside widget `id` was clicked.  Built-in accessories that act on
     /// their own (clear, reveal password) do not send it.
     AccessoryClicked {
@@ -1295,6 +1306,7 @@ impl Event {
             | Event::SelectionChanged { id }
             | Event::TextChanged { id }
             | Event::EditingFinished { id }
+            | Event::UndoStepEnded { id }
             | Event::AccessoryClicked { id, .. }
             | Event::Dropped { id, .. }
             | Event::ViewportChanged { id, .. } => Some(*id),
@@ -1329,6 +1341,7 @@ impl Event {
             Event::SelectionChanged { .. } => EventKind::SelectionChanged,
             Event::TextChanged { .. } => EventKind::TextChanged,
             Event::EditingFinished { .. } => EventKind::EditingFinished,
+            Event::UndoStepEnded { .. } => EventKind::UndoStepEnded,
             Event::AccessoryClicked { .. } => EventKind::AccessoryClicked,
             Event::Dropped { .. } => EventKind::Dropped,
             Event::Triggered { .. } => EventKind::Triggered,
@@ -1378,6 +1391,7 @@ impl Event {
             | Event::SelectionChanged { id }
             | Event::TextChanged { id }
             | Event::EditingFinished { id }
+            | Event::UndoStepEnded { id }
             | Event::AccessoryClicked { id, .. }
             | Event::Dropped { id, .. }
             | Event::Triggered { id, .. }
@@ -1517,9 +1531,12 @@ pub struct EventCtx {
     phase: EventPhase,
     animating: Vec<WidgetId>,
     paste_requests: Vec<WidgetId>,
+    primary_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
+    primary_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
+    primary_selection: bool,
     key_bindings: Rc<KeyBindings>,
     history_requests: Vec<EditCommand>,
 }
@@ -1611,6 +1628,27 @@ impl EventCtx {
         self.caps_lock = on;
     }
 
+    /// Returns whether the primary selection is in use, as set with
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection).  A
+    /// `Widget` that answers a middle click checks it, so the click passes through untouched when
+    /// the setting is off.
+    ///
+    /// # Returns
+    ///
+    /// `true` while the primary selection is in use.
+    pub fn primary_selection(&self) -> bool {
+        self.primary_selection
+    }
+
+    /// Records whether the primary selection is in use, for [`EventCtx::primary_selection`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether the primary selection is in use.
+    pub(crate) fn set_primary_selection(&mut self, on: bool) {
+        self.primary_selection = on;
+    }
+
     /// Asks to paste, for the `Widget` currently handling an event.
     ///
     /// The clipboard is read only in answer to this call, never in the background.  After the
@@ -1630,6 +1668,48 @@ impl EventCtx {
     /// The `Widget`s that asked to paste, one entry per request.
     pub(crate) fn take_paste_requests(&mut self) -> Vec<WidgetId> {
         std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Asks to paste the primary selection, for the `Widget` currently handling an event (a
+    /// middle click).
+    ///
+    /// Like [`EventCtx::request_paste`], but the engine reads the primary selection, and only when
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection) is on.  The
+    /// answer is an [`Event::PasteText`].  Does nothing outside event handling.
+    pub fn request_primary_paste(&mut self) {
+        if let Some(id) = self.source {
+            self.primary_requests.push(id);
+        }
+    }
+
+    /// Takes the primary selection paste requests the `Widget`s made, in order.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s that asked, one entry per request.
+    pub(crate) fn take_primary_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.primary_requests)
+    }
+
+    /// Offers text as the primary selection, for a `Widget` whose selection is finished.
+    ///
+    /// The engine writes it to the backend after the event, when
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection) is on.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The selected text.
+    pub fn set_primary_selection_text(&mut self, text: impl Into<String>) {
+        self.primary_write = Some(text.into());
+    }
+
+    /// Takes the text a `Widget` offered as the primary selection.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if none was offered.
+    pub(crate) fn take_primary_write(&mut self) -> Option<String> {
+        self.primary_write.take()
     }
 
     /// Replaces the text on the system clipboard, for a `Widget` that copies or cuts.
@@ -1661,6 +1741,19 @@ impl EventCtx {
     /// * `event` - The event to queue, such as `Event::Clicked { id, button, count }`.
     pub fn emit(&mut self, event: Event) {
         self.events.push(event);
+    }
+
+    /// Ends the current undo step, for an editor that wants its next edit to be a step of its
+    /// own (a paste, for example) instead of merging into the typing before it.
+    ///
+    /// Queues [`Event::UndoStepEnded`] for the `Widget` currently handling an event, so the step
+    /// ends in order with the events around it: call it before and after emitting a
+    /// `TextChanged` to make that change exactly one undo step.  Does nothing outside event
+    /// handling.
+    pub fn end_undo_step(&mut self) {
+        if let Some(id) = self.source {
+            self.events.push(Event::UndoStepEnded { id });
+        }
     }
 
     /// Posts a custom event, with the `Widget` currently handling an event as its source.

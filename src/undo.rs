@@ -23,6 +23,9 @@
 //!   [`Ui::record_command`](crate::engine::Ui::record_command) (the change already happened).
 //! * Pushing a command clears the redo history.
 //! * A command may `merge` the one pushed after it, so a run of typing is one undo step.
+//! * A widget ends the step with
+//!   [`EventCtx::end_undo_step`](crate::event::EventCtx::end_undo_step); a text field does so
+//!   around a paste or an input method commit, so that edit is one undo step of its own.
 //! * Text fields push their own edits ([`TextEdit`]); turn that off with
 //!   [`Engine::set_text_undo`](crate::engine::Engine::set_text_undo).  Edits to a password field
 //!   are never recorded.
@@ -277,8 +280,10 @@ impl<S> UndoStack<S> {
         self.dirty = true;
     }
 
-    /// Ends the current step: the next command pushed is never merged into the last one.  Text
-    /// fields call this when they lose focus.
+    /// Ends the current step: the next command pushed is never merged into the last one.  The
+    /// engine calls this when a text field gains or loses focus, and when a widget sends
+    /// [`Event::UndoStepEnded`](crate::event::Event::UndoStepEnded) (a text field does, before and
+    /// after a paste, so the paste is one step of its own).
     pub fn seal(&mut self) {
         self.sealed = true;
     }

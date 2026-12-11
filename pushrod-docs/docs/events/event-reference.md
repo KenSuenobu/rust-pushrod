@@ -70,6 +70,7 @@ Positions are `Point`s in window coordinates.
 | `SelectionChanged { id }` | A selection changes, such as a [List View](../widgets/list-view.md) row being selected a [Table View](../widgets/table-view.md) row being selected, or a [Tab View](../widgets/tab-view.md) page being shown. |
 | `TextChanged { id }` | An editor's text changes. |
 | `EditingFinished { id }` | Editing is confirmed or the editor loses focus. |
+| `UndoStepEnded { id }` | An editor ended the current [undo step](../concepts/undo-and-redo-command-stack.md#text-fields), so its next edit is a step of its own. Queue it with `ctx.end_undo_step()`; a text field sends one before and after a paste. |
 | `AccessoryClicked { id, which }` | A search or custom accessory inside an editor is clicked; `which` is `AccessorySide::Leading` or `Trailing`. |
 | `Dropped { id, payload }` | A payload was dropped on target `id`, by a [drag](./drag-and-drop-within-the-application.md) or as files from the OS. |
 | `Triggered { id, action }` | A named action is triggered: a [menu item](../widgets/menu-bar-and-menus.md) was chosen, and `action` is its action name. |

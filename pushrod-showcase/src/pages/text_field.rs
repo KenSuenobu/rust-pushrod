@@ -18,7 +18,10 @@
 //! settings.  A PIN field keeps the input method on (`masked_input_method`); the password turns
 //! it off, the default.  The editing keys come from the key bindings: every field has a
 //! `key_bindings` property (`application`, `pc` or `mac`) in the property panel, and the Shortcuts
-//! field binds F2 to Select All for itself only.
+//! field binds F2 to Select All for itself only.  The last fields are for pasting: a paste is one
+//! edit (one `TextChanged`, one undo step), checked as a whole by a mask or a length limit.  On
+//! X11 and Wayland, select `Anytown` in the City field and middle-click in the Name field: the
+//! primary selection pastes there, and the password field never offers its text.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -47,11 +50,11 @@ impl Page for TextFieldPage {
     }
 
     fn description(&self) -> &'static str {
-        "A single-line field for typing text."
+        "A single-line field for typing text. A paste is one edit: one TextChanged, one undo step. On X11 and Wayland, select to copy and middle-click to paste."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 268));
+        let root = page_root(ui, size(520, 376));
 
         label(
             ui,
@@ -138,6 +141,47 @@ impl Page for TextFieldPage {
             204,
             500,
             "Keys follow key_bindings in the property panel (pc or mac)",
+        );
+
+        label(
+            ui,
+            root,
+            10,
+            264,
+            500,
+            "Paste here (Ctrl+V), then undo (Ctrl+Z): a paste is one edit",
+        );
+
+        let cache = ui.widgets();
+
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 288)
+                    .size(300, 26)
+                    .with_label("Ship to:"),
+            ),
+        );
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 318)
+                    .size(200, 26)
+                    .with_label("Date:")
+                    .with_mask("99/99/9999"),
+            ),
+        );
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 348)
+                    .size(200, 26)
+                    .with_label("ZIP:")
+                    .max_length(5),
+            ),
         );
 
         root

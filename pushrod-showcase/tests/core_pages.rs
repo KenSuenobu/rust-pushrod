@@ -275,6 +275,10 @@ fn the_text_field_page_shows_the_input_method_off_and_kept_on_for_passwords() {
             (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::PasswordHidden, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::On),
+            // Shortcuts, then the three fields to paste into.
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::Off),
         ]
     );
