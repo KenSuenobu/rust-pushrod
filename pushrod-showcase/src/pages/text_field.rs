@@ -52,7 +52,7 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 390));
+        let root = page_root(ui, size(520, 376));
 
         label(
             ui,
@@ -145,7 +145,7 @@ impl Page for TextFieldPage {
             ui,
             root,
             10,
-            276,
+            264,
             500,
             "Paste here (Ctrl+V), then undo (Ctrl+Z): a paste is one edit",
         );
@@ -156,7 +156,7 @@ impl Page for TextFieldPage {
             root,
             Box::new(
                 TextField::new()
-                    .at(10, 302)
+                    .at(10, 288)
                     .size(300, 26)
                     .with_label("Ship to:"),
             ),
@@ -165,7 +165,7 @@ impl Page for TextFieldPage {
             root,
             Box::new(
                 TextField::new()
-                    .at(10, 336)
+                    .at(10, 318)
                     .size(200, 26)
                     .with_label("Date:")
                     .with_mask("99/99/9999"),
@@ -175,7 +175,7 @@ impl Page for TextFieldPage {
             root,
             Box::new(
                 TextField::new()
-                    .at(10, 370)
+                    .at(10, 348)
                     .size(200, 26)
                     .with_label("ZIP:")
                     .max_length(5),
