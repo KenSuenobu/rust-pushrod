@@ -57,6 +57,7 @@
 //! | Keyboard | `KeyReleased` | A key goes up. |
 //! | Keyboard | `TextComposing` | The input method's pre-edit text changes; it is not field content until committed. |
 //! | Keyboard | `TextEntered` | Text is typed, or an input-method composition is committed. |
+//! | Keyboard | `PasteText` | The clipboard text a widget asked for with `EventCtx::request_paste`. |
 //! | Focus | `FocusGained` | A widget becomes the keyboard focus. |
 //! | Focus | `FocusLost` | A widget stops being the keyboard focus. |
 //! | Semantic | `Activated` | A widget is activated (button, menu item, Return on a default action). |
@@ -863,6 +864,8 @@ pub enum EventKind {
     TextEntered,
     /// See [`Event::TextComposing`].
     TextComposing,
+    /// See [`Event::PasteText`].
+    PasteText,
     /// See [`Event::FocusGained`].
     FocusGained,
     /// See [`Event::FocusLost`].
@@ -943,7 +946,8 @@ impl EventKind {
             | K::Removed => Some(EventMask::LIFECYCLE),
             K::Tick => Some(EventMask::TIMER),
             K::Custom => Some(EventMask::CUSTOM),
-            K::Clicked
+            K::PasteText
+            | K::Clicked
             | K::Activated
             | K::Toggled
             | K::ValueChanged
@@ -1093,6 +1097,17 @@ pub enum Event {
         /// The input method's cursor or selection inside `text` as `(start, length)` in
         /// characters, if it reported one.
         cursor: Option<(usize, usize)>,
+    },
+    /// The clipboard text widget `id` asked for with [`EventCtx::request_paste`].
+    ///
+    /// The engine reads the clipboard once, after the handler that asked returns and in the same
+    /// pass, and sends this event to that widget only.  Nothing is sent when the clipboard holds no
+    /// text.  It is never filtered by a mask and does not propagate.
+    PasteText {
+        /// The widget that asked to paste.
+        id: WidgetId,
+        /// The clipboard text.
+        text: String,
     },
 
     // ---- Focus ----
@@ -1304,6 +1319,7 @@ impl Event {
             Event::KeyReleased { .. } => EventKind::KeyReleased,
             Event::TextEntered { .. } => EventKind::TextEntered,
             Event::TextComposing { .. } => EventKind::TextComposing,
+            Event::PasteText { .. } => EventKind::PasteText,
             Event::FocusGained { .. } => EventKind::FocusGained,
             Event::FocusLost { .. } => EventKind::FocusLost,
             Event::Activated { .. } => EventKind::Activated,
@@ -1352,6 +1368,7 @@ impl Event {
             | Event::KeyReleased { id, .. }
             | Event::TextEntered { id, .. }
             | Event::TextComposing { id, .. }
+            | Event::PasteText { id, .. }
             | Event::FocusGained { id }
             | Event::FocusLost { id }
             | Event::Activated { id }
@@ -1498,7 +1515,7 @@ pub struct EventCtx {
     origin: Point,
     phase: EventPhase,
     animating: Vec<WidgetId>,
-    clipboard: Option<String>,
+    paste_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
@@ -1544,16 +1561,25 @@ impl EventCtx {
         self.caps_lock = on;
     }
 
-    /// Returns the text on the system clipboard, for a `Widget` that pastes.
+    /// Asks to paste, for the `Widget` currently handling an event.
     ///
-    /// The engine refreshes a copy of the clipboard while a text editor has the keyboard focus,
-    /// so this is only meaningful for such a `Widget`.
+    /// The clipboard is read only in answer to this call, never in the background.  After the
+    /// handler returns, the engine reads the system clipboard once, before it routes the next
+    /// input event, and sends the `Widget` [`Event::PasteText`] with the text.  Nothing is sent
+    /// when the clipboard holds no text.  Does nothing outside event handling.
+    pub fn request_paste(&mut self) {
+        if let Some(id) = self.source {
+            self.paste_requests.push(id);
+        }
+    }
+
+    /// Takes the paste requests the `Widget`s made, in order.
     ///
     /// # Returns
     ///
-    /// The clipboard text, or `None` if it is empty or unavailable.
-    pub fn clipboard_text(&self) -> Option<&str> {
-        self.clipboard.as_deref()
+    /// The `Widget`s that asked to paste, one entry per request.
+    pub(crate) fn take_paste_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.paste_requests)
     }
 
     /// Replaces the text on the system clipboard, for a `Widget` that copies or cuts.
@@ -1565,15 +1591,6 @@ impl EventCtx {
     /// * `text` - The text to place on the clipboard.
     pub fn set_clipboard_text(&mut self, text: impl Into<String>) {
         self.clipboard_write = Some(text.into());
-    }
-
-    /// Gives the context a copy of the clipboard for `Widget`s to read.
-    ///
-    /// # Arguments
-    ///
-    /// * `text` - The clipboard text, if any.
-    pub(crate) fn set_clipboard_snapshot(&mut self, text: Option<String>) {
-        self.clipboard = text;
     }
 
     /// Takes the text a `Widget` asked to place on the clipboard.
@@ -1864,18 +1881,36 @@ mod clipboard_tests {
     use super::*;
 
     #[test]
-    fn the_context_carries_a_clipboard_snapshot_in_and_a_write_out() {
+    fn the_context_carries_paste_requests_and_a_write_out() {
         let mut ctx = EventCtx::default();
 
-        assert_eq!(ctx.clipboard_text(), None);
+        // Outside event handling there is no widget to answer, so nothing is recorded.
+        ctx.request_paste();
+        assert!(ctx.take_paste_requests().is_empty());
 
-        ctx.set_clipboard_snapshot(Some("in".to_string()));
-        assert_eq!(ctx.clipboard_text(), Some("in"));
+        ctx.set_source(Some(4));
+        ctx.request_paste();
+        ctx.request_paste();
+        assert_eq!(ctx.take_paste_requests(), vec![4, 4]);
+        assert!(ctx.take_paste_requests().is_empty());
 
         assert_eq!(ctx.take_clipboard_write(), None);
         ctx.set_clipboard_text("out");
         assert_eq!(ctx.take_clipboard_write().as_deref(), Some("out"));
         assert_eq!(ctx.take_clipboard_write(), None);
+    }
+
+    #[test]
+    fn paste_text_belongs_to_its_widget_and_is_never_filtered() {
+        let event = Event::PasteText {
+            id: 6,
+            text: "Anytown".to_string(),
+        };
+
+        assert_eq!(event.kind(), EventKind::PasteText);
+        assert_eq!(event.widget(), Some(6));
+        assert_eq!(EventKind::PasteText.mask_class(), None);
+        assert!(!EventKind::PasteText.propagates());
     }
 
     #[test]

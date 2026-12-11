@@ -31,7 +31,9 @@
 //!   candidate window follows it.  See the guide *Text Input and IME*.
 //! * **Clipboard:** Ctrl or Command with `A` (select all), `C` (copy), `X` (cut) and `V`
 //!   (paste).  A password field neither copies nor cuts, unless
-//!   [`TextField::masked_copy`] allows it.
+//!   [`TextField::masked_copy`] allows it.  The clipboard is read only when the
+//!   user pastes: the field asks with `EventCtx::request_paste` and inserts the
+//!   [`Event::PasteText`] the engine answers with.
 //! * **Masked passwords:** while the characters are hidden, the text is one unit: the word keys
 //!   go to the start or end, word deletion removes everything on that side of the caret, and a
 //!   double click selects all, so none of them shows where the secret has spaces or symbols.
@@ -588,6 +590,10 @@ impl Widget for TextField {
             }
             Event::TextEntered { text, .. } => {
                 self.preedit = None;
+                self.type_text(text, ctx);
+                Propagation::Stop
+            }
+            Event::PasteText { text, .. } => {
                 self.type_text(text, ctx);
                 Propagation::Stop
             }
@@ -1549,11 +1555,8 @@ impl TextField {
                 ctx.set_clipboard_text(self.selected_text());
                 self.delete_range(from, to, ctx);
             }
-            'v' => {
-                if let Some(text) = ctx.clipboard_text().map(str::to_string) {
-                    self.type_text(&text, ctx);
-                }
-            }
+            // The engine reads the clipboard only now, and answers with `Event::PasteText`.
+            'v' => ctx.request_paste(),
             _ => {}
         }
     }

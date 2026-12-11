@@ -245,22 +245,225 @@ fn clipboard_copy_cut_paste_and_select_all() {
     assert_eq!(changes(&events), 1);
 
     cache.handle_event(key(Key::End));
-    cache.set_clipboard_snapshot(Some("!!".to_string()));
     cache.handle_event(command('v'));
 
+    // Paste only asks; the text arrives when the engine answers.
+    assert_eq!(get(&cache, id).text(), " world");
+    assert_eq!(cache.take_paste_requests(), vec![id]);
+
+    let events = cache.deliver_paste(id, "!!".to_string());
+
     assert_eq!(get(&cache, id).text(), " world!!");
+    assert!(changes(&events) >= 1);
+}
+
+#[test]
+fn a_pasted_text_event_is_typed_at_the_caret() {
+    let (mut cache, id) = focused(TextField::new().max_length(5).with_text("ab"));
+
+    cache.deliver_paste(id, "c\td\ne".to_string());
+
+    // Control characters are dropped, and the length limit still applies.
+    assert_eq!(get(&cache, id).text(), "abcde");
+}
+
+/// An engine with a text field at window position (10, 10), and a headless backend whose script
+/// focuses it with a click.  The clipboard holds `clipboard`.
+fn engine_with_field(
+    field: TextField,
+    clipboard: &str,
+) -> (
+    pushrod::engine::Engine<()>,
+    u32,
+    pushrod::backend::headless::HeadlessBackend,
+) {
+    use pushrod::backend::headless::HeadlessBackend;
+    use pushrod::engine::Engine;
+    use pushrod::geometry::size;
+
+    let mut engine: Engine<()> = Engine::new(size(400, 200), 30);
+    let id = engine.add_widget(field.at(10, 10));
+    let mut backend = HeadlessBackend::new(size(400, 200));
+
+    backend.clipboard = Some(clipboard.to_string());
+    backend.push_event(down(12, 20, 1));
+    backend.push_event(up(12, 20));
+    backend.push_event(key(Key::End));
+    (engine, id, backend)
+}
+
+/// Runs `passes` more passes of the run loop, half a second of caret blinking apart.  Each
+/// `run` call is one pass: the empty script closes the window again.
+fn blink(
+    engine: &mut pushrod::engine::Engine<()>,
+    backend: &mut pushrod::backend::headless::HeadlessBackend,
+    passes: u64,
+) {
+    let start = std::time::Instant::now();
+
+    for pass in 1..=passes {
+        engine.advance(start + Duration::from_millis(500 * pass), &mut ());
+        engine.run(backend, ());
+    }
+}
+
+#[test]
+fn a_focused_field_never_polls_the_clipboard_while_the_caret_blinks() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    engine.run(&mut backend, ());
+    assert_eq!(engine.widgets().focused(), Some(id));
+
+    // Ten seconds of blinking.
+    blink(&mut engine, &mut backend, 20);
+
+    assert_eq!(
+        engine.widgets().focused(),
+        Some(id),
+        "the field kept the focus"
+    );
+    assert_eq!(backend.clipboard_reads, 0);
+}
+
+/// Focuses a fresh field, pastes with `modifiers`+V, and runs the engine (one pass, then the
+/// empty script closes the window).
+///
+/// # Returns
+///
+/// The field's text and the number of clipboard reads.
+fn paste_once(field: TextField, clipboard: &str, modifiers: Modifiers) -> (String, usize) {
+    let (mut engine, id, mut backend) = engine_with_field(field, clipboard);
+
+    backend.push_event(press(Key::Char('v'), modifiers));
+    engine.run(&mut backend, ());
+
+    let text = engine
+        .widgets()
+        .get_as::<TextField>(id)
+        .unwrap()
+        .text()
+        .to_string();
+
+    (text, backend.clipboard_reads)
+}
+
+#[test]
+fn each_paste_reads_the_clipboard_once_and_pastes_it() {
+    assert_eq!(
+        paste_once(TextField::new(), "Jane Doe", Modifiers::CTRL),
+        ("Jane Doe".to_string(), 1)
+    );
+    assert_eq!(
+        paste_once(TextField::new(), "Jane Doe", Modifiers::GUI),
+        ("Jane Doe".to_string(), 1),
+        "Command+V works like Ctrl+V"
+    );
+}
+
+#[test]
+fn a_password_field_reads_the_clipboard_only_when_the_user_pastes() {
+    let (mut engine, _, mut backend) = engine_with_field(TextField::new().password(), "secret");
+
+    engine.run(&mut backend, ());
+    blink(&mut engine, &mut backend, 4);
+    assert_eq!(backend.clipboard_reads, 0);
+
+    assert_eq!(
+        paste_once(TextField::new().password(), "sample-pass", Modifiers::CTRL),
+        ("sample-pass".to_string(), 1)
+    );
 }
 
 #[test]
 fn a_paste_right_after_a_copy_sees_the_copied_text() {
-    let (mut cache, id) = focused(TextField::new().with_text("ab"));
+    let (mut engine, id, mut backend) =
+        engine_with_field(TextField::new().with_text("ab"), "elsewhere");
 
-    cache.handle_event(command('a'));
-    cache.handle_event(command('c'));
-    cache.handle_event(key(Key::End));
-    cache.handle_event(command('v'));
+    backend.push_event(command('a'));
+    backend.push_event(command('c'));
+    backend.push_event(key(Key::End));
+    backend.push_event(command('v'));
+    engine.run(&mut backend, ());
 
-    assert_eq!(get(&cache, id).text(), "abab");
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "abab"
+    );
+    assert_eq!(backend.clipboard_reads, 1);
+}
+
+#[test]
+fn a_paste_lands_before_the_next_key_in_the_same_batch() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    // Both keys arrive in one batch, as with fast typing or key repeat.
+    backend.push_event(command('v'));
+    backend.push_event(InputEvent::Text("a".to_string()));
+    engine.run(&mut backend, ());
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "Anytowna"
+    );
+    assert_eq!(backend.clipboard_reads, 1);
+}
+
+#[test]
+fn a_paste_goes_to_the_field_that_asked_even_when_tab_follows_in_the_batch() {
+    let (mut engine, first, mut backend) = engine_with_field(TextField::new(), "Anytown");
+    let second = engine.add_widget(TextField::new().at(10, 100));
+    let log = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = log.clone();
+
+    engine.on_event(move |_, _ui, event| match event {
+        Event::TextChanged { id } if *id == first => seen.borrow_mut().push("changed"),
+        Event::FocusLost { id } if *id == first => seen.borrow_mut().push("lost"),
+        _ => {}
+    });
+
+    backend.push_event(command('v'));
+    backend.push_event(key(Key::Tab));
+    engine.run(&mut backend, ());
+
+    let log = log.borrow();
+    let lost = log.iter().position(|e| *e == "lost").unwrap();
+
+    assert!(
+        log[..lost].contains(&"changed") && !log[lost..].contains(&"changed"),
+        "the paste lands while the field still has the focus: {:?}",
+        *log
+    );
+    assert_eq!(engine.widgets().focused(), Some(second));
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(first).unwrap().text(),
+        "Anytown"
+    );
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(second).unwrap().text(),
+        ""
+    );
+}
+
+#[test]
+fn an_event_loop_pastes_before_the_next_key_in_the_same_batch() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    backend.push_event(command('v'));
+    backend.push_event(InputEvent::Text("a".to_string()));
+
+    let mut events = engine.event_loop(Box::new(backend));
+    // The focused field keeps ticking, so the loop never ends by itself: take enough events for
+    // both batches of input to be routed.  Out of order, the text would be "aAnytown".
+    for _ in 0..100 {
+        if engine.next_event(&mut events).is_none() {
+            break;
+        }
+    }
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "Anytowna"
+    );
 }
 
 #[test]
