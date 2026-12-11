@@ -199,7 +199,19 @@ Two settings relax these rules. Both are off by default, and both are properties
 - `masked_word_stops(true)` stops between words even while the password is hidden.
 - `masked_copy(true)` lets Copy and Cut put the real characters on the clipboard. Without it a password field refuses both, revealed or not.
 
+A password field also offers nothing as the primary selection (see [Primary selection](#primary-selection)) unless `masked_copy(true)` is set.
+
 A [mask](#masks-and-validators) template combined with `password()` still steps over the template's literals as you type. The application defines the template, not the secret, so this shows nothing about it. A mask's rule that only the end of the text can be deleted still applies.
+
+## Primary selection
+
+On Linux and the BSDs (X11 and Wayland) there are two clipboards: Ctrl+C and Ctrl+V use the clipboard, and selecting text puts it in the **primary selection**, which a middle click pastes. A `TextField` supports both:
+
+- **Select to copy.** A finished selection is offered as the primary selection: on mouse release after a drag, after a double or triple click, after a Shift+key selection, and after Select All. It is never offered on every drag move. Select `Anytown` and `xclip -selection primary -o` prints `Anytown`.
+- **Middle click to paste.** A middle click moves the caret to the click and inserts the primary selection there, as one edit (one `TextChanged`, one undo step). The engine reads the primary selection only in answer to that click.
+- **Masked fields** never offer their text unless `masked_copy(true)` is set.
+
+`Engine::set_primary_selection(bool)` turns it on or off (`Engine::primary_selection()` reads it). The default is `true` on Linux and the BSDs and `false` elsewhere, where the backend has no primary selection. With it off, nothing is offered and a middle click does nothing. To try it, open the Showcase's Text Field page, select the City field's text, and middle-click in the Name field.
 
 ## Key bindings
 

@@ -46,6 +46,11 @@
 //!   [`TextField::masked_copy`] allows it.  The clipboard is read only when the
 //!   user pastes: the field asks with `EventCtx::request_paste` and inserts the
 //!   [`Event::PasteText`] the engine answers with, through [`TextField::insert_text`].
+//! * **Primary selection:** on X11 and Wayland a finished selection (mouse release after a drag,
+//!   a double or triple click, a Shift+key selection, Select All) is offered as the primary
+//!   selection, never on every drag move, and a middle click moves the caret and pastes it
+//!   as one edit.  A password field offers nothing unless [`TextField::masked_copy`] allows it.
+//!   [`Engine::set_primary_selection`](pushrod::engine::Engine::set_primary_selection) turns it off.
 //! * **Masked passwords:** while the characters are hidden, the text is one unit: the word keys
 //!   go to the start or end, word deletion removes everything on that side of the caret, and a
 //!   double click selects all, so none of them shows where the secret has spaces or symbols.
@@ -758,6 +763,19 @@ impl Widget for TextField {
                 self.on_press(local.x, local.y, *count, ctx);
                 Propagation::Stop
             }
+            Event::PointerPressed {
+                button: MouseButton::Middle,
+                position,
+                ..
+            } if ctx.primary_selection() => {
+                let index = self.index_at(position.x - ctx.origin().x);
+
+                // The caret goes to the click; the engine reads the primary selection only now
+                // and answers with `Event::PasteText`.
+                self.move_caret(index, false);
+                ctx.request_primary_paste();
+                Propagation::Stop
+            }
             Event::PointerMoved { position, .. } if self.dragging => {
                 let index = self.index_at(position.x - ctx.origin().x);
 
@@ -769,6 +787,7 @@ impl Widget for TextField {
                 ..
             } if self.dragging => {
                 self.dragging = false;
+                self.offer_selection(ctx);
                 Propagation::Stop
             }
             Event::FocusGained { .. } => {
@@ -1866,12 +1885,29 @@ impl TextField {
                 self.anchor = self.word_before(at.max(1).min(self.chars.len())).min(at);
                 self.caret = self.word_after(self.anchor).max(at);
                 self.restart_blink();
+                self.offer_selection(ctx);
             }
             _ => {
                 self.anchor = 0;
                 self.caret = self.chars.len();
                 self.restart_blink();
+                self.offer_selection(ctx);
             }
+        }
+    }
+
+    /// Offers the selected text as the primary selection, when a selection is finished.  Does
+    /// nothing without a selection, and never for a password field unless
+    /// [`TextField::masked_copy`] allows it.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The event context the offer goes through.
+    fn offer_selection(&self, ctx: &mut EventCtx) {
+        let (from, to) = self.selection();
+
+        if from != to && (!self.password || self.masked_copy) {
+            ctx.set_primary_selection_text(self.selected_text());
         }
     }
 
@@ -1952,12 +1988,30 @@ impl TextField {
             EditCommand::MoveWordRight => self.move_caret(self.word_after(caret), false),
             EditCommand::MoveLineStart => self.move_caret(0, false),
             EditCommand::MoveLineEnd => self.move_caret(len, false),
-            EditCommand::SelectLeft => self.move_caret(caret.saturating_sub(1), true),
-            EditCommand::SelectRight => self.move_caret(caret + 1, true),
-            EditCommand::SelectWordLeft => self.move_caret(self.word_before(caret), true),
-            EditCommand::SelectWordRight => self.move_caret(self.word_after(caret), true),
-            EditCommand::SelectLineStart => self.move_caret(0, true),
-            EditCommand::SelectLineEnd => self.move_caret(len, true),
+            EditCommand::SelectLeft => {
+                self.move_caret(caret.saturating_sub(1), true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectRight => {
+                self.move_caret(caret + 1, true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectWordLeft => {
+                self.move_caret(self.word_before(caret), true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectWordRight => {
+                self.move_caret(self.word_after(caret), true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectLineStart => {
+                self.move_caret(0, true);
+                self.offer_selection(ctx);
+            }
+            EditCommand::SelectLineEnd => {
+                self.move_caret(len, true);
+                self.offer_selection(ctx);
+            }
             EditCommand::DeleteBack
             | EditCommand::DeleteForward
             | EditCommand::DeleteWordBack
@@ -1980,6 +2034,7 @@ impl TextField {
                 self.anchor = 0;
                 self.caret = len;
                 self.restart_blink();
+                self.offer_selection(ctx);
             }
             EditCommand::Copy if copyable => ctx.set_clipboard_text(self.selected_text()),
             EditCommand::Cut if copyable => {

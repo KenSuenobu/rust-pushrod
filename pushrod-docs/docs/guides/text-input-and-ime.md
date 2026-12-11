@@ -115,6 +115,12 @@ To paste, call `ctx.request_paste()` from `handle_event` (on the Paste command) 
 of the `Event::PasteText` that follows. Never read the clipboard any other way: the engine reads it
 only to answer a request, so a focused field does not trigger the macOS clipboard access alert.
 
+For the primary selection on X11 and Wayland, call `ctx.set_primary_selection_text(text)` when the
+user finishes a selection (never on every drag move), and call `ctx.request_primary_paste()` on a
+middle click; the engine reads the primary selection only then and answers with the same
+`Event::PasteText`. Skip the offer for hidden passwords. `Engine::set_primary_selection(false)`
+turns both off; it is on by default on Linux and the BSDs and off elsewhere.
+
 For the editing keys, don't match keys yourself: look the press up with
 `ctx.key_bindings().command(key, modifiers)` and run the `EditCommand` you get. Then your widget
 follows the platform (Option moves by word on macOS, Ctrl on Windows and Linux), the

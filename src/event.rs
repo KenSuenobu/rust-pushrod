@@ -1531,9 +1531,12 @@ pub struct EventCtx {
     phase: EventPhase,
     animating: Vec<WidgetId>,
     paste_requests: Vec<WidgetId>,
+    primary_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
+    primary_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
+    primary_selection: bool,
     key_bindings: Rc<KeyBindings>,
     history_requests: Vec<EditCommand>,
 }
@@ -1625,6 +1628,27 @@ impl EventCtx {
         self.caps_lock = on;
     }
 
+    /// Returns whether the primary selection is in use, as set with
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection).  A
+    /// `Widget` that answers a middle click checks it, so the click passes through untouched when
+    /// the setting is off.
+    ///
+    /// # Returns
+    ///
+    /// `true` while the primary selection is in use.
+    pub fn primary_selection(&self) -> bool {
+        self.primary_selection
+    }
+
+    /// Records whether the primary selection is in use, for [`EventCtx::primary_selection`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether the primary selection is in use.
+    pub(crate) fn set_primary_selection(&mut self, on: bool) {
+        self.primary_selection = on;
+    }
+
     /// Asks to paste, for the `Widget` currently handling an event.
     ///
     /// The clipboard is read only in answer to this call, never in the background.  After the
@@ -1644,6 +1668,48 @@ impl EventCtx {
     /// The `Widget`s that asked to paste, one entry per request.
     pub(crate) fn take_paste_requests(&mut self) -> Vec<WidgetId> {
         std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Asks to paste the primary selection, for the `Widget` currently handling an event (a
+    /// middle click).
+    ///
+    /// Like [`EventCtx::request_paste`], but the engine reads the primary selection, and only when
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection) is on.  The
+    /// answer is an [`Event::PasteText`].  Does nothing outside event handling.
+    pub fn request_primary_paste(&mut self) {
+        if let Some(id) = self.source {
+            self.primary_requests.push(id);
+        }
+    }
+
+    /// Takes the primary selection paste requests the `Widget`s made, in order.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s that asked, one entry per request.
+    pub(crate) fn take_primary_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.primary_requests)
+    }
+
+    /// Offers text as the primary selection, for a `Widget` whose selection is finished.
+    ///
+    /// The engine writes it to the backend after the event, when
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection) is on.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The selected text.
+    pub fn set_primary_selection_text(&mut self, text: impl Into<String>) {
+        self.primary_write = Some(text.into());
+    }
+
+    /// Takes the text a `Widget` offered as the primary selection.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if none was offered.
+    pub(crate) fn take_primary_write(&mut self) -> Option<String> {
+        self.primary_write.take()
     }
 
     /// Replaces the text on the system clipboard, for a `Widget` that copies or cuts.
