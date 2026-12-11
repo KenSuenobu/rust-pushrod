@@ -11,6 +11,7 @@ use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
+use pushrod::text::KeyBindings;
 use pushrod::widget::{VisualState, Widget};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::prelude::TextField as PreludeField;
@@ -45,6 +46,8 @@ fn focused(field: TextField) -> (WidgetCache, u32) {
 fn unfocused(field: TextField) -> (WidgetCache, u32) {
     let mut cache = WidgetCache::new();
 
+    // The tests below assume the Windows and Linux keys, whatever the platform.
+    cache.set_key_bindings(KeyBindings::pc());
     cache.add(Box::new(Panel::new().at(0, 0).size(400, 200)));
 
     let id = cache.add_child(0, Box::new(field.at(10, 10)));
@@ -185,7 +188,7 @@ fn backspace_and_delete_remove_characters() {
 #[test]
 fn word_movement_and_word_deletion() {
     let (mut cache, id) = focused(TextField::new().with_text("one two three"));
-    let alt = |k| press(k, Modifiers::ALT);
+    let alt = |k| press(k, Modifiers::CTRL);
 
     cache.handle_event(alt(Key::Left));
     assert_eq!(get(&cache, id).caret(), 8);
@@ -285,6 +288,7 @@ fn engine_with_field(
     let id = engine.add_widget(field.at(10, 10));
     let mut backend = HeadlessBackend::new(size(400, 200));
 
+    engine.set_key_bindings(KeyBindings::pc());
     backend.clipboard = Some(clipboard.to_string());
     backend.push_event(down(12, 20, 1));
     backend.push_event(up(12, 20));
@@ -354,9 +358,13 @@ fn each_paste_reads_the_clipboard_once_and_pastes_it() {
         ("Jane Doe".to_string(), 1)
     );
     assert_eq!(
-        paste_once(TextField::new(), "Jane Doe", Modifiers::GUI),
+        paste_once(
+            TextField::new().key_bindings(KeyBindings::mac()),
+            "Jane Doe",
+            Modifiers::GUI
+        ),
         ("Jane Doe".to_string(), 1),
-        "Command+V works like Ctrl+V"
+        "Command+V pastes with the macOS bindings"
     );
 }
 
@@ -1111,8 +1119,8 @@ const SECRET: &str = "ab-cd ef";
 /// A secret with spaces, dashes and symbols, some of them at the ends.
 const SYMBOLS: &str = " p@ss-w0rd!! x_y ";
 
-/// The modifiers that make an editing key move or delete by word.
-const WORD_KEYS: [Modifiers; 2] = [Modifiers::CTRL, Modifiers::ALT];
+/// The modifiers that make an editing key move or delete by word (Windows and Linux bindings).
+const WORD_KEYS: [Modifiers; 1] = [Modifiers::CTRL];
 
 /// A focused masked field holding `text`, with the caret at the end.
 fn masked(text: &str) -> (WidgetCache, u32) {

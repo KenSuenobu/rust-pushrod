@@ -37,6 +37,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#441] Password fields show an indicator while Caps Lock is on [KenSuenobu]
+- [#440] Text editing key bindings per platform (`KeyBindings`, `EditCommand`), replaceable for the engine or one field; AltGr no longer runs a command [KenSuenobu]
 
 ## [0.4.11] - 2026-12-10
 

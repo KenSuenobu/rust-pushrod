@@ -1519,6 +1519,18 @@ pub struct EventCtx {
     clipboard_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
+    key_bindings: std::sync::Arc<crate::text::KeyBindings>,
+    history_requests: Vec<HistoryRequest>,
+}
+
+/// An Undo or Redo a `Widget` asked for with [`EventCtx::request_undo`] or
+/// [`EventCtx::request_redo`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HistoryRequest {
+    /// Run the Undo action.
+    Undo,
+    /// Run the Redo action.
+    Redo,
 }
 
 impl EventCtx {
@@ -1559,6 +1571,48 @@ impl EventCtx {
     /// * `on` - Whether Caps Lock is on.
     pub(crate) fn set_caps_lock(&mut self, on: bool) {
         self.caps_lock = on;
+    }
+
+    /// Returns the engine's text editing key bindings (see [`Engine::set_key_bindings`]), for a
+    /// `Widget` that edits text.
+    ///
+    /// # Returns
+    ///
+    /// The bindings; the platform's defaults unless the application replaced them.
+    ///
+    /// [`Engine::set_key_bindings`]: crate::engine::Engine::set_key_bindings
+    pub fn key_bindings(&self) -> &crate::text::KeyBindings {
+        &self.key_bindings
+    }
+
+    /// Records the engine's key bindings, for [`EventCtx::key_bindings`].
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings.
+    pub(crate) fn set_key_bindings(&mut self, bindings: std::sync::Arc<crate::text::KeyBindings>) {
+        self.key_bindings = bindings;
+    }
+
+    /// Asks the engine to run its Undo action, so the edit comes off the one undo stack.  Does
+    /// nothing if the application has no bound Undo action (see
+    /// [`Engine::add_undo_actions`](crate::engine::Engine::add_undo_actions)) or it is disabled.
+    pub fn request_undo(&mut self) {
+        self.history_requests.push(HistoryRequest::Undo);
+    }
+
+    /// Asks the engine to run its Redo action; see [`EventCtx::request_undo`].
+    pub fn request_redo(&mut self) {
+        self.history_requests.push(HistoryRequest::Redo);
+    }
+
+    /// Takes the Undo and Redo requests the `Widget`s made, in order.
+    ///
+    /// # Returns
+    ///
+    /// The requests.
+    pub(crate) fn take_history_requests(&mut self) -> Vec<HistoryRequest> {
+        std::mem::take(&mut self.history_requests)
     }
 
     /// Asks to paste, for the `Widget` currently handling an event.

@@ -80,6 +80,10 @@ pub fn listen() -> Engine<Form> {
 | `masked_word_stops(stops)` | `bool` | `false` | `true` lets the word keys and double click stop between words while a password is hidden. |
 | `masked_copy(allowed)` | `bool` | `false` | `true` lets Copy and Cut work in a password field, hidden or revealed. |
 | `caps_lock_warning(on)` | `bool` | `true` with `password()`, otherwise `false` | Shows the [Caps Lock indicator](#caps-lock-warning) while the field has the focus and Caps Lock is on. Any field may turn it on. |
+| `key_bindings(bindings)` | `KeyBindings` | the engine's (`KeyBindings::platform()`) | Gives this field its own [key bindings](#key-bindings), in place of the engine's. Also the `key_bindings` property (`"default"`, `"pc"` or `"mac"`; `"custom"` once changed with the methods below, and read only). |
+| `bind_key(key, modifiers, command)` | `Key`, `Modifiers`, `EditCommand` | none | Binds a key to a command in this field only. |
+| `unbind_key(key, modifiers)` | `Key`, `Modifiers` | none | Makes a key do nothing in this field only. |
+| `rebind_key(command, key, modifiers)` | `EditCommand`, `Key`, `Modifiers` | none | Moves a command to one key in this field only: the command's other keys stop running it here. |
 | `with_mask(template)` | `&str` | none | Restricts the text to a mask. Replaces any validator. |
 | `with_validator(v)` | `impl Validator` | none | Restricts the text with your own rules. Replaces any mask. |
 | `with_leading(accessory)` / `with_trailing(accessory)` | `Accessory` | none | Puts a button inside the edit area, at the left or right edge. |
@@ -140,18 +144,23 @@ A **password field turns the input method off** while it has the focus: it repor
 
 ## Keys and mouse
 
-With the keyboard focus (click it, or Tab to it):
+With the keyboard focus (click it, or Tab to it) the field looks each key up in its [key bindings](#key-bindings). These are the defaults:
 
-| Key | Does |
-|---|---|
-| Left, Right | Move the caret; with a selection and no Shift, collapse it to that edge. |
-| Alt or Ctrl with Left, Right | Move by word. In a hidden password, to the start or end. |
-| Home, End | Jump to the start or end. |
-| Shift with any of the above | Extend the selection. |
-| Backspace, Delete | Remove a character, or the selection; with Alt or Ctrl, a word (in a hidden password, everything before or after the caret). |
-| Ctrl or Command with `A` | Select all. |
-| Ctrl or Command with `C`, `X`, `V` | Copy, cut, paste. |
-| Return | Emits `EditingFinished`. |
+| Key | Windows and Linux | macOS |
+|---|---|---|
+| Left, Right | Move the caret; with a selection and no Shift, collapse it to that edge. | Same. |
+| Move by word | Ctrl+Left, Ctrl+Right | Option+Left, Option+Right |
+| Start or end of line | Home, End | Cmd+Left, Cmd+Right, Home, End; Ctrl+A, Ctrl+E |
+| Extend the selection | The same keys with Shift. | Same. |
+| Backspace, Delete | Remove a character, or the selection. | Same. |
+| Delete a word | Ctrl+Backspace, Ctrl+Delete | Option+Backspace, Option+Delete |
+| Delete to the start or end of the line | none | Cmd+Backspace, Ctrl+K (to the end) |
+| Select all | Ctrl+A | Cmd+A |
+| Copy, cut, paste | Ctrl+C, Ctrl+X, Ctrl+V; Ctrl+Insert, Shift+Delete, Shift+Insert | Cmd+C, Cmd+X, Cmd+V |
+| Undo, redo | Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | Cmd+Z; Cmd+Shift+Z |
+| Return | Emits `EditingFinished`. | Same. |
+
+In a hidden password, a word key goes to the start or end, and a word delete removes everything before or after the caret. Keys that are not bound do nothing in the field: Alt+Left on Windows and Linux does not move the caret, and the key goes on to the rest of the window.
 
 | Mouse | Does |
 |---|---|
@@ -159,6 +168,53 @@ With the keyboard focus (click it, or Tab to it):
 | Drag | Selects from the press to the pointer. |
 | Double click | Selects a word (in a hidden password, everything). |
 | Triple click | Selects everything. |
+
+## Key bindings
+
+The field does not match keys itself. It asks the key bindings (`pushrod::text::KeyBindings`) which `EditCommand` a key press runs, so each platform keeps its own conventions and an application can change them.
+
+```mermaid
+flowchart LR
+    K[Key press] --> F{Field has its own bindings or changes?}
+    F -- yes --> O[Field bindings, then its bind_key, unbind_key and rebind_key changes]
+    F -- no --> E[Engine bindings: KeyBindings::platform or Engine::set_key_bindings]
+    O --> L{Ctrl and Alt both held?}
+    E --> L
+    L -- "yes: AltGr" --> T[Not a command: the text event types the character]
+    L -- no --> C[EditCommand]
+    C --> R[Move, select, delete, copy, cut, paste]
+    C --> U[Undo and redo: the engine's Undo and Redo actions]
+```
+
+- **Presets.** `KeyBindings::pc()` (Windows and Linux), `KeyBindings::mac()` (macOS, with the Emacs keys), and `KeyBindings::platform()`, which picks by `target_os` and is the default.
+- **Commands.** `EditCommand` is `Move(motion)`, `Select(motion)` (a `Motion` is `Left`, `Right`, `WordLeft`, `WordRight`, `LineStart` or `LineEnd`), `DeleteBack`, `DeleteForward`, `DeleteWordBack`, `DeleteWordForward`, `DeleteToLineStart`, `DeleteToLineEnd`, `SelectAll`, `Copy`, `Cut`, `Paste`, `Undo` and `Redo`.
+- **The whole application.** `Engine::set_key_bindings(bindings)` replaces the bindings for every text field. Change a preset with `bind`, `unbind`, `unbind_command` and `rebind` before passing it in.
+- **One field.** `key_bindings(..)` gives the field a set of its own; `bind_key`, `unbind_key` and `rebind_key` change single keys, on top of the engine's bindings. Other fields are not affected.
+- **AltGr.** On Windows, AltGr arrives as Ctrl+Alt, and on Polish, German and other layouts AltGr+C or AltGr+V types a character. `KeyBindings::pc()` turns the AltGr guard on, so a press with both Ctrl and Alt is never a command and the character from the text event is typed. `KeyBindings::mac()` leaves it off, because Option is not AltGr there. `set_altgr_guard` changes it.
+- **Undo and redo.** The field does not keep its own history. `Undo` and `Redo` run the engine's Undo and Redo actions (`Engine::add_undo_actions`), so the field's edits stay on the one undo stack. Without those actions they do nothing.
+- **Menus.** `MenuItem::edit_command(command, engine.key_bindings())` fills a menu item's shortcut text from the active bindings, so macOS shows `Cmd+C` and the others show `Ctrl+C`.
+
+```rust
+use pushrod::engine::Engine;
+use pushrod::geometry::size;
+use pushrod::input::{Key, Modifiers};
+use pushrod::text::{EditCommand, KeyBindings};
+use pushrod_widgets::text_field::TextField;
+
+let mut engine: Engine<()> = Engine::new(size(400, 200), 30);
+
+// Every field in the application uses the macOS keys.
+engine.set_key_bindings(KeyBindings::mac());
+
+// This one field selects all with F2 instead.
+engine.add_widget(
+    TextField::new()
+        .rebind_key(EditCommand::SelectAll, Key::F(2), Modifiers::empty())
+        .at(10, 10),
+);
+```
+
+Try it on the Showcase **Text Field** page: the *Mac keys* field uses the macOS bindings on any platform, the *F2 selects* field has Select All on F2, and the property panel's `key_bindings` setting cycles a field through `default`, `pc` and `mac`.
 
 ## Password fields
 

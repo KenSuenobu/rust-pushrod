@@ -91,9 +91,13 @@ pub fn composition_log() -> Engine<Vec<String>> {
 }
 ```
 
+## Key bindings and AltGr
+
+An input method and a shortcut can claim the same press, and AltGr is the common case. On Windows, AltGr arrives as Ctrl+Alt, so on a Polish or German layout AltGr+C or AltGr+V types a character and also looks like Ctrl+Alt+C or Ctrl+Alt+V. A text widget should therefore look keys up in `KeyBindings` (see [Key bindings](../widgets/text-field.md#key-bindings)) instead of matching them itself: with `KeyBindings::pc()`, a press with both Ctrl and Alt held is never a command, and the character arrives as `InputEvent::Text` and is typed.
+
 ## Making your own text widget work with an IME
 
-A widget that edits text needs three things:
+A widget that edits text needs three things (and, for its keys, the engine's `KeyBindings` from `EventCtx::key_bindings`):
 
 1. **Return `true` from `Widget::accepts_text_input`**, so the engine starts text input while the
    widget has the focus.

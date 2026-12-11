@@ -275,6 +275,68 @@ fn the_text_field_page_shows_the_input_method_off_and_kept_on_for_passwords() {
             (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::PasswordHidden, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::On),
+            // The two key binding demos are normal fields.
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
         ]
     );
+}
+
+#[test]
+fn the_text_field_page_shows_the_key_bindings_demos() {
+    use pushrod::input::{Key, Modifiers};
+    use pushrod::registry::PropertyValue;
+    use pushrod::widget::Widget;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Text Field");
+    let fields = children_of_type::<TextField>(&mut engine, root);
+    let names: Vec<String> = fields
+        .iter()
+        .map(|id| {
+            let field = engine.widgets().get_as::<TextField>(*id).unwrap();
+
+            field
+                .properties()
+                .into_iter()
+                .find_map(|p| match (p.name.as_str(), p.value) {
+                    ("key_bindings", PropertyValue::Text(name)) => Some(name),
+                    _ => None,
+                })
+                .unwrap()
+        })
+        .collect();
+
+    // Only the "Mac keys" field has a set of its own, and the F2 field has a change of its own.
+    assert_eq!(
+        names,
+        vec!["default", "default", "default", "default", "mac", "custom"]
+    );
+
+    // F2 selects all in the last field, and Ctrl+A does not.
+    let last = *fields.last().unwrap();
+
+    engine.widgets().set_focus(last);
+
+    for (key, modifiers, selected) in [
+        (Key::Char('a'), Modifiers::CTRL, false),
+        (Key::F(2), Modifiers::empty(), true),
+    ] {
+        engine.dispatch(
+            pushrod::input::InputEvent::KeyDown {
+                key,
+                modifiers,
+                repeat: false,
+            },
+            &mut state,
+        );
+
+        let text = engine
+            .widgets()
+            .get_as::<TextField>(last)
+            .unwrap()
+            .selected_text();
+
+        assert_eq!(!text.is_empty(), selected, "{key:?}");
+    }
 }

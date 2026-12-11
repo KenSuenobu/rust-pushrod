@@ -19,9 +19,9 @@
 //! mask or validator, and accessory buttons inside the edit area.
 //!
 //! * **Typing and editing:** typed text goes in at the caret, replacing the selection.
-//!   Backspace and Delete remove a character (or the selection; with Alt or Ctrl, a word).
-//! * **Caret and selection:** Left, Right, Home and End move the caret (Alt or Ctrl moves by
-//!   word); with Shift they extend the selection.  Clicking places the caret, dragging selects,
+//!   Backspace and Delete remove a character (or the selection, or a word; see below).
+//! * **Caret and selection:** Left, Right, Home and End move the caret (by word with Ctrl on
+//!   Windows and Linux, Option on macOS); with Shift they extend the selection.  Clicking places the caret, dragging selects,
 //!   a double click selects a word, a triple click selects all.  The caret blinks while the
 //!   field has the focus.
 //! * **Input methods (IME):** the composition text is drawn underlined at the caret and stays
@@ -75,6 +75,7 @@ use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
+use pushrod::text::{EditCommand, KeyBindings, Motion};
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -179,6 +180,14 @@ impl MaskedInputMethod {
     }
 }
 
+/// One change a field makes to the key bindings it uses; see [`TextField::bind_key`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KeyEdit {
+    Bind(Key, Modifiers, EditCommand),
+    Unbind(Key, Modifiers),
+    Rebind(EditCommand, Key, Modifiers),
+}
+
 /// Where the parts of a field are, in the field's own coordinates.
 #[derive(Debug, Clone, Copy, Default)]
 struct Layout {
@@ -238,6 +247,8 @@ pub struct TextField {
     masked_input_method: MaskedInputMethod,
     masked_word_stops: bool,
     masked_copy: bool,
+    key_base: Option<KeyBindings>,
+    key_edits: Vec<KeyEdit>,
     mask: Option<Mask>,
     validator: Option<Box<dyn Validator>>,
     leading: Option<Accessory>,
@@ -307,6 +318,7 @@ impl Widget for TextField {
         ));
         list.push(Property::bool("masked_word_stops", self.masked_word_stops));
         list.push(Property::bool("masked_copy", self.masked_copy));
+        list.push(Property::text("key_bindings", self.key_bindings_name()));
         list.push(Property::bool(
             "caps_lock_warning",
             self.warns_of_caps_lock(),
@@ -352,6 +364,24 @@ impl Widget for TextField {
                 let b = expect_bool(name, value)?;
 
                 track(self, |w| w.masked_copy = b)
+            }
+            "key_bindings" => {
+                let keys = match expect_text(name, value)? {
+                    "default" => None,
+                    "pc" => Some(KeyBindings::pc()),
+                    "mac" => Some(KeyBindings::mac()),
+                    _ => {
+                        return Err(Error::property(
+                            name,
+                            "expected \"default\", \"pc\" or \"mac\"",
+                        ));
+                    }
+                };
+
+                track(self, |w| {
+                    w.key_base = keys;
+                    w.key_edits.clear();
+                })
             }
             "caps_lock_warning" => {
                 let on = expect_bool(name, value)?;
@@ -770,6 +800,8 @@ impl TextField {
             masked_input_method: MaskedInputMethod::Off,
             masked_word_stops: false,
             masked_copy: false,
+            key_base: None,
+            key_edits: Vec::new(),
             mask: None,
             validator: None,
             leading: None,
@@ -981,6 +1013,79 @@ impl TextField {
     #[must_use]
     pub fn masked_copy(mut self, allowed: bool) -> Self {
         self.masked_copy = allowed;
+        self
+    }
+
+    /// Gives this field its own key bindings, in place of the engine's (see
+    /// `Engine::set_key_bindings`).  Later [`bind_key`](Self::bind_key),
+    /// [`unbind_key`](Self::unbind_key) and [`rebind_key`](Self::rebind_key) calls change this
+    /// set.  Other fields are not affected.
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings for this field.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn key_bindings(mut self, bindings: KeyBindings) -> Self {
+        self.key_base = Some(bindings);
+        self.key_edits.clear();
+        self
+    }
+
+    /// Adds a key binding to this field only, on top of the engine's bindings (or the set from
+    /// [`key_bindings`](Self::key_bindings)).  The key's old binding is replaced.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers that must be held, exactly.
+    /// * `command` - What the key does in this field.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn bind_key(mut self, key: Key, modifiers: Modifiers, command: EditCommand) -> Self {
+        self.key_edits.push(KeyEdit::Bind(key, modifiers, command));
+        self
+    }
+
+    /// Removes a key binding in this field only: the key does nothing here.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers that must be held, exactly.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn unbind_key(mut self, key: Key, modifiers: Modifiers) -> Self {
+        self.key_edits.push(KeyEdit::Unbind(key, modifiers));
+        self
+    }
+
+    /// Moves a command to one key in this field only: every key that ran the command stops
+    /// doing so here, and the new key runs it.  `rebind_key(EditCommand::SelectAll, Key::F(2),
+    /// Modifiers::empty())` makes F2 select all, whatever the platform's own key was.
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command.
+    /// * `key` - Its new key.
+    /// * `modifiers` - The modifiers that must be held, exactly.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn rebind_key(mut self, command: EditCommand, key: Key, modifiers: Modifiers) -> Self {
+        self.key_edits
+            .push(KeyEdit::Rebind(command, key, modifiers));
         self
     }
 
@@ -1357,6 +1462,46 @@ impl TextField {
         self.restart_blink();
     }
 
+    /// Names the field's key bindings, as the `key_bindings` property holds them.
+    ///
+    /// # Returns
+    ///
+    /// `"default"` when the field follows the engine, `"pc"` or `"mac"` for an unchanged preset,
+    /// otherwise `"custom"`.
+    fn key_bindings_name(&self) -> &'static str {
+        match (&self.key_base, self.key_edits.is_empty()) {
+            (None, true) => "default",
+            (Some(keys), true) if *keys == KeyBindings::pc() => "pc",
+            (Some(keys), true) if *keys == KeyBindings::mac() => "mac",
+            _ => "custom",
+        }
+    }
+
+    /// Looks up the command a key press runs in this field: the field's own bindings if it has
+    /// any, else the engine's, then this field's changes.
+    fn command_for(&self, key: Key, modifiers: Modifiers, ctx: &EventCtx) -> Option<EditCommand> {
+        if self.key_base.is_none() && self.key_edits.is_empty() {
+            return ctx.key_bindings().command(key, modifiers);
+        }
+
+        let mut keys = self
+            .key_base
+            .clone()
+            .unwrap_or_else(|| ctx.key_bindings().clone());
+
+        for edit in &self.key_edits {
+            match *edit {
+                KeyEdit::Bind(k, m, c) => keys.bind(k, m, c),
+                KeyEdit::Unbind(k, m) => {
+                    keys.unbind(k, m);
+                }
+                KeyEdit::Rebind(c, k, m) => keys.rebind(c, k, m),
+            }
+        }
+
+        keys.command(key, modifiers)
+    }
+
     /// Returns whether word commands must treat the text as one word, so they show nothing about
     /// a hidden password.
     fn is_one_word(&self) -> bool {
@@ -1578,74 +1723,16 @@ impl TextField {
         }
     }
 
-    /// Handles a key press.
+    /// Handles a key press: looks the key up in the key bindings and runs its command.
     fn on_key(&mut self, key: Key, modifiers: Modifiers, ctx: &mut EventCtx) -> Propagation {
-        let shift = modifiers.contains(Modifiers::SHIFT);
-        let command = modifiers.intersects(Modifiers::CTRL | Modifiers::GUI);
-        let word = modifiers.intersects(Modifiers::ALT | Modifiers::CTRL);
-        let (from, to) = self.selection();
-        let has_selection = from != to;
+        if let Some(command) = self.command_for(key, modifiers, ctx) {
+            self.run_command(command, ctx);
+            return Propagation::Stop;
+        }
 
         match key {
-            Key::Char(c) if command => {
-                self.shortcut(c, ctx);
-                Propagation::Stop
-            }
+            // The typed character arrives as a text event; the key itself is not a command.
             Key::Char(_) => Propagation::Stop,
-            Key::Left => {
-                let target = if has_selection && !shift {
-                    from
-                } else if word {
-                    self.word_before(self.caret)
-                } else {
-                    self.caret.saturating_sub(1)
-                };
-
-                self.move_caret(target, shift);
-                Propagation::Stop
-            }
-            Key::Right => {
-                let target = if has_selection && !shift {
-                    to
-                } else if word {
-                    self.word_after(self.caret)
-                } else {
-                    self.caret + 1
-                };
-
-                self.move_caret(target, shift);
-                Propagation::Stop
-            }
-            Key::Home => {
-                self.move_caret(0, shift);
-                Propagation::Stop
-            }
-            Key::End => {
-                self.move_caret(self.chars.len(), shift);
-                Propagation::Stop
-            }
-            Key::Backspace => {
-                if has_selection {
-                    self.delete_range(from, to, ctx);
-                } else if word {
-                    self.delete_range(self.word_before(self.caret), self.caret, ctx);
-                } else if self.caret > 0 {
-                    self.delete_range(self.caret - 1, self.caret, ctx);
-                }
-
-                Propagation::Stop
-            }
-            Key::Delete => {
-                if has_selection {
-                    self.delete_range(from, to, ctx);
-                } else if word {
-                    self.delete_range(self.caret, self.word_after(self.caret), ctx);
-                } else if self.caret < self.chars.len() {
-                    self.delete_range(self.caret, self.caret + 1, ctx);
-                }
-
-                Propagation::Stop
-            }
             Key::Return | Key::KpEnter => {
                 ctx.emit(Event::EditingFinished { id: self.get_id() });
                 Propagation::Continue
@@ -1654,24 +1741,75 @@ impl TextField {
         }
     }
 
-    /// Runs a clipboard or select-all shortcut: `a`, `c`, `x` or `v`.
-    fn shortcut(&mut self, c: char, ctx: &mut EventCtx) {
-        let (from, to) = self.selection();
-        let copyable = (!self.password || self.masked_copy) && from != to;
+    /// Returns where a motion takes the caret.
+    fn motion_target(&self, motion: Motion) -> usize {
+        match motion {
+            Motion::Left => self.caret.saturating_sub(1),
+            Motion::Right => self.caret + 1,
+            Motion::WordLeft => self.word_before(self.caret),
+            Motion::WordRight => self.word_after(self.caret),
+            Motion::LineStart => 0,
+            Motion::LineEnd => self.chars.len(),
+            _ => self.caret,
+        }
+    }
 
-        match c.to_ascii_lowercase() {
-            'a' => {
+    /// Deletes the selection, or else the range from the caret to `target`.
+    fn delete_selection_or_to(&mut self, target: usize, ctx: &mut EventCtx) {
+        let (from, to) = self.selection();
+
+        if from != to {
+            self.delete_range(from, to, ctx);
+        } else if target != self.caret {
+            self.delete_range(target.min(self.caret), target.max(self.caret), ctx);
+        }
+    }
+
+    /// Runs an edit command.
+    fn run_command(&mut self, command: EditCommand, ctx: &mut EventCtx) {
+        let (from, to) = self.selection();
+        let has_selection = from != to;
+        let copyable = (!self.password || self.masked_copy) && has_selection;
+
+        match command {
+            // A plain Left or Right collapses a selection to its near edge.
+            EditCommand::Move(Motion::Left) if has_selection => self.move_caret(from, false),
+            EditCommand::Move(Motion::Right) if has_selection => self.move_caret(to, false),
+            EditCommand::Move(motion) => self.move_caret(self.motion_target(motion), false),
+            EditCommand::Select(motion) => self.move_caret(self.motion_target(motion), true),
+            EditCommand::DeleteBack => {
+                self.delete_selection_or_to(self.motion_target(Motion::Left), ctx)
+            }
+            EditCommand::DeleteForward => self.delete_selection_or_to(
+                self.motion_target(Motion::Right).min(self.chars.len()),
+                ctx,
+            ),
+            EditCommand::DeleteWordBack => {
+                self.delete_selection_or_to(self.motion_target(Motion::WordLeft), ctx)
+            }
+            EditCommand::DeleteWordForward => {
+                self.delete_selection_or_to(self.motion_target(Motion::WordRight), ctx)
+            }
+            EditCommand::DeleteToLineStart => {
+                self.delete_selection_or_to(self.motion_target(Motion::LineStart), ctx)
+            }
+            EditCommand::DeleteToLineEnd => {
+                self.delete_selection_or_to(self.motion_target(Motion::LineEnd), ctx)
+            }
+            EditCommand::SelectAll => {
                 self.anchor = 0;
                 self.caret = self.chars.len();
                 self.restart_blink();
             }
-            'c' if copyable => ctx.set_clipboard_text(self.selected_text()),
-            'x' if copyable => {
+            EditCommand::Copy if copyable => ctx.set_clipboard_text(self.selected_text()),
+            EditCommand::Cut if copyable => {
                 ctx.set_clipboard_text(self.selected_text());
                 self.delete_range(from, to, ctx);
             }
             // The engine reads the clipboard only now, and answers with `Event::PasteText`.
-            'v' => ctx.request_paste(),
+            EditCommand::Paste => ctx.request_paste(),
+            EditCommand::Undo => ctx.request_undo(),
+            EditCommand::Redo => ctx.request_redo(),
             _ => {}
         }
     }

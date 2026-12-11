@@ -428,6 +428,43 @@ impl MenuItem {
         self
     }
 
+    /// Sets the shortcut text from the text editing key bindings, so a menu or context menu
+    /// shows the keys the fields really use: Cmd on macOS, Ctrl elsewhere.  Pass
+    /// `Engine::key_bindings()` for the active bindings.  An empty text results when no key runs
+    /// the command.
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The edit command the item stands for.
+    /// * `bindings` - The key bindings in use.
+    ///
+    /// # Returns
+    ///
+    /// The item, for chaining.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use pushrod::text::{EditCommand, KeyBindings};
+    /// use pushrod_widgets::menu::MenuItem;
+    ///
+    /// let copy = MenuItem::new("_Copy").edit_command(EditCommand::Copy, &KeyBindings::mac());
+    ///
+    /// assert_eq!(copy.get_shortcut_text(), "Cmd+C");
+    /// ```
+    #[must_use]
+    pub fn edit_command(
+        mut self,
+        command: pushrod::text::EditCommand,
+        bindings: &pushrod::text::KeyBindings,
+    ) -> Self {
+        self.shortcut = bindings
+            .shortcut_for(command)
+            .map(|shortcut| shortcut_label(&shortcut))
+            .unwrap_or_default();
+        self
+    }
+
     /// Makes this a check item: it shows a check mark while checked, and choosing it flips it.
     ///
     /// # Arguments

@@ -109,6 +109,9 @@ pub struct WidgetCache {
     clipboard_write: Option<String>,
     /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
     caps_lock: bool,
+    /// The text editing key bindings, for [`EventCtx::key_bindings`].
+    key_bindings: std::sync::Arc<crate::text::KeyBindings>,
+    history_requests: Vec<crate::event::HistoryRequest>,
     removed: HashSet<WidgetId>,
     released_textures: Vec<WidgetId>,
     layout_hints: HashMap<WidgetId, SizeHint>,
@@ -167,6 +170,8 @@ impl WidgetCache {
             paste_requests: Vec::new(),
             clipboard_write: None,
             caps_lock: false,
+            key_bindings: std::sync::Arc::default(),
+            history_requests: Vec::new(),
             removed: HashSet::new(),
             released_textures: Vec::new(),
             layout_hints: HashMap::new(),
@@ -196,7 +201,36 @@ impl WidgetCache {
         let mut ctx = EventCtx::default();
 
         ctx.set_caps_lock(self.caps_lock);
+        ctx.set_key_bindings(self.key_bindings.clone());
         ctx
+    }
+
+    /// Replaces the text editing key bindings that `Widget`s read with
+    /// [`EventCtx::key_bindings`].
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The new bindings.
+    pub fn set_key_bindings(&mut self, bindings: crate::text::KeyBindings) {
+        self.key_bindings = std::sync::Arc::new(bindings);
+    }
+
+    /// Returns the text editing key bindings.
+    ///
+    /// # Returns
+    ///
+    /// The bindings.
+    pub fn key_bindings(&self) -> &crate::text::KeyBindings {
+        &self.key_bindings
+    }
+
+    /// Takes the Undo and Redo requests `Widget`s made since the last call.
+    ///
+    /// # Returns
+    ///
+    /// The requests, in order.
+    pub(crate) fn take_history_requests(&mut self) -> Vec<crate::event::HistoryRequest> {
+        std::mem::take(&mut self.history_requests)
     }
 
     /// Takes the paste requests `Widget`s made with
@@ -844,6 +878,7 @@ impl WidgetCache {
         self.animating.extend(ctx.take_animation_requests());
 
         self.paste_requests.extend(ctx.take_paste_requests());
+        self.history_requests.extend(ctx.take_history_requests());
 
         if let Some(text) = ctx.take_clipboard_write() {
             self.clipboard_write = Some(text);

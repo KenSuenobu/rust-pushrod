@@ -2850,7 +2850,29 @@ impl<S> Engine<S> {
             // A wake-up only ends the wait; the posted events are drained by the loop.
             InputEvent::Wake => Vec::new(),
 
-            remaining_event => self.widget_cache.handle_event(remaining_event),
+            remaining_event => {
+                let generated = self.widget_cache.handle_event(remaining_event);
+
+                self.run_history_requests();
+                generated
+            }
+        }
+    }
+
+    /// Runs the Undo and Redo actions that `Widget`s asked for with
+    /// [`EventCtx::request_undo`](crate::event::EventCtx::request_undo) and `request_redo`, as a
+    /// key shortcut would, so a text field's edits stay on the one undo stack.
+    fn run_history_requests(&mut self) {
+        for request in self.widget_cache.take_history_requests() {
+            let Some((undo, redo)) = self.undo.bound_actions() else {
+                continue;
+            };
+            let action = match request {
+                crate::event::HistoryRequest::Undo => undo,
+                crate::event::HistoryRequest::Redo => redo,
+            };
+
+            self.actions.trigger(&mut self.widget_cache, action);
         }
     }
 
@@ -3048,6 +3070,26 @@ impl<S> Engine<S> {
     /// `true` if it is used (the default).
     pub fn secure_input(&self) -> bool {
         self.secure_input
+    }
+
+    /// Sets the text editing key bindings for the whole application.  Every text editor uses
+    /// them unless it has its own (see `TextField::key_bindings`).  The default is
+    /// [`KeyBindings::platform`](crate::text::KeyBindings::platform).
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings.
+    pub fn set_key_bindings(&mut self, bindings: crate::text::KeyBindings) {
+        self.widget_cache.set_key_bindings(bindings);
+    }
+
+    /// Returns the text editing key bindings, for showing shortcut labels in a menu.
+    ///
+    /// # Returns
+    ///
+    /// The bindings in use.
+    pub fn key_bindings(&self) -> &crate::text::KeyBindings {
+        self.widget_cache.key_bindings()
     }
 
     /// Keeps two registered actions enabled only when there is something to undo and redo.
