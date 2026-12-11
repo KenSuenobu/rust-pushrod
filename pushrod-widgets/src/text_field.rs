@@ -1070,7 +1070,7 @@ impl TextField {
         let left = leading.x + leading.w as i32 + PADDING as i32;
 
         // The indicator sits before the trailing accessory, if there is one.  A field too narrow
-        // to fit it clear of the leading accessory goes without.
+        // to fit it clear of the leading accessory, or too short to hold it, goes without.
         let caps_right = match self.trailing {
             Some(_) => trailing.x - PADDING as i32,
             None => edit.x + edit.w as i32 - CAPS_INSET as i32,
@@ -1085,7 +1085,10 @@ impl TextField {
                     CAPS_HEIGHT,
                 )
             })
-            .filter(|area| area.x >= leading.x + leading.w as i32);
+            .filter(|area| {
+                area.x >= leading.x + leading.w as i32
+                    && area.y + area.h as i32 <= edit.y + edit.h as i32
+            });
         let right = caps.map_or(trailing.x, |area| area.x) - PADDING as i32;
 
         Layout {

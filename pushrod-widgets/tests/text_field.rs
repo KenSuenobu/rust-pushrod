@@ -1060,6 +1060,20 @@ fn a_field_too_narrow_for_the_indicator_goes_without() {
 }
 
 #[test]
+fn a_field_too_short_for_the_indicator_goes_without() {
+    // The edit area is 4 px shorter than the field, and the indicator needs 17 px of it.
+    for (height, shown) in [(18, false), (20, false), (21, true)] {
+        let (cache, id) = focused_with_caps(TextField::new().password().size(160, height));
+
+        assert_eq!(
+            caps_bar(get(&cache, id)).is_some(),
+            shown,
+            "height {height}"
+        );
+    }
+}
+
+#[test]
 fn the_description_says_caps_lock_is_on_while_the_indicator_shows() {
     let (mut cache, id) = focused_with_caps(TextField::new().password());
 
@@ -1084,9 +1098,10 @@ fn the_description_says_caps_lock_is_on_while_the_indicator_shows() {
     );
 }
 
-/// Runs an engine with a password field over a headless backend whose Caps Lock is on, clicking the
-/// field, and returns whether the field's last paint had the indicator.
-fn run_with_caps(caps_lock: bool) -> bool {
+/// Runs an engine with a password field over a headless backend with the given Caps Lock state,
+/// clicking the field and pressing the given keys, and returns whether the field's last paint had
+/// the indicator.
+fn run_with_caps(caps_lock: bool, keys: &[InputEvent]) -> bool {
     let mut engine: Engine = Engine::new(size(400, 200), 60);
     let id = engine.add_widget(TextField::new().password().at(10, 10));
     let mut backend = HeadlessBackend::new(size(400, 200));
@@ -1094,6 +1109,11 @@ fn run_with_caps(caps_lock: bool) -> bool {
     backend.caps_lock = caps_lock;
     backend.push_event(down(22, 22, 1));
     backend.push_event(up(22, 22));
+
+    for key in keys {
+        backend.push_event(key.clone());
+    }
+
     engine.on_idle(|_, ui| ui.shutdown());
     engine.run(&mut backend, ());
 
@@ -1110,6 +1130,12 @@ fn run_with_caps(caps_lock: bool) -> bool {
 
 #[test]
 fn the_engine_gives_a_focused_field_the_backends_caps_lock_state() {
-    assert!(run_with_caps(true));
-    assert!(!run_with_caps(false));
+    assert!(run_with_caps(true, &[]));
+    assert!(!run_with_caps(false, &[]));
+}
+
+#[test]
+fn a_scripted_key_press_agrees_with_the_headless_backends_caps_lock_state() {
+    assert!(run_with_caps(true, &[caps_key(false)]));
+    assert!(!run_with_caps(false, &[caps_key(true)]));
 }

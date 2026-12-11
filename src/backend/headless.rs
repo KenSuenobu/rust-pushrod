@@ -35,7 +35,7 @@ use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::font::FontRegistry;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
-use crate::input::InputEvent;
+use crate::input::{InputEvent, Modifiers};
 use crate::paint::{CachePolicy, Painter, TextStyle};
 use crate::widget::WidgetId;
 use std::collections::{HashMap, VecDeque};
@@ -546,13 +546,28 @@ impl Backend for HeadlessBackend {
     ///
     /// # Returns
     ///
-    /// The scripted events, or [`InputEvent::Quit`] if there are none.
+    /// The scripted events, or [`InputEvent::Quit`] if there are none.  On key events,
+    /// [`Modifiers::CAPS_LOCK`] is set from [`HeadlessBackend::caps_lock`], whatever the script
+    /// said, so the two always agree.
     fn poll_events(&mut self, _wait: Option<Duration>) -> Vec<InputEvent> {
         if self.script.is_empty() {
             return vec![InputEvent::Quit];
         }
 
-        self.script.drain(..).collect()
+        let caps_lock = self.caps_lock;
+
+        self.script
+            .drain(..)
+            .map(|mut event| {
+                if let InputEvent::KeyDown { modifiers, .. } | InputEvent::KeyUp { modifiers, .. } =
+                    &mut event
+                {
+                    modifiers.set(Modifiers::CAPS_LOCK, caps_lock);
+                }
+
+                event
+            })
+            .collect()
     }
 
     /// A headless backend cannot be woken.

@@ -95,7 +95,7 @@ While a password field has the keyboard focus and Caps Lock is on, it draws an i
 
 - It shows as soon as the field gains the focus if Caps Lock is already on, follows the key while the field is focused, and hides when the focus leaves.
 - While it shows, the field's accessibility description includes "Caps Lock is on" (after the tooltip text, if there is one).
-- A field too narrow to fit it beside its leading accessory goes without.
+- A field too narrow to fit it beside its leading accessory, or less than 21 pixels high, goes without.
 - A tooltip on the indicator will come with [tooltips](https://github.com/KenSuenobu/rust-pushrod/issues/77); until then it has none.
 
 `caps_lock_warning(false)` turns it off, and `caps_lock_warning(true)` turns it on for a field that is not a password field. The setting is also the `caps_lock_warning` [property](../forms/property-introspection.md). The state comes from the backend through `EventCtx::caps_lock()`, so your own widgets can use it too.

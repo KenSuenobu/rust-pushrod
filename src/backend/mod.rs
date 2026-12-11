@@ -323,6 +323,10 @@ pub trait Backend {
     /// Returns whether Caps Lock is on right now.  The engine reads it on every pass, for
     /// [`EventCtx::caps_lock`](crate::event::EventCtx::caps_lock).
     ///
+    /// A backend that answers here must also set
+    /// [`Modifiers::CAPS_LOCK`](crate::input::Modifiers::CAPS_LOCK) on its key events to match,
+    /// because each key event updates the state too.
+    ///
     /// The default is `false`, for a backend that cannot tell.
     ///
     /// # Returns

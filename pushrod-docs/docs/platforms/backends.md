@@ -112,7 +112,7 @@ assert!(backend.frames > 0);
 
 Pointer events carry no modifier keys. A backend sends `InputEvent::ModifiersChanged(modifiers)` before each mouse press (the SDL2 backend does), and a widget reads the keys with `EventCtx::modifiers()`, for example to tell a Shift-click from a click. Key events update the same value.
 
-`Modifiers::CAPS_LOCK` can be set on a key event with nothing held, so test for the keys you want with `contains` or `intersects` rather than comparing the whole set. A widget that needs the lock state without waiting for a key reads `EventCtx::caps_lock()`: the engine asks the backend's `caps_lock()` on every pass. On `HeadlessBackend`, set the `caps_lock` field.
+`Modifiers::CAPS_LOCK` can be set on a key event with nothing held, so test for the keys you want with `contains` or `intersects` rather than comparing the whole set. A widget that needs the lock state without waiting for a key reads `EventCtx::caps_lock()`: the engine asks the backend's `caps_lock()` on every pass. Each key event updates the state too, so a backend that implements `caps_lock()` must set `CAPS_LOCK` on its key events to match. On `HeadlessBackend`, set the `caps_lock` field; it sets the flag on scripted key events for you.
 
 ## Rendering rules
 
