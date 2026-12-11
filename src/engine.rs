@@ -84,6 +84,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+/// Whether the primary selection is used by default: on for Linux and the BSDs, off elsewhere.
+const DEFAULT_PRIMARY_SELECTION: bool = cfg!(all(
+    unix,
+    not(target_os = "macos"),
+    not(target_os = "ios"),
+    not(target_os = "android")
+));
+
 /// How long an idle loop blocks waiting for an event before checking again, in milliseconds.
 const IDLE_WAIT_MS: u32 = 1000;
 
@@ -982,6 +990,8 @@ impl<S> Engine<S> {
     /// A new `Engine` with no `Widget`s other than the root, and no callbacks.
     pub fn new(size: Size, frame_rate: u32) -> Self {
         let mut widget_cache = WidgetCache::default();
+
+        widget_cache.set_primary_selection(DEFAULT_PRIMARY_SELECTION);
         widget_cache.add(Box::new(RootWidget::new(Size::new(size.w, size.h))));
 
         Self {
@@ -1006,12 +1016,7 @@ impl<S> Engine<S> {
             text_input_rect: None,
             secure_input: true,
             secure_input_on: false,
-            primary_selection: cfg!(all(
-                unix,
-                not(target_os = "macos"),
-                not(target_os = "ios"),
-                not(target_os = "android")
-            )),
+            primary_selection: DEFAULT_PRIMARY_SELECTION,
             standard_history_actions: None,
             window_active: true,
             accessibility: None,
@@ -3087,6 +3092,7 @@ impl<S> Engine<S> {
     /// * `on` - `true` to offer selections and paste them on a middle click.
     pub fn set_primary_selection(&mut self, on: bool) {
         self.primary_selection = on;
+        self.widget_cache.set_primary_selection(on);
     }
 
     /// Returns whether the primary selection is used (see [`Engine::set_primary_selection`]).

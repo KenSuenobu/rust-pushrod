@@ -1536,6 +1536,7 @@ pub struct EventCtx {
     primary_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
+    primary_selection: bool,
     key_bindings: Rc<KeyBindings>,
     history_requests: Vec<EditCommand>,
 }
@@ -1625,6 +1626,27 @@ impl EventCtx {
     /// * `on` - Whether Caps Lock is on.
     pub(crate) fn set_caps_lock(&mut self, on: bool) {
         self.caps_lock = on;
+    }
+
+    /// Returns whether the primary selection is in use, as set with
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection).  A
+    /// `Widget` that answers a middle click checks it, so the click passes through untouched when
+    /// the setting is off.
+    ///
+    /// # Returns
+    ///
+    /// `true` while the primary selection is in use.
+    pub fn primary_selection(&self) -> bool {
+        self.primary_selection
+    }
+
+    /// Records whether the primary selection is in use, for [`EventCtx::primary_selection`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether the primary selection is in use.
+    pub(crate) fn set_primary_selection(&mut self, on: bool) {
+        self.primary_selection = on;
     }
 
     /// Asks to paste, for the `Widget` currently handling an event.

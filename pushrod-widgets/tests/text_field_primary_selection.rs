@@ -154,6 +154,10 @@ fn with_the_setting_off_nothing_is_offered_and_a_middle_click_does_nothing() {
 
     engine.set_primary_selection(false);
     backend.push_event(key(Key::Char('a'), Modifiers::CTRL));
+    engine.run(&mut backend, ());
+    let field = engine.widgets().get_as::<TextField>(id).unwrap();
+    let (caret, selected) = (field.caret(), field.selected_text());
+
     backend.push_event(mouse(MouseButton::Middle, 12, true, 1));
     backend.push_event(mouse(MouseButton::Middle, 12, false, 1));
     engine.run(&mut backend, ());
@@ -161,4 +165,9 @@ fn with_the_setting_off_nothing_is_offered_and_a_middle_click_does_nothing() {
     assert!(backend.primary_selection_writes.is_empty());
     assert_eq!(backend.primary_selection_reads, 0);
     assert_eq!(text(&mut engine, id), "ab");
+
+    let field = engine.widgets().get_as::<TextField>(id).unwrap();
+
+    assert_eq!(field.caret(), caret, "the caret does not move");
+    assert_eq!(field.selected_text(), selected, "the selection is kept");
 }

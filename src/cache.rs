@@ -113,6 +113,8 @@ pub struct WidgetCache {
     primary_write: Option<String>,
     /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
     caps_lock: bool,
+    /// Whether the primary selection is in use, for [`EventCtx::primary_selection`].
+    primary_selection: bool,
     /// The application's text editing key bindings, for [`EventCtx::key_bindings`].
     key_bindings: Rc<KeyBindings>,
     /// The undo and redo requests `Widget`s made, for the engine.
@@ -177,6 +179,7 @@ impl WidgetCache {
             clipboard_write: None,
             primary_write: None,
             caps_lock: false,
+            primary_selection: false,
             key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
             removed: HashSet::new(),
@@ -199,6 +202,15 @@ impl WidgetCache {
         self.caps_lock = on;
     }
 
+    /// Records whether the primary selection is in use, for [`EventCtx::primary_selection`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether the primary selection is in use.
+    pub fn set_primary_selection(&mut self, on: bool) {
+        self.primary_selection = on;
+    }
+
     /// Returns a context for delivering events, carrying what every `Widget` may ask about.
     ///
     /// # Returns
@@ -208,6 +220,7 @@ impl WidgetCache {
         let mut ctx = EventCtx::default();
 
         ctx.set_caps_lock(self.caps_lock);
+        ctx.set_primary_selection(self.primary_selection);
         ctx.set_key_bindings(Rc::clone(&self.key_bindings));
         ctx
     }

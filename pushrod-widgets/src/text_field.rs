@@ -767,7 +767,7 @@ impl Widget for TextField {
                 button: MouseButton::Middle,
                 position,
                 ..
-            } => {
+            } if ctx.primary_selection() => {
                 let index = self.index_at(position.x - ctx.origin().x);
 
                 // The caret goes to the click; the engine reads the primary selection only now
