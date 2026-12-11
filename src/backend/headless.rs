@@ -379,6 +379,13 @@ pub struct HeadlessBackend {
     /// The number of times the engine read the clipboard ([`Backend::clipboard_text`]), so a test
     /// can prove it is read only to paste.
     pub clipboard_reads: usize,
+    /// The primary selection contents, as the engine last offered them or a test set them.
+    pub primary_selection: Option<String>,
+    /// Every [`Backend::set_primary_selection_text`] call, in order.
+    pub primary_selection_writes: Vec<String>,
+    /// The number of times the engine read the primary selection
+    /// ([`Backend::primary_selection_text`]), so a test can prove it is read only on a middle click.
+    pub primary_selection_reads: usize,
     /// Whether the pretend keyboard has Caps Lock on.
     pub caps_lock: bool,
     /// The URLs the engine asked to open.
@@ -755,6 +762,28 @@ impl Backend for HeadlessBackend {
     /// * `text` - The text to store.
     fn set_clipboard_text(&mut self, text: &str) {
         self.clipboard = Some(text.to_string());
+    }
+
+    /// Stores the primary selection and records the write in
+    /// [`HeadlessBackend::primary_selection_writes`].
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text to store.
+    fn set_primary_selection_text(&mut self, text: &str) {
+        self.primary_selection = Some(text.to_string());
+        self.primary_selection_writes.push(text.to_string());
+    }
+
+    /// Reads the stored primary selection and counts the read in
+    /// [`HeadlessBackend::primary_selection_reads`].
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if nothing was stored.
+    fn primary_selection_text(&mut self) -> Option<String> {
+        self.primary_selection_reads += 1;
+        self.primary_selection.clone()
     }
 
     /// Records the URL in [`HeadlessBackend::opened_urls`] without opening anything.

@@ -70,6 +70,7 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `take_notices()` | Engine events the backend produced (fonts loaded, atlas pages added). |
 | `clipboard_text()`, `set_clipboard_text(text)` | The clipboard. The engine reads it only to answer a widget's `request_paste`, never in the background. The headless backend counts reads in `clipboard_reads`. |
 | `has_clipboard_text()` | Whether the clipboard holds text, for enabling a Paste command. It should answer without reading the contents where the platform allows. SDL2 uses `SDL_HasClipboardText`, which checks without reading only on Windows: on X11 and macOS it **reads the whole clipboard**, so never poll it; call it only when the user acts. |
+| `set_primary_selection_text(text)`, `primary_selection_text()` | The primary selection of X11 and Wayland, the second clipboard that a middle click pastes. The engine writes it when a text field finishes a selection and reads it only to answer a middle click, and only while `Engine::set_primary_selection` is on. Optional: the defaults do nothing and read `None`. The SDL2 backend uses `SDL_SetPrimarySelectionText` and `SDL_GetPrimarySelectionText`; the headless backend records writes and reads in `primary_selection`, `primary_selection_writes` and `primary_selection_reads`. |
 | `caps_lock()` | Whether Caps Lock is on. The default says `false`. |
 | `open_url(url)` | Opens a URL in the default handler. |
 

@@ -1531,7 +1531,9 @@ pub struct EventCtx {
     phase: EventPhase,
     animating: Vec<WidgetId>,
     paste_requests: Vec<WidgetId>,
+    primary_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
+    primary_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
     key_bindings: Rc<KeyBindings>,
@@ -1644,6 +1646,48 @@ impl EventCtx {
     /// The `Widget`s that asked to paste, one entry per request.
     pub(crate) fn take_paste_requests(&mut self) -> Vec<WidgetId> {
         std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Asks to paste the primary selection, for the `Widget` currently handling an event (a
+    /// middle click).
+    ///
+    /// Like [`EventCtx::request_paste`], but the engine reads the primary selection, and only when
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection) is on.  The
+    /// answer is an [`Event::PasteText`].  Does nothing outside event handling.
+    pub fn request_primary_paste(&mut self) {
+        if let Some(id) = self.source {
+            self.primary_requests.push(id);
+        }
+    }
+
+    /// Takes the primary selection paste requests the `Widget`s made, in order.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s that asked, one entry per request.
+    pub(crate) fn take_primary_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.primary_requests)
+    }
+
+    /// Offers text as the primary selection, for a `Widget` whose selection is finished.
+    ///
+    /// The engine writes it to the backend after the event, when
+    /// [`Engine::set_primary_selection`](crate::engine::Engine::set_primary_selection) is on.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The selected text.
+    pub fn set_primary_selection_text(&mut self, text: impl Into<String>) {
+        self.primary_write = Some(text.into());
+    }
+
+    /// Takes the text a `Widget` offered as the primary selection.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if none was offered.
+    pub(crate) fn take_primary_write(&mut self) -> Option<String> {
+        self.primary_write.take()
     }
 
     /// Replaces the text on the system clipboard, for a `Widget` that copies or cuts.

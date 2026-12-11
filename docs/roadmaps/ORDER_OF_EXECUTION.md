@@ -341,7 +341,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | ✅ 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed (done; the checks by hand on Windows, macOS, and Linux are pending) |
 | ✅ 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application (done) |
 | ✅ 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields (done) |
-| 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste |
+| ✅ 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste (done) |
 | **134** | checkpoint | **Pushrod 0.4: widgets match their mockups** |
 | 135 | [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | pushrod: [1.30] Recover from GPU render target and device resets |
 | 136 | [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | pushrod: [fix 2.6] Text field: move, delete, and select by grapheme cluster, not by char |
@@ -2586,11 +2586,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] Under X11, selecting `Anytown` in a field makes `xclip -selection primary -o` print `Anytown`; a middle click in another Pushrod field inserts it there, with one `TextChanged`.
-- [ ] Text selected in another application middle-click pastes into a Pushrod field.
-- [ ] Selecting in a masked password field leaves the primary selection unchanged.
-- [ ] With `set_primary_selection(false)`, nothing is offered and a middle click does nothing.
-- [ ] The headless backend records primary selection writes and reads for tests, and nothing is read until a middle click.
+- [ ] Under X11, selecting `Anytown` in a field makes `xclip -selection primary -o` print `Anytown`; a middle click in another Pushrod field inserts it there, with one `TextChanged`. (Headless tests cover it; the check by hand under X11 is pending.)
+- [ ] Text selected in another application middle-click pastes into a Pushrod field. (The check by hand is pending.)
+- [x] Selecting in a masked password field leaves the primary selection unchanged.
+- [x] With `set_primary_selection(false)`, nothing is offered and a middle click does nothing.
+- [x] The headless backend records primary selection writes and reads for tests, and nothing is read until a middle click.
 
 ### Step 134: Checkpoint: Pushrod 0.4: widgets match their mockups
 

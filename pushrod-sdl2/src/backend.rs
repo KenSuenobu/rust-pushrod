@@ -937,6 +937,17 @@ impl Backend for Sdl2Backend {
         let _ = self.clipboard.set_clipboard_text(text);
     }
 
+    fn set_primary_selection_text(&mut self, text: &str) {
+        let _ = self.clipboard.set_primary_selection_text(text);
+    }
+
+    fn primary_selection_text(&mut self) -> Option<String> {
+        self.clipboard
+            .primary_selection_text()
+            .ok()
+            .filter(|t| !t.is_empty())
+    }
+
     fn open_url(&mut self, url: &str) -> Result<(), String> {
         sdl2::url::open_url(url).map_err(|e| e.to_string())
     }

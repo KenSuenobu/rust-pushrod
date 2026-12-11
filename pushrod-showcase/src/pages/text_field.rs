@@ -19,7 +19,9 @@
 //! it off, the default.  The editing keys come from the key bindings: every field has a
 //! `key_bindings` property (`application`, `pc` or `mac`) in the property panel, and the Shortcuts
 //! field binds F2 to Select All for itself only.  The last fields are for pasting: a paste is one
-//! edit (one `TextChanged`, one undo step), checked as a whole by a mask or a length limit.
+//! edit (one `TextChanged`, one undo step), checked as a whole by a mask or a length limit.  On
+//! X11 and Wayland, select `Anytown` in the City field and middle-click in the Name field: the
+//! primary selection pastes there, and the password field never offers its text.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -48,7 +50,7 @@ impl Page for TextFieldPage {
     }
 
     fn description(&self) -> &'static str {
-        "A single-line field for typing text. A paste is one edit: one TextChanged, one undo step."
+        "A single-line field for typing text. A paste is one edit: one TextChanged, one undo step. On X11 and Wayland, select to copy and middle-click to paste."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
