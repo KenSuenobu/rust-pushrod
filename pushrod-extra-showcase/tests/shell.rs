@@ -503,7 +503,8 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
     let shift = Modifiers::CTRL | Modifiers::SHIFT;
 
     key(&mut engine, &mut state, Key::Char('p'), shift);
-    // The six sample commands and the showcase's "Toggle drawers".
+    // The six sample commands, the showcase's "Toggle drawers", and the Undo and Redo actions
+    // the Showcase shell adds.
     assert!(engine.widgets().is_popup_open(id));
     assert_eq!(
         engine
@@ -512,7 +513,7 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
             .unwrap()
             .rows()
             .len(),
-        7
+        9
     );
 
     engine.dispatch(InputEvent::Text("sa".into()), &mut state);
