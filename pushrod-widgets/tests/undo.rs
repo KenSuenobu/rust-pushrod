@@ -7,6 +7,7 @@ use pushrod::engine::{Engine, Ui};
 use pushrod::event::{EngineEvent, EngineEventKind};
 use pushrod::geometry::size;
 use pushrod::input::{InputEvent, Key, Modifiers};
+use pushrod::text::KeyBindings;
 use pushrod::undo::{Command, TextEdit};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::text_field::TextField;
@@ -416,6 +417,8 @@ fn undo_emits_engine_events() {
 fn paste(engine: &mut Engine<App>, app: &mut App, text: &str) {
     let mut backend = HeadlessBackend::new(size(300, 200));
 
+    // Ctrl+V pastes in the Windows and Linux bindings, whatever the platform.
+    engine.set_key_bindings(KeyBindings::pc());
     backend.clipboard = Some(text.to_string());
     backend.push_event(InputEvent::KeyDown {
         key: Key::Char('v'),
