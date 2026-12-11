@@ -339,7 +339,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | ✅ 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole |
 | ✅ 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass (done) |
 | ✅ 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed (done; the checks by hand on Windows, macOS, and Linux are pending) |
-| 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application |
+| ✅ 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application (done) |
 | ✅ 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields (done) |
 | 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste |
 | **134** | checkpoint | **Pushrod 0.4: widgets match their mockups** |
@@ -2549,11 +2549,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] With `KeyBindings::mac()`: Option+Left and Option+Right move by word; Cmd+Left and Cmd+Right go to the line ends; Cmd+Delete deletes to the start; Ctrl+A goes to the start; Cmd+A selects all.
-- [ ] With `KeyBindings::pc()`: Ctrl+Left and Ctrl+Right move by word; Alt+Left does nothing in the field; Ctrl+Insert, Shift+Delete, and Shift+Insert copy, cut, and paste.
-- [ ] Ctrl+Alt+V types the character from the text event and doesn't paste.
-- [ ] An application can rebind Select All to F2 for one field without affecting others.
-- [ ] Tests drive every row of the default table for both presets.
+- [x] With `KeyBindings::mac()`: Option+Left and Option+Right move by word; Cmd+Left and Cmd+Right go to the line ends; Cmd+Delete deletes to the start; Ctrl+A goes to the start; Cmd+A selects all.
+- [x] With `KeyBindings::pc()`: Ctrl+Left and Ctrl+Right move by word; Alt+Left does nothing in the field; Ctrl+Insert, Shift+Delete, and Shift+Insert copy, cut, and paste.
+- [x] Ctrl+Alt+V types the character from the text event and doesn't paste.
+- [x] An application can rebind Select All to F2 for one field without affecting others.
+- [x] Tests drive every row of the default table for both presets.
 
 ### Step 132: Caps Lock indicator in password fields
 

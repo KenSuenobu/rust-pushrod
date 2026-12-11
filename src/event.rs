@@ -91,6 +91,7 @@ use crate::dnd::DragPayload;
 use crate::error::Error;
 use crate::geometry::{Point, Size};
 use crate::input::{Key, Modifiers, MouseButton};
+use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerId;
 use crate::widget::WidgetId;
 use std::any::Any;
@@ -1519,9 +1520,58 @@ pub struct EventCtx {
     clipboard_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
+    key_bindings: Rc<KeyBindings>,
+    history_requests: Vec<EditCommand>,
 }
 
 impl EventCtx {
+    /// Returns the application's text editing key bindings, as set with
+    /// [`Engine::set_key_bindings`](crate::engine::Engine::set_key_bindings).  A text widget looks
+    /// key presses up here unless it has bindings of its own.
+    ///
+    /// # Returns
+    ///
+    /// The bindings; [`KeyBindings::platform`] unless the application changed them.
+    pub fn key_bindings(&self) -> &KeyBindings {
+        &self.key_bindings
+    }
+
+    /// Records the application's key bindings, for [`EventCtx::key_bindings`].
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The shared bindings.
+    pub(crate) fn set_key_bindings(&mut self, bindings: Rc<KeyBindings>) {
+        self.key_bindings = bindings;
+    }
+
+    /// Asks the engine to undo the last edit, for a text widget whose key bindings ran
+    /// [`EditCommand::Undo`].  After the handler returns, the engine triggers its Undo action
+    /// (see [`Engine::add_undo_actions`](crate::engine::Engine::add_undo_actions)), or undoes
+    /// directly when none is bound, so every edit stays on the one undo stack.  Does nothing
+    /// outside event handling.
+    pub fn request_undo(&mut self) {
+        if self.source.is_some() {
+            self.history_requests.push(EditCommand::Undo);
+        }
+    }
+
+    /// Asks the engine to redo the last undone edit; see [`EventCtx::request_undo`].
+    pub fn request_redo(&mut self) {
+        if self.source.is_some() {
+            self.history_requests.push(EditCommand::Redo);
+        }
+    }
+
+    /// Takes the undo and redo requests the `Widget`s made, in order.
+    ///
+    /// # Returns
+    ///
+    /// [`EditCommand::Undo`] or [`EditCommand::Redo`] for each request.
+    pub(crate) fn take_history_requests(&mut self) -> Vec<EditCommand> {
+        std::mem::take(&mut self.history_requests)
+    }
+
     /// Returns the modifier keys held while the event happened, for a `Widget` that reacts to
     /// Shift-click or Ctrl-click (pointer events carry no modifiers of their own).
     ///

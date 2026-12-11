@@ -673,6 +673,33 @@ impl Actions {
         true
     }
 
+    /// Sets an action's keyboard shortcut, such as when the application changes its
+    /// [`KeyBindings`](crate::text::KeyBindings).
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The `Widget`s.
+    /// * `id` - The action.
+    /// * `shortcut` - The new shortcut, or `None` for none.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the shortcut changed.
+    pub fn set_shortcut(
+        &mut self,
+        cache: &mut WidgetCache,
+        id: ActionId,
+        shortcut: Option<Shortcut>,
+    ) -> bool {
+        match self.actions.iter_mut().find(|a| a.id == id) {
+            Some(a) if a.shortcut != shortcut => a.shortcut = shortcut,
+            _ => return false,
+        }
+
+        self.changed(cache, id);
+        true
+    }
+
     /// Triggers an action: toggles it if checkable and not in an exclusive group, then queues
     /// [`EngineEvent::ActionInvoked`].  A disabled or unknown action does nothing.
     ///

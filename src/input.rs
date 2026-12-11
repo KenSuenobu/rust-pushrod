@@ -41,6 +41,8 @@ pub enum Key {
     Backspace,
     /// The Delete key.
     Delete,
+    /// The Insert key.
+    Insert,
     /// The Home key.
     Home,
     /// The End key.

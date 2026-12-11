@@ -115,6 +115,8 @@ While a password field has the keyboard focus and Caps Lock is on, it draws an i
 | `is_revealed()` | Whether a password field is showing its characters. |
 | `get_masked_input_method()` / `set_masked_input_method(setting)` | Whether a password field keeps the input method (`MaskedInputMethod::Off` or `On`). |
 | `text_input_purpose()` | What the engine passes to the backend: `TextInputPurpose::Text`, or `PasswordHidden` / `PasswordVisible` for a password with the input method off. |
+| `key_bindings(KeyBindings)` / `set_key_bindings(Option<KeyBindings>)` / `get_key_bindings()` | The field's own [key bindings](#key-bindings), in place of the application's. `None` (the default) uses the application's. |
+| `bind_key(key, modifiers, EditCommand)` / `unbind_key(key, modifiers)` | Changes one key press in this field only. |
 
 ## Common methods
 
@@ -145,13 +147,12 @@ With the keyboard focus (click it, or Tab to it):
 | Key | Does |
 |---|---|
 | Left, Right | Move the caret; with a selection and no Shift, collapse it to that edge. |
-| Alt or Ctrl with Left, Right | Move by word. In a hidden password, to the start or end. |
 | Home, End | Jump to the start or end. |
-| Shift with any of the above | Extend the selection. |
-| Backspace, Delete | Remove a character, or the selection; with Alt or Ctrl, a word (in a hidden password, everything before or after the caret). |
-| Ctrl or Command with `A` | Select all. |
-| Ctrl or Command with `C`, `X`, `V` | Copy, cut, paste. |
+| Shift with a movement key | Extend the selection. |
+| Backspace, Delete | Remove a character, or the selection. |
 | Return | Emits `EditingFinished`. |
+
+The other editing keys depend on the platform; they are in the table under [Key bindings](#key-bindings). In short: on Windows and Linux, Ctrl moves and deletes by word and Ctrl with `A`, `C`, `X`, `V` selects all, copies, cuts and pastes; on macOS, Option moves and deletes by word and Cmd runs the clipboard keys and goes to the line ends.
 
 | Mouse | Does |
 |---|---|
@@ -166,8 +167,8 @@ While a password is hidden, its text counts as **one word**. If the word command
 
 | Action, with `ab-cd ef` hidden | Result |
 |---|---|
-| Alt or Ctrl with Left, Right | The caret goes to the start or end; with Shift, it selects to there. |
-| Alt or Ctrl with Backspace, Delete | Removes everything before or after the caret, with one `TextChanged`. |
+| Move by word (Ctrl or Option with Left, Right) | The caret goes to the start or end; with Shift, it selects to there. |
+| Delete word (Ctrl or Option with Backspace, Delete) | Removes everything before or after the caret, with one `TextChanged`. |
 | Double click | Selects everything, like a triple click. |
 | Left, Right, Backspace, Delete alone | One character, as in any field. |
 | Copy, Cut | Nothing happens. |
@@ -180,6 +181,70 @@ Two settings relax these rules. Both are off by default, and both are properties
 - `masked_copy(true)` lets Copy and Cut put the real characters on the clipboard. Without it a password field refuses both, revealed or not.
 
 A [mask](#masks-and-validators) template combined with `password()` still steps over the template's literals as you type. The application defines the template, not the secret, so this shows nothing about it. A mask's rule that only the end of the text can be deleted still applies.
+
+## Key bindings
+
+The field never matches keys itself. It looks each key press up in a `KeyBindings` map (module `pushrod::text`) and runs the `EditCommand` it finds: a movement (character, word, line start and end, each with a selecting form), a deletion (character, word, to the line start or end), `SelectAll`, `Copy`, `Cut`, `Paste`, `Undo` or `Redo`. The defaults follow the platform:
+
+| Action | Windows and Linux (`KeyBindings::pc()`) | macOS (`KeyBindings::mac()`) |
+|---|---|---|
+| Move by word | Ctrl+Left / Ctrl+Right | Option+Left / Option+Right |
+| Start / end of line | Home / End | Cmd+Left / Cmd+Right, Home / End |
+| Delete word | Ctrl+Backspace / Ctrl+Delete | Option+Delete / Fn+Option+Delete |
+| Delete to start of line | (none) | Cmd+Delete |
+| Select all | Ctrl+A | Cmd+A |
+| Copy / cut / paste | Ctrl+C / X / V | Cmd+C / X / V |
+| ... and the older keys | Ctrl+Insert, Shift+Delete, Shift+Insert | (none) |
+| Undo / redo | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z | Cmd+Z / Cmd+Shift+Z |
+| Emacs keys | (none) | Ctrl+A / Ctrl+E / Ctrl+K (start, end, delete to end) |
+
+Every movement also selects with Shift held (Ctrl+Shift+Left, Option+Shift+Left, Cmd+Shift+Right, Shift+Home, ...). On a Mac keyboard the key labelled Delete is `Key::Backspace`, and Fn+Delete is `Key::Delete`.
+
+| Setting | Default | Does |
+|---|---|---|
+| `Engine::set_key_bindings(KeyBindings)` | `KeyBindings::platform()`: `mac()` on macOS, `pc()` elsewhere | The bindings of every field in the application. |
+| `Engine::bind_key(key, modifiers, command)` / `Engine::unbind_key(key, modifiers)` | none | Adds, replaces or removes one key press for the whole application. |
+| `TextField::key_bindings(KeyBindings)` | the application's | The bindings of this field only. Also the `key_bindings` [property](../forms/property-introspection.md): `"application"`, `"pc"` or `"mac"` (`"custom"` when read back for other bindings). |
+| `TextField::bind_key(..)` / `TextField::unbind_key(..)` | none | Adds, replaces or removes one key press in this field only, on top of its bindings. |
+
+A `KeyBindings` value is built the same way: `KeyBindings::pc().with(key, modifiers, command)`, `.without(key, modifiers)`, or `bind`, `unbind` and `unbind_command` on a mutable one. `KeyBindings::empty()` starts from nothing.
+
+```rust checked title="src/bindings.rs"
+use pushrod::engine::Engine;
+use pushrod::input::{Key, Modifiers};
+use pushrod::text::{EditCommand, KeyBindings};
+use pushrod_widgets::text_field::TextField;
+
+/// Mac keys everywhere in the application, and F2 selects all in one field.
+pub fn setup(engine: &mut Engine<()>) {
+    engine.set_key_bindings(KeyBindings::mac());
+
+    let field = TextField::new()
+        .with_label("Name")
+        .bind_key(Key::F(2), Modifiers::empty(), EditCommand::SelectAll);
+
+    engine.add_widget(field);
+}
+```
+
+**AltGr.** On Windows, AltGr arrives as Ctrl+Alt, and on Polish, German and other layouts AltGr with a letter types a character. With `KeyBindings::pc()`, a key held with both Ctrl and Alt is never a command, so AltGr+V types its character and does not paste. (`KeyBindings::altgr_guard(bool)` turns the rule on or off.)
+
+**Undo and redo.** The `Undo` and `Redo` commands go to the engine's one undo stack: the field calls `ctx.request_undo()` or `ctx.request_redo()`, and the engine triggers its Undo or Redo action (`Engine::add_undo_actions`), or undoes directly when none is bound. The actions `add_undo_actions` makes take their shortcuts from the key bindings and follow them when they change.
+
+**Menus.** `menu::command_label(&bindings, EditCommand::Copy)` gives the label a menu shows for a command, `Cmd+C` with the Mac bindings and `Ctrl+C` with the others; a `MenuItem::from_action` of the Undo and Redo actions shows the right keys on its own.
+
+```mermaid
+flowchart LR
+    K[Key press] --> O{Field's own bind_key / unbind_key?}
+    O -- yes --> C[EditCommand]
+    O -- no --> B{Field's own KeyBindings?}
+    B -- yes --> L[Look up there]
+    B -- no --> A[Look up in Engine::key_bindings]
+    L --> C
+    A --> C
+    C --> R[Move, select, delete, clipboard]
+    C --> U[Undo / Redo: engine's undo stack]
+```
 
 ## Masks and validators
 
@@ -260,7 +325,7 @@ flowchart TD
 
 - Losing the keyboard focus releases the selection (the caret position is kept).
 - The caret blinks on the core's animation ticks (`Event::Tick`) while the field has the focus, and the field asks for the next tick itself.
-- Copy and paste go through the engine to the system clipboard. A copy is written when the pass ends. The clipboard is **read only when the user pastes**: Ctrl+V or Cmd+V calls `ctx.request_paste()`, the engine reads the clipboard once right after that key press (before the next key in the same batch, so Ctrl+V then Return submits the pasted text), and the field inserts the `Event::PasteText` it gets back. A focused field, a password field included, never reads the clipboard in the background, so macOS shows no clipboard access alert. There is no setting for this.
+- Copy and paste go through the engine to the system clipboard. A copy is written when the pass ends. The clipboard is **read only when the user pastes**: the Paste command (Ctrl+V or Cmd+V) calls `ctx.request_paste()`, the engine reads the clipboard once right after that key press (before the next key in the same batch, so Ctrl+V then Return submits the pasted text), and the field inserts the `Event::PasteText` it gets back. A focused field, a password field included, never reads the clipboard in the background, so macOS shows no clipboard access alert. There is no setting for this.
 
 ```mermaid
 sequenceDiagram
