@@ -22,6 +22,7 @@ operating system shows a **candidate window** next to the caret. Pushrod handles
 - A **password** field never shows what is being composed. While it is hidden, its word commands
   and double-click also treat the text as one word; see
   [Password fields](../widgets/text-field.md#password-fields).
+- A focused password field also [warns that Caps Lock is on](../widgets/text-field.md#caps-lock-warning).
 - Moving the focus away cancels the composition.
 
 ```mermaid

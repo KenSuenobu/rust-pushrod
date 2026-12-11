@@ -66,7 +66,7 @@ pub struct ActionGroupId(pub u32);
 pub struct Shortcut {
     /// The key.  A [`Key::Char`] is compared in lowercase.
     pub key: Key,
-    /// The modifiers that must be held, exactly.
+    /// The modifiers that must be held, exactly.  [`Modifiers::CAPS_LOCK`] is not one of them.
     pub modifiers: Modifiers,
 }
 
@@ -80,14 +80,18 @@ impl Shortcut {
     ///
     /// # Returns
     ///
-    /// The shortcut, with a character key stored in lowercase.
+    /// The shortcut, with a character key stored in lowercase and
+    /// [`Modifiers::CAPS_LOCK`] dropped, so Caps Lock never changes which shortcut a press is.
     pub fn new(key: Key, modifiers: Modifiers) -> Self {
         let key = match key {
             Key::Char(c) => Key::Char(c.to_lowercase().next().unwrap_or(c)),
             other => other,
         };
 
-        Self { key, modifiers }
+        Self {
+            key,
+            modifiers: modifiers.difference(Modifiers::CAPS_LOCK),
+        }
     }
 
     /// Returns whether a key press is this shortcut.
@@ -99,7 +103,7 @@ impl Shortcut {
     ///
     /// # Returns
     ///
-    /// `true` if the key and the modifiers both match exactly.
+    /// `true` if the key and the modifiers both match exactly, whatever the Caps Lock state.
     pub fn matches(&self, key: Key, modifiers: Modifiers) -> bool {
         *self == Shortcut::new(key, modifiers)
     }
@@ -835,6 +839,11 @@ mod tests {
         assert!(s.matches(Key::Char('s'), Modifiers::CTRL));
         assert!(!s.matches(Key::Char('s'), Modifiers::empty()));
         assert!(!s.matches(Key::Char('s'), Modifiers::CTRL | Modifiers::SHIFT));
+        assert!(s.matches(Key::Char('s'), Modifiers::CTRL | Modifiers::CAPS_LOCK));
+        assert_eq!(
+            Shortcut::new(Key::Char('s'), Modifiers::CTRL | Modifiers::CAPS_LOCK),
+            s
+        );
     }
 
     #[test]

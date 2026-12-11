@@ -47,7 +47,14 @@ impl Page for TextFieldPage {
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 170));
 
-        label(ui, root, 10, 10, 480, "Click a field and type");
+        label(
+            ui,
+            root,
+            10,
+            10,
+            480,
+            "Click a field and type; try Caps Lock in the password",
+        );
 
         let cache = ui.widgets();
 

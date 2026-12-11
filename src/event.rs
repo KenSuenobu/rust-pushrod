@@ -1501,6 +1501,7 @@ pub struct EventCtx {
     clipboard: Option<String>,
     clipboard_write: Option<String>,
     modifiers: Modifiers,
+    caps_lock: bool,
 }
 
 impl EventCtx {
@@ -1521,6 +1522,26 @@ impl EventCtx {
     /// * `modifiers` - The modifiers held.
     pub(crate) fn set_modifiers(&mut self, modifiers: Modifiers) {
         self.modifiers = modifiers;
+    }
+
+    /// Returns whether Caps Lock is on, as the backend last reported it.  Unlike
+    /// [`EventCtx::modifiers`] it does not wait for a key press, so a `Widget` that gains the
+    /// focus knows the state at once.
+    ///
+    /// # Returns
+    ///
+    /// `true` while Caps Lock is on.
+    pub fn caps_lock(&self) -> bool {
+        self.caps_lock
+    }
+
+    /// Records the Caps Lock state, for [`EventCtx::caps_lock`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether Caps Lock is on.
+    pub(crate) fn set_caps_lock(&mut self, on: bool) {
+        self.caps_lock = on;
     }
 
     /// Returns the text on the system clipboard, for a `Widget` that pastes.

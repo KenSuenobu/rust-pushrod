@@ -95,7 +95,7 @@ A checkable control bound to a non-checkable action is put back in step with the
 | `Cut`, `Copy`, `Paste`, `SelectAll` | Cmd+X, C, V, A | Ctrl+X, C, V, A |
 | `Find`, `Print` | Cmd+F, P | Ctrl+F, P |
 
-For any other key, use `Shortcut::new(Key::Char('b'), Modifiers::CTRL)`. Characters compare in lowercase and the modifiers must match exactly.
+For any other key, use `Shortcut::new(Key::Char('b'), Modifiers::CTRL)`. Characters compare in lowercase and the modifiers must match exactly. Caps Lock is ignored: it never changes which shortcut a press is.
 
 `ShortcutScope` limits where a shortcut fires:
 

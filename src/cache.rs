@@ -39,7 +39,7 @@ use crate::event::{
     MaskScope, Propagation, engine_filter_accepts,
 };
 use crate::geometry::{Point, Rect, make_rect, point};
-use crate::input::InputEvent;
+use crate::input::{InputEvent, Modifiers};
 use crate::layout::SizeHint;
 use crate::paint::{self, CachePolicy};
 use crate::registry::PropertyValue;
@@ -107,6 +107,8 @@ pub struct WidgetCache {
     animating: Vec<WidgetId>,
     clipboard_snapshot: Option<String>,
     clipboard_write: Option<String>,
+    /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
+    caps_lock: bool,
     removed: HashSet<WidgetId>,
     released_textures: Vec<WidgetId>,
     layout_hints: HashMap<WidgetId, SizeHint>,
@@ -164,6 +166,7 @@ impl WidgetCache {
             animating: Vec::new(),
             clipboard_snapshot: None,
             clipboard_write: None,
+            caps_lock: false,
             removed: HashSet::new(),
             released_textures: Vec::new(),
             layout_hints: HashMap::new(),
@@ -172,6 +175,28 @@ impl WidgetCache {
             popups: Vec::new(),
             dnd: dnd::DndState::default(),
         }
+    }
+
+    /// Records whether Caps Lock is on, for [`EventCtx::caps_lock`].  The engine calls this with
+    /// the backend's state on every pass; key events update it too.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether Caps Lock is on.
+    pub fn set_caps_lock(&mut self, on: bool) {
+        self.caps_lock = on;
+    }
+
+    /// Returns a context for delivering events, carrying what every `Widget` may ask about.
+    ///
+    /// # Returns
+    ///
+    /// The context.
+    pub(crate) fn event_ctx(&self) -> EventCtx {
+        let mut ctx = EventCtx::default();
+
+        ctx.set_caps_lock(self.caps_lock);
+        ctx
     }
 
     /// Records a copy of the system clipboard for `Widget`s that paste.  The engine calls this
@@ -693,7 +718,7 @@ impl WidgetCache {
     ///
     /// The events the `Widget`s generated while handling it.
     pub fn broadcast_engine_event(&mut self, event: &EngineEvent) -> Vec<Event> {
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
         let wrapped = Event::Engine(event.clone());
 
         if self.loop_mask.intersects(EventMask::ENGINE) {
@@ -733,7 +758,7 @@ impl WidgetCache {
     ///
     /// The events the `Widget`s generated while handling it, in the order emitted.
     pub fn broadcast(&mut self, event: &Event) -> Vec<Event> {
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
         let class = event.kind().mask_class();
         let loop_mask = self.loop_mask;
         let mut recipients = 0;
@@ -843,7 +868,7 @@ impl WidgetCache {
     /// The events the `Widget`s generated while handling the tick, in order.
     pub fn tick(&mut self, elapsed: Duration) -> Vec<Event> {
         let requested = std::mem::take(&mut self.animating);
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
         let mut recipients = 0;
 
         if !requested.is_empty() && self.loop_mask.intersects(EventMask::TIMER) {
@@ -1061,7 +1086,7 @@ impl WidgetCache {
     ///
     /// The events the `Widget`s generated while handling it, in the order emitted.
     pub fn propagate(&mut self, target: WidgetId, event: &Event) -> Vec<Event> {
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
 
         self.propagate_with(target, event, &mut ctx);
         self.finish(ctx)
@@ -1084,7 +1109,7 @@ impl WidgetCache {
     /// The events the `Widget`s generated while handling it, in the order emitted (including any
     /// custom events they posted, which the caller queues).
     pub fn deliver_custom(&mut self, custom: &CustomEvent) -> Vec<Event> {
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
 
         if !self.loop_mask.intersects(EventMask::CUSTOM) {
             return self.finish(ctx);
@@ -1155,14 +1180,16 @@ impl WidgetCache {
     ///
     /// The `Event`s the `Widget`s generated while handling the event, in the order emitted.
     pub fn handle_event(&mut self, event: InputEvent) -> Vec<Event> {
-        let mut ctx = EventCtx::default();
-
         match &event {
-            InputEvent::ModifiersChanged(modifiers)
-            | InputEvent::KeyDown { modifiers, .. }
-            | InputEvent::KeyUp { modifiers, .. } => self.held_modifiers = *modifiers,
+            InputEvent::ModifiersChanged(modifiers) => self.held_modifiers = *modifiers,
+            InputEvent::KeyDown { modifiers, .. } | InputEvent::KeyUp { modifiers, .. } => {
+                self.held_modifiers = *modifiers;
+                self.caps_lock = modifiers.contains(Modifiers::CAPS_LOCK);
+            }
             _ => {}
         }
+
+        let mut ctx = self.event_ctx();
 
         ctx.set_modifiers(self.held_modifiers);
         ctx.set_clipboard_snapshot(self.clipboard_snapshot.clone());
