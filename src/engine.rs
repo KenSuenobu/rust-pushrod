@@ -1504,7 +1504,7 @@ impl<S> Engine<S> {
     }
 
     /// Passes changes made since the last call on to the backend: the event mask, text input, the
-    /// window title, and the clipboard.
+    /// window title, and the clipboard.  Reads the Caps Lock state from it.
     ///
     /// # Arguments
     ///
@@ -1534,6 +1534,8 @@ impl<S> Engine<S> {
             self.widget_cache
                 .set_clipboard_snapshot(backend.clipboard_text());
         }
+
+        self.widget_cache.set_caps_lock(backend.caps_lock());
     }
 
     /// Gives the backend the focused text editor's caret rectangle when it moved, so the
@@ -3164,6 +3166,8 @@ impl<S> Engine<S> {
             // the backend then hands resize events to the closure, which lays out and redraws so
             // the window resizes in real time instead of showing a stretched frame.
             let batch = backend.poll_events_live(wait, &mut |live_backend, events| {
+                self.widget_cache.set_caps_lock(live_backend.caps_lock());
+
                 for event in events {
                     self.dispatch(event, &mut state);
                 }
@@ -3174,6 +3178,10 @@ impl<S> Engine<S> {
             });
 
             let had_events = !batch.is_empty();
+
+            // The state may have changed while the loop waited, and a press in this batch can
+            // move the focus to a `Widget` that asks for it.
+            self.widget_cache.set_caps_lock(backend.caps_lock());
 
             for event in batch {
                 self.dispatch(event, &mut state);
@@ -3349,6 +3357,7 @@ impl<S> Engine<S> {
                 .queue
                 .raw
                 .extend(events.backend.poll_events(Some(timeout)));
+            self.widget_cache.set_caps_lock(events.backend.caps_lock());
         }
     }
 

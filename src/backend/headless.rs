@@ -364,6 +364,8 @@ pub struct HeadlessBackend {
     pub text_input_rect: Option<Rect>,
     /// The clipboard contents.
     pub clipboard: Option<String>,
+    /// Whether the pretend keyboard has Caps Lock on.
+    pub caps_lock: bool,
     /// The URLs the engine asked to open.
     pub opened_urls: Vec<String>,
     /// The font registry the engine gave the backend when the run loop started.
@@ -657,6 +659,15 @@ impl Backend for HeadlessBackend {
     /// An empty list.
     fn take_notices(&mut self) -> Vec<EngineEvent> {
         Vec::new()
+    }
+
+    /// Returns [`HeadlessBackend::caps_lock`].
+    ///
+    /// # Returns
+    ///
+    /// The scripted Caps Lock state.
+    fn caps_lock(&self) -> bool {
+        self.caps_lock
     }
 
     /// Reads the stored clipboard text.

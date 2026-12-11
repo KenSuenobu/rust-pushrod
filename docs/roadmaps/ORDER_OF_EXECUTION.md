@@ -340,7 +340,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass |
 | 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed |
 | 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application |
-| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields |
+| ✅ 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields (done) |
 | 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste |
 | **134** | checkpoint | **Pushrod 0.4: widgets match their mockups** |
 | 135 | [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | pushrod: [1.30] Recover from GPU render target and device resets |
@@ -2567,12 +2567,12 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] With Caps Lock on, a focused password field shows the indicator, and toggling Caps Lock while focused shows and hides it immediately.
-- [ ] Focusing a password field while Caps Lock is already on shows the indicator before any key is pressed.
-- [ ] The indicator never overlaps text or the reveal accessory.
-- [ ] `caps_lock_warning(false)` hides it.
-- [ ] The tooltip appears on hover when #77 is present.
-- [ ] Goldens: `text-field-password-caps-lock`.
+- [x] With Caps Lock on, a focused password field shows the indicator, and toggling Caps Lock while focused shows and hides it immediately.
+- [x] Focusing a password field while Caps Lock is already on shows the indicator before any key is pressed.
+- [x] The indicator never overlaps text or the reveal accessory.
+- [x] `caps_lock_warning(false)` hides it.
+- [ ] The tooltip appears on hover when #77 is present. (Waits for #77.)
+- [x] Goldens: `text-field-password-caps-lock`.
 
 ### Step 133: Primary selection on X11 and Wayland
 

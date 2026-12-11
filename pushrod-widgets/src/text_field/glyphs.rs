@@ -16,7 +16,8 @@
 //! The built-in accessory pictures, drawn by hand from fills and lines so they look the same in
 //! every font (the built-in font has none of these symbols).  They follow the `2.6-3` mockup:
 //! a gray disc with a white cross (clear), a ring with a thick handle (search), and an almond
-//! outline with a dark iris, struck through when the password is showing (reveal).
+//! outline with a dark iris, struck through when the password is showing (reveal).  The Caps Lock
+//! indicator, which is not a button, follows mockup `2.25-1`.
 
 use pushrod::color::Color;
 use pushrod::geometry::{Rect, point};
@@ -165,6 +166,29 @@ pub fn eye(p: &mut dyn Painter, area: Rect, color: Color, struck: bool) {
     } else {
         disc(p, cx, cy, iris, iris, color);
     }
+}
+
+/// Draws the Caps Lock indicator: an up-pointing triangle over a short bar, in a 14 by 16 box.
+///
+/// # Arguments
+///
+/// * `p` - The painter.
+/// * `area` - The indicator's box.
+/// * `color` - The ink.
+pub fn caps_lock(p: &mut dyn Painter, area: Rect, color: Color) {
+    let cx = area.x + area.w as i32 / 2;
+
+    // The triangle widens by two pixels every other row, up to the bar's width.
+    for row in 0..11 {
+        let half = (row / 2 + 1).min(5);
+
+        p.fill_rect(
+            Rect::new(cx - half, area.y + row, (half * 2) as u32, 1),
+            color,
+        );
+    }
+
+    p.fill_rect(Rect::new(cx - 5, area.y + 13, 10, 2), color);
 }
 
 /// Returns the center of a square.

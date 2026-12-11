@@ -88,11 +88,16 @@ fn render(
 ///
 /// * `widget` - The composite to draw.
 /// * `child` - A widget to add inside it, if any.
+/// * `caps_lock` - Whether to focus the child with Caps Lock on.
 ///
 /// # Returns
 ///
 /// The window's pixels.
-fn render_composite(widget: Box<dyn Widget>, child: Option<Box<dyn Widget>>) -> Pixels {
+fn render_composite(
+    widget: Box<dyn Widget>,
+    child: Option<Box<dyn Widget>>,
+    caps_lock: bool,
+) -> Pixels {
     let settings = WindowSettings::new("golden composite", widget.get_size());
     let mut backend = Sdl2Backend::new(&settings).unwrap();
     let mut cache = WidgetCache::new();
@@ -101,7 +106,12 @@ fn render_composite(widget: Box<dyn Widget>, child: Option<Box<dyn Widget>>) -> 
     let root = cache.add(widget);
 
     if let Some(child) = child {
-        cache.add_child(root, child);
+        let id = cache.add_child(root, child);
+
+        if caps_lock {
+            cache.set_caps_lock(true);
+            cache.set_focus(id);
+        }
     }
 
     cache.draw_loop(&mut backend);
@@ -132,6 +142,8 @@ struct Case {
     composite: bool,
     /// A child drawn inside the widget by the cache, for a widget that shows what is behind it.
     child: Option<Box<dyn Widget>>,
+    /// Whether the child has the focus while Caps Lock is on.
+    caps_lock: bool,
 }
 
 /// Builds a case with a widget in a visual state.
@@ -153,6 +165,7 @@ fn case(name: &'static str, mut widget: impl Widget + 'static, state: VisualStat
         widget: Box::new(widget),
         composite: false,
         child: None,
+        caps_lock: false,
     }
 }
 
@@ -250,6 +263,10 @@ fn cases() -> Vec<Case> {
     .size(200, 110);
 
     table.select(1);
+
+    let mut password = TextField::new().password().size(160, 26);
+
+    password.set_text("sample");
 
     vec![
         case("button-normal", Button::new("OK").size(100, 28), none),
@@ -409,6 +426,10 @@ fn cases() -> Vec<Case> {
             TextField::new().placeholder("Name").size(160, 26),
             VisualState::DISABLED,
         ),
+        Case {
+            caps_lock: true,
+            ..on_panel("text-field-password-caps-lock", password, none)
+        },
         composite("list-view", list),
         composite("table-view", table),
         composite(
@@ -488,7 +509,7 @@ fn every_widget_and_state_matches_its_golden_image() {
 
     for case in cases {
         let pixels = if case.composite {
-            render_composite(case.widget, case.child)
+            render_composite(case.widget, case.child, case.caps_lock)
         } else {
             render(&mut canvas, &mut fonts, &mut images, case.widget.as_ref())
         };

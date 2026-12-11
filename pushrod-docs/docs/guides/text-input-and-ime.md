@@ -20,6 +20,7 @@ operating system shows a **candidate window** next to the caret. Pushrod handles
   and the underline disappears.
 - The candidate window appears **beside the caret** and follows it as the text scrolls.
 - A **password** field never shows what is being composed.
+- A focused password field also [warns that Caps Lock is on](../widgets/text-field.md#caps-lock-warning).
 - Moving the focus away cancels the composition.
 
 ```mermaid

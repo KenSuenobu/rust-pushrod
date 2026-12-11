@@ -68,6 +68,7 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `draw_backdrop(shade, blur)`, `fill_frame_rect(rect, color)` | Draw what lies beneath a [modal dialog](../forms/modal-dialogs.md#how-a-dialog-looks): darken and blur the frame so far (on the GPU, by scaling down and back up with linear filtering), and fill its border. Both do nothing by default. |
 | `take_notices()` | Engine events the backend produced (fonts loaded, atlas pages added). |
 | `clipboard_text()`, `set_clipboard_text(text)` | The clipboard. |
+| `caps_lock()` | Whether Caps Lock is on. The default says `false`. |
 | `open_url(url)` | Opens a URL in the default handler. |
 
 ## Input types
@@ -77,7 +78,7 @@ Input uses Pushrod's own types, so no SDL type appears in a public signature of 
 | Type | Values |
 |---|---|
 | `Key` | `Char('a')` (printable keys, lowercase), `Tab`, `Return`, `KpEnter`, `Escape`, `Backspace`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Up`, `Down`, `Left`, `Right`, `F(n)`, `Other(code)` |
-| `Modifiers` | `SHIFT`, `CTRL`, `ALT`, `GUI` (left and right keys are not distinguished) |
+| `Modifiers` | `SHIFT`, `CTRL`, `ALT`, `GUI` (left and right keys are not distinguished), and `CAPS_LOCK` (the lock is on; set on key events) |
 | `MouseButton` | `Left`, `Middle`, `Right`, `Other(n)` |
 
 The backend converts what the windowing library reports into an `InputEvent` (`MouseDown`, `MouseUp`, `MouseMove`, `Wheel`, `KeyDown`, `KeyUp`, `Text`, `Resized`, `ScaleChanged`, `FocusChanged`, `Exposed`, `Quit`, `Wake`). Positions and sizes are in logical pixels.
@@ -110,6 +111,8 @@ assert!(backend.frames > 0);
 `backend.painted` lists every widget paint and its `PaintCall`s, `backend.draws` the textures composed into each frame, and `backend.frames` the frames presented. `HeadlessBackend::with_scale_factor(size, 2.0)` and `backend.set_scale_factor(scale)` pretend to be a high-DPI window; `backend.texture_sizes` and `backend.minimum_size` record the physical texture sizes and the minimum window size. To dispatch one event without a loop, call `engine.dispatch(event, &mut state)`.
 
 Pointer events carry no modifier keys. A backend sends `InputEvent::ModifiersChanged(modifiers)` before each mouse press (the SDL2 backend does), and a widget reads the keys with `EventCtx::modifiers()`, for example to tell a Shift-click from a click. Key events update the same value.
+
+`Modifiers::CAPS_LOCK` can be set on a key event with nothing held, so test for the keys you want with `contains` or `intersects` rather than comparing the whole set. A widget that needs the lock state without waiting for a key reads `EventCtx::caps_lock()`: the engine asks the backend's `caps_lock()` on every pass. On `HeadlessBackend`, set the `caps_lock` field.
 
 ## Rendering rules
 

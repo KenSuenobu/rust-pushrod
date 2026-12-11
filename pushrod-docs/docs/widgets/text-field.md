@@ -76,6 +76,7 @@ pub fn listen() -> Engine<Form> {
 | `with_text(text)` | `&str` | empty | The starting text. Skips the mask, validator and events. |
 | `max_length(n)` | `usize` | none | The most characters allowed. Ignored with a mask. |
 | `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. |
+| `caps_lock_warning(on)` | `bool` | `true` with `password()`, otherwise `false` | Shows the [Caps Lock indicator](#caps-lock-warning) while the field has the focus and Caps Lock is on. Any field may turn it on. |
 | `with_mask(template)` | `&str` | none | Restricts the text to a mask. Replaces any validator. |
 | `with_validator(v)` | `impl Validator` | none | Restricts the text with your own rules. Replaces any mask. |
 | `with_leading(accessory)` / `with_trailing(accessory)` | `Accessory` | none | Puts a button inside the edit area, at the left or right edge. |
@@ -87,6 +88,17 @@ The edit area is inset two pixels on every side of the field's bounds. While the
 With the default font a field needs to be at least **26 pixels high** (a 22 pixel edit area); a shorter one clips its text. To put the edit area exactly on a rectangle in a layout of your own, give the field that rectangle grown by two pixels on each side.
 
 With the default (transparent) color, the parent shows in the gap and around the edit area. Set an opaque color with `set_color` to fill them instead.
+
+## Caps Lock warning
+
+While a password field has the keyboard focus and Caps Lock is on, it draws an indicator, an up-pointing triangle over a short bar (14 × 16 pixels, in the dark gray of the accessory pictures), inside the trailing edge of the edit area and before any trailing accessory. The text never runs underneath it.
+
+- It shows as soon as the field gains the focus if Caps Lock is already on, follows the key while the field is focused, and hides when the focus leaves.
+- While it shows, the field's accessibility description includes "Caps Lock is on" (after the tooltip text, if there is one).
+- A field too narrow to fit it beside its leading accessory goes without.
+- A tooltip on the indicator will come with [tooltips](https://github.com/KenSuenobu/rust-pushrod/issues/77); until then it has none.
+
+`caps_lock_warning(false)` turns it off, and `caps_lock_warning(true)` turns it on for a field that is not a password field. The setting is also the `caps_lock_warning` [property](../forms/property-introspection.md). The state comes from the backend through `EventCtx::caps_lock()`, so your own widgets can use it too.
 
 ## Methods
 
@@ -222,7 +234,7 @@ flowchart TD
 - The caret blinks on the core's animation ticks (`Event::Tick`) while the field has the focus, and the field asks for the next tick itself.
 - Copy and paste go through the engine to the system clipboard. The engine refreshes its copy of the clipboard while a text field has the focus.
 - Positions are counted in characters, not bytes. Input-method composition arrives with [1.19](https://github.com/KenSuenobu/rust-pushrod/issues/112); plain typing works now.
-- Colors set with `set_style` override the edit area's background, the border and accessories (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
+- Colors set with `set_style` override the edit area's background, the border, accessories and Caps Lock indicator (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
 - `Event::AccessoryClicked` and `AccessorySide` are part of the core event vocabulary (see the [event reference](../events/event-reference.md)).
 
 ## Planned

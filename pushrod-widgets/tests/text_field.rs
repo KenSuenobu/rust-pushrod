@@ -1,17 +1,19 @@
 // TextField tests: painting goes to a RecordingPainter and input through the WidgetCache, so no
 // window is opened.
 
-use pushrod::backend::headless::{PaintCall, RecordingPainter};
+use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
+use pushrod::engine::Engine;
 use pushrod::event::{AccessorySide, Event};
 use pushrod::font::Font;
-use pushrod::geometry::{Rect, point};
+use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::registry::PropertyValue;
 use pushrod::widget::{VisualState, Widget};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::prelude::TextField as PreludeField;
-use pushrod_widgets::text_field::glyphs::CLEAR_DISC;
+use pushrod_widgets::text_field::glyphs::{CLEAR_DISC, SOFT_INK};
 use pushrod_widgets::text_field::validate::Validity;
 use pushrod_widgets::text_field::{Accessory, IntegerField, NumberField, TextField};
 use std::time::Duration;
@@ -897,4 +899,217 @@ fn a_font_without_a_bullet_masks_with_asterisks() {
             .iter()
             .any(|c| matches!(c, PaintCall::Text(_, t, _) if t == "***"))
     );
+}
+
+// Caps Lock warning
+
+/// The short bar of the Caps Lock indicator, if the field drew it.
+fn caps_bar(field: &TextField) -> Option<Rect> {
+    painted(field).into_iter().find_map(|call| match call {
+        PaintCall::FillRect(area, color) if color == SOFT_INK && area.w == 10 && area.h == 2 => {
+            Some(area)
+        }
+        _ => None,
+    })
+}
+
+/// A Caps Lock key press, which carries the new lock state.
+fn caps_key(on: bool) -> InputEvent {
+    let modifiers = if on {
+        Modifiers::CAPS_LOCK
+    } else {
+        Modifiers::empty()
+    };
+
+    press(Key::Other(0x4000_0039), modifiers)
+}
+
+/// A focused field with Caps Lock on since before it was focused.
+fn focused_with_caps(field: TextField) -> (WidgetCache, u32) {
+    let (mut cache, id) = unfocused(field);
+
+    cache.set_caps_lock(true);
+    assert!(cache.set_focus(id));
+    (cache, id)
+}
+
+/// The text clip the field painted with.
+fn text_clip(field: &TextField) -> Rect {
+    painted(field)
+        .into_iter()
+        .find_map(|call| match call {
+            PaintCall::Clip(area) => area,
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn caps_lock_toggles_the_indicator_while_focused() {
+    let (mut cache, id) = focused(TextField::new().password());
+
+    assert_eq!(caps_bar(get(&cache, id)), None);
+
+    cache.handle_event(caps_key(true));
+    assert!(get(&cache, id).is_invalidated());
+    assert!(caps_bar(get(&cache, id)).is_some());
+
+    cache.handle_event(caps_key(false));
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn caps_lock_shows_on_focus_and_hides_when_focus_leaves() {
+    let (mut cache, id) = focused_with_caps(TextField::new().password());
+
+    assert!(caps_bar(get(&cache, id)).is_some());
+
+    cache.clear_focus();
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn a_lock_change_without_a_key_press_is_seen_on_the_next_tick() {
+    let (mut cache, id) = focused(TextField::new().password());
+
+    cache.set_caps_lock(true);
+    cache.tick(Duration::from_millis(16));
+
+    assert!(caps_bar(get(&cache, id)).is_some());
+}
+
+#[test]
+fn caps_lock_warning_is_a_setting_that_defaults_to_password_fields() {
+    let (cache, id) = focused_with_caps(TextField::new());
+    assert_eq!(caps_bar(get(&cache, id)), None);
+
+    let (cache, id) = focused_with_caps(TextField::new().caps_lock_warning(true));
+    assert!(caps_bar(get(&cache, id)).is_some());
+
+    let (cache, id) = focused_with_caps(TextField::new().caps_lock_warning(false).password());
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn caps_lock_warning_is_a_property() {
+    let mut field = TextField::new().password();
+    let value = |f: &TextField| {
+        f.properties()
+            .into_iter()
+            .find(|p| p.name == "caps_lock_warning")
+            .map(|p| p.value)
+    };
+
+    assert_eq!(value(&field), Some(PropertyValue::Bool(true)));
+    assert_eq!(value(&TextField::new()), Some(PropertyValue::Bool(false)));
+    assert!(
+        field
+            .set_property("caps_lock_warning", &PropertyValue::Bool(false))
+            .unwrap()
+    );
+    assert_eq!(value(&field), Some(PropertyValue::Bool(false)));
+    assert!(
+        field
+            .set_property("caps_lock_warning", &PropertyValue::Int(1))
+            .is_err()
+    );
+}
+
+#[test]
+fn the_indicator_never_overlaps_the_text_or_the_reveal_accessory() {
+    let (cache, id) = focused_with_caps(TextField::new().password().size(200, 26));
+    let bar = caps_bar(get(&cache, id)).unwrap();
+    let clip = text_clip(get(&cache, id));
+
+    // The 14 px box starts 2 px left of the bar, and sits 6 px inside the edit area.
+    assert_eq!(bar.x - 2 + 14, 198 - 6);
+    assert!(clip.x + clip.w as i32 <= bar.x - 2);
+
+    let field = TextField::new()
+        .password()
+        .size(200, 26)
+        .with_trailing(Accessory::RevealPassword);
+    let (cache, id) = focused_with_caps(field);
+    let bar = caps_bar(get(&cache, id)).unwrap();
+    let clip = text_clip(get(&cache, id));
+    // The accessory is the 20 px square at the right of the edit area.
+    let accessory_left = 198 - 1 - 20;
+
+    assert!(bar.x - 2 + 14 <= accessory_left);
+    assert!(clip.x + clip.w as i32 <= bar.x - 2);
+}
+
+#[test]
+fn a_long_password_keeps_its_caret_left_of_the_indicator() {
+    let long = "a".repeat(80);
+    let (cache, id) = focused_with_caps(TextField::new().password().with_text(&long));
+    let bar = caps_bar(get(&cache, id)).unwrap();
+
+    assert!(get(&cache, id).text_input_rect().unwrap().x < bar.x - 2);
+}
+
+#[test]
+fn a_field_too_narrow_for_the_indicator_goes_without() {
+    let field = TextField::new()
+        .password()
+        .size(40, 26)
+        .with_leading(Accessory::Search);
+    let (cache, id) = focused_with_caps(field);
+
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn the_description_says_caps_lock_is_on_while_the_indicator_shows() {
+    let (mut cache, id) = focused_with_caps(TextField::new().password());
+
+    assert_eq!(
+        get(&cache, id).accessibility().description,
+        "Caps Lock is on"
+    );
+
+    cache
+        .get_mut(id)
+        .unwrap()
+        .set_tooltip("At least 12 characters");
+    assert_eq!(
+        get(&cache, id).accessibility().description,
+        "At least 12 characters. Caps Lock is on"
+    );
+
+    cache.handle_event(caps_key(false));
+    assert_eq!(
+        get(&cache, id).accessibility().description,
+        "At least 12 characters"
+    );
+}
+
+/// Runs an engine with a password field over a headless backend whose Caps Lock is on, clicking the
+/// field, and returns whether the field's last paint had the indicator.
+fn run_with_caps(caps_lock: bool) -> bool {
+    let mut engine: Engine = Engine::new(size(400, 200), 60);
+    let id = engine.add_widget(TextField::new().password().at(10, 10));
+    let mut backend = HeadlessBackend::new(size(400, 200));
+
+    backend.caps_lock = caps_lock;
+    backend.push_event(down(22, 22, 1));
+    backend.push_event(up(22, 22));
+    engine.on_idle(|_, ui| ui.shutdown());
+    engine.run(&mut backend, ());
+
+    backend
+        .painted
+        .iter()
+        .rev()
+        .find(|(widget, _)| *widget == id)
+        .unwrap()
+        .1
+        .iter()
+        .any(|call| matches!(call, PaintCall::FillRect(area, _) if area.w == 10 && area.h == 2))
+}
+
+#[test]
+fn the_engine_gives_a_focused_field_the_backends_caps_lock_state() {
+    assert!(run_with_caps(true));
+    assert!(!run_with_caps(false));
 }
