@@ -1033,6 +1033,24 @@ fn a_paste_into_a_mask_is_placed_as_typing_would_and_checked_as_a_whole() {
 }
 
 #[test]
+fn a_trailing_line_break_does_not_spoil_a_paste() {
+    let (mut cache, id) = focused(TextField::new().with_mask("99/99/9999"));
+    let events = pasted(&mut cache, id, "11/24/2026\r\n");
+
+    assert_eq!(
+        get(&cache, id).text(),
+        "11/24/2026",
+        "a copied cell fills in"
+    );
+    assert_eq!(changes(&events), 1);
+
+    let (mut cache, id) = focused(TextField::new());
+
+    pasted(&mut cache, id, "Anytown\n");
+    assert_eq!(get(&cache, id).text(), "Anytown", "no stray trailing space");
+}
+
+#[test]
 fn a_paste_past_the_maximum_length_truncates_or_is_rejected() {
     let (mut cache, id) = focused(TextField::new().max_length(5));
     let events = pasted(&mut cache, id, "1234567");

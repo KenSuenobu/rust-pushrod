@@ -204,7 +204,7 @@ pub fn username() -> TextField {
 
 A paste (Ctrl or Command with `V`) and an input method commit of more than one character both go through `insert_text`. The text is checked as a whole and lands as **one** edit:
 
-1. **Normalize.** Line breaks (`\r\n`, `\n`, `\r`) follow `paste_line_breaks`. Tabs become spaces, and any other control character is removed.
+1. **Normalize.** Line breaks at the very end are dropped, since they separate nothing (a copied cell or line ends with one). Other line breaks (`\r\n`, `\n`, `\r`) follow `paste_line_breaks`. Tabs become spaces, and any other control character is removed.
 2. **Build the result** by replacing the selection with the text:
    - **With a mask**, the characters are placed the way typing would place them, on a copy. If any character does not fit, nothing is pasted.
    - **With a validator**, an `Invalid` result is refused; `Intermediate` is allowed, as for typing.

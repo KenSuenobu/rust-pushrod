@@ -120,7 +120,8 @@ impl PasteOverflow {
 
 /// Turns inserted text into text one line can hold.
 ///
-/// * Line breaks (`\r\n`, `\n`, `\r`) follow `line_breaks`; `\r\n` counts as one break.
+/// * Line breaks (`\r\n`, `\n`, `\r`) at the very end are dropped: they separate nothing.
+/// * Other line breaks follow `line_breaks`; `\r\n` counts as one break.
 /// * Tabs become spaces.
 /// * Any other control character is removed.
 ///
@@ -134,6 +135,8 @@ impl PasteOverflow {
 /// The text, on one line.
 pub fn normalize(text: &str, line_breaks: PasteLineBreaks) -> String {
     let unified = text.replace("\r\n", "\n").replace('\r', "\n");
+    // A line break at the very end separates nothing (a copied cell or line ends with one).
+    let unified = unified.trim_end_matches('\n');
     let joined = match line_breaks {
         PasteLineBreaks::Space => unified.replace('\n', " "),
         PasteLineBreaks::FirstLine => unified.split('\n').next().unwrap_or_default().to_string(),
@@ -168,6 +171,24 @@ mod tests {
         assert_eq!(
             normalize("a\tb\u{7}c\u{1b}", PasteLineBreaks::Space),
             "a bc"
+        );
+    }
+
+    #[test]
+    fn trailing_line_breaks_are_dropped() {
+        for setting in [
+            PasteLineBreaks::Space,
+            PasteLineBreaks::FirstLine,
+            PasteLineBreaks::Remove,
+        ] {
+            assert_eq!(normalize("11/24/2026\r\n", setting), "11/24/2026");
+            assert_eq!(normalize("11/24/2026\n\n", setting), "11/24/2026");
+            assert_eq!(normalize("11/24/2026\r", setting), "11/24/2026");
+        }
+
+        assert_eq!(
+            normalize("Anytown\nSuite 4\r\n", PasteLineBreaks::Space),
+            "Anytown Suite 4"
         );
     }
 
