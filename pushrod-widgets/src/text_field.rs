@@ -30,7 +30,14 @@
 //!   [`Widget::text_input_rect`], so the platform's
 //!   candidate window follows it.  See the guide *Text Input and IME*.
 //! * **Clipboard:** Ctrl or Command with `A` (select all), `C` (copy), `X` (cut) and `V`
-//!   (paste).  A password field neither copies nor cuts.
+//!   (paste).  A password field neither copies nor cuts, unless
+//!   [`TextField::masked_copy`] allows it.
+//! * **Masked passwords:** while the characters are hidden, the text is one unit: the word keys
+//!   go to the start or end, word deletion removes everything on that side of the caret, and a
+//!   double click selects all, so none of them shows where the secret has spaces or symbols.
+//!   [`TextField::masked_word_stops`] restores the word stops, and revealing the password does too
+//!   for as long as it is shown.  A [`Mask`] template's literals are still stepped over while
+//!   typing: the application defines the template, not the secret.
 //! * **Restricting input:** a [`Mask`] (`"99/99/9999"`) or a [`Validator`] refuses any edit that
 //!   would make the text [`Validity::Invalid`]; the edit simply does not happen.
 //!   [`IntegerField`] and [`NumberField`] build fields that accept numbers within a range.
@@ -55,7 +62,9 @@ use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
-use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
+use pushrod::properties::{
+    Property, core_properties, expect_bool, expect_text, set_core_property, track,
+};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
 use std::cell::{Cell, RefCell};
@@ -155,6 +164,8 @@ pub struct TextField {
     label: Option<String>,
     password: bool,
     revealed: bool,
+    masked_word_stops: bool,
+    masked_copy: bool,
     mask: Option<Mask>,
     validator: Option<Box<dyn Validator>>,
     leading: Option<Accessory>,
@@ -214,6 +225,8 @@ impl Widget for TextField {
         let mut list = core_properties(self);
 
         list.push(Property::text("text", self.text()));
+        list.push(Property::bool("masked_word_stops", self.masked_word_stops));
+        list.push(Property::bool("masked_copy", self.masked_copy));
 
         list
     }
@@ -240,6 +253,16 @@ impl Widget for TextField {
 
                 track(self, |w| w.set_text(&t))
             }
+            "masked_word_stops" => {
+                let b = expect_bool(name, value)?;
+
+                track(self, |w| w.masked_word_stops = b)
+            }
+            "masked_copy" => {
+                let b = expect_bool(name, value)?;
+
+                track(self, |w| w.masked_copy = b)
+            }
             _ => set_core_property(self, name, value),
         }
     }
@@ -255,7 +278,7 @@ impl Widget for TextField {
             .as_deref()
             .filter(|l| !l.is_empty())
             .unwrap_or(&self.placeholder);
-        let (role, value) = if self.password && !self.revealed {
+        let (role, value) = if self.is_masked() {
             // Never expose a password: only how many characters there are.
             (
                 Role::PasswordInput,
@@ -613,6 +636,8 @@ impl TextField {
             label: None,
             password: false,
             revealed: false,
+            masked_word_stops: false,
+            masked_copy: false,
             mask: None,
             validator: None,
             leading: None,
@@ -736,7 +761,10 @@ impl TextField {
         self
     }
 
-    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut.
+    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut
+    /// (see [`masked_copy`](Self::masked_copy)).  While the characters are hidden, word movement,
+    /// word deletion and double click treat the whole text as one word (see
+    /// [`masked_word_stops`](Self::masked_word_stops)).
     ///
     /// # Returns
     ///
@@ -744,6 +772,44 @@ impl TextField {
     #[must_use]
     pub fn password(mut self) -> Self {
         self.password = true;
+        self
+    }
+
+    /// Sets whether the word keys and double click stop between words while a password is hidden.
+    ///
+    /// Off by default: the stops would show how long each part of the secret is, and where its
+    /// spaces and symbols are.  Has no effect on a field that is not a password, or while the
+    /// password is revealed; both always stop between words.
+    ///
+    /// # Arguments
+    ///
+    /// * `stops` - `true` to stop between words while hidden.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_word_stops(mut self, stops: bool) -> Self {
+        self.masked_word_stops = stops;
+        self
+    }
+
+    /// Sets whether Copy and Cut work in a password field.
+    ///
+    /// Off by default.  When on, they put the real characters on the clipboard, whether the
+    /// password is hidden or revealed.  Has no effect on a field that is not a password, which can
+    /// always copy and cut.
+    ///
+    /// # Arguments
+    ///
+    /// * `allowed` - `true` to allow Copy and Cut.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_copy(mut self, allowed: bool) -> Self {
+        self.masked_copy = allowed;
         self
     }
 
@@ -905,9 +971,14 @@ impl TextField {
         (self.anchor.min(self.caret), self.anchor.max(self.caret))
     }
 
+    /// Returns whether the characters are hidden: a password that is not revealed.
+    fn is_masked(&self) -> bool {
+        self.password && !self.revealed
+    }
+
     /// Returns the characters as they are drawn: the text, or `mask` for each when masked.
     fn shown(&self, mask: char) -> Vec<char> {
-        if self.password && !self.revealed {
+        if self.is_masked() {
             vec![mask; self.chars.len()]
         } else {
             self.chars.clone()
@@ -1050,8 +1121,18 @@ impl TextField {
         self.restart_blink();
     }
 
-    /// Returns the start of the word before `from`.
+    /// Returns whether word commands must treat the text as one word, so they show nothing about
+    /// a hidden password.
+    fn is_one_word(&self) -> bool {
+        self.is_masked() && !self.masked_word_stops
+    }
+
+    /// Returns the start of the word before `from`; the start of the text when it is one word.
     fn word_before(&self, from: usize) -> usize {
+        if self.is_one_word() {
+            return 0;
+        }
+
         let mut i = from;
 
         while i > 0 && !self.chars[i - 1].is_alphanumeric() {
@@ -1065,8 +1146,12 @@ impl TextField {
         i
     }
 
-    /// Returns the end of the word after `from`.
+    /// Returns the end of the word after `from`; the end of the text when it is one word.
     fn word_after(&self, from: usize) -> usize {
+        if self.is_one_word() {
+            return self.chars.len();
+        }
+
         let mut i = from;
 
         while i < self.chars.len() && !self.chars[i].is_alphanumeric() {
@@ -1336,7 +1421,7 @@ impl TextField {
     /// Runs a clipboard or select-all shortcut: `a`, `c`, `x` or `v`.
     fn shortcut(&mut self, c: char, ctx: &mut EventCtx) {
         let (from, to) = self.selection();
-        let copyable = !self.password && from != to;
+        let copyable = (!self.password || self.masked_copy) && from != to;
 
         match c.to_ascii_lowercase() {
             'a' => {
