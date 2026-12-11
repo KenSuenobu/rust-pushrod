@@ -220,7 +220,7 @@ flowchart TD
 
 - Losing the keyboard focus releases the selection (the caret position is kept).
 - The caret blinks on the core's animation ticks (`Event::Tick`) while the field has the focus, and the field asks for the next tick itself.
-- Copy and paste go through the engine to the system clipboard. A copy is written when the pass ends. The clipboard is **read only when the user pastes**: Ctrl+V or Cmd+V calls `ctx.request_paste()`, the engine reads the clipboard once in the same pass, and the field inserts the `Event::PasteText` it gets back. A focused field, a password field included, never reads the clipboard in the background, so macOS shows no clipboard access alert. There is no setting for this.
+- Copy and paste go through the engine to the system clipboard. A copy is written when the pass ends. The clipboard is **read only when the user pastes**: Ctrl+V or Cmd+V calls `ctx.request_paste()`, the engine reads the clipboard once right after that key press (before the next key in the same batch, so Ctrl+V then Return submits the pasted text), and the field inserts the `Event::PasteText` it gets back. A focused field, a password field included, never reads the clipboard in the background, so macOS shows no clipboard access alert. There is no setting for this.
 
 ```mermaid
 sequenceDiagram

@@ -43,7 +43,7 @@ sequenceDiagram
 |---|---|---|
 | `Event::TextComposing { id, text, cursor }` | The focused widget | The composition changed. `cursor` is the input method's `(start, length)` inside `text`, in characters. Empty `text` means it ended. |
 | `Event::TextEntered { id, text }` | The focused widget | Text was typed, or the composition was committed. |
-| `Event::PasteText { id, text }` | The widget that called `ctx.request_paste()` | The clipboard text it asked for, read once in the same pass. Not sent when the clipboard holds no text. |
+| `Event::PasteText { id, text }` | The widget that called `ctx.request_paste()` | The clipboard text it asked for, read once, before the next input event is routed. Not sent when the clipboard holds no text. |
 | `EngineEvent::CompositionStarted { id }` | `on_engine_event` | The first non-empty composition text for widget `id`. |
 | `EngineEvent::CompositionUpdated { id, text, cursor }` | `on_engine_event` | Each change of the composition text. |
 | `EngineEvent::CompositionEnded { id, committed }` | `on_engine_event` | `true` when the final text arrived as `TextEntered`; `false` when the composition was cancelled. |

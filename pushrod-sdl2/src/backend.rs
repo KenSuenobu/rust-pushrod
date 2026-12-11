@@ -747,7 +747,8 @@ impl Backend for Sdl2Backend {
     }
 
     fn has_clipboard_text(&mut self) -> bool {
-        // `SDL_HasClipboardText` asks whether text is there without reading it.
+        // SDL2 checks without reading only on Windows.  On X11 and macOS, `SDL_HasClipboardText`
+        // reads the whole clipboard, so callers must not poll this (macOS may alert the user).
         self.clipboard.has_clipboard_text()
     }
 

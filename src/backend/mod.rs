@@ -316,8 +316,12 @@ pub trait Backend {
     /// The clipboard text, or `None` if it is empty or unavailable.
     fn clipboard_text(&mut self) -> Option<String>;
 
-    /// Returns whether the clipboard holds text, without reading it, for enabling a Paste
-    /// command.  An implementation must never read the clipboard's contents here.
+    /// Returns whether the clipboard holds text, for enabling a Paste command.
+    ///
+    /// An implementation should answer without reading the clipboard's contents where the
+    /// platform allows it.  Not every platform does: the SDL2 backend reads the whole clipboard on
+    /// X11 and macOS, so callers must not poll this, and should call it only when the user acts
+    /// (for example, when a menu with Paste opens).
     ///
     /// # Returns
     ///

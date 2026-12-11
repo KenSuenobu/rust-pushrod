@@ -1528,6 +1528,17 @@ impl<S> Engine<S> {
             backend.set_title(&title);
         }
 
+        self.flush_clipboard(backend);
+    }
+
+    /// Writes a pending copy, then answers pending paste requests, so a paste sees the clipboard
+    /// as of the key press that asked for it.  Called after every routed input event, so a paste
+    /// lands before the next event in the same batch is routed.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend whose clipboard is written and read.
+    fn flush_clipboard(&mut self, backend: &mut dyn Backend) {
         // Text copied by a widget goes to the system clipboard first, so a paste right after a
         // copy sees the copied text.
         if let Some(text) = self.widget_cache.take_clipboard_write() {
@@ -3187,6 +3198,8 @@ impl<S> Engine<S> {
             let batch = backend.poll_events_live(wait, &mut |live_backend, events| {
                 for event in events {
                     self.dispatch(event, &mut state);
+                    self.flush_clipboard(live_backend);
+                    self.flush_pending(&mut state);
                 }
 
                 if self.widget_cache.draw_loop(live_backend) {
@@ -3196,8 +3209,12 @@ impl<S> Engine<S> {
 
             let had_events = !batch.is_empty();
 
+            // Each paste is answered right after the event that asked for it, so it lands before
+            // the rest of the batch (a Return or Tab typed right after Ctrl+V).
             for event in batch {
                 self.dispatch(event, &mut state);
+                self.flush_clipboard(backend);
+                self.flush_pending(&mut state);
             }
 
             // Timers and animation ticks run every frame; idle callbacks only when no events
@@ -3314,7 +3331,7 @@ impl<S> Engine<S> {
         mut state: Option<&mut S>,
     ) -> Option<Event> {
         loop {
-            if let Some(event) = self.next_queued(&mut events.queue) {
+            if let Some(event) = self.next_queued(&mut events.queue, events.backend.as_mut()) {
                 return Some(event);
             }
 
@@ -3429,11 +3446,12 @@ impl<S> Engine<S> {
     /// # Arguments
     ///
     /// * `queue` - The generated and raw events waiting to be returned.
+    /// * `backend` - The backend whose clipboard answers the paste requests each raw event makes.
     ///
     /// # Returns
     ///
     /// The next event, or `None` if the queue is empty and nothing more is pending.
-    fn next_queued(&mut self, queue: &mut EventQueue) -> Option<Event> {
+    fn next_queued(&mut self, queue: &mut EventQueue, backend: &mut dyn Backend) -> Option<Event> {
         loop {
             if let Some(event) = queue.pending.pop_front() {
                 return Some(event);
@@ -3453,6 +3471,9 @@ impl<S> Engine<S> {
             let routed = self.route(raw);
 
             queue.pending.extend(self.expand_custom(routed));
+
+            // A paste this event asked for lands before the next raw event is routed.
+            self.flush_clipboard(backend);
         }
     }
 }
@@ -3496,6 +3517,7 @@ impl std::fmt::Debug for EventLoop {
 #[cfg(test)]
 mod parity_tests {
     use super::*;
+    use crate::backend::headless::HeadlessBackend;
     use crate::geometry::size;
     use crate::root_widget::RootWidget;
     use std::cell::RefCell;
@@ -3545,7 +3567,9 @@ mod parity_tests {
         by_loop.set_event_mask(EventMask::ALL & !EventMask::HOVER);
         queue.raw.extend(script());
 
-        while let Some(event) = by_loop.next_queued(&mut queue) {
+        let mut backend = HeadlessBackend::new(size(400, 200));
+
+        while let Some(event) = by_loop.next_queued(&mut queue, &mut backend) {
             by_loop.fire(&event, &mut count);
             returned.push(format!("cb:{:?}", event));
         }
@@ -3562,9 +3586,11 @@ mod parity_tests {
         let mut engine = engine_with_actions(log.clone());
         let mut queue = EventQueue::default();
 
+        let mut backend = HeadlessBackend::new(size(400, 200));
+
         engine.set_event_mask(EventMask::NONE);
 
-        assert!(engine.next_queued(&mut queue).is_some());
+        assert!(engine.next_queued(&mut queue, &mut backend).is_some());
         assert!(log.borrow().is_empty());
     }
 }

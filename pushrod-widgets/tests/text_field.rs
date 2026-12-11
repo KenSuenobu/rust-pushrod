@@ -390,6 +390,80 @@ fn a_paste_right_after_a_copy_sees_the_copied_text() {
 }
 
 #[test]
+fn a_paste_lands_before_the_next_key_in_the_same_batch() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    // Both keys arrive in one batch, as with fast typing or key repeat.
+    backend.push_event(command('v'));
+    backend.push_event(InputEvent::Text("a".to_string()));
+    engine.run(&mut backend, ());
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "Anytowna"
+    );
+    assert_eq!(backend.clipboard_reads, 1);
+}
+
+#[test]
+fn a_paste_goes_to_the_field_that_asked_even_when_tab_follows_in_the_batch() {
+    let (mut engine, first, mut backend) = engine_with_field(TextField::new(), "Anytown");
+    let second = engine.add_widget(TextField::new().at(10, 100));
+    let log = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = log.clone();
+
+    engine.on_event(move |_, _ui, event| match event {
+        Event::TextChanged { id } if *id == first => seen.borrow_mut().push("changed"),
+        Event::FocusLost { id } if *id == first => seen.borrow_mut().push("lost"),
+        _ => {}
+    });
+
+    backend.push_event(command('v'));
+    backend.push_event(key(Key::Tab));
+    engine.run(&mut backend, ());
+
+    let log = log.borrow();
+    let lost = log.iter().position(|e| *e == "lost").unwrap();
+
+    assert!(
+        log[..lost].contains(&"changed") && !log[lost..].contains(&"changed"),
+        "the paste lands while the field still has the focus: {:?}",
+        *log
+    );
+    assert_eq!(engine.widgets().focused(), Some(second));
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(first).unwrap().text(),
+        "Anytown"
+    );
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(second).unwrap().text(),
+        ""
+    );
+}
+
+#[test]
+fn an_event_loop_pastes_before_the_next_key_in_the_same_batch() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    backend.push_event(command('v'));
+    backend.push_event(InputEvent::Text("a".to_string()));
+
+    let mut events = engine.event_loop(Box::new(backend));
+    // The focused field keeps ticking, so the loop never ends by itself: take enough events for
+    // both batches of input to be routed.  Out of order, the text would be "aAnytown".
+    for _ in 0..100 {
+        if engine.next_event(&mut events).is_none() {
+            break;
+        }
+    }
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "Anytowna"
+    );
+}
+
+#[test]
 fn a_password_field_never_copies_or_cuts() {
     let (mut cache, id) = focused(TextField::new().password().with_text("secret"));
 

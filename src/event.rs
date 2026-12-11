@@ -1543,8 +1543,8 @@ impl EventCtx {
     /// Asks to paste, for the `Widget` currently handling an event.
     ///
     /// The clipboard is read only in answer to this call, never in the background.  After the
-    /// handler returns, the engine reads the system clipboard once, in the same pass, and sends
-    /// the `Widget` [`Event::PasteText`] with the text.  Nothing is sent when the clipboard holds no
+    /// handler returns, the engine reads the system clipboard once, before it routes the next
+    /// input event, and sends the `Widget` [`Event::PasteText`] with the text.  Nothing is sent when the clipboard holds no
     /// text.  Does nothing outside event handling.
     pub fn request_paste(&mut self) {
         if let Some(id) = self.source {
