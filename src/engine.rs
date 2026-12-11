@@ -55,7 +55,7 @@
 //! ```
 
 use crate::accessibility::{AccessAction, AccessTree, AccessUpdate, Role};
-use crate::action::{Action, ActionGroupId, ActionId, Actions, StandardShortcut};
+use crate::action::{Action, ActionGroupId, ActionId, Actions};
 use crate::backend::{Backend, Waker};
 use crate::cache::WidgetCache;
 use crate::color::Color;
@@ -72,6 +72,7 @@ use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
 use crate::registry::{PropertyValue, WidgetRegistry};
 use crate::resource::{FormId, Resources};
 use crate::root_widget::RootWidget;
+use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerSchedule;
 use crate::undo::{Command, TextEdit, UndoStack};
 use crate::widget::{Widget, WidgetId};
@@ -911,6 +912,9 @@ pub struct Engine<S = ()> {
     secure_input: bool,
     /// Whether the backend currently has secure event input on.
     secure_input_on: bool,
+    /// The Undo and Redo actions [`Engine::add_undo_actions`] made, whose shortcuts follow the
+    /// key bindings.
+    standard_history_actions: Option<(ActionId, ActionId)>,
     /// Whether the window is active (has the keyboard focus), as the backend last reported.
     window_active: bool,
     /// The accessibility tree, built only while assistive technology is active.
@@ -1000,6 +1004,7 @@ impl<S> Engine<S> {
             text_input_rect: None,
             secure_input: true,
             secure_input_on: false,
+            standard_history_actions: None,
             window_active: true,
             accessibility: None,
             timers: TimerSchedule::default(),
@@ -1718,6 +1723,8 @@ impl<S> Engine<S> {
     /// Delivers the engine events queued by internal actions to the `Widget`s and callbacks.
     fn flush_pending(&mut self, state: &mut S) {
         loop {
+            self.run_history_requests(Some(state));
+
             let pending = self.drain_pending();
 
             if pending.is_empty() {
@@ -2850,29 +2857,7 @@ impl<S> Engine<S> {
             // A wake-up only ends the wait; the posted events are drained by the loop.
             InputEvent::Wake => Vec::new(),
 
-            remaining_event => {
-                let generated = self.widget_cache.handle_event(remaining_event);
-
-                self.run_history_requests();
-                generated
-            }
-        }
-    }
-
-    /// Runs the Undo and Redo actions that `Widget`s asked for with
-    /// [`EventCtx::request_undo`](crate::event::EventCtx::request_undo) and `request_redo`, as a
-    /// key shortcut would, so a text field's edits stay on the one undo stack.
-    fn run_history_requests(&mut self) {
-        for request in self.widget_cache.take_history_requests() {
-            let Some((undo, redo)) = self.undo.bound_actions() else {
-                continue;
-            };
-            let action = match request {
-                crate::event::HistoryRequest::Undo => undo,
-                crate::event::HistoryRequest::Redo => redo,
-            };
-
-            self.actions.trigger(&mut self.widget_cache, action);
+            remaining_event => self.widget_cache.handle_event(remaining_event),
         }
     }
 
@@ -3072,26 +3057,6 @@ impl<S> Engine<S> {
         self.secure_input
     }
 
-    /// Sets the text editing key bindings for the whole application.  Every text editor uses
-    /// them unless it has its own (see `TextField::key_bindings`).  The default is
-    /// [`KeyBindings::platform`](crate::text::KeyBindings::platform).
-    ///
-    /// # Arguments
-    ///
-    /// * `bindings` - The bindings.
-    pub fn set_key_bindings(&mut self, bindings: crate::text::KeyBindings) {
-        self.widget_cache.set_key_bindings(bindings);
-    }
-
-    /// Returns the text editing key bindings, for showing shortcut labels in a menu.
-    ///
-    /// # Returns
-    ///
-    /// The bindings in use.
-    pub fn key_bindings(&self) -> &crate::text::KeyBindings {
-        self.widget_cache.key_bindings()
-    }
-
     /// Keeps two registered actions enabled only when there is something to undo and redo.
     ///
     /// # Arguments
@@ -3111,20 +3076,144 @@ impl<S> Engine<S> {
     /// # Returns
     ///
     /// The IDs of the Undo and Redo actions.
+    ///
+    /// Their shortcuts come from the key bindings ([`KeyBindings::shortcut_for`]), and follow
+    /// them when [`Engine::set_key_bindings`] or [`Engine::bind_key`] changes them, so a menu
+    /// built from them shows Cmd on macOS and Ctrl elsewhere.
     pub fn add_undo_actions(&mut self) -> (ActionId, ActionId) {
-        let undo = self.add_action(
-            Action::new("Undo")
-                .standard_shortcut(StandardShortcut::Undo)
-                .enabled(self.undo.can_undo()),
-        );
-        let redo = self.add_action(
-            Action::new("Redo")
-                .standard_shortcut(StandardShortcut::Redo)
-                .enabled(self.undo.can_redo()),
-        );
+        let bindings = self.widget_cache.key_bindings();
+        let mut undo = Action::new("Undo").enabled(self.undo.can_undo());
+        let mut redo = Action::new("Redo").enabled(self.undo.can_redo());
+
+        undo.shortcut = bindings.shortcut_for(EditCommand::Undo);
+        redo.shortcut = bindings.shortcut_for(EditCommand::Redo);
+
+        let undo = self.add_action(undo);
+        let redo = self.add_action(redo);
 
         self.bind_undo_actions(undo, redo);
+        self.standard_history_actions = Some((undo, redo));
         (undo, redo)
+    }
+
+    /// Sets the text editing key bindings for the whole application: every text field uses them
+    /// unless it has its own (`TextField::key_bindings`).  The default is
+    /// [`KeyBindings::platform`].  The shortcuts of the actions [`Engine::add_undo_actions`]
+    /// made follow.
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings, such as [`KeyBindings::mac`] or a changed preset.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::{Key, Modifiers};
+    /// use pushrod::text::{EditCommand, KeyBindings};
+    ///
+    /// let mut engine: Engine<()> = Engine::new(size(100, 100), 30);
+    ///
+    /// engine.set_key_bindings(KeyBindings::mac());
+    /// engine.bind_key(Key::F(2), Modifiers::empty(), EditCommand::SelectAll);
+    ///
+    /// assert_eq!(
+    ///     engine.key_bindings().command(Key::F(2), Modifiers::empty()),
+    ///     Some(EditCommand::SelectAll)
+    /// );
+    /// ```
+    pub fn set_key_bindings(&mut self, bindings: KeyBindings) {
+        self.widget_cache.set_key_bindings(bindings);
+        self.sync_history_shortcuts();
+    }
+
+    /// Returns the application's text editing key bindings.
+    ///
+    /// # Returns
+    ///
+    /// The bindings.
+    pub fn key_bindings(&self) -> &KeyBindings {
+        self.widget_cache.key_bindings()
+    }
+
+    /// Binds one key press to a command in the application's key bindings, replacing any
+    /// command it had.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers that must be held, exactly.
+    /// * `command` - The command.
+    pub fn bind_key(&mut self, key: Key, modifiers: Modifiers, command: EditCommand) {
+        self.widget_cache
+            .key_bindings_mut()
+            .bind(key, modifiers, command);
+        self.sync_history_shortcuts();
+    }
+
+    /// Removes one key press from the application's key bindings.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers.
+    ///
+    /// # Returns
+    ///
+    /// The command the key press ran, or `None` if it had none.
+    pub fn unbind_key(&mut self, key: Key, modifiers: Modifiers) -> Option<EditCommand> {
+        let removed = self.widget_cache.key_bindings_mut().unbind(key, modifiers);
+
+        self.sync_history_shortcuts();
+        removed
+    }
+
+    /// Gives the actions [`Engine::add_undo_actions`] made the Undo and Redo keys of the current
+    /// key bindings.
+    fn sync_history_shortcuts(&mut self) {
+        let Some((undo, redo)) = self.standard_history_actions else {
+            return;
+        };
+        let bindings = self.widget_cache.key_bindings();
+        let undo_key = bindings.shortcut_for(EditCommand::Undo);
+        let redo_key = bindings.shortcut_for(EditCommand::Redo);
+
+        self.actions
+            .set_shortcut(&mut self.widget_cache, undo, undo_key);
+        self.actions
+            .set_shortcut(&mut self.widget_cache, redo, redo_key);
+    }
+
+    /// Runs the undo and redo requests text `Widget`s made with `EventCtx::request_undo` and
+    /// `EventCtx::request_redo`: triggers the bound Undo or Redo action, so its callbacks run as
+    /// for its shortcut, or, with no action bound, undoes or redoes directly.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state, or `None` where there is none (an application-driven
+    ///   event loop); then only bound actions are triggered.
+    fn run_history_requests(&mut self, mut state: Option<&mut S>) {
+        for command in self.widget_cache.take_history_requests() {
+            let redo = command == EditCommand::Redo;
+            let action = self
+                .undo
+                .bound_actions()
+                .map(|(undo, redo_action)| if redo { redo_action } else { undo });
+
+            match (action, state.as_deref_mut()) {
+                (Some(action), _) => {
+                    self.actions.trigger(&mut self.widget_cache, action);
+                }
+                (None, Some(state)) if redo => {
+                    self.ui().redo(state);
+                }
+                (None, Some(state)) => {
+                    self.ui().undo(state);
+                }
+                (None, None) => {}
+            }
+        }
     }
 
     /// Reads the text of an editable field that undo may record.
@@ -3627,6 +3716,8 @@ impl<S> Engine<S> {
 
             let routed = self.route(raw);
 
+            // No application state here: undo and redo requests go only to bound actions.
+            self.run_history_requests(None);
             queue.pending.extend(self.expand_custom(routed));
 
             // A paste this event asked for lands before the next raw event is routed.

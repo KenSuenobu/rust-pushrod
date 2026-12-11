@@ -114,6 +114,7 @@ use pushrod::event::{Event, EventCtx};
 use pushrod::font::Font;
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint;
+use pushrod::text::{EditCommand, KeyBindings};
 use pushrod::widget::{Widget, WidgetId};
 
 /// The name of the list of a menu's item parts: `"item:0"`, `"item:1"`, and so on.
@@ -197,6 +198,36 @@ pub fn shortcut_label(shortcut: &Shortcut) -> String {
     });
 
     parts.join("+")
+}
+
+/// Formats the key a menu shows for a text editing command, from the active key bindings, so a
+/// Copy item reads `Cmd+C` with [`KeyBindings::mac`] and `Ctrl+C` with [`KeyBindings::pc`].
+/// Pass `Engine::key_bindings` (or a field's own bindings) and set the result with
+/// [`MenuItem::shortcut_text`].
+///
+/// # Arguments
+///
+/// * `bindings` - The active key bindings.
+/// * `command` - The command.
+///
+/// # Returns
+///
+/// The label of the first key bound to the command, or an empty string if none is.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::text::{EditCommand, KeyBindings};
+/// use pushrod_widgets::menu::command_label;
+///
+/// assert_eq!(command_label(&KeyBindings::mac(), EditCommand::Copy), "Cmd+C");
+/// assert_eq!(command_label(&KeyBindings::pc(), EditCommand::Copy), "Ctrl+C");
+/// ```
+pub fn command_label(bindings: &KeyBindings, command: EditCommand) -> String {
+    bindings
+        .shortcut_for(command)
+        .map(|shortcut| shortcut_label(&shortcut))
+        .unwrap_or_default()
 }
 
 /// Chooses a menu item: flips a check item, selects a radio item (clearing the other radio
@@ -343,6 +374,37 @@ mod tests {
         assert_eq!(
             shortcut_label(&Shortcut::new(Key::Delete, Modifiers::empty())),
             "Delete"
+        );
+        assert_eq!(
+            shortcut_label(&Shortcut::new(Key::Insert, Modifiers::SHIFT)),
+            "Shift+Insert"
+        );
+    }
+
+    #[test]
+    fn command_labels_follow_the_active_bindings() {
+        assert_eq!(
+            command_label(&KeyBindings::pc(), EditCommand::Paste),
+            "Ctrl+V"
+        );
+        assert_eq!(
+            command_label(&KeyBindings::mac(), EditCommand::Paste),
+            "Cmd+V"
+        );
+        assert_eq!(
+            command_label(&KeyBindings::mac(), EditCommand::Redo),
+            "Shift+Cmd+Z"
+        );
+        assert_eq!(
+            command_label(&KeyBindings::pc(), EditCommand::DeleteToLineStart),
+            ""
+        );
+        assert_eq!(
+            command_label(
+                &KeyBindings::pc().with(Key::F(2), Modifiers::empty(), EditCommand::Cut),
+                EditCommand::Cut
+            ),
+            "Ctrl+X"
         );
     }
 

@@ -275,68 +275,37 @@ fn the_text_field_page_shows_the_input_method_off_and_kept_on_for_passwords() {
             (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::PasswordHidden, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::On),
-            // The two key binding demos are normal fields.
-            (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::Off),
         ]
     );
 }
 
 #[test]
-fn the_text_field_page_shows_the_key_bindings_demos() {
-    use pushrod::input::{Key, Modifiers};
-    use pushrod::registry::PropertyValue;
-    use pushrod::widget::Widget;
+fn the_text_field_page_binds_f2_to_select_all_in_one_field_only() {
+    use pushrod::input::{InputEvent, Key, Modifiers};
 
     let (mut engine, mut state) = start();
     let root = open(&mut engine, &mut state, "Text Field");
     let fields = children_of_type::<TextField>(&mut engine, root);
-    let names: Vec<String> = fields
-        .iter()
-        .map(|id| {
-            let field = engine.widgets().get_as::<TextField>(*id).unwrap();
-
-            field
-                .properties()
-                .into_iter()
-                .find_map(|p| match (p.name.as_str(), p.value) {
-                    ("key_bindings", PropertyValue::Text(name)) => Some(name),
-                    _ => None,
-                })
-                .unwrap()
-        })
-        .collect();
-
-    // Only the "Mac keys" field has a set of its own, and the F2 field has a change of its own.
-    assert_eq!(
-        names,
-        vec!["default", "default", "default", "default", "mac", "custom"]
-    );
-
-    // F2 selects all in the last field, and Ctrl+A does not.
-    let last = *fields.last().unwrap();
-
-    engine.widgets().set_focus(last);
-
-    for (key, modifiers, selected) in [
-        (Key::Char('a'), Modifiers::CTRL, false),
-        (Key::F(2), Modifiers::empty(), true),
-    ] {
-        engine.dispatch(
-            pushrod::input::InputEvent::KeyDown {
-                key,
-                modifiers,
-                repeat: false,
-            },
-            &mut state,
-        );
-
-        let text = engine
+    let f2 = InputEvent::KeyDown {
+        key: Key::F(2),
+        modifiers: Modifiers::empty(),
+        repeat: false,
+    };
+    let selected = |engine: &mut pushrod::engine::Engine<_>, id| {
+        engine
             .widgets()
-            .get_as::<TextField>(last)
+            .get_as::<TextField>(id)
             .unwrap()
-            .selected_text();
+            .selected_text()
+    };
 
-        assert_eq!(!text.is_empty(), selected, "{key:?}");
-    }
+    // Name ignores F2; Shortcuts selects all with it.
+    engine.widgets().set_focus(fields[0]);
+    engine.dispatch(f2.clone(), &mut state);
+    assert_eq!(selected(&mut engine, fields[0]), "");
+
+    engine.widgets().set_focus(fields[4]);
+    engine.dispatch(f2, &mut state);
+    assert_eq!(selected(&mut engine, fields[4]), "Press F2 to select all");
 }

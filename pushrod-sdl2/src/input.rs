@@ -369,6 +369,13 @@ mod tests {
     }
 
     #[test]
+    fn editing_keys_are_named() {
+        assert_eq!(to_key(Keycode::Insert), Key::Insert);
+        assert_eq!(to_key(Keycode::Delete), Key::Delete);
+        assert_eq!(to_key(Keycode::Backspace), Key::Backspace);
+    }
+
+    #[test]
     fn all_classes_disable_no_sdl_types() {
         assert!(types_to_disable(EventMask::ALL).is_empty());
     }

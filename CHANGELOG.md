@@ -26,6 +26,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] Desktop app suite roadmap proposed in docs/ROADMAP_DESKTOP_APP_SUITE.md, and the Chassis sample project (#199) becomes the Pushrod Showcase rebuilt in Chassis [kenji]
 - [0] File chooser decision: Pushrod's chooser by default, native optional on Windows and macOS only; #488, #489 and #490 added to Chassis v2, with Order of Execution steps 248 to 250 [kenji]
 
+## [0.4.13] - 2026-12-11
+
+### Added
+
+- [#440] Text editing keys follow per-platform bindings that apps can replace [KenSuenobu]
+
 ## [0.4.12] - 2026-12-11
 
 ### Fixed
@@ -37,7 +43,6 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#441] Password fields show an indicator while Caps Lock is on [KenSuenobu]
-- [#440] Text editing key bindings per platform (`KeyBindings`, `EditCommand`), replaceable for the engine or one field; AltGr no longer runs a command [KenSuenobu]
 
 ## [0.4.11] - 2026-12-10
 

@@ -61,7 +61,7 @@ const CHOICES: [(&str, &[&str]); 4] = [
     ("align_horizontal", &["start", "center", "end", "fill"]),
     ("align_vertical", &["start", "center", "end", "fill"]),
     ("masked_input_method", &["off", "on"]),
-    ("key_bindings", &["default", "pc", "mac"]),
+    ("key_bindings", &["application", "pc", "mac"]),
 ];
 
 /// How one property is edited.
@@ -740,10 +740,12 @@ mod tests {
         assert_eq!(next_choice(input_method, "off"), "on");
         assert_eq!(next_choice(input_method, "on"), "off");
 
-        let key_bindings = choices_for("key_bindings").unwrap();
+        let bindings = choices_for("key_bindings").unwrap();
 
-        assert_eq!(next_choice(key_bindings, "default"), "pc");
-        assert_eq!(next_choice(key_bindings, "mac"), "default");
+        assert_eq!(next_choice(bindings, "application"), "pc");
+        assert_eq!(next_choice(bindings, "pc"), "mac");
+        assert_eq!(next_choice(bindings, "mac"), "application");
+        assert_eq!(next_choice(bindings, "custom"), "application");
     }
 
     #[test]

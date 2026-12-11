@@ -16,22 +16,21 @@
 //! word deletion and double click treat hidden text as one word; reveal it with the eye to get
 //! the word stops back.  The property panel has its `masked_word_stops` and `masked_copy`
 //! settings.  A PIN field keeps the input method on (`masked_input_method`); the password turns
-//! it off, the default.  The last two fields show the key bindings: one uses the macOS keys on any
-//! platform (Option+arrows by word, Cmd+arrows to the line ends, Ctrl+A to the start), and one
-//! has Select All on F2 instead of Ctrl+A.  The `key_bindings` property switches a field between
-//! the engine's bindings, `pc` and `mac`.
+//! it off, the default.  The editing keys come from the key bindings: every field has a
+//! `key_bindings` property (`application`, `pc` or `mac`) in the property panel, and the Shortcuts
+//! field binds F2 to Select All for itself only.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::geometry::size;
 use pushrod::input::{Key, Modifiers};
-use pushrod::text::{EditCommand, KeyBindings};
+use pushrod::text::EditCommand;
 use pushrod::widget::WidgetId;
 use pushrod_widgets::text_field::{Accessory, MaskedInputMethod, TextField};
 
-/// Text Field: fictional contact fields, a password with the input method off, and a PIN with it
-/// kept on.
+/// Text Field: fictional contact fields, a password with the input method off, a PIN with it
+/// kept on, and a field with a key binding of its own.
 pub struct TextFieldPage;
 
 impl Page for TextFieldPage {
@@ -52,7 +51,7 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 304));
+        let root = page_root(ui, size(520, 268));
 
         label(
             ui,
@@ -111,6 +110,19 @@ impl Page for TextFieldPage {
             ),
         );
 
+        // A field with a binding of its own: F2 selects all here, and nowhere else.
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 232)
+                    .size(300, 26)
+                    .with_label("Shortcuts")
+                    .bind_key(Key::F(2), Modifiers::empty(), EditCommand::SelectAll)
+                    .with_text("Press F2 to select all"),
+            ),
+        );
+
         label(
             ui,
             root,
@@ -119,41 +131,13 @@ impl Page for TextFieldPage {
             500,
             "Hidden password: Ctrl+arrows and double-click act on all of it",
         );
-
-        let cache = ui.widgets();
-
-        // The macOS bindings, whatever the platform.
-        cache.add_child(
-            root,
-            Box::new(
-                TextField::new()
-                    .at(10, 204)
-                    .size(300, 26)
-                    .with_label("Mac keys")
-                    .key_bindings(KeyBindings::mac())
-                    .with_text("one two three"),
-            ),
-        );
-        // Select All moved from Ctrl+A to F2, for this field only.
-        cache.add_child(
-            root,
-            Box::new(
-                TextField::new()
-                    .at(10, 238)
-                    .size(300, 26)
-                    .with_label("F2 selects")
-                    .rebind_key(EditCommand::SelectAll, Key::F(2), Modifiers::empty())
-                    .with_text("one two three"),
-            ),
-        );
-
         label(
             ui,
             root,
             10,
-            272,
+            204,
             500,
-            "Mac keys: Option+arrows by word, Cmd+arrows to the ends; F2 selects all in the last",
+            "Keys follow key_bindings in the property panel (pc or mac)",
         );
 
         root

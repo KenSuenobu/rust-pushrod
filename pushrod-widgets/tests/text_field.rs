@@ -43,11 +43,13 @@ fn focused(field: TextField) -> (WidgetCache, u32) {
     (cache, id)
 }
 
+/// A cache as [`focused`] makes it, before the click.  It has the Windows and Linux key bindings
+/// on every platform, so the tests read the same everywhere; a field may set its own.
 fn unfocused(field: TextField) -> (WidgetCache, u32) {
     let mut cache = WidgetCache::new();
 
-    // The tests below assume the Windows and Linux keys, whatever the platform.
     cache.set_key_bindings(KeyBindings::pc());
+
     cache.add(Box::new(Panel::new().at(0, 0).size(400, 200)));
 
     let id = cache.add_child(0, Box::new(field.at(10, 10)));
@@ -187,21 +189,27 @@ fn backspace_and_delete_remove_characters() {
 
 #[test]
 fn word_movement_and_word_deletion() {
-    let (mut cache, id) = focused(TextField::new().with_text("one two three"));
-    let alt = |k| press(k, Modifiers::CTRL);
+    for (bindings, word) in word_keys() {
+        let (mut cache, id) = focused(
+            TextField::new()
+                .key_bindings(bindings)
+                .with_text("one two three"),
+        );
+        let by_word = |k| press(k, word);
 
-    cache.handle_event(alt(Key::Left));
-    assert_eq!(get(&cache, id).caret(), 8);
-    cache.handle_event(alt(Key::Left));
-    assert_eq!(get(&cache, id).caret(), 4);
-    cache.handle_event(alt(Key::Right));
-    assert_eq!(get(&cache, id).caret(), 7);
+        cache.handle_event(by_word(Key::Left));
+        assert_eq!(get(&cache, id).caret(), 8);
+        cache.handle_event(by_word(Key::Left));
+        assert_eq!(get(&cache, id).caret(), 4);
+        cache.handle_event(by_word(Key::Right));
+        assert_eq!(get(&cache, id).caret(), 7);
 
-    cache.handle_event(alt(Key::Backspace));
-    assert_eq!(get(&cache, id).text(), "one  three");
+        cache.handle_event(by_word(Key::Backspace));
+        assert_eq!(get(&cache, id).text(), "one  three");
 
-    cache.handle_event(alt(Key::Delete));
-    assert_eq!(get(&cache, id).text(), "one ");
+        cache.handle_event(by_word(Key::Delete));
+        assert_eq!(get(&cache, id).text(), "one ");
+    }
 }
 
 #[test]
@@ -285,10 +293,12 @@ fn engine_with_field(
     use pushrod::geometry::size;
 
     let mut engine: Engine<()> = Engine::new(size(400, 200), 30);
+
+    engine.set_key_bindings(KeyBindings::pc());
+
     let id = engine.add_widget(field.at(10, 10));
     let mut backend = HeadlessBackend::new(size(400, 200));
 
-    engine.set_key_bindings(KeyBindings::pc());
     backend.clipboard = Some(clipboard.to_string());
     backend.push_event(down(12, 20, 1));
     backend.push_event(up(12, 20));
@@ -1119,8 +1129,23 @@ const SECRET: &str = "ab-cd ef";
 /// A secret with spaces, dashes and symbols, some of them at the ends.
 const SYMBOLS: &str = " p@ss-w0rd!! x_y ";
 
-/// The modifiers that make an editing key move or delete by word (Windows and Linux bindings).
-const WORD_KEYS: [Modifiers; 1] = [Modifiers::CTRL];
+/// Each preset, with the modifier that makes an editing key move or delete by word in it.
+fn word_keys() -> [(KeyBindings, Modifiers); 2] {
+    [
+        (KeyBindings::pc(), Modifiers::CTRL),
+        (KeyBindings::mac(), Modifiers::ALT),
+    ]
+}
+
+/// A focused masked field holding `text`, with the caret at the end and `bindings`.
+fn masked_with(text: &str, bindings: KeyBindings) -> (WidgetCache, u32) {
+    focused(
+        TextField::new()
+            .password()
+            .key_bindings(bindings)
+            .with_text(text),
+    )
+}
 
 /// A focused masked field holding `text`, with the caret at the end.
 fn masked(text: &str) -> (WidgetCache, u32) {
@@ -1130,8 +1155,8 @@ fn masked(text: &str) -> (WidgetCache, u32) {
 #[test]
 fn word_keys_in_a_masked_field_go_to_the_start_and_end() {
     for text in [SECRET, SYMBOLS] {
-        for word in WORD_KEYS {
-            let (mut cache, id) = masked(text);
+        for (bindings, word) in word_keys() {
+            let (mut cache, id) = masked_with(text, bindings);
             let end = text.chars().count();
 
             cache.handle_event(press(Key::Left, word));
@@ -1156,8 +1181,8 @@ fn word_keys_in_a_masked_field_go_to_the_start_and_end() {
 
 #[test]
 fn shifted_word_keys_in_a_masked_field_select_to_the_start_and_end() {
-    for word in WORD_KEYS {
-        let (mut cache, id) = masked(SYMBOLS);
+    for (bindings, word) in word_keys() {
+        let (mut cache, id) = masked_with(SYMBOLS, bindings);
         let select = word | Modifiers::SHIFT;
 
         cache.handle_event(press(Key::Left, select));
@@ -1172,14 +1197,14 @@ fn shifted_word_keys_in_a_masked_field_select_to_the_start_and_end() {
 #[test]
 fn word_deletion_in_a_masked_field_deletes_to_the_start_and_end() {
     for text in [SECRET, SYMBOLS] {
-        for word in WORD_KEYS {
-            let (mut cache, id) = masked(text);
+        for (bindings, word) in word_keys() {
+            let (mut cache, id) = masked_with(text, bindings.clone());
             let events = cache.handle_event(press(Key::Backspace, word));
 
             assert_eq!(get(&cache, id).text(), "");
             assert_eq!(changes(&events), 1);
 
-            let (mut cache, id) = masked(text);
+            let (mut cache, id) = masked_with(text, bindings);
             cache.handle_event(key(Key::Home));
             let events = cache.handle_event(press(Key::Delete, word));
 

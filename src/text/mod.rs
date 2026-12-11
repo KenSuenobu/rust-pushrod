@@ -15,15 +15,18 @@
 
 //! Text layout: the [`TextLayout`] trait, its per-widget [`LayoutCache`], and (with the `parley`
 //! feature) the Parley engine.  See [`layout`] for the overview.
+//!
+//! Text editing: the [`EditCommand`]s every text widget shares and the [`KeyBindings`] that map
+//! key presses to them.  See [`key_bindings`].
 
-pub mod bindings;
+pub mod key_bindings;
 pub mod layout;
 #[cfg(feature = "parley")]
 pub mod parley_layout;
 #[cfg(feature = "parley")]
 pub mod raster;
 
-pub use bindings::{EditCommand, KeyBindings, Motion};
+pub use key_bindings::{EditCommand, KeyBindings};
 pub use layout::{
     FontData, GlyphRun, LaidOut, LayoutCache, Line, PositionedGlyph, TextGeometry, TextLayout,
 };

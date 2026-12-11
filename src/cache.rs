@@ -43,9 +43,11 @@ use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::layout::SizeHint;
 use crate::paint::{self, CachePolicy};
 use crate::registry::PropertyValue;
+use crate::text::{EditCommand, KeyBindings};
 use crate::widget::{Behavior, ROOT_WIDGET_ID, VisualState, Widget, WidgetId};
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::time::Duration;
 
 mod access;
@@ -109,9 +111,10 @@ pub struct WidgetCache {
     clipboard_write: Option<String>,
     /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
     caps_lock: bool,
-    /// The text editing key bindings, for [`EventCtx::key_bindings`].
-    key_bindings: std::sync::Arc<crate::text::KeyBindings>,
-    history_requests: Vec<crate::event::HistoryRequest>,
+    /// The application's text editing key bindings, for [`EventCtx::key_bindings`].
+    key_bindings: Rc<KeyBindings>,
+    /// The undo and redo requests `Widget`s made, for the engine.
+    history_requests: Vec<EditCommand>,
     removed: HashSet<WidgetId>,
     released_textures: Vec<WidgetId>,
     layout_hints: HashMap<WidgetId, SizeHint>,
@@ -170,7 +173,7 @@ impl WidgetCache {
             paste_requests: Vec::new(),
             clipboard_write: None,
             caps_lock: false,
-            key_bindings: std::sync::Arc::default(),
+            key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
             removed: HashSet::new(),
             released_textures: Vec::new(),
@@ -201,35 +204,46 @@ impl WidgetCache {
         let mut ctx = EventCtx::default();
 
         ctx.set_caps_lock(self.caps_lock);
-        ctx.set_key_bindings(self.key_bindings.clone());
+        ctx.set_key_bindings(Rc::clone(&self.key_bindings));
         ctx
     }
 
-    /// Replaces the text editing key bindings that `Widget`s read with
-    /// [`EventCtx::key_bindings`].
+    /// Sets the text editing key bindings every text `Widget` uses unless it has its own; see
+    /// [`Engine::set_key_bindings`](crate::engine::Engine::set_key_bindings).
     ///
     /// # Arguments
     ///
-    /// * `bindings` - The new bindings.
-    pub fn set_key_bindings(&mut self, bindings: crate::text::KeyBindings) {
-        self.key_bindings = std::sync::Arc::new(bindings);
+    /// * `bindings` - The bindings.
+    pub fn set_key_bindings(&mut self, bindings: KeyBindings) {
+        self.key_bindings = Rc::new(bindings);
     }
 
     /// Returns the text editing key bindings.
     ///
     /// # Returns
     ///
-    /// The bindings.
-    pub fn key_bindings(&self) -> &crate::text::KeyBindings {
+    /// The bindings; [`KeyBindings::platform`] unless changed.
+    pub fn key_bindings(&self) -> &KeyBindings {
         &self.key_bindings
     }
 
-    /// Takes the Undo and Redo requests `Widget`s made since the last call.
+    /// Returns the text editing key bindings for changing single bindings in place.
     ///
     /// # Returns
     ///
-    /// The requests, in order.
-    pub(crate) fn take_history_requests(&mut self) -> Vec<crate::event::HistoryRequest> {
+    /// The bindings.
+    pub fn key_bindings_mut(&mut self) -> &mut KeyBindings {
+        Rc::make_mut(&mut self.key_bindings)
+    }
+
+    /// Takes the undo and redo requests `Widget`s made with
+    /// [`EventCtx::request_undo`](crate::event::EventCtx::request_undo) and
+    /// [`EventCtx::request_redo`](crate::event::EventCtx::request_redo) since the last call.
+    ///
+    /// # Returns
+    ///
+    /// [`EditCommand::Undo`] or [`EditCommand::Redo`] for each request, in order.
+    pub fn take_history_requests(&mut self) -> Vec<EditCommand> {
         std::mem::take(&mut self.history_requests)
     }
 
@@ -1729,7 +1743,6 @@ mod broadcast_tests {
     use crate::root_widget::RootWidget;
     use crate::widget::WidgetCore;
     use std::cell::RefCell;
-    use std::rc::Rc;
 
     /// A `Widget` that records its ID whenever it receives an event.
     struct Recorder {
