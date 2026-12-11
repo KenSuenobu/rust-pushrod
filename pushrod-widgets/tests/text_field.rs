@@ -6,7 +6,7 @@ use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::engine::Engine;
-use pushrod::event::{AccessorySide, Event};
+use pushrod::event::{AccessorySide, Event, EventCtx};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
@@ -17,7 +17,9 @@ use pushrod_widgets::panel::Panel;
 use pushrod_widgets::prelude::TextField as PreludeField;
 use pushrod_widgets::text_field::glyphs::{CLEAR_DISC, SOFT_INK};
 use pushrod_widgets::text_field::validate::Validity;
-use pushrod_widgets::text_field::{Accessory, IntegerField, NumberField, TextField};
+use pushrod_widgets::text_field::{
+    Accessory, IntegerField, NumberField, PasteLineBreaks, PasteOverflow, TextField,
+};
 use std::time::Duration;
 
 /// The width of one character in the headless painter.
@@ -116,6 +118,13 @@ fn typed(cache: &mut WidgetCache, id: u32, text: &str) -> Vec<Event> {
     events
 }
 
+/// Types text one key at a time, as a keyboard does, and returns every event produced.
+fn keyed(cache: &mut WidgetCache, id: u32, text: &str) -> Vec<Event> {
+    text.chars()
+        .flat_map(|c| typed(cache, id, &c.to_string()))
+        .collect()
+}
+
 fn count(events: &[Event], f: impl Fn(&Event) -> bool) -> usize {
     events.iter().filter(|e| f(e)).count()
 }
@@ -143,7 +152,7 @@ fn a_new_field_is_empty_focusable_and_takes_text_input() {
 #[test]
 fn typing_inserts_at_the_caret_and_emits_text_changed() {
     let (mut cache, id) = focused(TextField::new());
-    let events = typed(&mut cache, id, "Jane");
+    let events = keyed(&mut cache, id, "Jane");
 
     assert_eq!(get(&cache, id).text(), "Jane");
     assert_eq!(get(&cache, id).caret(), 4);
@@ -151,7 +160,7 @@ fn typing_inserts_at_the_caret_and_emits_text_changed() {
 
     cache.handle_event(key(Key::Left));
     cache.handle_event(key(Key::Left));
-    typed(&mut cache, id, "X");
+    keyed(&mut cache, id, "X");
 
     assert_eq!(get(&cache, id).text(), "JaXne");
 }
@@ -159,10 +168,20 @@ fn typing_inserts_at_the_caret_and_emits_text_changed() {
 #[test]
 fn control_characters_are_never_inserted() {
     let (mut cache, id) = focused(TextField::new());
-    let events = typed(&mut cache, id, "a\nb\tc");
+    let events = keyed(&mut cache, id, "a\nb\tc");
 
-    assert_eq!(get(&cache, id).text(), "abc");
+    assert_eq!(get(&cache, id).text(), "abc", "typed controls are ignored");
     assert_eq!(changes(&events), 3);
+
+    let (mut cache, id) = focused(TextField::new());
+    let events = typed(&mut cache, id, "a\nb\tc\u{7}");
+
+    assert_eq!(
+        get(&cache, id).text(),
+        "a b c",
+        "inserted text: line breaks and tabs become spaces, other controls go"
+    );
+    assert_eq!(changes(&events), 1);
 }
 
 #[test]
@@ -269,13 +288,14 @@ fn clipboard_copy_cut_paste_and_select_all() {
 }
 
 #[test]
-fn a_pasted_text_event_is_typed_at_the_caret() {
+fn a_pasted_text_event_is_inserted_at_the_caret() {
     let (mut cache, id) = focused(TextField::new().max_length(5).with_text("ab"));
 
     cache.deliver_paste(id, "c\td\ne".to_string());
 
-    // Control characters are dropped, and the length limit still applies.
-    assert_eq!(get(&cache, id).text(), "abcde");
+    // A tab and a line break each become a space (#437), and the length limit still applies:
+    // "c d e" is cut to the three characters that fit.
+    assert_eq!(get(&cache, id).text(), "abc d");
 }
 
 /// An engine with a text field at window position (10, 10), and a headless backend whose script
@@ -548,15 +568,15 @@ fn a_mask_fills_literals_and_rejects_wrong_characters() {
 fn typing_the_literal_of_a_mask_is_accepted() {
     let (mut cache, id) = focused(TextField::new().with_mask("99/99"));
 
-    typed(&mut cache, id, "12");
-    typed(&mut cache, id, "/");
+    keyed(&mut cache, id, "12");
+    keyed(&mut cache, id, "/");
     assert_eq!(get(&cache, id).text(), "12/");
-    typed(&mut cache, id, "3");
+    keyed(&mut cache, id, "3");
     assert_eq!(get(&cache, id).text(), "12/3");
 
     let (mut cache, id) = focused(TextField::new().with_mask("99/99"));
 
-    typed(&mut cache, id, "1/");
+    keyed(&mut cache, id, "1/");
     assert_eq!(get(&cache, id).text(), "1", "a slash is not a digit");
 }
 
@@ -604,14 +624,14 @@ fn typing_inside_a_mask_overwrites() {
 fn integer_fields_reject_non_digits_and_out_of_range() {
     let (mut cache, id) = focused(IntegerField::range(0, 120));
 
-    typed(&mut cache, id, "4a2");
+    keyed(&mut cache, id, "4a2");
     assert_eq!(get(&cache, id).text(), "42");
 
-    typed(&mut cache, id, "1");
+    keyed(&mut cache, id, "1");
     assert_eq!(get(&cache, id).text(), "42", "421 is over the maximum");
     assert_eq!(get(&cache, id).value_i64(), Some(42));
 
-    typed(&mut cache, id, "-");
+    keyed(&mut cache, id, "-");
     assert_eq!(get(&cache, id).text(), "42", "no negatives in 0..=120");
 }
 
@@ -642,15 +662,15 @@ fn a_field_may_pass_through_intermediate_text() {
 fn number_fields_limit_decimals_and_range() {
     let (mut cache, id) = focused(NumberField::range(0.0, 100.0, 2));
 
-    typed(&mut cache, id, "2.7518");
+    keyed(&mut cache, id, "2.7518");
     assert_eq!(get(&cache, id).text(), "2.75");
     assert_eq!(get(&cache, id).value_f64(), Some(2.75));
 
-    typed(&mut cache, id, ".");
+    keyed(&mut cache, id, ".");
     assert_eq!(get(&cache, id).text(), "2.75", "one point only");
 
     cache.handle_event(command('a'));
-    typed(&mut cache, id, "100.5");
+    keyed(&mut cache, id, "100.5");
     assert_eq!(get(&cache, id).text(), "100.", "100.5 is over the maximum");
 }
 
@@ -1017,6 +1037,9 @@ fn the_engine_writes_copied_text_to_the_backend_clipboard() {
     let mut engine: Engine<()> = Engine::new(size(400, 200), 30);
     let field = engine.add_widget(TextField::new().at(10, 10).with_text("copy me"));
     let mut backend = HeadlessBackend::new(size(400, 200));
+
+    // `command` is Ctrl+key, so use the Windows and Linux bindings on every platform.
+    engine.set_key_bindings(KeyBindings::pc());
 
     let _ = field;
     backend.push_event(down(12, 20, 1));
@@ -1624,4 +1647,278 @@ fn the_engine_gives_a_focused_field_the_backends_caps_lock_state() {
 fn a_scripted_key_press_agrees_with_the_headless_backends_caps_lock_state() {
     assert!(run_with_caps(true, &[caps_key(false)]));
     assert!(!run_with_caps(false, &[caps_key(true)]));
+}
+
+// ---- Paste is one edit (#437) ----
+
+/// Presses Ctrl+V and answers the field's paste request with `text`, as the engine does,
+/// returning the events produced.
+fn pasted(cache: &mut WidgetCache, id: u32, text: &str) -> Vec<Event> {
+    cache.handle_event(command('v'));
+
+    let events = cache.deliver_paste(id, text.to_string());
+
+    repaint(cache, id);
+    events
+}
+
+fn undo_steps_ended(events: &[Event]) -> usize {
+    count(events, |e| matches!(e, Event::UndoStepEnded { .. }))
+}
+
+#[test]
+fn a_paste_emits_one_text_changed_and_leaves_the_caret_after_it() {
+    let (mut cache, id) = focused(TextField::new());
+    let events = pasted(&mut cache, id, "pasted from OS");
+
+    assert_eq!(get(&cache, id).text(), "pasted from OS");
+    assert_eq!(changes(&events), 1);
+    assert_eq!(get(&cache, id).caret(), 14);
+    assert_eq!(
+        undo_steps_ended(&events),
+        2,
+        "the undo step ends before and after"
+    );
+    assert!(matches!(events.first(), Some(Event::UndoStepEnded { .. })));
+    assert!(matches!(events.last(), Some(Event::UndoStepEnded { .. })));
+}
+
+#[test]
+fn a_paste_replaces_the_selection_and_lands_in_the_middle() {
+    let (mut cache, id) = focused(TextField::new().with_text("Ship Anytown"));
+
+    cache.handle_event(key(Key::Home));
+    for _ in 0..4 {
+        cache.handle_event(key(Key::Right));
+    }
+    let events = pasted(&mut cache, id, " to");
+
+    assert_eq!(get(&cache, id).text(), "Ship to Anytown");
+    assert_eq!(get(&cache, id).caret(), 7);
+    assert_eq!(changes(&events), 1);
+
+    cache.handle_event(command('a'));
+    pasted(&mut cache, id, "Anytown");
+    assert_eq!(get(&cache, id).text(), "Anytown");
+    assert_eq!(get(&cache, id).caret(), 7);
+}
+
+#[test]
+fn two_lines_paste_by_the_line_break_setting() {
+    let clipboard = "Anytown\nSuite 4";
+
+    for (setting, expected) in [
+        (None, "Anytown Suite 4"),
+        (Some(PasteLineBreaks::Space), "Anytown Suite 4"),
+        (Some(PasteLineBreaks::FirstLine), "Anytown"),
+        (Some(PasteLineBreaks::Remove), "AnytownSuite 4"),
+    ] {
+        let field = match setting {
+            Some(setting) => TextField::new().paste_line_breaks(setting),
+            None => TextField::new(),
+        };
+        let (mut cache, id) = focused(field);
+        let events = pasted(&mut cache, id, clipboard);
+
+        assert_eq!(get(&cache, id).text(), expected, "{setting:?}");
+        assert_eq!(changes(&events), 1);
+    }
+
+    let (mut cache, id) = focused(TextField::new());
+
+    pasted(&mut cache, id, "Anytown\r\nSuite\t4");
+    assert_eq!(get(&cache, id).text(), "Anytown Suite 4");
+}
+
+#[test]
+fn a_paste_into_a_mask_is_placed_as_typing_would_and_checked_as_a_whole() {
+    let (mut cache, id) = focused(TextField::new().with_mask("99/99/9999"));
+    let events = pasted(&mut cache, id, "11/24/2026");
+
+    assert_eq!(get(&cache, id).text(), "11/24/2026");
+    assert_eq!(changes(&events), 1);
+    assert_eq!(get(&cache, id).caret(), 10);
+
+    let (mut cache, id) = focused(TextField::new().with_mask("99/99/9999"));
+
+    pasted(&mut cache, id, "11242026");
+    assert_eq!(get(&cache, id).text(), "11/24/2026", "the literals fill in");
+
+    let (mut cache, id) = focused(TextField::new().with_mask("99/99/9999"));
+    let events = pasted(&mut cache, id, "ab");
+
+    assert_eq!(get(&cache, id).text(), "");
+    assert!(events.is_empty(), "a refused paste emits nothing");
+
+    let (mut cache, id) = focused(TextField::new().with_mask("99/99/9999"));
+
+    keyed(&mut cache, id, "11");
+    let events = pasted(&mut cache, id, "2x");
+
+    assert_eq!(
+        get(&cache, id).text(),
+        "11",
+        "one bad character refuses all"
+    );
+    assert!(events.is_empty());
+}
+
+#[test]
+fn a_trailing_line_break_does_not_spoil_a_paste() {
+    let (mut cache, id) = focused(TextField::new().with_mask("99/99/9999"));
+    let events = pasted(&mut cache, id, "11/24/2026\r\n");
+
+    assert_eq!(
+        get(&cache, id).text(),
+        "11/24/2026",
+        "a copied cell fills in"
+    );
+    assert_eq!(changes(&events), 1);
+
+    let (mut cache, id) = focused(TextField::new());
+
+    pasted(&mut cache, id, "Anytown\n");
+    assert_eq!(get(&cache, id).text(), "Anytown", "no stray trailing space");
+}
+
+#[test]
+fn a_paste_past_the_maximum_length_truncates_or_is_rejected() {
+    let (mut cache, id) = focused(TextField::new().max_length(5));
+    let events = pasted(&mut cache, id, "1234567");
+
+    assert_eq!(get(&cache, id).text(), "12345");
+    assert_eq!(changes(&events), 1);
+    assert_eq!(get(&cache, id).caret(), 5);
+
+    let (mut cache, id) = focused(
+        TextField::new()
+            .max_length(5)
+            .paste_overflow(PasteOverflow::Reject),
+    );
+    let events = pasted(&mut cache, id, "1234567");
+
+    assert_eq!(get(&cache, id).text(), "");
+    assert!(events.is_empty());
+
+    let events = pasted(&mut cache, id, "12345");
+
+    assert_eq!(get(&cache, id).text(), "12345", "an exact fit is accepted");
+    assert_eq!(changes(&events), 1);
+
+    let events = pasted(&mut cache, id, "6");
+
+    assert_eq!(get(&cache, id).text(), "12345");
+    assert!(events.is_empty(), "a full field takes nothing more");
+}
+
+#[test]
+fn a_paste_is_judged_by_the_validator_as_a_whole() {
+    let (mut cache, id) = focused(IntegerField::range(0, 120));
+    let events = pasted(&mut cache, id, "4a2");
+
+    assert_eq!(get(&cache, id).text(), "", "an invalid result is refused");
+    assert!(events.is_empty());
+
+    let events = pasted(&mut cache, id, "42");
+
+    assert_eq!(get(&cache, id).text(), "42");
+    assert_eq!(changes(&events), 1);
+
+    let (mut cache, id) = focused(IntegerField::range(10, 20));
+
+    pasted(&mut cache, id, "1");
+    assert_eq!(get(&cache, id).text(), "1", "intermediate text is allowed");
+    assert_eq!(get(&cache, id).validity(), Validity::Intermediate);
+}
+
+#[test]
+fn an_input_method_commit_is_one_edit() {
+    let (mut cache, id) = focused(TextField::new());
+    let events = typed(&mut cache, id, "日本語");
+
+    assert_eq!(get(&cache, id).text(), "日本語");
+    assert_eq!(get(&cache, id).caret(), 3);
+    assert_eq!(changes(&events), 1);
+    assert_eq!(undo_steps_ended(&events), 2);
+
+    let events = typed(&mut cache, id, "!");
+
+    assert_eq!(changes(&events), 1);
+    assert_eq!(
+        undo_steps_ended(&events),
+        0,
+        "one typed character is typing"
+    );
+}
+
+#[test]
+fn insert_text_can_be_called_directly() {
+    let mut field = TextField::new().max_length(5);
+    let mut ctx = EventCtx::default();
+
+    assert!(field.insert_text("Suite\n4", &mut ctx));
+    assert_eq!(field.text(), "Suite");
+    assert!(!field.insert_text("more", &mut ctx), "the field is full");
+    assert!(!field.insert_text("\u{7}", &mut ctx), "nothing to insert");
+
+    let changes = ctx
+        .into_events()
+        .iter()
+        .filter(|e| matches!(e, Event::TextChanged { .. }))
+        .count();
+
+    assert_eq!(changes, 1);
+}
+
+#[test]
+fn the_paste_settings_are_properties() {
+    let mut field = TextField::new();
+    let listed = |field: &TextField, name: &str| {
+        field
+            .properties()
+            .into_iter()
+            .find(|p| p.name == name)
+            .map(|p| p.value)
+    };
+
+    assert_eq!(
+        listed(&field, "paste_line_breaks"),
+        Some(PropertyValue::Text("space".into()))
+    );
+    assert_eq!(
+        listed(&field, "paste_overflow"),
+        Some(PropertyValue::Text("truncate".into()))
+    );
+
+    assert!(
+        field
+            .set_property(
+                "paste_line_breaks",
+                &PropertyValue::Text("first_line".into())
+            )
+            .unwrap()
+    );
+    assert!(
+        field
+            .set_property("paste_overflow", &PropertyValue::Text("reject".into()))
+            .unwrap()
+    );
+    assert_eq!(
+        listed(&field, "paste_line_breaks"),
+        Some(PropertyValue::Text("first_line".into()))
+    );
+    assert_eq!(
+        listed(&field, "paste_overflow"),
+        Some(PropertyValue::Text("reject".into()))
+    );
+    assert!(
+        field
+            .set_property("paste_overflow", &PropertyValue::Text("wrap".into()))
+            .is_err()
+    );
+    assert!(
+        field
+            .set_property("paste_line_breaks", &PropertyValue::Int(1))
+            .is_err()
+    );
 }

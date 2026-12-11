@@ -66,6 +66,7 @@
 //! | Semantic | `SelectionChanged` | The selection in a list, table, or tab set changes. |
 //! | Semantic | `TextChanged` | The text of an editor changes. |
 //! | Semantic | `EditingFinished` | An editor loses focus or the user confirms its text. |
+//! | Semantic | `UndoStepEnded` | An editor ends the current undo step, so its next edit is never merged into the last one. |
 //! | Semantic | `Dropped` | A drag payload, or files from the OS, was dropped on an accepting target. |
 //! | Semantic | `AccessoryClicked` | A custom accessory button inside an editor is clicked; `which` is its side. |
 //! | Semantic | `Triggered` | A named action is triggered (menu, shortcut, toolbar). |
@@ -883,6 +884,8 @@ pub enum EventKind {
     TextChanged,
     /// See [`Event::EditingFinished`].
     EditingFinished,
+    /// See [`Event::UndoStepEnded`].
+    UndoStepEnded,
     /// See [`Event::AccessoryClicked`].
     AccessoryClicked,
     /// See [`Event::Dropped`].
@@ -955,6 +958,7 @@ impl EventKind {
             | K::SelectionChanged
             | K::TextChanged
             | K::EditingFinished
+            | K::UndoStepEnded
             | K::AccessoryClicked
             | K::Dropped
             | K::Triggered
@@ -1156,6 +1160,13 @@ pub enum Event {
         /// The widget that was edited.
         id: WidgetId,
     },
+    /// Widget `id` ended the current undo step: the next edit recorded is never merged into the
+    /// last one.  Queued with [`EventCtx::end_undo_step`]; a text field sends one before and after
+    /// a paste, so the paste is exactly one undo step.
+    UndoStepEnded {
+        /// The widget that ended the step.
+        id: WidgetId,
+    },
     /// An accessory button inside widget `id` was clicked.  Built-in accessories that act on
     /// their own (clear, reveal password) do not send it.
     AccessoryClicked {
@@ -1295,6 +1306,7 @@ impl Event {
             | Event::SelectionChanged { id }
             | Event::TextChanged { id }
             | Event::EditingFinished { id }
+            | Event::UndoStepEnded { id }
             | Event::AccessoryClicked { id, .. }
             | Event::Dropped { id, .. }
             | Event::ViewportChanged { id, .. } => Some(*id),
@@ -1329,6 +1341,7 @@ impl Event {
             Event::SelectionChanged { .. } => EventKind::SelectionChanged,
             Event::TextChanged { .. } => EventKind::TextChanged,
             Event::EditingFinished { .. } => EventKind::EditingFinished,
+            Event::UndoStepEnded { .. } => EventKind::UndoStepEnded,
             Event::AccessoryClicked { .. } => EventKind::AccessoryClicked,
             Event::Dropped { .. } => EventKind::Dropped,
             Event::Triggered { .. } => EventKind::Triggered,
@@ -1378,6 +1391,7 @@ impl Event {
             | Event::SelectionChanged { id }
             | Event::TextChanged { id }
             | Event::EditingFinished { id }
+            | Event::UndoStepEnded { id }
             | Event::AccessoryClicked { id, .. }
             | Event::Dropped { id, .. }
             | Event::Triggered { id, .. }
@@ -1661,6 +1675,19 @@ impl EventCtx {
     /// * `event` - The event to queue, such as `Event::Clicked { id, button, count }`.
     pub fn emit(&mut self, event: Event) {
         self.events.push(event);
+    }
+
+    /// Ends the current undo step, for an editor that wants its next edit to be a step of its
+    /// own (a paste, for example) instead of merging into the typing before it.
+    ///
+    /// Queues [`Event::UndoStepEnded`] for the `Widget` currently handling an event, so the step
+    /// ends in order with the events around it: call it before and after emitting a
+    /// `TextChanged` to make that change exactly one undo step.  Does nothing outside event
+    /// handling.
+    pub fn end_undo_step(&mut self) {
+        if let Some(id) = self.source {
+            self.events.push(Event::UndoStepEnded { id });
+        }
     }
 
     /// Posts a custom event, with the `Widget` currently handling an event as its source.

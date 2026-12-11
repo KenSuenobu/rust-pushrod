@@ -336,7 +336,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | ✅ 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing (done) |
 | ✅ 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle (done) |
 | ✅ 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks (done) |
-| ✅ 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole |
+| ✅ 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole (done) |
 | ✅ 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass (done) |
 | ✅ 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed (done; the checks by hand on Windows, macOS, and Linux are pending) |
 | ✅ 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application (done) |
@@ -2495,13 +2495,13 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] Pasting 14 characters emits exactly one `TextChanged`, and the caret ends after the pasted text.
-- [ ] Typing `Ship`, then pasting ` to Anytown`, then pressing Ctrl+Z removes only the paste. A second Ctrl+Z removes the typing.
-- [ ] Two lines paste as `Anytown Suite 4` by default, `Anytown` with `FirstLine`, and `AnytownSuite 4` with `Remove`.
-- [ ] Pasting `11/24/2026` into mask `99/99/9999` gives `11/24/2026` with one `TextChanged`; pasting `ab` into it changes nothing.
-- [ ] With `max_length(5)`, pasting `1234567` gives `12345` by default and changes nothing with `Reject`.
-- [ ] An input method commit of three characters emits one `TextChanged` and is one undo step.
-- [ ] Tests cover each criterion.
+- [x] Pasting 14 characters emits exactly one `TextChanged`, and the caret ends after the pasted text.
+- [x] Typing `Ship`, then pasting ` to Anytown`, then pressing Ctrl+Z removes only the paste. A second Ctrl+Z removes the typing.
+- [x] Two lines paste as `Anytown Suite 4` by default, `Anytown` with `FirstLine`, and `AnytownSuite 4` with `Remove`.
+- [x] Pasting `11/24/2026` into mask `99/99/9999` gives `11/24/2026` with one `TextChanged`; pasting `ab` into it changes nothing.
+- [x] With `max_length(5)`, pasting `1234567` gives `12345` by default and changes nothing with `Reject`.
+- [x] An input method commit of three characters emits one `TextChanged` and is one undo step.
+- [x] Tests cover each criterion.
 
 ### Step 129: Clipboard: read it when the user pastes
 

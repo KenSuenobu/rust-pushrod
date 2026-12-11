@@ -3242,7 +3242,8 @@ impl<S> Engine<S> {
     }
 
     /// Applies the undo rules to an event before callbacks see it: records text edits, ends the
-    /// merge run when focus changes, and runs the Undo and Redo actions.
+    /// merge run when focus changes or a widget sends `UndoStepEnded`, and runs the Undo and Redo
+    /// actions.
     ///
     /// # Arguments
     ///
@@ -3261,6 +3262,7 @@ impl<S> Engine<S> {
                 self.undo.seal();
                 self.undo.forget_baseline(*id);
             }
+            Event::UndoStepEnded { .. } => self.undo.seal(),
             Event::TextChanged { id } if self.undo.text_undo() && !self.undo.is_replaying() => {
                 let Some(after) = self.editable_text(*id) else {
                     return;

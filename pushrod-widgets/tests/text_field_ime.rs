@@ -7,6 +7,7 @@ use pushrod::cache::WidgetCache;
 use pushrod::event::{EngineEvent, Event};
 use pushrod::geometry::{Rect, point};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::text::KeyBindings;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text_field::TextField;
 
@@ -22,6 +23,8 @@ fn painted(cache: &WidgetCache, id: u32) -> Vec<PaintCall> {
 fn focused(field: TextField) -> (WidgetCache, u32) {
     let mut cache = WidgetCache::new();
 
+    // Ctrl+A selects all in the Windows and Linux bindings, whatever the platform.
+    cache.set_key_bindings(KeyBindings::pc());
     cache.add(Box::new(Panel::new().at(0, 0).size(400, 200)));
 
     let id = cache.add_child(0, Box::new(field.at(10, 10)));

@@ -14,10 +14,10 @@ name = "pushrod_doc_samples"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod = { path = "..", version = "0.4.13" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "0.4.13" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.4.13" }
-pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.4.13" }
+pushrod = { path = "..", version = "0.4.14" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "0.4.14" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.4.14" }
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.4.14" }
 
 [dependencies.sdl2]
 version = "0.38"

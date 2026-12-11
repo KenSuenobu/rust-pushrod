@@ -19,7 +19,7 @@
 //! through introspection, so it works for any registered widget with no per-widget code.  Each
 //! property gets an editor chosen from its kind: a check box for true or false, a text field for
 //! numbers, text, and colors (`#rrggbb` or `#rrggbbaa`), and a button that cycles through the
-//! choices for the alignments.  Edits apply at once through
+//! choices for the alignments and a text field's paste settings.  Edits apply at once through
 //! [`Ui::set_widget_property`](pushrod::engine::Ui::set_widget_property), which emits a
 //! `PropertyChanged` engine event.  **Reset** rebuilds the page.
 
@@ -57,9 +57,11 @@ const OUTLINE: u32 = 1;
 /// The gap between the selected widget and its outline, in pixels.
 const GAP: u32 = 4;
 /// The properties edited by cycling through fixed choices, with the choices.
-const CHOICES: [(&str, &[&str]); 4] = [
+const CHOICES: [(&str, &[&str]); 6] = [
     ("align_horizontal", &["start", "center", "end", "fill"]),
     ("align_vertical", &["start", "center", "end", "fill"]),
+    ("paste_line_breaks", &["space", "first_line", "remove"]),
+    ("paste_overflow", &["truncate", "reject"]),
     ("masked_input_method", &["off", "on"]),
     ("key_bindings", &["application", "pc", "mac"]),
 ];

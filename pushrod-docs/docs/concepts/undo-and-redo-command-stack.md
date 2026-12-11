@@ -75,7 +75,15 @@ Text fields push their edits by default, as `TextEdit` commands. Typing `Hello` 
 
 - the field loses focus;
 - the edit changes direction (adding text, then deleting it);
-- anything else is pushed in between.
+- anything else is pushed in between;
+- the field pastes, or takes an input method commit of more than one character. That edit is a
+  step of its own, so typing `Ship` and then pasting ` to Anytown` takes two undos: the first
+  removes only the paste.
+
+A widget of your own ends the step with `ctx.end_undo_step()` in its `handle_event`. It queues
+`Event::UndoStepEnded`, in order with the events around it, and the engine ends the step when it
+delivers that event. Call it before and after emitting a `TextChanged` to make that change exactly
+one step.
 
 Edits to a password field are never recorded. A text field's text is restored with its `text` property, so undo and redo do not send `TextChanged`. Turn the recording off with `engine.set_text_undo(false)`.
 
