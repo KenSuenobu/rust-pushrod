@@ -84,7 +84,7 @@ These come after the core properties.
 | `ScrollBar` | `value`, `step`, `page_size` (all fractions from 0 to 1), `vertical` (read only) |
 | `Separator` | `etched`, `line_color`, `vertical` (read only) |
 | `Frame` | `border_width`, `border_color` |
-| `TextField` | `text` |
+| `TextField` | `text`, `caps_lock_warning` |
 | `Container` | `line_step` |
 | `Alert`, `Panel`, `CustomPaint` | core properties only |
 

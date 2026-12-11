@@ -37,6 +37,10 @@
 //!   `set_text` is for the application and skips these rules.
 //! * **Accessories:** a glyph button at the leading and/or trailing edge, *inside* the edit
 //!   area; the text never runs underneath one.  See [`Accessory`].
+//! * **Caps Lock warning:** while a password field has the focus and Caps Lock is on, an
+//!   indicator (an up-pointing triangle over a short bar) is drawn inside the trailing edge,
+//!   before any accessory; the text never runs underneath it, and the accessibility description
+//!   gains "Caps Lock is on".  See [`TextField::caps_lock_warning`].
 //! * **Label:** `with_label("Name:")` draws a label to the left of the edit area.
 //! * **Focus:** a solid one-pixel ring two pixels outside the edit area.  The edit area is inset
 //!   by two pixels on every side to make room for it, so a field needs to be at least 26 pixels
@@ -55,7 +59,9 @@ use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
-use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
+use pushrod::properties::{
+    Property, core_properties, expect_bool, expect_text, set_core_property, track,
+};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
 use std::cell::{Cell, RefCell};
@@ -78,6 +84,19 @@ const LABEL_GAP: u32 = 6;
 
 /// How long the caret stays on, then off, in milliseconds.
 const BLINK_MS: u64 = 500;
+
+/// The width of the Caps Lock indicator, in pixels.
+const CAPS_WIDTH: u32 = 14;
+
+/// The height of the Caps Lock indicator, in pixels.
+const CAPS_HEIGHT: u32 = 16;
+
+/// The space between the Caps Lock indicator and the right side of the edit area when there is no
+/// trailing accessory, in pixels.
+const CAPS_INSET: u32 = 6;
+
+/// What a screen reader is told while the Caps Lock indicator shows.
+const CAPS_DESCRIPTION: &str = "Caps Lock is on";
 
 /// The bullet drawn for each character of a password.
 const BULLET: char = '\u{2022}';
@@ -107,6 +126,8 @@ struct Layout {
     edit: Rect,
     leading: Rect,
     trailing: Rect,
+    /// Where the Caps Lock indicator goes; `None` while it is not showing.
+    caps: Option<Rect>,
     text: Rect,
 }
 
@@ -166,6 +187,10 @@ pub struct TextField {
     scroll: Cell<i32>,
     metrics: RefCell<Metrics>,
     preedit: Option<Preedit>,
+    /// Whether Caps Lock was on at the last event.
+    caps_lock: bool,
+    /// The application's choice for the Caps Lock warning; `None` follows `password`.
+    caps_lock_warning: Option<bool>,
 }
 
 impl Widget for TextField {
@@ -214,6 +239,10 @@ impl Widget for TextField {
         let mut list = core_properties(self);
 
         list.push(Property::text("text", self.text()));
+        list.push(Property::bool(
+            "caps_lock_warning",
+            self.warns_of_caps_lock(),
+        ));
 
         list
     }
@@ -240,6 +269,11 @@ impl Widget for TextField {
 
                 track(self, |w| w.set_text(&t))
             }
+            "caps_lock_warning" => {
+                let on = expect_bool(name, value)?;
+
+                track(self, |w| w.set_caps_lock_warning(on))
+            }
             _ => set_core_property(self, name, value),
         }
     }
@@ -248,7 +282,8 @@ impl Widget for TextField {
     ///
     /// # Returns
     ///
-    /// The widget's role, name, value, state, and actions.
+    /// The widget's role, name, value, state, and actions.  While the Caps Lock indicator shows,
+    /// the description ends with "Caps Lock is on".
     fn accessibility(&self) -> AccessInfo {
         let name = self
             .label
@@ -267,8 +302,17 @@ impl Widget for TextField {
             (Role::TextInput, self.text())
         };
 
-        AccessInfo::of(self, role)
-            .with_name(name)
+        let mut info = AccessInfo::of(self, role);
+
+        if self.shows_caps_indicator() {
+            if !info.description.is_empty() {
+                info.description.push_str(". ");
+            }
+
+            info.description.push_str(CAPS_DESCRIPTION);
+        }
+
+        info.with_name(name)
             .with_value(value)
             .with_selection(TextSelection {
                 anchor: self.anchor,
@@ -278,8 +322,8 @@ impl Widget for TextField {
     }
 
     /// Draws the label, the edit area with its one-pixel border (and, while focused, the ring
-    /// around it), the accessories, and the text (or the placeholder) clipped to the room between
-    /// the accessories.  The selection is drawn inverted and the caret as a one-pixel line.
+    /// around it), the accessories, the Caps Lock indicator when it shows, and the text (or the
+    /// placeholder) clipped to the room between them.  The selection is drawn inverted and the caret as a one-pixel line.
     ///
     /// Colors set with [`Widget::set_style`] override the background (`background`), the border
     /// and accessories (`border_color`), and the text (`foreground`).
@@ -464,6 +508,10 @@ impl Widget for TextField {
 
         p.clip(None);
 
+        if let Some(area) = layout.caps {
+            glyphs::caps_lock(p, area, style.border_color.unwrap_or(glyphs::SOFT_INK));
+        }
+
         // The accessories.
         for (accessory, area) in [
             (self.leading, layout.leading),
@@ -510,6 +558,8 @@ impl Widget for TextField {
     /// [`Propagation::Continue`] for Return, Tab, Escape and anything else, so a default button or
     /// the focus order still sees them.
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
+        self.track_caps_lock(ctx.caps_lock());
+
         match event {
             Event::TextComposing { text, cursor, .. } => {
                 self.compose(text, *cursor);
@@ -624,6 +674,8 @@ impl TextField {
             scroll: Cell::new(0),
             metrics: RefCell::new(Metrics::default()),
             preedit: None,
+            caps_lock: false,
+            caps_lock_warning: None,
         };
 
         field.set_behavior(Behavior::FOCUSABLE);
@@ -744,6 +796,22 @@ impl TextField {
     #[must_use]
     pub fn password(mut self) -> Self {
         self.password = true;
+        self
+    }
+
+    /// Chooses whether the field warns that Caps Lock is on while it has the focus.  It is on for
+    /// a [`password`](TextField::password) field and off for any other until this is called.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to show the indicator.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn caps_lock_warning(mut self, on: bool) -> Self {
+        self.set_caps_lock_warning(on);
         self
     }
 
@@ -900,6 +968,33 @@ impl TextField {
         self.revealed
     }
 
+    /// Returns whether the field is set to warn of Caps Lock.
+    fn warns_of_caps_lock(&self) -> bool {
+        self.caps_lock_warning.unwrap_or(self.password)
+    }
+
+    /// Records the application's choice for the Caps Lock warning, and repaints.
+    fn set_caps_lock_warning(&mut self, on: bool) {
+        self.caps_lock_warning = Some(on);
+        self.set_invalidated(true);
+    }
+
+    /// Records the Caps Lock state, repainting if that shows or hides the indicator.
+    fn track_caps_lock(&mut self, on: bool) {
+        if self.caps_lock != on {
+            self.caps_lock = on;
+
+            if self.focused && self.warns_of_caps_lock() {
+                self.set_invalidated(true);
+            }
+        }
+    }
+
+    /// Returns whether the Caps Lock indicator shows right now.
+    fn shows_caps_indicator(&self) -> bool {
+        self.focused && self.caps_lock && self.warns_of_caps_lock()
+    }
+
     /// Returns the selection, ordered.
     fn selection(&self) -> (usize, usize) {
         (self.anchor.min(self.caret), self.anchor.max(self.caret))
@@ -973,12 +1068,34 @@ impl TextField {
             None => Rect::new(edit.x + edit.w as i32 - 1, edit.y + 1, 0, 0),
         };
         let left = leading.x + leading.w as i32 + PADDING as i32;
-        let right = trailing.x - PADDING as i32;
+
+        // The indicator sits before the trailing accessory, if there is one.  A field too narrow
+        // to fit it clear of the leading accessory, or too short to hold it, goes without.
+        let caps_right = match self.trailing {
+            Some(_) => trailing.x - PADDING as i32,
+            None => edit.x + edit.w as i32 - CAPS_INSET as i32,
+        };
+        let caps = self
+            .shows_caps_indicator()
+            .then(|| {
+                Rect::new(
+                    caps_right - CAPS_WIDTH as i32,
+                    edit.y + (edit.h as i32 - CAPS_HEIGHT as i32) / 2 + 1,
+                    CAPS_WIDTH,
+                    CAPS_HEIGHT,
+                )
+            })
+            .filter(|area| {
+                area.x >= leading.x + leading.w as i32
+                    && area.y + area.h as i32 <= edit.y + edit.h as i32
+            });
+        let right = caps.map_or(trailing.x, |area| area.x) - PADDING as i32;
 
         Layout {
             edit,
             leading,
             trailing,
+            caps,
             text: Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side),
         }
     }

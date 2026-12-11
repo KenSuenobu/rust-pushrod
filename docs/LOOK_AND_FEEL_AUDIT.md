@@ -70,7 +70,7 @@ The checkpoint at the end of Part 6 (step 134) shows every widget above beside i
 
 | Step | Issue | Feature |
 |---|---|---|
-| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | Caps Lock indicator in password fields |
+| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | ✅ Done. Caps Lock indicator in password fields |
 | 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | Primary selection on X11 and Wayland (select to copy, middle-click to paste) |
 | 179 | [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | Text field context menu (after context menus, #88) |
 

@@ -20,7 +20,7 @@
 use super::WidgetCache;
 use crate::composite::{Composite, PartName, PartsBuilder};
 use crate::error::{Error, Result};
-use crate::event::{EngineEvent, Event, EventCtx};
+use crate::event::{EngineEvent, Event};
 use crate::geometry::{Point, Size, point};
 use crate::paint::Painter;
 use crate::widget::{ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
@@ -431,7 +431,7 @@ impl WidgetCache {
             &mut self.cache[id as usize],
             Box::new(Vacant::new(id, parent)),
         );
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
 
         ctx.set_source(Some(id));
 
@@ -523,7 +523,7 @@ impl WidgetCache {
                 continue;
             }
 
-            let mut ctx = EventCtx::default();
+            let mut ctx = self.event_ctx();
             let part = event.widget_id().unwrap_or(ROOT_WIDGET_ID);
 
             ctx.set_source(Some(owner));
