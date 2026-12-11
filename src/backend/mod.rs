@@ -334,10 +334,25 @@ pub trait Backend {
 
     /// Reads the clipboard.
     ///
+    /// The engine calls this only to answer a paste a `Widget` asked for, never in the
+    /// background: on some platforms (macOS) a read the user did not ask for alerts them.
+    ///
     /// # Returns
     ///
     /// The clipboard text, or `None` if it is empty or unavailable.
     fn clipboard_text(&mut self) -> Option<String>;
+
+    /// Returns whether the clipboard holds text, for enabling a Paste command.
+    ///
+    /// An implementation should answer without reading the clipboard's contents where the
+    /// platform allows it.  Not every platform does: the SDL2 backend reads the whole clipboard on
+    /// X11 and macOS, so callers must not poll this, and should call it only when the user acts
+    /// (for example, when a menu with Paste opens).
+    ///
+    /// # Returns
+    ///
+    /// `true` if the clipboard holds text.
+    fn has_clipboard_text(&mut self) -> bool;
 
     /// Writes the clipboard.
     ///
@@ -345,6 +360,22 @@ pub trait Backend {
     ///
     /// * `text` - The text to store.
     fn set_clipboard_text(&mut self, text: &str);
+
+    /// Returns whether Caps Lock is on right now.  The engine reads it on every pass, for
+    /// [`EventCtx::caps_lock`](crate::event::EventCtx::caps_lock).
+    ///
+    /// A backend that answers here must also set
+    /// [`Modifiers::CAPS_LOCK`](crate::input::Modifiers::CAPS_LOCK) on its key events to match,
+    /// because each key event updates the state too.
+    ///
+    /// The default is `false`, for a backend that cannot tell.
+    ///
+    /// # Returns
+    ///
+    /// `true` while Caps Lock is on.
+    fn caps_lock(&self) -> bool {
+        false
+    }
 
     /// Opens a URL in the system's default handler.
     ///

@@ -12,8 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Text Field page: labeled, editable fields, including password fields with the input
-//! method turned off (the default) and kept on (`masked_input_method`).
+//! The Text Field page: labeled, editable fields.  The password field shows that word movement,
+//! word deletion and double click treat hidden text as one word; reveal it with the eye to get
+//! the word stops back.  The property panel has its `masked_word_stops` and `masked_copy`
+//! settings.  A PIN field keeps the input method on (`masked_input_method`); the password turns
+//! it off, the default.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -44,9 +47,16 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 184));
+        let root = page_root(ui, size(520, 204));
 
-        label(ui, root, 10, 10, 480, "Click a field and type");
+        label(
+            ui,
+            root,
+            10,
+            10,
+            480,
+            "Click a field and type; try Caps Lock in the password",
+        );
 
         let cache = ui.widgets();
 
@@ -79,7 +89,7 @@ impl Page for TextFieldPage {
                     .with_label("Password")
                     .password()
                     .with_trailing(Accessory::RevealPassword)
-                    .with_text("sample-pass"),
+                    .with_text("my sample-pass"),
             ),
         );
         // A password that keeps the input method, for passwords that need one.
@@ -87,13 +97,22 @@ impl Page for TextFieldPage {
             root,
             Box::new(
                 TextField::new()
-                    .at(10, 142)
+                    .at(10, 168)
                     .size(300, 26)
                     .with_label("PIN")
                     .password()
                     .masked_input_method(MaskedInputMethod::On)
                     .with_text("0000"),
             ),
+        );
+
+        label(
+            ui,
+            root,
+            10,
+            142,
+            500,
+            "Hidden password: Ctrl+arrows and double-click act on all of it",
         );
 
         root

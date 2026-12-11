@@ -586,8 +586,16 @@ impl Backend for Shared {
         self.0.borrow_mut().clipboard_text()
     }
 
+    fn has_clipboard_text(&mut self) -> bool {
+        self.0.borrow_mut().has_clipboard_text()
+    }
+
     fn set_clipboard_text(&mut self, text: &str) {
         self.0.borrow_mut().set_clipboard_text(text);
+    }
+
+    fn caps_lock(&self) -> bool {
+        self.0.borrow().caps_lock()
     }
 
     fn open_url(&mut self, url: &str) -> Result<(), String> {

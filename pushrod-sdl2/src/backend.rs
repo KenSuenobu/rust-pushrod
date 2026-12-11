@@ -162,7 +162,7 @@ pub struct Sdl2Backend {
     // Declared first so the watch is removed before `SDL2` shuts down.
     /// Keeps the live-resize watch registered.
     _live_watch: EventWatch<'static, LiveResize>,
-    _sdl: Sdl,
+    sdl: Sdl,
     // Declared before `canvas` so the cached textures are freed while the renderer lives.
     images: ImageCache,
     compositor: Compositor,
@@ -455,7 +455,7 @@ impl Sdl2Backend {
             text_input_purpose: TextInputPurpose::Text,
             secure_input: false,
             clipboard: video.clipboard(),
-            _sdl: sdl,
+            sdl,
             canvas,
             images: ImageCache::new(),
             compositor: Compositor::default(),
@@ -908,11 +908,29 @@ impl Backend for Sdl2Backend {
             .collect()
     }
 
+    /// Reads Caps Lock from `SDL2`'s modifier state, which is as of the last events polled.
+    ///
+    /// # Returns
+    ///
+    /// `true` while Caps Lock is on.
+    fn caps_lock(&self) -> bool {
+        self.sdl
+            .keyboard()
+            .mod_state()
+            .intersects(sdl2::keyboard::Mod::CAPSMOD)
+    }
+
     fn clipboard_text(&mut self) -> Option<String> {
         self.clipboard
             .clipboard_text()
             .ok()
             .filter(|t| !t.is_empty())
+    }
+
+    fn has_clipboard_text(&mut self) -> bool {
+        // SDL2 checks without reading only on Windows.  On X11 and macOS, `SDL_HasClipboardText`
+        // reads the whole clipboard, so callers must not poll this (macOS may alert the user).
+        self.clipboard.has_clipboard_text()
     }
 
     fn set_clipboard_text(&mut self, text: &str) {

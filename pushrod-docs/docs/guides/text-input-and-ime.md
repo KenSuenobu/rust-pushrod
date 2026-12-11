@@ -21,7 +21,10 @@ operating system shows a **candidate window** next to the caret. Pushrod handles
 - The candidate window appears **beside the caret** and follows it as the text scrolls.
 - A **password** field never shows what is being composed, and turns the input method off where
   the platform allows it, so no candidate window shows the secret (see
-  [Password fields](#password-fields-sdl2-and-sdl3)).
+  [Password fields](#password-fields-sdl2-and-sdl3)). While it is hidden, its word commands and
+  double-click also treat the text as one word; see
+  [Password fields](../widgets/text-field.md#password-fields).
+- A focused password field also [warns that Caps Lock is on](../widgets/text-field.md#caps-lock-warning).
 - Moving the focus away cancels the composition.
 
 ```mermaid
@@ -45,12 +48,14 @@ sequenceDiagram
 |---|---|---|
 | `Event::TextComposing { id, text, cursor }` | The focused widget | The composition changed. `cursor` is the input method's `(start, length)` inside `text`, in characters. Empty `text` means it ended. |
 | `Event::TextEntered { id, text }` | The focused widget | Text was typed, or the composition was committed. |
+| `Event::PasteText { id, text }` | The widget that called `ctx.request_paste()` | The clipboard text it asked for, read once, before the next input event is routed. Not sent when the clipboard holds no text. |
 | `EngineEvent::CompositionStarted { id }` | `on_engine_event` | The first non-empty composition text for widget `id`. |
 | `EngineEvent::CompositionUpdated { id, text, cursor }` | `on_engine_event` | Each change of the composition text. |
 | `EngineEvent::CompositionEnded { id, committed }` | `on_engine_event` | `true` when the final text arrived as `TextEntered`; `false` when the composition was cancelled. |
 
 All of them belong to the `TEXT` class of [event masks](../concepts/event-masks-for-the-run-loop-and-for-widgets.md),
-except the engine events, which follow the rules in [Engine events](../events/engine-events.md).
+except `PasteText`, which no mask filters because it answers the widget's own request, and the
+engine events, which follow the rules in [Engine events](../events/engine-events.md).
 `TextChanged` is sent **only when the composition is committed**, never while composing.
 
 A cancelled composition is reported when the next event arrives: platforms clear the composition
@@ -102,6 +107,10 @@ A widget that edits text needs three things:
    `TextInputPurpose::PasswordHidden` while the characters are hidden and
    `TextInputPurpose::PasswordVisible` while they are shown. The default is
    `TextInputPurpose::Text`.
+
+To paste, call `ctx.request_paste()` from `handle_event` (on Ctrl+V or Cmd+V) and insert the text
+of the `Event::PasteText` that follows. Never read the clipboard any other way: the engine reads it
+only to answer a request, so a focused field does not trigger the macOS clipboard access alert.
 
 `TextField` is the reference implementation (`pushrod-widgets/src/text_field.rs`).
 

@@ -897,6 +897,8 @@ pub struct Engine<S = ()> {
     engine_callbacks: Vec<(Option<Vec<EngineEventKind>>, EngineEventCallback<S>)>,
     custom_callbacks: Vec<CustomCallback<S>>,
     posted: Vec<Event>,
+    /// The events `Widget`s generated while pasting, waiting for the callbacks.
+    pasted: Vec<Event>,
     mailbox: Arc<Mailbox>,
     custom_budget: usize,
     text_input_active: bool,
@@ -989,6 +991,7 @@ impl<S> Engine<S> {
             engine_callbacks: Vec::new(),
             custom_callbacks: Vec::new(),
             posted: Vec::new(),
+            pasted: Vec::new(),
             mailbox: Arc::new(Mailbox::default()),
             custom_budget: MAX_CUSTOM_EVENTS_PER_FRAME,
             text_input_active: false,
@@ -1473,7 +1476,7 @@ impl<S> Engine<S> {
     fn drain_pending(&mut self) -> Vec<Event> {
         self.sync_text_input();
 
-        let mut drained = Vec::new();
+        let mut drained = std::mem::take(&mut self.pasted);
         let mut posted = std::mem::take(&mut self.posted);
 
         if let Ok(mut queue) = self.mailbox.queue.lock() {
@@ -1564,7 +1567,8 @@ impl<S> Engine<S> {
     }
 
     /// Passes changes made since the last call on to the backend: the event mask, text input, the
-    /// window title, and the clipboard.
+    /// window title, and the clipboard.  Answers paste requests too, see
+    /// [`Engine::deliver_pastes`].  Reads the Caps Lock state from it.
     ///
     /// # Arguments
     ///
@@ -1589,15 +1593,44 @@ impl<S> Engine<S> {
             backend.set_title(&title);
         }
 
-        // Text copied by a widget goes to the system clipboard; while a text editor has the
-        // focus, its paste sees the system clipboard as of this pass.
+        self.flush_clipboard(backend);
+        self.widget_cache.set_caps_lock(backend.caps_lock());
+    }
+
+    /// Writes a pending copy, then answers pending paste requests, so a paste sees the clipboard
+    /// as of the key press that asked for it.  Called after every routed input event, so a paste
+    /// lands before the next event in the same batch is routed.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend whose clipboard is written and read.
+    fn flush_clipboard(&mut self, backend: &mut dyn Backend) {
+        // Text copied by a widget goes to the system clipboard first, so a paste right after a
+        // copy sees the copied text.
         if let Some(text) = self.widget_cache.take_clipboard_write() {
             backend.set_clipboard_text(&text);
         }
 
-        if self.widget_cache.text_input_wanted() {
-            self.widget_cache
-                .set_clipboard_snapshot(backend.clipboard_text());
+        self.deliver_pastes(backend);
+    }
+
+    /// Answers the paste requests `Widget`s made since the last call: reads the clipboard once
+    /// for each and sends the `Widget` [`Event::PasteText`].  The clipboard is read nowhere else,
+    /// so it is never polled.  The events the `Widget`s generate reach the callbacks with the
+    /// next pending events.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend whose clipboard is read.
+    fn deliver_pastes(&mut self, backend: &mut dyn Backend) {
+        for id in self.widget_cache.take_paste_requests() {
+            let Some(text) = backend.clipboard_text() else {
+                continue;
+            };
+            let generated = self.widget_cache.deliver_paste(id, text);
+            let expanded = self.expand_custom(generated);
+
+            self.pasted.extend(expanded);
         }
     }
 
@@ -3268,8 +3301,12 @@ impl<S> Engine<S> {
             // the backend then hands resize events to the closure, which lays out and redraws so
             // the window resizes in real time instead of showing a stretched frame.
             let batch = backend.poll_events_live(wait, &mut |live_backend, events| {
+                self.widget_cache.set_caps_lock(live_backend.caps_lock());
+
                 for event in events {
                     self.dispatch(event, &mut state);
+                    self.flush_clipboard(live_backend);
+                    self.flush_pending(&mut state);
                 }
 
                 if self.widget_cache.draw_loop(live_backend) {
@@ -3279,8 +3316,16 @@ impl<S> Engine<S> {
 
             let had_events = !batch.is_empty();
 
+            // The state may have changed while the loop waited, and a press in this batch can
+            // move the focus to a `Widget` that asks for it.
+            self.widget_cache.set_caps_lock(backend.caps_lock());
+
+            // Each paste is answered right after the event that asked for it, so it lands before
+            // the rest of the batch (a Return or Tab typed right after Ctrl+V).
             for event in batch {
                 self.dispatch(event, &mut state);
+                self.flush_clipboard(backend);
+                self.flush_pending(&mut state);
             }
 
             // Timers and animation ticks run every frame; idle callbacks only when no events
@@ -3399,7 +3444,7 @@ impl<S> Engine<S> {
         mut state: Option<&mut S>,
     ) -> Option<Event> {
         loop {
-            if let Some(event) = self.next_queued(&mut events.queue) {
+            if let Some(event) = self.next_queued(&mut events.queue, events.backend.as_mut()) {
                 return Some(event);
             }
 
@@ -3432,7 +3477,10 @@ impl<S> Engine<S> {
                 self.run_due_timers(now, state);
             }
 
-            if !events.queue.pending.is_empty() || self.widget_cache.has_pending_events() {
+            if !events.queue.pending.is_empty()
+                || !self.pasted.is_empty()
+                || self.widget_cache.has_pending_events()
+            {
                 continue;
             }
 
@@ -3456,6 +3504,7 @@ impl<S> Engine<S> {
                 .queue
                 .raw
                 .extend(events.backend.poll_events(Some(timeout)));
+            self.widget_cache.set_caps_lock(events.backend.caps_lock());
         }
     }
 
@@ -3512,11 +3561,12 @@ impl<S> Engine<S> {
     /// # Arguments
     ///
     /// * `queue` - The generated and raw events waiting to be returned.
+    /// * `backend` - The backend whose clipboard answers the paste requests each raw event makes.
     ///
     /// # Returns
     ///
     /// The next event, or `None` if the queue is empty and nothing more is pending.
-    fn next_queued(&mut self, queue: &mut EventQueue) -> Option<Event> {
+    fn next_queued(&mut self, queue: &mut EventQueue, backend: &mut dyn Backend) -> Option<Event> {
         loop {
             if let Some(event) = queue.pending.pop_front() {
                 return Some(event);
@@ -3536,6 +3586,9 @@ impl<S> Engine<S> {
             let routed = self.route(raw);
 
             queue.pending.extend(self.expand_custom(routed));
+
+            // A paste this event asked for lands before the next raw event is routed.
+            self.flush_clipboard(backend);
         }
     }
 }
@@ -3579,6 +3632,7 @@ impl std::fmt::Debug for EventLoop {
 #[cfg(test)]
 mod parity_tests {
     use super::*;
+    use crate::backend::headless::HeadlessBackend;
     use crate::geometry::size;
     use crate::root_widget::RootWidget;
     use std::cell::RefCell;
@@ -3628,7 +3682,9 @@ mod parity_tests {
         by_loop.set_event_mask(EventMask::ALL & !EventMask::HOVER);
         queue.raw.extend(script());
 
-        while let Some(event) = by_loop.next_queued(&mut queue) {
+        let mut backend = HeadlessBackend::new(size(400, 200));
+
+        while let Some(event) = by_loop.next_queued(&mut queue, &mut backend) {
             by_loop.fire(&event, &mut count);
             returned.push(format!("cb:{:?}", event));
         }
@@ -3645,9 +3701,11 @@ mod parity_tests {
         let mut engine = engine_with_actions(log.clone());
         let mut queue = EventQueue::default();
 
+        let mut backend = HeadlessBackend::new(size(400, 200));
+
         engine.set_event_mask(EventMask::NONE);
 
-        assert!(engine.next_queued(&mut queue).is_some());
+        assert!(engine.next_queued(&mut queue, &mut backend).is_some());
         assert!(log.borrow().is_empty());
     }
 }

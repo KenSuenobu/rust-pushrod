@@ -310,7 +310,9 @@ impl WidgetCache {
             return false;
         }
 
-        self.dnd_end(false, &mut EventCtx::default());
+        let mut ctx = self.event_ctx();
+
+        self.dnd_end(false, &mut ctx);
         true
     }
 

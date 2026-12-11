@@ -75,8 +75,11 @@ pub fn listen() -> Engine<Form> {
 | `placeholder(text)` | `String` | none | Gray text shown while the field is empty. |
 | `with_text(text)` | `&str` | empty | The starting text. Skips the mask, validator and events. |
 | `max_length(n)` | `usize` | none | The most characters allowed. Ignored with a mask. |
-| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. The input method is turned off while it has the focus; see [Input methods](#input-methods-ime). |
+| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. See [Password fields](#password-fields). The input method is turned off while it has the focus; see [Input methods](#input-methods-ime). |
 | `masked_input_method(setting)` | `MaskedInputMethod` | `Off` | Whether a password field keeps the input method: `Off` turns it off, `On` keeps it on as in a normal field (the field still hides the composition). No effect on other fields. Also the `masked_input_method` property (`"off"` or `"on"`). |
+| `masked_word_stops(stops)` | `bool` | `false` | `true` lets the word keys and double click stop between words while a password is hidden. |
+| `masked_copy(allowed)` | `bool` | `false` | `true` lets Copy and Cut work in a password field, hidden or revealed. |
+| `caps_lock_warning(on)` | `bool` | `true` with `password()`, otherwise `false` | Shows the [Caps Lock indicator](#caps-lock-warning) while the field has the focus and Caps Lock is on. Any field may turn it on. |
 | `with_mask(template)` | `&str` | none | Restricts the text to a mask. Replaces any validator. |
 | `with_validator(v)` | `impl Validator` | none | Restricts the text with your own rules. Replaces any mask. |
 | `with_leading(accessory)` / `with_trailing(accessory)` | `Accessory` | none | Puts a button inside the edit area, at the left or right edge. |
@@ -88,6 +91,17 @@ The edit area is inset two pixels on every side of the field's bounds. While the
 With the default font a field needs to be at least **26 pixels high** (a 22 pixel edit area); a shorter one clips its text. To put the edit area exactly on a rectangle in a layout of your own, give the field that rectangle grown by two pixels on each side.
 
 With the default (transparent) color, the parent shows in the gap and around the edit area. Set an opaque color with `set_color` to fill them instead.
+
+## Caps Lock warning
+
+While a password field has the keyboard focus and Caps Lock is on, it draws an indicator, an up-pointing triangle over a short bar (14 × 16 pixels, in the dark gray of the accessory pictures), inside the trailing edge of the edit area and before any trailing accessory. The text never runs underneath it.
+
+- It shows as soon as the field gains the focus if Caps Lock is already on, follows the key while the field is focused, and hides when the focus leaves.
+- While it shows, the field's accessibility description includes "Caps Lock is on" (after the tooltip text, if there is one).
+- A field too narrow to fit it beside its leading accessory, or less than 21 pixels high, goes without.
+- A tooltip on the indicator will come with [tooltips](https://github.com/KenSuenobu/rust-pushrod/issues/77); until then it has none.
+
+`caps_lock_warning(false)` turns it off, and `caps_lock_warning(true)` turns it on for a field that is not a password field. The setting is also the `caps_lock_warning` [property](../forms/property-introspection.md). The state comes from the backend through `EventCtx::caps_lock()`, so your own widgets can use it too.
 
 ## Methods
 
@@ -131,10 +145,10 @@ With the keyboard focus (click it, or Tab to it):
 | Key | Does |
 |---|---|
 | Left, Right | Move the caret; with a selection and no Shift, collapse it to that edge. |
-| Alt or Ctrl with Left, Right | Move by word. |
+| Alt or Ctrl with Left, Right | Move by word. In a hidden password, to the start or end. |
 | Home, End | Jump to the start or end. |
 | Shift with any of the above | Extend the selection. |
-| Backspace, Delete | Remove a character, or the selection; with Alt or Ctrl, a word. |
+| Backspace, Delete | Remove a character, or the selection; with Alt or Ctrl, a word (in a hidden password, everything before or after the caret). |
 | Ctrl or Command with `A` | Select all. |
 | Ctrl or Command with `C`, `X`, `V` | Copy, cut, paste. |
 | Return | Emits `EditingFinished`. |
@@ -143,8 +157,29 @@ With the keyboard focus (click it, or Tab to it):
 |---|---|
 | Click | Focuses the field and places the caret. |
 | Drag | Selects from the press to the pointer. |
-| Double click | Selects a word. |
+| Double click | Selects a word (in a hidden password, everything). |
 | Triple click | Selects everything. |
+
+## Password fields
+
+While a password is hidden, its text counts as **one word**. If the word commands stopped at spaces and symbols, the caret would show through the bullets how long each part of the secret is and where its separators are.
+
+| Action, with `ab-cd ef` hidden | Result |
+|---|---|
+| Alt or Ctrl with Left, Right | The caret goes to the start or end; with Shift, it selects to there. |
+| Alt or Ctrl with Backspace, Delete | Removes everything before or after the caret, with one `TextChanged`. |
+| Double click | Selects everything, like a triple click. |
+| Left, Right, Backspace, Delete alone | One character, as in any field. |
+| Copy, Cut | Nothing happens. |
+
+Revealing the password with the `RevealPassword` accessory brings the word stops back until it is hidden again. A screen reader is only ever given one `*` for each hidden character.
+
+Two settings relax these rules. Both are off by default, and both are properties (`masked_word_stops` and `masked_copy`) that you can also set by name with `set_property`:
+
+- `masked_word_stops(true)` stops between words even while the password is hidden.
+- `masked_copy(true)` lets Copy and Cut put the real characters on the clipboard. Without it a password field refuses both, revealed or not.
+
+A [mask](#masks-and-validators) template combined with `password()` still steps over the template's literals as you type. The application defines the template, not the secret, so this shows nothing about it. A mask's rule that only the end of the text can be deleted still applies.
 
 ## Masks and validators
 
@@ -225,9 +260,23 @@ flowchart TD
 
 - Losing the keyboard focus releases the selection (the caret position is kept).
 - The caret blinks on the core's animation ticks (`Event::Tick`) while the field has the focus, and the field asks for the next tick itself.
-- Copy and paste go through the engine to the system clipboard. The engine refreshes its copy of the clipboard while a text field has the focus.
+- Copy and paste go through the engine to the system clipboard. A copy is written when the pass ends. The clipboard is **read only when the user pastes**: Ctrl+V or Cmd+V calls `ctx.request_paste()`, the engine reads the clipboard once right after that key press (before the next key in the same batch, so Ctrl+V then Return submits the pasted text), and the field inserts the `Event::PasteText` it gets back. A focused field, a password field included, never reads the clipboard in the background, so macOS shows no clipboard access alert. There is no setting for this.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant F as TextField
+    participant E as Engine
+    participant B as Backend
+    U->>F: Ctrl+V or Cmd+V
+    F->>E: ctx.request_paste()
+    E->>B: clipboard_text(), once
+    B-->>E: text
+    E->>F: Event::PasteText { id, text }
+    F->>F: insert at the caret, TextChanged
+```
 - Positions are counted in characters, not bytes. Input-method composition arrives with [1.19](https://github.com/KenSuenobu/rust-pushrod/issues/112); plain typing works now.
-- Colors set with `set_style` override the edit area's background, the border and accessories (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
+- Colors set with `set_style` override the edit area's background, the border, accessories and Caps Lock indicator (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
 - `Event::AccessoryClicked` and `AccessorySide` are part of the core event vocabulary (see the [event reference](../events/event-reference.md)).
 
 ## Planned

@@ -65,6 +65,10 @@ pub enum Key {
 
 bitflags! {
     /// The modifier keys held during a key event.  Left and right keys are not distinguished.
+    ///
+    /// [`CAPS_LOCK`](Modifiers::CAPS_LOCK) is a lock state rather than a held key, so a key event
+    /// can carry it with nothing held: test for the keys you want with `contains` or
+    /// `intersects` instead of comparing the whole set.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
     pub struct Modifiers: u8 {
         /// A Shift key.
@@ -75,6 +79,8 @@ bitflags! {
         const ALT = 1 << 2;
         /// A GUI key (Command on macOS, Windows key elsewhere).
         const GUI = 1 << 3;
+        /// Caps Lock is on.  Set on key events.
+        const CAPS_LOCK = 1 << 4;
     }
 }
 
