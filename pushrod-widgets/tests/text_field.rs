@@ -1018,6 +1018,9 @@ fn the_engine_writes_copied_text_to_the_backend_clipboard() {
     let field = engine.add_widget(TextField::new().at(10, 10).with_text("copy me"));
     let mut backend = HeadlessBackend::new(size(400, 200));
 
+    // `command` is Ctrl+key, so use the Windows and Linux bindings on every platform.
+    engine.set_key_bindings(KeyBindings::pc());
+
     let _ = field;
     backend.push_event(down(12, 20, 1));
     backend.push_event(up(12, 20));
