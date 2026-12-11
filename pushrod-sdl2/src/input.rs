@@ -44,6 +44,7 @@ pub(crate) fn to_key(code: Keycode) -> Key {
         Keycode::Escape => Key::Escape,
         Keycode::Backspace => Key::Backspace,
         Keycode::Delete => Key::Delete,
+        Keycode::Insert => Key::Insert,
         Keycode::Home => Key::Home,
         Keycode::End => Key::End,
         Keycode::PageUp => Key::PageUp,
@@ -365,6 +366,13 @@ mod tests {
                 down
             ]
         );
+    }
+
+    #[test]
+    fn editing_keys_are_named() {
+        assert_eq!(to_key(Keycode::Insert), Key::Insert);
+        assert_eq!(to_key(Keycode::Delete), Key::Delete);
+        assert_eq!(to_key(Keycode::Backspace), Key::Backspace);
     }
 
     #[test]

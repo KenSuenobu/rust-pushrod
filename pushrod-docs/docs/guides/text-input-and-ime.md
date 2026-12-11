@@ -108,9 +108,17 @@ A widget that edits text needs three things:
    `TextInputPurpose::PasswordVisible` while they are shown. The default is
    `TextInputPurpose::Text`.
 
-To paste, call `ctx.request_paste()` from `handle_event` (on Ctrl+V or Cmd+V) and insert the text
+To paste, call `ctx.request_paste()` from `handle_event` (on the Paste command) and insert the text
 of the `Event::PasteText` that follows. Never read the clipboard any other way: the engine reads it
 only to answer a request, so a focused field does not trigger the macOS clipboard access alert.
+
+For the editing keys, don't match keys yourself: look the press up with
+`ctx.key_bindings().command(key, modifiers)` and run the `EditCommand` you get. Then your widget
+follows the platform (Option moves by word on macOS, Ctrl on Windows and Linux), the
+application's changes, and the AltGr rule: on Windows and Linux a key held with both Ctrl and Alt
+is never a command, so its character arrives as `Event::TextEntered` and is typed. Send `Undo` and
+`Redo` to the engine with `ctx.request_undo()` and `ctx.request_redo()`. See
+[Key bindings](../widgets/text-field.md#key-bindings).
 
 `TextField` is the reference implementation (`pushrod-widgets/src/text_field.rs`).
 

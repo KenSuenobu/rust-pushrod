@@ -57,10 +57,11 @@ const OUTLINE: u32 = 1;
 /// The gap between the selected widget and its outline, in pixels.
 const GAP: u32 = 4;
 /// The properties edited by cycling through fixed choices, with the choices.
-const CHOICES: [(&str, &[&str]); 3] = [
+const CHOICES: [(&str, &[&str]); 4] = [
     ("align_horizontal", &["start", "center", "end", "fill"]),
     ("align_vertical", &["start", "center", "end", "fill"]),
     ("masked_input_method", &["off", "on"]),
+    ("key_bindings", &["application", "pc", "mac"]),
 ];
 
 /// How one property is edited.
@@ -738,6 +739,13 @@ mod tests {
 
         assert_eq!(next_choice(input_method, "off"), "on");
         assert_eq!(next_choice(input_method, "on"), "off");
+
+        let bindings = choices_for("key_bindings").unwrap();
+
+        assert_eq!(next_choice(bindings, "application"), "pc");
+        assert_eq!(next_choice(bindings, "pc"), "mac");
+        assert_eq!(next_choice(bindings, "mac"), "application");
+        assert_eq!(next_choice(bindings, "custom"), "application");
     }
 
     #[test]
