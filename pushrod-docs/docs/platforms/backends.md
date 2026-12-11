@@ -57,8 +57,9 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `set_minimum_window_size(size)` | The smallest size the user can resize the window to; the engine passes the root layout's minimum. Ignored by default. |
 | `set_title(title)` | Changes the window's title when the application calls `set_window_title`. Ignored by default. |
 | `set_event_mask(mask)` | Tells the backend which input classes the application wants. |
-| `set_text_input(active)` | Starts or stops text input while a text editor has focus. |
-| `set_text_input_rect(rect)` | Gives the caret rectangle (window coordinates, logical pixels) so the platform's input-method candidate window sits next to it. Optional: the default ignores it. |
+| `set_text_input(active, purpose)` | Starts or stops text input while a text editor has focus, with the kind of text it takes (`TextInputPurpose::Text`, `PasswordHidden` or `PasswordVisible`). For a password the backend turns the input method off where it can; see [Password fields](../guides/text-input-and-ime.md#password-fields-sdl2-and-sdl3). |
+| `set_text_input_rect(rect)` | Gives the caret rectangle (window coordinates, logical pixels) so the platform's input-method candidate window sits next to it. Never called for a password field. Optional: the default ignores it. |
+| `set_secure_input(on)` | Turns the platform's secure event input on while a hidden password has focus in the active window, and off again. The SDL2 backend uses it on macOS. Optional: the default ignores it. |
 | `poll_events(wait)` | Returns waiting `InputEvent`s, optionally blocking for the first one. |
 | `waker()` | A function other threads call to wake the loop. |
 | `now()` | The clock. |

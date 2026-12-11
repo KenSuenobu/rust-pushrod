@@ -35,7 +35,7 @@ use crate::color::Color;
 use crate::event::{EngineEvent, EventMask};
 use crate::font::FontRegistry;
 use crate::geometry::{Rect, Size};
-use crate::input::InputEvent;
+use crate::input::{InputEvent, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter};
 use crate::widget::WidgetId;
 use std::sync::Arc;
@@ -131,21 +131,47 @@ pub trait Backend {
     /// * `mask` - The run loop's event mask.
     fn set_event_mask(&mut self, mask: EventMask);
 
-    /// Starts or stops text input to match the focused `Widget`.
+    /// Starts or stops text input to match the focused `Widget`, and says what kind of text it
+    /// takes.  The engine calls it again when only the purpose changes (a password field that is
+    /// revealed or hidden again).
+    ///
+    /// For a password purpose ([`TextInputPurpose::is_password`]) the backend turns the
+    /// platform's input method off where it can, while still delivering the plain text of each
+    /// key as [`InputEvent::Text`]; where it can't, it leaves the input method on.  See
+    /// [`TextInputPurpose`] for what each backend does.
     ///
     /// # Arguments
     ///
     /// * `active` - `true` while a text editor has focus.
-    fn set_text_input(&mut self, active: bool);
+    /// * `purpose` - The kind of text the focused editor takes; [`TextInputPurpose::Text`] when
+    ///   `active` is `false`.
+    fn set_text_input(&mut self, active: bool, purpose: TextInputPurpose);
 
     /// Tells the backend where the text caret is, so the platform's input-method candidate window
-    /// appears next to it.  The default ignores it.
+    /// appears next to it.  The engine never calls it while a password field has focus.  The
+    /// default ignores it.
     ///
     /// # Arguments
     ///
     /// * `rect` - The caret rectangle in window coordinates, in logical pixels.
     fn set_text_input_rect(&mut self, rect: Rect) {
         let _ = rect;
+    }
+
+    /// Turns the platform's secure event input on or off.  The engine turns it on while a hidden
+    /// password field has the focus in the active window (and
+    /// [`Engine::set_secure_input`](crate::engine::Engine::set_secure_input) is on), and off when
+    /// the focus leaves, the password is revealed, the window deactivates, and the run loop ends.
+    ///
+    /// On macOS this is `EnableSecureEventInput` and `DisableSecureEventInput`, which keep other
+    /// processes from reading the keystrokes and limit typing to Roman input sources.  Other
+    /// platforms have no such switch; the default ignores the call.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to turn secure event input on.
+    fn set_secure_input(&mut self, on: bool) {
+        let _ = on;
     }
 
     /// Collects waiting input.

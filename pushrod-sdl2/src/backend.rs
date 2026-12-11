@@ -30,7 +30,7 @@ use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EventMask};
 use pushrod::geometry::{Rect, Size, to_physical, to_physical_size};
-use pushrod::input::InputEvent;
+use pushrod::input::{InputEvent, TextInputPurpose};
 use pushrod::paint::{CachePolicy, Painter};
 use pushrod::widget::WidgetId;
 use sdl2::EventPump;
@@ -173,6 +173,11 @@ pub struct Sdl2Backend {
     /// Files of a drop that has begun but not completed.
     drop_pending: Vec<std::path::PathBuf>,
     text_input: TextInputUtil,
+    /// The kind of text the focused editor takes; [`TextInputPurpose::Text`] while text input is
+    /// off.
+    text_input_purpose: TextInputPurpose,
+    /// Whether secure event input is on (macOS; recorded only elsewhere).
+    secure_input: bool,
     clipboard: ClipboardUtil,
     waker: Option<Waker>,
     textures: HashMap<WidgetId, TextureStore>,
@@ -187,6 +192,127 @@ pub struct Sdl2Backend {
     reported: HashSet<Error>,
     /// Physical pixels per logical pixel, as of the last poll.
     scale: f32,
+}
+
+impl Drop for Sdl2Backend {
+    /// Turns secure event input off if it is still on, so it never outlives the window.
+    fn drop(&mut self) {
+        if self.secure_input {
+            let _ = secure_event_input::set(false);
+        }
+    }
+}
+
+/// The `SDL2` workarounds that keep the platform's input method away from password fields.  How
+/// each platform fares is recorded in the "Password fields: SDL2 and SDL3" section of the Text
+/// input and IME guide.
+mod password_input {
+    use sdl2::EventPump;
+    use sdl2::keyboard::TextInputUtil;
+
+    /// Turns the input method off for the focused password field while typed keys still arrive
+    /// as text.
+    ///
+    /// Windows: `SDL_StopTextInput` detaches the input method from the window
+    /// (`ImmAssociateContext` with no context) but also stops `SDL_TEXTINPUT` events;
+    /// re-enabling that event type lets each key's `WM_CHAR` arrive as plain text again, with no
+    /// composition and no candidate window.  Replaced by the password text input type in
+    /// pushrod-sdl3 (#135).
+    ///
+    /// # Arguments
+    ///
+    /// * `text_input` - `SDL2`'s text input switch.
+    /// * `pump` - The event pump, to re-enable text events.
+    #[cfg(target_os = "windows")]
+    pub(super) fn input_method_off(text_input: &TextInputUtil, pump: &mut EventPump) {
+        text_input.stop();
+        pump.enable_event(sdl2::event::EventType::TextInput);
+    }
+
+    /// Leaves the input method on: on these platforms `SDL2` can't turn it off without losing
+    /// typed text, so the engine's fallback applies (no caret rectangle, and the field hides the
+    /// composition).
+    ///
+    /// macOS: stopping text input removes the field editor that turns keys into text, so no
+    /// text would arrive; secure event input (on while the password is hidden) limits typing to
+    /// Roman input sources instead.  Replaced by the password text input type in pushrod-sdl3
+    /// (#135).
+    ///
+    /// Linux (X11 with IBus or Fcitx): `SDL2` sends keys through the input method whenever text
+    /// events are on, so resetting or unfocusing the input context doesn't stop composition.
+    /// Replaced by the password text input type in pushrod-sdl3 (#135).
+    ///
+    /// # Arguments
+    ///
+    /// * `_text_input` - `SDL2`'s text input switch.
+    /// * `_pump` - The event pump.
+    #[cfg(not(target_os = "windows"))]
+    pub(super) fn input_method_off(_text_input: &TextInputUtil, _pump: &mut EventPump) {}
+}
+
+/// macOS secure event input, which keeps other processes from reading the keystrokes and limits
+/// typing to Roman input sources while a hidden password field has the focus.  `SDL2` has no call
+/// for it, so it comes from the Carbon framework.  Replaced by the password text input type in
+/// pushrod-sdl3 (#135).
+#[cfg(target_os = "macos")]
+mod secure_event_input {
+    use pushrod::error::Error;
+
+    #[link(name = "Carbon", kind = "framework")]
+    unsafe extern "C" {
+        /// Turns secure event input on (one more request); returns an `OSStatus`.
+        fn EnableSecureEventInput() -> i32;
+        /// Turns secure event input off (one request fewer); returns an `OSStatus`.
+        fn DisableSecureEventInput() -> i32;
+    }
+
+    /// Turns secure event input on or off.  Calls must be paired: the system counts them.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to turn it on.
+    ///
+    /// # Returns
+    ///
+    /// `Ok`, or the error the system reported.
+    pub(super) fn set(on: bool) -> Result<(), Error> {
+        // SAFETY: both functions take no arguments and only change the process's request count.
+        let status = unsafe {
+            if on {
+                EnableSecureEventInput()
+            } else {
+                DisableSecureEventInput()
+            }
+        };
+
+        if status == 0 {
+            Ok(())
+        } else {
+            Err(Error::backend(format!(
+                "secure event input could not be turned {} (OSStatus {status})",
+                if on { "on" } else { "off" }
+            )))
+        }
+    }
+}
+
+/// Secure event input exists only on macOS; elsewhere the switch does nothing.
+#[cfg(not(target_os = "macos"))]
+mod secure_event_input {
+    use pushrod::error::Error;
+
+    /// Does nothing: the platform has no secure event input.
+    ///
+    /// # Arguments
+    ///
+    /// * `_on` - Ignored.
+    ///
+    /// # Returns
+    ///
+    /// Always `Ok`.
+    pub(super) fn set(_on: bool) -> Result<(), Error> {
+        Ok(())
+    }
 }
 
 impl std::fmt::Debug for Sdl2Backend {
@@ -326,6 +452,8 @@ impl Sdl2Backend {
             pump: sdl.event_pump()?,
             drop_pending: Vec::new(),
             text_input: video.text_input(),
+            text_input_purpose: TextInputPurpose::Text,
+            secure_input: false,
             clipboard: video.clipboard(),
             _sdl: sdl,
             canvas,
@@ -464,11 +592,33 @@ impl Backend for Sdl2Backend {
         self.applied_mask = mask;
     }
 
-    fn set_text_input(&mut self, active: bool) {
+    fn set_text_input(&mut self, active: bool, purpose: TextInputPurpose) {
+        self.text_input_purpose = if active {
+            purpose
+        } else {
+            TextInputPurpose::Text
+        };
+
         if active {
             self.text_input.start();
+
+            if purpose.is_password() {
+                password_input::input_method_off(&self.text_input, &mut self.pump);
+            }
         } else {
             self.text_input.stop();
+        }
+    }
+
+    fn set_secure_input(&mut self, on: bool) {
+        if on == self.secure_input {
+            return;
+        }
+
+        self.secure_input = on;
+
+        if let Err(error) = secure_event_input::set(on) {
+            self.report(error);
         }
     }
 
@@ -486,6 +636,23 @@ impl Backend for Sdl2Backend {
         }
 
         raw.extend(self.pump.poll_iter());
+
+        // Windows: when the window gains the focus, SDL2 turns the input method back on for
+        // active text input, so a focused password field turns it off again.  Replaced by the
+        // password text input type in pushrod-sdl3 (#135).
+        if self.text_input_purpose.is_password()
+            && raw.iter().any(|event| {
+                matches!(
+                    event,
+                    Event::Window {
+                        win_event: WindowEvent::FocusGained,
+                        ..
+                    }
+                )
+            })
+        {
+            password_input::input_method_off(&self.text_input, &mut self.pump);
+        }
 
         let mouse = self.pump.mouse_state();
         let mut events = to_input_events(

@@ -68,7 +68,7 @@ use crate::event::{
 use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
-use crate::input::{InputEvent, Key, Modifiers, MouseButton};
+use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
 use crate::registry::{PropertyValue, WidgetRegistry};
 use crate::resource::{FormId, Resources};
 use crate::root_widget::RootWidget;
@@ -900,8 +900,17 @@ pub struct Engine<S = ()> {
     mailbox: Arc<Mailbox>,
     custom_budget: usize,
     text_input_active: bool,
-    text_input_pending: Option<bool>,
+    /// The kind of text the focused editor takes, as last noted for the backend.
+    text_input_purpose: TextInputPurpose,
+    /// A text input change the backend still has to be told: on or off, and the purpose.
+    text_input_pending: Option<(bool, TextInputPurpose)>,
     text_input_rect: Option<Rect>,
+    /// Whether secure event input may be used for hidden passwords (on by default).
+    secure_input: bool,
+    /// Whether the backend currently has secure event input on.
+    secure_input_on: bool,
+    /// Whether the window is active (has the keyboard focus), as the backend last reported.
+    window_active: bool,
     /// The accessibility tree, built only while assistive technology is active.
     accessibility: Option<AccessTree>,
     timers: TimerSchedule,
@@ -983,8 +992,12 @@ impl<S> Engine<S> {
             mailbox: Arc::new(Mailbox::default()),
             custom_budget: MAX_CUSTOM_EVENTS_PER_FRAME,
             text_input_active: false,
+            text_input_purpose: TextInputPurpose::Text,
             text_input_pending: None,
             text_input_rect: None,
+            secure_input: true,
+            secure_input_on: false,
+            window_active: true,
             accessibility: None,
             timers: TimerSchedule::default(),
             timer_callbacks: HashMap::new(),
@@ -1492,14 +1505,61 @@ impl<S> Engine<S> {
         drained
     }
 
-    /// Notes when text input should start or stop to match the focused `Widget`: on while a text
-    /// editor has focus, off otherwise.  The run loop applies the change to the backend.
+    /// Notes when text input should start or stop to match the focused `Widget` (on while a text
+    /// editor has focus, off otherwise) and when the kind of text it takes changes.  The run loop
+    /// applies the change to the backend.
     fn sync_text_input(&mut self) {
         let wanted = self.widget_cache.text_input_wanted();
+        let purpose = if wanted {
+            self.widget_cache.focused_text_input_purpose()
+        } else {
+            TextInputPurpose::Text
+        };
 
-        if wanted != self.text_input_active {
+        if wanted != self.text_input_active || purpose != self.text_input_purpose {
             self.text_input_active = wanted;
-            self.text_input_pending = Some(wanted);
+            self.text_input_purpose = purpose;
+            self.text_input_pending = Some((wanted, purpose));
+        }
+    }
+
+    /// Returns whether secure event input should be on: while a hidden password has the focus in
+    /// the active window, and [`Engine::set_secure_input`] is on.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the backend should have secure event input on.
+    fn secure_input_wanted(&self) -> bool {
+        self.secure_input
+            && self.window_active
+            && self.text_input_active
+            && self.text_input_purpose == TextInputPurpose::PasswordHidden
+    }
+
+    /// Turns the backend's secure event input on or off to match [`Engine::secure_input_wanted`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend to update.
+    fn sync_secure_input(&mut self, backend: &mut dyn Backend) {
+        let wanted = self.secure_input_wanted();
+
+        if wanted != self.secure_input_on {
+            backend.set_secure_input(wanted);
+            self.secure_input_on = wanted;
+        }
+    }
+
+    /// Turns secure event input off as the run loop ends, so it never outlives the application's
+    /// password field.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend to update.
+    fn release_secure_input(&mut self, backend: &mut dyn Backend) {
+        if self.secure_input_on {
+            backend.set_secure_input(false);
+            self.secure_input_on = false;
         }
     }
 
@@ -1516,9 +1576,14 @@ impl<S> Engine<S> {
             *applied = self.event_mask;
         }
 
-        if let Some(active) = self.text_input_pending.take() {
-            backend.set_text_input(active);
+        // A password may have been revealed or hidden since the last pass.
+        self.sync_text_input();
+
+        if let Some((active, purpose)) = self.text_input_pending.take() {
+            backend.set_text_input(active, purpose);
         }
+
+        self.sync_secure_input(backend);
 
         if let Some(title) = self.title.take_pending() {
             backend.set_title(&title);
@@ -1538,12 +1603,19 @@ impl<S> Engine<S> {
 
     /// Gives the backend the focused text editor's caret rectangle when it moved, so the
     /// platform's candidate window follows it.  Run after painting, since a field scrolls its
-    /// text while it paints.
+    /// text while it paints.  Never sent for a password field: the candidate window would show
+    /// what is typed next to it.
     ///
     /// # Arguments
     ///
     /// * `backend` - The backend to update.
     fn sync_text_input_rect(&mut self, backend: &mut dyn Backend) {
+        if self.widget_cache.focused_text_input_purpose().is_password() {
+            // Forget the last rectangle, so the next normal field sends its own.
+            self.text_input_rect = None;
+            return;
+        }
+
         let rect = self.widget_cache.focused_text_input_rect();
 
         if rect != self.text_input_rect {
@@ -2675,6 +2747,11 @@ impl<S> Engine<S> {
     /// generated, without calling any callbacks.  Window-level events (quit, expose, resize) are
     /// handled here.
     fn route(&mut self, event: InputEvent) -> Vec<Event> {
+        // Secure event input follows the window's activation, even with window events masked.
+        if let InputEvent::FocusChanged(focused) = event {
+            self.window_active = focused;
+        }
+
         if let Some(class) = event.class()
             && !self.event_mask.intersects(class)
         {
@@ -2911,6 +2988,33 @@ impl<S> Engine<S> {
     /// * `on` - `true` to record text edits.
     pub fn set_text_undo(&mut self, on: bool) {
         self.undo.set_text_undo(on);
+    }
+
+    /// Turns on or off the use of the platform's secure event input for password fields (on by
+    /// default).
+    ///
+    /// While it is on, the engine asks the backend for secure event input
+    /// ([`Backend::set_secure_input`]) while a hidden password field has the focus in the active
+    /// window, and turns it off when the focus leaves, the password is revealed, the window
+    /// deactivates, or the run loop ends.  On macOS this keeps other processes from reading the
+    /// keystrokes; other platforms have no such switch.  Turning it off while it is in use turns
+    /// it off on the next pass of the run loop.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to use secure event input for hidden passwords.
+    pub fn set_secure_input(&mut self, on: bool) {
+        self.secure_input = on;
+    }
+
+    /// Returns whether secure event input is used for password fields
+    /// (see [`Engine::set_secure_input`]).
+    ///
+    /// # Returns
+    ///
+    /// `true` if it is used (the default).
+    pub fn secure_input(&self) -> bool {
+        self.secure_input
     }
 
     /// Keeps two registered actions enabled only when there is something to undo and redo.
@@ -3211,6 +3315,8 @@ impl<S> Engine<S> {
             }
         }
 
+        self.release_secure_input(backend);
+
         state
     }
 
@@ -3298,6 +3404,7 @@ impl<S> Engine<S> {
             }
 
             if !self.running {
+                self.release_secure_input(events.backend.as_mut());
                 return None;
             }
 

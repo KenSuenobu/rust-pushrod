@@ -28,7 +28,10 @@
 //!   out of [`TextField::text`] (and sends no `TextChanged`) until it is committed; a password
 //!   field never shows it.  The caret is reported through
 //!   [`Widget::text_input_rect`], so the platform's
-//!   candidate window follows it.  See the guide *Text Input and IME*.
+//!   candidate window follows it.  A password field reports a password
+//!   [`Widget::text_input_purpose`], so the engine sends no caret and the backend turns the input
+//!   method off where it can; [`TextField::masked_input_method`] keeps it on.  See the guide
+//!   *Text Input and IME*.
 //! * **Clipboard:** Ctrl or Command with `A` (select all), `C` (copy), `X` (cut) and `V`
 //!   (paste).  A password field neither copies nor cuts.
 //! * **Restricting input:** a [`Mask`] (`"99/99/9999"`) or a [`Validator`] refuses any edit that
@@ -49,11 +52,11 @@
 
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, TextSelection};
 use pushrod::color::Color;
-use pushrod::error::Result;
+use pushrod::error::{Error, Result};
 use pushrod::event::{AccessorySide, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
-use pushrod::input::{Key, Modifiers, MouseButton};
+use pushrod::input::{Key, Modifiers, MouseButton, TextInputPurpose};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
 use pushrod::registry::PropertyValue;
@@ -99,6 +102,53 @@ pub enum Accessory {
     RevealPassword,
     /// A button showing this character.  Clicking it emits `AccessoryClicked`.
     Custom(char),
+}
+
+/// Whether a password field keeps the platform's input method.  Set it with
+/// [`TextField::masked_input_method`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum MaskedInputMethod {
+    /// The input method is off while the password field has the focus: keys type Latin letters
+    /// directly, no candidate window opens, and on macOS secure event input is on while the
+    /// password is hidden (the default).
+    #[default]
+    Off,
+    /// The input method stays on, for passwords that need one.  The field still hides the
+    /// composition, but the platform's candidate window opens beside the caret as in a normal
+    /// field, and secure event input stays off.
+    On,
+}
+
+impl MaskedInputMethod {
+    /// Returns the setting's name, as the `masked_input_method` property holds it.
+    ///
+    /// # Returns
+    ///
+    /// `"off"` or `"on"`.
+    pub fn name(self) -> &'static str {
+        match self {
+            MaskedInputMethod::Off => "off",
+            MaskedInputMethod::On => "on",
+        }
+    }
+
+    /// Finds the setting with a name.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - `"off"` or `"on"`.
+    ///
+    /// # Returns
+    ///
+    /// The setting, or `None` for any other name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "off" => Some(MaskedInputMethod::Off),
+            "on" => Some(MaskedInputMethod::On),
+            _ => None,
+        }
+    }
 }
 
 /// Where the parts of a field are, in the field's own coordinates.
@@ -155,6 +205,7 @@ pub struct TextField {
     label: Option<String>,
     password: bool,
     revealed: bool,
+    masked_input_method: MaskedInputMethod,
     mask: Option<Mask>,
     validator: Option<Box<dyn Validator>>,
     leading: Option<Accessory>,
@@ -214,6 +265,10 @@ impl Widget for TextField {
         let mut list = core_properties(self);
 
         list.push(Property::text("text", self.text()));
+        list.push(Property::text(
+            "masked_input_method",
+            self.masked_input_method.name(),
+        ));
 
         list
     }
@@ -231,7 +286,7 @@ impl Widget for TextField {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Property`](pushrod::error::Error::Property) if there is no such
+    /// Returns [`Error::Property`] if there is no such
     /// property, it is read only, or the value is the wrong kind or out of range.
     fn set_property(&mut self, name: &str, value: &PropertyValue) -> Result<bool> {
         match name {
@@ -239,6 +294,12 @@ impl Widget for TextField {
                 let t = expect_text(name, value)?.to_string();
 
                 track(self, |w| w.set_text(&t))
+            }
+            "masked_input_method" => {
+                let setting = MaskedInputMethod::from_name(expect_text(name, value)?)
+                    .ok_or_else(|| Error::property(name, "expected \"off\" or \"on\""))?;
+
+                track(self, |w| w.set_masked_input_method(setting))
             }
             _ => set_core_property(self, name, value),
         }
@@ -495,6 +556,22 @@ impl Widget for TextField {
         self.metrics.borrow().caret
     }
 
+    /// Returns the kind of text the field takes: a hidden or revealed password for a password
+    /// field, so the input method is turned off and no caret is sent, unless
+    /// [`TextField::masked_input_method`] is [`MaskedInputMethod::On`].
+    ///
+    /// # Returns
+    ///
+    /// [`TextInputPurpose::PasswordHidden`] while masked, [`TextInputPurpose::PasswordVisible`]
+    /// while revealed, and [`TextInputPurpose::Text`] for any other field.
+    fn text_input_purpose(&self) -> TextInputPurpose {
+        match (self.password, self.masked_input_method, self.revealed) {
+            (false, _, _) | (true, MaskedInputMethod::On, _) => TextInputPurpose::Text,
+            (true, MaskedInputMethod::Off, false) => TextInputPurpose::PasswordHidden,
+            (true, MaskedInputMethod::Off, true) => TextInputPurpose::PasswordVisible,
+        }
+    }
+
     /// Edits the text for typed text and keys, places the caret and selects with the mouse, blinks
     /// the caret on animation ticks, and finishes editing on Return and when the focus leaves.
     ///
@@ -613,6 +690,7 @@ impl TextField {
             label: None,
             password: false,
             revealed: false,
+            masked_input_method: MaskedInputMethod::Off,
             mask: None,
             validator: None,
             leading: None,
@@ -745,6 +823,43 @@ impl TextField {
     pub fn password(mut self) -> Self {
         self.password = true;
         self
+    }
+
+    /// Chooses whether a password field keeps the platform's input method.  With
+    /// [`MaskedInputMethod::Off`] (the default) the input method is off while the field has the
+    /// focus; with [`MaskedInputMethod::On`] it stays on, for passwords that need one, and the
+    /// field still hides the composition.  Has no effect on a field that is not a password.
+    ///
+    /// # Arguments
+    ///
+    /// * `setting` - Whether the input method stays on.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_input_method(mut self, setting: MaskedInputMethod) -> Self {
+        self.masked_input_method = setting;
+        self
+    }
+
+    /// Changes whether a password field keeps the platform's input method (see
+    /// [`TextField::masked_input_method`]).  The engine applies the change on its next pass.
+    ///
+    /// # Arguments
+    ///
+    /// * `setting` - Whether the input method stays on.
+    pub fn set_masked_input_method(&mut self, setting: MaskedInputMethod) {
+        self.masked_input_method = setting;
+    }
+
+    /// Returns whether a password field keeps the platform's input method.
+    ///
+    /// # Returns
+    ///
+    /// The setting; [`MaskedInputMethod::Off`] unless it was changed.
+    pub fn get_masked_input_method(&self) -> MaskedInputMethod {
+        self.masked_input_method
     }
 
     /// Restricts the text to a mask such as `"99/99/9999"` (`9` digit, `A` letter, `X` any, other
