@@ -22,7 +22,12 @@ operating system shows a **candidate window** next to the caret. Pushrod handles
   `TextChanged` and one undo step. See
   [Paste is one edit](../widgets/text-field.md#paste-is-one-edit).
 - The candidate window appears **beside the caret** and follows it as the text scrolls.
-- A **password** field never shows what is being composed.
+- A **password** field never shows what is being composed, and turns the input method off where
+  the platform allows it, so no candidate window shows the secret (see
+  [Password fields](#password-fields-sdl2-and-sdl3)). While it is hidden, its word commands and
+  double-click also treat the text as one word; see
+  [Password fields](../widgets/text-field.md#password-fields).
+- A focused password field also [warns that Caps Lock is on](../widgets/text-field.md#caps-lock-warning).
 - Moving the focus away cancels the composition.
 
 ```mermaid
@@ -46,12 +51,14 @@ sequenceDiagram
 |---|---|---|
 | `Event::TextComposing { id, text, cursor }` | The focused widget | The composition changed. `cursor` is the input method's `(start, length)` inside `text`, in characters. Empty `text` means it ended. |
 | `Event::TextEntered { id, text }` | The focused widget | Text was typed, or the composition was committed. |
+| `Event::PasteText { id, text }` | The widget that called `ctx.request_paste()` | The clipboard text it asked for, read once, before the next input event is routed. Not sent when the clipboard holds no text. |
 | `EngineEvent::CompositionStarted { id }` | `on_engine_event` | The first non-empty composition text for widget `id`. |
 | `EngineEvent::CompositionUpdated { id, text, cursor }` | `on_engine_event` | Each change of the composition text. |
 | `EngineEvent::CompositionEnded { id, committed }` | `on_engine_event` | `true` when the final text arrived as `TextEntered`; `false` when the composition was cancelled. |
 
 All of them belong to the `TEXT` class of [event masks](../concepts/event-masks-for-the-run-loop-and-for-widgets.md),
-except the engine events, which follow the rules in [Engine events](../events/engine-events.md).
+except `PasteText`, which no mask filters because it answers the widget's own request, and the
+engine events, which follow the rules in [Engine events](../events/engine-events.md).
 `TextChanged` is sent **only when the composition is committed**, never while composing.
 
 A cancelled composition is reported when the next event arrives: platforms clear the composition
@@ -99,15 +106,116 @@ A widget that edits text needs three things:
 3. **Override `Widget::text_input_rect`** to return the caret rectangle (in the widget's own
    coordinates, as of the latest paint). The engine converts it to window coordinates and gives it
    to the backend with `Backend::set_text_input_rect`, once after each paint in which it moved.
+4. **For a password, override `Widget::text_input_purpose`** to return
+   `TextInputPurpose::PasswordHidden` while the characters are hidden and
+   `TextInputPurpose::PasswordVisible` while they are shown. The default is
+   `TextInputPurpose::Text`.
+
+To paste, call `ctx.request_paste()` from `handle_event` (on the Paste command) and insert the text
+of the `Event::PasteText` that follows. Never read the clipboard any other way: the engine reads it
+only to answer a request, so a focused field does not trigger the macOS clipboard access alert.
+
+For the editing keys, don't match keys yourself: look the press up with
+`ctx.key_bindings().command(key, modifiers)` and run the `EditCommand` you get. Then your widget
+follows the platform (Option moves by word on macOS, Ctrl on Windows and Linux), the
+application's changes, and the AltGr rule: on Windows and Linux a key held with both Ctrl and Alt
+is never a command, so its character arrives as `Event::TextEntered` and is typed. Send `Undo` and
+`Redo` to the engine with `ctx.request_undo()` and `ctx.request_redo()`. See
+[Key bindings](../widgets/text-field.md#key-bindings).
 
 `TextField` is the reference implementation (`pushrod-widgets/src/text_field.rs`).
+
+## Password fields: SDL2 and SDL3
+
+The platform's candidate window shows the reading and the candidates in plain text, so a password
+typed through an input method would be readable by anyone looking at the screen. GTK, macOS, and
+Windows turn the input method off in password fields; Pushrod does the same.
+
+A widget says what kind of text it takes with `Widget::text_input_purpose`, which returns a
+`TextInputPurpose` (module `pushrod::input`):
+
+| Purpose | Used for |
+|---|---|
+| `Text` (default) | Every other text editor. |
+| `PasswordHidden` | A password drawn as bullets. |
+| `PasswordVisible` | A password the user revealed with the eye. |
+
+The engine passes the purpose to the backend with the start of text input,
+`Backend::set_text_input(active, purpose)`, and again whenever it changes. While the purpose is a
+password, the engine:
+
+- **never sends the caret rectangle** (`Backend::set_text_input_rect`), so the candidate window
+  has nowhere to appear beside the field;
+- asks the backend to **turn the input method off** while each key still arrives as plain text
+  (`TextEntered`);
+- on macOS, turns **secure event input** on while the password is hidden (below).
+
+`TextField` reports `PasswordHidden` for a masked password and `PasswordVisible` once it is
+revealed. `TextField::masked_input_method(MaskedInputMethod::On)` keeps the input method on for
+passwords that need one: the field reports `Text`, so the caret is sent and the candidate window
+opens as in a normal field, while the field itself still hides the composition.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off: no text editor focused
+    Off --> Text: normal field focused
+    Off --> PasswordHidden: password field focused
+    Text --> PasswordHidden: focus moves to a password
+    PasswordHidden --> Text: focus moves to a normal field
+    PasswordHidden --> PasswordVisible: eye clicked
+    PasswordVisible --> PasswordHidden: eye clicked again
+    PasswordHidden --> Off: focus leaves
+    PasswordVisible --> Off: focus leaves
+    Text --> Off: focus leaves
+    note right of PasswordHidden
+        no caret rectangle
+        input method off where SDL2 can
+        macOS secure event input on
+    end note
+```
+
+### Platform by platform
+
+SDL2 has no password text input type, so `pushrod-sdl2` does what each platform allows. Each
+workaround is commented in `pushrod-sdl2/src/backend.rs` and replaced by the password text input
+type in `pushrod-sdl3` ([#135](https://github.com/KenSuenobu/rust-pushrod/issues/135)).
+
+| Platform | SDL2 result | How | SDL3 replacement |
+|---|---|---|---|
+| Windows | Input method off; keys type Latin letters directly. | `SDL_StopTextInput` detaches the input method from the window, then the `SDL_TEXTINPUT` event type is enabled again so each key's `WM_CHAR` still arrives as text. SDL2 re-attaches the input method when the window regains the focus, so the backend detaches it again then. | `SDL_StartTextInputWithProperties` with `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN`, or `..._VISIBLE` when revealed. |
+| macOS | Input method limited to Roman input sources while the password is hidden (secure event input); with the password revealed, or secure input turned off, the fallback applies. | Stopping text input would remove the field editor that turns keys into text, so text input stays on; `EnableSecureEventInput` (Carbon) limits typing to Roman input sources. | The same password text input types; check during #135 whether SDL3 also turns secure event input on, or keep the engine's call. |
+| Linux (X11 with IBus or Fcitx) | Fallback: the input method stays on, but the candidate window gets no caret position and the field shows no composition. | SDL2 sends keys through the input method whenever text events are on, so resetting or unfocusing the input context doesn't stop composition without also stopping typed text. | The same password text input types. |
+
+The headless tests check what the engine sends (`tests/ime.rs` and
+`pushrod-widgets/tests/text_field_password_input.rs`). The table records how SDL2 behaves on each
+platform; confirm it by hand with a Japanese or Chinese input method on the Showcase **Text Field**
+page, and update a row if a platform behaves differently.
+
+### Secure event input on macOS
+
+On macOS, applications that take passwords turn on **secure event input** while the password field
+has the focus, so other processes can't read the keystrokes. Apple asks that it be on only while it
+is needed (TN2150). The engine turns it on through `Backend::set_secure_input(true)` while a
+`PasswordHidden` field has the focus in the active window, and off when:
+
+- the focus leaves the field,
+- the password is revealed (`PasswordVisible`),
+- the window deactivates (it comes back on when the window is active again),
+- the run loop ends (`Engine::run` returns, or `Engine::next_event` returns `None`).
+
+`Engine::set_secure_input(false)` stops the engine from using it (the default is `true`);
+`Engine::secure_input()` reads the setting. Other platforms have no such switch, and their backends
+ignore the call.
 
 ## Backends
 
 `pushrod-sdl2` turns SDL's text-editing events into `InputEvent::Composition`, sets SDL's text-input
 rectangle from `set_text_input_rect`, and sets the `SDL_IME_SHOW_UI` hint so the platform draws its
-own candidate window. Another backend sends `InputEvent::Composition { text, start, length }` and
-implements `Backend::set_text_input_rect`; the default ignores it.
+own candidate window. For password purposes it applies the
+[platform workarounds](#platform-by-platform). Another backend sends
+`InputEvent::Composition { text, start, length }`, implements `Backend::set_text_input(active,
+purpose)`, and may implement `Backend::set_text_input_rect` and `Backend::set_secure_input`; the
+defaults ignore them.
 
 ## Try it
 
@@ -120,3 +228,9 @@ cargo run -p pushrod-showcase
 
 Type `nihon`: `にほん` appears underlined at the caret. Press Space to see candidates, Return to
 commit. The field's text changes only at the commit.
+
+Then click the **Password** field and type: no composition and no candidate window appear, only
+bullets (on Linux the input method stays on, but nothing is shown beside the field). Click **Name**
+again and the input method is back. The **PIN** field keeps the input method
+(`masked_input_method` is `on`); select a password field and cycle **masked_input_method** in the
+property panel to switch it.

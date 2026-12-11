@@ -19,18 +19,39 @@
 //! mask or validator, and accessory buttons inside the edit area.
 //!
 //! * **Typing and editing:** typed text goes in at the caret, replacing the selection.
-//!   Backspace and Delete remove a character (or the selection; with Alt or Ctrl, a word).
-//! * **Caret and selection:** Left, Right, Home and End move the caret (Alt or Ctrl moves by
-//!   word); with Shift they extend the selection.  Clicking places the caret, dragging selects,
-//!   a double click selects a word, a triple click selects all.  The caret blinks while the
-//!   field has the focus.
+//!   Backspace and Delete remove a character or the selection.
+//! * **Key bindings:** the editing keys are looked up in [`KeyBindings`], not matched here: the
+//!   application's (`Engine::set_key_bindings`, [`KeyBindings::platform`] by default) unless the
+//!   field has its own ([`TextField::key_bindings`]), with single keys changed for this field
+//!   only by [`TextField::bind_key`] and [`TextField::unbind_key`].  On Windows and Linux Ctrl
+//!   moves and deletes by word and Ctrl+A, C, X and V select all, copy, cut and paste (also
+//!   Ctrl+Insert, Shift+Delete and Shift+Insert); on macOS Option moves and deletes by word, Cmd
+//!   goes to the line ends and runs the clipboard keys, and Ctrl+A, Ctrl+E and Ctrl+K are the
+//!   Emacs keys.  See `pushrod::text::key_bindings` for the whole table.  A key held with both
+//!   Ctrl and Alt (AltGr) on Windows and Linux is never a command, so its character is typed.
+//!   Undo and Redo go to the engine's one undo stack (`EventCtx::request_undo`).
+//! * **Caret and selection:** the arrow keys, Home and End move the caret; with Shift they
+//!   extend the selection.  Clicking places the caret, dragging selects, a double click selects
+//!   a word, a triple click selects all.  The caret blinks while the field has the focus.
 //! * **Input methods (IME):** the composition text is drawn underlined at the caret and stays
 //!   out of [`TextField::text`] (and sends no `TextChanged`) until it is committed; a password
 //!   field never shows it.  The caret is reported through
 //!   [`Widget::text_input_rect`], so the platform's
-//!   candidate window follows it.  See the guide *Text Input and IME*.
-//! * **Clipboard:** Ctrl or Command with `A` (select all), `C` (copy), `X` (cut) and `V`
-//!   (paste).  A password field neither copies nor cuts.
+//!   candidate window follows it.  A password field reports a password
+//!   [`Widget::text_input_purpose`], so the engine sends no caret and the backend turns the input
+//!   method off where it can; [`TextField::masked_input_method`] keeps it on.  See the guide
+//!   *Text Input and IME*.
+//! * **Clipboard:** the Select All, Copy, Cut and Paste commands of the key bindings.  A
+//!   password field neither copies nor cuts, unless
+//!   [`TextField::masked_copy`] allows it.  The clipboard is read only when the
+//!   user pastes: the field asks with `EventCtx::request_paste` and inserts the
+//!   [`Event::PasteText`] the engine answers with, through [`TextField::insert_text`].
+//! * **Masked passwords:** while the characters are hidden, the text is one unit: the word keys
+//!   go to the start or end, word deletion removes everything on that side of the caret, and a
+//!   double click selects all, so none of them shows where the secret has spaces or symbols.
+//!   [`TextField::masked_word_stops`] restores the word stops, and revealing the password does too
+//!   for as long as it is shown.  A [`Mask`] template's literals are still stepped over while
+//!   typing: the application defines the template, not the secret.
 //! * **Paste is one edit:** a paste, and an input method commit of more than one character, go
 //!   through [`TextField::insert_text`].  Line breaks follow [`PasteLineBreaks`] (a space by
 //!   default), tabs become spaces and other control characters are dropped; the result is judged
@@ -42,6 +63,10 @@
 //!   `set_text` is for the application and skips these rules.
 //! * **Accessories:** a glyph button at the leading and/or trailing edge, *inside* the edit
 //!   area; the text never runs underneath one.  See [`Accessory`].
+//! * **Caps Lock warning:** while a password field has the focus and Caps Lock is on, an
+//!   indicator (an up-pointing triangle over a short bar) is drawn inside the trailing edge,
+//!   before any accessory; the text never runs underneath it, and the accessibility description
+//!   gains "Caps Lock is on".  See [`TextField::caps_lock_warning`].
 //! * **Label:** `with_label("Name:")` draws a label to the left of the edit area.
 //! * **Focus:** a solid one-pixel ring two pixels outside the edit area.  The edit area is inset
 //!   by two pixels on every side to make room for it, so a field needs to be at least 26 pixels
@@ -54,15 +79,19 @@
 //! `AccessoryClicked { id, which }`.
 
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, TextSelection};
+use pushrod::action::Shortcut;
 use pushrod::color::Color;
 use pushrod::error::{Error, Result};
 use pushrod::event::{AccessorySide, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
-use pushrod::input::{Key, Modifiers, MouseButton};
+use pushrod::input::{Key, Modifiers, MouseButton, TextInputPurpose};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
-use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
+use pushrod::properties::{
+    Property, core_properties, expect_bool, expect_text, set_core_property, track,
+};
 use pushrod::registry::PropertyValue;
+use pushrod::text::{EditCommand, KeyBindings};
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -87,6 +116,31 @@ const LABEL_GAP: u32 = 6;
 /// How long the caret stays on, then off, in milliseconds.
 const BLINK_MS: u64 = 500;
 
+/// The width of the Caps Lock indicator, in pixels.
+const CAPS_WIDTH: u32 = 14;
+
+/// The height of the Caps Lock indicator, in pixels.
+const CAPS_HEIGHT: u32 = 16;
+
+/// The space between the Caps Lock indicator and the right side of the edit area when there is no
+/// trailing accessory, in pixels.
+const CAPS_INSET: u32 = 6;
+
+/// What a screen reader is told while the Caps Lock indicator shows.
+const CAPS_DESCRIPTION: &str = "Caps Lock is on";
+
+/// The `key_bindings` property value for a field that uses the application's bindings.
+const KEY_BINDINGS_APPLICATION: &str = "application";
+
+/// The `key_bindings` property value for a field with [`KeyBindings::pc`].
+const KEY_BINDINGS_PC: &str = "pc";
+
+/// The `key_bindings` property value for a field with [`KeyBindings::mac`].
+const KEY_BINDINGS_MAC: &str = "mac";
+
+/// The `key_bindings` property value for a field with other bindings of its own.
+const KEY_BINDINGS_CUSTOM: &str = "custom";
+
 /// The bullet drawn for each character of a password.
 const BULLET: char = '\u{2022}';
 
@@ -109,12 +163,61 @@ pub enum Accessory {
     Custom(char),
 }
 
+/// Whether a password field keeps the platform's input method.  Set it with
+/// [`TextField::masked_input_method`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum MaskedInputMethod {
+    /// The input method is off while the password field has the focus: keys type Latin letters
+    /// directly, no candidate window opens, and on macOS secure event input is on while the
+    /// password is hidden (the default).
+    #[default]
+    Off,
+    /// The input method stays on, for passwords that need one.  The field still hides the
+    /// composition, but the platform's candidate window opens beside the caret as in a normal
+    /// field, and secure event input stays off.
+    On,
+}
+
+impl MaskedInputMethod {
+    /// Returns the setting's name, as the `masked_input_method` property holds it.
+    ///
+    /// # Returns
+    ///
+    /// `"off"` or `"on"`.
+    pub fn name(self) -> &'static str {
+        match self {
+            MaskedInputMethod::Off => "off",
+            MaskedInputMethod::On => "on",
+        }
+    }
+
+    /// Finds the setting with a name.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - `"off"` or `"on"`.
+    ///
+    /// # Returns
+    ///
+    /// The setting, or `None` for any other name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "off" => Some(MaskedInputMethod::Off),
+            "on" => Some(MaskedInputMethod::On),
+            _ => None,
+        }
+    }
+}
+
 /// Where the parts of a field are, in the field's own coordinates.
 #[derive(Debug, Clone, Copy, Default)]
 struct Layout {
     edit: Rect,
     leading: Rect,
     trailing: Rect,
+    /// Where the Caps Lock indicator goes; `None` while it is not showing.
+    caps: Option<Rect>,
     text: Rect,
 }
 
@@ -163,6 +266,9 @@ pub struct TextField {
     label: Option<String>,
     password: bool,
     revealed: bool,
+    masked_input_method: MaskedInputMethod,
+    masked_word_stops: bool,
+    masked_copy: bool,
     mask: Option<Mask>,
     validator: Option<Box<dyn Validator>>,
     leading: Option<Accessory>,
@@ -176,6 +282,14 @@ pub struct TextField {
     preedit: Option<Preedit>,
     paste_line_breaks: PasteLineBreaks,
     paste_overflow: PasteOverflow,
+    /// Whether Caps Lock was on at the last event.
+    caps_lock: bool,
+    /// The application's choice for the Caps Lock warning; `None` follows `password`.
+    caps_lock_warning: Option<bool>,
+    /// The field's own key bindings; `None` uses the application's.
+    key_bindings: Option<KeyBindings>,
+    /// Key presses changed for this field only: a command, or `None` for no command.
+    key_overrides: Vec<(Shortcut, Option<EditCommand>)>,
 }
 
 impl Widget for TextField {
@@ -229,6 +343,17 @@ impl Widget for TextField {
             self.paste_line_breaks.name(),
         ));
         list.push(Property::text("paste_overflow", self.paste_overflow.name()));
+        list.push(Property::text(
+            "masked_input_method",
+            self.masked_input_method.name(),
+        ));
+        list.push(Property::bool("masked_word_stops", self.masked_word_stops));
+        list.push(Property::bool("masked_copy", self.masked_copy));
+        list.push(Property::bool(
+            "caps_lock_warning",
+            self.warns_of_caps_lock(),
+        ));
+        list.push(Property::text("key_bindings", self.key_bindings_name()));
 
         list
     }
@@ -269,6 +394,42 @@ impl Widget for TextField {
 
                 track(self, |w| w.paste_overflow = setting)
             }
+            "masked_input_method" => {
+                let setting = MaskedInputMethod::from_name(expect_text(name, value)?)
+                    .ok_or_else(|| Error::property(name, "expected \"off\" or \"on\""))?;
+
+                track(self, |w| w.set_masked_input_method(setting))
+            }
+            "masked_word_stops" => {
+                let b = expect_bool(name, value)?;
+
+                track(self, |w| w.masked_word_stops = b)
+            }
+            "masked_copy" => {
+                let b = expect_bool(name, value)?;
+
+                track(self, |w| w.masked_copy = b)
+            }
+            "caps_lock_warning" => {
+                let on = expect_bool(name, value)?;
+
+                track(self, |w| w.set_caps_lock_warning(on))
+            }
+            "key_bindings" => {
+                let bindings = match expect_text(name, value)? {
+                    KEY_BINDINGS_APPLICATION => None,
+                    KEY_BINDINGS_PC => Some(KeyBindings::pc()),
+                    KEY_BINDINGS_MAC => Some(KeyBindings::mac()),
+                    _ => {
+                        return Err(Error::property(
+                            name,
+                            "expected \"application\", \"pc\" or \"mac\"",
+                        ));
+                    }
+                };
+
+                track(self, |w| w.set_key_bindings(bindings))
+            }
             _ => set_core_property(self, name, value),
         }
     }
@@ -277,14 +438,15 @@ impl Widget for TextField {
     ///
     /// # Returns
     ///
-    /// The widget's role, name, value, state, and actions.
+    /// The widget's role, name, value, state, and actions.  While the Caps Lock indicator shows,
+    /// the description ends with "Caps Lock is on".
     fn accessibility(&self) -> AccessInfo {
         let name = self
             .label
             .as_deref()
             .filter(|l| !l.is_empty())
             .unwrap_or(&self.placeholder);
-        let (role, value) = if self.password && !self.revealed {
+        let (role, value) = if self.is_masked() {
             // Never expose a password: only how many characters there are.
             (
                 Role::PasswordInput,
@@ -296,8 +458,17 @@ impl Widget for TextField {
             (Role::TextInput, self.text())
         };
 
-        AccessInfo::of(self, role)
-            .with_name(name)
+        let mut info = AccessInfo::of(self, role);
+
+        if self.shows_caps_indicator() {
+            if !info.description.is_empty() {
+                info.description.push_str(". ");
+            }
+
+            info.description.push_str(CAPS_DESCRIPTION);
+        }
+
+        info.with_name(name)
             .with_value(value)
             .with_selection(TextSelection {
                 anchor: self.anchor,
@@ -307,8 +478,8 @@ impl Widget for TextField {
     }
 
     /// Draws the label, the edit area with its one-pixel border (and, while focused, the ring
-    /// around it), the accessories, and the text (or the placeholder) clipped to the room between
-    /// the accessories.  The selection is drawn inverted and the caret as a one-pixel line.
+    /// around it), the accessories, the Caps Lock indicator when it shows, and the text (or the
+    /// placeholder) clipped to the room between them.  The selection is drawn inverted and the caret as a one-pixel line.
     ///
     /// Colors set with [`Widget::set_style`] override the background (`background`), the border
     /// and accessories (`border_color`), and the text (`foreground`).
@@ -493,6 +664,10 @@ impl Widget for TextField {
 
         p.clip(None);
 
+        if let Some(area) = layout.caps {
+            glyphs::caps_lock(p, area, style.border_color.unwrap_or(glyphs::SOFT_INK));
+        }
+
         // The accessories.
         for (accessory, area) in [
             (self.leading, layout.leading),
@@ -524,6 +699,22 @@ impl Widget for TextField {
         self.metrics.borrow().caret
     }
 
+    /// Returns the kind of text the field takes: a hidden or revealed password for a password
+    /// field, so the input method is turned off and no caret is sent, unless
+    /// [`TextField::masked_input_method`] is [`MaskedInputMethod::On`].
+    ///
+    /// # Returns
+    ///
+    /// [`TextInputPurpose::PasswordHidden`] while masked, [`TextInputPurpose::PasswordVisible`]
+    /// while revealed, and [`TextInputPurpose::Text`] for any other field.
+    fn text_input_purpose(&self) -> TextInputPurpose {
+        match (self.password, self.masked_input_method, self.revealed) {
+            (false, _, _) | (true, MaskedInputMethod::On, _) => TextInputPurpose::Text,
+            (true, MaskedInputMethod::Off, false) => TextInputPurpose::PasswordHidden,
+            (true, MaskedInputMethod::Off, true) => TextInputPurpose::PasswordVisible,
+        }
+    }
+
     /// Edits the text for typed text and keys, places the caret and selects with the mouse, blinks
     /// the caret on animation ticks, and finishes editing on Return and when the focus leaves.
     ///
@@ -539,6 +730,8 @@ impl Widget for TextField {
     /// [`Propagation::Continue`] for Return, Tab, Escape and anything else, so a default button or
     /// the focus order still sees them.
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
+        self.track_caps_lock(ctx.caps_lock());
+
         match event {
             Event::TextComposing { text, cursor, .. } => {
                 self.compose(text, *cursor);
@@ -547,6 +740,10 @@ impl Widget for TextField {
             Event::TextEntered { text, .. } => {
                 self.preedit = None;
                 self.enter_text(text, ctx);
+                Propagation::Stop
+            }
+            Event::PasteText { text, .. } => {
+                self.insert_text(text, ctx);
                 Propagation::Stop
             }
             Event::KeyPressed { key, modifiers, .. } => self.on_key(*key, *modifiers, ctx),
@@ -642,6 +839,9 @@ impl TextField {
             label: None,
             password: false,
             revealed: false,
+            masked_input_method: MaskedInputMethod::Off,
+            masked_word_stops: false,
+            masked_copy: false,
             mask: None,
             validator: None,
             leading: None,
@@ -655,6 +855,10 @@ impl TextField {
             preedit: None,
             paste_line_breaks: PasteLineBreaks::default(),
             paste_overflow: PasteOverflow::default(),
+            caps_lock: false,
+            caps_lock_warning: None,
+            key_bindings: None,
+            key_overrides: Vec::new(),
         };
 
         field.set_behavior(Behavior::FOCUSABLE);
@@ -801,7 +1005,10 @@ impl TextField {
         self
     }
 
-    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut.
+    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut
+    /// (see [`masked_copy`](Self::masked_copy)).  While the characters are hidden, word movement,
+    /// word deletion and double click treat the whole text as one word (see
+    /// [`masked_word_stops`](Self::masked_word_stops)).
     ///
     /// # Returns
     ///
@@ -809,6 +1016,174 @@ impl TextField {
     #[must_use]
     pub fn password(mut self) -> Self {
         self.password = true;
+        self
+    }
+
+    /// Chooses whether a password field keeps the platform's input method.  With
+    /// [`MaskedInputMethod::Off`] (the default) the input method is off while the field has the
+    /// focus; with [`MaskedInputMethod::On`] it stays on, for passwords that need one, and the
+    /// field still hides the composition.  Has no effect on a field that is not a password.
+    ///
+    /// # Arguments
+    ///
+    /// * `setting` - Whether the input method stays on.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_input_method(mut self, setting: MaskedInputMethod) -> Self {
+        self.masked_input_method = setting;
+        self
+    }
+
+    /// Changes whether a password field keeps the platform's input method (see
+    /// [`TextField::masked_input_method`]).  The engine applies the change on its next pass.
+    ///
+    /// # Arguments
+    ///
+    /// * `setting` - Whether the input method stays on.
+    pub fn set_masked_input_method(&mut self, setting: MaskedInputMethod) {
+        self.masked_input_method = setting;
+    }
+
+    /// Returns whether a password field keeps the platform's input method.
+    ///
+    /// # Returns
+    ///
+    /// The setting; [`MaskedInputMethod::Off`] unless it was changed.
+    pub fn get_masked_input_method(&self) -> MaskedInputMethod {
+        self.masked_input_method
+    }
+
+    /// Sets whether the word keys and double click stop between words while a password is hidden.
+    ///
+    /// Off by default: the stops would show how long each part of the secret is, and where its
+    /// spaces and symbols are.  Has no effect on a field that is not a password, or while the
+    /// password is revealed; both always stop between words.
+    ///
+    /// # Arguments
+    ///
+    /// * `stops` - `true` to stop between words while hidden.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_word_stops(mut self, stops: bool) -> Self {
+        self.masked_word_stops = stops;
+        self
+    }
+
+    /// Sets whether Copy and Cut work in a password field.
+    ///
+    /// Off by default.  When on, they put the real characters on the clipboard, whether the
+    /// password is hidden or revealed.  Has no effect on a field that is not a password, which can
+    /// always copy and cut.
+    ///
+    /// # Arguments
+    ///
+    /// * `allowed` - `true` to allow Copy and Cut.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn masked_copy(mut self, allowed: bool) -> Self {
+        self.masked_copy = allowed;
+        self
+    }
+
+    /// Chooses whether the field warns that Caps Lock is on while it has the focus.  It is on for
+    /// a [`password`](TextField::password) field and off for any other until this is called.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to show the indicator.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn caps_lock_warning(mut self, on: bool) -> Self {
+        self.set_caps_lock_warning(on);
+        self
+    }
+
+    /// Gives the field key bindings of its own, in place of the application's
+    /// (`Engine::set_key_bindings`).  Keys changed with [`TextField::bind_key`] and
+    /// [`TextField::unbind_key`] still apply on top.
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings, such as [`KeyBindings::mac`].
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    pub fn key_bindings(mut self, bindings: KeyBindings) -> Self {
+        self.key_bindings = Some(bindings);
+        self
+    }
+
+    /// Sets or clears the field's own key bindings; see [`TextField::key_bindings`].
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings, or `None` to use the application's.
+    pub fn set_key_bindings(&mut self, bindings: Option<KeyBindings>) {
+        self.key_bindings = bindings;
+    }
+
+    /// Returns the field's own key bindings.
+    ///
+    /// # Returns
+    ///
+    /// The bindings, or `None` if the field uses the application's.
+    pub fn get_key_bindings(&self) -> Option<&KeyBindings> {
+        self.key_bindings.as_ref()
+    }
+
+    /// Binds a key press to a command in this field only, replacing whatever it runs here.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers that must be held, exactly.
+    /// * `command` - The command.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::input::{Key, Modifiers};
+    /// use pushrod::text::EditCommand;
+    /// use pushrod_widgets::text_field::TextField;
+    ///
+    /// // F2 selects all in this field; other fields are unchanged.
+    /// let field = TextField::new().bind_key(Key::F(2), Modifiers::empty(), EditCommand::SelectAll);
+    /// # let _ = field;
+    /// ```
+    pub fn bind_key(mut self, key: Key, modifiers: Modifiers, command: EditCommand) -> Self {
+        self.set_key_override(Shortcut::new(key, modifiers), Some(command));
+        self
+    }
+
+    /// Takes a key press's command away in this field only; the key then does nothing here.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    pub fn unbind_key(mut self, key: Key, modifiers: Modifiers) -> Self {
+        self.set_key_override(Shortcut::new(key, modifiers), None);
         self
     }
 
@@ -965,14 +1340,46 @@ impl TextField {
         self.revealed
     }
 
+    /// Returns whether the field is set to warn of Caps Lock.
+    fn warns_of_caps_lock(&self) -> bool {
+        self.caps_lock_warning.unwrap_or(self.password)
+    }
+
+    /// Records the application's choice for the Caps Lock warning, and repaints.
+    fn set_caps_lock_warning(&mut self, on: bool) {
+        self.caps_lock_warning = Some(on);
+        self.set_invalidated(true);
+    }
+
+    /// Records the Caps Lock state, repainting if that shows or hides the indicator.
+    fn track_caps_lock(&mut self, on: bool) {
+        if self.caps_lock != on {
+            self.caps_lock = on;
+
+            if self.focused && self.warns_of_caps_lock() {
+                self.set_invalidated(true);
+            }
+        }
+    }
+
+    /// Returns whether the Caps Lock indicator shows right now.
+    fn shows_caps_indicator(&self) -> bool {
+        self.focused && self.caps_lock && self.warns_of_caps_lock()
+    }
+
     /// Returns the selection, ordered.
     fn selection(&self) -> (usize, usize) {
         (self.anchor.min(self.caret), self.anchor.max(self.caret))
     }
 
+    /// Returns whether the characters are hidden: a password that is not revealed.
+    fn is_masked(&self) -> bool {
+        self.password && !self.revealed
+    }
+
     /// Returns the characters as they are drawn: the text, or `mask` for each when masked.
     fn shown(&self, mask: char) -> Vec<char> {
-        if self.password && !self.revealed {
+        if self.is_masked() {
             vec![mask; self.chars.len()]
         } else {
             self.chars.clone()
@@ -1038,12 +1445,34 @@ impl TextField {
             None => Rect::new(edit.x + edit.w as i32 - 1, edit.y + 1, 0, 0),
         };
         let left = leading.x + leading.w as i32 + PADDING as i32;
-        let right = trailing.x - PADDING as i32;
+
+        // The indicator sits before the trailing accessory, if there is one.  A field too narrow
+        // to fit it clear of the leading accessory, or too short to hold it, goes without.
+        let caps_right = match self.trailing {
+            Some(_) => trailing.x - PADDING as i32,
+            None => edit.x + edit.w as i32 - CAPS_INSET as i32,
+        };
+        let caps = self
+            .shows_caps_indicator()
+            .then(|| {
+                Rect::new(
+                    caps_right - CAPS_WIDTH as i32,
+                    edit.y + (edit.h as i32 - CAPS_HEIGHT as i32) / 2 + 1,
+                    CAPS_WIDTH,
+                    CAPS_HEIGHT,
+                )
+            })
+            .filter(|area| {
+                area.x >= leading.x + leading.w as i32
+                    && area.y + area.h as i32 <= edit.y + edit.h as i32
+            });
+        let right = caps.map_or(trailing.x, |area| area.x) - PADDING as i32;
 
         Layout {
             edit,
             leading,
             trailing,
+            caps,
             text: Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side),
         }
     }
@@ -1115,8 +1544,18 @@ impl TextField {
         self.restart_blink();
     }
 
-    /// Returns the start of the word before `from`.
+    /// Returns whether word commands must treat the text as one word, so they show nothing about
+    /// a hidden password.
+    fn is_one_word(&self) -> bool {
+        self.is_masked() && !self.masked_word_stops
+    }
+
+    /// Returns the start of the word before `from`; the start of the text when it is one word.
     fn word_before(&self, from: usize) -> usize {
+        if self.is_one_word() {
+            return 0;
+        }
+
         let mut i = from;
 
         while i > 0 && !self.chars[i - 1].is_alphanumeric() {
@@ -1130,8 +1569,12 @@ impl TextField {
         i
     }
 
-    /// Returns the end of the word after `from`.
+    /// Returns the end of the word after `from`; the end of the text when it is one word.
     fn word_after(&self, from: usize) -> usize {
+        if self.is_one_word() {
+            return self.chars.len();
+        }
+
         let mut i = from;
 
         while i < self.chars.len() && !self.chars[i].is_alphanumeric() {
@@ -1143,6 +1586,64 @@ impl TextField {
         }
 
         i
+    }
+
+    /// Records a key press changed for this field only, replacing an earlier change of the same
+    /// key press.
+    ///
+    /// # Arguments
+    ///
+    /// * `shortcut` - The key press.
+    /// * `command` - Its command here, or `None` for none.
+    fn set_key_override(&mut self, shortcut: Shortcut, command: Option<EditCommand>) {
+        self.key_overrides.retain(|(s, _)| *s != shortcut);
+        self.key_overrides.push((shortcut, command));
+    }
+
+    /// Names the field's key bindings, as the `key_bindings` property holds them.
+    ///
+    /// # Returns
+    ///
+    /// `"application"`, `"pc"`, `"mac"`, or `"custom"` for other bindings of its own.
+    fn key_bindings_name(&self) -> &'static str {
+        match &self.key_bindings {
+            None => KEY_BINDINGS_APPLICATION,
+            Some(b) if *b == KeyBindings::pc() => KEY_BINDINGS_PC,
+            Some(b) if *b == KeyBindings::mac() => KEY_BINDINGS_MAC,
+            Some(_) => KEY_BINDINGS_CUSTOM,
+        }
+    }
+
+    /// Looks up the command for a key press: this field's changed keys first, then its own
+    /// bindings or else the application's.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key pressed.
+    /// * `modifiers` - The modifiers held.
+    /// * `application` - The application's bindings.
+    ///
+    /// # Returns
+    ///
+    /// The command, or `None` if the key press runs none here (an AltGr press never does).
+    fn command_for(
+        &self,
+        key: Key,
+        modifiers: Modifiers,
+        application: &KeyBindings,
+    ) -> Option<EditCommand> {
+        let bindings = self.key_bindings.as_ref().unwrap_or(application);
+
+        if bindings.is_altgr(modifiers) {
+            return None;
+        }
+
+        let pressed = Shortcut::new(key, modifiers);
+
+        match self.key_overrides.iter().find(|(s, _)| *s == pressed) {
+            Some((_, command)) => *command,
+            None => bindings.command(key, modifiers),
+        }
     }
 
     /// Judges a candidate text; `false` means the edit must be refused.
@@ -1397,103 +1898,98 @@ impl TextField {
         }
     }
 
-    /// Handles a key press.
+    /// Handles a key press: runs the command the key bindings give it.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key pressed.
+    /// * `modifiers` - The modifiers held.
+    /// * `ctx` - The event context, with the application's key bindings.
+    ///
+    /// # Returns
+    ///
+    /// [`Propagation::Stop`] for a command and for character keys (their text arrives as a
+    /// text event); [`Propagation::Continue`] for Return and any other key.
     fn on_key(&mut self, key: Key, modifiers: Modifiers, ctx: &mut EventCtx) -> Propagation {
-        let shift = modifiers.contains(Modifiers::SHIFT);
-        let command = modifiers.intersects(Modifiers::CTRL | Modifiers::GUI);
-        let word = modifiers.intersects(Modifiers::ALT | Modifiers::CTRL);
-        let (from, to) = self.selection();
-        let has_selection = from != to;
+        if let Some(command) = self.command_for(key, modifiers, ctx.key_bindings()) {
+            self.run_command(command, ctx);
+            return Propagation::Stop;
+        }
 
         match key {
-            Key::Char(c) if command => {
-                self.shortcut(c, ctx);
-                Propagation::Stop
-            }
-            Key::Char(_) => Propagation::Stop,
-            Key::Left => {
-                let target = if has_selection && !shift {
-                    from
-                } else if word {
-                    self.word_before(self.caret)
-                } else {
-                    self.caret.saturating_sub(1)
-                };
-
-                self.move_caret(target, shift);
-                Propagation::Stop
-            }
-            Key::Right => {
-                let target = if has_selection && !shift {
-                    to
-                } else if word {
-                    self.word_after(self.caret)
-                } else {
-                    self.caret + 1
-                };
-
-                self.move_caret(target, shift);
-                Propagation::Stop
-            }
-            Key::Home => {
-                self.move_caret(0, shift);
-                Propagation::Stop
-            }
-            Key::End => {
-                self.move_caret(self.chars.len(), shift);
-                Propagation::Stop
-            }
-            Key::Backspace => {
-                if has_selection {
-                    self.delete_range(from, to, ctx);
-                } else if word {
-                    self.delete_range(self.word_before(self.caret), self.caret, ctx);
-                } else if self.caret > 0 {
-                    self.delete_range(self.caret - 1, self.caret, ctx);
-                }
-
-                Propagation::Stop
-            }
-            Key::Delete => {
-                if has_selection {
-                    self.delete_range(from, to, ctx);
-                } else if word {
-                    self.delete_range(self.caret, self.word_after(self.caret), ctx);
-                } else if self.caret < self.chars.len() {
-                    self.delete_range(self.caret, self.caret + 1, ctx);
-                }
-
-                Propagation::Stop
-            }
             Key::Return | Key::KpEnter => {
                 ctx.emit(Event::EditingFinished { id: self.get_id() });
                 Propagation::Continue
             }
+            Key::Char(_) => Propagation::Stop,
             _ => Propagation::Continue,
         }
     }
 
-    /// Runs a clipboard or select-all shortcut: `a`, `c`, `x` or `v`.
-    fn shortcut(&mut self, c: char, ctx: &mut EventCtx) {
+    /// Runs one editing command.  Word commands follow the masked password rules
+    /// ([`TextField::masked_word_stops`]); a password copies and cuts only with
+    /// [`TextField::masked_copy`].
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command.
+    /// * `ctx` - The event context, for the clipboard, undo and the events emitted.
+    fn run_command(&mut self, command: EditCommand, ctx: &mut EventCtx) {
         let (from, to) = self.selection();
-        let copyable = !self.password && from != to;
+        let has_selection = from != to;
+        let caret = self.caret;
+        let len = self.chars.len();
+        let copyable = (!self.password || self.masked_copy) && has_selection;
 
-        match c.to_ascii_lowercase() {
-            'a' => {
+        match command {
+            EditCommand::MoveLeft if has_selection => self.move_caret(from, false),
+            EditCommand::MoveLeft => self.move_caret(caret.saturating_sub(1), false),
+            EditCommand::MoveRight if has_selection => self.move_caret(to, false),
+            EditCommand::MoveRight => self.move_caret(caret + 1, false),
+            EditCommand::MoveWordLeft if has_selection => self.move_caret(from, false),
+            EditCommand::MoveWordLeft => self.move_caret(self.word_before(caret), false),
+            EditCommand::MoveWordRight if has_selection => self.move_caret(to, false),
+            EditCommand::MoveWordRight => self.move_caret(self.word_after(caret), false),
+            EditCommand::MoveLineStart => self.move_caret(0, false),
+            EditCommand::MoveLineEnd => self.move_caret(len, false),
+            EditCommand::SelectLeft => self.move_caret(caret.saturating_sub(1), true),
+            EditCommand::SelectRight => self.move_caret(caret + 1, true),
+            EditCommand::SelectWordLeft => self.move_caret(self.word_before(caret), true),
+            EditCommand::SelectWordRight => self.move_caret(self.word_after(caret), true),
+            EditCommand::SelectLineStart => self.move_caret(0, true),
+            EditCommand::SelectLineEnd => self.move_caret(len, true),
+            EditCommand::DeleteBack
+            | EditCommand::DeleteForward
+            | EditCommand::DeleteWordBack
+            | EditCommand::DeleteWordForward
+            | EditCommand::DeleteToLineStart
+            | EditCommand::DeleteToLineEnd
+                if has_selection =>
+            {
+                self.delete_range(from, to, ctx);
+            }
+            EditCommand::DeleteBack => self.delete_range(caret.saturating_sub(1), caret, ctx),
+            EditCommand::DeleteForward => self.delete_range(caret, (caret + 1).min(len), ctx),
+            EditCommand::DeleteWordBack => self.delete_range(self.word_before(caret), caret, ctx),
+            EditCommand::DeleteWordForward => {
+                self.delete_range(caret, self.word_after(caret), ctx);
+            }
+            EditCommand::DeleteToLineStart => self.delete_range(0, caret, ctx),
+            EditCommand::DeleteToLineEnd => self.delete_range(caret, len, ctx),
+            EditCommand::SelectAll => {
                 self.anchor = 0;
-                self.caret = self.chars.len();
+                self.caret = len;
                 self.restart_blink();
             }
-            'c' if copyable => ctx.set_clipboard_text(self.selected_text()),
-            'x' if copyable => {
+            EditCommand::Copy if copyable => ctx.set_clipboard_text(self.selected_text()),
+            EditCommand::Cut if copyable => {
                 ctx.set_clipboard_text(self.selected_text());
                 self.delete_range(from, to, ctx);
             }
-            'v' => {
-                if let Some(text) = ctx.clipboard_text().map(str::to_string) {
-                    self.insert_text(&text, ctx);
-                }
-            }
+            // The engine reads the clipboard only now, and answers with `Event::PasteText`.
+            EditCommand::Paste => ctx.request_paste(),
+            EditCommand::Undo => ctx.request_undo(),
+            EditCommand::Redo => ctx.request_redo(),
             _ => {}
         }
     }

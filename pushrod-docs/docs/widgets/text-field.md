@@ -77,7 +77,11 @@ pub fn listen() -> Engine<Form> {
 | `max_length(n)` | `usize` | none | The most characters allowed. Ignored with a mask. |
 | `paste_line_breaks(setting)` | `PasteLineBreaks` | `Space` | What a paste does with line breaks: `Space` turns each into a space, `FirstLine` keeps only the first line, `Remove` joins the lines. See [Paste is one edit](#paste-is-one-edit). |
 | `paste_overflow(setting)` | `PasteOverflow` | `Truncate` | What a paste longer than `max_length` does: `Truncate` keeps what fits, `Reject` changes nothing. |
-| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. |
+| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. See [Password fields](#password-fields). The input method is turned off while it has the focus; see [Input methods](#input-methods-ime). |
+| `masked_input_method(setting)` | `MaskedInputMethod` | `Off` | Whether a password field keeps the input method: `Off` turns it off, `On` keeps it on as in a normal field (the field still hides the composition). No effect on other fields. Also the `masked_input_method` property (`"off"` or `"on"`). |
+| `masked_word_stops(stops)` | `bool` | `false` | `true` lets the word keys and double click stop between words while a password is hidden. |
+| `masked_copy(allowed)` | `bool` | `false` | `true` lets Copy and Cut work in a password field, hidden or revealed. |
+| `caps_lock_warning(on)` | `bool` | `true` with `password()`, otherwise `false` | Shows the [Caps Lock indicator](#caps-lock-warning) while the field has the focus and Caps Lock is on. Any field may turn it on. |
 | `with_mask(template)` | `&str` | none | Restricts the text to a mask. Replaces any validator. |
 | `with_validator(v)` | `impl Validator` | none | Restricts the text with your own rules. Replaces any mask. |
 | `with_leading(accessory)` / `with_trailing(accessory)` | `Accessory` | none | Puts a button inside the edit area, at the left or right edge. |
@@ -90,6 +94,17 @@ With the default font a field needs to be at least **26 pixels high** (a 22 pixe
 
 With the default (transparent) color, the parent shows in the gap and around the edit area. Set an opaque color with `set_color` to fill them instead.
 
+## Caps Lock warning
+
+While a password field has the keyboard focus and Caps Lock is on, it draws an indicator, an up-pointing triangle over a short bar (14 × 16 pixels, in the dark gray of the accessory pictures), inside the trailing edge of the edit area and before any trailing accessory. The text never runs underneath it.
+
+- It shows as soon as the field gains the focus if Caps Lock is already on, follows the key while the field is focused, and hides when the focus leaves.
+- While it shows, the field's accessibility description includes "Caps Lock is on" (after the tooltip text, if there is one).
+- A field too narrow to fit it beside its leading accessory, or less than 21 pixels high, goes without.
+- A tooltip on the indicator will come with [tooltips](https://github.com/KenSuenobu/rust-pushrod/issues/77); until then it has none.
+
+`caps_lock_warning(false)` turns it off, and `caps_lock_warning(true)` turns it on for a field that is not a password field. The setting is also the `caps_lock_warning` [property](../forms/property-introspection.md). The state comes from the backend through `EventCtx::caps_lock()`, so your own widgets can use it too.
+
 ## Methods
 
 | Method | Does |
@@ -100,6 +115,10 @@ With the default (transparent) color, the parent shows in the gap and around the
 | `validity()` | `Valid`, `Intermediate` or `Invalid`, judged by the mask or validator (`Valid` with neither). |
 | `value_i64()` / `value_f64()` | The text as a number, or `None`. |
 | `is_revealed()` | Whether a password field is showing its characters. |
+| `get_masked_input_method()` / `set_masked_input_method(setting)` | Whether a password field keeps the input method (`MaskedInputMethod::Off` or `On`). |
+| `text_input_purpose()` | What the engine passes to the backend: `TextInputPurpose::Text`, or `PasswordHidden` / `PasswordVisible` for a password with the input method off. |
+| `key_bindings(KeyBindings)` / `set_key_bindings(Option<KeyBindings>)` / `get_key_bindings()` | The field's own [key bindings](#key-bindings), in place of the application's. `None` (the default) uses the application's. |
+| `bind_key(key, modifiers, EditCommand)` / `unbind_key(key, modifiers)` | Changes one key press in this field only. |
 | `insert_text(&str, &mut EventCtx)` | Inserts text at the caret as one edit, as a paste does (see [Paste is one edit](#paste-is-one-edit)). Returns `true` if the text changed. |
 
 ## Properties
@@ -111,6 +130,11 @@ Besides the [core properties](../forms/property-introspection.md), the field lis
 | `text` | text | empty | The text, set as `set_text` does. |
 | `paste_line_breaks` | text | `space` | `space`, `first_line`, or `remove`. |
 | `paste_overflow` | text | `truncate` | `truncate` or `reject`. |
+| `masked_input_method` | text | `off` | `off` or `on`. |
+| `masked_word_stops` | bool | `false` | See [Password fields](#password-fields). |
+| `masked_copy` | bool | `false` | See [Password fields](#password-fields). |
+| `key_bindings` | text | `application` | `application`, `pc` or `mac`. |
+| `caps_lock_warning` | bool | `true` with `password()`, otherwise `false` | Whether the [Caps Lock indicator](#caps-lock-warning) can show. |
 
 ## Common methods
 
@@ -133,6 +157,8 @@ Return is not consumed, so a default button in the same dialog still activates.
 
 With an input method (Chinese, Japanese, Korean, ...) the field shows the composition text underlined at the caret, and the input method's own selection with a thicker underline. The composition is not part of `text()` and sends no `TextChanged` until it is committed. A commit of more than one character is inserted like a paste: one `TextChanged` and one undo step. A password field never shows a composition. The field reports its caret so the operating system's candidate window appears beside it and follows it. See [Text input and IME](../guides/text-input-and-ime.md).
 
+A **password field turns the input method off** while it has the focus: it reports `TextInputPurpose::PasswordHidden` (or `PasswordVisible` once revealed), so the engine sends no caret position and the backend turns the input method off where the platform allows it; keys type Latin letters directly. On macOS, secure event input is on while the password is hidden (`Engine::set_secure_input`, on by default). Moving the focus to a normal field turns the input method back on. For passwords that need an input method, use `masked_input_method(MaskedInputMethod::On)`: the field reports `Text` and behaves as before, still hiding the composition. What each platform can do under SDL2 is in [Password fields: SDL2 and SDL3](../guides/text-input-and-ime.md#password-fields-sdl2-and-sdl3).
+
 ## Keys and mouse
 
 With the keyboard focus (click it, or Tab to it):
@@ -140,20 +166,104 @@ With the keyboard focus (click it, or Tab to it):
 | Key | Does |
 |---|---|
 | Left, Right | Move the caret; with a selection and no Shift, collapse it to that edge. |
-| Alt or Ctrl with Left, Right | Move by word. |
 | Home, End | Jump to the start or end. |
-| Shift with any of the above | Extend the selection. |
-| Backspace, Delete | Remove a character, or the selection; with Alt or Ctrl, a word. |
-| Ctrl or Command with `A` | Select all. |
-| Ctrl or Command with `C`, `X`, `V` | Copy, cut, paste. |
+| Shift with a movement key | Extend the selection. |
+| Backspace, Delete | Remove a character, or the selection. |
 | Return | Emits `EditingFinished`. |
+
+The other editing keys depend on the platform; they are in the table under [Key bindings](#key-bindings). In short: on Windows and Linux, Ctrl moves and deletes by word and Ctrl with `A`, `C`, `X`, `V` selects all, copies, cuts and pastes; on macOS, Option moves and deletes by word and Cmd runs the clipboard keys and goes to the line ends.
 
 | Mouse | Does |
 |---|---|
 | Click | Focuses the field and places the caret. |
 | Drag | Selects from the press to the pointer. |
-| Double click | Selects a word. |
+| Double click | Selects a word (in a hidden password, everything). |
 | Triple click | Selects everything. |
+
+## Password fields
+
+While a password is hidden, its text counts as **one word**. If the word commands stopped at spaces and symbols, the caret would show through the bullets how long each part of the secret is and where its separators are.
+
+| Action, with `ab-cd ef` hidden | Result |
+|---|---|
+| Move by word (Ctrl or Option with Left, Right) | The caret goes to the start or end; with Shift, it selects to there. |
+| Delete word (Ctrl or Option with Backspace, Delete) | Removes everything before or after the caret, with one `TextChanged`. |
+| Double click | Selects everything, like a triple click. |
+| Left, Right, Backspace, Delete alone | One character, as in any field. |
+| Copy, Cut | Nothing happens. |
+
+Revealing the password with the `RevealPassword` accessory brings the word stops back until it is hidden again. A screen reader is only ever given one `*` for each hidden character.
+
+Two settings relax these rules. Both are off by default, and both are properties (`masked_word_stops` and `masked_copy`) that you can also set by name with `set_property`:
+
+- `masked_word_stops(true)` stops between words even while the password is hidden.
+- `masked_copy(true)` lets Copy and Cut put the real characters on the clipboard. Without it a password field refuses both, revealed or not.
+
+A [mask](#masks-and-validators) template combined with `password()` still steps over the template's literals as you type. The application defines the template, not the secret, so this shows nothing about it. A mask's rule that only the end of the text can be deleted still applies.
+
+## Key bindings
+
+The field never matches keys itself. It looks each key press up in a `KeyBindings` map (module `pushrod::text`) and runs the `EditCommand` it finds: a movement (character, word, line start and end, each with a selecting form), a deletion (character, word, to the line start or end), `SelectAll`, `Copy`, `Cut`, `Paste`, `Undo` or `Redo`. The defaults follow the platform:
+
+| Action | Windows and Linux (`KeyBindings::pc()`) | macOS (`KeyBindings::mac()`) |
+|---|---|---|
+| Move by word | Ctrl+Left / Ctrl+Right | Option+Left / Option+Right |
+| Start / end of line | Home / End | Cmd+Left / Cmd+Right, Home / End |
+| Delete word | Ctrl+Backspace / Ctrl+Delete | Option+Delete / Fn+Option+Delete |
+| Delete to start of line | (none) | Cmd+Delete |
+| Select all | Ctrl+A | Cmd+A |
+| Copy / cut / paste | Ctrl+C / X / V | Cmd+C / X / V |
+| ... and the older keys | Ctrl+Insert, Shift+Delete, Shift+Insert | (none) |
+| Undo / redo | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z | Cmd+Z / Cmd+Shift+Z |
+| Emacs keys | (none) | Ctrl+A / Ctrl+E / Ctrl+K (start, end, delete to end) |
+
+Every movement also selects with Shift held (Ctrl+Shift+Left, Option+Shift+Left, Cmd+Shift+Right, Shift+Home, ...). On a Mac keyboard the key labelled Delete is `Key::Backspace`, and Fn+Delete is `Key::Delete`.
+
+| Setting | Default | Does |
+|---|---|---|
+| `Engine::set_key_bindings(KeyBindings)` | `KeyBindings::platform()`: `mac()` on macOS, `pc()` elsewhere | The bindings of every field in the application. |
+| `Engine::bind_key(key, modifiers, command)` / `Engine::unbind_key(key, modifiers)` | none | Adds, replaces or removes one key press for the whole application. |
+| `TextField::key_bindings(KeyBindings)` | the application's | The bindings of this field only. Also the `key_bindings` [property](../forms/property-introspection.md): `"application"`, `"pc"` or `"mac"` (`"custom"` when read back for other bindings). |
+| `TextField::bind_key(..)` / `TextField::unbind_key(..)` | none | Adds, replaces or removes one key press in this field only, on top of its bindings. |
+
+A `KeyBindings` value is built the same way: `KeyBindings::pc().with(key, modifiers, command)`, `.without(key, modifiers)`, or `bind`, `unbind` and `unbind_command` on a mutable one. `KeyBindings::empty()` starts from nothing.
+
+```rust checked title="src/bindings.rs"
+use pushrod::engine::Engine;
+use pushrod::input::{Key, Modifiers};
+use pushrod::text::{EditCommand, KeyBindings};
+use pushrod_widgets::text_field::TextField;
+
+/// Mac keys everywhere in the application, and F2 selects all in one field.
+pub fn setup(engine: &mut Engine<()>) {
+    engine.set_key_bindings(KeyBindings::mac());
+
+    let field = TextField::new()
+        .with_label("Name")
+        .bind_key(Key::F(2), Modifiers::empty(), EditCommand::SelectAll);
+
+    engine.add_widget(field);
+}
+```
+
+**AltGr.** On Windows, AltGr arrives as Ctrl+Alt, and on Polish, German and other layouts AltGr with a letter types a character. With `KeyBindings::pc()`, a key held with both Ctrl and Alt is never a command, so AltGr+V types its character and does not paste. (`KeyBindings::altgr_guard(bool)` turns the rule on or off.)
+
+**Undo and redo.** The `Undo` and `Redo` commands go to the engine's one undo stack: the field calls `ctx.request_undo()` or `ctx.request_redo()`, and the engine triggers its Undo or Redo action (`Engine::add_undo_actions`), or undoes directly when none is bound. The actions `add_undo_actions` makes take their shortcuts from the key bindings and follow them when they change.
+
+**Menus.** `menu::command_label(&bindings, EditCommand::Copy)` gives the label a menu shows for a command, `Cmd+C` with the Mac bindings and `Ctrl+C` with the others; a `MenuItem::from_action` of the Undo and Redo actions shows the right keys on its own.
+
+```mermaid
+flowchart LR
+    K[Key press] --> O{Field's own bind_key / unbind_key?}
+    O -- yes --> C[EditCommand]
+    O -- no --> B{Field's own KeyBindings?}
+    B -- yes --> L[Look up there]
+    B -- no --> A[Look up in Engine::key_bindings]
+    L --> C
+    A --> C
+    C --> R[Move, select, delete, clipboard]
+    C --> U[Undo / Redo: engine's undo stack]
+```
 
 ## Masks and validators
 
@@ -292,9 +402,23 @@ flowchart TD
 
 - Losing the keyboard focus releases the selection (the caret position is kept).
 - The caret blinks on the core's animation ticks (`Event::Tick`) while the field has the focus, and the field asks for the next tick itself.
-- Copy and paste go through the engine to the system clipboard. The engine refreshes its copy of the clipboard while a text field has the focus.
+- Copy and paste go through the engine to the system clipboard. A copy is written when the pass ends. The clipboard is **read only when the user pastes**: the Paste command (Ctrl+V or Cmd+V) calls `ctx.request_paste()`, the engine reads the clipboard once right after that key press (before the next key in the same batch, so Ctrl+V then Return submits the pasted text), and the field inserts the `Event::PasteText` it gets back. A focused field, a password field included, never reads the clipboard in the background, so macOS shows no clipboard access alert. There is no setting for this.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant F as TextField
+    participant E as Engine
+    participant B as Backend
+    U->>F: Ctrl+V or Cmd+V
+    F->>E: ctx.request_paste()
+    E->>B: clipboard_text(), once
+    B-->>E: text
+    E->>F: Event::PasteText { id, text }
+    F->>F: insert at the caret, TextChanged
+```
 - Positions are counted in characters, not bytes. Input-method composition arrives with [1.19](https://github.com/KenSuenobu/rust-pushrod/issues/112); plain typing works now.
-- Colors set with `set_style` override the edit area's background, the border and accessories (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
+- Colors set with `set_style` override the edit area's background, the border, accessories and Caps Lock indicator (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
 - `Event::AccessoryClicked` and `AccessorySide` are part of the core event vocabulary (see the [event reference](../events/event-reference.md)).
 
 ## Planned

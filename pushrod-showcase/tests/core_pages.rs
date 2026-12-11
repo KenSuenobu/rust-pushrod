@@ -248,3 +248,68 @@ fn alert_parts(engine: &mut Engine<ShowcaseState>, alert: WidgetId) -> Vec<Widge
         .typed_parts()
         .buttons
 }
+
+#[test]
+fn the_text_field_page_shows_the_input_method_off_and_kept_on_for_passwords() {
+    use pushrod::input::TextInputPurpose;
+    use pushrod::widget::Widget;
+    use pushrod_widgets::text_field::MaskedInputMethod;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Text Field");
+    let fields = children_of_type::<TextField>(&mut engine, root);
+    let purposes: Vec<_> = fields
+        .iter()
+        .map(|id| {
+            let field = engine.widgets().get_as::<TextField>(*id).unwrap();
+
+            (field.text_input_purpose(), field.get_masked_input_method())
+        })
+        .collect();
+
+    // Name and City are normal fields; Password turns the input method off; PIN keeps it on.
+    assert_eq!(
+        purposes,
+        vec![
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::PasswordHidden, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::On),
+            // Shortcuts, then the three fields to paste into.
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+        ]
+    );
+}
+
+#[test]
+fn the_text_field_page_binds_f2_to_select_all_in_one_field_only() {
+    use pushrod::input::{InputEvent, Key, Modifiers};
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Text Field");
+    let fields = children_of_type::<TextField>(&mut engine, root);
+    let f2 = InputEvent::KeyDown {
+        key: Key::F(2),
+        modifiers: Modifiers::empty(),
+        repeat: false,
+    };
+    let selected = |engine: &mut pushrod::engine::Engine<_>, id| {
+        engine
+            .widgets()
+            .get_as::<TextField>(id)
+            .unwrap()
+            .selected_text()
+    };
+
+    // Name ignores F2; Shortcuts selects all with it.
+    engine.widgets().set_focus(fields[0]);
+    engine.dispatch(f2.clone(), &mut state);
+    assert_eq!(selected(&mut engine, fields[0]), "");
+
+    engine.widgets().set_focus(fields[4]);
+    engine.dispatch(f2, &mut state);
+    assert_eq!(selected(&mut engine, fields[4]), "Press F2 to select all");
+}

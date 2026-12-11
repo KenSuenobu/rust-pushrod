@@ -1,18 +1,21 @@
 // TextField tests: painting goes to a RecordingPainter and input through the WidgetCache, so no
 // window is opened.
 
-use pushrod::backend::headless::{PaintCall, RecordingPainter};
+use pushrod::accessibility::TextSelection;
+use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
+use pushrod::engine::Engine;
 use pushrod::event::{AccessorySide, Event, EventCtx};
 use pushrod::font::Font;
-use pushrod::geometry::{Rect, point};
+use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
+use pushrod::text::KeyBindings;
 use pushrod::widget::{VisualState, Widget};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::prelude::TextField as PreludeField;
-use pushrod_widgets::text_field::glyphs::CLEAR_DISC;
+use pushrod_widgets::text_field::glyphs::{CLEAR_DISC, SOFT_INK};
 use pushrod_widgets::text_field::validate::Validity;
 use pushrod_widgets::text_field::{
     Accessory, IntegerField, NumberField, PasteLineBreaks, PasteOverflow, TextField,
@@ -42,8 +45,12 @@ fn focused(field: TextField) -> (WidgetCache, u32) {
     (cache, id)
 }
 
+/// A cache as [`focused`] makes it, before the click.  It has the Windows and Linux key bindings
+/// on every platform, so the tests read the same everywhere; a field may set its own.
 fn unfocused(field: TextField) -> (WidgetCache, u32) {
     let mut cache = WidgetCache::new();
+
+    cache.set_key_bindings(KeyBindings::pc());
 
     cache.add(Box::new(Panel::new().at(0, 0).size(400, 200)));
 
@@ -201,21 +208,27 @@ fn backspace_and_delete_remove_characters() {
 
 #[test]
 fn word_movement_and_word_deletion() {
-    let (mut cache, id) = focused(TextField::new().with_text("one two three"));
-    let alt = |k| press(k, Modifiers::ALT);
+    for (bindings, word) in word_keys() {
+        let (mut cache, id) = focused(
+            TextField::new()
+                .key_bindings(bindings)
+                .with_text("one two three"),
+        );
+        let by_word = |k| press(k, word);
 
-    cache.handle_event(alt(Key::Left));
-    assert_eq!(get(&cache, id).caret(), 8);
-    cache.handle_event(alt(Key::Left));
-    assert_eq!(get(&cache, id).caret(), 4);
-    cache.handle_event(alt(Key::Right));
-    assert_eq!(get(&cache, id).caret(), 7);
+        cache.handle_event(by_word(Key::Left));
+        assert_eq!(get(&cache, id).caret(), 8);
+        cache.handle_event(by_word(Key::Left));
+        assert_eq!(get(&cache, id).caret(), 4);
+        cache.handle_event(by_word(Key::Right));
+        assert_eq!(get(&cache, id).caret(), 7);
 
-    cache.handle_event(alt(Key::Backspace));
-    assert_eq!(get(&cache, id).text(), "one  three");
+        cache.handle_event(by_word(Key::Backspace));
+        assert_eq!(get(&cache, id).text(), "one  three");
 
-    cache.handle_event(alt(Key::Delete));
-    assert_eq!(get(&cache, id).text(), "one ");
+        cache.handle_event(by_word(Key::Delete));
+        assert_eq!(get(&cache, id).text(), "one ");
+    }
 }
 
 #[test]
@@ -262,22 +275,233 @@ fn clipboard_copy_cut_paste_and_select_all() {
     assert_eq!(changes(&events), 1);
 
     cache.handle_event(key(Key::End));
-    cache.set_clipboard_snapshot(Some("!!".to_string()));
     cache.handle_event(command('v'));
 
+    // Paste only asks; the text arrives when the engine answers.
+    assert_eq!(get(&cache, id).text(), " world");
+    assert_eq!(cache.take_paste_requests(), vec![id]);
+
+    let events = cache.deliver_paste(id, "!!".to_string());
+
     assert_eq!(get(&cache, id).text(), " world!!");
+    assert!(changes(&events) >= 1);
+}
+
+#[test]
+fn a_pasted_text_event_is_inserted_at_the_caret() {
+    let (mut cache, id) = focused(TextField::new().max_length(5).with_text("ab"));
+
+    cache.deliver_paste(id, "c\td\ne".to_string());
+
+    // A tab and a line break each become a space (#437), and the length limit still applies:
+    // "c d e" is cut to the three characters that fit.
+    assert_eq!(get(&cache, id).text(), "abc d");
+}
+
+/// An engine with a text field at window position (10, 10), and a headless backend whose script
+/// focuses it with a click.  The clipboard holds `clipboard`.
+fn engine_with_field(
+    field: TextField,
+    clipboard: &str,
+) -> (
+    pushrod::engine::Engine<()>,
+    u32,
+    pushrod::backend::headless::HeadlessBackend,
+) {
+    use pushrod::backend::headless::HeadlessBackend;
+    use pushrod::engine::Engine;
+    use pushrod::geometry::size;
+
+    let mut engine: Engine<()> = Engine::new(size(400, 200), 30);
+
+    engine.set_key_bindings(KeyBindings::pc());
+
+    let id = engine.add_widget(field.at(10, 10));
+    let mut backend = HeadlessBackend::new(size(400, 200));
+
+    backend.clipboard = Some(clipboard.to_string());
+    backend.push_event(down(12, 20, 1));
+    backend.push_event(up(12, 20));
+    backend.push_event(key(Key::End));
+    (engine, id, backend)
+}
+
+/// Runs `passes` more passes of the run loop, half a second of caret blinking apart.  Each
+/// `run` call is one pass: the empty script closes the window again.
+fn blink(
+    engine: &mut pushrod::engine::Engine<()>,
+    backend: &mut pushrod::backend::headless::HeadlessBackend,
+    passes: u64,
+) {
+    let start = std::time::Instant::now();
+
+    for pass in 1..=passes {
+        engine.advance(start + Duration::from_millis(500 * pass), &mut ());
+        engine.run(backend, ());
+    }
+}
+
+#[test]
+fn a_focused_field_never_polls_the_clipboard_while_the_caret_blinks() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    engine.run(&mut backend, ());
+    assert_eq!(engine.widgets().focused(), Some(id));
+
+    // Ten seconds of blinking.
+    blink(&mut engine, &mut backend, 20);
+
+    assert_eq!(
+        engine.widgets().focused(),
+        Some(id),
+        "the field kept the focus"
+    );
+    assert_eq!(backend.clipboard_reads, 0);
+}
+
+/// Focuses a fresh field, pastes with `modifiers`+V, and runs the engine (one pass, then the
+/// empty script closes the window).
+///
+/// # Returns
+///
+/// The field's text and the number of clipboard reads.
+fn paste_once(field: TextField, clipboard: &str, modifiers: Modifiers) -> (String, usize) {
+    let (mut engine, id, mut backend) = engine_with_field(field, clipboard);
+
+    backend.push_event(press(Key::Char('v'), modifiers));
+    engine.run(&mut backend, ());
+
+    let text = engine
+        .widgets()
+        .get_as::<TextField>(id)
+        .unwrap()
+        .text()
+        .to_string();
+
+    (text, backend.clipboard_reads)
+}
+
+#[test]
+fn each_paste_reads_the_clipboard_once_and_pastes_it() {
+    assert_eq!(
+        paste_once(TextField::new(), "Jane Doe", Modifiers::CTRL),
+        ("Jane Doe".to_string(), 1)
+    );
+    assert_eq!(
+        paste_once(
+            TextField::new().key_bindings(KeyBindings::mac()),
+            "Jane Doe",
+            Modifiers::GUI
+        ),
+        ("Jane Doe".to_string(), 1),
+        "Command+V pastes with the macOS bindings"
+    );
+}
+
+#[test]
+fn a_password_field_reads_the_clipboard_only_when_the_user_pastes() {
+    let (mut engine, _, mut backend) = engine_with_field(TextField::new().password(), "secret");
+
+    engine.run(&mut backend, ());
+    blink(&mut engine, &mut backend, 4);
+    assert_eq!(backend.clipboard_reads, 0);
+
+    assert_eq!(
+        paste_once(TextField::new().password(), "sample-pass", Modifiers::CTRL),
+        ("sample-pass".to_string(), 1)
+    );
 }
 
 #[test]
 fn a_paste_right_after_a_copy_sees_the_copied_text() {
-    let (mut cache, id) = focused(TextField::new().with_text("ab"));
+    let (mut engine, id, mut backend) =
+        engine_with_field(TextField::new().with_text("ab"), "elsewhere");
 
-    cache.handle_event(command('a'));
-    cache.handle_event(command('c'));
-    cache.handle_event(key(Key::End));
-    cache.handle_event(command('v'));
+    backend.push_event(command('a'));
+    backend.push_event(command('c'));
+    backend.push_event(key(Key::End));
+    backend.push_event(command('v'));
+    engine.run(&mut backend, ());
 
-    assert_eq!(get(&cache, id).text(), "abab");
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "abab"
+    );
+    assert_eq!(backend.clipboard_reads, 1);
+}
+
+#[test]
+fn a_paste_lands_before_the_next_key_in_the_same_batch() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    // Both keys arrive in one batch, as with fast typing or key repeat.
+    backend.push_event(command('v'));
+    backend.push_event(InputEvent::Text("a".to_string()));
+    engine.run(&mut backend, ());
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "Anytowna"
+    );
+    assert_eq!(backend.clipboard_reads, 1);
+}
+
+#[test]
+fn a_paste_goes_to_the_field_that_asked_even_when_tab_follows_in_the_batch() {
+    let (mut engine, first, mut backend) = engine_with_field(TextField::new(), "Anytown");
+    let second = engine.add_widget(TextField::new().at(10, 100));
+    let log = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let seen = log.clone();
+
+    engine.on_event(move |_, _ui, event| match event {
+        Event::TextChanged { id } if *id == first => seen.borrow_mut().push("changed"),
+        Event::FocusLost { id } if *id == first => seen.borrow_mut().push("lost"),
+        _ => {}
+    });
+
+    backend.push_event(command('v'));
+    backend.push_event(key(Key::Tab));
+    engine.run(&mut backend, ());
+
+    let log = log.borrow();
+    let lost = log.iter().position(|e| *e == "lost").unwrap();
+
+    assert!(
+        log[..lost].contains(&"changed") && !log[lost..].contains(&"changed"),
+        "the paste lands while the field still has the focus: {:?}",
+        *log
+    );
+    assert_eq!(engine.widgets().focused(), Some(second));
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(first).unwrap().text(),
+        "Anytown"
+    );
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(second).unwrap().text(),
+        ""
+    );
+}
+
+#[test]
+fn an_event_loop_pastes_before_the_next_key_in_the_same_batch() {
+    let (mut engine, id, mut backend) = engine_with_field(TextField::new(), "Anytown");
+
+    backend.push_event(command('v'));
+    backend.push_event(InputEvent::Text("a".to_string()));
+
+    let mut events = engine.event_loop(Box::new(backend));
+    // The focused field keeps ticking, so the loop never ends by itself: take enough events for
+    // both batches of input to be routed.  Out of order, the text would be "aAnytown".
+    for _ in 0..100 {
+        if engine.next_event(&mut events).is_none() {
+            break;
+        }
+    }
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(id).unwrap().text(),
+        "Anytowna"
+    );
 }
 
 #[test]
@@ -919,13 +1143,517 @@ fn a_font_without_a_bullet_masks_with_asterisks() {
     );
 }
 
+/// A secret with a dash and a space, as in the issue.
+const SECRET: &str = "ab-cd ef";
+
+/// A secret with spaces, dashes and symbols, some of them at the ends.
+const SYMBOLS: &str = " p@ss-w0rd!! x_y ";
+
+/// Each preset, with the modifier that makes an editing key move or delete by word in it.
+fn word_keys() -> [(KeyBindings, Modifiers); 2] {
+    [
+        (KeyBindings::pc(), Modifiers::CTRL),
+        (KeyBindings::mac(), Modifiers::ALT),
+    ]
+}
+
+/// A focused masked field holding `text`, with the caret at the end and `bindings`.
+fn masked_with(text: &str, bindings: KeyBindings) -> (WidgetCache, u32) {
+    focused(
+        TextField::new()
+            .password()
+            .key_bindings(bindings)
+            .with_text(text),
+    )
+}
+
+/// A focused masked field holding `text`, with the caret at the end.
+fn masked(text: &str) -> (WidgetCache, u32) {
+    focused(TextField::new().password().with_text(text))
+}
+
+#[test]
+fn word_keys_in_a_masked_field_go_to_the_start_and_end() {
+    for text in [SECRET, SYMBOLS] {
+        for (bindings, word) in word_keys() {
+            let (mut cache, id) = masked_with(text, bindings);
+            let end = text.chars().count();
+
+            cache.handle_event(press(Key::Left, word));
+            assert_eq!(get(&cache, id).caret(), 0);
+            cache.handle_event(press(Key::Right, word));
+            assert_eq!(get(&cache, id).caret(), end);
+
+            // From the middle, too.
+            for arrow in [Key::Left, Key::Right] {
+                cache.handle_event(key(Key::Home));
+                for _ in 0..4 {
+                    cache.handle_event(key(Key::Right));
+                }
+                cache.handle_event(press(arrow, word));
+
+                let expected = if arrow == Key::Left { 0 } else { end };
+                assert_eq!(get(&cache, id).caret(), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn shifted_word_keys_in_a_masked_field_select_to_the_start_and_end() {
+    for (bindings, word) in word_keys() {
+        let (mut cache, id) = masked_with(SYMBOLS, bindings);
+        let select = word | Modifiers::SHIFT;
+
+        cache.handle_event(press(Key::Left, select));
+        assert_eq!(get(&cache, id).selected_text(), SYMBOLS);
+
+        cache.handle_event(key(Key::Home));
+        cache.handle_event(press(Key::Right, select));
+        assert_eq!(get(&cache, id).selected_text(), SYMBOLS);
+    }
+}
+
+#[test]
+fn word_deletion_in_a_masked_field_deletes_to_the_start_and_end() {
+    for text in [SECRET, SYMBOLS] {
+        for (bindings, word) in word_keys() {
+            let (mut cache, id) = masked_with(text, bindings.clone());
+            let events = cache.handle_event(press(Key::Backspace, word));
+
+            assert_eq!(get(&cache, id).text(), "");
+            assert_eq!(changes(&events), 1);
+
+            let (mut cache, id) = masked_with(text, bindings);
+            cache.handle_event(key(Key::Home));
+            let events = cache.handle_event(press(Key::Delete, word));
+
+            assert_eq!(get(&cache, id).text(), "");
+            assert_eq!(changes(&events), 1);
+        }
+    }
+}
+
+#[test]
+fn single_character_editing_in_a_masked_field_is_unchanged() {
+    let (mut cache, id) = masked(SECRET);
+
+    cache.handle_event(key(Key::Left));
+    assert_eq!(get(&cache, id).caret(), 7);
+    cache.handle_event(shifted(Key::Left));
+    assert_eq!(get(&cache, id).selected_text(), "e");
+    cache.handle_event(key(Key::End));
+    cache.handle_event(key(Key::Backspace));
+    assert_eq!(get(&cache, id).text(), "ab-cd e");
+    cache.handle_event(key(Key::Home));
+    cache.handle_event(key(Key::Delete));
+    assert_eq!(get(&cache, id).text(), "b-cd e");
+}
+
+#[test]
+fn double_click_in_a_masked_field_selects_everything() {
+    for text in [SECRET, SYMBOLS] {
+        for column in [0, 3, 7] {
+            let (mut cache, id) = masked(text);
+
+            cache.handle_event(down(10 + 1 + 3 + column * glyph(), 20, 2));
+            assert_eq!(get(&cache, id).selected_text(), text);
+        }
+    }
+}
+
+#[test]
+fn a_revealed_password_stops_at_words_until_hidden_again() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .with_text(SECRET)
+            .with_trailing(Accessory::RevealPassword),
+    );
+    let eye = down(10 + 200 - 12, 22, 1);
+
+    cache.handle_event(eye.clone());
+    cache.handle_event(press(Key::Left, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).caret(), 6);
+    cache.handle_event(press(Key::Backspace, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).text(), "ab-ef");
+
+    cache.handle_event(eye);
+    cache.handle_event(key(Key::End));
+    cache.handle_event(press(Key::Left, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).caret(), 0);
+}
+
+#[test]
+fn masked_word_stops_restores_word_stops() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .masked_word_stops(true)
+            .with_text(SECRET),
+    );
+
+    cache.handle_event(press(Key::Left, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).caret(), 6);
+    cache.handle_event(press(Key::Backspace, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).text(), "ab-ef");
+
+    repaint(&mut cache, id);
+    cache.handle_event(down(10 + 1 + 3, 20, 2));
+    assert_eq!(get(&cache, id).selected_text(), "ab");
+}
+
+#[test]
+fn masked_copy_lets_a_password_field_copy_and_cut() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .masked_copy(true)
+            .with_text(SECRET),
+    );
+
+    cache.handle_event(command('a'));
+    cache.handle_event(command('c'));
+    assert_eq!(cache.take_clipboard_write().as_deref(), Some(SECRET));
+
+    cache.handle_event(command('x'));
+    assert_eq!(cache.take_clipboard_write().as_deref(), Some(SECRET));
+    assert_eq!(get(&cache, id).text(), "");
+}
+
+#[test]
+fn a_revealed_password_still_refuses_to_copy_or_cut() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .with_text(SECRET)
+            .with_trailing(Accessory::RevealPassword),
+    );
+
+    cache.handle_event(down(10 + 200 - 12, 22, 1));
+    cache.handle_event(command('a'));
+    cache.handle_event(command('c'));
+    cache.handle_event(command('x'));
+
+    assert_eq!(cache.take_clipboard_write(), None);
+    assert_eq!(get(&cache, id).text(), SECRET);
+}
+
+#[test]
+fn the_password_safety_settings_are_properties() {
+    let mut field = TextField::new().password();
+
+    for name in ["masked_word_stops", "masked_copy"] {
+        let value = |field: &TextField| {
+            field
+                .properties()
+                .into_iter()
+                .find(|p| p.name == name)
+                .map(|p| p.value)
+        };
+
+        assert_eq!(value(&field), Some(PropertyValue::Bool(false)), "{name}");
+        assert!(
+            field
+                .set_property(name, &PropertyValue::Bool(true))
+                .unwrap()
+        );
+        assert!(
+            !field
+                .set_property(name, &PropertyValue::Bool(true))
+                .unwrap()
+        );
+        assert_eq!(value(&field), Some(PropertyValue::Bool(true)), "{name}");
+        assert!(field.set_property(name, &PropertyValue::Int(1)).is_err());
+    }
+}
+
+#[test]
+fn a_masked_field_exposes_only_the_length_to_accessibility() {
+    for text in [SECRET, SYMBOLS] {
+        let (mut cache, id) = masked(text);
+        let length = text.chars().count();
+
+        cache.handle_event(press(Key::Left, Modifiers::CTRL | Modifiers::SHIFT));
+        let info = get(&cache, id).accessibility();
+
+        assert_eq!(info.value, Some("*".repeat(length)));
+        assert_eq!(
+            info.selection,
+            Some(TextSelection {
+                anchor: length,
+                caret: 0
+            })
+        );
+    }
+}
+
+#[test]
+fn a_masked_selection_is_drawn_with_bullets_only() {
+    let (mut cache, id) = masked(SYMBOLS);
+
+    cache.handle_event(command('a'));
+
+    let bullets = "\u{2022}".repeat(SYMBOLS.chars().count());
+    let texts: Vec<String> = painted(get(&cache, id))
+        .into_iter()
+        .filter_map(|c| match c {
+            PaintCall::Text(_, t, _) => Some(t),
+            _ => None,
+        })
+        .collect();
+
+    assert!(!texts.is_empty());
+    assert!(texts.iter().all(|t| *t == bullets), "{texts:?}");
+}
+
+// Caps Lock warning
+
+/// The short bar of the Caps Lock indicator, if the field drew it.
+fn caps_bar(field: &TextField) -> Option<Rect> {
+    painted(field).into_iter().find_map(|call| match call {
+        PaintCall::FillRect(area, color) if color == SOFT_INK && area.w == 10 && area.h == 2 => {
+            Some(area)
+        }
+        _ => None,
+    })
+}
+
+/// A Caps Lock key press, which carries the new lock state.
+fn caps_key(on: bool) -> InputEvent {
+    let modifiers = if on {
+        Modifiers::CAPS_LOCK
+    } else {
+        Modifiers::empty()
+    };
+
+    press(Key::Other(0x4000_0039), modifiers)
+}
+
+/// A focused field with Caps Lock on since before it was focused.
+fn focused_with_caps(field: TextField) -> (WidgetCache, u32) {
+    let (mut cache, id) = unfocused(field);
+
+    cache.set_caps_lock(true);
+    assert!(cache.set_focus(id));
+    (cache, id)
+}
+
+/// The text clip the field painted with.
+fn text_clip(field: &TextField) -> Rect {
+    painted(field)
+        .into_iter()
+        .find_map(|call| match call {
+            PaintCall::Clip(area) => area,
+            _ => None,
+        })
+        .unwrap()
+}
+
+#[test]
+fn caps_lock_toggles_the_indicator_while_focused() {
+    let (mut cache, id) = focused(TextField::new().password());
+
+    assert_eq!(caps_bar(get(&cache, id)), None);
+
+    cache.handle_event(caps_key(true));
+    assert!(get(&cache, id).is_invalidated());
+    assert!(caps_bar(get(&cache, id)).is_some());
+
+    cache.handle_event(caps_key(false));
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn caps_lock_shows_on_focus_and_hides_when_focus_leaves() {
+    let (mut cache, id) = focused_with_caps(TextField::new().password());
+
+    assert!(caps_bar(get(&cache, id)).is_some());
+
+    cache.clear_focus();
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn a_lock_change_without_a_key_press_is_seen_on_the_next_tick() {
+    let (mut cache, id) = focused(TextField::new().password());
+
+    cache.set_caps_lock(true);
+    cache.tick(Duration::from_millis(16));
+
+    assert!(caps_bar(get(&cache, id)).is_some());
+}
+
+#[test]
+fn caps_lock_warning_is_a_setting_that_defaults_to_password_fields() {
+    let (cache, id) = focused_with_caps(TextField::new());
+    assert_eq!(caps_bar(get(&cache, id)), None);
+
+    let (cache, id) = focused_with_caps(TextField::new().caps_lock_warning(true));
+    assert!(caps_bar(get(&cache, id)).is_some());
+
+    let (cache, id) = focused_with_caps(TextField::new().caps_lock_warning(false).password());
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn caps_lock_warning_is_a_property() {
+    let mut field = TextField::new().password();
+    let value = |f: &TextField| {
+        f.properties()
+            .into_iter()
+            .find(|p| p.name == "caps_lock_warning")
+            .map(|p| p.value)
+    };
+
+    assert_eq!(value(&field), Some(PropertyValue::Bool(true)));
+    assert_eq!(value(&TextField::new()), Some(PropertyValue::Bool(false)));
+    assert!(
+        field
+            .set_property("caps_lock_warning", &PropertyValue::Bool(false))
+            .unwrap()
+    );
+    assert_eq!(value(&field), Some(PropertyValue::Bool(false)));
+    assert!(
+        field
+            .set_property("caps_lock_warning", &PropertyValue::Int(1))
+            .is_err()
+    );
+}
+
+#[test]
+fn the_indicator_never_overlaps_the_text_or_the_reveal_accessory() {
+    let (cache, id) = focused_with_caps(TextField::new().password().size(200, 26));
+    let bar = caps_bar(get(&cache, id)).unwrap();
+    let clip = text_clip(get(&cache, id));
+
+    // The 14 px box starts 2 px left of the bar, and sits 6 px inside the edit area.
+    assert_eq!(bar.x - 2 + 14, 198 - 6);
+    assert!(clip.x + clip.w as i32 <= bar.x - 2);
+
+    let field = TextField::new()
+        .password()
+        .size(200, 26)
+        .with_trailing(Accessory::RevealPassword);
+    let (cache, id) = focused_with_caps(field);
+    let bar = caps_bar(get(&cache, id)).unwrap();
+    let clip = text_clip(get(&cache, id));
+    // The accessory is the 20 px square at the right of the edit area.
+    let accessory_left = 198 - 1 - 20;
+
+    assert!(bar.x - 2 + 14 <= accessory_left);
+    assert!(clip.x + clip.w as i32 <= bar.x - 2);
+}
+
+#[test]
+fn a_long_password_keeps_its_caret_left_of_the_indicator() {
+    let long = "a".repeat(80);
+    let (cache, id) = focused_with_caps(TextField::new().password().with_text(&long));
+    let bar = caps_bar(get(&cache, id)).unwrap();
+
+    assert!(get(&cache, id).text_input_rect().unwrap().x < bar.x - 2);
+}
+
+#[test]
+fn a_field_too_narrow_for_the_indicator_goes_without() {
+    let field = TextField::new()
+        .password()
+        .size(40, 26)
+        .with_leading(Accessory::Search);
+    let (cache, id) = focused_with_caps(field);
+
+    assert_eq!(caps_bar(get(&cache, id)), None);
+}
+
+#[test]
+fn a_field_too_short_for_the_indicator_goes_without() {
+    // The edit area is 4 px shorter than the field, and the indicator needs 17 px of it.
+    for (height, shown) in [(18, false), (20, false), (21, true)] {
+        let (cache, id) = focused_with_caps(TextField::new().password().size(160, height));
+
+        assert_eq!(
+            caps_bar(get(&cache, id)).is_some(),
+            shown,
+            "height {height}"
+        );
+    }
+}
+
+#[test]
+fn the_description_says_caps_lock_is_on_while_the_indicator_shows() {
+    let (mut cache, id) = focused_with_caps(TextField::new().password());
+
+    assert_eq!(
+        get(&cache, id).accessibility().description,
+        "Caps Lock is on"
+    );
+
+    cache
+        .get_mut(id)
+        .unwrap()
+        .set_tooltip("At least 12 characters");
+    assert_eq!(
+        get(&cache, id).accessibility().description,
+        "At least 12 characters. Caps Lock is on"
+    );
+
+    cache.handle_event(caps_key(false));
+    assert_eq!(
+        get(&cache, id).accessibility().description,
+        "At least 12 characters"
+    );
+}
+
+/// Runs an engine with a password field over a headless backend with the given Caps Lock state,
+/// clicking the field and pressing the given keys, and returns whether the field's last paint had
+/// the indicator.
+fn run_with_caps(caps_lock: bool, keys: &[InputEvent]) -> bool {
+    let mut engine: Engine = Engine::new(size(400, 200), 60);
+    let id = engine.add_widget(TextField::new().password().at(10, 10));
+    let mut backend = HeadlessBackend::new(size(400, 200));
+
+    backend.caps_lock = caps_lock;
+    backend.push_event(down(22, 22, 1));
+    backend.push_event(up(22, 22));
+
+    for key in keys {
+        backend.push_event(key.clone());
+    }
+
+    engine.on_idle(|_, ui| ui.shutdown());
+    engine.run(&mut backend, ());
+
+    backend
+        .painted
+        .iter()
+        .rev()
+        .find(|(widget, _)| *widget == id)
+        .unwrap()
+        .1
+        .iter()
+        .any(|call| matches!(call, PaintCall::FillRect(area, _) if area.w == 10 && area.h == 2))
+}
+
+#[test]
+fn the_engine_gives_a_focused_field_the_backends_caps_lock_state() {
+    assert!(run_with_caps(true, &[]));
+    assert!(!run_with_caps(false, &[]));
+}
+
+#[test]
+fn a_scripted_key_press_agrees_with_the_headless_backends_caps_lock_state() {
+    assert!(run_with_caps(true, &[caps_key(false)]));
+    assert!(!run_with_caps(false, &[caps_key(true)]));
+}
+
 // ---- Paste is one edit (#437) ----
 
-/// Puts text on the clipboard and presses Ctrl+V, returning the events produced.
+/// Presses Ctrl+V and answers the field's paste request with `text`, as the engine does,
+/// returning the events produced.
 fn pasted(cache: &mut WidgetCache, id: u32, text: &str) -> Vec<Event> {
-    cache.set_clipboard_snapshot(Some(text.to_string()));
+    cache.handle_event(command('v'));
 
-    let events = cache.handle_event(command('v'));
+    let events = cache.deliver_paste(id, text.to_string());
 
     repaint(cache, id);
     events

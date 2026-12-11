@@ -57,8 +57,9 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `set_minimum_window_size(size)` | The smallest size the user can resize the window to; the engine passes the root layout's minimum. Ignored by default. |
 | `set_title(title)` | Changes the window's title when the application calls `set_window_title`. Ignored by default. |
 | `set_event_mask(mask)` | Tells the backend which input classes the application wants. |
-| `set_text_input(active)` | Starts or stops text input while a text editor has focus. |
-| `set_text_input_rect(rect)` | Gives the caret rectangle (window coordinates, logical pixels) so the platform's input-method candidate window sits next to it. Optional: the default ignores it. |
+| `set_text_input(active, purpose)` | Starts or stops text input while a text editor has focus, with the kind of text it takes (`TextInputPurpose::Text`, `PasswordHidden` or `PasswordVisible`). For a password the backend turns the input method off where it can; see [Password fields](../guides/text-input-and-ime.md#password-fields-sdl2-and-sdl3). |
+| `set_text_input_rect(rect)` | Gives the caret rectangle (window coordinates, logical pixels) so the platform's input-method candidate window sits next to it. Never called for a password field. Optional: the default ignores it. |
+| `set_secure_input(on)` | Turns the platform's secure event input on while a hidden password has focus in the active window, and off again. The SDL2 backend uses it on macOS. Optional: the default ignores it. |
 | `poll_events(wait)` | Returns waiting `InputEvent`s, optionally blocking for the first one. |
 | `waker()` | A function other threads call to wake the loop. |
 | `now()` | The clock. |
@@ -67,7 +68,9 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `begin_frame(color)`, `draw_widget(id, source, dest)`, `present()` | Composes a frame by blitting cached textures; `source` and `dest` are logical and converted to physical pixels. The SDL2 backend composes into an offscreen frame texture and copies it to the window on `present`. |
 | `draw_backdrop(shade, blur)`, `fill_frame_rect(rect, color)` | Draw what lies beneath a [modal dialog](../forms/modal-dialogs.md#how-a-dialog-looks): darken and blur the frame so far (on the GPU, by scaling down and back up with linear filtering), and fill its border. Both do nothing by default. |
 | `take_notices()` | Engine events the backend produced (fonts loaded, atlas pages added). |
-| `clipboard_text()`, `set_clipboard_text(text)` | The clipboard. |
+| `clipboard_text()`, `set_clipboard_text(text)` | The clipboard. The engine reads it only to answer a widget's `request_paste`, never in the background. The headless backend counts reads in `clipboard_reads`. |
+| `has_clipboard_text()` | Whether the clipboard holds text, for enabling a Paste command. It should answer without reading the contents where the platform allows. SDL2 uses `SDL_HasClipboardText`, which checks without reading only on Windows: on X11 and macOS it **reads the whole clipboard**, so never poll it; call it only when the user acts. |
+| `caps_lock()` | Whether Caps Lock is on. The default says `false`. |
 | `open_url(url)` | Opens a URL in the default handler. |
 
 ## Input types
@@ -76,8 +79,8 @@ Input uses Pushrod's own types, so no SDL type appears in a public signature of 
 
 | Type | Values |
 |---|---|
-| `Key` | `Char('a')` (printable keys, lowercase), `Tab`, `Return`, `KpEnter`, `Escape`, `Backspace`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `Up`, `Down`, `Left`, `Right`, `F(n)`, `Other(code)` |
-| `Modifiers` | `SHIFT`, `CTRL`, `ALT`, `GUI` (left and right keys are not distinguished) |
+| `Key` | `Char('a')` (printable keys, lowercase), `Tab`, `Return`, `KpEnter`, `Escape`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `Up`, `Down`, `Left`, `Right`, `F(n)`, `Other(code)` |
+| `Modifiers` | `SHIFT`, `CTRL`, `ALT`, `GUI` (left and right keys are not distinguished), and `CAPS_LOCK` (the lock is on; set on key events) |
 | `MouseButton` | `Left`, `Middle`, `Right`, `Other(n)` |
 
 The backend converts what the windowing library reports into an `InputEvent` (`MouseDown`, `MouseUp`, `MouseMove`, `Wheel`, `KeyDown`, `KeyUp`, `Text`, `Resized`, `ScaleChanged`, `FocusChanged`, `Exposed`, `Quit`, `Wake`). Positions and sizes are in logical pixels.
@@ -110,6 +113,8 @@ assert!(backend.frames > 0);
 `backend.painted` lists every widget paint and its `PaintCall`s, `backend.draws` the textures composed into each frame, and `backend.frames` the frames presented. `HeadlessBackend::with_scale_factor(size, 2.0)` and `backend.set_scale_factor(scale)` pretend to be a high-DPI window; `backend.texture_sizes` and `backend.minimum_size` record the physical texture sizes and the minimum window size. To dispatch one event without a loop, call `engine.dispatch(event, &mut state)`.
 
 Pointer events carry no modifier keys. A backend sends `InputEvent::ModifiersChanged(modifiers)` before each mouse press (the SDL2 backend does), and a widget reads the keys with `EventCtx::modifiers()`, for example to tell a Shift-click from a click. Key events update the same value.
+
+`Modifiers::CAPS_LOCK` can be set on a key event with nothing held, so test for the keys you want with `contains` or `intersects` rather than comparing the whole set. A widget that needs the lock state without waiting for a key reads `EventCtx::caps_lock()`: the engine asks the backend's `caps_lock()` on every pass. Each key event updates the state too, so a backend that implements `caps_lock()` must set `CAPS_LOCK` on its key events to match. On `HeadlessBackend`, set the `caps_lock` field; it sets the flag on scripted key events for you.
 
 ## Rendering rules
 

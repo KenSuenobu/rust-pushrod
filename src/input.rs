@@ -41,6 +41,8 @@ pub enum Key {
     Backspace,
     /// The Delete key.
     Delete,
+    /// The Insert key.
+    Insert,
     /// The Home key.
     Home,
     /// The End key.
@@ -65,6 +67,10 @@ pub enum Key {
 
 bitflags! {
     /// The modifier keys held during a key event.  Left and right keys are not distinguished.
+    ///
+    /// [`CAPS_LOCK`](Modifiers::CAPS_LOCK) is a lock state rather than a held key, so a key event
+    /// can carry it with nothing held: test for the keys you want with `contains` or
+    /// `intersects` instead of comparing the whole set.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
     pub struct Modifiers: u8 {
         /// A Shift key.
@@ -75,6 +81,8 @@ bitflags! {
         const ALT = 1 << 2;
         /// A GUI key (Command on macOS, Windows key elsewhere).
         const GUI = 1 << 3;
+        /// Caps Lock is on.  Set on key events.
+        const CAPS_LOCK = 1 << 4;
     }
 }
 
@@ -188,6 +196,49 @@ pub enum InputEvent {
     /// pointer events carry no modifiers; `Widget`s read them with
     /// [`EventCtx::modifiers`](crate::event::EventCtx::modifiers) (Shift-click, Ctrl-click).
     ModifiersChanged(Modifiers),
+}
+
+/// The kind of text a text editor takes, so the backend can treat passwords differently.
+///
+/// A `Widget` reports it with
+/// [`Widget::text_input_purpose`](crate::widget::Widget::text_input_purpose), and the engine
+/// passes it to [`Backend::set_text_input`](crate::backend::Backend::set_text_input) whenever it
+/// starts text input or the purpose changes.  For either password purpose the engine never sends
+/// the caret rectangle ([`Backend::set_text_input_rect`](crate::backend::Backend::set_text_input_rect)),
+/// so the platform's candidate window has nowhere to show a secret next to the field.
+///
+/// How each backend honors it:
+///
+/// | Backend | `Text` | `PasswordHidden` and `PasswordVisible` |
+/// |---|---|---|
+/// | Headless | Recorded | Recorded, for tests |
+/// | SDL2 on Windows | Input method on | Input method detached from the window; typed keys still arrive as plain text |
+/// | SDL2 on macOS | Input method on | Input method left on (SDL2 can't turn it off); secure event input, on for `PasswordHidden`, limits typing to Roman input sources |
+/// | SDL2 on Linux (X11 with IBus or Fcitx) | Input method on | Input method left on (SDL2 can't turn it off without losing text); no caret rectangle |
+/// | SDL3 (planned, #135) | `SDL_TEXTINPUT_TYPE_TEXT` | `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN` or `..._VISIBLE` |
+///
+/// See the "Password fields: SDL2 and SDL3" section of the Text input and IME guide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum TextInputPurpose {
+    /// Ordinary text; the input method is on (the default).
+    #[default]
+    Text,
+    /// A password whose characters are hidden (drawn as bullets).
+    PasswordHidden,
+    /// A password whose characters are shown, after the user revealed it.
+    PasswordVisible,
+}
+
+impl TextInputPurpose {
+    /// Returns whether the text is a password, hidden or shown.
+    ///
+    /// # Returns
+    ///
+    /// `true` for [`TextInputPurpose::PasswordHidden`] and [`TextInputPurpose::PasswordVisible`].
+    pub fn is_password(self) -> bool {
+        !matches!(self, TextInputPurpose::Text)
+    }
 }
 
 impl InputEvent {

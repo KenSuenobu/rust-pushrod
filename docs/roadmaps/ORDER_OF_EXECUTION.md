@@ -335,12 +335,12 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | ✅ 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border (done) |
 | ✅ 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing (done) |
 | ✅ 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle (done) |
-| 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks |
+| ✅ 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks (done) |
 | ✅ 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole (done) |
-| 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass |
-| 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed |
-| 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application |
-| 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields |
+| ✅ 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass (done) |
+| ✅ 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed (done; the checks by hand on Windows, macOS, and Linux are pending) |
+| ✅ 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application (done) |
+| ✅ 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields (done) |
 | 133 | [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | pushrod: [1.29] Primary selection on X11 and Wayland: select to copy, middle-click to paste |
 | **134** | checkpoint | **Pushrod 0.4: widgets match their mockups** |
 | 135 | [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | pushrod: [1.30] Recover from GPU render target and device resets |
@@ -2476,12 +2476,12 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] In a masked field holding `ab-cd ef`, Ctrl+Left and Ctrl+Right (Alt on any platform that maps word moves to Alt) go to the start and end. With Shift, they select to the start and end.
-- [ ] Ctrl+Backspace at the end empties the field; Ctrl+Delete at the start empties it. Each emits one `TextChanged`.
-- [ ] A double-click selects all of the text.
-- [ ] A revealed field stops at words as before.
-- [ ] `masked_word_stops(true)` restores word stops; `masked_copy(true)` lets Copy and Cut work. Both are listed by `properties()` and settable by name.
-- [ ] Tests in `pushrod-widgets/tests/text_field.rs` cover each row of the table above, with text containing spaces, dashes, and symbols, and assert that accessibility exposes only the length.
+- [x] In a masked field holding `ab-cd ef`, Ctrl+Left and Ctrl+Right (Alt on any platform that maps word moves to Alt) go to the start and end. With Shift, they select to the start and end.
+- [x] Ctrl+Backspace at the end empties the field; Ctrl+Delete at the start empties it. Each emits one `TextChanged`.
+- [x] A double-click selects all of the text.
+- [x] A revealed field stops at words as before.
+- [x] `masked_word_stops(true)` restores word stops; `masked_copy(true)` lets Copy and Cut work. Both are listed by `properties()` and settable by name.
+- [x] Tests in `pushrod-widgets/tests/text_field.rs` cover each row of the table above, with text containing spaces, dashes, and symbols, and assert that accessibility exposes only the length.
 
 ### Step 128: Paste is one edit
 
@@ -2513,11 +2513,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] With a focused text field and the caret blinking for 10 s, the headless backend records zero clipboard reads.
-- [ ] Each Ctrl+V (and Cmd+V) causes exactly one read, in the same pass as the key press, and pastes the clipboard's current text.
+- [x] With a focused text field and the caret blinking for 10 s, the headless backend records zero clipboard reads.
+- [x] Each Ctrl+V (and Cmd+V) causes exactly one read, in the same pass as the key press, and pastes the clipboard's current text.
 - [ ] A Copy from the field is on the system clipboard right after the pass (checked under X11 with `xclip -o` and by hand on macOS and Windows).
-- [ ] With a password field focused, nothing reads the clipboard until the user pastes.
-- [ ] `has_clipboard_text()` exists on the backend trait and never reads contents.
+- [x] With a password field focused, nothing reads the clipboard until the user pastes.
+- [x] `has_clipboard_text()` exists on the backend trait and never reads contents.
 
 ### Step 130: Password fields: input method off
 
@@ -2533,9 +2533,9 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 - [ ] With a Japanese or Chinese input method active, focusing a password field shows no composition and no candidate window, and Latin letters type directly. Checked by hand on Windows, macOS, and Linux (IBus), with the result for each platform recorded in the IME guide.
 - [ ] Moving focus to a normal field turns the input method back on, and composition works there.
-- [ ] `masked_input_method(On)` restores today's behavior.
-- [ ] The engine never sends a caret rectangle for a password field. A headless test checks the purpose passed to the backend and that no rectangle is sent.
-- [ ] On macOS, secure event input is on only while a masked field has focus in the active window. A test with a mock backend checks every on and off transition.
+- [x] `masked_input_method(On)` restores today's behavior.
+- [x] The engine never sends a caret rectangle for a password field. A headless test checks the purpose passed to the backend and that no rectangle is sent.
+- [x] On macOS, secure event input is on only while a masked field has focus in the active window. A test with a mock backend checks every on and off transition.
 
 ### Step 131: Text editing key bindings per platform
 
@@ -2549,11 +2549,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] With `KeyBindings::mac()`: Option+Left and Option+Right move by word; Cmd+Left and Cmd+Right go to the line ends; Cmd+Delete deletes to the start; Ctrl+A goes to the start; Cmd+A selects all.
-- [ ] With `KeyBindings::pc()`: Ctrl+Left and Ctrl+Right move by word; Alt+Left does nothing in the field; Ctrl+Insert, Shift+Delete, and Shift+Insert copy, cut, and paste.
-- [ ] Ctrl+Alt+V types the character from the text event and doesn't paste.
-- [ ] An application can rebind Select All to F2 for one field without affecting others.
-- [ ] Tests drive every row of the default table for both presets.
+- [x] With `KeyBindings::mac()`: Option+Left and Option+Right move by word; Cmd+Left and Cmd+Right go to the line ends; Cmd+Delete deletes to the start; Ctrl+A goes to the start; Cmd+A selects all.
+- [x] With `KeyBindings::pc()`: Ctrl+Left and Ctrl+Right move by word; Alt+Left does nothing in the field; Ctrl+Insert, Shift+Delete, and Shift+Insert copy, cut, and paste.
+- [x] Ctrl+Alt+V types the character from the text event and doesn't paste.
+- [x] An application can rebind Select All to F2 for one field without affecting others.
+- [x] Tests drive every row of the default table for both presets.
 
 ### Step 132: Caps Lock indicator in password fields
 
@@ -2567,12 +2567,12 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] With Caps Lock on, a focused password field shows the indicator, and toggling Caps Lock while focused shows and hides it immediately.
-- [ ] Focusing a password field while Caps Lock is already on shows the indicator before any key is pressed.
-- [ ] The indicator never overlaps text or the reveal accessory.
-- [ ] `caps_lock_warning(false)` hides it.
-- [ ] The tooltip appears on hover when #77 is present.
-- [ ] Goldens: `text-field-password-caps-lock`.
+- [x] With Caps Lock on, a focused password field shows the indicator, and toggling Caps Lock while focused shows and hides it immediately.
+- [x] Focusing a password field while Caps Lock is already on shows the indicator before any key is pressed.
+- [x] The indicator never overlaps text or the reveal accessory.
+- [x] `caps_lock_warning(false)` hides it.
+- [ ] The tooltip appears on hover when #77 is present. (Waits for #77.)
+- [x] Goldens: `text-field-password-caps-lock`.
 
 ### Step 133: Primary selection on X11 and Wayland
 

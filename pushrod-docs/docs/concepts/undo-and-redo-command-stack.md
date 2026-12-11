@@ -89,7 +89,7 @@ Edits to a password field are never recorded. A text field's text is restored wi
 
 ## The Undo and Redo actions
 
-`engine.add_undo_actions()` registers the standard **Undo** and **Redo** [actions](../events/actions-and-keyboard-shortcuts.md) (Cmd+Z and Cmd+Shift+Z on macOS, Ctrl+Z and Ctrl+Y elsewhere) and returns their IDs. They are disabled while there is nothing to undo or redo, and enable themselves as the stack changes. Triggering either one, from a bound control or its shortcut, undoes or redoes.
+`engine.add_undo_actions()` registers the standard **Undo** and **Redo** [actions](../events/actions-and-keyboard-shortcuts.md) (Cmd+Z and Cmd+Shift+Z on macOS, Ctrl+Z and Ctrl+Y elsewhere) and returns their IDs. Their shortcuts come from the [text editing key bindings](../widgets/text-field.md#key-bindings) and follow `Engine::set_key_bindings`. A text field's own Undo and Redo keys (such as Ctrl+Shift+Z on Windows and Linux) trigger the same actions, so there is only ever one undo stack. They are disabled while there is nothing to undo or redo, and enable themselves as the stack changes. Triggering either one, from a bound control or its shortcut, undoes or redoes.
 
 ```rust
 let (undo, redo) = engine.add_undo_actions();

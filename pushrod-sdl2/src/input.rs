@@ -44,6 +44,7 @@ pub(crate) fn to_key(code: Keycode) -> Key {
         Keycode::Escape => Key::Escape,
         Keycode::Backspace => Key::Backspace,
         Keycode::Delete => Key::Delete,
+        Keycode::Insert => Key::Insert,
         Keycode::Home => Key::Home,
         Keycode::End => Key::End,
         Keycode::PageUp => Key::PageUp,
@@ -71,7 +72,8 @@ pub(crate) fn to_key(code: Keycode) -> Key {
     }
 }
 
-/// Converts `SDL2` modifier flags to Pushrod [`Modifiers`], merging left and right keys.
+/// Converts `SDL2` modifier flags to Pushrod [`Modifiers`], merging left and right keys.  Caps
+/// Lock being on (`KMOD_CAPS`) becomes [`Modifiers::CAPS_LOCK`].
 ///
 /// # Arguments
 ///
@@ -97,6 +99,10 @@ pub(crate) fn to_modifiers(keymod: Mod) -> Modifiers {
 
     if keymod.intersects(Mod::LGUIMOD | Mod::RGUIMOD) {
         out |= Modifiers::GUI;
+    }
+
+    if keymod.intersects(Mod::CAPSMOD) {
+        out |= Modifiers::CAPS_LOCK;
     }
 
     out
@@ -363,6 +369,13 @@ mod tests {
     }
 
     #[test]
+    fn editing_keys_are_named() {
+        assert_eq!(to_key(Keycode::Insert), Key::Insert);
+        assert_eq!(to_key(Keycode::Delete), Key::Delete);
+        assert_eq!(to_key(Keycode::Backspace), Key::Backspace);
+    }
+
+    #[test]
     fn all_classes_disable_no_sdl_types() {
         assert!(types_to_disable(EventMask::ALL).is_empty());
     }
@@ -496,6 +509,7 @@ mod tests {
             to_modifiers(Mod::RSHIFTMOD | Mod::LGUIMOD),
             Modifiers::SHIFT | Modifiers::GUI
         );
+        assert_eq!(to_modifiers(Mod::CAPSMOD), Modifiers::CAPS_LOCK);
     }
 
     #[test]

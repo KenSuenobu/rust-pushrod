@@ -55,7 +55,7 @@
 //! ```
 
 use crate::accessibility::{AccessAction, AccessTree, AccessUpdate, Role};
-use crate::action::{Action, ActionGroupId, ActionId, Actions, StandardShortcut};
+use crate::action::{Action, ActionGroupId, ActionId, Actions};
 use crate::backend::{Backend, Waker};
 use crate::cache::WidgetCache;
 use crate::color::Color;
@@ -68,10 +68,11 @@ use crate::event::{
 use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
-use crate::input::{InputEvent, Key, Modifiers, MouseButton};
+use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
 use crate::registry::{PropertyValue, WidgetRegistry};
 use crate::resource::{FormId, Resources};
 use crate::root_widget::RootWidget;
+use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerSchedule;
 use crate::undo::{Command, TextEdit, UndoStack};
 use crate::widget::{Widget, WidgetId};
@@ -897,11 +898,25 @@ pub struct Engine<S = ()> {
     engine_callbacks: Vec<(Option<Vec<EngineEventKind>>, EngineEventCallback<S>)>,
     custom_callbacks: Vec<CustomCallback<S>>,
     posted: Vec<Event>,
+    /// The events `Widget`s generated while pasting, waiting for the callbacks.
+    pasted: Vec<Event>,
     mailbox: Arc<Mailbox>,
     custom_budget: usize,
     text_input_active: bool,
-    text_input_pending: Option<bool>,
+    /// The kind of text the focused editor takes, as last noted for the backend.
+    text_input_purpose: TextInputPurpose,
+    /// A text input change the backend still has to be told: on or off, and the purpose.
+    text_input_pending: Option<(bool, TextInputPurpose)>,
     text_input_rect: Option<Rect>,
+    /// Whether secure event input may be used for hidden passwords (on by default).
+    secure_input: bool,
+    /// Whether the backend currently has secure event input on.
+    secure_input_on: bool,
+    /// The Undo and Redo actions [`Engine::add_undo_actions`] made, whose shortcuts follow the
+    /// key bindings.
+    standard_history_actions: Option<(ActionId, ActionId)>,
+    /// Whether the window is active (has the keyboard focus), as the backend last reported.
+    window_active: bool,
     /// The accessibility tree, built only while assistive technology is active.
     accessibility: Option<AccessTree>,
     timers: TimerSchedule,
@@ -980,11 +995,17 @@ impl<S> Engine<S> {
             engine_callbacks: Vec::new(),
             custom_callbacks: Vec::new(),
             posted: Vec::new(),
+            pasted: Vec::new(),
             mailbox: Arc::new(Mailbox::default()),
             custom_budget: MAX_CUSTOM_EVENTS_PER_FRAME,
             text_input_active: false,
+            text_input_purpose: TextInputPurpose::Text,
             text_input_pending: None,
             text_input_rect: None,
+            secure_input: true,
+            secure_input_on: false,
+            standard_history_actions: None,
+            window_active: true,
             accessibility: None,
             timers: TimerSchedule::default(),
             timer_callbacks: HashMap::new(),
@@ -1460,7 +1481,7 @@ impl<S> Engine<S> {
     fn drain_pending(&mut self) -> Vec<Event> {
         self.sync_text_input();
 
-        let mut drained = Vec::new();
+        let mut drained = std::mem::take(&mut self.pasted);
         let mut posted = std::mem::take(&mut self.posted);
 
         if let Ok(mut queue) = self.mailbox.queue.lock() {
@@ -1492,19 +1513,67 @@ impl<S> Engine<S> {
         drained
     }
 
-    /// Notes when text input should start or stop to match the focused `Widget`: on while a text
-    /// editor has focus, off otherwise.  The run loop applies the change to the backend.
+    /// Notes when text input should start or stop to match the focused `Widget` (on while a text
+    /// editor has focus, off otherwise) and when the kind of text it takes changes.  The run loop
+    /// applies the change to the backend.
     fn sync_text_input(&mut self) {
         let wanted = self.widget_cache.text_input_wanted();
+        let purpose = if wanted {
+            self.widget_cache.focused_text_input_purpose()
+        } else {
+            TextInputPurpose::Text
+        };
 
-        if wanted != self.text_input_active {
+        if wanted != self.text_input_active || purpose != self.text_input_purpose {
             self.text_input_active = wanted;
-            self.text_input_pending = Some(wanted);
+            self.text_input_purpose = purpose;
+            self.text_input_pending = Some((wanted, purpose));
+        }
+    }
+
+    /// Returns whether secure event input should be on: while a hidden password has the focus in
+    /// the active window, and [`Engine::set_secure_input`] is on.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the backend should have secure event input on.
+    fn secure_input_wanted(&self) -> bool {
+        self.secure_input
+            && self.window_active
+            && self.text_input_active
+            && self.text_input_purpose == TextInputPurpose::PasswordHidden
+    }
+
+    /// Turns the backend's secure event input on or off to match [`Engine::secure_input_wanted`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend to update.
+    fn sync_secure_input(&mut self, backend: &mut dyn Backend) {
+        let wanted = self.secure_input_wanted();
+
+        if wanted != self.secure_input_on {
+            backend.set_secure_input(wanted);
+            self.secure_input_on = wanted;
+        }
+    }
+
+    /// Turns secure event input off as the run loop ends, so it never outlives the application's
+    /// password field.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend to update.
+    fn release_secure_input(&mut self, backend: &mut dyn Backend) {
+        if self.secure_input_on {
+            backend.set_secure_input(false);
+            self.secure_input_on = false;
         }
     }
 
     /// Passes changes made since the last call on to the backend: the event mask, text input, the
-    /// window title, and the clipboard.
+    /// window title, and the clipboard.  Answers paste requests too, see
+    /// [`Engine::deliver_pastes`].  Reads the Caps Lock state from it.
     ///
     /// # Arguments
     ///
@@ -1516,34 +1585,75 @@ impl<S> Engine<S> {
             *applied = self.event_mask;
         }
 
-        if let Some(active) = self.text_input_pending.take() {
-            backend.set_text_input(active);
+        // A password may have been revealed or hidden since the last pass.
+        self.sync_text_input();
+
+        if let Some((active, purpose)) = self.text_input_pending.take() {
+            backend.set_text_input(active, purpose);
         }
+
+        self.sync_secure_input(backend);
 
         if let Some(title) = self.title.take_pending() {
             backend.set_title(&title);
         }
 
-        // Text copied by a widget goes to the system clipboard; while a text editor has the
-        // focus, its paste sees the system clipboard as of this pass.
+        self.flush_clipboard(backend);
+        self.widget_cache.set_caps_lock(backend.caps_lock());
+    }
+
+    /// Writes a pending copy, then answers pending paste requests, so a paste sees the clipboard
+    /// as of the key press that asked for it.  Called after every routed input event, so a paste
+    /// lands before the next event in the same batch is routed.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend whose clipboard is written and read.
+    fn flush_clipboard(&mut self, backend: &mut dyn Backend) {
+        // Text copied by a widget goes to the system clipboard first, so a paste right after a
+        // copy sees the copied text.
         if let Some(text) = self.widget_cache.take_clipboard_write() {
             backend.set_clipboard_text(&text);
         }
 
-        if self.widget_cache.text_input_wanted() {
-            self.widget_cache
-                .set_clipboard_snapshot(backend.clipboard_text());
+        self.deliver_pastes(backend);
+    }
+
+    /// Answers the paste requests `Widget`s made since the last call: reads the clipboard once
+    /// for each and sends the `Widget` [`Event::PasteText`].  The clipboard is read nowhere else,
+    /// so it is never polled.  The events the `Widget`s generate reach the callbacks with the
+    /// next pending events.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend whose clipboard is read.
+    fn deliver_pastes(&mut self, backend: &mut dyn Backend) {
+        for id in self.widget_cache.take_paste_requests() {
+            let Some(text) = backend.clipboard_text() else {
+                continue;
+            };
+            let generated = self.widget_cache.deliver_paste(id, text);
+            let expanded = self.expand_custom(generated);
+
+            self.pasted.extend(expanded);
         }
     }
 
     /// Gives the backend the focused text editor's caret rectangle when it moved, so the
     /// platform's candidate window follows it.  Run after painting, since a field scrolls its
-    /// text while it paints.
+    /// text while it paints.  Never sent for a password field: the candidate window would show
+    /// what is typed next to it.
     ///
     /// # Arguments
     ///
     /// * `backend` - The backend to update.
     fn sync_text_input_rect(&mut self, backend: &mut dyn Backend) {
+        if self.widget_cache.focused_text_input_purpose().is_password() {
+            // Forget the last rectangle, so the next normal field sends its own.
+            self.text_input_rect = None;
+            return;
+        }
+
         let rect = self.widget_cache.focused_text_input_rect();
 
         if rect != self.text_input_rect {
@@ -1613,6 +1723,8 @@ impl<S> Engine<S> {
     /// Delivers the engine events queued by internal actions to the `Widget`s and callbacks.
     fn flush_pending(&mut self, state: &mut S) {
         loop {
+            self.run_history_requests(Some(state));
+
             let pending = self.drain_pending();
 
             if pending.is_empty() {
@@ -2675,6 +2787,11 @@ impl<S> Engine<S> {
     /// generated, without calling any callbacks.  Window-level events (quit, expose, resize) are
     /// handled here.
     fn route(&mut self, event: InputEvent) -> Vec<Event> {
+        // Secure event input follows the window's activation, even with window events masked.
+        if let InputEvent::FocusChanged(focused) = event {
+            self.window_active = focused;
+        }
+
         if let Some(class) = event.class()
             && !self.event_mask.intersects(class)
         {
@@ -2913,6 +3030,33 @@ impl<S> Engine<S> {
         self.undo.set_text_undo(on);
     }
 
+    /// Turns on or off the use of the platform's secure event input for password fields (on by
+    /// default).
+    ///
+    /// While it is on, the engine asks the backend for secure event input
+    /// ([`Backend::set_secure_input`]) while a hidden password field has the focus in the active
+    /// window, and turns it off when the focus leaves, the password is revealed, the window
+    /// deactivates, or the run loop ends.  On macOS this keeps other processes from reading the
+    /// keystrokes; other platforms have no such switch.  Turning it off while it is in use turns
+    /// it off on the next pass of the run loop.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to use secure event input for hidden passwords.
+    pub fn set_secure_input(&mut self, on: bool) {
+        self.secure_input = on;
+    }
+
+    /// Returns whether secure event input is used for password fields
+    /// (see [`Engine::set_secure_input`]).
+    ///
+    /// # Returns
+    ///
+    /// `true` if it is used (the default).
+    pub fn secure_input(&self) -> bool {
+        self.secure_input
+    }
+
     /// Keeps two registered actions enabled only when there is something to undo and redo.
     ///
     /// # Arguments
@@ -2932,20 +3076,144 @@ impl<S> Engine<S> {
     /// # Returns
     ///
     /// The IDs of the Undo and Redo actions.
+    ///
+    /// Their shortcuts come from the key bindings ([`KeyBindings::shortcut_for`]), and follow
+    /// them when [`Engine::set_key_bindings`] or [`Engine::bind_key`] changes them, so a menu
+    /// built from them shows Cmd on macOS and Ctrl elsewhere.
     pub fn add_undo_actions(&mut self) -> (ActionId, ActionId) {
-        let undo = self.add_action(
-            Action::new("Undo")
-                .standard_shortcut(StandardShortcut::Undo)
-                .enabled(self.undo.can_undo()),
-        );
-        let redo = self.add_action(
-            Action::new("Redo")
-                .standard_shortcut(StandardShortcut::Redo)
-                .enabled(self.undo.can_redo()),
-        );
+        let bindings = self.widget_cache.key_bindings();
+        let mut undo = Action::new("Undo").enabled(self.undo.can_undo());
+        let mut redo = Action::new("Redo").enabled(self.undo.can_redo());
+
+        undo.shortcut = bindings.shortcut_for(EditCommand::Undo);
+        redo.shortcut = bindings.shortcut_for(EditCommand::Redo);
+
+        let undo = self.add_action(undo);
+        let redo = self.add_action(redo);
 
         self.bind_undo_actions(undo, redo);
+        self.standard_history_actions = Some((undo, redo));
         (undo, redo)
+    }
+
+    /// Sets the text editing key bindings for the whole application: every text field uses them
+    /// unless it has its own (`TextField::key_bindings`).  The default is
+    /// [`KeyBindings::platform`].  The shortcuts of the actions [`Engine::add_undo_actions`]
+    /// made follow.
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings, such as [`KeyBindings::mac`] or a changed preset.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::{Key, Modifiers};
+    /// use pushrod::text::{EditCommand, KeyBindings};
+    ///
+    /// let mut engine: Engine<()> = Engine::new(size(100, 100), 30);
+    ///
+    /// engine.set_key_bindings(KeyBindings::mac());
+    /// engine.bind_key(Key::F(2), Modifiers::empty(), EditCommand::SelectAll);
+    ///
+    /// assert_eq!(
+    ///     engine.key_bindings().command(Key::F(2), Modifiers::empty()),
+    ///     Some(EditCommand::SelectAll)
+    /// );
+    /// ```
+    pub fn set_key_bindings(&mut self, bindings: KeyBindings) {
+        self.widget_cache.set_key_bindings(bindings);
+        self.sync_history_shortcuts();
+    }
+
+    /// Returns the application's text editing key bindings.
+    ///
+    /// # Returns
+    ///
+    /// The bindings.
+    pub fn key_bindings(&self) -> &KeyBindings {
+        self.widget_cache.key_bindings()
+    }
+
+    /// Binds one key press to a command in the application's key bindings, replacing any
+    /// command it had.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers that must be held, exactly.
+    /// * `command` - The command.
+    pub fn bind_key(&mut self, key: Key, modifiers: Modifiers, command: EditCommand) {
+        self.widget_cache
+            .key_bindings_mut()
+            .bind(key, modifiers, command);
+        self.sync_history_shortcuts();
+    }
+
+    /// Removes one key press from the application's key bindings.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifiers.
+    ///
+    /// # Returns
+    ///
+    /// The command the key press ran, or `None` if it had none.
+    pub fn unbind_key(&mut self, key: Key, modifiers: Modifiers) -> Option<EditCommand> {
+        let removed = self.widget_cache.key_bindings_mut().unbind(key, modifiers);
+
+        self.sync_history_shortcuts();
+        removed
+    }
+
+    /// Gives the actions [`Engine::add_undo_actions`] made the Undo and Redo keys of the current
+    /// key bindings.
+    fn sync_history_shortcuts(&mut self) {
+        let Some((undo, redo)) = self.standard_history_actions else {
+            return;
+        };
+        let bindings = self.widget_cache.key_bindings();
+        let undo_key = bindings.shortcut_for(EditCommand::Undo);
+        let redo_key = bindings.shortcut_for(EditCommand::Redo);
+
+        self.actions
+            .set_shortcut(&mut self.widget_cache, undo, undo_key);
+        self.actions
+            .set_shortcut(&mut self.widget_cache, redo, redo_key);
+    }
+
+    /// Runs the undo and redo requests text `Widget`s made with `EventCtx::request_undo` and
+    /// `EventCtx::request_redo`: triggers the bound Undo or Redo action, so its callbacks run as
+    /// for its shortcut, or, with no action bound, undoes or redoes directly.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state, or `None` where there is none (an application-driven
+    ///   event loop); then only bound actions are triggered.
+    fn run_history_requests(&mut self, mut state: Option<&mut S>) {
+        for command in self.widget_cache.take_history_requests() {
+            let redo = command == EditCommand::Redo;
+            let action = self
+                .undo
+                .bound_actions()
+                .map(|(undo, redo_action)| if redo { redo_action } else { undo });
+
+            match (action, state.as_deref_mut()) {
+                (Some(action), _) => {
+                    self.actions.trigger(&mut self.widget_cache, action);
+                }
+                (None, Some(state)) if redo => {
+                    self.ui().redo(state);
+                }
+                (None, Some(state)) => {
+                    self.ui().undo(state);
+                }
+                (None, None) => {}
+            }
+        }
     }
 
     /// Reads the text of an editable field that undo may record.
@@ -3166,8 +3434,12 @@ impl<S> Engine<S> {
             // the backend then hands resize events to the closure, which lays out and redraws so
             // the window resizes in real time instead of showing a stretched frame.
             let batch = backend.poll_events_live(wait, &mut |live_backend, events| {
+                self.widget_cache.set_caps_lock(live_backend.caps_lock());
+
                 for event in events {
                     self.dispatch(event, &mut state);
+                    self.flush_clipboard(live_backend);
+                    self.flush_pending(&mut state);
                 }
 
                 if self.widget_cache.draw_loop(live_backend) {
@@ -3177,8 +3449,16 @@ impl<S> Engine<S> {
 
             let had_events = !batch.is_empty();
 
+            // The state may have changed while the loop waited, and a press in this batch can
+            // move the focus to a `Widget` that asks for it.
+            self.widget_cache.set_caps_lock(backend.caps_lock());
+
+            // Each paste is answered right after the event that asked for it, so it lands before
+            // the rest of the batch (a Return or Tab typed right after Ctrl+V).
             for event in batch {
                 self.dispatch(event, &mut state);
+                self.flush_clipboard(backend);
+                self.flush_pending(&mut state);
             }
 
             // Timers and animation ticks run every frame; idle callbacks only when no events
@@ -3212,6 +3492,8 @@ impl<S> Engine<S> {
                 sleep(frame_time - elapsed);
             }
         }
+
+        self.release_secure_input(backend);
 
         state
     }
@@ -3295,11 +3577,12 @@ impl<S> Engine<S> {
         mut state: Option<&mut S>,
     ) -> Option<Event> {
         loop {
-            if let Some(event) = self.next_queued(&mut events.queue) {
+            if let Some(event) = self.next_queued(&mut events.queue, events.backend.as_mut()) {
                 return Some(event);
             }
 
             if !self.running {
+                self.release_secure_input(events.backend.as_mut());
                 return None;
             }
 
@@ -3327,7 +3610,10 @@ impl<S> Engine<S> {
                 self.run_due_timers(now, state);
             }
 
-            if !events.queue.pending.is_empty() || self.widget_cache.has_pending_events() {
+            if !events.queue.pending.is_empty()
+                || !self.pasted.is_empty()
+                || self.widget_cache.has_pending_events()
+            {
                 continue;
             }
 
@@ -3351,6 +3637,7 @@ impl<S> Engine<S> {
                 .queue
                 .raw
                 .extend(events.backend.poll_events(Some(timeout)));
+            self.widget_cache.set_caps_lock(events.backend.caps_lock());
         }
     }
 
@@ -3407,11 +3694,12 @@ impl<S> Engine<S> {
     /// # Arguments
     ///
     /// * `queue` - The generated and raw events waiting to be returned.
+    /// * `backend` - The backend whose clipboard answers the paste requests each raw event makes.
     ///
     /// # Returns
     ///
     /// The next event, or `None` if the queue is empty and nothing more is pending.
-    fn next_queued(&mut self, queue: &mut EventQueue) -> Option<Event> {
+    fn next_queued(&mut self, queue: &mut EventQueue, backend: &mut dyn Backend) -> Option<Event> {
         loop {
             if let Some(event) = queue.pending.pop_front() {
                 return Some(event);
@@ -3430,7 +3718,12 @@ impl<S> Engine<S> {
 
             let routed = self.route(raw);
 
+            // No application state here: undo and redo requests go only to bound actions.
+            self.run_history_requests(None);
             queue.pending.extend(self.expand_custom(routed));
+
+            // A paste this event asked for lands before the next raw event is routed.
+            self.flush_clipboard(backend);
         }
     }
 }
@@ -3474,6 +3767,7 @@ impl std::fmt::Debug for EventLoop {
 #[cfg(test)]
 mod parity_tests {
     use super::*;
+    use crate::backend::headless::HeadlessBackend;
     use crate::geometry::size;
     use crate::root_widget::RootWidget;
     use std::cell::RefCell;
@@ -3523,7 +3817,9 @@ mod parity_tests {
         by_loop.set_event_mask(EventMask::ALL & !EventMask::HOVER);
         queue.raw.extend(script());
 
-        while let Some(event) = by_loop.next_queued(&mut queue) {
+        let mut backend = HeadlessBackend::new(size(400, 200));
+
+        while let Some(event) = by_loop.next_queued(&mut queue, &mut backend) {
             by_loop.fire(&event, &mut count);
             returned.push(format!("cb:{:?}", event));
         }
@@ -3540,9 +3836,11 @@ mod parity_tests {
         let mut engine = engine_with_actions(log.clone());
         let mut queue = EventQueue::default();
 
+        let mut backend = HeadlessBackend::new(size(400, 200));
+
         engine.set_event_mask(EventMask::NONE);
 
-        assert!(engine.next_queued(&mut queue).is_some());
+        assert!(engine.next_queued(&mut queue, &mut backend).is_some());
         assert!(log.borrow().is_empty());
     }
 }

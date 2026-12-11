@@ -12,17 +12,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Text Field page: labeled, editable fields, and fields to try pasting in: a paste is one
+//! The Text Field page: labeled, editable fields.  The password field shows that word movement,
+//! word deletion and double click treat hidden text as one word; reveal it with the eye to get
+//! the word stops back.  The property panel has its `masked_word_stops` and `masked_copy`
+//! settings.  A PIN field keeps the input method on (`masked_input_method`); the password turns
+//! it off, the default.  The editing keys come from the key bindings: every field has a
+//! `key_bindings` property (`application`, `pc` or `mac`) in the property panel, and the Shortcuts
+//! field binds F2 to Select All for itself only.  The last fields are for pasting: a paste is one
 //! edit (one `TextChanged`, one undo step), checked as a whole by a mask or a length limit.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::geometry::size;
+use pushrod::input::{Key, Modifiers};
+use pushrod::text::EditCommand;
 use pushrod::widget::WidgetId;
-use pushrod_widgets::text_field::{Accessory, TextField};
+use pushrod_widgets::text_field::{Accessory, MaskedInputMethod, TextField};
 
-/// Text Field: fictional contact fields.
+/// Text Field: fictional contact fields, a password with the input method off, a PIN with it
+/// kept on, and a field with a key binding of its own.
 pub struct TextFieldPage;
 
 impl Page for TextFieldPage {
@@ -43,9 +52,16 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 290));
+        let root = page_root(ui, size(520, 390));
 
-        label(ui, root, 10, 10, 480, "Click a field and type");
+        label(
+            ui,
+            root,
+            10,
+            10,
+            480,
+            "Click a field and type; try Caps Lock in the password",
+        );
 
         let cache = ui.widgets();
 
@@ -78,7 +94,33 @@ impl Page for TextFieldPage {
                     .with_label("Password")
                     .password()
                     .with_trailing(Accessory::RevealPassword)
-                    .with_text("sample-pass"),
+                    .with_text("my sample-pass"),
+            ),
+        );
+        // A password that keeps the input method, for passwords that need one.
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 168)
+                    .size(300, 26)
+                    .with_label("PIN")
+                    .password()
+                    .masked_input_method(MaskedInputMethod::On)
+                    .with_text("0000"),
+            ),
+        );
+
+        // A field with a binding of its own: F2 selects all here, and nowhere else.
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 232)
+                    .size(300, 26)
+                    .with_label("Shortcuts")
+                    .bind_key(Key::F(2), Modifiers::empty(), EditCommand::SelectAll)
+                    .with_text("Press F2 to select all"),
             ),
         );
 
@@ -86,7 +128,24 @@ impl Page for TextFieldPage {
             ui,
             root,
             10,
-            150,
+            142,
+            500,
+            "Hidden password: Ctrl+arrows and double-click act on all of it",
+        );
+        label(
+            ui,
+            root,
+            10,
+            204,
+            500,
+            "Keys follow key_bindings in the property panel (pc or mac)",
+        );
+
+        label(
+            ui,
+            root,
+            10,
+            276,
             500,
             "Paste here (Ctrl+V), then undo (Ctrl+Z): a paste is one edit",
         );
@@ -97,7 +156,7 @@ impl Page for TextFieldPage {
             root,
             Box::new(
                 TextField::new()
-                    .at(10, 176)
+                    .at(10, 302)
                     .size(300, 26)
                     .with_label("Ship to:"),
             ),
@@ -106,7 +165,7 @@ impl Page for TextFieldPage {
             root,
             Box::new(
                 TextField::new()
-                    .at(10, 210)
+                    .at(10, 336)
                     .size(200, 26)
                     .with_label("Date:")
                     .with_mask("99/99/9999"),
@@ -116,7 +175,7 @@ impl Page for TextFieldPage {
             root,
             Box::new(
                 TextField::new()
-                    .at(10, 244)
+                    .at(10, 370)
                     .size(200, 26)
                     .with_label("ZIP:")
                     .max_length(5),

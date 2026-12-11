@@ -2,6 +2,7 @@
 // actions.  Input goes through a headless `Engine`, so no window is opened.
 
 use pushrod::action::StandardShortcut;
+use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::{Engine, Ui};
 use pushrod::event::{EngineEvent, EngineEventKind};
 use pushrod::geometry::size;
@@ -410,19 +411,18 @@ fn undo_emits_engine_events() {
     )));
 }
 
-/// Puts text on the clipboard and presses Ctrl+V.
+/// Puts text on the clipboard of a headless backend and presses Ctrl+V; the engine reads the
+/// clipboard for that press and answers the field with the text.
 fn paste(engine: &mut Engine<App>, app: &mut App, text: &str) {
-    engine
-        .widgets()
-        .set_clipboard_snapshot(Some(text.to_string()));
-    engine.dispatch(
-        InputEvent::KeyDown {
-            key: Key::Char('v'),
-            modifiers: Modifiers::CTRL,
-            repeat: false,
-        },
-        app,
-    );
+    let mut backend = HeadlessBackend::new(size(300, 200));
+
+    backend.clipboard = Some(text.to_string());
+    backend.push_event(InputEvent::KeyDown {
+        key: Key::Char('v'),
+        modifiers: Modifiers::CTRL,
+        repeat: false,
+    });
+    *app = engine.run(&mut backend, std::mem::take(app));
 }
 
 #[test]

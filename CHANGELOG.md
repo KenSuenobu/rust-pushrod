@@ -26,11 +26,29 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] Desktop app suite roadmap proposed in docs/ROADMAP_DESKTOP_APP_SUITE.md, and the Chassis sample project (#199) becomes the Pushrod Showcase rebuilt in Chassis [kenji]
 - [0] File chooser decision: Pushrod's chooser by default, native optional on Windows and macOS only; #488, #489 and #490 added to Chassis v2, with Order of Execution steps 248 to 250 [kenji]
 
-## [0.4.12] - 2026-12-11
+## [0.4.14] - 2026-12-11
 
 ### Fixed
 
 - [#437] A paste is one edit: one TextChanged, one undo step, checked as a whole [KenSuenobu]
+
+## [0.4.13] - 2026-12-11
+
+### Added
+
+- [#440] Text editing keys follow per-platform bindings that apps can replace [KenSuenobu]
+
+## [0.4.12] - 2026-12-11
+
+### Fixed
+
+- [#439] Password fields turn the input method off and send no caret [KenSuenobu]
+- [#438] The clipboard is read only when the user pastes, never polled while a field has focus [KenSuenobu]
+- [#436] Hidden passwords no longer stop the word keys between words [KenSuenobu]
+
+### Added
+
+- [#441] Password fields show an indicator while Caps Lock is on [KenSuenobu]
 
 ## [0.4.11] - 2026-12-10
 

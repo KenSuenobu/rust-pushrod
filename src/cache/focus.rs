@@ -146,7 +146,7 @@ impl WidgetCache {
     /// Delivers a focus event to its `Widget`, then queues it, and what the `Widget` generated,
     /// for the application.
     fn notify(&mut self, id: WidgetId, event: Event) {
-        let mut ctx = EventCtx::default();
+        let mut ctx = self.event_ctx();
 
         self.send(id, &event, EventPhase::Target, &mut ctx);
         self.queue_event(event);
