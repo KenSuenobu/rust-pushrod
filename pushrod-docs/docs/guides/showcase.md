@@ -41,6 +41,7 @@ On the right of the window is the **Properties** panel, a column with the headin
 | Text (`tooltip`) | A text field. |
 | Color (`color`) | A text field holding `#rrggbb` or `#rrggbbaa`. |
 | A choice (`align_horizontal`, `align_vertical`) | A button; each click shows the next of `start`, `center`, `end`, `fill`. |
+| A text field's paste settings (`paste_line_breaks`, `paste_overflow`) | A button; each click shows the next of `space`, `first_line`, `remove`, or of `truncate`, `reject`. |
 
 - The status line above **Reset** reports `Set <name>.` after an edit, or the error when the widget refuses the value (for example a width that is out of range).
 - **Click Reset** to rebuild the page and clear the selection. Opening another page does the same.
@@ -246,6 +247,6 @@ flowchart LR
     T -->|a type has no page| F[Test fails, naming the type]
 ```
 
-**A pull request that adds a widget adds its page**, and adds its library's `register` call to the test when the library is new. The Standard widgets group has a page for every `pushrod.` type: Text, Button, Check Box, Radio Button, Slider, Glyph Button, Image Button, Progress Bar, Separator, Status Bar, Icon, File Chooser, Split View, Group Box, Boxed Label, Frame, Image, Panel, and Text Field. Each page shows the widget's states and options live (normal, selected, disabled, sizes). The Image page uses a file that does not exist, so it shows the crossed box drawn for a missing file.
+**A pull request that adds a widget adds its page**, and adds its library's `register` call to the test when the library is new. The Standard widgets group has a page for every `pushrod.` type: Text, Button, Check Box, Radio Button, Slider, Glyph Button, Image Button, Progress Bar, Separator, Status Bar, Icon, File Chooser, Split View, Group Box, Boxed Label, Frame, Image, Panel, and Text Field. Each page shows the widget's states and options live (normal, selected, disabled, sizes). The Text Field page also has **Ship to**, **Date** (mask `99/99/9999`) and **ZIP** (maximum length 5) fields for trying a paste: Ctrl+V lands as one edit, and Ctrl+Z (the Showcase registers the standard Undo and Redo actions) removes only the paste. The Image page uses a file that does not exist, so it shows the crossed box drawn for a missing file.
 
 All sample data on the pages is fictional.

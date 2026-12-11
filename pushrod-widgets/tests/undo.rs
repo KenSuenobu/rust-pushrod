@@ -409,3 +409,84 @@ fn undo_emits_engine_events() {
         }
     )));
 }
+
+/// Puts text on the clipboard and presses Ctrl+V.
+fn paste(engine: &mut Engine<App>, app: &mut App, text: &str) {
+    engine
+        .widgets()
+        .set_clipboard_snapshot(Some(text.to_string()));
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Char('v'),
+            modifiers: Modifiers::CTRL,
+            repeat: false,
+        },
+        app,
+    );
+}
+
+#[test]
+fn a_paste_is_its_own_undo_step() {
+    let mut engine = engine();
+    let mut app = App::default();
+    let id = focused_field(&mut engine, &mut app, "");
+
+    for c in "Ship".chars() {
+        type_text(&mut engine, &mut app, &c.to_string());
+    }
+
+    paste(&mut engine, &mut app, " to Anytown");
+    assert_eq!(text_of(&mut engine, id), "Ship to Anytown");
+    assert_eq!(engine.undo_stack().undo_len(), 2);
+
+    assert!(engine.undo(&mut app));
+    assert_eq!(text_of(&mut engine, id), "Ship", "only the paste is undone");
+    assert!(engine.undo(&mut app));
+    assert_eq!(text_of(&mut engine, id), "", "then the typing");
+}
+
+#[test]
+fn typing_after_a_paste_is_a_new_step() {
+    let mut engine = engine();
+    let mut app = App::default();
+    let id = focused_field(&mut engine, &mut app, "");
+
+    paste(&mut engine, &mut app, "Anytown");
+    type_text(&mut engine, &mut app, "!");
+    assert_eq!(engine.undo_stack().undo_len(), 2);
+
+    engine.undo(&mut app);
+    assert_eq!(text_of(&mut engine, id), "Anytown");
+}
+
+#[test]
+fn a_refused_paste_records_nothing() {
+    let mut engine = engine();
+    let mut app = App::default();
+    let id = engine.add_widget(
+        TextField::new()
+            .with_mask("99/99/9999")
+            .at(10, 10)
+            .size(200, 24),
+    );
+
+    engine.widgets().set_focus(id);
+    engine.run_idle(&mut app);
+    paste(&mut engine, &mut app, "ab");
+    assert!(!engine.undo_stack().can_undo());
+}
+
+#[test]
+fn an_input_method_commit_is_one_undo_step() {
+    let mut engine = engine();
+    let mut app = App::default();
+    let id = focused_field(&mut engine, &mut app, "");
+
+    type_text(&mut engine, &mut app, "a");
+    type_text(&mut engine, &mut app, "日本語");
+    assert_eq!(text_of(&mut engine, id), "a日本語");
+    assert_eq!(engine.undo_stack().undo_len(), 2);
+
+    engine.undo(&mut app);
+    assert_eq!(text_of(&mut engine, id), "a");
+}

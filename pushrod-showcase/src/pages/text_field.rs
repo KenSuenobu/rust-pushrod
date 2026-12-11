@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Text Field page: a labeled, editable field.
+//! The Text Field page: labeled, editable fields, and fields to try pasting in: a paste is one
+//! edit (one `TextChanged`, one undo step), checked as a whole by a mask or a length limit.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -38,11 +39,11 @@ impl Page for TextFieldPage {
     }
 
     fn description(&self) -> &'static str {
-        "A single-line field for typing text."
+        "A single-line field for typing text. A paste is one edit: one TextChanged, one undo step."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 150));
+        let root = page_root(ui, size(520, 290));
 
         label(ui, root, 10, 10, 480, "Click a field and type");
 
@@ -78,6 +79,47 @@ impl Page for TextFieldPage {
                     .password()
                     .with_trailing(Accessory::RevealPassword)
                     .with_text("sample-pass"),
+            ),
+        );
+
+        label(
+            ui,
+            root,
+            10,
+            150,
+            500,
+            "Paste here (Ctrl+V), then undo (Ctrl+Z): a paste is one edit",
+        );
+
+        let cache = ui.widgets();
+
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 176)
+                    .size(300, 26)
+                    .with_label("Ship to:"),
+            ),
+        );
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 210)
+                    .size(200, 26)
+                    .with_label("Date:")
+                    .with_mask("99/99/9999"),
+            ),
+        );
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 244)
+                    .size(200, 26)
+                    .with_label("ZIP:")
+                    .max_length(5),
             ),
         );
 

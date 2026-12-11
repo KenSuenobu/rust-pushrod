@@ -16,8 +16,11 @@ operating system shows a **candidate window** next to the caret. Pushrod handles
 - The composition text appears **inline at the caret**, underlined. The input method's own cursor
   is drawn inside it, and the part the input method has selected gets a thicker underline.
 - Each update **replaces** the composition. Nothing is added to the field yet.
-- When the user commits, the final text is **inserted** (replacing any selection), like typed text,
-  and the underline disappears.
+- When the user commits, the final text is **inserted** (replacing any selection) and the
+  underline disappears. A commit of more than one character is inserted the way a paste is: as
+  **one** edit, checked as a whole by the field's mask, validator and maximum length, with one
+  `TextChanged` and one undo step. See
+  [Paste is one edit](../widgets/text-field.md#paste-is-one-edit).
 - The candidate window appears **beside the caret** and follows it as the text scrolls.
 - A **password** field never shows what is being composed.
 - Moving the focus away cancels the composition.
@@ -33,7 +36,7 @@ sequenceDiagram
     IME->>E: Composition "にほん"
     E->>F: TextComposing
     IME->>E: Text "日本" (commit)
-    E->>F: TextEntered (inserted, one TextChanged per character)
+    E->>F: TextEntered (inserted as one edit: one TextChanged, one undo step)
     E-->>E: CompositionEnded { committed: true }
 ```
 

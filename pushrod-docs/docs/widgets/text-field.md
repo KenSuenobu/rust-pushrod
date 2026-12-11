@@ -1,7 +1,7 @@
 ---
 sidebar_position: 15
 title: Text Field
-description: Single-line text entry with a caret, selection, clipboard, input masks, validators, numeric presets, and accessory buttons.
+description: Single-line text entry with a caret, selection, clipboard, paste as one edit, input masks, validators, numeric presets, and accessory buttons.
 ---
 
 # Text Field
@@ -75,6 +75,8 @@ pub fn listen() -> Engine<Form> {
 | `placeholder(text)` | `String` | none | Gray text shown while the field is empty. |
 | `with_text(text)` | `&str` | empty | The starting text. Skips the mask, validator and events. |
 | `max_length(n)` | `usize` | none | The most characters allowed. Ignored with a mask. |
+| `paste_line_breaks(setting)` | `PasteLineBreaks` | `Space` | What a paste does with line breaks: `Space` turns each into a space, `FirstLine` keeps only the first line, `Remove` joins the lines. See [Paste is one edit](#paste-is-one-edit). |
+| `paste_overflow(setting)` | `PasteOverflow` | `Truncate` | What a paste longer than `max_length` does: `Truncate` keeps what fits, `Reject` changes nothing. |
 | `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. |
 | `with_mask(template)` | `&str` | none | Restricts the text to a mask. Replaces any validator. |
 | `with_validator(v)` | `impl Validator` | none | Restricts the text with your own rules. Replaces any mask. |
@@ -98,6 +100,17 @@ With the default (transparent) color, the parent shows in the gap and around the
 | `validity()` | `Valid`, `Intermediate` or `Invalid`, judged by the mask or validator (`Valid` with neither). |
 | `value_i64()` / `value_f64()` | The text as a number, or `None`. |
 | `is_revealed()` | Whether a password field is showing its characters. |
+| `insert_text(&str, &mut EventCtx)` | Inserts text at the caret as one edit, as a paste does (see [Paste is one edit](#paste-is-one-edit)). Returns `true` if the text changed. |
+
+## Properties
+
+Besides the [core properties](../forms/property-introspection.md), the field lists these through `properties()` and sets them by name with `set_property`:
+
+| Property | Kind | Default | Values |
+|---|---|---|---|
+| `text` | text | empty | The text, set as `set_text` does. |
+| `paste_line_breaks` | text | `space` | `space`, `first_line`, or `remove`. |
+| `paste_overflow` | text | `truncate` | `truncate` or `reject`. |
 
 ## Common methods
 
@@ -107,7 +120,8 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 | Event | Emitted when | Callback |
 |---|---|---|
-| `Event::TextChanged { id }` | After every edit: typing, deleting, cutting, pasting, and the clear button. Not after `set_text`, and not while an input method is composing (only when the composition is committed). | `engine.on_text_change(id, ..)` |
+| `Event::TextChanged { id }` | After every edit: typing, deleting, cutting, pasting, and the clear button. A whole paste sends it **once**. Not after `set_text`, and not while an input method is composing (only when the composition is committed). | `engine.on_text_change(id, ..)` |
+| `Event::UndoStepEnded { id }` | Before and after a paste or an input method commit, so the engine records it as one undo step of its own. | `engine.on_event(..)` |
 | `Event::EditingFinished { id }` | The user presses Return, or the field loses the keyboard focus. Validate here. | `engine.on_editing_finished(id, ..)` |
 | `Event::KeyPressed { id, key, modifiers, repeat }` | A key goes down while the field has the focus. | `engine.on_key_press(id, ..)` |
 | `Event::AccessoryClicked { id, which }` | A search or custom accessory is clicked; `which` is `AccessorySide::Leading` or `Trailing`. Clear and reveal act on their own and do not send it. | `engine.on_event(..)` |
@@ -117,7 +131,7 @@ Return is not consumed, so a default button in the same dialog still activates.
 
 ## Input methods (IME)
 
-With an input method (Chinese, Japanese, Korean, ...) the field shows the composition text underlined at the caret, and the input method's own selection with a thicker underline. The composition is not part of `text()` and sends no `TextChanged` until it is committed. A password field never shows a composition. The field reports its caret so the operating system's candidate window appears beside it and follows it. See [Text input and IME](../guides/text-input-and-ime.md).
+With an input method (Chinese, Japanese, Korean, ...) the field shows the composition text underlined at the caret, and the input method's own selection with a thicker underline. The composition is not part of `text()` and sends no `TextChanged` until it is committed. A commit of more than one character is inserted like a paste: one `TextChanged` and one undo step. A password field never shows a composition. The field reports its caret so the operating system's candidate window appears beside it and follows it. See [Text input and IME](../guides/text-input-and-ime.md).
 
 ## Keys and mouse
 
@@ -186,6 +200,62 @@ pub fn username() -> TextField {
 }
 ```
 
+## Paste is one edit
+
+A paste (Ctrl or Command with `V`) and an input method commit of more than one character both go through `insert_text`. The text is checked as a whole and lands as **one** edit:
+
+1. **Normalize.** Line breaks (`\r\n`, `\n`, `\r`) follow `paste_line_breaks`. Tabs become spaces, and any other control character is removed.
+2. **Build the result** by replacing the selection with the text:
+   - **With a mask**, the characters are placed the way typing would place them, on a copy. If any character does not fit, nothing is pasted.
+   - **With a validator**, an `Invalid` result is refused; `Intermediate` is allowed, as for typing.
+   - **With `max_length`**, `PasteOverflow::Truncate` keeps what fits and `PasteOverflow::Reject` changes nothing.
+3. **Commit once:** one `TextChanged`, with the caret after the pasted text. The undo step ends before and after, so Ctrl+Z removes the paste and nothing else.
+
+A refused paste changes nothing and emits nothing.
+
+| Clipboard | Field | Result |
+|---|---|---|
+| `Anytown` and `Suite 4` on two lines | default | `Anytown Suite 4` |
+| the same | `paste_line_breaks(PasteLineBreaks::FirstLine)` | `Anytown` |
+| the same | `paste_line_breaks(PasteLineBreaks::Remove)` | `AnytownSuite 4` |
+| `11/24/2026` | `with_mask("99/99/9999")` | `11/24/2026`, one `TextChanged` |
+| `ab` | `with_mask("99/99/9999")` | nothing changes |
+| `1234567` | `max_length(5)` | `12345` |
+| `1234567` | `max_length(5).paste_overflow(PasteOverflow::Reject)` | nothing changes |
+
+```rust checked title="src/ship_to.rs"
+use pushrod_widgets::text_field::{PasteLineBreaks, PasteOverflow, TextField};
+
+/// A fictional address line that keeps only the first line of a paste, and a ZIP field that
+/// refuses a paste that is too long.
+pub fn fields() -> (TextField, TextField) {
+    let ship_to = TextField::new()
+        .with_label("Ship to:")
+        .paste_line_breaks(PasteLineBreaks::FirstLine);
+    let zip = TextField::new()
+        .with_label("ZIP:")
+        .max_length(5)
+        .paste_overflow(PasteOverflow::Reject);
+
+    (ship_to, zip)
+}
+```
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant F as TextField
+    participant E as Engine
+    U->>F: Ctrl+V with "Anytown\nSuite 4"
+    F->>F: normalize to "Anytown Suite 4", check the whole result
+    F->>E: UndoStepEnded
+    F->>E: TextChanged (once)
+    F->>E: UndoStepEnded
+    E->>E: records the paste as one undo step
+```
+
+The normalizing helper, `text_field::paste::normalize`, and the two settings live in the module `pushrod_widgets::text_field::paste`, so other text widgets can share them.
+
 ## Accessories
 
 An `Accessory` is a square button drawn inside the edit area. The text is clipped to the room between the accessories, so it never runs underneath one.
@@ -201,9 +271,11 @@ The pictures are drawn by hand from fills and lines (module `text_field::glyphs`
 
 ## How editing works
 
+A typed character follows this path. A paste builds its whole result first (see [Paste is one edit](#paste-is-one-edit)), then takes the same checks once.
+
 ```mermaid
 flowchart TD
-    A[Typed character or paste] --> B{Mask or validator?}
+    A[Typed character] --> B{Mask or validator?}
     B -- no --> C[Insert at the caret, replacing the selection]
     B -- mask --> D[Fill literals, check the slot]
     B -- validator --> E[Judge the new text]

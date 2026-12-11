@@ -415,6 +415,9 @@ pub fn build_with(
 
     rebuild_list(engine.widgets(), &mut state, "");
 
+    // Undo and Redo with their standard shortcuts, so text field edits can be undone by hand.
+    engine.add_undo_actions();
+
     engine.on_idle(|state, ui| {
         if !state.started {
             state.started = true;
