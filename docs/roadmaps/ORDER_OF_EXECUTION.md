@@ -337,7 +337,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | ✅ 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle (done) |
 | 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks |
 | 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole |
-| 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass |
+| ✅ 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass (done) |
 | 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed |
 | 131 | [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | pushrod: [1.28] Text editing key bindings per platform, replaceable by the application |
 | 132 | [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | pushrod: [2.25] Caps Lock indicator in password fields |
@@ -2513,11 +2513,11 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] With a focused text field and the caret blinking for 10 s, the headless backend records zero clipboard reads.
-- [ ] Each Ctrl+V (and Cmd+V) causes exactly one read, in the same pass as the key press, and pastes the clipboard's current text.
+- [x] With a focused text field and the caret blinking for 10 s, the headless backend records zero clipboard reads.
+- [x] Each Ctrl+V (and Cmd+V) causes exactly one read, in the same pass as the key press, and pastes the clipboard's current text.
 - [ ] A Copy from the field is on the system clipboard right after the pass (checked under X11 with `xclip -o` and by hand on macOS and Windows).
-- [ ] With a password field focused, nothing reads the clipboard until the user pastes.
-- [ ] `has_clipboard_text()` exists on the backend trait and never reads contents.
+- [x] With a password field focused, nothing reads the clipboard until the user pastes.
+- [x] `has_clipboard_text()` exists on the backend trait and never reads contents.
 
 ### Step 130: Password fields: input method off
 

@@ -308,10 +308,21 @@ pub trait Backend {
 
     /// Reads the clipboard.
     ///
+    /// The engine calls this only to answer a paste a `Widget` asked for, never in the
+    /// background: on some platforms (macOS) a read the user did not ask for alerts them.
+    ///
     /// # Returns
     ///
     /// The clipboard text, or `None` if it is empty or unavailable.
     fn clipboard_text(&mut self) -> Option<String>;
+
+    /// Returns whether the clipboard holds text, without reading it, for enabling a Paste
+    /// command.  An implementation must never read the clipboard's contents here.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the clipboard holds text.
+    fn has_clipboard_text(&mut self) -> bool;
 
     /// Writes the clipboard.
     ///

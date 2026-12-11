@@ -67,7 +67,8 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `begin_frame(color)`, `draw_widget(id, source, dest)`, `present()` | Composes a frame by blitting cached textures; `source` and `dest` are logical and converted to physical pixels. The SDL2 backend composes into an offscreen frame texture and copies it to the window on `present`. |
 | `draw_backdrop(shade, blur)`, `fill_frame_rect(rect, color)` | Draw what lies beneath a [modal dialog](../forms/modal-dialogs.md#how-a-dialog-looks): darken and blur the frame so far (on the GPU, by scaling down and back up with linear filtering), and fill its border. Both do nothing by default. |
 | `take_notices()` | Engine events the backend produced (fonts loaded, atlas pages added). |
-| `clipboard_text()`, `set_clipboard_text(text)` | The clipboard. |
+| `clipboard_text()`, `set_clipboard_text(text)` | The clipboard. The engine reads it only to answer a widget's `request_paste`, never in the background. The headless backend counts reads in `clipboard_reads`. |
+| `has_clipboard_text()` | Whether the clipboard holds text, **without reading it**, for enabling a Paste command. SDL2 uses `SDL_HasClipboardText`. |
 | `open_url(url)` | Opens a URL in the default handler. |
 
 ## Input types

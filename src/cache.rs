@@ -105,7 +105,7 @@ pub struct WidgetCache {
     composing: Option<WidgetId>,
     composition_cleared: bool,
     animating: Vec<WidgetId>,
-    clipboard_snapshot: Option<String>,
+    paste_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
     removed: HashSet<WidgetId>,
     released_textures: Vec<WidgetId>,
@@ -162,7 +162,7 @@ impl WidgetCache {
             composing: None,
             composition_cleared: false,
             animating: Vec::new(),
-            clipboard_snapshot: None,
+            paste_requests: Vec::new(),
             clipboard_write: None,
             removed: HashSet::new(),
             released_textures: Vec::new(),
@@ -174,14 +174,39 @@ impl WidgetCache {
         }
     }
 
-    /// Records a copy of the system clipboard for `Widget`s that paste.  The engine calls this
-    /// while a text editor has the focus.
+    /// Takes the paste requests `Widget`s made with
+    /// [`EventCtx::request_paste`](crate::event::EventCtx::request_paste) since the last call.
+    /// The engine reads the clipboard once for each and answers with
+    /// [`WidgetCache::deliver_paste`].
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s that asked to paste, in order, one entry per request.
+    pub fn take_paste_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Sends [`Event::PasteText`] to the `Widget` that asked to paste.  A `Widget` that has since
+    /// been removed, hidden or disabled, or that a modal dialog makes inert, receives nothing.
     ///
     /// # Arguments
     ///
-    /// * `text` - The clipboard text, if any.
-    pub fn set_clipboard_snapshot(&mut self, text: Option<String>) {
-        self.clipboard_snapshot = text;
+    /// * `id` - The `Widget` that asked to paste.
+    /// * `text` - The clipboard text.
+    ///
+    /// # Returns
+    ///
+    /// The events the `Widget` generated while pasting, in the order emitted.
+    pub fn deliver_paste(&mut self, id: WidgetId, text: String) -> Vec<Event> {
+        let mut ctx = EventCtx::default();
+
+        ctx.set_modifiers(self.held_modifiers);
+
+        let event = Event::PasteText { id, text };
+
+        self.send_input(id, &event, EventPhase::Target, &mut ctx);
+
+        self.finish(ctx)
     }
 
     /// Places text on the system clipboard, for application code (a Copy command) rather than a
@@ -793,9 +818,9 @@ impl WidgetCache {
     pub(crate) fn finish(&mut self, mut ctx: EventCtx) -> Vec<Event> {
         self.animating.extend(ctx.take_animation_requests());
 
+        self.paste_requests.extend(ctx.take_paste_requests());
+
         if let Some(text) = ctx.take_clipboard_write() {
-            // A paste right after a copy sees the copied text, before the backend has it.
-            self.clipboard_snapshot = Some(text.clone());
             self.clipboard_write = Some(text);
         }
 
@@ -1165,7 +1190,6 @@ impl WidgetCache {
         }
 
         ctx.set_modifiers(self.held_modifiers);
-        ctx.set_clipboard_snapshot(self.clipboard_snapshot.clone());
 
         if self.cache.is_empty() {
             return self.finish(ctx);

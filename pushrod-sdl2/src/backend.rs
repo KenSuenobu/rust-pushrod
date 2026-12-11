@@ -746,6 +746,11 @@ impl Backend for Sdl2Backend {
             .filter(|t| !t.is_empty())
     }
 
+    fn has_clipboard_text(&mut self) -> bool {
+        // `SDL_HasClipboardText` asks whether text is there without reading it.
+        self.clipboard.has_clipboard_text()
+    }
+
     fn set_clipboard_text(&mut self, text: &str) {
         let _ = self.clipboard.set_clipboard_text(text);
     }

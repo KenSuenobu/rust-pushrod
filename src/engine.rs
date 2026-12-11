@@ -897,6 +897,8 @@ pub struct Engine<S = ()> {
     engine_callbacks: Vec<(Option<Vec<EngineEventKind>>, EngineEventCallback<S>)>,
     custom_callbacks: Vec<CustomCallback<S>>,
     posted: Vec<Event>,
+    /// The events `Widget`s generated while pasting, waiting for the callbacks.
+    pasted: Vec<Event>,
     mailbox: Arc<Mailbox>,
     custom_budget: usize,
     text_input_active: bool,
@@ -980,6 +982,7 @@ impl<S> Engine<S> {
             engine_callbacks: Vec::new(),
             custom_callbacks: Vec::new(),
             posted: Vec::new(),
+            pasted: Vec::new(),
             mailbox: Arc::new(Mailbox::default()),
             custom_budget: MAX_CUSTOM_EVENTS_PER_FRAME,
             text_input_active: false,
@@ -1460,7 +1463,7 @@ impl<S> Engine<S> {
     fn drain_pending(&mut self) -> Vec<Event> {
         self.sync_text_input();
 
-        let mut drained = Vec::new();
+        let mut drained = std::mem::take(&mut self.pasted);
         let mut posted = std::mem::take(&mut self.posted);
 
         if let Ok(mut queue) = self.mailbox.queue.lock() {
@@ -1504,7 +1507,8 @@ impl<S> Engine<S> {
     }
 
     /// Passes changes made since the last call on to the backend: the event mask, text input, the
-    /// window title, and the clipboard.
+    /// window title, and the clipboard.  Answers paste requests too, see
+    /// [`Engine::deliver_pastes`].
     ///
     /// # Arguments
     ///
@@ -1524,15 +1528,32 @@ impl<S> Engine<S> {
             backend.set_title(&title);
         }
 
-        // Text copied by a widget goes to the system clipboard; while a text editor has the
-        // focus, its paste sees the system clipboard as of this pass.
+        // Text copied by a widget goes to the system clipboard first, so a paste right after a
+        // copy sees the copied text.
         if let Some(text) = self.widget_cache.take_clipboard_write() {
             backend.set_clipboard_text(&text);
         }
 
-        if self.widget_cache.text_input_wanted() {
-            self.widget_cache
-                .set_clipboard_snapshot(backend.clipboard_text());
+        self.deliver_pastes(backend);
+    }
+
+    /// Answers the paste requests `Widget`s made since the last call: reads the clipboard once
+    /// for each and sends the `Widget` [`Event::PasteText`].  The clipboard is read nowhere else,
+    /// so it is never polled.  The events the `Widget`s generate reach the callbacks with the
+    /// next pending events.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend whose clipboard is read.
+    fn deliver_pastes(&mut self, backend: &mut dyn Backend) {
+        for id in self.widget_cache.take_paste_requests() {
+            let Some(text) = backend.clipboard_text() else {
+                continue;
+            };
+            let generated = self.widget_cache.deliver_paste(id, text);
+            let expanded = self.expand_custom(generated);
+
+            self.pasted.extend(expanded);
         }
     }
 
@@ -3325,7 +3346,10 @@ impl<S> Engine<S> {
                 self.run_due_timers(now, state);
             }
 
-            if !events.queue.pending.is_empty() || self.widget_cache.has_pending_events() {
+            if !events.queue.pending.is_empty()
+                || !self.pasted.is_empty()
+                || self.widget_cache.has_pending_events()
+            {
                 continue;
             }
 

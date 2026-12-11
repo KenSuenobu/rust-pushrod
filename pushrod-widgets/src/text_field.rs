@@ -30,7 +30,9 @@
 //!   [`Widget::text_input_rect`], so the platform's
 //!   candidate window follows it.  See the guide *Text Input and IME*.
 //! * **Clipboard:** Ctrl or Command with `A` (select all), `C` (copy), `X` (cut) and `V`
-//!   (paste).  A password field neither copies nor cuts.
+//!   (paste).  A password field neither copies nor cuts.  The clipboard is read only when the
+//!   user pastes: the field asks with `EventCtx::request_paste` and inserts the
+//!   [`Event::PasteText`] the engine answers with.
 //! * **Restricting input:** a [`Mask`] (`"99/99/9999"`) or a [`Validator`] refuses any edit that
 //!   would make the text [`Validity::Invalid`]; the edit simply does not happen.
 //!   [`IntegerField`] and [`NumberField`] build fields that accept numbers within a range.
@@ -517,6 +519,10 @@ impl Widget for TextField {
             }
             Event::TextEntered { text, .. } => {
                 self.preedit = None;
+                self.type_text(text, ctx);
+                Propagation::Stop
+            }
+            Event::PasteText { text, .. } => {
                 self.type_text(text, ctx);
                 Propagation::Stop
             }
@@ -1349,11 +1355,8 @@ impl TextField {
                 ctx.set_clipboard_text(self.selected_text());
                 self.delete_range(from, to, ctx);
             }
-            'v' => {
-                if let Some(text) = ctx.clipboard_text().map(str::to_string) {
-                    self.type_text(&text, ctx);
-                }
-            }
+            // The engine reads the clipboard only now, and answers with `Event::PasteText`.
+            'v' => ctx.request_paste(),
             _ => {}
         }
     }

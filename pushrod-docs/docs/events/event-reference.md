@@ -51,6 +51,7 @@ Positions are `Point`s in window coordinates.
 | `KeyReleased { id, key, modifiers }` | A key goes up. |
 | `TextComposing { id, text, cursor }` | The input method changed its composition (pre-edit) text; empty `text` means it ended. Not field content until committed. See [Text input and IME](../guides/text-input-and-ime.md). |
 | `TextEntered { id, text }` | Text is typed, or an input-method composition is committed. |
+| `PasteText { id, text }` | The clipboard text widget `id` asked for with `EventCtx::request_paste`, read once in the same pass. Sent only to that widget; no mask filters it. |
 
 ## Focus
 

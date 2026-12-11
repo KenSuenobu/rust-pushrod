@@ -364,6 +364,9 @@ pub struct HeadlessBackend {
     pub text_input_rect: Option<Rect>,
     /// The clipboard contents.
     pub clipboard: Option<String>,
+    /// The number of times the engine read the clipboard ([`Backend::clipboard_text`]), so a test
+    /// can prove it is read only to paste.
+    pub clipboard_reads: usize,
     /// The URLs the engine asked to open.
     pub opened_urls: Vec<String>,
     /// The font registry the engine gave the backend when the run loop started.
@@ -659,13 +662,26 @@ impl Backend for HeadlessBackend {
         Vec::new()
     }
 
-    /// Reads the stored clipboard text.
+    /// Reads the stored clipboard text and counts the read in
+    /// [`HeadlessBackend::clipboard_reads`].
     ///
     /// # Returns
     ///
     /// The text, or `None` if nothing was stored.
     fn clipboard_text(&mut self) -> Option<String> {
+        self.clipboard_reads += 1;
         self.clipboard.clone()
+    }
+
+    /// Returns whether text is stored, without counting a read.
+    ///
+    /// # Returns
+    ///
+    /// `true` if [`HeadlessBackend::clipboard`] holds non-empty text.
+    fn has_clipboard_text(&mut self) -> bool {
+        self.clipboard
+            .as_deref()
+            .is_some_and(|text| !text.is_empty())
     }
 
     /// Stores clipboard text.
@@ -823,7 +839,10 @@ mod tests {
         assert_eq!(b.painted, vec![(3, vec![PaintCall::Fill(Color::RED)])]);
         assert_eq!(b.draws.len(), 1);
         assert_eq!(b.frames, 1);
+        assert!(b.has_clipboard_text());
+        assert_eq!(b.clipboard_reads, 0, "checking for text is not a read");
         assert_eq!(b.clipboard_text().as_deref(), Some("hi"));
+        assert_eq!(b.clipboard_reads, 1);
         assert!(b.open_url("https://example.com").is_ok());
         assert_eq!(b.opened_urls, vec!["https://example.com"]);
     }

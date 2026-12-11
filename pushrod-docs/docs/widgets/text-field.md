@@ -220,7 +220,21 @@ flowchart TD
 
 - Losing the keyboard focus releases the selection (the caret position is kept).
 - The caret blinks on the core's animation ticks (`Event::Tick`) while the field has the focus, and the field asks for the next tick itself.
-- Copy and paste go through the engine to the system clipboard. The engine refreshes its copy of the clipboard while a text field has the focus.
+- Copy and paste go through the engine to the system clipboard. A copy is written when the pass ends. The clipboard is **read only when the user pastes**: Ctrl+V or Cmd+V calls `ctx.request_paste()`, the engine reads the clipboard once in the same pass, and the field inserts the `Event::PasteText` it gets back. A focused field, a password field included, never reads the clipboard in the background, so macOS shows no clipboard access alert. There is no setting for this.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant F as TextField
+    participant E as Engine
+    participant B as Backend
+    U->>F: Ctrl+V or Cmd+V
+    F->>E: ctx.request_paste()
+    E->>B: clipboard_text(), once
+    B-->>E: text
+    E->>F: Event::PasteText { id, text }
+    F->>F: insert at the caret, TextChanged
+```
 - Positions are counted in characters, not bytes. Input-method composition arrives with [1.19](https://github.com/KenSuenobu/rust-pushrod/issues/112); plain typing works now.
 - Colors set with `set_style` override the edit area's background, the border and accessories (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
 - `Event::AccessoryClicked` and `AccessorySide` are part of the core event vocabulary (see the [event reference](../events/event-reference.md)).
