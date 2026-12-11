@@ -248,3 +248,33 @@ fn alert_parts(engine: &mut Engine<ShowcaseState>, alert: WidgetId) -> Vec<Widge
         .typed_parts()
         .buttons
 }
+
+#[test]
+fn the_text_field_page_shows_the_input_method_off_and_kept_on_for_passwords() {
+    use pushrod::input::TextInputPurpose;
+    use pushrod::widget::Widget;
+    use pushrod_widgets::text_field::MaskedInputMethod;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Text Field");
+    let fields = children_of_type::<TextField>(&mut engine, root);
+    let purposes: Vec<_> = fields
+        .iter()
+        .map(|id| {
+            let field = engine.widgets().get_as::<TextField>(*id).unwrap();
+
+            (field.text_input_purpose(), field.get_masked_input_method())
+        })
+        .collect();
+
+    // Name and City are normal fields; Password turns the input method off; PIN keeps it on.
+    assert_eq!(
+        purposes,
+        vec![
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
+            (TextInputPurpose::PasswordHidden, MaskedInputMethod::Off),
+            (TextInputPurpose::Text, MaskedInputMethod::On),
+        ]
+    );
+}

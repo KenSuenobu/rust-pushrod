@@ -30,6 +30,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ### Fixed
 
+- [#439] Password fields turn the input method off and send no caret [KenSuenobu]
 - [#438] The clipboard is read only when the user pastes, never polled while a field has focus [KenSuenobu]
 - [#436] Hidden passwords no longer stop the word keys between words [KenSuenobu]
 

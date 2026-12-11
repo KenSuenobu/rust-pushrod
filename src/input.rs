@@ -196,6 +196,49 @@ pub enum InputEvent {
     ModifiersChanged(Modifiers),
 }
 
+/// The kind of text a text editor takes, so the backend can treat passwords differently.
+///
+/// A `Widget` reports it with
+/// [`Widget::text_input_purpose`](crate::widget::Widget::text_input_purpose), and the engine
+/// passes it to [`Backend::set_text_input`](crate::backend::Backend::set_text_input) whenever it
+/// starts text input or the purpose changes.  For either password purpose the engine never sends
+/// the caret rectangle ([`Backend::set_text_input_rect`](crate::backend::Backend::set_text_input_rect)),
+/// so the platform's candidate window has nowhere to show a secret next to the field.
+///
+/// How each backend honors it:
+///
+/// | Backend | `Text` | `PasswordHidden` and `PasswordVisible` |
+/// |---|---|---|
+/// | Headless | Recorded | Recorded, for tests |
+/// | SDL2 on Windows | Input method on | Input method detached from the window; typed keys still arrive as plain text |
+/// | SDL2 on macOS | Input method on | Input method left on (SDL2 can't turn it off); secure event input, on for `PasswordHidden`, limits typing to Roman input sources |
+/// | SDL2 on Linux (X11 with IBus or Fcitx) | Input method on | Input method left on (SDL2 can't turn it off without losing text); no caret rectangle |
+/// | SDL3 (planned, #135) | `SDL_TEXTINPUT_TYPE_TEXT` | `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN` or `..._VISIBLE` |
+///
+/// See the "Password fields: SDL2 and SDL3" section of the Text input and IME guide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum TextInputPurpose {
+    /// Ordinary text; the input method is on (the default).
+    #[default]
+    Text,
+    /// A password whose characters are hidden (drawn as bullets).
+    PasswordHidden,
+    /// A password whose characters are shown, after the user revealed it.
+    PasswordVisible,
+}
+
+impl TextInputPurpose {
+    /// Returns whether the text is a password, hidden or shown.
+    ///
+    /// # Returns
+    ///
+    /// `true` for [`TextInputPurpose::PasswordHidden`] and [`TextInputPurpose::PasswordVisible`].
+    pub fn is_password(self) -> bool {
+        !matches!(self, TextInputPurpose::Text)
+    }
+}
+
 impl InputEvent {
     /// The [`EventMask`] class this event belongs to.
     ///

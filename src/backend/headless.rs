@@ -35,7 +35,7 @@ use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::font::FontRegistry;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
-use crate::input::{InputEvent, Modifiers};
+use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter, TextStyle};
 use crate::widget::WidgetId;
 use std::collections::{HashMap, VecDeque};
@@ -346,7 +346,8 @@ impl Painter for RecordingPainter {
 #[derive(Debug, Default)]
 pub struct HeadlessBackend {
     size: Size,
-    script: VecDeque<InputEvent>,
+    /// The scripted input; `None` ends a batch (see [`HeadlessBackend::end_batch`]).
+    script: VecDeque<Option<InputEvent>>,
     /// Every `Widget` paint, in order: the widget, and the calls it made.
     pub painted: Vec<(WidgetId, Vec<PaintCall>)>,
     /// Every `Widget` texture drawn into a frame, in order, with its bounds.
@@ -360,8 +361,19 @@ pub struct HeadlessBackend {
     pub mask: Option<EventMask>,
     /// Whether text input is currently on.
     pub text_input: bool,
+    /// The kind of text the engine last said the focused editor takes.
+    pub text_input_purpose: TextInputPurpose,
+    /// Every [`Backend::set_text_input`] call, in order: whether text input is on, and the
+    /// purpose.
+    pub text_input_calls: Vec<(bool, TextInputPurpose)>,
     /// The caret rectangle the engine last gave the backend for the candidate window.
     pub text_input_rect: Option<Rect>,
+    /// Every caret rectangle the engine gave the backend, in order.
+    pub text_input_rects: Vec<Rect>,
+    /// Whether secure event input is currently on.
+    pub secure_input: bool,
+    /// Every [`Backend::set_secure_input`] call, in order.
+    pub secure_input_calls: Vec<bool>,
     /// The clipboard contents.
     pub clipboard: Option<String>,
     /// The number of times the engine read the clipboard ([`Backend::clipboard_text`]), so a test
@@ -415,7 +427,14 @@ impl HeadlessBackend {
     ///
     /// * `event` - The event to deliver.
     pub fn push_event(&mut self, event: InputEvent) {
-        self.script.push_back(event);
+        self.script.push_back(Some(event));
+    }
+
+    /// Ends the current batch of scripted input: the events queued after it arrive on a later
+    /// [`Backend::poll_events`], so the run loop finishes a whole pass (and updates the backend)
+    /// in between.  Without it, every queued event arrives in one poll.
+    pub fn end_batch(&mut self) {
+        self.script.push_back(None);
     }
 
     /// Sets the pretend window's scale factor and queues [`InputEvent::ScaleChanged`], as a real
@@ -513,13 +532,29 @@ impl Backend for HeadlessBackend {
         self.mask = Some(mask);
     }
 
-    /// Records the text input state in [`HeadlessBackend::text_input`].
+    /// Records the text input state in [`HeadlessBackend::text_input`] and
+    /// [`HeadlessBackend::text_input_purpose`], and the call in
+    /// [`HeadlessBackend::text_input_calls`].
     ///
     /// # Arguments
     ///
     /// * `active` - Whether text input is on.
-    fn set_text_input(&mut self, active: bool) {
+    /// * `purpose` - The kind of text the focused editor takes.
+    fn set_text_input(&mut self, active: bool, purpose: TextInputPurpose) {
         self.text_input = active;
+        self.text_input_purpose = purpose;
+        self.text_input_calls.push((active, purpose));
+    }
+
+    /// Records the secure event input state in [`HeadlessBackend::secure_input`], and the call
+    /// in [`HeadlessBackend::secure_input_calls`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether secure event input is on.
+    fn set_secure_input(&mut self, on: bool) {
+        self.secure_input = on;
+        self.secure_input_calls.push(on);
     }
 
     /// Records the window title.
@@ -531,16 +566,19 @@ impl Backend for HeadlessBackend {
         self.title = Some(title.to_string());
     }
 
-    /// Records the caret rectangle.
+    /// Records the caret rectangle in [`HeadlessBackend::text_input_rect`] and
+    /// [`HeadlessBackend::text_input_rects`].
     ///
     /// # Arguments
     ///
     /// * `rect` - The caret rectangle in window coordinates.
     fn set_text_input_rect(&mut self, rect: Rect) {
         self.text_input_rect = Some(rect);
+        self.text_input_rects.push(rect);
     }
 
-    /// Returns the scripted events, all at once; it never waits.  With an empty script the
+    /// Returns the scripted events up to the end of the current batch (all of them unless
+    /// [`HeadlessBackend::end_batch`] was used); it never waits.  With an empty script the
     /// window is treated as closed, so a loop run against this backend always ends.
     ///
     /// # Arguments
@@ -558,19 +596,19 @@ impl Backend for HeadlessBackend {
         }
 
         let caps_lock = self.caps_lock;
+        let mut batch = Vec::new();
 
-        self.script
-            .drain(..)
-            .map(|mut event| {
-                if let InputEvent::KeyDown { modifiers, .. } | InputEvent::KeyUp { modifiers, .. } =
-                    &mut event
-                {
-                    modifiers.set(Modifiers::CAPS_LOCK, caps_lock);
-                }
+        while let Some(Some(mut event)) = self.script.pop_front() {
+            if let InputEvent::KeyDown { modifiers, .. } | InputEvent::KeyUp { modifiers, .. } =
+                &mut event
+            {
+                modifiers.set(Modifiers::CAPS_LOCK, caps_lock);
+            }
 
-                event
-            })
-            .collect()
+            batch.push(event);
+        }
+
+        batch
     }
 
     /// A headless backend cannot be woken.
@@ -855,6 +893,13 @@ mod tests {
 
         b.push_event(InputEvent::Exposed);
         assert_eq!(b.poll_events(None), vec![InputEvent::Exposed]);
+        assert_eq!(b.poll_events(None), vec![InputEvent::Quit]);
+
+        b.push_event(InputEvent::Exposed);
+        b.end_batch();
+        b.push_event(InputEvent::Wake);
+        assert_eq!(b.poll_events(None), vec![InputEvent::Exposed]);
+        assert_eq!(b.poll_events(None), vec![InputEvent::Wake]);
         assert_eq!(b.poll_events(None), vec![InputEvent::Quit]);
 
         b.paint_widget(3, Size::new(4, 4), &mut |p| p.fill(Color::RED));

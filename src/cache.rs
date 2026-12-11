@@ -39,7 +39,7 @@ use crate::event::{
     MaskScope, Propagation, engine_filter_accepts,
 };
 use crate::geometry::{Point, Rect, make_rect, point};
-use crate::input::{InputEvent, Modifiers};
+use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::layout::SizeHint;
 use crate::paint::{self, CachePolicy};
 use crate::registry::PropertyValue;
@@ -1470,6 +1470,20 @@ impl WidgetCache {
                 committed,
             }));
         }
+    }
+
+    /// Returns the kind of text the focused text editor takes (see
+    /// [`Widget::text_input_purpose`]).
+    ///
+    /// # Returns
+    ///
+    /// The focused `Widget`'s purpose, or [`TextInputPurpose::Text`] when no text editor has the
+    /// focus.
+    pub fn focused_text_input_purpose(&self) -> TextInputPurpose {
+        self.focused_widget_id
+            .and_then(|id| self.get(id))
+            .filter(|w| w.accepts_text_input())
+            .map_or(TextInputPurpose::Text, |w| w.text_input_purpose())
     }
 
     /// Returns where the focused text editor's caret is, in window coordinates, for the platform's

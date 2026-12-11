@@ -75,7 +75,8 @@ pub fn listen() -> Engine<Form> {
 | `placeholder(text)` | `String` | none | Gray text shown while the field is empty. |
 | `with_text(text)` | `&str` | empty | The starting text. Skips the mask, validator and events. |
 | `max_length(n)` | `usize` | none | The most characters allowed. Ignored with a mask. |
-| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. See [Password fields](#password-fields). |
+| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. See [Password fields](#password-fields). The input method is turned off while it has the focus; see [Input methods](#input-methods-ime). |
+| `masked_input_method(setting)` | `MaskedInputMethod` | `Off` | Whether a password field keeps the input method: `Off` turns it off, `On` keeps it on as in a normal field (the field still hides the composition). No effect on other fields. Also the `masked_input_method` property (`"off"` or `"on"`). |
 | `masked_word_stops(stops)` | `bool` | `false` | `true` lets the word keys and double click stop between words while a password is hidden. |
 | `masked_copy(allowed)` | `bool` | `false` | `true` lets Copy and Cut work in a password field, hidden or revealed. |
 | `caps_lock_warning(on)` | `bool` | `true` with `password()`, otherwise `false` | Shows the [Caps Lock indicator](#caps-lock-warning) while the field has the focus and Caps Lock is on. Any field may turn it on. |
@@ -112,6 +113,8 @@ While a password field has the keyboard focus and Caps Lock is on, it draws an i
 | `validity()` | `Valid`, `Intermediate` or `Invalid`, judged by the mask or validator (`Valid` with neither). |
 | `value_i64()` / `value_f64()` | The text as a number, or `None`. |
 | `is_revealed()` | Whether a password field is showing its characters. |
+| `get_masked_input_method()` / `set_masked_input_method(setting)` | Whether a password field keeps the input method (`MaskedInputMethod::Off` or `On`). |
+| `text_input_purpose()` | What the engine passes to the backend: `TextInputPurpose::Text`, or `PasswordHidden` / `PasswordVisible` for a password with the input method off. |
 
 ## Common methods
 
@@ -132,6 +135,8 @@ Return is not consumed, so a default button in the same dialog still activates.
 ## Input methods (IME)
 
 With an input method (Chinese, Japanese, Korean, ...) the field shows the composition text underlined at the caret, and the input method's own selection with a thicker underline. The composition is not part of `text()` and sends no `TextChanged` until it is committed. A password field never shows a composition. The field reports its caret so the operating system's candidate window appears beside it and follows it. See [Text input and IME](../guides/text-input-and-ime.md).
+
+A **password field turns the input method off** while it has the focus: it reports `TextInputPurpose::PasswordHidden` (or `PasswordVisible` once revealed), so the engine sends no caret position and the backend turns the input method off where the platform allows it; keys type Latin letters directly. On macOS, secure event input is on while the password is hidden (`Engine::set_secure_input`, on by default). Moving the focus to a normal field turns the input method back on. For passwords that need an input method, use `masked_input_method(MaskedInputMethod::On)`: the field reports `Text` and behaves as before, still hiding the composition. What each platform can do under SDL2 is in [Password fields: SDL2 and SDL3](../guides/text-input-and-ime.md#password-fields-sdl2-and-sdl3).
 
 ## Keys and mouse
 

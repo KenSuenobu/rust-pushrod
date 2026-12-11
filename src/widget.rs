@@ -52,6 +52,7 @@ use crate::controllers::{Controller, ControllerEvent, Controllers};
 use crate::error::Result;
 use crate::event::{Event, EventCtx, EventMask, Propagation};
 use crate::geometry::{Point, Rect, Size};
+use crate::input::TextInputPurpose;
 use crate::layout::{Anchors, Layout, LayoutParams, SizeHint};
 use crate::paint::Painter;
 use crate::properties::{Property, core_properties, set_core_property};
@@ -924,6 +925,22 @@ pub trait Widget: Any {
     /// The caret rectangle in logical pixels, or `None` if the `Widget` has no caret.
     fn text_input_rect(&self) -> Option<Rect> {
         None
+    }
+
+    /// Returns the kind of text the `Widget` takes while it has the keyboard focus.
+    ///
+    /// The `Engine` passes it to the backend with the start of text input, and again whenever
+    /// it changes (a password field that is revealed).  For a password the `Engine` never sends
+    /// the caret rectangle, the backend turns the input method off where the platform allows it,
+    /// and on macOS secure event input is on while the password is hidden.  Only consulted for a
+    /// `Widget` that [accepts text input](Widget::accepts_text_input); the default is
+    /// [`TextInputPurpose::Text`].
+    ///
+    /// # Returns
+    ///
+    /// The purpose of the text being typed.
+    fn text_input_purpose(&self) -> TextInputPurpose {
+        TextInputPurpose::Text
     }
 
     /// Returns whether the `Widget` needs to be repainted.

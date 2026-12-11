@@ -15,16 +15,18 @@
 //! The Text Field page: labeled, editable fields.  The password field shows that word movement,
 //! word deletion and double click treat hidden text as one word; reveal it with the eye to get
 //! the word stops back.  The property panel has its `masked_word_stops` and `masked_copy`
-//! settings.
+//! settings.  A PIN field keeps the input method on (`masked_input_method`); the password turns
+//! it off, the default.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::geometry::size;
 use pushrod::widget::WidgetId;
-use pushrod_widgets::text_field::{Accessory, TextField};
+use pushrod_widgets::text_field::{Accessory, MaskedInputMethod, TextField};
 
-/// Text Field: fictional contact fields.
+/// Text Field: fictional contact fields, a password with the input method off, and a PIN with it
+/// kept on.
 pub struct TextFieldPage;
 
 impl Page for TextFieldPage {
@@ -45,7 +47,7 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 170));
+        let root = page_root(ui, size(520, 204));
 
         label(
             ui,
@@ -88,6 +90,19 @@ impl Page for TextFieldPage {
                     .password()
                     .with_trailing(Accessory::RevealPassword)
                     .with_text("my sample-pass"),
+            ),
+        );
+        // A password that keeps the input method, for passwords that need one.
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 168)
+                    .size(300, 26)
+                    .with_label("PIN")
+                    .password()
+                    .masked_input_method(MaskedInputMethod::On)
+                    .with_text("0000"),
             ),
         );
 
