@@ -19,7 +19,9 @@ operating system shows a **candidate window** next to the caret. Pushrod handles
 - When the user commits, the final text is **inserted** (replacing any selection), like typed text,
   and the underline disappears.
 - The candidate window appears **beside the caret** and follows it as the text scrolls.
-- A **password** field never shows what is being composed.
+- A **password** field never shows what is being composed. While it is hidden, its word commands
+  and double-click also treat the text as one word; see
+  [Password fields](../widgets/text-field.md#password-fields).
 - A focused password field also [warns that Caps Lock is on](../widgets/text-field.md#caps-lock-warning).
 - Moving the focus away cancels the composition.
 

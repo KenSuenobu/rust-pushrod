@@ -28,6 +28,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [0.4.12] - 2026-12-11
 
+### Fixed
+
+- [#436] Hidden passwords no longer stop the word keys between words [KenSuenobu]
+
 ### Added
 
 - [#441] Password fields show an indicator while Caps Lock is on [KenSuenobu]

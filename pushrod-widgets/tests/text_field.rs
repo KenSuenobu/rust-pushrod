@@ -1,6 +1,7 @@
 // TextField tests: painting goes to a RecordingPainter and input through the WidgetCache, so no
 // window is opened.
 
+use pushrod::accessibility::TextSelection;
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -899,6 +900,255 @@ fn a_font_without_a_bullet_masks_with_asterisks() {
             .iter()
             .any(|c| matches!(c, PaintCall::Text(_, t, _) if t == "***"))
     );
+}
+
+/// A secret with a dash and a space, as in the issue.
+const SECRET: &str = "ab-cd ef";
+
+/// A secret with spaces, dashes and symbols, some of them at the ends.
+const SYMBOLS: &str = " p@ss-w0rd!! x_y ";
+
+/// The modifiers that make an editing key move or delete by word.
+const WORD_KEYS: [Modifiers; 2] = [Modifiers::CTRL, Modifiers::ALT];
+
+/// A focused masked field holding `text`, with the caret at the end.
+fn masked(text: &str) -> (WidgetCache, u32) {
+    focused(TextField::new().password().with_text(text))
+}
+
+#[test]
+fn word_keys_in_a_masked_field_go_to_the_start_and_end() {
+    for text in [SECRET, SYMBOLS] {
+        for word in WORD_KEYS {
+            let (mut cache, id) = masked(text);
+            let end = text.chars().count();
+
+            cache.handle_event(press(Key::Left, word));
+            assert_eq!(get(&cache, id).caret(), 0);
+            cache.handle_event(press(Key::Right, word));
+            assert_eq!(get(&cache, id).caret(), end);
+
+            // From the middle, too.
+            for arrow in [Key::Left, Key::Right] {
+                cache.handle_event(key(Key::Home));
+                for _ in 0..4 {
+                    cache.handle_event(key(Key::Right));
+                }
+                cache.handle_event(press(arrow, word));
+
+                let expected = if arrow == Key::Left { 0 } else { end };
+                assert_eq!(get(&cache, id).caret(), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn shifted_word_keys_in_a_masked_field_select_to_the_start_and_end() {
+    for word in WORD_KEYS {
+        let (mut cache, id) = masked(SYMBOLS);
+        let select = word | Modifiers::SHIFT;
+
+        cache.handle_event(press(Key::Left, select));
+        assert_eq!(get(&cache, id).selected_text(), SYMBOLS);
+
+        cache.handle_event(key(Key::Home));
+        cache.handle_event(press(Key::Right, select));
+        assert_eq!(get(&cache, id).selected_text(), SYMBOLS);
+    }
+}
+
+#[test]
+fn word_deletion_in_a_masked_field_deletes_to_the_start_and_end() {
+    for text in [SECRET, SYMBOLS] {
+        for word in WORD_KEYS {
+            let (mut cache, id) = masked(text);
+            let events = cache.handle_event(press(Key::Backspace, word));
+
+            assert_eq!(get(&cache, id).text(), "");
+            assert_eq!(changes(&events), 1);
+
+            let (mut cache, id) = masked(text);
+            cache.handle_event(key(Key::Home));
+            let events = cache.handle_event(press(Key::Delete, word));
+
+            assert_eq!(get(&cache, id).text(), "");
+            assert_eq!(changes(&events), 1);
+        }
+    }
+}
+
+#[test]
+fn single_character_editing_in_a_masked_field_is_unchanged() {
+    let (mut cache, id) = masked(SECRET);
+
+    cache.handle_event(key(Key::Left));
+    assert_eq!(get(&cache, id).caret(), 7);
+    cache.handle_event(shifted(Key::Left));
+    assert_eq!(get(&cache, id).selected_text(), "e");
+    cache.handle_event(key(Key::End));
+    cache.handle_event(key(Key::Backspace));
+    assert_eq!(get(&cache, id).text(), "ab-cd e");
+    cache.handle_event(key(Key::Home));
+    cache.handle_event(key(Key::Delete));
+    assert_eq!(get(&cache, id).text(), "b-cd e");
+}
+
+#[test]
+fn double_click_in_a_masked_field_selects_everything() {
+    for text in [SECRET, SYMBOLS] {
+        for column in [0, 3, 7] {
+            let (mut cache, id) = masked(text);
+
+            cache.handle_event(down(10 + 1 + 3 + column * glyph(), 20, 2));
+            assert_eq!(get(&cache, id).selected_text(), text);
+        }
+    }
+}
+
+#[test]
+fn a_revealed_password_stops_at_words_until_hidden_again() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .with_text(SECRET)
+            .with_trailing(Accessory::RevealPassword),
+    );
+    let eye = down(10 + 200 - 12, 22, 1);
+
+    cache.handle_event(eye.clone());
+    cache.handle_event(press(Key::Left, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).caret(), 6);
+    cache.handle_event(press(Key::Backspace, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).text(), "ab-ef");
+
+    cache.handle_event(eye);
+    cache.handle_event(key(Key::End));
+    cache.handle_event(press(Key::Left, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).caret(), 0);
+}
+
+#[test]
+fn masked_word_stops_restores_word_stops() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .masked_word_stops(true)
+            .with_text(SECRET),
+    );
+
+    cache.handle_event(press(Key::Left, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).caret(), 6);
+    cache.handle_event(press(Key::Backspace, Modifiers::CTRL));
+    assert_eq!(get(&cache, id).text(), "ab-ef");
+
+    repaint(&mut cache, id);
+    cache.handle_event(down(10 + 1 + 3, 20, 2));
+    assert_eq!(get(&cache, id).selected_text(), "ab");
+}
+
+#[test]
+fn masked_copy_lets_a_password_field_copy_and_cut() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .masked_copy(true)
+            .with_text(SECRET),
+    );
+
+    cache.handle_event(command('a'));
+    cache.handle_event(command('c'));
+    assert_eq!(cache.take_clipboard_write().as_deref(), Some(SECRET));
+
+    cache.handle_event(command('x'));
+    assert_eq!(cache.take_clipboard_write().as_deref(), Some(SECRET));
+    assert_eq!(get(&cache, id).text(), "");
+}
+
+#[test]
+fn a_revealed_password_still_refuses_to_copy_or_cut() {
+    let (mut cache, id) = focused(
+        TextField::new()
+            .password()
+            .with_text(SECRET)
+            .with_trailing(Accessory::RevealPassword),
+    );
+
+    cache.handle_event(down(10 + 200 - 12, 22, 1));
+    cache.handle_event(command('a'));
+    cache.handle_event(command('c'));
+    cache.handle_event(command('x'));
+
+    assert_eq!(cache.take_clipboard_write(), None);
+    assert_eq!(get(&cache, id).text(), SECRET);
+}
+
+#[test]
+fn the_password_safety_settings_are_properties() {
+    let mut field = TextField::new().password();
+
+    for name in ["masked_word_stops", "masked_copy"] {
+        let value = |field: &TextField| {
+            field
+                .properties()
+                .into_iter()
+                .find(|p| p.name == name)
+                .map(|p| p.value)
+        };
+
+        assert_eq!(value(&field), Some(PropertyValue::Bool(false)), "{name}");
+        assert!(
+            field
+                .set_property(name, &PropertyValue::Bool(true))
+                .unwrap()
+        );
+        assert!(
+            !field
+                .set_property(name, &PropertyValue::Bool(true))
+                .unwrap()
+        );
+        assert_eq!(value(&field), Some(PropertyValue::Bool(true)), "{name}");
+        assert!(field.set_property(name, &PropertyValue::Int(1)).is_err());
+    }
+}
+
+#[test]
+fn a_masked_field_exposes_only_the_length_to_accessibility() {
+    for text in [SECRET, SYMBOLS] {
+        let (mut cache, id) = masked(text);
+        let length = text.chars().count();
+
+        cache.handle_event(press(Key::Left, Modifiers::CTRL | Modifiers::SHIFT));
+        let info = get(&cache, id).accessibility();
+
+        assert_eq!(info.value, Some("*".repeat(length)));
+        assert_eq!(
+            info.selection,
+            Some(TextSelection {
+                anchor: length,
+                caret: 0
+            })
+        );
+    }
+}
+
+#[test]
+fn a_masked_selection_is_drawn_with_bullets_only() {
+    let (mut cache, id) = masked(SYMBOLS);
+
+    cache.handle_event(command('a'));
+
+    let bullets = "\u{2022}".repeat(SYMBOLS.chars().count());
+    let texts: Vec<String> = painted(get(&cache, id))
+        .into_iter()
+        .filter_map(|c| match c {
+            PaintCall::Text(_, t, _) => Some(t),
+            _ => None,
+        })
+        .collect();
+
+    assert!(!texts.is_empty());
+    assert!(texts.iter().all(|t| *t == bullets), "{texts:?}");
 }
 
 // Caps Lock warning

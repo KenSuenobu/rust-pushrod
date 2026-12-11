@@ -335,7 +335,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | ✅ 124 | [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | pushrod: [fix 4.1] Progress bar: inset the fill 2 px inside the border (done) |
 | ✅ 125 | [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | pushrod: [fix 2.2] Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing (done) |
 | ✅ 126 | [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | pushrod: [fix 2.9] Alert: the warning icon is a triangle (done) |
-| 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks |
+| ✅ 127 | [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | pushrod: [fix 2.6] Password fields: word movement, word delete, and double-click show where the text breaks (done) |
 | 128 | [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | pushrod: [fix 2.6] Paste is one edit: one TextChanged, one undo step, checked as a whole |
 | 129 | [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | pushrod: [fix 2.6] Clipboard: read it when the user pastes, not on every pass |
 | 130 | [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | pushrod: [fix 1.19] Password fields: the input method stays on, and its candidate window shows what is typed |
@@ -2476,12 +2476,12 @@ Corrections from the [look-and-feel and text input audits](../LOOK_AND_FEEL_AUDI
 
 **Show on video:**
 
-- [ ] In a masked field holding `ab-cd ef`, Ctrl+Left and Ctrl+Right (Alt on any platform that maps word moves to Alt) go to the start and end. With Shift, they select to the start and end.
-- [ ] Ctrl+Backspace at the end empties the field; Ctrl+Delete at the start empties it. Each emits one `TextChanged`.
-- [ ] A double-click selects all of the text.
-- [ ] A revealed field stops at words as before.
-- [ ] `masked_word_stops(true)` restores word stops; `masked_copy(true)` lets Copy and Cut work. Both are listed by `properties()` and settable by name.
-- [ ] Tests in `pushrod-widgets/tests/text_field.rs` cover each row of the table above, with text containing spaces, dashes, and symbols, and assert that accessibility exposes only the length.
+- [x] In a masked field holding `ab-cd ef`, Ctrl+Left and Ctrl+Right (Alt on any platform that maps word moves to Alt) go to the start and end. With Shift, they select to the start and end.
+- [x] Ctrl+Backspace at the end empties the field; Ctrl+Delete at the start empties it. Each emits one `TextChanged`.
+- [x] A double-click selects all of the text.
+- [x] A revealed field stops at words as before.
+- [x] `masked_word_stops(true)` restores word stops; `masked_copy(true)` lets Copy and Cut work. Both are listed by `properties()` and settable by name.
+- [x] Tests in `pushrod-widgets/tests/text_field.rs` cover each row of the table above, with text containing spaces, dashes, and symbols, and assert that accessibility exposes only the length.
 
 ### Step 128: Paste is one edit
 
