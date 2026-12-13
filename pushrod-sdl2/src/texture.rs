@@ -88,6 +88,15 @@ impl TextureStore {
         self.store.as_ref()
     }
 
+    /// Returns whether a texture has been created and not destroyed or forgotten since.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the store holds a texture.
+    pub fn has_texture(&self) -> bool {
+        self.store.is_some()
+    }
+
     /// Returns the size of the stored texture.
     ///
     /// # Returns
@@ -154,6 +163,18 @@ impl TextureStore {
             unsafe { texture.destroy() };
         }
 
+        self.size = Size::new(0, 0);
+    }
+
+    /// Forgets the stored texture *without* destroying it, and leaves the store empty.
+    ///
+    /// Called after a GPU device reset (`SDL_RENDER_DEVICE_RESET`): the device has already freed
+    /// the texture, so destroying the handle would free it twice.  The next
+    /// [`create_or_resize_texture`](TextureStore::create_or_resize_texture) creates a new one.
+    pub fn forget(&mut self) {
+        // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
+        // the dead handle.
+        self.store = None;
         self.size = Size::new(0, 0);
     }
 

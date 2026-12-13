@@ -196,6 +196,22 @@ pub enum InputEvent {
     /// pointer events carry no modifiers; `Widget`s read them with
     /// [`EventCtx::modifiers`](crate::event::EventCtx::modifiers) (Shift-click, Ctrl-click).
     ModifiersChanged(Modifiers),
+    /// The GPU lost the contents of every render target (`SDL_RENDER_TARGETS_RESET`), so each
+    /// `Widget`'s cached texture must be painted again.  The textures themselves are still valid.
+    ///
+    /// On Windows (Direct3D) it happens after Alt+Enter, the screensaver, locking the screen,
+    /// another program going full screen, a driver update, sleep and resume, and remote desktop.
+    /// The engine repaints every `Widget` on the next frame and emits
+    /// [`EngineEvent::RenderReset`](crate::event::EngineEvent::RenderReset) with `device: false`.
+    RenderTargetsReset,
+    /// The GPU device itself was reset (`SDL_RENDER_DEVICE_RESET`), and every texture it held is
+    /// gone.
+    ///
+    /// A backend forgets all of its GPU resources (without destroying them, since the device
+    /// already freed them) *before* it delivers this event, and creates them again as they are
+    /// needed.  The engine then repaints every `Widget` on the next frame and emits
+    /// [`EngineEvent::RenderReset`](crate::event::EngineEvent::RenderReset) with `device: true`.
+    RenderDeviceReset,
 }
 
 /// The kind of text a text editor takes, so the backend can treat passwords differently.
@@ -246,8 +262,8 @@ impl InputEvent {
     ///
     /// # Returns
     ///
-    /// The class, or `None` for events that are never filtered: close requests, exposure and
-    /// resizing (and scale changes) keep the window alive and up to date.
+    /// The class, or `None` for events that are never filtered: close requests, exposure,
+    /// resizing, scale changes and GPU resets keep the window alive and up to date.
     pub fn class(&self) -> Option<EventMask> {
         match self {
             InputEvent::Quit
@@ -257,7 +273,9 @@ impl InputEvent {
             | InputEvent::AccessibilityActivated(_)
             | InputEvent::AccessAction { .. }
             | InputEvent::ModifiersChanged(_)
-            | InputEvent::FilesDropped { .. } => None,
+            | InputEvent::FilesDropped { .. }
+            | InputEvent::RenderTargetsReset
+            | InputEvent::RenderDeviceReset => None,
             InputEvent::MouseDown { .. } | InputEvent::MouseUp { .. } => {
                 Some(EventMask::POINTER_BUTTONS)
             }
@@ -281,6 +299,12 @@ mod tests {
         assert!(InputEvent::Exposed.class().is_none());
         assert!(InputEvent::Resized(Size { w: 1, h: 1 }).class().is_none());
         assert!(InputEvent::ScaleChanged(2.0).class().is_none());
+    }
+
+    #[test]
+    fn render_resets_are_never_filtered() {
+        assert!(InputEvent::RenderTargetsReset.class().is_none());
+        assert!(InputEvent::RenderDeviceReset.class().is_none());
     }
 
     #[test]

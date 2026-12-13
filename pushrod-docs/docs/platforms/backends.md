@@ -84,7 +84,7 @@ Input uses Pushrod's own types, so no SDL type appears in a public signature of 
 | `Modifiers` | `SHIFT`, `CTRL`, `ALT`, `GUI` (left and right keys are not distinguished), and `CAPS_LOCK` (the lock is on; set on key events) |
 | `MouseButton` | `Left`, `Middle`, `Right`, `Other(n)` |
 
-The backend converts what the windowing library reports into an `InputEvent` (`MouseDown`, `MouseUp`, `MouseMove`, `Wheel`, `KeyDown`, `KeyUp`, `Text`, `Resized`, `ScaleChanged`, `FocusChanged`, `Exposed`, `Quit`, `Wake`). Positions and sizes are in logical pixels.
+The backend converts what the windowing library reports into an `InputEvent` (`MouseDown`, `MouseUp`, `MouseMove`, `Wheel`, `KeyDown`, `KeyUp`, `Text`, `Resized`, `ScaleChanged`, `FocusChanged`, `Exposed`, `Quit`, `Wake`, `RenderTargetsReset`, `RenderDeviceReset`). Positions and sizes are in logical pixels.
 
 ## Testing without a display
 
@@ -113,6 +113,8 @@ assert!(backend.frames > 0);
 
 `backend.painted` lists every widget paint and its `PaintCall`s, `backend.draws` the textures composed into each frame, and `backend.frames` the frames presented. `HeadlessBackend::with_scale_factor(size, 2.0)` and `backend.set_scale_factor(scale)` pretend to be a high-DPI window; `backend.texture_sizes` and `backend.minimum_size` record the physical texture sizes and the minimum window size. To dispatch one event without a loop, call `engine.dispatch(event, &mut state)`.
 
+To test [GPU resets](#gpu-resets), call `backend.simulate_render_targets_reset()` or `backend.simulate_render_device_reset()`. The headless backend counts its pretend textures in `textures_created`, `textures_destroyed` and `textures_forgotten`, and `live_textures()` returns how many exist now.
+
 Pointer events carry no modifier keys. A backend sends `InputEvent::ModifiersChanged(modifiers)` before each mouse press (the SDL2 backend does), and a widget reads the keys with `EventCtx::modifiers()`, for example to tell a Shift-click from a click. Key events update the same value.
 
 `Modifiers::CAPS_LOCK` can be set on a key event with nothing held, so test for the keys you want with `contains` or `intersects` rather than comparing the whole set. A widget that needs the lock state without waiting for a key reads `EventCtx::caps_lock()`: the engine asks the backend's `caps_lock()` on every pass. Each key event updates the state too, so a backend that implements `caps_lock()` must set `CAPS_LOCK` on its key events to match. On `HeadlessBackend`, set the `caps_lock` field; it sets the flag on scripted key events for you.
@@ -120,3 +122,59 @@ Pointer events carry no modifier keys. A backend sends `InputEvent::ModifiersCha
 ## Rendering rules
 
 The SDL2 backend keeps today's design: one GPU texture per widget, repainted only when the widget is invalidated, frames composed by blitting, and text from the glyph atlas (see [GPU text](../concepts/gpu-text.md)). A widget whose color is not opaque (the default for most widgets) leaves its texture transparent, so its parent shows behind it; the texture holds premultiplied alpha, which keeps text edges the same on any background. SDL's software renderer cannot blend premultiplied textures, so there the pixels are converted after painting. Pushrod never uses OS-native menus, dialogs, or controls. On a high-DPI display each texture is rendered at physical resolution and the glyphs are rasterized at the scaled font size, so nothing is stretched; see [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md).
+
+## GPU resets
+
+The SDL2 backend keeps every widget in a GPU texture and paints it again only when it changes. The GPU can take that work away, and SDL reports it with one of two events:
+
+| SDL event | Pushrod event | What was lost | When it happens |
+|---|---|---|---|
+| `SDL_RENDER_TARGETS_RESET` | `InputEvent::RenderTargetsReset` | The *contents* of every texture a widget paints into. The textures themselves are still valid. | Mostly on Windows, where Direct3D keeps no copy of that memory: Alt+Enter, the screensaver, Win+L and unlock, another program going full screen, a driver update, sleep and resume, and remote desktop. |
+| `SDL_RENDER_DEVICE_RESET` | `InputEvent::RenderDeviceReset` | The GPU device itself, and with it *every* texture. | Direct3D 11 after a driver crash or update, and Android when the application goes to the background. |
+
+Without handling, widgets would show black or garbage until something repainted them. Pushrod recovers by itself:
+
+```mermaid
+flowchart TD
+    T[SDL_RENDER_TARGETS_RESET] --> TE[InputEvent::RenderTargetsReset]
+    D[SDL_RENDER_DEVICE_RESET] --> F["Sdl2Backend forgets every texture<br/>(widgets, frame, glyph atlas, images)<br/>without destroying them"]
+    F --> DE[InputEvent::RenderDeviceReset]
+    TE --> R[Engine repaints every widget on the next frame]
+    DE --> R
+    R --> E["EngineEvent::RenderReset { device }"]
+```
+
+1. **Targets reset.** The backend keeps its textures. The engine invalidates every widget, so the next frame paints each one into its texture again.
+2. **Device reset.** Before it delivers the event, the backend *forgets* every GPU resource it holds: each widget's texture, the offscreen frame and its blur textures, the glyph atlas, and the cached images. It does not destroy them: the device already freed them, and destroying them again would be a double free. Each resource is created again the first time it is needed, and the engine repaints every widget as for a targets reset.
+3. **Engine event.** Either way, the engine emits `EngineEvent::RenderReset { device }`, with `device` set to `true` for a device reset. Both events are delivered whatever the [event mask](../concepts/event-masks-for-the-run-loop-and-for-widgets.md).
+
+Most applications need do nothing. An application that keeps **textures of its own** (drawn outside Pushrod's widgets) must handle the engine event:
+
+```rust checked title="src/main.rs"
+use pushrod::engine::Engine;
+use pushrod::event::{EngineEvent, EngineEventKind};
+use pushrod::geometry::size;
+
+/// What the application keeps; `texture_ready` stands for its own GPU texture.
+struct State {
+    texture_ready: bool,
+}
+
+fn main() {
+    let mut engine: Engine<State> = Engine::new(size(400, 300), 60);
+
+    engine.on_engine_event_filtered(&[EngineEventKind::RenderReset], |state, _ui, event| {
+        if let EngineEvent::RenderReset { device } = event {
+            // `device: false`: the texture is still valid, but what was drawn in it is gone.
+            // `device: true`: the texture itself is gone. Forget its handle without destroying
+            // it, then create a new one.
+            state.texture_ready = false;
+            println!("GPU reset (device: {device}); redrawing our texture");
+        }
+    });
+}
+```
+
+Redraw (and, after a device reset, recreate) the texture the next time you need it, exactly as Pushrod does for its own.
+
+To test recovery without a GPU, simulate the events: `HeadlessBackend::simulate_render_targets_reset()` and `simulate_render_device_reset()` (see [Testing without a display](#testing-without-a-display)), or `Sdl2Backend::simulate_render_reset(device)`, which the next poll handles exactly as an event from SDL. `Sdl2Backend::texture_count()` returns how many textures the backend holds, so a test can check that a reset leaks nothing.

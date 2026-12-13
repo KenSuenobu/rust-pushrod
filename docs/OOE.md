@@ -71,7 +71,7 @@ The steps below keep their numbers; the release takes them in step order, and st
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 135 | ⬜ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets |
+| 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
 | 136 | ⬜ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
 | 138 | ⬜ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
 | 139 | ⬜ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
@@ -367,7 +367,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 135 | ⬜ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets |
+| 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
 | 136 | ⬜ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
 | 137 | ⬜ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
 | 138 | ⬜ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
@@ -2670,10 +2670,10 @@ Hardening from a review of release 0.4.8 before Pushrod is announced to the publ
 
 **Show on video:**
 
-- [ ] Under the headless backend, a simulated targets reset invalidates every widget, and the next frame repaints them all.
-- [ ] A simulated device reset rebuilds the texture store, the compositor, the glyph atlas, and the image cache. A texture-count check shows no leak, and no old handle is destroyed (counted by the headless backend). The AddressSanitizer job from #454 later runs resets too.
-- [ ] By hand on Windows, the Showcase and the extra-widgets Showcase draw correctly after Win+L and unlock, after toggling full screen, and after sleep and resume.
-- [ ] Applications receive `EngineEvent::RenderReset`.
+- [x] Under the headless backend, a simulated targets reset invalidates every widget, and the next frame repaints them all.
+- [x] A simulated device reset rebuilds the texture store, the compositor, the glyph atlas, and the image cache. A texture-count check shows no leak, and no old handle is destroyed (counted by the headless backend). The AddressSanitizer job from #454 later runs resets too.
+- [ ] By hand on Windows, the Showcase and the extra-widgets Showcase draw correctly after Win+L and unlock, after toggling full screen, and after sleep and resume. (The check by hand is pending.)
+- [x] Applications receive `EngineEvent::RenderReset`.
 
 ### Step 136: Text field: grapheme clusters
 

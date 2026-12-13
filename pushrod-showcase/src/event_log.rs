@@ -74,8 +74,9 @@ pub const FILTERS: [&str; 15] = [
 ];
 
 /// The engine events the log can show.  The rest (widget added or removed, layout, idle, ...)
-/// are caused by the log's own lines, so showing them would never end.
-pub const ENGINE_KINDS: [EngineEventKind; 12] = [
+/// are caused by the log's own lines, so showing them would never end.  `RenderReset` shows a
+/// GPU reset (Win+L and unlock, full screen, sleep and resume on Windows) as it is recovered from.
+pub const ENGINE_KINDS: [EngineEventKind; 13] = [
     EngineEventKind::FocusChanged,
     EngineEventKind::PropertyChanged,
     EngineEventKind::ActionTriggered,
@@ -88,6 +89,7 @@ pub const ENGINE_KINDS: [EngineEventKind; 12] = [
     EngineEventKind::MenuOpened,
     EngineEventKind::MenuClosed,
     EngineEventKind::Error,
+    EngineEventKind::RenderReset,
 ];
 
 /// The names of the properties whose value is added to a `ValueChanged`, `TextChanged`, or
@@ -273,6 +275,7 @@ pub fn describe_engine(event: &EngineEvent) -> Option<Described> {
         EngineEvent::MenuOpened { id, owner } => (vec![*id], format!("owner: {owner}")),
         EngineEvent::MenuClosed { id } => (vec![*id], String::new()),
         EngineEvent::Error { error } => (Vec::new(), format!("error: {error}")),
+        EngineEvent::RenderReset { device } => (Vec::new(), format!("device: {device}")),
         _ => return None,
     };
 
@@ -716,6 +719,15 @@ mod tests {
 
         assert_eq!(focus.kind, "FocusChanged");
         assert_eq!(focus.ids, vec![5, 4]);
+    }
+
+    #[test]
+    fn gpu_resets_are_described() {
+        let reset = describe_engine(&EngineEvent::RenderReset { device: true }).unwrap();
+
+        assert_eq!(reset.kind, "RenderReset");
+        assert!(reset.ids.is_empty());
+        assert_eq!(reset.payload, "device: true");
     }
 
     #[test]

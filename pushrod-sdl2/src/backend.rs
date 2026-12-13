@@ -192,6 +192,9 @@ pub struct Sdl2Backend {
     reported: HashSet<Error>,
     /// Physical pixels per logical pixel, as of the last poll.
     scale: f32,
+    /// GPU reset events queued by [`Sdl2Backend::simulate_render_reset`], delivered by the next
+    /// poll ahead of `SDL2`'s own events.
+    simulated: Vec<Event>,
 }
 
 impl Drop for Sdl2Backend {
@@ -466,6 +469,7 @@ impl Sdl2Backend {
             applied_mask: EventMask::ALL,
             errors: Vec::new(),
             reported: HashSet::new(),
+            simulated: Vec::new(),
         })
     }
 
@@ -528,6 +532,59 @@ impl Sdl2Backend {
         if self.reported.insert(error.clone()) {
             self.errors.push(error);
         }
+    }
+
+    /// Simulates a GPU reset, for testing: the next poll handles it exactly as one reported by
+    /// `SDL2` (`SDL_RENDER_TARGETS_RESET` or `SDL_RENDER_DEVICE_RESET`).
+    ///
+    /// A simulated device reset makes the backend forget its textures as a real one does, but
+    /// the device has not actually freed them; `SDL2` frees them when the window closes.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - `true` for a device reset, `false` for a render-targets reset.
+    pub fn simulate_render_reset(&mut self, device: bool) {
+        self.simulated.push(if device {
+            Event::RenderDeviceReset { timestamp: 0 }
+        } else {
+            Event::RenderTargetsReset { timestamp: 0 }
+        });
+    }
+
+    /// Returns how many GPU textures the backend holds: one per painted `Widget`, the frame and
+    /// its blur chain, the glyph atlas pages, and the cached images.  A test compares it before
+    /// and after a GPU reset to check that nothing leaks.
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures.
+    pub fn texture_count(&self) -> usize {
+        let widgets = self
+            .textures
+            .values()
+            .filter(|store| store.has_texture())
+            .count();
+
+        widgets
+            + self.compositor.texture_count()
+            + self.fonts.atlas_page_count()
+            + self.images.len()
+    }
+
+    /// Forgets every GPU resource after a device reset (`SDL_RENDER_DEVICE_RESET`), *without*
+    /// destroying any: the device has already freed them, and with `unsafe_textures` destroying
+    /// them again would be a double free.  The `Widget` textures, the compositor's frame, the
+    /// glyph atlas and the images are created again as they are next needed; the engine
+    /// repaints every `Widget` when it receives [`InputEvent::RenderDeviceReset`].
+    fn forget_gpu_resources(&mut self) {
+        for store in self.textures.values_mut() {
+            store.forget();
+        }
+
+        self.textures.clear();
+        self.compositor.forget();
+        self.fonts.forget_textures();
+        self.images.forget_textures();
     }
 
     /// Returns the font cache the backend draws text with.
@@ -631,13 +688,26 @@ impl Backend for Sdl2Backend {
     fn poll_events(&mut self, wait: Option<Duration>) -> Vec<InputEvent> {
         let mut raw = Vec::new();
 
-        if let Some(wait) = wait {
+        // A simulated reset is already waiting, so don't block for the timeout before it.
+        if let Some(wait) = wait.filter(|_| self.simulated.is_empty()) {
             let ms = wait.as_millis().min(u32::MAX as u128) as u32;
 
             raw.extend(self.pump.wait_event_timeout(ms));
         }
 
         raw.extend(self.pump.poll_iter());
+
+        if !self.simulated.is_empty() {
+            raw.splice(0..0, self.simulated.drain(..));
+        }
+
+        // A device reset freed every texture: forget the handles before anything draws again.
+        if raw
+            .iter()
+            .any(|event| matches!(event, Event::RenderDeviceReset { .. }))
+        {
+            self.forget_gpu_resources();
+        }
 
         // Windows: when the window gains the focus, SDL2 turns the input method back on for
         // active text input, so a focused password field turns it off again.  Replaced by the

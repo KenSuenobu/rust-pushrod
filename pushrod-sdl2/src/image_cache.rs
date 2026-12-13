@@ -132,6 +132,15 @@ impl ImageCache {
         self.entries.is_empty()
     }
 
+    /// Forgets every cached texture *without* destroying it, after a GPU device reset
+    /// (`SDL_RENDER_DEVICE_RESET`) freed them; destroying them would free them twice.  Each image
+    /// is loaded again the next time it is drawn.
+    pub fn forget_textures(&mut self) {
+        // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
+        // the dead handles.
+        self.entries.clear();
+    }
+
     /// Loads an image into the cache unless it is already there.
     ///
     /// # Arguments

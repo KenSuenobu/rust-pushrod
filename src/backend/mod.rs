@@ -50,6 +50,16 @@ pub type Waker = Arc<dyn Fn() + Send + Sync>;
 /// `Widget` only when that `Widget` is invalidated, then composes each frame by drawing the
 /// cached textures.  Window creation happens when the backend is built (each backend has its own
 /// settings); [`Backend::resize_window`] changes it afterward.
+///
+/// # GPU resets
+///
+/// A GPU can lose what a backend has drawn.  When only the contents of its render targets are
+/// lost, the backend delivers [`InputEvent::RenderTargetsReset`] and keeps its textures.  When the
+/// device itself is reset, the backend first forgets every GPU resource it holds (`Widget`
+/// textures, frame textures, glyph atlas, images) *without destroying them*, since the device
+/// already freed them, then delivers [`InputEvent::RenderDeviceReset`] and creates each resource
+/// again when it is next needed.  For both, the engine repaints every `Widget` on the next frame
+/// and emits [`EngineEvent::RenderReset`].
 pub trait Backend {
     /// Publishes accessibility changes to the platform's assistive technology.
     ///

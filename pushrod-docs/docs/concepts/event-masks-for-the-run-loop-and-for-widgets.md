@@ -37,7 +37,7 @@ An event is handled only if its class is in **both** masks. Everything else is d
 
 - Events outside the mask are dropped **before** routing and callbacks.
 - SDL event types that feed only masked-out classes are **disabled in SDL** (`EventPump::disable_event`), so SDL never queues them, and re-enabled when the mask changes. Pointer motion stays enabled while either `POINTER_MOTION` or `HOVER` is in the mask, because hover comes from motion.
-- **Close requests are always delivered**, and window exposure and resizing keep repainting the window whatever the mask says.
+- **Close requests are always delivered**, and window exposure, resizing and [GPU resets](../platforms/backends.md#gpu-resets) keep repainting the window whatever the mask says.
 - With `TIMER` out of the mask and nothing to repaint, the loop **blocks** waiting for input instead of polling, so an idle application uses almost no CPU.
 
 ```rust checked title="src/main.rs"
