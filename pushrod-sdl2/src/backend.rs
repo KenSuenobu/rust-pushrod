@@ -688,7 +688,8 @@ impl Backend for Sdl2Backend {
     fn poll_events(&mut self, wait: Option<Duration>) -> Vec<InputEvent> {
         let mut raw = Vec::new();
 
-        if let Some(wait) = wait {
+        // A simulated reset is already waiting, so don't block for the timeout before it.
+        if let Some(wait) = wait.filter(|_| self.simulated.is_empty()) {
             let ms = wait.as_millis().min(u32::MAX as u128) as u32;
 
             raw.extend(self.pump.wait_event_timeout(ms));

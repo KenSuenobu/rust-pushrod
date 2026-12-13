@@ -138,4 +138,16 @@ fn gpu_resets_rebuild_every_resource_and_redraw_the_same_frame() {
     }
 
     assert_eq!(backend.texture_count(), textures);
+
+    // A waiting poll, as the run loop makes, delivers a simulated reset without blocking first.
+    backend.simulate_render_reset(false);
+
+    let started = std::time::Instant::now();
+
+    assert!(
+        backend
+            .poll_events(Some(std::time::Duration::from_secs(10)))
+            .contains(&InputEvent::RenderTargetsReset)
+    );
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
