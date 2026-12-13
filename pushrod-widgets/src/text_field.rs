@@ -20,6 +20,13 @@
 //!
 //! * **Typing and editing:** typed text goes in at the caret, replacing the selection.
 //!   Backspace and Delete remove a character or the selection.
+//! * **Characters are clusters:** the caret stops only between user-perceived characters
+//!   (extended grapheme clusters, see `pushrod::text::boundaries`), so an accented letter written
+//!   with a combining mark, a ZWJ emoji, a flag or a Hangul syllable written as jamo is one
+//!   character: Left, Right, Shift selections and clicks step over it whole, and Backspace and
+//!   Delete remove it whole.  [`TextField::backspace_by`] makes Backspace remove one code point
+//!   instead.  Word movement follows the Unicode word boundaries, and
+//!   [`TextField::max_length`] and the bullets of a password count clusters.
 //! * **Key bindings:** the editing keys are looked up in [`KeyBindings`], not matched here: the
 //!   application's (`Engine::set_key_bindings`, [`KeyBindings::platform`] by default) unless the
 //!   field has its own ([`TextField::key_bindings`]), with single keys changed for this field
@@ -96,7 +103,8 @@ use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
-use pushrod::text::{EditCommand, KeyBindings};
+use pushrod::text::boundaries;
+use pushrod::text::{BackspaceUnit, EditCommand, KeyBindings};
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -146,11 +154,11 @@ const KEY_BINDINGS_MAC: &str = "mac";
 /// The `key_bindings` property value for a field with other bindings of its own.
 const KEY_BINDINGS_CUSTOM: &str = "custom";
 
-/// The bullet drawn for each character of a password.
+/// The bullet drawn for each character (cluster) of a password.
 const BULLET: char = '\u{2022}';
 
 /// The stand-in for [`BULLET`] when the font has no bullet, and the character a screen reader
-/// is given for each character of a password.
+/// is given for each character (cluster) of a password.
 const MASK_CHAR: char = '*';
 
 /// A button drawn inside the edit area of a [`TextField`].
@@ -267,6 +275,8 @@ pub struct TextField {
     caret: usize,
     anchor: usize,
     max_length: Option<usize>,
+    /// What Backspace removes without a selection.
+    backspace_by: BackspaceUnit,
     placeholder: String,
     label: Option<String>,
     password: bool,
@@ -348,6 +358,7 @@ impl Widget for TextField {
             self.paste_line_breaks.name(),
         ));
         list.push(Property::text("paste_overflow", self.paste_overflow.name()));
+        list.push(Property::text("backspace_by", self.backspace_by.name()));
         list.push(Property::text(
             "masked_input_method",
             self.masked_input_method.name(),
@@ -398,6 +409,12 @@ impl Widget for TextField {
                     .ok_or_else(|| Error::property(name, "expected truncate or reject"))?;
 
                 track(self, |w| w.paste_overflow = setting)
+            }
+            "backspace_by" => {
+                let setting = BackspaceUnit::from_name(expect_text(name, value)?)
+                    .ok_or_else(|| Error::property(name, "expected cluster or code_point"))?;
+
+                track(self, |w| w.backspace_by = setting)
             }
             "masked_input_method" => {
                 let setting = MaskedInputMethod::from_name(expect_text(name, value)?)
@@ -452,10 +469,12 @@ impl Widget for TextField {
             .filter(|l| !l.is_empty())
             .unwrap_or(&self.placeholder);
         let (role, value) = if self.is_masked() {
-            // Never expose a password: only how many characters there are.
+            // Never expose a password: only how many characters (clusters) there are, as drawn.
             (
                 Role::PasswordInput,
-                MASK_CHAR.to_string().repeat(self.chars.len()),
+                MASK_CHAR
+                    .to_string()
+                    .repeat(boundaries::cluster_count(&self.chars)),
             )
         } else if self.password {
             (Role::PasswordInput, self.text())
@@ -476,8 +495,8 @@ impl Widget for TextField {
         info.with_name(name)
             .with_value(value)
             .with_selection(TextSelection {
-                anchor: self.anchor,
-                caret: self.caret,
+                anchor: self.shown_index(self.anchor),
+                caret: self.shown_index(self.caret),
             })
             .with_actions(AccessActions::FOCUS | AccessActions::CLICK | AccessActions::SET_TEXT)
     }
@@ -551,7 +570,9 @@ impl Widget for TextField {
         };
         let mut shown = self.shown(mask);
         let preedit = self.active_preedit().cloned();
-        let (insert_at, _) = self.selection();
+        let (from, to) = self.selection();
+        let (from, to) = (self.shown_index(from), self.shown_index(to));
+        let insert_at = from;
 
         // The composition is drawn inline at the selection start, ahead of the text after it.
         if let Some(preedit) = &preedit {
@@ -572,7 +593,7 @@ impl Widget for TextField {
         // Keep the caret in view.
         let caret_index = match &preedit {
             Some(preedit) => insert_at + preedit.cursor.min(preedit.chars.len()),
-            None => self.caret.min(shown.len()),
+            None => self.shown_index(self.caret).min(shown.len()),
         };
         let caret_x = widths[caret_index] as i32;
         let mut scroll = self.scroll.get();
@@ -616,8 +637,6 @@ impl Widget for TextField {
                 &shown.iter().collect::<String>(),
                 Truncate::None,
             );
-
-            let (from, to) = self.selection();
 
             if let Some(preedit) = &preedit {
                 // Underline the composition; the input method's selection gets a thicker line.
@@ -854,6 +873,7 @@ impl TextField {
             caret: 0,
             anchor: 0,
             max_length: None,
+            backspace_by: BackspaceUnit::Cluster,
             placeholder: String::new(),
             label: None,
             password: false,
@@ -977,9 +997,12 @@ impl TextField {
 
     /// Limits the text to `limit` characters.  Ignored with a mask, whose length is its own.
     ///
+    /// Characters are counted as the user sees them (grapheme clusters), so `max_length(3)`
+    /// takes three emoji even when each is several code points.
+    ///
     /// # Arguments
     ///
-    /// * `limit` - The most characters allowed.
+    /// * `limit` - The most characters (clusters) allowed.
     ///
     /// # Returns
     ///
@@ -1024,8 +1047,35 @@ impl TextField {
         self
     }
 
-    /// Shows each character as a bullet (`*` if the font has none), and refuses to copy or cut
-    /// (see [`masked_copy`](Self::masked_copy)).  While the characters are hidden, word movement,
+    /// Sets what Backspace removes when nothing is selected.  Delete and the arrow keys always
+    /// work by whole character (cluster).
+    ///
+    /// # Arguments
+    ///
+    /// * `unit` - [`BackspaceUnit::Cluster`] (the default) removes the whole character before the
+    ///   caret; [`BackspaceUnit::CodePoint`] removes only its last code point, such as an accent
+    ///   typed after its letter.
+    ///
+    /// # Returns
+    ///
+    /// The field, for chaining.
+    #[must_use]
+    pub fn backspace_by(mut self, unit: BackspaceUnit) -> Self {
+        self.backspace_by = unit;
+        self
+    }
+
+    /// Returns what Backspace removes when nothing is selected.
+    ///
+    /// # Returns
+    ///
+    /// The setting given to [`TextField::backspace_by`]; [`BackspaceUnit::Cluster`] by default.
+    pub fn get_backspace_by(&self) -> BackspaceUnit {
+        self.backspace_by
+    }
+
+    /// Shows each character (cluster) as a bullet (`*` if the font has none), and refuses to copy
+    /// or cut (see [`masked_copy`](Self::masked_copy)).  While the characters are hidden, word movement,
     /// word deletion and double click treat the whole text as one word (see
     /// [`masked_word_stops`](Self::masked_word_stops)).
     ///
@@ -1289,7 +1339,9 @@ impl TextField {
         self.chars = text.chars().filter(|c| !c.is_control()).collect();
 
         if let Some(limit) = self.max_length {
-            self.chars.truncate(limit);
+            let end = boundaries::cluster_prefix(&self.chars, limit);
+
+            self.chars.truncate(end);
         }
 
         self.caret = self.chars.len();
@@ -1312,7 +1364,8 @@ impl TextField {
     ///
     /// # Returns
     ///
-    /// The caret position, in characters from the start of the text.
+    /// The caret position, in `char`s (code points) from the start of the text.  It is always a
+    /// cluster boundary.
     pub fn caret(&self) -> usize {
         self.caret
     }
@@ -1396,12 +1449,31 @@ impl TextField {
         self.password && !self.revealed
     }
 
-    /// Returns the characters as they are drawn: the text, or `mask` for each when masked.
+    /// Returns the characters as they are drawn: the text, or one `mask` for each cluster when
+    /// masked.
     fn shown(&self, mask: char) -> Vec<char> {
         if self.is_masked() {
-            vec![mask; self.chars.len()]
+            vec![mask; boundaries::cluster_count(&self.chars)]
         } else {
             self.chars.clone()
+        }
+    }
+
+    /// Turns a position in the text into a position in what is drawn ([`TextField::shown`]):
+    /// the same position, or the number of clusters before it when masked.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - A cluster boundary in the text, in `char`s.
+    ///
+    /// # Returns
+    ///
+    /// The position in the drawn characters.
+    fn shown_index(&self, at: usize) -> usize {
+        if self.is_masked() {
+            boundaries::cluster_count(&self.chars[..at.min(self.chars.len())])
+        } else {
+            at
         }
     }
 
@@ -1501,20 +1573,31 @@ impl TextField {
         self.layout(self.metrics.borrow().label_width)
     }
 
-    /// Returns the character position nearest an x coordinate in the field's own coordinates.
+    /// Returns the cluster boundary nearest an x coordinate in the field's own coordinates, so a
+    /// click never lands inside a character.
     fn index_at(&self, x: i32) -> usize {
         let layout = self.current_layout();
         let relative = x - layout.text.x + self.scroll.get();
         let metrics = self.metrics.borrow();
         let count = self.chars.len();
+        let stops = boundaries::cluster_boundaries(&self.chars);
+        // Each stop's index into the widths: the stop itself, or its cluster number when masked.
+        let masked = self.is_masked();
+        let drawn = if masked { stops.len() - 1 } else { count };
 
-        if metrics.widths.len() != count + 1 {
+        if metrics.widths.len() != drawn + 1 {
             return count;
         }
 
-        (0..=count)
-            .min_by_key(|i| (metrics.widths[*i] as i32 - relative).abs())
-            .unwrap_or(count)
+        stops
+            .iter()
+            .enumerate()
+            .min_by_key(|(n, stop)| {
+                let column = if masked { *n } else { **stop };
+
+                (metrics.widths[column] as i32 - relative).abs()
+            })
+            .map_or(count, |(_, stop)| *stop)
     }
 
     /// Draws an accessory inside its square.
@@ -1552,9 +1635,10 @@ impl TextField {
         self.set_invalidated(true);
     }
 
-    /// Moves the caret, extending the selection when `extend` is set.
+    /// Moves the caret, extending the selection when `extend` is set.  A position inside a
+    /// cluster is snapped back to the cluster's start.
     fn move_caret(&mut self, index: usize, extend: bool) {
-        self.caret = index.min(self.chars.len());
+        self.caret = boundaries::floor_boundary(&self.chars, index);
 
         if !extend {
             self.anchor = self.caret;
@@ -1563,48 +1647,40 @@ impl TextField {
         self.restart_blink();
     }
 
+    /// Returns the caret stop before `at`: the start of the cluster before it.
+    fn prev_stop(&self, at: usize) -> usize {
+        boundaries::prev_boundary(&self.chars, at)
+    }
+
+    /// Returns the caret stop after `at`: the end of the cluster after it.
+    fn next_stop(&self, at: usize) -> usize {
+        boundaries::next_boundary(&self.chars, at)
+    }
+
     /// Returns whether word commands must treat the text as one word, so they show nothing about
     /// a hidden password.
     fn is_one_word(&self) -> bool {
         self.is_masked() && !self.masked_word_stops
     }
 
-    /// Returns the start of the word before `from`; the start of the text when it is one word.
+    /// Returns the start of the word before `from` (Unicode word boundaries); the start of the
+    /// text when it is one word.
     fn word_before(&self, from: usize) -> usize {
         if self.is_one_word() {
             return 0;
         }
 
-        let mut i = from;
-
-        while i > 0 && !self.chars[i - 1].is_alphanumeric() {
-            i -= 1;
-        }
-
-        while i > 0 && self.chars[i - 1].is_alphanumeric() {
-            i -= 1;
-        }
-
-        i
+        boundaries::word_before(&self.chars, from)
     }
 
-    /// Returns the end of the word after `from`; the end of the text when it is one word.
+    /// Returns the end of the word after `from` (Unicode word boundaries); the end of the text
+    /// when it is one word.
     fn word_after(&self, from: usize) -> usize {
         if self.is_one_word() {
             return self.chars.len();
         }
 
-        let mut i = from;
-
-        while i < self.chars.len() && !self.chars[i].is_alphanumeric() {
-            i += 1;
-        }
-
-        while i < self.chars.len() && self.chars[i].is_alphanumeric() {
-            i += 1;
-        }
-
-        i
+        boundaries::word_after(&self.chars, from)
     }
 
     /// Records a key press changed for this field only, replacing an earlier change of the same
@@ -1672,11 +1748,15 @@ impl TextField {
         match (&self.mask, &self.validator) {
             (Some(mask), _) => mask.validate(&text) != Validity::Invalid,
             (None, Some(validator)) => validator.validate(&text) != Validity::Invalid,
-            _ => self.max_length.is_none_or(|limit| candidate.len() <= limit),
+            _ => self
+                .max_length
+                .is_none_or(|limit| boundaries::cluster_count(candidate) <= limit),
         }
     }
 
     /// Replaces the text and caret if the edit is acceptable, and says so with `TextChanged`.
+    /// A caret that ends up inside a cluster (a typed mark joined the character after it) moves
+    /// to the cluster's end.
     ///
     /// # Returns
     ///
@@ -1689,7 +1769,7 @@ impl TextField {
         let changed = text != self.chars;
 
         self.chars = text;
-        self.caret = caret.min(self.chars.len());
+        self.caret = boundaries::ceil_boundary(&self.chars, caret);
         self.anchor = self.caret;
         self.restart_blink();
 
@@ -1836,20 +1916,38 @@ impl TextField {
             });
         }
 
-        let room = self
-            .max_length
-            .map_or(inserted.len(), |limit| limit.saturating_sub(base.len()));
-        let kept = if inserted.len() <= room {
-            inserted
-        } else if self.paste_overflow == PasteOverflow::Truncate {
-            &inserted[..room]
-        } else {
-            return None;
-        };
-        let mut text = base;
+        let joined = |kept: &[char]| {
+            let mut text = base.clone();
 
-        text.splice(at..at, kept.iter().copied());
-        Some((text, at + kept.len()))
+            text.splice(at..at, kept.iter().copied());
+            text
+        };
+        let Some(limit) = self.max_length else {
+            return Some((joined(inserted), at + inserted.len()));
+        };
+
+        if boundaries::cluster_count(&joined(inserted)) <= limit {
+            return Some((joined(inserted), at + inserted.len()));
+        }
+
+        if self.paste_overflow != PasteOverflow::Truncate {
+            return None;
+        }
+
+        // Keep the most whole clusters of the insertion that fit.  An inserted mark can join the
+        // character beside it, so count the clusters of the joined text, not of each part.
+        let mut keep = limit.saturating_sub(boundaries::cluster_count(&base));
+
+        loop {
+            let end = boundaries::cluster_prefix(inserted, keep);
+            let text = joined(&inserted[..end]);
+
+            if keep == 0 || boundaries::cluster_count(&text) <= limit {
+                return Some((text, at + end));
+            }
+
+            keep -= 1;
+        }
     }
 
     /// Handles a left-button press at (`x`, `y`) in the field's own coordinates.
@@ -1979,9 +2077,9 @@ impl TextField {
 
         match command {
             EditCommand::MoveLeft if has_selection => self.move_caret(from, false),
-            EditCommand::MoveLeft => self.move_caret(caret.saturating_sub(1), false),
+            EditCommand::MoveLeft => self.move_caret(self.prev_stop(caret), false),
             EditCommand::MoveRight if has_selection => self.move_caret(to, false),
-            EditCommand::MoveRight => self.move_caret(caret + 1, false),
+            EditCommand::MoveRight => self.move_caret(self.next_stop(caret), false),
             EditCommand::MoveWordLeft if has_selection => self.move_caret(from, false),
             EditCommand::MoveWordLeft => self.move_caret(self.word_before(caret), false),
             EditCommand::MoveWordRight if has_selection => self.move_caret(to, false),
@@ -1989,11 +2087,11 @@ impl TextField {
             EditCommand::MoveLineStart => self.move_caret(0, false),
             EditCommand::MoveLineEnd => self.move_caret(len, false),
             EditCommand::SelectLeft => {
-                self.move_caret(caret.saturating_sub(1), true);
+                self.move_caret(self.prev_stop(caret), true);
                 self.offer_selection(ctx);
             }
             EditCommand::SelectRight => {
-                self.move_caret(caret + 1, true);
+                self.move_caret(self.next_stop(caret), true);
                 self.offer_selection(ctx);
             }
             EditCommand::SelectWordLeft => {
@@ -2022,8 +2120,15 @@ impl TextField {
             {
                 self.delete_range(from, to, ctx);
             }
-            EditCommand::DeleteBack => self.delete_range(caret.saturating_sub(1), caret, ctx),
-            EditCommand::DeleteForward => self.delete_range(caret, (caret + 1).min(len), ctx),
+            EditCommand::DeleteBack => {
+                let start = match self.backspace_by {
+                    BackspaceUnit::CodePoint => caret.saturating_sub(1),
+                    _ => self.prev_stop(caret),
+                };
+
+                self.delete_range(start, caret, ctx);
+            }
+            EditCommand::DeleteForward => self.delete_range(caret, self.next_stop(caret), ctx),
             EditCommand::DeleteWordBack => self.delete_range(self.word_before(caret), caret, ctx),
             EditCommand::DeleteWordForward => {
                 self.delete_range(caret, self.word_after(caret), ctx);

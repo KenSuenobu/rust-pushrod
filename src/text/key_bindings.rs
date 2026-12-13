@@ -33,7 +33,8 @@
 //! | Emacs keys | (none) | Ctrl+A / Ctrl+E / Ctrl+K |
 //!
 //! Every movement also has a selecting form with Shift held, and Left, Right, Backspace and
-//! Delete on their own move or delete one character.  On macOS the key labelled Delete is
+//! Delete on their own move or delete one character (a whole grapheme cluster; see
+//! [`boundaries`](super::boundaries)).  On macOS the key labelled Delete is
 //! [`Key::Backspace`], and Fn+Delete is [`Key::Delete`].
 //!
 //! [`KeyBindings::platform`] (the default) picks the preset for the platform the program is

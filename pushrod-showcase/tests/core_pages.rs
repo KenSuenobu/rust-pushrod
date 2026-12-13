@@ -275,13 +275,32 @@ fn the_text_field_page_shows_the_input_method_off_and_kept_on_for_passwords() {
             (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::PasswordHidden, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::On),
-            // Shortcuts, then the three fields to paste into.
+            // Shortcuts, the three fields to paste into, then Clusters.
+            (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::Off),
             (TextInputPurpose::Text, MaskedInputMethod::Off),
         ]
     );
+}
+
+#[test]
+fn the_text_field_page_has_a_field_of_multi_code_point_characters() {
+    use pushrod::text::boundaries::cluster_count;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Text Field");
+    let fields = children_of_type::<TextField>(&mut engine, root);
+    let clusters = engine
+        .widgets()
+        .get_as::<TextField>(*fields.last().unwrap())
+        .unwrap();
+    let text: Vec<char> = clusters.text().chars().collect();
+
+    // An accent, a family emoji, a flag and a Hangul syllable: more code points than characters.
+    assert_eq!(cluster_count(&text), 10);
+    assert!(text.len() > 10);
 }
 
 #[test]

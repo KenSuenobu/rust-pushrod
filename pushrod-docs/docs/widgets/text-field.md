@@ -74,10 +74,11 @@ pub fn listen() -> Engine<Form> {
 | `with_label(text)` | `String` | none | A label to the left of the edit area. |
 | `placeholder(text)` | `String` | none | Gray text shown while the field is empty. |
 | `with_text(text)` | `&str` | empty | The starting text. Skips the mask, validator and events. |
-| `max_length(n)` | `usize` | none | The most characters allowed. Ignored with a mask. |
+| `max_length(n)` | `usize` | none | The most characters allowed, counted as the user sees them ([clusters](#characters-are-clusters)), so `max_length(3)` takes three emoji. Ignored with a mask. |
 | `paste_line_breaks(setting)` | `PasteLineBreaks` | `Space` | What a paste does with line breaks: `Space` turns each into a space, `FirstLine` keeps only the first line, `Remove` joins the lines. See [Paste is one edit](#paste-is-one-edit). |
 | `paste_overflow(setting)` | `PasteOverflow` | `Truncate` | What a paste longer than `max_length` does: `Truncate` keeps what fits, `Reject` changes nothing. |
-| `password()` | none | off | Draws each character as a bullet `•` (`*` if the font has none); copy and cut do nothing. See [Password fields](#password-fields). The input method is turned off while it has the focus; see [Input methods](#input-methods-ime). |
+| `backspace_by(unit)` | `BackspaceUnit` | `Cluster` | What Backspace removes without a selection: `Cluster` the whole character before the caret, `CodePoint` only its last code point (such as an accent typed after its letter). See [Characters are clusters](#characters-are-clusters). |
+| `password()` | none | off | Draws each character (cluster) as one bullet `•` (`*` if the font has none); copy and cut do nothing. See [Password fields](#password-fields). The input method is turned off while it has the focus; see [Input methods](#input-methods-ime). |
 | `masked_input_method(setting)` | `MaskedInputMethod` | `Off` | Whether a password field keeps the input method: `Off` turns it off, `On` keeps it on as in a normal field (the field still hides the composition). No effect on other fields. Also the `masked_input_method` property (`"off"` or `"on"`). |
 | `masked_word_stops(stops)` | `bool` | `false` | `true` lets the word keys and double click stop between words while a password is hidden. |
 | `masked_copy(allowed)` | `bool` | `false` | `true` lets Copy and Cut work in a password field, hidden or revealed. |
@@ -111,7 +112,8 @@ While a password field has the keyboard focus and Caps Lock is on, it draws an i
 |---|---|
 | `text()` | The text the user typed (never the bullets of a password). |
 | `set_text(&str)` | Replaces the text, puts the caret at the end, emits no event, and skips the mask and validator. |
-| `selected_text()` / `caret()` | The selection, and the caret position in characters. |
+| `selected_text()` / `caret()` | The selection, and the caret position in `char`s (code points) from the start. The caret is always on a [cluster](#characters-are-clusters) boundary. |
+| `get_backspace_by()` | What Backspace removes without a selection (`BackspaceUnit::Cluster` or `CodePoint`). |
 | `validity()` | `Valid`, `Intermediate` or `Invalid`, judged by the mask or validator (`Valid` with neither). |
 | `value_i64()` / `value_f64()` | The text as a number, or `None`. |
 | `is_revealed()` | Whether a password field is showing its characters. |
@@ -130,6 +132,7 @@ Besides the [core properties](../forms/property-introspection.md), the field lis
 | `text` | text | empty | The text, set as `set_text` does. |
 | `paste_line_breaks` | text | `space` | `space`, `first_line`, or `remove`. |
 | `paste_overflow` | text | `truncate` | `truncate` or `reject`. |
+| `backspace_by` | text | `cluster` | `cluster` or `code_point`. |
 | `masked_input_method` | text | `off` | `off` or `on`. |
 | `masked_word_stops` | bool | `false` | See [Password fields](#password-fields). |
 | `masked_copy` | bool | `false` | See [Password fields](#password-fields). |
@@ -168,17 +171,36 @@ With the keyboard focus (click it, or Tab to it):
 | Left, Right | Move the caret; with a selection and no Shift, collapse it to that edge. |
 | Home, End | Jump to the start or end. |
 | Shift with a movement key | Extend the selection. |
-| Backspace, Delete | Remove a character, or the selection. |
+| Backspace, Delete | Remove a character (a whole [cluster](#characters-are-clusters)), or the selection. |
 | Return | Emits `EditingFinished`. |
 
 The other editing keys depend on the platform; they are in the table under [Key bindings](#key-bindings). In short: on Windows and Linux, Ctrl moves and deletes by word and Ctrl with `A`, `C`, `X`, `V` selects all, copies, cuts and pastes; on macOS, Option moves and deletes by word and Cmd runs the clipboard keys and goes to the line ends.
 
 | Mouse | Does |
 |---|---|
-| Click | Focuses the field and places the caret. |
+| Click | Focuses the field and places the caret, between two characters, never inside one. |
 | Drag | Selects from the press to the pointer. |
 | Double click | Selects a word (in a hidden password, everything). |
 | Triple click | Selects everything. |
+
+## Characters are clusters
+
+The caret moves, deletes and selects by **user-perceived character**: an extended grapheme cluster, as the platforms' own text fields do. One such character can be several code points (`char`s):
+
+| Text | Code points | In the field |
+|---|---|---|
+| `é` written as `e` + U+0301 | 2 | One character: the caret never stops between the letter and its accent. |
+| A family emoji (man, ZWJ, woman, ZWJ, girl) | 5 | One character: Backspace removes the whole family. |
+| A flag (two regional indicators) | 2 | One character: Backspace never leaves half a flag. |
+| A Hangul syllable written as separate jamo | 2 or 3 | One character: the caret never stops inside the syllable. |
+
+- **Left, Right, Shift selections and clicks** step over a whole character.
+- **Delete and Backspace** remove a whole character. `backspace_by(BackspaceUnit::CodePoint)` makes Backspace remove only the last code point, so an accent typed after its letter can be taken back alone; the caret then moves to the end of the character it is in. Delete and the arrow keys still work by whole character.
+- **Word movement** and double click follow the Unicode word boundaries (`can't` and `3.14` are one word each). A hidden password still has no word stops ([Password fields](#password-fields)).
+- **Counting:** `max_length` counts characters this way, and a password shows one bullet per character.
+- **Positions** (`caret()`, the accessibility selection) are still `char` indexes into `text()`; they always fall between two characters.
+
+The boundary helpers are in `pushrod::text::boundaries` for your own text widgets. See [Clusters and code points](../guides/text-input-and-ime.md#clusters-and-code-points).
 
 ## Password fields
 
@@ -189,10 +211,10 @@ While a password is hidden, its text counts as **one word**. If the word command
 | Move by word (Ctrl or Option with Left, Right) | The caret goes to the start or end; with Shift, it selects to there. |
 | Delete word (Ctrl or Option with Backspace, Delete) | Removes everything before or after the caret, with one `TextChanged`. |
 | Double click | Selects everything, like a triple click. |
-| Left, Right, Backspace, Delete alone | One character, as in any field. |
+| Left, Right, Backspace, Delete alone | One character (cluster), as in any field. |
 | Copy, Cut | Nothing happens. |
 
-Revealing the password with the `RevealPassword` accessory brings the word stops back until it is hidden again. A screen reader is only ever given one `*` for each hidden character.
+Revealing the password with the `RevealPassword` accessory brings the word stops back until it is hidden again. A screen reader is only ever given one `*` for each hidden character (cluster), and the selection counted the same way.
 
 Two settings relax these rules. Both are off by default, and both are properties (`masked_word_stops` and `masked_copy`) that you can also set by name with `set_property`:
 

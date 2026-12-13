@@ -72,7 +72,7 @@ The steps below keep their numbers; the release takes them in step order, and st
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
-| 136 | ⬜ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
+| 136 | ✅ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
 | 138 | ⬜ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
 | 139 | ⬜ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
 | 146 | ⬜ [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | 7.16 · `pushrod` | ? | Fuzz and property tests for form files, resources, masks, validators, and text editing |
@@ -368,7 +368,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
-| 136 | ⬜ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
+| 136 | ✅ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
 | 137 | ⬜ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
 | 138 | ⬜ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
 | 139 | ⬜ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
@@ -2685,10 +2685,10 @@ Hardening from a review of release 0.4.8 before Pushrod is announced to the publ
 
 **Show on video:**
 
-- [ ] For each row of the table above, Left and Right step over the whole cluster, Backspace and Delete remove the whole cluster, and a click never lands inside one.
-- [ ] `max_length(3)` accepts three emoji.
-- [ ] A password field shows one bullet per cluster.
-- [ ] Property tests: random strings mixing ASCII, combining marks, ZWJ emoji, flags, and Hangul, with random edits, never leave the caret or selection off a cluster boundary, and never panic.
+- [x] For each row of the table above, Left and Right step over the whole cluster, Backspace and Delete remove the whole cluster, and a click never lands inside one.
+- [x] `max_length(3)` accepts three emoji.
+- [x] A password field shows one bullet per cluster.
+- [x] Property tests: random strings mixing ASCII, combining marks, ZWJ emoji, flags, and Hangul, with random edits, never leave the caret or selection off a cluster boundary, and never panic.
 
 ### Step 137: Logging through the `log` facade
 

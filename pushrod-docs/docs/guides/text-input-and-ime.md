@@ -131,6 +131,40 @@ is never a command, so its character arrives as `Event::TextEntered` and is type
 
 `TextField` is the reference implementation (`pushrod-widgets/src/text_field.rs`).
 
+## Clusters and code points
+
+A composition is committed as a string of code points (`char`s), but the user edits
+**user-perceived characters**: extended grapheme clusters. One cluster can be several code points:
+an `e` followed by a combining accent, a ZWJ emoji such as a family (five code points), a flag (two
+regional indicators), or a Hangul syllable an input method commits as separate jamo. A text widget
+that steps by `char` stops inside these, and Backspace turns a family into a different emoji or
+leaves half a flag.
+
+So the caret only ever sits on a cluster boundary. `pushrod::text::boundaries` has the helpers every
+text widget shares; they work on the text as a `&[char]` and take and return `char` indexes:
+
+| Helper | Returns |
+|---|---|
+| `prev_boundary(chars, at)` / `next_boundary(chars, at)` | Where Left and Backspace, or Right and Delete, go. |
+| `floor_boundary(chars, at)` / `ceil_boundary(chars, at)` | A position snapped to the start or end of the cluster it is inside. Snap after any edit that can join code points into one cluster (a typed accent, a jamo). |
+| `cluster_boundaries(chars)` / `is_boundary(chars, at)` | Every caret stop, for placing the caret from a click. |
+| `cluster_count(chars)` / `cluster_prefix(chars, n)` | How many characters there are, and where to cut to keep `n`: for a length limit and for password bullets. |
+| `word_before(chars, at)` / `word_after(chars, at)` | Word starts and ends by the Unicode word boundaries, never inside a cluster. |
+
+```mermaid
+flowchart LR
+    Key["Left / Backspace"] --> Prev["prev_boundary"]
+    Click["Click at x"] --> Stops["cluster_boundaries: nearest stop"]
+    Edit["Typed or committed text"] --> Ceil["ceil_boundary"]
+    Prev --> Caret["Caret on a cluster boundary"]
+    Stops --> Caret
+    Ceil --> Caret
+```
+
+Delete always removes a whole cluster. Some platforms remove one code point with Backspace in a few
+scripts; `BackspaceUnit` (`TextField::backspace_by`) lets an application choose that, with
+`BackspaceUnit::Cluster` as the default.
+
 ## Password fields: SDL2 and SDL3
 
 The platform's candidate window shows the reading and the candidates in plain text, so a password
@@ -240,3 +274,8 @@ bullets (on Linux the input method stays on, but nothing is shown beside the fie
 again and the input method is back. The **PIN** field keeps the input method
 (`masked_input_method` is `on`); select a password field and cycle **masked_input_method** in the
 property panel to switch it.
+
+To see clusters, use the **Clusters** field: it starts with an accented letter written with a
+combining mark, a family emoji, a flag and a Hangul syllable written as jamo. Press Left and
+Right: the caret steps over each one whole, and Backspace removes each whole. It takes at most
+twelve characters (`max_length(12)`), counted the same way.
