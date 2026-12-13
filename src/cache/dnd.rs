@@ -189,6 +189,7 @@ impl WidgetCache {
             widget.set_hidden(false);
         }
 
+        // Raising fails only if the widget is gone; there is then nothing to raise.
         let _ = self.set_stacking_index(image, top);
     }
 

@@ -40,6 +40,7 @@ bitflags = "2"
 # Optional text layout engine (shaping, bidi, line breaking, font fallback) and glyph rasterizer.
 parley = { version = "0.13", optional = true }
 swash = { version = "0.2", optional = true }
+log = "0.4"
 unicode-segmentation = "1"
 
 [features]

@@ -142,8 +142,9 @@ impl TextureStore {
                     .map_err(|e| Error::texture(e.to_string()))?,
             );
 
-            eprintln!(
-                "[create_or_resize_texture] Created texture: size={}x{} (memory={})",
+            log::debug!(
+                target: crate::LOG_TARGET,
+                "[texture::create_or_resize_texture] Created texture: size={}x{} (memory={})",
                 size.w,
                 size.h,
                 size.get_memory_size()

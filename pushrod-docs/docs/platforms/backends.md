@@ -178,3 +178,40 @@ fn main() {
 Redraw (and, after a device reset, recreate) the texture the next time you need it, exactly as Pushrod does for its own.
 
 To test recovery without a GPU, simulate the events: `HeadlessBackend::simulate_render_targets_reset()` and `simulate_render_device_reset()` (see [Testing without a display](#testing-without-a-display)), or `Sdl2Backend::simulate_render_reset(device)`, which the next poll handles exactly as an event from SDL. `Sdl2Backend::texture_count()` returns how many textures the backend holds, so a test can check that a reset leaks nothing.
+
+## Logging
+
+Pushrod writes nothing to the console. It reports what it does, and the errors it cannot return to you, through the [`log`](https://docs.rs/log) facade. A facade prints nothing until the application installs a logger, so a program that installs none stays silent.
+
+Install a logger once, at the start of `main`. This example uses [`env_logger`](https://docs.rs/env_logger):
+
+```rust title="src/main.rs"
+fn main() {
+    // Silent unless the RUST_LOG environment variable is set.
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("off")).init();
+
+    // ... build the engine and run it ...
+}
+```
+
+Then filter by target with `RUST_LOG`:
+
+```bash
+# Texture creation, font loading and backend start from every Pushrod crate.
+RUST_LOG=pushrod=debug cargo run -p pushrod-showcase
+
+# Only warnings and errors from the SDL2 backend.
+RUST_LOG=pushrod::sdl2=warn cargo run -p pushrod-showcase
+
+# Per-frame details; very chatty.
+RUST_LOG=pushrod=trace cargo run -p pushrod-showcase
+```
+
+| Level   | What it shows                                                                  |
+| ------- | ------------------------------------------------------------------------------ |
+| `warn`  | An error Pushrod could not return to you (a clipboard write, a window resize). |
+| `info`  | The event loop starting (and, for `run`, stopping).                            |
+| `debug` | Texture creation, font loading, and the backend starting.                      |
+| `trace` | Per-frame details, such as each presented frame.                               |
+
+Every message starts with a `[module::function]` prefix. The SDL2 backend logs under the target `pushrod::sdl2`.

@@ -662,6 +662,7 @@ impl CommandPalette {
             cache.set_focus(field);
         }
 
+        // Arranging fails only when the widget is gone or has no parts; there is then nothing to place.
         let _ = cache.arrange_parts(id);
 
         Ok(())
@@ -709,6 +710,7 @@ impl CommandPalette {
 
         palette.closing = Some(Closing::Cancel);
         cache.close_popup(id);
+        // Arranging fails only when the widget is gone or has no parts; there is then nothing to place.
         let _ = cache.arrange_parts(id);
 
         true
@@ -1467,6 +1469,7 @@ impl<S: 'static> CommandPaletteCallbacks<S> for Engine<S> {
 
         // A second press while it is open is ignored.
         self.on_action(open, move |_state, ui| {
+            // Opening fails only when it is already open or gone; the press is then ignored.
             let _ = CommandPalette::open_from(ui, id);
         });
         self.on_custom::<CommandRun, _>(move |_state, ui, _source, run| {

@@ -73,7 +73,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Form file format** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters ([`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), Caps Lock indicator 2.25 (#441), primary selection 1.29 (#442), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471), gestures 9.12 (#472), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), logging 7.12 (#455, done), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), Caps Lock indicator 2.25 (#441), primary selection 1.29 (#442), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471), gestures 9.12 (#472), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog.
 
 ## Epics
 
@@ -2739,6 +2739,8 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 
 
 ### 7.12 (#455): Logging through the `log` facade: no stray prints, no silently dropped errors
+
+**Status.** Done.
 
 **Problem Statement.** - **A stray debug print.** `pushrod-sdl2/src/texture.rs` still prints a `[create_or_resize_texture]` line with `eprintln!` every time it creates a texture. A library should never write to the console on its own.
 - **Dropped errors.** `pushrod-sdl2/src/backend.rs` discards four results (`push_custom_event`, `set_size`, the painter's `take_errors`, and `set_clipboard_text`), and `drawable.rs` discards one. When these fail, nobody finds out.

@@ -950,6 +950,7 @@ impl<S> AlertExt<S> for Ui<'_, S> {
         // A freshly added child of the root can always be opened; if that ever changes, do not
         // leave an alert in the window that nothing can dismiss.
         if opened.is_err() {
+            // The widget may already have been removed; there is nothing left to clean up.
             let _ = self.widgets().remove(id);
         }
 

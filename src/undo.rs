@@ -526,6 +526,7 @@ impl TextEdit {
     fn set<S>(&self, ui: &mut Ui<S>, text: &str) {
         use crate::registry::PropertyValue;
 
+        // A widget that is gone or rejects the text is left as it is.
         let _ = ui.set_widget_property(self.widget, "text", &PropertyValue::Text(text.to_string()));
 
         ui.undo_baseline_set(self.widget, text);

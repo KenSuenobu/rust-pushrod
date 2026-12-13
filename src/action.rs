@@ -559,6 +559,7 @@ impl Actions {
             return;
         };
 
+        // A widget that does not accept the property keeps its current look.
         let _ = w.set_property("text", &PropertyValue::Text(a.label.clone()));
         let _ = w.set_property("tooltip", &PropertyValue::Text(a.tooltip.clone()));
         let _ = w.set_property("enabled", &PropertyValue::Bool(a.enabled));

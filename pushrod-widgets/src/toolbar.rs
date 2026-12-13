@@ -1158,6 +1158,7 @@ impl Toolbar {
         while cache.remove_list_part(menu, ROW_LIST, 0).is_ok() {}
 
         for row in rows {
+            // A row that cannot be added is left out; the rest of the menu still builds.
             let _ = cache.insert_list_part(
                 menu,
                 ROW_LIST,
@@ -1171,6 +1172,7 @@ impl Toolbar {
             menu.width = width;
         }
 
+        // Arranging fails only when the widget is gone or has no parts; there is then nothing to place.
         let _ = cache.arrange_parts(self.get_id());
 
         // The toolbar and the pop-up exist, and the pop-up was closed, so opening cannot fail.
