@@ -210,7 +210,7 @@ RUST_LOG=pushrod=trace cargo run -p pushrod-showcase
 | Level   | What it shows                                                                  |
 | ------- | ------------------------------------------------------------------------------ |
 | `warn`  | An error Pushrod could not return to you (a clipboard write, a window resize). |
-| `info`  | The event loop starting and stopping.                                          |
+| `info`  | The event loop starting (and, for `run`, stopping).                            |
 | `debug` | Texture creation, font loading, and the backend starting.                      |
 | `trace` | Per-frame details, such as each presented frame.                               |
 

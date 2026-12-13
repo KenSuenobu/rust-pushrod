@@ -1119,5 +1119,10 @@ pub fn run<S>(mut engine: Engine<S>, settings: WindowSettings, state: S) -> Resu
 pub fn event_loop<S>(engine: &mut Engine<S>, settings: WindowSettings) -> Result<EventLoop, Error> {
     let backend = Sdl2Backend::new(&settings)?;
 
+    log::info!(
+        target: crate::LOG_TARGET,
+        "[backend::event_loop] Starting the event loop"
+    );
+
     Ok(engine.event_loop(Box::new(backend)))
 }
