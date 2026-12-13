@@ -284,6 +284,33 @@ impl FontCache {
         self.stats
     }
 
+    /// Returns how many glyph atlas textures exist now.
+    ///
+    /// Unlike [`FontCacheStats::atlas_pages`], which counts every page ever created, this drops
+    /// to zero when [`forget_textures`](FontCache::forget_textures) runs.
+    ///
+    /// # Returns
+    ///
+    /// The number of atlas pages.
+    pub fn atlas_page_count(&self) -> usize {
+        self.pages.len()
+    }
+
+    /// Forgets the glyph atlas *without* destroying its textures, after a GPU device reset
+    /// (`SDL_RENDER_DEVICE_RESET`) freed them; destroying them would free them twice.
+    ///
+    /// The loaded fonts are kept (they live in main memory), but every glyph is rasterized into
+    /// a new atlas the next time it is drawn.
+    pub fn forget_textures(&mut self) {
+        // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
+        // the dead handles.
+        self.pages.clear();
+
+        for face in self.faces.values_mut() {
+            face.glyphs.clear();
+        }
+    }
+
     /// Removes and returns the notices recorded since the last call, in order.
     ///
     /// # Returns

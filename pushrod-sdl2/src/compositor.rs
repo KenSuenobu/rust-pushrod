@@ -253,6 +253,27 @@ impl Compositor {
         }
     }
 
+    /// Forgets the frame and blur textures *without* destroying them, after a GPU device reset
+    /// freed them.  The next [`begin`](Compositor::begin) creates a new frame, and the next blur
+    /// a new chain.
+    pub(crate) fn forget(&mut self) {
+        // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
+        // the dead handles.
+        self.frame = None;
+        self.chain.clear();
+        self.size = (0, 0);
+        self.active = false;
+    }
+
+    /// Returns how many textures the compositor holds: the frame and its blur chain.
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures.
+    pub(crate) fn texture_count(&self) -> usize {
+        usize::from(self.frame.is_some()) + self.chain.len()
+    }
+
     /// Runs `read` with the last composed frame as the render target, so it can read the
     /// frame's pixels, then restores the target.
     ///

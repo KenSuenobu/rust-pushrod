@@ -1041,6 +1041,8 @@ SDL added primary selection support for X11 and Wayland in 2.26 (`SDL_SetPrimary
 
 ### 1.30 (#452): Recover from GPU render target and device resets
 
+**Status:** done (#452). `InputEvent::RenderTargetsReset` and `InputEvent::RenderDeviceReset` are never masked; the engine repaints every widget (`WidgetCache::repaint_all`, since a targets reset loses texture contents and `invalidate_all` only recomposes) and emits `EngineEvent::RenderReset { device }`. On a device reset `Sdl2Backend` forgets, without destroying, the widget textures, the compositor's frame, the glyph atlas, and the image cache before delivering the event. Test hooks: `HeadlessBackend::simulate_render_targets_reset`, `simulate_render_device_reset` (with `textures_created`, `textures_destroyed`, `textures_forgotten`, `live_textures`) and `Sdl2Backend::simulate_render_reset` (with `texture_count`); tests in `tests/render_reset.rs` and `pushrod-sdl2/tests/render_reset.rs`. Docs: the "GPU resets" section of `pushrod-docs/docs/platforms/backends.md`. The checks by hand on Windows are pending.
+
 **Problem Statement.** Pushrod caches every widget in an SDL render-target texture and redraws a widget only when it is invalidated. SDL can take those textures away:
 
 - **`SDL_RENDER_TARGETS_RESET`:** render-target contents are lost and must be redrawn. Direct3D doesn't keep a copy of render-target memory, so it happens on Windows with Alt+Enter, the screensaver, Win+L, another program going full-screen, a driver update, sleep and resume, and remote desktop.

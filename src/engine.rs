@@ -2760,6 +2760,23 @@ impl<S> Engine<S> {
             }));
     }
 
+    /// Recovers from a GPU reset: invalidates every `Widget`, so each is painted into its texture
+    /// again on the next frame and the whole window is redrawn, then queues
+    /// [`EngineEvent::RenderReset`].
+    ///
+    /// The backend has already forgotten its textures for a device reset (see
+    /// [`InputEvent::RenderDeviceReset`]); it creates them again as the `Widget`s are painted.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - `true` when the whole GPU device was reset, `false` when only the contents
+    ///   of render targets were lost.
+    fn render_reset(&mut self, device: bool) {
+        self.widget_cache.repaint_all();
+        self.widget_cache
+            .queue_event(Event::Engine(EngineEvent::RenderReset { device }));
+    }
+
     /// Takes the backend's scale factor when a run loop starts.  A window opened on a high-DPI
     /// display starts above 1x, which emits [`EngineEvent::ScaleFactorChanged`] from `100`.
     ///
@@ -2890,6 +2907,18 @@ impl<S> Engine<S> {
 
             // A wake-up only ends the wait; the posted events are drained by the loop.
             InputEvent::Wake => Vec::new(),
+
+            // The GPU lost every texture's contents (or, for a device reset, the textures, which
+            // the backend has already forgotten): paint everything again.
+            InputEvent::RenderTargetsReset => {
+                self.render_reset(false);
+                Vec::new()
+            }
+
+            InputEvent::RenderDeviceReset => {
+                self.render_reset(true);
+                Vec::new()
+            }
 
             remaining_event => self.widget_cache.handle_event(remaining_event),
         }

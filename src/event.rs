@@ -421,6 +421,8 @@ pub enum EngineEventKind {
     CommandUndone,
     /// See [`EngineEvent::CommandRedone`].
     CommandRedone,
+    /// See [`EngineEvent::RenderReset`].
+    RenderReset,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -764,6 +766,19 @@ pub enum EngineEvent {
         /// The command's description.
         description: String,
     },
+    /// The GPU lost what the backend had drawn, and every `Widget` was invalidated to repaint
+    /// on the next frame.
+    ///
+    /// With `device: false` only the contents of render targets were lost
+    /// ([`InputEvent::RenderTargetsReset`](crate::input::InputEvent::RenderTargetsReset)); the
+    /// textures are still valid.  With `device: true` the GPU device was reset
+    /// ([`InputEvent::RenderDeviceReset`](crate::input::InputEvent::RenderDeviceReset)), and every
+    /// texture is gone: the backend has already rebuilt its own, and an application that keeps
+    /// textures of its own must forget them (without destroying them) and create them again.
+    RenderReset {
+        /// `true` when the whole device was reset and every texture was lost.
+        device: bool,
+    },
 }
 
 impl EngineEvent {
@@ -822,6 +837,7 @@ impl EngineEvent {
             EngineEvent::UndoStackChanged { .. } => EngineEventKind::UndoStackChanged,
             EngineEvent::CommandUndone { .. } => EngineEventKind::CommandUndone,
             EngineEvent::CommandRedone { .. } => EngineEventKind::CommandRedone,
+            EngineEvent::RenderReset { .. } => EngineEventKind::RenderReset,
         }
     }
 }

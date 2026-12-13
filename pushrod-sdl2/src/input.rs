@@ -206,6 +206,8 @@ pub(crate) fn to_input_event(event: Event) -> Option<InputEvent> {
             start,
             length,
         },
+        Event::RenderTargetsReset { .. } => InputEvent::RenderTargetsReset,
+        Event::RenderDeviceReset { .. } => InputEvent::RenderDeviceReset,
         other if other.as_user_event_type::<Wake>().is_some() => InputEvent::Wake,
         _ => return None,
     })
@@ -544,5 +546,22 @@ mod tests {
             }),
             Some(InputEvent::Resized(Size::new(640, 480)))
         );
+    }
+
+    #[test]
+    fn gpu_resets_are_translated_and_never_masked() {
+        assert_eq!(
+            to_input_event(Event::RenderTargetsReset { timestamp: 0 }),
+            Some(InputEvent::RenderTargetsReset)
+        );
+        assert_eq!(
+            to_input_event(Event::RenderDeviceReset { timestamp: 0 }),
+            Some(InputEvent::RenderDeviceReset)
+        );
+
+        let disabled = types_to_disable(EventMask::NONE);
+
+        assert!(!disabled.contains(&EventType::RenderTargetsReset));
+        assert!(!disabled.contains(&EventType::RenderDeviceReset));
     }
 }

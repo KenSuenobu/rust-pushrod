@@ -409,6 +409,16 @@ pub struct HeadlessBackend {
     pub frame_fills: Vec<(Rect, Color)>,
     /// The window title the engine last set ([`Backend::set_title`]); `None` until it sets one.
     pub title: Option<String>,
+    /// How many pretend `Widget` textures were created: once for a `Widget`'s first paint, and
+    /// again whenever its size changes or a device reset forgot it.
+    pub textures_created: usize,
+    /// How many pretend textures were destroyed: replaced by a texture of another size, or
+    /// released with the `Widget` ([`Backend::release_widget`]).
+    pub textures_destroyed: usize,
+    /// How many pretend textures a simulated device reset forgot without destroying them
+    /// ([`HeadlessBackend::simulate_render_device_reset`]).  A real backend must not destroy a
+    /// handle the device already freed, so these never count as destroyed.
+    pub textures_forgotten: usize,
 }
 
 impl HeadlessBackend {
@@ -453,6 +463,41 @@ impl HeadlessBackend {
     pub fn set_scale_factor(&mut self, scale: f32) {
         self.scale = sanitize_scale(scale);
         self.push_event(InputEvent::ScaleChanged(self.scale));
+    }
+
+    /// Simulates the GPU losing the contents of its render targets, as `SDL2` reports with
+    /// `SDL_RENDER_TARGETS_RESET`: queues [`InputEvent::RenderTargetsReset`].  The pretend
+    /// textures are kept, as a real backend keeps its textures.
+    pub fn simulate_render_targets_reset(&mut self) {
+        self.push_event(InputEvent::RenderTargetsReset);
+    }
+
+    /// Simulates a GPU device reset, as `SDL2` reports with `SDL_RENDER_DEVICE_RESET`.
+    ///
+    /// Like a real backend, it forgets every pretend `Widget` texture *before* the event is
+    /// delivered, without destroying any (they are counted in
+    /// [`HeadlessBackend::textures_forgotten`], never in
+    /// [`HeadlessBackend::textures_destroyed`]), then queues [`InputEvent::RenderDeviceReset`].
+    /// Each `Widget` gets a new texture when the engine paints it again.
+    pub fn simulate_render_device_reset(&mut self) {
+        self.textures_forgotten += self.texture_sizes.len();
+        self.texture_sizes.clear();
+        self.push_event(InputEvent::RenderDeviceReset);
+    }
+
+    /// Returns how many pretend `Widget` textures exist now.
+    ///
+    /// Every texture is accounted for: this always equals
+    /// [`textures_created`](HeadlessBackend::textures_created) minus
+    /// [`textures_destroyed`](HeadlessBackend::textures_destroyed) and
+    /// [`textures_forgotten`](HeadlessBackend::textures_forgotten), so a test can check that a
+    /// reset leaks nothing.
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures, one per painted `Widget` that was not released.
+    pub fn live_textures(&self) -> usize {
+        self.texture_sizes.len()
     }
 
     /// Creates a headless backend whose window starts at a scale factor, like a window opened on a
@@ -629,7 +674,9 @@ impl Backend for HeadlessBackend {
 
     /// Paints the `Widget` with a [`RecordingPainter`] at the window's scale factor, stores the
     /// calls in [`HeadlessBackend::painted`] and the physical texture size in
-    /// [`HeadlessBackend::texture_sizes`].
+    /// [`HeadlessBackend::texture_sizes`].  A new or resized pretend texture is counted in
+    /// [`HeadlessBackend::textures_created`] (and the one it replaces in
+    /// [`HeadlessBackend::textures_destroyed`]).
     ///
     /// # Arguments
     ///
@@ -643,18 +690,32 @@ impl Backend for HeadlessBackend {
             ..RecordingPainter::default()
         };
 
-        self.texture_sizes.insert(id, to_physical_size(size, scale));
+        let physical = to_physical_size(size, scale);
+
+        match self.texture_sizes.insert(id, physical) {
+            None => self.textures_created += 1,
+            Some(old) if old != physical => {
+                self.textures_destroyed += 1;
+                self.textures_created += 1;
+            }
+            Some(_) => {}
+        }
+
         paint(&mut painter);
         self.painted.push((id, painter.calls));
     }
 
-    /// Drops the `Widget`'s pretend texture and records it in [`HeadlessBackend::released`].
+    /// Drops the `Widget`'s pretend texture and records it in [`HeadlessBackend::released`]; a
+    /// texture that existed is counted in [`HeadlessBackend::textures_destroyed`].
     ///
     /// # Arguments
     ///
     /// * `id` - The removed `Widget`.
     fn release_widget(&mut self, id: WidgetId) {
-        self.texture_sizes.remove(&id);
+        if self.texture_sizes.remove(&id).is_some() {
+            self.textures_destroyed += 1;
+        }
+
         self.released.push(id);
     }
 
