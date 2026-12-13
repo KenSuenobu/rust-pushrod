@@ -356,6 +356,12 @@ impl FontCache {
             },
         );
         self.stats.fonts_loaded += 1;
+        log::debug!(
+            target: crate::LOG_TARGET,
+            "[font::ensure_face] Loaded font: family={} size={}",
+            key.family,
+            key.size
+        );
         self.notices.push(FontNotice::FontLoaded {
             font_name: key.family.clone(),
             font_size: key.size,

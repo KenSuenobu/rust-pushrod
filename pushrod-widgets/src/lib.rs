@@ -59,6 +59,8 @@
     clippy::missing_errors_doc
 )]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+// A library never writes to the console; it logs through the `log` facade instead.
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 pub mod alert;
 pub mod boxed_label;

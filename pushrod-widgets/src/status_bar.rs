@@ -689,6 +689,7 @@ impl StatusBar {
         owner.stale = changed;
 
         if changed {
+            // Arranging fails only when the widget is gone or has no parts; there is then nothing to place.
             let _ = cache.arrange_parts(bar);
         }
 

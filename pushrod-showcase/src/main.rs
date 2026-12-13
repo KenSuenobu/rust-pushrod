@@ -26,6 +26,9 @@ use pushrod_showcase::tour::{self, Command};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    // Silent unless `RUST_LOG` is set, e.g. `RUST_LOG=pushrod=debug`.
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("off")).init();
+
     match tour::parse_args(std::env::args().skip(1)) {
         Ok(Command::Window) => match open_window() {
             Ok(()) => ExitCode::SUCCESS,

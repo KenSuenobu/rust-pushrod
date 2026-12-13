@@ -25,6 +25,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] CI runs on the new runner images: Linux jobs pin `ubuntu-24.04` (the `ubuntu-latest` 26.04 image has no Ubuntu package archive configured), and Windows unpacks SDL with PowerShell (the Windows 2025 VS 2026 image has no `unzip`) [kenji]
 - [0] Desktop app suite roadmap proposed in docs/ROADMAP_DESKTOP_APP_SUITE.md, and the Chassis sample project (#199) becomes the Pushrod Showcase rebuilt in Chassis [kenji]
 - [0] File chooser decision: Pushrod's chooser by default, native optional on Windows and macOS only; #488, #489 and #490 added to Chassis v2, with Order of Execution steps 248 to 250 [kenji]
+- [#455] Libraries log through the `log` facade: no stray prints, no silently dropped errors [kenji]
 
 ## [0.4.17] - 2026-12-13
 

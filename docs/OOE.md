@@ -189,7 +189,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 131 | ⬜ [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | 1.28 · `pushrod` | ? | Text editing key bindings per platform, replaceable by the application |
 | 132 | ⬜ [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | 2.25 · `pushrod` | ? | Caps Lock indicator in password fields |
 | 133 | ⬜ [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | 1.29 · `pushrod` | ? | Primary selection on X11 and Wayland: select to copy, middle-click to paste |
-| 137 | ⬜ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
+| 137 | ✅ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
 | 141 | ⬜ [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | fix 12.2 · `pushrod` | ? | Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them |
 | 144 | ⬜ [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | 7.14 · `pushrod` | ? | CI: build and test every optional feature, and minimal dependency versions |
 | 145 | ⬜ [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | 7.15 · `pushrod` | ? | Run the core crate's tests under Miri |

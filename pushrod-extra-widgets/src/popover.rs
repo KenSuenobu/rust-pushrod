@@ -508,6 +508,7 @@ impl Popover {
 
         popover.pending_close = Some(PopoverCloseReason::Programmatic);
         cache.close_popup(id);
+        // Arranging fails only when the widget is gone or has no parts; there is then nothing to place.
         let _ = cache.arrange_parts(id);
 
         true

@@ -62,6 +62,8 @@
     clippy::missing_errors_doc
 )]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
+// A library never writes to the console; it logs through the `log` facade instead.
+#![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 mod alpha;
 mod backend;
@@ -74,6 +76,10 @@ pub mod painter;
 pub mod scale;
 pub mod texture;
 pub mod ttf_layout;
+
+/// The `log` target of this crate's messages, so `RUST_LOG=pushrod=debug` selects them with the
+/// rest of Pushrod.
+pub(crate) const LOG_TARGET: &str = "pushrod::sdl2";
 
 pub use backend::{Sdl2Backend, WindowSettings, event_loop, run};
 pub use image_cache::ImageCache;

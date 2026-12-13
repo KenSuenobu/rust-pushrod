@@ -200,8 +200,13 @@ pub struct Sdl2Backend {
 impl Drop for Sdl2Backend {
     /// Turns secure event input off if it is still on, so it never outlives the window.
     fn drop(&mut self) {
-        if self.secure_input {
-            let _ = secure_event_input::set(false);
+        if self.secure_input
+            && let Err(error) = secure_event_input::set(false)
+        {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[backend::drop] Could not turn secure event input off: {error}"
+            );
         }
     }
 }
@@ -431,8 +436,13 @@ impl Sdl2Backend {
         let waker = if events.register_custom_event::<Wake>().is_ok() {
             let sender = Mutex::new(events.event_sender());
             let waker: Waker = Arc::new(move || {
-                if let Ok(sender) = sender.lock() {
-                    let _ = sender.push_custom_event(Wake);
+                if let Ok(sender) = sender.lock()
+                    && let Err(error) = sender.push_custom_event(Wake)
+                {
+                    log::warn!(
+                        target: crate::LOG_TARGET,
+                        "[backend::waker] Could not wake the event loop: {error}"
+                    );
                 }
             });
 
@@ -610,7 +620,13 @@ impl Backend for Sdl2Backend {
     }
 
     fn resize_window(&mut self, size: Size) {
-        let _ = self.canvas.window_mut().set_size(size.w, size.h);
+        if let Err(error) = self.canvas.window_mut().set_size(size.w, size.h) {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[backend::resize_window] Could not resize the window: {error}"
+            );
+            self.report(Error::backend(error.to_string()));
+        }
     }
 
     fn scale_factor(&self) -> f32 {
@@ -794,8 +810,14 @@ impl Backend for Sdl2Backend {
         let mut painter = Sdl2Painter::new(&mut self.canvas, &mut self.fonts).with_scale(scale);
 
         measure(&mut painter);
-        // Measuring draws nothing, so any error it found is reported when the text is painted.
-        let _ = painter.take_errors();
+        // Measuring draws nothing, and the same error is reported when the text is painted, so
+        // here it is only logged.
+        for error in painter.take_errors() {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[backend::measure] Painter error while measuring: {error}"
+            );
+        }
     }
 
     /// Failures (a texture that cannot be created, a drawing call that fails) skip that
@@ -949,6 +971,11 @@ impl Backend for Sdl2Backend {
     }
 
     fn present(&mut self) {
+        log::trace!(
+            target: crate::LOG_TARGET,
+            "[backend::present] Presenting the frame"
+        );
+
         if let Err(message) = self.compositor.finish(&mut self.canvas) {
             self.report(Error::texture(message));
         }
@@ -1004,11 +1031,21 @@ impl Backend for Sdl2Backend {
     }
 
     fn set_clipboard_text(&mut self, text: &str) {
-        let _ = self.clipboard.set_clipboard_text(text);
+        if let Err(error) = self.clipboard.set_clipboard_text(text) {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[backend::set_clipboard_text] Could not set the clipboard: {error}"
+            );
+        }
     }
 
     fn set_primary_selection_text(&mut self, text: &str) {
-        let _ = self.clipboard.set_primary_selection_text(text);
+        if let Err(error) = self.clipboard.set_primary_selection_text(text) {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[backend::set_primary_selection_text] Could not set the primary selection: {error}"
+            );
+        }
     }
 
     fn primary_selection_text(&mut self) -> Option<String> {
@@ -1044,7 +1081,24 @@ impl Backend for Sdl2Backend {
 pub fn run<S>(mut engine: Engine<S>, settings: WindowSettings, state: S) -> Result<S, Error> {
     let mut backend = Sdl2Backend::new(&settings)?;
 
-    Ok(engine.run(&mut backend, state))
+    log::info!(
+        target: crate::LOG_TARGET,
+        "[backend::run] Starting the event loop"
+    );
+    log::debug!(
+        target: crate::LOG_TARGET,
+        "[backend::run] Window: {}",
+        settings.title
+    );
+
+    let state = engine.run(&mut backend, state);
+
+    log::info!(
+        target: crate::LOG_TARGET,
+        "[backend::run] Event loop stopped"
+    );
+
+    Ok(state)
 }
 
 /// Opens a window and starts an application-driven event loop, as an alternative to [`run`] and
