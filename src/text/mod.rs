@@ -18,7 +18,11 @@
 //!
 //! Text editing: the [`EditCommand`]s every text widget shares and the [`KeyBindings`] that map
 //! key presses to them.  See [`key_bindings`].
+//!
+//! Text boundaries: where a caret may stop (grapheme cluster boundaries) and where words start and
+//! end, shared by every text widget.  See [`boundaries`].
 
+pub mod boundaries;
 pub mod key_bindings;
 pub mod layout;
 #[cfg(feature = "parley")]
@@ -26,6 +30,7 @@ pub mod parley_layout;
 #[cfg(feature = "parley")]
 pub mod raster;
 
+pub use boundaries::BackspaceUnit;
 pub use key_bindings::{EditCommand, KeyBindings};
 pub use layout::{
     FontData, GlyphRun, LaidOut, LayoutCache, Line, PositionedGlyph, TextGeometry, TextLayout,

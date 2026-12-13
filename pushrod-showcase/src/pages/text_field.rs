@@ -21,7 +21,10 @@
 //! field binds F2 to Select All for itself only.  The last fields are for pasting: a paste is one
 //! edit (one `TextChanged`, one undo step), checked as a whole by a mask or a length limit.  On
 //! X11 and Wayland, select `Anytown` in the City field and middle-click in the Name field: the
-//! primary selection pastes there, and the password field never offers its text.
+//! primary selection pastes there, and the password field never offers its text.  The Clusters
+//! field holds characters made of several code points (an accent written as a combining mark, a
+//! family emoji, a flag, a Hangul syllable written as jamo): the caret steps over each whole,
+//! Backspace and Delete remove each whole, and `max_length(12)` counts them as one each.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -54,7 +57,7 @@ impl Page for TextFieldPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 376));
+        let root = page_root(ui, size(520, 440));
 
         label(
             ui,
@@ -181,6 +184,33 @@ impl Page for TextFieldPage {
                     .size(200, 26)
                     .with_label("ZIP:")
                     .max_length(5),
+            ),
+        );
+
+        label(
+            ui,
+            root,
+            10,
+            380,
+            500,
+            "Left, Right and Backspace step over each character whole",
+        );
+
+        // Characters of several code points each: e + combining acute, a family emoji (man, ZWJ,
+        // woman, ZWJ, girl), a flag (two regional indicators), and a Hangul syllable as jamo.
+        let cache = ui.widgets();
+
+        cache.add_child(
+            root,
+            Box::new(
+                TextField::new()
+                    .at(10, 404)
+                    .size(300, 26)
+                    .with_label("Clusters")
+                    .max_length(12)
+                    .with_text(
+                        "Caf\u{65}\u{301} \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} \u{1F1EF}\u{1F1F5} \u{1100}\u{1161}",
+                    ),
             ),
         );
 
