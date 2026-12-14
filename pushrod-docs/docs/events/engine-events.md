@@ -49,6 +49,8 @@ flowchart TD
 | `TimerFired { id, repeat }` | A timer's callback ran. See [Timers and idle callbacks](../concepts/timers-and-idle-callbacks.md). |
 | `TimerCancelled { id }` | A waiting timer was cancelled with `cancel_timer`. |
 | `AnimationTicked { recipients, elapsed }` | `Tick` was delivered to the `recipients` widgets that asked for animation. |
+| `AnimationStarted { animation, id, property }` | An animation started changing widget `id`'s `property`. See [Animation](../concepts/animation.md). |
+| `AnimationFinished { animation, id, property, cancelled }` | An animation ended: it reached its target (`cancelled: false`), or was cancelled, replaced by a new animation of the same property, or lost its widget (`cancelled: true`). Also sent when reduced motion finishes it at once. |
 | `IdleRan { callbacks }` | The idle callbacks ran because no events were waiting. |
 | `ScaleFactorChanged { old_percent, new_percent }` | The window's scale factor changed (it moved to a display with another pixel density, or opened on a high-DPI one), and every widget was invalidated to repaint at the new resolution. `100` is 1x, `200` is 2x. See [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md). |
 | `MinimumWindowSizeChanged { size }` | The root layout's minimum size changed and was given to the backend as the window's minimum size. |
@@ -87,7 +89,7 @@ flowchart TD
 | `LocaleChanged { old, new }` | The user interface's locale changed from the tag `old` to `new` (such as `en-US` to `de-DE`): detected from the operating system as the run loop started, or set with `set_locale`. Every widget was told and repainted, so numbers, dates and Pushrod's own text follow. See [Localization](../guides/localization.md). |
 | `StringChanged { key }` | One of Pushrod's own strings (such as `pushrod.cancel`) was replaced or restored with `set_string`, or by loading or freeing a resource set, and every widget was repainted. |
 | `LayoutDirectionChanged { widget, rtl }` | A widget and the descendants that follow it turned around, between left to right and right to left: the application called `set_layout_direction` or `set_widget_direction`, or the locale changed under a `FromLocale` direction. They were laid out again, mirrored, and repainted. Emitted once for the top of each subtree that turned around; `widget` is `0` when the whole window did. See [Right-to-left layout](../concepts/right-to-left.md). |
-| `ReducedMotionChanged { reduced }` | Reduced motion was turned on or off with `set_reduced_motion`. While it is on, scrolling never coasts after a flick. See [Gestures](./gestures.md#reduced-motion). |
+| `ReducedMotionChanged { reduced }` | Reduced motion was turned on or off with `set_reduced_motion`. While it is on, animations finish at once and scrolling never coasts after a flick. See [Animation](../concepts/animation.md#reduced-motion) and [Gestures](./gestures.md#reduced-motion). |
 | `TouchRecognized { target, gesture }` | The engine decided what a touch on a touch screen is, once per touch: `Tap` (also delivered as a left click), `Drag` (one finger moved, so the widget under it scrolls instead of selecting), or `MultiFinger` (a pinch, rotation, or two-finger pan). `target` is the widget the touches go to. See [Gestures](./gestures.md). |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
 

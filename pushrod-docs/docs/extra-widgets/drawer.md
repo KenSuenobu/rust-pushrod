@@ -6,7 +6,7 @@ description: "A collapsible side panel: a pane with a title bar on the left, rig
 
 # Drawer
 
-`Drawer` (module `pushrod_extra_widgets::drawer`, registered as `extra.drawer`) is a collapsible side panel: the project or inspector drawer of an editor, or the sidebar of any tool. One side of it is a pane with a title bar; the rest is the **work area**, which your application fills. Drag the divider between them to resize the pane. Click the arrow in the title bar and the pane collapses to a narrow strip with the title written down it, giving the work area the room; click the strip, or press a shortcut, and it comes back at its previous width. No animation.
+`Drawer` (module `pushrod_extra_widgets::drawer`, registered as `extra.drawer`) is a collapsible side panel: the project or inspector drawer of an editor, or the sidebar of any tool. One side of it is a pane with a title bar; the rest is the **work area**, which your application fills. Drag the divider between them to resize the pane. Click the arrow in the title bar and the pane collapses to a narrow strip with the title written down it, giving the work area the room; click the strip, or press a shortcut, and it comes back at its previous width. Opening and closing slide over 180 ms with ease-out, or happen at once with [reduced motion](../concepts/animation.md#reduced-motion) on.
 
 The drawer is a [composite widget](../guides/composite-widgets.md). It is drawn flat: a gray title bar, white pane and work area, one-pixel black borders, and a gray divider (the [split view](../widgets/split-view.md)'s divider). No bevels or shadows.
 
@@ -114,7 +114,8 @@ In a form file, `extra.drawer` takes the common properties and `side` (text: `le
 | `side()` | The side the pane is on. |
 | `content()` / `work_area()` | The content part and the work-area `Panel`, to add widgets to. |
 | `toggle_button()` / `divider()` | The arrow button and the divider parts. |
-| `layout()` / `drawer::arrange(..)` | Where each part goes, for widgets that build on the drawer. |
+| `layout()` / `drawer::arrange(..)` | Where each part goes, for widgets that build on the drawer. While the pane slides, it is laid out open at the width shown. |
+| `shown_width()` / `set_shown_width(w)` | The pane's width as shown now: the strip's while collapsed, the width while open, and the values between while it slides. It is the `shown_width` property (`drawer::SHOWN_WIDTH`) that opening and closing [animate](../concepts/animation.md). |
 
 Every [common widget method](../widgets) works too.
 
@@ -143,6 +144,7 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 - **Saving and restoring:** read `get_width()` and `is_collapsed()` (or keep them from `on_resize` and `on_toggle`, as above), save them however your application saves settings, and give them back with `set_width` and `set_collapsed`.
 - **Focus:** collapsing hides the content; if the focus was inside it, the focus leaves the drawer.
+- **Animation:** the arrow, the strip, an action, and a toggle request slide the pane open or closed over 180 ms with ease-out, by [animating](../concepts/animation.md) `shown_width`. `is_collapsed` and the events report the new state at once; the content stays visible until a closing pane is down to the strip. Toggling again while it slides turns it back from where it is. `set_collapsed` never animates. `engine.set_reduced_motion(true)` makes it open and close at once, and `AnimationFinished` still fires.
 - **Mouse:** a click anywhere on the collapsed strip expands it; a click on the open title bar does nothing (only the arrow collapses it). The divider is hidden while collapsed.
 
 ## Try it

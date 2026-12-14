@@ -44,6 +44,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#472] Touch and trackpad gestures, smooth and kinetic scrolling, and gesture replay [kenji]
 - [#473] Render a widget to an image: Engine::render_to_image, Image::save_png, headless export [kenji]
 - [#466] Form validation: validators, field error marks, `ValidationSummary`, and OK only when valid [kenji]
+- [#469] Animation: `ui.animate` with easing, reduced motion, sliding drawer and expander [kenji]
 
 ## [0.4.18] - 2026-12-13
 

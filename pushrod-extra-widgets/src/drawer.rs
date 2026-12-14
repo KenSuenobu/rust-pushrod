@@ -35,7 +35,11 @@
 //! button and the title, drawn letter by letter down the strip (along it for the bottom side),
 //! and the work area takes the room.  A click on the toggle button or on the strip, or an
 //! [action](pushrod::action) bound with [`DrawerCallbacks::toggle_on_action`], expands it again
-//! to its previous width.  No animation.
+//! to its previous width.  Opening and closing **slide** the pane over [`DEFAULT_DURATION`]
+//! (180 ms) with ease-out, by animating its [`SHOWN_WIDTH`] property; the content stays shown
+//! until a closing pane is down to the strip.  `is_collapsed` and the events report the new
+//! state at once.  With reduced motion on (`Engine::set_reduced_motion`) the drawer opens and
+//! closes at once.  [`Drawer::set_collapsed`] never animates.
 //!
 //! Its **width** (its height on the bottom side) is kept within [`Drawer::min_width`] and what
 //! leaves the work area at least [`MIN_WORK_AREA`] pixels.  Read the width and collapsed state
@@ -57,8 +61,10 @@
 //! stateDiagram-v2
 //!     [*] --> Open
 //!     Open --> Open: drag the divider (DrawerResized)
-//!     Open --> Collapsed: toggle button or action (DrawerCollapsed)
-//!     Collapsed --> Open: toggle button, strip, or action (DrawerExpanded)
+//!     Open --> Closing: toggle button or action (DrawerCollapsed)
+//!     Closing --> Collapsed: pane slid down to the strip (180 ms)
+//!     Collapsed --> Opening: toggle button, strip, or action (DrawerExpanded)
+//!     Opening --> Open: pane slid out to its width (180 ms)
 //! ```
 //!
 //! # Examples
@@ -92,17 +98,20 @@
 
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::action::ActionId;
+use pushrod::animation::{DEFAULT_DURATION, Easing};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::controllers::{ClickController, ControllerEvent};
 use pushrod::engine::{Engine, Ui};
+use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventKind, EventMask, EventTarget, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, Size, point, size};
 use pushrod::input::MouseButton;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
-use pushrod::registry::{EventInfo, PayloadField};
+use pushrod::properties::{Property, core_properties, expect_u32, set_core_property, track};
+use pushrod::registry::{EventInfo, PayloadField, PropertyValue};
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::panel::Panel;
@@ -122,6 +131,11 @@ pub const DIVIDER_PART: &str = "divider";
 
 /// The name of the work area part.
 pub const WORK_PART: &str = "work";
+
+/// The name of the property holding the pane's width as shown now: the strip's thickness while
+/// collapsed, the drawer's width while open, and the values between while it slides.  Opening
+/// and closing animate it; setting it to the settled value ends a slide.
+pub const SHOWN_WIDTH: &str = "shown_width";
 
 /// The height of the title bar, in pixels.
 pub const HEADER_HEIGHT: u32 = 24;
@@ -688,6 +702,8 @@ pub struct Drawer {
     min_width: u32,
     /// The divider drag in progress, if any.
     drag: Option<Drag>,
+    /// The pane's width as shown while it slides open or closed; `None` once settled.
+    sliding: Option<u32>,
 }
 
 impl std::fmt::Debug for Drawer {
@@ -743,6 +759,7 @@ impl Drawer {
             width: DEFAULT_WIDTH,
             min_width: DEFAULT_MIN_WIDTH,
             drag: None,
+            sliding: None,
         };
 
         drawer.set_color(BACKGROUND);
@@ -873,8 +890,59 @@ impl Drawer {
         if self.collapsed != collapsed {
             self.collapsed = collapsed;
             self.drag = None;
+            self.sliding = None;
             self.request_arrange_parts();
             self.set_invalidated(true);
+        }
+    }
+
+    /// Returns the pane's width as shown now: the strip's thickness while collapsed, the width
+    /// while open, and the values between while it slides.  See [`SHOWN_WIDTH`].
+    ///
+    /// # Returns
+    ///
+    /// The width in pixels (the height on the bottom side).
+    pub fn shown_width(&self) -> u32 {
+        self.sliding.unwrap_or_else(|| self.settled_width())
+    }
+
+    /// Shows the pane at a width between the strip and the open width, as the opening and
+    /// closing animation does each frame.  The settled value (the strip's thickness while
+    /// collapsed, the width while open) ends the slide.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - The width to show, in pixels.
+    pub fn set_shown_width(&mut self, width: u32) {
+        let sliding = (width != self.settled_width()).then_some(width);
+
+        if self.sliding != sliding {
+            self.sliding = sliding;
+            self.request_arrange_parts();
+            self.set_invalidated(true);
+        }
+    }
+
+    /// Returns whether the drawer is a strip now: collapsed, and done sliding.
+    ///
+    /// # Returns
+    ///
+    /// `true` while the strip is shown.
+    fn is_strip(&self) -> bool {
+        self.collapsed && self.sliding.is_none()
+    }
+
+    /// Returns the width the pane settles at: the strip's thickness while collapsed, the width
+    /// while open.
+    ///
+    /// # Returns
+    ///
+    /// The width in pixels.
+    fn settled_width(&self) -> u32 {
+        if self.collapsed {
+            STRIP
+        } else {
+            self.get_width()
         }
     }
 
@@ -945,26 +1013,45 @@ impl Drawer {
         self.parts.get(DIVIDER_PART)
     }
 
-    /// Returns where the parts go now.
+    /// Returns where the parts go now.  While the pane slides, it is laid out open at the
+    /// width shown.
     ///
     /// # Returns
     ///
     /// The layout, relative to the drawer.
     pub fn layout(&self) -> DrawerLayout {
-        arrange(self.side, self.get_size(), self.get_width(), self.collapsed)
+        match self.sliding {
+            Some(width) => arrange(self.side, self.get_size(), width, false),
+            None => arrange(self.side, self.get_size(), self.get_width(), self.collapsed),
+        }
     }
 
     /// Collapses an open drawer or expands a collapsed one, as the toggle button does: emits
     /// `Toggled { id, checked }` (`checked` is the new collapsed state) and posts
-    /// [`DrawerCollapsed`] or [`DrawerExpanded`].
+    /// [`DrawerCollapsed`] or [`DrawerExpanded`].  The pane slides to its new width over
+    /// [`DEFAULT_DURATION`] with ease-out (at once with reduced motion on); outside an engine
+    /// it stays where it was until [`Drawer::set_shown_width`] or [`Drawer::set_collapsed`]
+    /// is called.
     ///
     /// # Arguments
     ///
     /// * `ctx` - The context used to emit and post the events.
     pub fn toggle(&mut self, ctx: &mut EventCtx) {
         let id = self.get_id();
+        let from = self.shown_width();
 
         self.set_collapsed(!self.collapsed);
+
+        // Slide from where the pane is to where it settles.  Always asked for, so a toggle
+        // made while an earlier one is still sliding replaces it.
+        self.set_shown_width(from);
+        ctx.animate(
+            id,
+            SHOWN_WIDTH,
+            f64::from(self.settled_width()),
+            DEFAULT_DURATION,
+            Easing::EaseOut,
+        );
         ctx.emit(Event::Toggled {
             id,
             checked: self.collapsed,
@@ -1052,6 +1139,45 @@ impl Widget for Drawer {
         AccessInfo::of(self, Role::Group).with_value(format!("{}: {state}", self.title))
     }
 
+    /// Lists the drawer's properties: the core properties, then [`SHOWN_WIDTH`].
+    ///
+    /// # Returns
+    ///
+    /// The properties.
+    fn properties(&self) -> Vec<Property> {
+        let mut list = core_properties(self);
+
+        list.push(Property::int(SHOWN_WIDTH, i64::from(self.shown_width())));
+
+        list
+    }
+
+    /// Sets a property by name: [`SHOWN_WIDTH`], or else a core property.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property name.
+    /// * `value` - The new value.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the value changed, `false` if the drawer already had it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Property`](pushrod::error::Error::Property) if there is no such
+    /// property, or the value is the wrong kind or out of range.
+    fn set_property(&mut self, name: &str, value: &PropertyValue) -> Result<bool> {
+        match name {
+            SHOWN_WIDTH => {
+                let width = expect_u32(name, value)?;
+
+                track(self, |w| w.set_shown_width(width))
+            }
+            _ => set_core_property(self, name, value),
+        }
+    }
+
     /// Fills the background and draws the one-pixel borders of the pane and the work area; the
     /// parts draw themselves inside them.
     ///
@@ -1090,7 +1216,7 @@ impl Widget for Drawer {
                 button: MouseButton::Left,
                 position,
                 ..
-            } if Some(*id) == self.divider() && !self.collapsed => {
+            } if Some(*id) == self.divider() && !self.collapsed && self.sliding.is_none() => {
                 self.drag = Some(Drag {
                     start: self.outward(*position),
                     start_width: self.get_width(),
@@ -1203,8 +1329,8 @@ impl Composite for Drawer {
         &mut self.parts
     }
 
-    /// Hides the content and the divider while collapsed (moving the focus out of hidden
-    /// content), draws the header as the title bar or the strip, and points the toggle button
+    /// Hides the content and the divider while collapsed and done sliding (moving the focus
+    /// out of hidden content), draws the header as the title bar or the strip, and points the toggle button
     /// the way the drawer will move.
     ///
     /// # Arguments
@@ -1212,18 +1338,20 @@ impl Composite for Drawer {
     /// * `cache` - The cache holding the parts.
     /// * `_ctx` - Unused: the events are posted when the state changes.
     fn sync_parts(&mut self, cache: &mut WidgetCache, _ctx: &mut EventCtx) {
+        let strip = self.is_strip();
+
         for part in [self.content(), self.divider()].into_iter().flatten() {
             if let Some(widget) = cache.get_mut(part)
-                && widget.is_hidden() != self.collapsed
+                && widget.is_hidden() != strip
             {
-                widget.set_hidden(self.collapsed);
+                widget.set_hidden(strip);
             }
         }
 
         if let Some(header) = self.parts.get(HEADER_PART)
             && let Some(header) = cache.get_as_mut::<DrawerHeader>(header)
         {
-            header.update(&self.title, self.collapsed);
+            header.update(&self.title, strip);
         }
 
         let glyph = self.side.glyph(self.collapsed);
@@ -1235,7 +1363,7 @@ impl Composite for Drawer {
             button.set_glyph(glyph);
         }
 
-        if self.collapsed
+        if strip
             && let Some(content) = self.content()
             && cache
                 .focused()
@@ -1286,7 +1414,7 @@ impl Composite for Drawer {
         }
 
         let from_toggle = Some(part) == self.toggle_button();
-        let from_strip = self.collapsed && Some(part) == self.parts.get(HEADER_PART);
+        let from_strip = self.is_strip() && Some(part) == self.parts.get(HEADER_PART);
 
         if from_toggle || from_strip {
             self.toggle(ctx);

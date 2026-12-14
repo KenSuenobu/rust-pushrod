@@ -58,10 +58,11 @@ impl WidgetCache {
         self.reduced_motion
     }
 
-    /// Turns reduced motion on or off: while it is on, `Widget`s that animate on their own
-    /// (such as a list coasting after a flick) jump to the end instead.  They read it with
-    /// [`EventCtx::reduced_motion`].  Queues [`EngineEvent::ReducedMotionChanged`] when the
-    /// setting changes.
+    /// Turns reduced motion on or off: while it is on, every animation finishes at once, and
+    /// `Widget`s that animate on their own (such as a list coasting after a flick) jump to the
+    /// end instead.  They read it with [`EventCtx::reduced_motion`].  Queues
+    /// [`EngineEvent::ReducedMotionChanged`] when the setting changes; turning it on then
+    /// finishes the running animations, queuing [`EngineEvent::AnimationFinished`] for each.
     ///
     /// # Arguments
     ///
@@ -89,6 +90,10 @@ impl WidgetCache {
 
         self.reduced_motion = reduced;
         self.queue_event(Event::Engine(EngineEvent::ReducedMotionChanged { reduced }));
+
+        if reduced {
+            self.finish_animations();
+        }
 
         true
     }

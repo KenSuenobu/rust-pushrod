@@ -78,7 +78,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
 - **Accessibility:** the screen-reader adapters for each platform come in 1.x. The API freeze review (#485) confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take them without changing.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469, done), system preferences 8.3 (#470), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
 
 ## Epics
 
@@ -1174,6 +1174,8 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 
 
 ### 1.34 (#469): Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion
+
+**Status:** done (#469). `pushrod::animation` has `Easing` (`Linear`, `EaseIn`, `EaseOut`, `EaseInOut`), `AnimationId`, and `DEFAULT_DURATION` (180 ms). `Ui::animate`, `Engine::animate`, `WidgetCache::animate` and `EventCtx::animate` change an `Int` or `Float` property each frame through property introspection, invalidating only that widget; `cancel_animation` stops at the current value; a new animation of the same property replaces the running one; removed widgets end their animations. `Engine::set_reduced_motion` (and `Ui::set_reduced_motion`) finishes every animation at once. Events: `AnimationStarted` and `AnimationFinished { cancelled }`. The run loop sleeps again when no animation runs. The drawer (`shown_width`) and the expander (`height`) slide open and closed. The accordion, busy spinner (4.10) and toasts (extra widgets 6.11) don't exist yet; they use it when built. Docs: `pushrod-docs/docs/concepts/animation.md`; Showcase: a **Reduce motion** check box on the Expander and Drawer pages.
 
 **Problem Statement.** Pushrod can deliver a tick each frame (1.5), but nothing builds on it: drawers, expanders, and accordions snap open, which is hard to follow, and each widget that wants motion has to write its own timing code.
 

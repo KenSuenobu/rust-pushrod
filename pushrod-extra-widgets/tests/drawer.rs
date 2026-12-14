@@ -17,18 +17,20 @@
 //! does: input is dispatched, the frame is drawn (which arranges the parts), and the queued
 //! events reach the callbacks.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use pushrod::action::{Action, Shortcut};
+use pushrod::animation::DEFAULT_DURATION;
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::engine::Engine;
-use pushrod::event::{Event, EventCtx, EventMask, Propagation};
+use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::paint::Painter;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 use pushrod_extra_widgets::drawer::{
-    self, Drawer, DrawerCallbacks, DrawerHeader, DrawerSide, GUTTER, HEADER_HEIGHT, STRIP,
+    self, Drawer, DrawerCallbacks, DrawerHeader, DrawerSide, GUTTER, HEADER_HEIGHT, SHOWN_WIDTH,
+    STRIP,
 };
 use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::panel::Panel;
@@ -39,6 +41,9 @@ use pushrod_widgets::text_field::TextField;
 struct Log {
     /// One entry per drawer event: `"collapsed"`, `"expanded"`, or `"resized <width>"`.
     events: Vec<String>,
+    /// One entry per animation event: `"started <property>"` or
+    /// `"finished <property> <cancelled>"`.
+    animations: Vec<String>,
 }
 
 /// A content `Widget` that asks its drawer to toggle when it receives the key `t`.
@@ -119,6 +124,20 @@ impl Fixture {
         engine.on_resize(drawer, |log: &mut Log, _ui, _id, width| {
             log.events.push(format!("resized {width}"));
         });
+        engine.on_engine_event(|log: &mut Log, _ui, event| match event {
+            EngineEvent::AnimationStarted { property, .. } => {
+                log.animations.push(format!("started {property}"));
+            }
+            EngineEvent::AnimationFinished {
+                property,
+                cancelled,
+                ..
+            } => {
+                log.animations
+                    .push(format!("finished {property} {cancelled}"));
+            }
+            _ => {}
+        });
 
         let mut fixture = Self {
             engine,
@@ -132,11 +151,37 @@ impl Fixture {
         fixture
     }
 
-    /// Draws a frame and delivers what it queued, as one turn of `Engine::run`.
+    /// Draws a frame and delivers what it queued, as one turn of `Engine::run`, then lets any
+    /// opening or closing animation arrive.
     fn frame(&mut self) {
+        let now = Instant::now();
+
+        self.step(now);
+
+        if self.engine.widgets().is_animating() {
+            self.step(now + DEFAULT_DURATION);
+        }
+    }
+
+    /// Draws a frame and advances the engine's clock to `now`, without waiting for animations.
+    fn step(&mut self, now: Instant) {
         self.engine.widgets().draw_loop(&mut self.backend);
-        self.engine.advance(Instant::now(), &mut self.log);
+        self.engine.advance(now, &mut self.log);
         self.engine.widgets().draw_loop(&mut self.backend);
+    }
+
+    /// Toggles the drawer with Ctrl+D and runs one frame at `now`, leaving the pane sliding.
+    fn toggle_without_settling(&mut self, now: Instant) {
+        self.engine.dispatch(
+            InputEvent::KeyDown {
+                key: Key::Char('d'),
+                modifiers: Modifiers::CTRL,
+                repeat: false,
+            },
+            &mut self.log,
+        );
+        self.engine.run_idle(&mut self.log);
+        self.step(now);
     }
 
     /// Sends one input event, then runs a frame.
@@ -499,4 +544,148 @@ fn it_is_drawn_flat_with_one_pixel_borders() {
         call,
         PaintCall::Fill(_) | PaintCall::FillRect(..) | PaintCall::Rect(..) | PaintCall::Clip(_)
     )));
+}
+
+#[test]
+fn opening_slides_the_pane_out_over_180_ms_with_ease_out() {
+    let mut f = Fixture::new(DrawerSide::Left);
+    let content = f.drawer().content().unwrap();
+    let work = f.drawer().work_area().unwrap();
+
+    f.click_toggle();
+    f.events();
+    f.log.animations.clear();
+
+    let start = Instant::now();
+
+    f.toggle_without_settling(start);
+
+    // Expanded at once, still as narrow as the strip on the first frame.
+    assert!(!f.drawer().is_collapsed());
+    assert_eq!(f.events(), vec!["expanded"]);
+    assert_eq!(f.drawer().shown_width(), STRIP);
+    assert!(!f.is_hidden(content));
+    assert!(f.engine.widgets().is_animating());
+
+    // Halfway, ease-out is past halfway: 24 + 126 * 0.875 = 134.
+    f.step(start + DEFAULT_DURATION / 2);
+
+    assert_eq!(f.drawer().shown_width(), 134);
+    assert_eq!(f.bounds_of(work).x, 134 + GUTTER as i32 + 1);
+
+    f.step(start + DEFAULT_DURATION);
+
+    assert_eq!(f.drawer().shown_width(), 150);
+    assert_eq!(f.bounds_of(work).x, 150 + GUTTER as i32 + 1);
+    assert!(!f.engine.widgets().is_animating());
+    assert_eq!(
+        f.log.animations,
+        vec!["started shown_width", "finished shown_width false"]
+    );
+}
+
+#[test]
+fn closing_keeps_the_content_until_the_pane_is_down_to_the_strip() {
+    let mut f = Fixture::new(DrawerSide::Left);
+    let content = f.drawer().content().unwrap();
+    let start = Instant::now();
+
+    f.toggle_without_settling(start);
+    f.step(start + Duration::from_millis(60));
+
+    assert!(f.drawer().is_collapsed());
+    assert!(f.drawer().shown_width() > STRIP);
+    assert!(!f.is_hidden(content));
+
+    f.step(start + DEFAULT_DURATION);
+
+    assert_eq!(f.drawer().shown_width(), STRIP);
+    assert!(f.is_hidden(content));
+}
+
+#[test]
+fn toggling_while_sliding_turns_back_from_where_it_is() {
+    let mut f = Fixture::new(DrawerSide::Left);
+    let start = Instant::now();
+
+    f.toggle_without_settling(start);
+    f.step(start + DEFAULT_DURATION / 2);
+
+    let reached = f.drawer().shown_width();
+
+    f.toggle_without_settling(start + DEFAULT_DURATION / 2);
+
+    // The closing animation was cancelled where it was; opening starts from there.
+    assert_eq!(f.drawer().shown_width(), reached);
+    assert_eq!(
+        f.log.animations,
+        vec![
+            "started shown_width",
+            "finished shown_width true",
+            "started shown_width"
+        ]
+    );
+
+    f.step(start + DEFAULT_DURATION / 2 + DEFAULT_DURATION);
+
+    assert!(!f.drawer().is_collapsed());
+    assert_eq!(f.drawer().shown_width(), 150);
+}
+
+#[test]
+fn with_reduced_motion_it_opens_at_once_and_still_reports_finishing() {
+    let mut f = Fixture::new(DrawerSide::Left);
+
+    f.engine.set_reduced_motion(true);
+    f.toggle_without_settling(Instant::now());
+
+    assert!(f.drawer().is_collapsed());
+    assert_eq!(f.drawer().shown_width(), STRIP);
+    assert!(!f.engine.widgets().is_animating());
+
+    f.toggle_without_settling(Instant::now());
+
+    assert_eq!(f.drawer().shown_width(), 150);
+    assert_eq!(
+        f.log.animations,
+        vec![
+            "started shown_width",
+            "finished shown_width false",
+            "started shown_width",
+            "finished shown_width false"
+        ]
+    );
+}
+
+#[test]
+fn removing_the_drawer_stops_its_animation() {
+    let mut f = Fixture::new(DrawerSide::Left);
+    let start = Instant::now();
+
+    f.toggle_without_settling(start);
+    f.engine.widgets().remove(f.drawer).unwrap();
+    f.step(start + Duration::from_millis(20));
+
+    assert!(!f.engine.widgets().is_animating());
+    assert_eq!(
+        f.log.animations.last().unwrap(),
+        "finished shown_width true"
+    );
+}
+
+#[test]
+fn the_shown_width_is_a_property() {
+    let mut f = Fixture::new(DrawerSide::Left);
+    let id = f.drawer;
+    let shown = f
+        .engine
+        .widgets()
+        .get(id)
+        .unwrap()
+        .properties()
+        .into_iter()
+        .find(|p| p.name == SHOWN_WIDTH)
+        .unwrap();
+
+    assert_eq!(shown.value, pushrod::registry::PropertyValue::Int(150));
 }

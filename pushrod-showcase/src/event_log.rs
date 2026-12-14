@@ -76,7 +76,7 @@ pub const FILTERS: [&str; 15] = [
 /// The engine events the log can show.  The rest (widget added or removed, layout, idle, ...)
 /// are caused by the log's own lines, so showing them would never end.  `RenderReset` shows a
 /// GPU reset (Win+L and unlock, full screen, sleep and resume on Windows) as it is recovered from.
-pub const ENGINE_KINDS: [EngineEventKind; 18] = [
+pub const ENGINE_KINDS: [EngineEventKind; 20] = [
     EngineEventKind::FocusChanged,
     EngineEventKind::PropertyChanged,
     EngineEventKind::ActionTriggered,
@@ -92,6 +92,8 @@ pub const ENGINE_KINDS: [EngineEventKind; 18] = [
     EngineEventKind::RenderReset,
     EngineEventKind::LocaleChanged,
     EngineEventKind::StringChanged,
+    EngineEventKind::AnimationStarted,
+    EngineEventKind::AnimationFinished,
     EngineEventKind::LayoutDirectionChanged,
     EngineEventKind::ReducedMotionChanged,
     EngineEventKind::TouchRecognized,
@@ -283,6 +285,18 @@ pub fn describe_engine(event: &EngineEvent) -> Option<Described> {
         EngineEvent::RenderReset { device } => (Vec::new(), format!("device: {device}")),
         EngineEvent::LocaleChanged { old, new } => (Vec::new(), format!("old: {old}, new: {new}")),
         EngineEvent::StringChanged { key } => (Vec::new(), format!("key: {key}")),
+        EngineEvent::AnimationStarted { id, property, .. } => {
+            (vec![*id], format!("property: {property}"))
+        }
+        EngineEvent::AnimationFinished {
+            id,
+            property,
+            cancelled,
+            ..
+        } => (
+            vec![*id],
+            format!("property: {property}, cancelled: {cancelled}"),
+        ),
         EngineEvent::LayoutDirectionChanged { widget, rtl } => {
             (vec![*widget], format!("rtl: {rtl}"))
         }

@@ -74,6 +74,7 @@
 
 pub mod accessibility;
 pub mod action;
+pub mod animation;
 pub mod appearance;
 pub mod backend;
 pub mod cache;
