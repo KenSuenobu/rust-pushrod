@@ -438,6 +438,8 @@ pub enum EngineEventKind {
     LayersChanged,
     /// See [`EngineEvent::TextureEvicted`].
     TextureEvicted,
+    /// See [`EngineEvent::WidgetRendered`].
+    WidgetRendered,
     /// See [`EngineEvent::Started`].
     Started,
     /// See [`EngineEvent::CloseVetoed`].
@@ -862,6 +864,12 @@ pub enum EngineEvent {
         /// The size of the freed texture, in bytes.
         bytes: u64,
     },
+    /// A `Widget` and its descendants were rendered to an [`Image`](crate::image::Image) with
+    /// [`Engine::render_to_image`](crate::engine::Engine::render_to_image).
+    WidgetRendered {
+        /// The `Widget` that was rendered.
+        id: WidgetId,
+    },
     /// The `on_start` callbacks ran, once, before the first frame.
     Started {
         /// How many `on_start` callbacks ran.
@@ -1024,6 +1032,7 @@ impl EngineEvent {
             EngineEvent::RenderReset { .. } => EngineEventKind::RenderReset,
             EngineEvent::LayersChanged { .. } => EngineEventKind::LayersChanged,
             EngineEvent::TextureEvicted { .. } => EngineEventKind::TextureEvicted,
+            EngineEvent::WidgetRendered { .. } => EngineEventKind::WidgetRendered,
             EngineEvent::Started { .. } => EngineEventKind::Started,
             EngineEvent::CloseVetoed => EngineEventKind::CloseVetoed,
             EngineEvent::PointerShapeChanged { .. } => EngineEventKind::PointerShapeChanged,

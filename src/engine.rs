@@ -69,6 +69,7 @@ use crate::focus::FocusRing;
 use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
+use crate::image::Image;
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
 use crate::layout::LayoutDirection;
 use crate::locale::Locale;
@@ -4617,6 +4618,59 @@ impl<S> Engine<S> {
         self.release_secure_input(backend);
 
         state
+    }
+
+    /// Renders a `Widget` and its descendants to an [`Image`], at a scale factor.
+    ///
+    /// The picture is what the window shows for that `Widget`: its own painting, then each visible
+    /// descendant's, state overlays included.  It is `size * scale` pixels, so a scale of `2.0`
+    /// doubles the resolution.  It works without a window (with the
+    /// [`HeadlessBackend`](crate::backend::headless::HeadlessBackend), or any backend that
+    /// implements [`Backend::render_to_image`]), and for a `Widget` that is hidden or outside the
+    /// window.  Nothing is invalidated.  The layout is rendered as it stands, so call it after the
+    /// window has been laid out (after a frame).
+    ///
+    /// Queues [`EngineEvent::WidgetRendered`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that draws the picture.
+    /// * `id` - The `Widget` to render.
+    /// * `scale` - Physical pixels per logical pixel; a value that is not finite and above zero
+    ///   counts as `1.0`.
+    ///
+    /// # Returns
+    ///
+    /// The rendered [`Image`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if `id` does not exist, [`Error::Image`](crate::error::Error::Image) if the `Widget`
+    /// has no area, or [`Error::Backend`](crate::error::Error::Backend) if the backend cannot render offscreen.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::backend::headless::HeadlessBackend;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::widget::ROOT_WIDGET_ID;
+    ///
+    /// let mut engine: Engine = Engine::new(size(40, 20), 30);
+    /// let mut backend = HeadlessBackend::new(size(40, 20));
+    /// let image = engine
+    ///     .render_to_image(&mut backend, ROOT_WIDGET_ID, 2.0)
+    ///     .unwrap();
+    ///
+    /// assert_eq!((image.width(), image.height()), (80, 40));
+    /// ```
+    pub fn render_to_image(
+        &mut self,
+        backend: &mut dyn Backend,
+        id: WidgetId,
+        scale: f32,
+    ) -> Result<Image> {
+        self.widget_cache.render_to_image(id, scale, backend)
     }
 
     /// Starts an application-driven event loop, as an alternative to [`Engine::run`] and callbacks.

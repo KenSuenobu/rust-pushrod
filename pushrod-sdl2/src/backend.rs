@@ -31,6 +31,7 @@ use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EventMask};
 use pushrod::geometry::{Point, Rect, Size, to_physical, to_physical_size};
+use pushrod::image::Image;
 use pushrod::input::{InputEvent, TextInputPurpose};
 use pushrod::paint::{CachePolicy, Painter};
 use pushrod::pointer::PointerRequest;
@@ -1118,6 +1119,84 @@ impl Backend for Sdl2Backend {
         if let Err(error) = result {
             self.report(Error::texture(error.to_string()));
         }
+    }
+
+    /// Draws into an offscreen target texture of `size` times `scale`, cleared to transparent,
+    /// with the same [`Sdl2Painter`] the `Widget` textures use, and reads it back as straight
+    /// RGBA.  The window and the `Widget` textures are not touched, so it works for any `Widget`.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - The picture's size in logical pixels.
+    /// * `scale` - Physical pixels per logical pixel.
+    /// * `paint` - Draws the picture.
+    ///
+    /// # Returns
+    ///
+    /// The picture.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Texture`] if the target cannot be created or read, or the first error
+    /// the painter hit (a missing image, an unreadable font).
+    fn render_to_image(
+        &mut self,
+        size: Size,
+        scale: f32,
+        paint: &mut dyn FnMut(&mut dyn Painter),
+    ) -> Result<Image, Error> {
+        let physical = to_physical_size(size, scale);
+        let mut texture = crate::ledger::track(self.canvas.create_texture_target(
+            PixelFormatEnum::ARGB8888,
+            physical.w,
+            physical.h,
+        ))
+        .map_err(|e| Error::texture(e.to_string()))?;
+        let fonts = &mut self.fonts;
+        let images = &mut self.images;
+        let mut errors = Vec::new();
+        let mut see_through = false;
+        let mut pixels = Err(String::from("the picture was not drawn"));
+        let result = self
+            .canvas
+            .with_texture_canvas(&mut texture, |texture_canvas| {
+                texture_canvas.set_blend_mode(BlendMode::None);
+                texture_canvas.set_draw_color(sdl2::pixels::Color::RGBA(0, 0, 0, 0));
+                texture_canvas.clear();
+
+                let mut painter = Sdl2Painter::new(texture_canvas, fonts)
+                    .with_images(images)
+                    .with_scale(scale)
+                    .layered();
+
+                paint(&mut painter);
+                see_through = painter.is_see_through();
+                errors = painter.take_errors();
+
+                let area = sdl2::rect::Rect::new(0, 0, physical.w, physical.h);
+
+                pixels = texture_canvas.read_pixels(Some(area), PixelFormatEnum::RGBA32);
+            });
+
+        // SAFETY: `self.canvas` is borrowed, so the renderer that created the texture is alive;
+        // the texture was created above and is freed only here.
+        unsafe { crate::ledger::destroy(texture) };
+
+        result.map_err(|e| Error::texture(e.to_string()))?;
+
+        if let Some(error) = errors.into_iter().next() {
+            return Err(error);
+        }
+
+        let mut rgba = pixels.map_err(Error::texture)?;
+
+        // A transparent surface holds premultiplied pixels (see `crate::alpha`).
+        if see_through {
+            alpha::unpremultiply(&mut rgba);
+        }
+
+        Image::new(physical.w, physical.h, rgba)
+            .ok_or_else(|| Error::texture("the picture has the wrong byte count"))
     }
 
     /// Destroys the removed `Widget`'s GPU texture and forgets its store.

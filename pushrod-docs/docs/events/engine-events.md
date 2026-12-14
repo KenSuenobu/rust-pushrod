@@ -73,6 +73,7 @@ flowchart TD
 | `RenderReset { device }` | The GPU lost what was drawn, and every widget was invalidated to repaint on the next frame. `device` is `false` when only the contents of textures were lost, and `true` when the GPU device was reset and every texture is gone; the backend has already rebuilt its own. See [GPU resets](../platforms/backends.md#gpu-resets). |
 | `LayersChanged { own, merged }` | A visible widget moved from one texture to another: it now paints into an ancestor's texture, or got a texture of its own back. `own` and `merged` count the visible widgets of each kind. See [Layers and invalidation](../concepts/layers-and-invalidation.md). |
 | `TextureEvicted { id, bytes }` | The texture of widget `id`, which was not drawn on that frame, was freed to keep within the texture memory budget. It is repainted when it is next shown. |
+| `WidgetRendered { id }` | Widget `id` and its descendants were rendered to an image with `Engine::render_to_image`. See [Rendering widgets to images](../guides/rendering-to-images.md). |
 | `Started { callbacks }` | The `on_start` callbacks ran, once, before the first frame. See [Application lifecycle](../concepts/application-lifecycle.md). |
 | `CloseVetoed` | An `on_close_request` callback answered `CloseDecision::Stay`, so the window stays open. |
 | `StateSaved { path, widgets }` | The window and layout state was written to `path`, with `widgets` named widgets, on close or by `save_state`. See [Remembering window and layout state](../guides/remembering-state.md). |
