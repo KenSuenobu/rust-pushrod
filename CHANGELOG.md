@@ -27,12 +27,15 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [0] File chooser decision: Pushrod's chooser by default, native optional on Windows and macOS only; #488, #489 and #490 added to Chassis v2, with Order of Execution steps 248 to 250 [kenji]
 - [#455] Libraries log through the `log` facade: no stray prints, no silently dropped errors [kenji]
 - [#454] Texture leak soak test, AddressSanitizer job, and documented `unsafe` [kenji]
+- [#460] The core crate's tests run under Miri in CI, with file and process tests ignored under Miri [kenji]
 - [#457] Images over the GPU's texture size are scaled or refused with `Error::ImageTooLarge` [kenji]
 - [#458] List view, tab view and scroll bar are registered and have Showcase pages; a test finds any unregistered widget [kenji]
 - [#113] Cache hints, texture memory budget, re-composite-only moves [kenji]
 - [#26] `Engine::on_start`, and `on_close_request` returns `CloseDecision` (`Ui::quit` bypasses) [kenji]
+- [#459] CI checks each feature alone, tests every feature pair, and builds with minimal versions and docs.rs settings [kenji]
 - [#461] Nightly fuzzing, text editing property tests, and a 64 MiB form decode limit [kenji]
 - [#462] SECURITY.md, cargo-deny job with deny.toml, and weekly Dependabot updates [kenji]
+- [#456] Panic boundaries: a panic in a live-resize callback no longer unwinds through SDL, and the panic policy is written [kenji]
 
 ## [0.4.17] - 2026-12-13
 

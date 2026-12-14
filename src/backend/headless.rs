@@ -901,6 +901,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "load_bytes keeps its data for the life of the process, which Miri reports as a leak"
+    )]
     fn the_engines_font_registry_is_shared_with_the_backend() {
         let engine: crate::engine::Engine = crate::engine::Engine::new(Size::new(10, 10), 30);
         let mut backend = HeadlessBackend::new(Size::new(10, 10));

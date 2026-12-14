@@ -59,7 +59,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 **In 1.0** (32 issues): only what the core and the key Chassis features need.
 
 - **Fixes to MVP widgets:** #431, #432, #434, #436, #437, #438, #439, #457.
-- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454, done), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461, done), security policy 7.17 (#462).
+- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454, done), panic boundaries 7.13 (#456, done), fuzzing form files 7.16 (#461, done), security policy 7.17 (#462).
 - **API freeze:** application lifecycle 1.11 (#26), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
 - **What Chassis needs from the core:** design-mode hooks 6.9 (#68), event filters 9.3 (#95), drawing modes 10.1 (#105), layers and invalidation 1.20 (#113), flow layout 5.10 (#121).
 - **Widgets:** multi-line text area 2.18 (#87), context menus 2.19 (#88) and the text field's menu 2.26 (#443), tooltips 2.13 (#77), choice button 3.6 (#44).
@@ -73,7 +73,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Form file format** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters ([`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), logging 7.12 (#455, done), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), Caps Lock indicator 2.25 (#441), primary selection 1.29 (#442), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471), gestures 9.12 (#472), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), logging 7.12 (#455, done), feature CI 7.14 (#459, done), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), Caps Lock indicator 2.25 (#441), primary selection 1.29 (#442), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471), gestures 9.12 (#472), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog.
 
 ## Epics
 
@@ -2781,6 +2781,8 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 
 
 ### 7.13 (#456): Panic boundaries: no unwinding across FFI, and a written panic policy
+
+**Status.** Done.
 
 **Problem Statement.** Applications run their own code inside Pushrod callbacks (`on_click`, `on_text_change`, event filters, timers). A panic there unwinds through Pushrod's frames, which is normal Rust behavior. But if any of those frames are inside an `extern "C"` call, unwinding is undefined behavior and, since Rust 1.81, aborts the process. The candidates:
 
