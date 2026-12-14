@@ -14,7 +14,7 @@
 
 //! The Expander page: a collapsible section above a button that follows it.
 
-use super::{label, page_root};
+use super::{label, page_root, remember};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::color::Color;
@@ -68,6 +68,8 @@ impl Page for ExpanderPage {
                     .expanded(true),
             ),
         );
+
+        remember(ui, advanced, "expander.advanced");
 
         ui.widgets()
             .add_child(form, Box::new(Button::new("Save").size(80, 24)));

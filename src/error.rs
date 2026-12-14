@@ -117,6 +117,14 @@ pub enum Error {
         /// What went wrong.
         message: String,
     },
+    /// The window and layout state file could not be read or written.  See the
+    /// [`state`](crate::state) module.
+    StateFile {
+        /// The path of the state file.
+        path: String,
+        /// What went wrong.
+        message: String,
+    },
 }
 
 /// The result of a fallible Pushrod function.
@@ -267,6 +275,23 @@ impl Error {
             message: message.into(),
         }
     }
+
+    /// Creates a [`Error::StateFile`].
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The state file's path.
+    /// * `message` - What went wrong.
+    ///
+    /// # Returns
+    ///
+    /// The error.
+    pub fn state_file(path: impl Into<String>, message: impl Into<String>) -> Self {
+        Error::StateFile {
+            path: path.into(),
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Display for Error {
@@ -302,6 +327,7 @@ impl fmt::Display for Error {
                 write!(f, "widget type \"{name}\" is not registered")
             }
             Error::Property { name, message } => write!(f, "property \"{name}\": {message}"),
+            Error::StateFile { path, message } => write!(f, "state file \"{path}\": {message}"),
         }
     }
 }

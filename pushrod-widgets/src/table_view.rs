@@ -72,6 +72,7 @@ use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::pointer::PointerShape;
 use pushrod::properties::{Property, core_properties, set_core_property, track};
 use pushrod::registry::PropertyValue;
+use pushrod::state::{Persist, WidgetState};
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 use std::any::Any;
 use std::cmp::Ordering;
@@ -1083,6 +1084,24 @@ impl Widget for TableView {
         &mut self.core
     }
 
+    /// Returns the table view as [`Persist`], so its column widths and sort is remembered.
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist(&self) -> Option<&dyn Persist> {
+        Some(self)
+    }
+
+    /// Returns the table view as a mutable [`Persist`].
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist_mut(&mut self) -> Option<&mut dyn Persist> {
+        Some(self)
+    }
+
     /// The widget's background does not invert while pressed, so the outline stays black.
     ///
     /// # Returns
@@ -1610,6 +1629,22 @@ impl TableView {
         let rows = height.saturating_sub(self.header_height + 2 * FRAME);
 
         ((rows / self.row_height.max(1)) as usize).max(1)
+    }
+
+    /// Sets whether the table view's column widths and sort is remembered between launches (on by default, for a
+    /// named table view); see [`Widget::set_persist`].
+    ///
+    /// # Arguments
+    ///
+    /// * `persist` - `false` to opt out.
+    ///
+    /// # Returns
+    ///
+    /// The table view, for chaining.
+    #[must_use]
+    pub fn persist(mut self, persist: bool) -> Self {
+        self.set_persist(persist);
+        self
     }
 
     /// Sets the upper left-hand corner, relative to the parent `Widget`.
@@ -2490,5 +2525,54 @@ impl TableView {
         }
 
         Propagation::Stop
+    }
+}
+
+/// Remembers the column widths, as `widths`, and the sort, as `sort` (the column and `1` for
+/// ascending or `0` for descending).
+///
+/// Widths are restored only when the table still has the same number of columns, and each is
+/// kept at or above its column's minimum width.  The sort is restored only for a sortable column
+/// that still exists; restoring it sorts the model.
+impl Persist for TableView {
+    /// Writes the column widths and the sort.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The state to fill.
+    fn save_state(&self, state: &mut WidgetState) {
+        state.set_ints(
+            "widths",
+            self.columns.iter().map(|c| i64::from(c.width)).collect(),
+        );
+
+        if let Some((column, ascending)) = self.sort {
+            state.set_ints("sort", vec![column as i64, i64::from(ascending)]);
+        }
+    }
+
+    /// Gives the columns their remembered widths and sorts as remembered.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The remembered state.
+    fn restore_state(&mut self, state: &WidgetState) {
+        if let Some(widths) = state
+            .ints("widths")
+            .filter(|w| w.len() == self.columns.len())
+        {
+            for (index, &width) in widths.iter().enumerate() {
+                if let Ok(width) = u32::try_from(width) {
+                    self.apply_width(index, width);
+                }
+            }
+        }
+
+        if let Some(&[column, ascending]) = state.ints("sort")
+            && let Ok(column) = usize::try_from(column)
+            && self.columns.get(column).is_some_and(|c| c.sortable)
+        {
+            self.sort_by(column, ascending != 0);
+        }
     }
 }

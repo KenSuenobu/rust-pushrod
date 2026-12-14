@@ -574,6 +574,11 @@ pub fn select_page(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>, index: us
             previous.leave(ui, old);
         }
 
+        // The page's split positions, column widths, and tabs are remembered before it goes.
+        if let Err(error) = ui.save_state() {
+            log::warn!("[shell::select_page] Could not save the window state: {error}");
+        }
+
         let _ = ui.widgets().remove(old);
     }
 
@@ -585,6 +590,11 @@ pub fn select_page(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>, index: us
 
         // The page is built at the top of the tree; move it into the scrolling area.
         let _ = ui.widgets().reparent(root, state.shell.page_area);
+
+        // A page is built on demand, so its remembered layout state is given back here.
+        if let Err(error) = ui.restore_state() {
+            log::warn!("[shell::select_page] Could not restore the window state: {error}");
+        }
         root
     };
     state.page_root = Some(root);

@@ -98,6 +98,7 @@ pub mod properties;
 pub mod registry;
 pub mod resource;
 pub mod root_widget;
+pub mod state;
 pub mod text;
 pub mod timer;
 pub mod undo;

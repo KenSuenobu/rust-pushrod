@@ -23,6 +23,8 @@ pushrod-widgets = { path = "../pushrod-widgets", version = "0.4.18" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "0.4.18" }
 # Installs a logger so `RUST_LOG=pushrod=debug` shows what Pushrod is doing.
 env_logger = { version = "0.11", default-features = false }
+# Logs a window state file that cannot be read or written.
+log = "0.4"
 
 # PNG reading and writing for the tour; the same version and features pushrod-sdl2 uses.
 [dependencies.sdl2]

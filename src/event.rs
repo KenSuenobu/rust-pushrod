@@ -358,6 +358,10 @@ pub enum EngineEventKind {
     FocusChanged,
     /// See [`EngineEvent::FocusRingVisibilityChanged`].
     FocusRingVisibilityChanged,
+    /// See [`EngineEvent::StateSaved`].
+    StateSaved,
+    /// See [`EngineEvent::StateRestored`].
+    StateRestored,
     /// See [`EngineEvent::ActionTriggered`].
     ActionTriggered,
     /// See [`EngineEvent::DialogDismissRequested`].
@@ -563,6 +567,26 @@ pub enum EngineEvent {
     FocusRingVisibilityChanged {
         /// `true` while the focused `Widget` draws its outline.
         visible: bool,
+    },
+    /// The window and layout state was written to the state file, by
+    /// [`Engine::save_state`](crate::engine::Engine::save_state) or on close.
+    StateSaved {
+        /// The state file.
+        path: std::path::PathBuf,
+        /// How many named `Widget`s were saved.
+        widgets: usize,
+    },
+    /// Remembered window and layout state was read from the state file and given back to the
+    /// window and the named `Widget`s, by
+    /// [`Engine::restore_state`](crate::engine::Engine::restore_state), at start, or after a form
+    /// loaded.  Not sent when there is no state file yet.
+    StateRestored {
+        /// The state file.
+        path: std::path::PathBuf,
+        /// How many named `Widget`s were restored.
+        widgets: usize,
+        /// Whether the window's placement was restored.
+        window: bool,
     },
     /// Return or Escape activated a form's default or cancel `Widget`.
     ActionTriggered {
@@ -886,6 +910,8 @@ impl EngineEvent {
             EngineEvent::FocusRingVisibilityChanged { .. } => {
                 EngineEventKind::FocusRingVisibilityChanged
             }
+            EngineEvent::StateSaved { .. } => EngineEventKind::StateSaved,
+            EngineEvent::StateRestored { .. } => EngineEventKind::StateRestored,
             EngineEvent::ActionTriggered { .. } => EngineEventKind::ActionTriggered,
             EngineEvent::DialogDismissRequested { .. } => EngineEventKind::DialogDismissRequested,
             EngineEvent::ModalOpened { .. } => EngineEventKind::ModalOpened,
