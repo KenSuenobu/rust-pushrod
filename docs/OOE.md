@@ -114,15 +114,28 @@ The order to work in now that 1.0.0 is cut. Every step below is an addition to t
 flowchart LR
     R["1.0.0 published<br/>tag v1.0.0"] --> P["1.0.1<br/>checks by hand, bug fixes"]
     R --> W["Pushrod 1.1<br/>steps 177, 178, 179, 215"]
-    W --> C["Chassis MVP<br/>M3, code editor, M4, M5"]
-    R -.-> D["Deferred 1.x<br/>any time, as minor releases"]
+    W --> X1["Extra widgets<br/>165 to 167"]
+    X1 --> M3["Chassis M3<br/>168 to 175, checkpoint 176"]
+    M3 --> CE["Code editor<br/>180 to 185, 314 to 316"]
+    CE --> X2["Extra widgets<br/>186, 187"]
+    X2 --> M4["Chassis M4<br/>188 to 197, checkpoint 198"]
+    M4 --> LV["Log view<br/>199"]
+    LV --> M5["Chassis M5<br/>200 to 203, checkpoint 204"]
+    R -.-> D["Deferred 1.x<br/>155, 217, 220, 253 to 255"]
 ```
 
 1. **Publish 1.0.0.** Merge the version bump to `main`. The release workflow checks the release, publishes `pushrod`, `pushrod-widgets` and `pushrod-sdl2`, and tags `v1.0.0`. Check that docs.rs builds all three.
 2. **1.0.1: the checks by hand.** GPU reset recovery on Windows (#452), and password fields with the input method on Windows, macOS and Linux (#439). Anything they find, and any bug reported against 1.0.0, is fixed in a 1.0.x patch release.
-3. **Pushrod 1.1: the standard widgets the Chassis MVP needs** (milestone **Pushrod 1.1**), in step order: 177 choice button (#44), 178 context menus (#88), 179 text field context menu (#443), 215 multi-line text area (#87). 1.1 is published when the four are merged.
-4. **Chassis MVP, on Pushrod 1.1** (see [Chassis MVP](#chassis-mvp)), in step order: the extra widgets it uses (165 to 167), Chassis M3 form designer (168 to 175), the code editor (180 to 185), the drag value and property grid (186, 187), Chassis M4 inspector, events and code (188 to 197), the log view (199), and Chassis M5 build, run and release (200 to 203). The code editor steps pulled forward (314 to 316) come before 203.
-5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 131 (#440), 132 (#441), 133 (#442), 155 (#470), 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253). Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP.
+3. **Pushrod 1.1: the standard widgets the Chassis MVP needs** (milestone **Pushrod 1.1**), in this order: 177 choice button (#44), 178 context menus (#88), 179 text field context menu (#443, which needs 178 and the key bindings of step 131, already done), and 215 multi-line text area (#87). 1.1 is published when the four are merged.
+4. **Chassis MVP, on Pushrod 1.1** (see [Chassis MVP](#chassis-mvp)), in this order:
+   1. The extra widgets the form designer uses: 165 tool palette, 166 breadcrumb bar, 167 canvas view.
+   2. Chassis M3, the form designer: 168 to 175, then checkpoint 176.
+   3. The code editor: 180 to 185, then the pulled-forward 314 (find), 315 (auto-indent and bracket matching) and 316 (documentation, example, and tests), so the editor is complete before Chassis uses it.
+   4. The extra widgets the inspector uses: 186 drag value, 187 property grid.
+   5. Chassis M4, inspector, events, and code: 188 to 197, then checkpoint 198.
+   6. 199 log view, which build and run needs.
+   7. Chassis M5, build, run, and release: 200 to 203, then checkpoint 204, **Chassis MVP released**.
+5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 155 (#470), 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253); 131 to 133 are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 217 must land before Chassis v2 step 224 (form preview), and 220 before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
 
 ### Pushrod 1.1 (milestone **Pushrod 1.1**)
 
@@ -137,9 +150,19 @@ The standard widgets the Chassis MVP needs. Each is an addition to 1.0.
 
 ### Chassis MVP
 
-Built on Pushrod 1.1. It contains only the key features; debugging and the other Chassis V3 features are not part of the MVP.
+Built on Pushrod 1.1. It contains only the key features; debugging and the other Chassis V3 features are not part of the MVP. Work the groups below from top to bottom: each one needs the groups above it.
 
-**Chassis M3: form designer**
+**1. Extra widgets the form designer uses**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 165 | ⬜ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
+| 166 | ⬜ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
+| 167 | ⬜ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
+
+The design surface (168) needs the canvas view, the widget palette (169) the tool palette, and the designer layouts (175) the breadcrumb bar.
+
+**2. Chassis M3: form designer**
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
@@ -152,7 +175,34 @@ Built on Pushrod 1.1. It contains only the key features; debugging and the other
 | 174 | ⬜ [#184](https://github.com/KenSuenobu/rust-pushrod/issues/184) | 3.6 · `chassis` | ? | Containers, z-order, and tab order |
 | 175 | ⬜ [#185](https://github.com/KenSuenobu/rust-pushrod/issues/185) | 3.8 · `chassis` | ? | Layout managers in the designer |
 
-**Chassis M4: inspector, events, and code**
+Then checkpoint **176**: Chassis M3, form designer complete.
+
+**3. Chassis code editor (all of Tier 1)**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 180 | ⬜ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
+| 181 | ⬜ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
+| 182 | ⬜ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
+| 183 | ⬜ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
+| 184 | ⬜ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
+| 185 | ⬜ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
+| 314 | ⬜ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find (*pulled forward*) |
+| 315 | ⬜ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | Chassis: Code editor auto-indent and bracket matching (*pulled forward*) |
+| 316 | ⬜ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests (*pulled forward*) |
+
+The pulled-forward steps 314 to 316 finish the editor before Chassis uses it: 314 and 315 need 182 and 184, and 316 needs both of them.
+
+**4. Extra widgets the inspector uses**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 186 | ⬜ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
+| 187 | ⬜ [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | 4.5 · `extra-widgets` | ? | Property grid (name and value inspector) |
+
+The property grid (187) needs the choice button (177) from Pushrod 1.1.
+
+**5. Chassis M4: inspector, events, and code**
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
@@ -167,7 +217,17 @@ Built on Pushrod 1.1. It contains only the key features; debugging and the other
 | 196 | ⬜ [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | 5.5 · `chassis` | ? | Code indicator on the design surface |
 | 197 | ⬜ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
 
-**Chassis M5: build, run, and release**
+The code view (191) needs the code editor API (185), and the events context menu (194) needs context menus (178) from Pushrod 1.1. Then checkpoint **198**: Chassis M4, inspector, events, and code complete.
+
+**6. Extra widget for the build output**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 199 | ⬜ [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) | 4.13 · `extra-widgets` | ? | Log view (append-only output) |
+
+Build and run (200) shows its output in the log view.
+
+**7. Chassis M5: build, run, and release**
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
@@ -176,30 +236,7 @@ Built on Pushrod 1.1. It contains only the key features; debugging and the other
 | 202 | ⬜ [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | 7.2 · `chassis` | ? | Chassis documentation |
 | 203 | ⬜ [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | 7.3 · `chassis` | ? | Sample project: the Pushrod Showcase, rebuilt in Chassis |
 
-**Chassis code editor (all of Tier 1)**
-
-| # | Ticket | Code · area | Parallel | What and why |
-| --- | --- | --- | --- | --- |
-| 180 | ⬜ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
-| 181 | ⬜ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
-| 182 | ⬜ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
-| 183 | ⬜ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
-| 184 | ⬜ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
-| 185 | ⬜ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
-| 314 | ⬜ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find (*pulled forward*) |
-| 315 | ⬜ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | Chassis: Code editor auto-indent and bracket matching (*pulled forward*) |
-| 316 | ⬜ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests (*pulled forward*) |
-
-**Extra widgets Chassis uses**
-
-| # | Ticket | Code · area | Parallel | What and why |
-| --- | --- | --- | --- | --- |
-| 165 | ⬜ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
-| 166 | ⬜ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
-| 167 | ⬜ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
-| 186 | ⬜ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
-| 187 | ⬜ [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | 4.5 · `extra-widgets` | ? | Property grid (name and value inspector) |
-| 199 | ⬜ [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) | 4.13 · `extra-widgets` | ? | Log view (append-only output) |
+Then checkpoint **204**: Chassis MVP released.
 
 ### Deferred to Pushrod 1.x
 
@@ -207,9 +244,9 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 131 | ⬜ [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | 1.28 · `pushrod` | ? | Text editing key bindings per platform, replaceable by the application |
-| 132 | ⬜ [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | 2.25 · `pushrod` | ? | Caps Lock indicator in password fields |
-| 133 | ⬜ [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | 1.29 · `pushrod` | ? | Primary selection on X11 and Wayland: select to copy, middle-click to paste |
+| 131 | ✅ [#440](https://github.com/KenSuenobu/rust-pushrod/issues/440) | 1.28 · `pushrod` | ? | Text editing key bindings per platform, replaceable by the application |
+| 132 | ✅ [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | 2.25 · `pushrod` | ? | Caps Lock indicator in password fields |
+| 133 | ✅ [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | 1.29 · `pushrod` | ? | Primary selection on X11 and Wayland: select to copy, middle-click to paste |
 | 137 | ✅ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
 | 141 | ✅ [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | fix 12.2 · `pushrod` | ? | Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them |
 | 144 | ✅ [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | 7.14 · `pushrod` | ? | CI: build and test every optional feature, and minimal dependency versions |
