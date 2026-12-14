@@ -17,8 +17,8 @@
 
 use pushrod::color::Color;
 use pushrod::form::{
-    ChildLayout, FORMAT_VERSION, FormError, FormFile, FormValue, LayoutSpec, NO_OBJECT,
-    ObjectRecord, Property, SymbolKind,
+    ChildLayout, FORMAT_VERSION, FormError, FormFile, FormValue, LayoutSpec, MAX_DECODED_SIZE,
+    NO_OBJECT, ObjectRecord, Property, SymbolKind,
 };
 
 /// Builds a small form: a panel holding a label and a button, with symbols and an image.
@@ -452,4 +452,85 @@ fn image_and_icon_resource_properties_naming_nothing_are_invalid() {
         assert!(matches!(file.to_bytes(), Err(FormError::Invalid { .. })));
         assert!(file.validate().is_err());
     }
+}
+
+// ---- Reader limits (#461) ----
+
+/// Builds a file with one object holding `count` text properties that all name the same string
+/// of `len` bytes.  The file stores the string once; the reader copies it once per property.
+fn shared_string(count: usize, len: usize) -> Vec<u8> {
+    let mut file = FormFile::new();
+    let mut panel = ObjectRecord::new("pushrod.panel");
+    let long = "x".repeat(len);
+
+    for i in 0..count {
+        panel.properties.push(Property::named(
+            &format!("p{i}"),
+            FormValue::Text(long.clone()),
+        ));
+    }
+    let root = file.add_object(None, panel);
+
+    file.add_form("main", root);
+    file.to_bytes().unwrap()
+}
+
+#[test]
+fn a_string_copied_past_the_decode_limit_is_too_large() {
+    // 300 copies of 256 KiB is 75 MiB, over the 64 MiB limit; the file is about 260 KiB.
+    let bytes = shared_string(300, 256 * 1024);
+
+    assert!(bytes.len() < 300 * 1024);
+    assert!(matches!(
+        FormFile::from_bytes(&bytes),
+        Err(FormError::TooLarge { .. })
+    ));
+}
+
+#[test]
+fn a_string_copied_within_the_decode_limit_loads() {
+    // 200 copies of 256 KiB is 50 MiB, under the limit.
+    let bytes = shared_string(200, 256 * 1024);
+
+    assert!(FormFile::from_bytes(&bytes).is_ok());
+    const { assert!(200 * 256 * 1024 < MAX_DECODED_SIZE) };
+}
+
+#[test]
+fn a_property_block_shared_by_many_objects_is_too_large() {
+    // 2,000 objects all pointing at one block of 1,000 properties: the file is about 110 KiB,
+    // but decoding it would build two million properties.
+    let mut file = FormFile::new();
+    let mut panel = ObjectRecord::new("pushrod.panel");
+
+    for i in 0..1000 {
+        panel
+            .properties
+            .push(Property::named(&format!("p{i}"), FormValue::Bool(true)));
+    }
+    let root = file.add_object(None, panel);
+
+    for _ in 1..2000 {
+        file.add_object(Some(root), ObjectRecord::new("pushrod.panel"));
+    }
+    file.add_form("main", root);
+
+    let mut bytes = file.to_bytes().unwrap();
+    let word = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap()) as usize;
+    // The header's second section entry is the object table: a count, then 48-byte records that
+    // each end with their property block offset.
+    let objects = word(&bytes, 16) + 4;
+    let block = word(&bytes, objects + 44);
+
+    for n in 1..2000 {
+        let at = objects + n * 48 + 44;
+
+        bytes[at..at + 4].copy_from_slice(&(block as u32).to_le_bytes());
+    }
+
+    assert!(bytes.len() < 200 * 1024);
+    assert!(matches!(
+        FormFile::from_bytes(&bytes),
+        Err(FormError::TooLarge { .. })
+    ));
 }

@@ -19,9 +19,17 @@ A change cannot merge while any job fails. The badge at the top of the
 | **Golden-image rendering tests** | Ubuntu with Xvfb | `PUSHROD_GOLDEN=1 xvfb-run -a cargo test -p pushrod-sdl2 --test visual --test contacts` (every widget, and the [reference application](../guides/reference-application.md)'s screens); on failure the diff images are uploaded as the `golden-diff` artifact (see [Golden-image rendering tests](golden-image-rendering-tests.md)); then `cargo run -p pushrod-showcase -- --tour` and `cargo test -p pushrod-showcase --test tour` compare every [showcase](../guides/showcase.md) page with `pushrod-showcase/tests/golden/`; then `xvfb-run -a cargo test -p pushrod-sdl2 --test soak` runs the [soak test](memory-and-safety.md#the-soak-test) |
 | **AddressSanitizer** | Ubuntu with nightly Rust and Xvfb | `RUSTFLAGS=-Zsanitizer=address cargo +nightly test -p pushrod-sdl2 --lib --tests --target x86_64-unknown-linux-gnu`: every SDL test and the soak test, stopping at a use-after-free or double free (see [Engineering: memory and safety](memory-and-safety.md)) |
 | **Performance benchmarks** | Ubuntu | `python3 scripts/check_benchmarks.py`: a budget over its tolerance fails, a slow timing warns; the results are uploaded as the `benchmark-results` artifact (see [Performance benchmarks and budgets](performance-benchmarks-and-budgets.md)) |
+| **cargo-deny** | Ubuntu | `cargo deny check advisories licenses bans sources` against [`deny.toml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/deny.toml): a RustSec vulnerability or unmaintained crate, a license outside the allowed list, or a non-crates.io source fails; a yanked crate and a duplicate version warn (see [Supply chain](#supply-chain)) |
 | **Conformance** | the **Rust** job | `cargo test --workspace` includes `tests/conformance/`, which checks every guarantee in the [specifications](specs.md) |
 | **Sample data** | Ubuntu | `python3 scripts/check_sample_data.py` |
 | **Release readiness** | Ubuntu | `python3 scripts/test_check_release.py`, `python3 scripts/check_release.py` (matching versions, crates.io metadata, an `Unreleased` changelog section), and `cargo publish --workspace --dry-run` (see [Changelog, Cargo metadata, and crates.io release](changelog-cargo-metadata-and-crates-io-release.md)) |
+
+A second workflow, [`.github/workflows/fuzz.yml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/fuzz.yml),
+runs every night and on demand, not on pull requests:
+
+| Job | Where | What it checks |
+|---|---|---|
+| **Fuzz** | Ubuntu with nightly Rust, one job per target | `cargo fuzz run TARGET -- -max_total_time=600` for `form_load`, `form_roundtrip`, `resource_set`, and `mask_and_validate`, from a corpus seeded with the test fixtures; crashing inputs are uploaded as the `fuzz-artifacts-TARGET` artifact (see [Fuzzing and property tests](fuzzing.md)) |
 
 Warnings fail the build: Clippy and rustdoc run with `-D warnings`, so fix every warning rather than silencing it.
 SDL2, SDL2_ttf, and SDL2_image are installed with `apt` on Linux, Homebrew on macOS, and the
@@ -41,7 +49,32 @@ python3 scripts/check_sample_data.py
 python3 scripts/check_benchmarks.py
 python3 scripts/check_release.py
 cargo publish --workspace --dry-run
+cargo deny check advisories licenses bans sources
 ```
+
+## Supply chain
+
+The project's [security policy](https://github.com/KenSuenobu/rust-pushrod/blob/main/SECURITY.md)
+says which versions get fixes and how to report a vulnerability privately. Two files guard the
+dependencies:
+
+- `deny.toml` configures `cargo-deny`. It fails on a known RustSec vulnerability, on any license
+  outside Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, Zlib, ISC, Unicode, and OFL-1.1, and on any
+  source other than crates.io, and on an unmaintained crate (direct or transitive). Yanked crates
+  and duplicate versions warn. Every exception added to the file needs a comment giving the reason.
+- `.github/dependabot.yml` opens weekly update pull requests for Cargo, GitHub Actions, and the
+  npm packages in `pushrod-docs/`, with minor and patch updates grouped into one pull request.
+
+```mermaid
+flowchart LR
+    A[Pull request] --> B[cargo-deny job]
+    B -->|advisory, license, or source violation| C[Merge blocked]
+    B -->|clean| D[Merge allowed]
+    E[Dependabot, weekly] --> A
+```
+
+Maintainer steps outside the repository: turn on **private vulnerability reporting** (Settings,
+Code security) and add **cargo-deny** to the required status checks for `main`.
 
 ## The sample-data check
 

@@ -198,3 +198,9 @@ later without touching the alerts or the forms.
 Readers check every offset, length, count, string index, and object number, and report a
 `FormError` instead of panicking. Entry counts are checked against the bytes that remain, so a
 damaged count cannot force a huge allocation.
+
+A string is stored once in the pool but may be named any number of times, and any number of
+objects may point at the same property block. A reader copies the string, or decodes the block,
+for each reference, so it limits that work: the Pushrod reader stops at `MAX_DECODED_SIZE`
+(64 MiB) of copied strings and decoded properties per file and reports `FormError::TooLarge`.
+Everything else a reader builds is at most a small multiple of the file's size.

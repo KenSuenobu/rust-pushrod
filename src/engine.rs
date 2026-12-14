@@ -1871,7 +1871,8 @@ impl<S> Engine<S> {
     ///
     /// # Panics
     ///
-    /// Panics if `parent` does not exist.
+    /// Panics if `parent` does not exist.  Use
+    /// [`try_add_child_widget`](Engine::try_add_child_widget) to get an error instead.
     pub fn add_child_widget<W: Widget>(&mut self, parent: WidgetId, widget: W) -> WidgetId {
         self.widget_cache.add_child(parent, Box::new(widget))
     }

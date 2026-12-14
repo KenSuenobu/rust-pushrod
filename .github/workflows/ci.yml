@@ -76,6 +76,17 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
+  cargo-deny:
+    # Supply chain policy from deny.toml (issue #462): RustSec advisories, licenses, duplicate
+    # versions, and sources.  Make this job a required status check in the branch protection rules.
+    name: cargo-deny (advisories, licenses, bans, sources)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses bans sources
+
   bundled:
     # SDL2 built from source (`bundled`), the route the installation guides offer on macOS and
     # Windows. SDL2_ttf and SDL2_image still come from the system: the sdl2 crate doesn't build

@@ -1,0 +1,56 @@
+[package]
+name = "pushrod-fuzz"
+version = "0.0.0"
+description = "cargo-fuzz targets for Pushrod's form reader, resource sets, masks, and validators"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[lib]
+name = "pushrod_fuzz"
+path = "src/lib.rs"
+
+[dependencies]
+libfuzzer-sys = "0.4"
+pushrod = { path = ".." }
+pushrod-widgets = { path = "../pushrod-widgets" }
+
+# The fuzz crate is its own workspace, so the main workspace's `cargo test` and `cargo clippy`
+# never build it (libFuzzer needs `cargo fuzz`).
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "form_load"
+path = "fuzz_targets/form_load.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "form_roundtrip"
+path = "fuzz_targets/form_roundtrip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "resource_set"
+path = "fuzz_targets/resource_set.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mask_and_validate"
+path = "fuzz_targets/mask_and_validate.rs"
+test = false
+doc = false
+bench = false
+
+[[example]]
+name = "seed_corpus"
+path = "examples/seed_corpus.rs"

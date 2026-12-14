@@ -59,7 +59,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 **In 1.0** (32 issues): only what the core and the key Chassis features need.
 
 - **Fixes to MVP widgets:** #431, #432, #434, #436, #437, #438, #439, #457.
-- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454, done), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462).
+- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454, done), panic boundaries 7.13 (#456, done), fuzzing form files 7.16 (#461, done), security policy 7.17 (#462).
 - **API freeze:** application lifecycle 1.11 (#26), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
 - **What Chassis needs from the core:** design-mode hooks 6.9 (#68), event filters 9.3 (#95), drawing modes 10.1 (#105), layers and invalidation 1.20 (#113), flow layout 5.10 (#121).
 - **Widgets:** multi-line text area 2.18 (#87), context menus 2.19 (#88) and the text field's menu 2.26 (#443), tooltips 2.13 (#77), choice button 3.6 (#44).
@@ -2782,6 +2782,8 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 
 ### 7.13 (#456): Panic boundaries: no unwinding across FFI, and a written panic policy
 
+**Status.** Done.
+
 **Problem Statement.** Applications run their own code inside Pushrod callbacks (`on_click`, `on_text_change`, event filters, timers). A panic there unwinds through Pushrod's frames, which is normal Rust behavior. But if any of those frames are inside an `extern "C"` call, unwinding is undefined behavior and, since Rust 1.81, aborts the process. The candidates:
 
 - the Objective-C message sends in `pushrod-sdl2/src/drawable.rs` (macOS);
@@ -2864,6 +2866,8 @@ A change can break a feature, or a combination of features, without CI noticing.
 
 
 ### 7.16 (#461): Fuzz and property tests for form files, resources, masks, validators, and text editing
+
+**Status:** done (#461). Four `cargo-fuzz` targets in `fuzz/` (`form_load`, `form_roundtrip`, `resource_set`, `mask_and_validate`), seeded by `fuzz/examples/seed_corpus.rs` and run for ten minutes each night by `.github/workflows/fuzz.yml`, which uploads crashing inputs. Text editing property tests in `pushrod-widgets/tests/text_field_properties.rs` (256 cases each). The reader limits decoded strings and properties to `MAX_DECODED_SIZE` (64 MiB), and a validated field now keeps to `max_length`, both with regression tests. Docs: `pushrod-docs/docs/contributing/fuzzing.md`.
 
 **Problem Statement.** Pushrod reads form files and resource sets that applications ship and that Chassis writes, and its text field runs masks and validators on whatever the user types or pastes. The form format already enforces size limits (`FormError::TooLarge`), but no fuzzing or property testing shows that malformed input always produces an error rather than a panic, a hang, or a huge allocation.
 
