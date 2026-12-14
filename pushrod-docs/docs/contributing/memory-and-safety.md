@@ -143,12 +143,16 @@ under Miri with a reason:
 fn output_is_rustfmt_clean() { /* ... */ }
 ```
 
+Miri also reports memory still allocated when a test ends as a leak. `FontRegistry::load_bytes`
+keeps its data for the life of the process on purpose, so the tests that call it are skipped
+under Miri for that reason, not with `-Zmiri-ignore-leaks`, which would hide real leaks.
+
 Every ignored test needs a reason, and fewer than 10% of the core tests may be ignored. The
 pure code generator tests in `tests/form_codegen.rs` run under Miri.
 
 ```mermaid
 flowchart LR
-    T[cargo miri test -p pushrod] --> P{Needs files or a process?}
+    T[cargo miri test -p pushrod] --> P{Needs files, a process, or a kept font?}
     P -- no --> R[Runs under Miri]
     P -- yes --> I["Ignored: cfg_attr(miri, ignore = reason)"]
     R --> U{Undefined behavior?}
