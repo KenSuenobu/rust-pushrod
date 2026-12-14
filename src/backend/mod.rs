@@ -29,12 +29,15 @@
 //! `pushrod_sdl2::run(engine, WindowSettings::new("App", size(400, 300)), state)`.
 
 pub mod headless;
+pub mod raster;
 
 use crate::accessibility::AccessUpdate;
 use crate::color::Color;
+use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::font::FontRegistry;
 use crate::geometry::{Rect, Size};
+use crate::image::Image;
 use crate::input::{InputEvent, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter};
 use crate::pointer::PointerRequest;
@@ -322,6 +325,42 @@ pub trait Backend {
     ///   of it.
     /// * `paint` - Draws the `Widget`, given the backend's [`Painter`].
     fn paint_widget(&mut self, id: WidgetId, size: Size, paint: &mut dyn FnMut(&mut dyn Painter));
+
+    /// Draws into a picture instead of the window and returns its pixels.
+    ///
+    /// [`Engine::render_to_image`](crate::engine::Engine::render_to_image) calls it with the size
+    /// of the `Widget` to render.  The backend makes an offscreen surface of `size` times `scale`
+    /// (see [`to_physical_size`](crate::geometry::to_physical_size)), clears it to transparent,
+    /// calls `paint` with a [`Painter`] whose [`scale_factor`](Painter::scale_factor) is `scale`,
+    /// and reads the pixels back as straight RGBA.  It must not touch the window or any `Widget`
+    /// texture, so rendering works for a `Widget` that is hidden or outside the window.
+    ///
+    /// The default fails, for a backend that cannot render offscreen.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - The picture's size in logical pixels; never zero in either dimension.
+    /// * `scale` - Physical pixels per logical pixel; a usable scale (finite and above zero).
+    /// * `paint` - Draws the picture, given the backend's [`Painter`].
+    ///
+    /// # Returns
+    ///
+    /// The rendered [`Image`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Backend`] if the backend cannot render offscreen, or the error that made
+    /// the surface or the read-back fail.
+    fn render_to_image(
+        &mut self,
+        size: Size,
+        scale: f32,
+        paint: &mut dyn FnMut(&mut dyn Painter),
+    ) -> Result<Image, Error> {
+        let _ = (size, scale, paint);
+
+        Err(Error::backend("this backend cannot render to an image"))
+    }
 
     /// Destroys a `Widget`'s cached texture.
     /// [`WidgetCache::draw_loop`](crate::cache::WidgetCache::draw_loop) calls it once for each

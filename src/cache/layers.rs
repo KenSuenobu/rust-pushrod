@@ -36,7 +36,8 @@ use crate::backend::Backend;
 use crate::color::Color;
 use crate::error::Error;
 use crate::event::{EngineEvent, Event};
-use crate::geometry::{Point, Rect, Size, to_physical_size};
+use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
+use crate::image::Image;
 use crate::paint::{self, CachePolicy, Painter, TextStyle};
 use crate::widget::{Behavior, Widget, WidgetId};
 use std::collections::{HashMap, HashSet};
@@ -437,6 +438,103 @@ impl WidgetCache {
         }
 
         plan
+    }
+
+    /// Renders a `Widget` and its descendants to an [`Image`], without the window.
+    ///
+    /// The `Widget` and each visible descendant (parents first, siblings in the order they were
+    /// added) are painted the way they are painted into the window, state overlays included,
+    /// each cropped to its ancestors within the subtree.  A hidden descendant, and everything
+    /// below it, is left out.  The `Widget` itself is rendered even when it is hidden or lies
+    /// outside the window.  Nothing is invalidated, and no texture is touched.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` to render.
+    /// * `scale` - Physical pixels per logical pixel; a value that is not finite and above zero
+    ///   counts as `1.0`.
+    /// * `backend` - The backend that draws the picture.
+    ///
+    /// # Returns
+    ///
+    /// The picture, `size * scale` pixels in each dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::UnknownWidget`] if `id` does not exist, [`Error::Image`] if the `Widget`
+    /// has no area, or the backend's error.
+    pub fn render_to_image(
+        &mut self,
+        id: WidgetId,
+        scale: f32,
+        backend: &mut dyn Backend,
+    ) -> Result<Image, Error> {
+        let root = self.get(id).ok_or(Error::UnknownWidget { id })?;
+        let size = root.get_size();
+
+        if size.w == 0 || size.h == 0 {
+            return Err(Error::image(
+                format!("widget {id}"),
+                "the widget has no area to render",
+            ));
+        }
+
+        let scale = sanitize_scale(scale);
+        let origin = self.absolute_origin(id);
+        let mut members = Vec::new();
+        let mut clips: HashMap<WidgetId, Rect> = HashMap::new();
+        let mut stack: Vec<WidgetId> = self.children_of(id).iter().rev().copied().collect();
+
+        clips.insert(id, Rect::new(0, 0, size.w, size.h));
+
+        while let Some(current) = stack.pop() {
+            let widget = self.cache[current as usize].as_ref();
+
+            if widget.is_hidden() {
+                continue;
+            }
+
+            let at = self.absolute_origin(current);
+            let offset = Point::new(at.x - origin.x, at.y - origin.y);
+            let own = Rect::new(offset.x, offset.y, widget.get_size().w, widget.get_size().h);
+            let parent_clip = clips.get(&widget.get_parent()).copied();
+            let Some(clip) = parent_clip.and_then(|clip| clip.intersection(&own)) else {
+                continue;
+            };
+
+            if clip.w == 0 || clip.h == 0 {
+                continue;
+            }
+
+            clips.insert(current, clip);
+            members.push((current, offset, clip));
+            stack.extend(self.children_of(current).iter().rev());
+        }
+
+        let cache = &self.cache;
+        let widget: &dyn Widget = cache[id as usize].as_ref();
+        let image = backend.render_to_image(size, scale, &mut |p| {
+            paint::with_painting_direction(widget.is_rtl(), || {
+                widget.paint(p);
+                paint::state_overlay(p, widget);
+            });
+
+            for &(member, offset, clip) in &members {
+                let part: &dyn Widget = cache[member as usize].as_ref();
+                let mut merged = MergedPainter::new(p, offset, part.get_size(), clip);
+
+                paint::with_painting_direction(part.is_rtl(), || {
+                    part.paint(&mut merged);
+                    paint::state_overlay(&mut merged, part);
+                });
+            }
+
+            p.clip(None);
+        })?;
+
+        self.queue_event(Event::Engine(EngineEvent::WidgetRendered { id }));
+
+        Ok(image)
     }
 
     /// Paints the hosts that need it after the layers change or `Widget`s are invalidated, frees

@@ -198,7 +198,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
-| 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
+| 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ⬜ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
 | 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
@@ -396,7 +396,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
-| 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
+| 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 
 **159** · checkpoint · **Pushrod polish: consistent behavior on every platform**
 
@@ -3040,10 +3040,10 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] A form renders to a PNG identical to what is on screen (compared with the golden-image harness)
-- [ ] Scale 2 doubles the resolution
-- [ ] Rendering a hidden or off-screen widget works
-- [ ] Works with the headless backend
+- [x] A form renders to a PNG identical to what is on screen (compared with the golden-image harness)
+- [x] Scale 2 doubles the resolution
+- [x] Rendering a hidden or off-screen widget works
+- [x] Works with the headless backend
 
 ### Step 159: Checkpoint: Pushrod polish: consistent behavior on every platform
 

@@ -78,7 +78,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
 - **Accessibility:** the screen-reader adapters for each platform come in 1.x. The API freeze review (#485) confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take them without changing.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
 
 ## Epics
 
@@ -1224,6 +1224,8 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 **Technical Stack.** Rust, Pushrod, `png`
 
 **Documentation.** Add `pushrod-docs/docs/guides/rendering-to-images.md` ("Rendering widgets to images", in **Guides**)
+
+**Status:** done (#473). `Engine::render_to_image(backend, id, scale)` (and `WidgetCache::render_to_image`) returns a `pushrod::image::Image` (RGBA pixels, `pixels()`, `pixel(x, y)`, `save_png(path)`, `encode_png()`) of a widget and its visible descendants, state overlays included, and queues `EngineEvent::WidgetRendered { id }`. A new `Backend::render_to_image` hook draws offscreen: `pushrod-sdl2` uses a render-target texture with its own painter, and the headless backend uses the `RasterPainter` software rasterizer (fills, outlines, lines and dithers; no text or images). The dragged-item image for drag and drop (9.8) can call it. Docs: `pushrod-docs/docs/guides/rendering-to-images.md`; example: `cargo run --example render_to_image`.
 
 
 ### 1.36 (#484): Multiple windows: settle the application and window API before 1.0

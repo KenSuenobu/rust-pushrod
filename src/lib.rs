@@ -88,6 +88,7 @@ pub mod focus;
 pub mod font;
 pub mod form;
 pub mod geometry;
+pub mod image;
 pub mod image_data;
 pub mod input;
 pub mod layout;
