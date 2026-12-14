@@ -144,12 +144,13 @@ fn the_engine_modules_do_not_use_the_design_layer() {
 }
 
 /// Modules spec, "Design layer": the standard widgets depend on the core crate only, so they use
-/// the same public API an alternative widget library has.
+/// the same public API an alternative widget library has. The `log` facade is the one other
+/// dependency allowed: libraries log through it (issue #455) and pick no logger.
 #[test]
 fn the_widget_crate_depends_on_the_core_only() {
     let names = dependencies(&root().join("pushrod-widgets").join("Cargo.toml"));
 
-    assert_eq!(names, vec!["pushrod".to_string()]);
+    assert_eq!(names, vec!["pushrod".to_string(), "log".to_string()]);
 
     for (file, line) in code_lines(&root().join("pushrod-widgets").join("src")) {
         assert!(

@@ -67,6 +67,27 @@ pushrod-sdl2 = { git = "https://github.com/KenSuenobu/rust-pushrod" }
 
 Your application does not depend on the `sdl2` crate; `pushrod-sdl2` does.
 
+## Features
+
+Every optional feature is off by default. `pushrod-widgets` and `pushrod-sdl2` pass `parley` and `accesskit` on to `pushrod`, so enabling one on the crate you use is enough.
+
+| Feature | Crates | What it does | What it costs |
+|---|---|---|---|
+| `parley` | `pushrod`, `pushrod-widgets`, `pushrod-sdl2` | Lays out text with Parley and rasterizes glyphs with swash instead of SDL2_ttf: shaping, bidirectional text, line breaking, and font fallback. docs.rs documents it. | Adds the `parley` and `swash` crates (and their dependencies), which lengthens the build |
+| `accesskit` | `pushrod`, `pushrod-widgets`, `pushrod-sdl2` | Converts accessibility updates to AccessKit trees (`AccessUpdate::to_accesskit`). | Adds the `accesskit` crate |
+| `bundled` | `pushrod-sdl2` | Compiles SDL2 from source. | CMake, a C compiler, and a longer first build |
+| `static-link` | `pushrod-sdl2` | Links SDL2 statically. | Static builds of the libraries; not with `bundled` |
+
+CI keeps every feature working. On each pull request it checks each feature alone (`cargo hack --each-feature`), runs the tests for every pair of features (`cargo hack --feature-powerset --depth 2`), builds with the lowest dependency versions each `Cargo.toml` allows (`cargo update -Z minimal-versions`), and builds the docs the way docs.rs does (`--features parley` and `--cfg docsrs`). Run the same checks yourself with [cargo-hack](https://github.com/taiki-e/cargo-hack) installed.
+
+```mermaid
+flowchart LR
+  pr[Pull request] --> alone[Each feature alone: check]
+  pr --> pairs[Every pair of features: test]
+  pr --> minimal[Lowest dependency versions: check]
+  pr --> docsrs[docs.rs settings: doc build]
+```
+
 ## Cargo features of `pushrod-sdl2`
 
 | Feature | What it does | What the build machine needs |

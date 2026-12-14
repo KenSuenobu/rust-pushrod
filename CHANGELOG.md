@@ -31,6 +31,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#458] List view, tab view and scroll bar are registered and have Showcase pages; a test finds any unregistered widget [kenji]
 - [#113] Cache hints, texture memory budget, re-composite-only moves [kenji]
 - [#26] `Engine::on_start`, and `on_close_request` returns `CloseDecision` (`Ui::quit` bypasses) [kenji]
+- [#459] CI checks each feature alone, tests every feature pair, and builds with minimal versions and docs.rs settings; no requirement needed raising [kenji]
 
 ## [0.4.17] - 2026-12-13
 
