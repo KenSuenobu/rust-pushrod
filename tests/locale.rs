@@ -265,3 +265,25 @@ fn resource_strings_replace_pushrods_own_until_freed() {
 
     assert_eq!(string_override("pushrod.cancel"), None);
 }
+
+#[test]
+fn a_new_engine_does_not_inherit_an_earlier_engines_locale_or_strings() {
+    let mut first: Engine = Engine::new(size(200, 100), 30);
+
+    first.set_locale("de-DE").unwrap();
+    first.set_string("pushrod.cancel", Some("Dismiss"));
+    drop(first);
+
+    let mut second: Engine<Vec<EngineEvent>> = Engine::new(size(200, 100), 30);
+    let mut backend = HeadlessBackend::new(size(200, 100));
+
+    assert_eq!(second.locale().tag(), "en-US");
+    assert_eq!(string_override("pushrod.cancel"), None);
+
+    second.on_engine_event(|log, _ui, event| log.push(event.clone()));
+
+    let log = second.run(&mut backend, Vec::new());
+
+    assert_eq!(second.locale().tag(), "en-US");
+    assert!(changes(&log).is_empty());
+}

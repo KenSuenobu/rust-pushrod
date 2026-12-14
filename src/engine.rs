@@ -1233,6 +1233,10 @@ impl<S> Engine<S> {
     pub fn new(size: Size, frame_rate: u32) -> Self {
         let mut widget_cache = WidgetCache::default();
 
+        // The locale and the replaced strings are per thread: start from `en-US` and the
+        // built-in text, not from an earlier engine's choices.
+        crate::locale::reset();
+
         widget_cache.set_primary_selection(DEFAULT_PRIMARY_SELECTION);
         widget_cache.add(Box::new(RootWidget::new(Size::new(size.w, size.h))));
 

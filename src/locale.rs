@@ -1012,6 +1012,14 @@ pub(crate) fn set_string_override(key: &str, text: Option<&str>) -> bool {
     })
 }
 
+/// Puts this thread back to `en-US` with none of Pushrod's own strings replaced.  The engine
+/// calls it when it is created, so a new engine never inherits the locale or the replaced text
+/// of an earlier engine on the same thread.
+pub(crate) fn reset() {
+    CURRENT.with(|current| current.replace(Locale::default()));
+    STRINGS.with(|strings| strings.borrow_mut().clear());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
