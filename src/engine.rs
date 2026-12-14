@@ -238,7 +238,21 @@ type ActionCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
 type ModalCallback<S> = Box<dyn FnOnce(&mut S, &mut Ui<S>, WidgetId)>;
 
 /// A callback run when the user asks to close the window; see [`Engine::on_close_request`].
-type CloseCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
+type CloseCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>) -> CloseDecision>;
+
+/// A callback run once before the first frame; see [`Engine::on_start`].
+type StartCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
+
+/// What an [`Engine::on_close_request`] callback decides when the user closes the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CloseDecision {
+    /// Let the window close.  It closes once every callback has answered `Close`.
+    #[default]
+    Close,
+    /// Keep the application running, for example while an alert asks to save.  One `Stay` from
+    /// any callback is enough to veto.  The engine emits [`EngineEvent::CloseVetoed`].
+    Stay,
+}
 
 /// The window title the application set, and whether the backend has been given it yet.
 #[derive(Debug, Default)]
@@ -868,6 +882,13 @@ impl<'a, S> Ui<'a, S> {
         *self.running = false;
     }
 
+    /// Stops the `Engine` at once, bypassing the [`Engine::on_close_request`] callbacks.  Call it
+    /// when the application has decided to quit, for example after the user chose *Don't Save*.
+    /// It is the same as [`shutdown`](Ui::shutdown).
+    pub fn quit(&mut self) {
+        self.shutdown();
+    }
+
     /// Changes the window's title.  See [`Engine::set_window_title`].
     ///
     /// # Arguments
@@ -952,6 +973,10 @@ pub struct Engine<S = ()> {
     title: WindowTitle,
     /// The `on_close_request` callbacks; while there are any, closing the window asks them.
     close_callbacks: Vec<CloseCallback<S>>,
+    /// The `on_start` callbacks, run once before the first frame.
+    start_callbacks: Vec<StartCallback<S>>,
+    /// Whether the `on_start` callbacks have run.
+    started: bool,
 }
 
 impl<S> std::fmt::Debug for Engine<S> {
@@ -1034,6 +1059,8 @@ impl<S> Engine<S> {
             undo: UndoStack::default(),
             title: WindowTitle::default(),
             close_callbacks: Vec::new(),
+            start_callbacks: Vec::new(),
+            started: false,
         }
     }
 
@@ -1289,17 +1316,11 @@ impl<S> Engine<S> {
         self.idle_callbacks.push(Box::new(callback));
     }
 
-    /// Registers a callback that runs when the user asks to close the window, such as with the
-    /// title bar's close button.
+    /// Registers a callback that runs once, before the first frame is drawn.
     ///
-    /// Without any such callback, closing the window stops the engine at once.  With one or more,
-    /// closing the window delivers [`Event::CloseRequested`] instead (to these callbacks, then to
-    /// the [`on_event`](Engine::on_event) callbacks) and the window stays open: a callback calls
-    /// [`Ui::shutdown`] when the application is ready to close, for example after asking whether
-    /// to save.
-    ///
-    /// The headless backend asks to close on every poll once its script is empty, so its run loop
-    /// keeps going until a callback shuts down.
+    /// Use it to load data, open a form, or start timers.  It runs when [`Engine::run`] starts,
+    /// or on the first [`Engine::dispatch`] or [`Engine::next_event_with`], whichever comes
+    /// first, and never again.  The engine then emits [`EngineEvent::Started`].
     ///
     /// # Arguments
     ///
@@ -1312,12 +1333,54 @@ impl<S> Engine<S> {
     /// use pushrod::geometry::size;
     /// use pushrod::input::InputEvent;
     ///
+    /// let mut engine: Engine<u32> = Engine::new(size(320, 200), 30);
+    ///
+    /// engine.on_start(|count, _ui| *count += 1);
+    ///
+    /// let mut count = 0;
+    /// engine.dispatch(InputEvent::Exposed, &mut count);
+    /// engine.dispatch(InputEvent::Exposed, &mut count);
+    /// assert_eq!(count, 1);
+    /// ```
+    pub fn on_start<F>(&mut self, callback: F)
+    where
+        F: FnMut(&mut S, &mut Ui<S>) + 'static,
+    {
+        self.start_callbacks.push(Box::new(callback));
+    }
+
+    /// Registers a callback that runs when the user asks to close the window, such as with the
+    /// title bar's close button.
+    ///
+    /// Without any such callback, closing the window stops the engine at once.  With one or more,
+    /// closing the window delivers [`Event::CloseRequested`] (to these callbacks, then to
+    /// the [`on_event`](Engine::on_event) callbacks).  The window closes only if every callback
+    /// answers [`CloseDecision::Close`]; one [`CloseDecision::Stay`] keeps the application
+    /// running, for example while an alert asks whether to save, and emits
+    /// [`EngineEvent::CloseVetoed`].  [`Ui::quit`] bypasses the callbacks.
+    ///
+    /// The headless backend asks to close on every poll once its script is empty, so its run loop
+    /// keeps going until the callbacks answer `Close`.
+    ///
+    /// # Arguments
+    ///
+    /// * `callback` - Called with the application state and a [`Ui`] handle; returns the decision.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::{CloseDecision, Engine};
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::InputEvent;
+    ///
     /// let mut engine: Engine<bool> = Engine::new(size(320, 200), 30);
     ///
     /// // Closes only once nothing is left unsaved.
-    /// engine.on_close_request(|unsaved, ui| {
-    ///     if !*unsaved {
-    ///         ui.shutdown();
+    /// engine.on_close_request(|unsaved, _ui| {
+    ///     if *unsaved {
+    ///         CloseDecision::Stay
+    ///     } else {
+    ///         CloseDecision::Close
     ///     }
     /// });
     ///
@@ -1329,7 +1392,7 @@ impl<S> Engine<S> {
     /// ```
     pub fn on_close_request<F>(&mut self, callback: F)
     where
-        F: FnMut(&mut S, &mut Ui<S>) + 'static,
+        F: FnMut(&mut S, &mut Ui<S>) -> CloseDecision + 'static,
     {
         self.close_callbacks.push(Box::new(callback));
     }
@@ -2823,6 +2886,7 @@ impl<S> Engine<S> {
     /// * `event` - The input event, as a backend would deliver it.
     /// * `state` - The application state passed to the callbacks.
     pub fn dispatch(&mut self, event: InputEvent, state: &mut S) {
+        self.start(state);
         self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
 
         let routed = self.route(event);
@@ -2831,6 +2895,47 @@ impl<S> Engine<S> {
             self.fire(&pushrod_event, state);
         }
 
+        self.flush_pending(state);
+    }
+
+    /// Runs the `on_start` callbacks the first time it is called, then queues
+    /// [`EngineEvent::Started`].  Later calls do nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state passed to the callbacks.
+    fn start(&mut self, state: &mut S) {
+        if self.started {
+            return;
+        }
+
+        self.started = true;
+
+        if self.start_callbacks.is_empty() {
+            return;
+        }
+
+        let mut ui = Ui {
+            widgets: &mut self.widget_cache,
+            running: &mut self.running,
+            event_mask: &mut self.event_mask,
+            posted: &mut self.posted,
+            timers: &mut self.timers,
+            modals: &mut self.modal_callbacks,
+            resources: &self.resources,
+            actions: &mut self.actions,
+            undo: &mut self.undo,
+            title: &mut self.title,
+        };
+
+        for callback in self.start_callbacks.iter_mut() {
+            callback(state, &mut ui);
+        }
+
+        let callbacks = self.start_callbacks.len();
+
+        self.widget_cache
+            .queue_event(Event::Engine(EngineEvent::Started { callbacks }));
         self.flush_pending(state);
     }
 
@@ -3404,9 +3509,22 @@ impl<S> Engine<S> {
             }
         }
 
-        if matches!(event, Event::CloseRequested) {
+        if matches!(event, Event::CloseRequested) && !self.close_callbacks.is_empty() {
+            // Every callback is asked, so each can react; one `Stay` vetoes.
+            let mut stay = false;
+
             for callback in self.close_callbacks.iter_mut() {
-                callback(state, &mut ui);
+                stay |= callback(state, &mut ui) == CloseDecision::Stay;
+            }
+
+            if stay {
+                // `Ui::quit` bypasses the veto, so only report one while still running.
+                if *ui.running {
+                    ui.widgets
+                        .queue_event(Event::Engine(EngineEvent::CloseVetoed));
+                }
+            } else {
+                *ui.running = false;
             }
         }
 
@@ -3481,6 +3599,7 @@ impl<S> Engine<S> {
         // Determines the amount of time to wait between frames.
         let frame_time = Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64);
 
+        self.start(&mut state);
         self.widget_cache.invalidate_all();
 
         let mut applied_mask = EventMask::ALL;
@@ -3764,6 +3883,8 @@ impl<S> Engine<S> {
     /// }
     /// ```
     pub fn next_event_with(&mut self, events: &mut EventLoop, state: &mut S) -> Option<Event> {
+        self.start(state);
+
         let event = self.next_event_inner(events, Some(&mut *state))?;
 
         self.fire(&event, state);
