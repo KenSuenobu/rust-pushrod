@@ -827,11 +827,12 @@ impl Slider {
         }
     }
 
-    /// Handles the keys that adjust the value.  Right to left, values increase leftward, so
-    /// Left raises the value and Right lowers it.
+    /// Handles the keys that adjust the value.  Right to left, a horizontal slider's values
+    /// increase leftward, so Left raises the value and Right lowers it.  A vertical slider's
+    /// axis is not mirrored, so its keys keep their meaning.
     fn on_key(&mut self, key: Key, ctx: &mut EventCtx) -> Propagation {
         let step = self.key_step();
-        let rtl = self.is_rtl();
+        let rtl = self.is_rtl() && self.orientation == Orientation::Horizontal;
         let target = match key {
             Key::Left if rtl => self.value + step,
             Key::Right if rtl => self.value - step,

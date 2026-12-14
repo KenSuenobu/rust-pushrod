@@ -416,6 +416,42 @@ fn a_slider_increases_leftward() {
 }
 
 #[test]
+fn a_vertical_slider_keeps_its_keys_right_to_left() {
+    let mut w = Window::new(LayoutDirection::Rtl);
+    let slider = w.engine.add_widget(
+        Slider::new(0.0, 100.0)
+            .vertical()
+            .at(10, 10)
+            .size(30, 200)
+            .value(25.0),
+    );
+
+    w.frame();
+    w.engine.widgets().set_focus(slider);
+    w.key(Key::Left, Modifiers::empty());
+
+    let lowered = w
+        .engine
+        .widgets()
+        .get_as::<Slider>(slider)
+        .unwrap()
+        .get_value();
+
+    assert!(lowered < 25.0, "Left still lowers a vertical slider");
+
+    w.key(Key::Right, Modifiers::empty());
+
+    assert_eq!(
+        w.engine
+            .widgets()
+            .get_as::<Slider>(slider)
+            .unwrap()
+            .get_value(),
+        25.0
+    );
+}
+
+#[test]
 fn a_text_field_aligns_its_text_to_the_right() {
     let mut carets = Vec::new();
 

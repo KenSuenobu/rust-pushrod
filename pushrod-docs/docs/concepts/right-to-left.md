@@ -76,7 +76,7 @@ From a callback, call `ui.set_layout_direction(...)`. `Widget::set_layout_direct
 | Menu bar | Titles from the left; menus open under their title, to the right | Titles from the right; menus line up with their title's right edge |
 | Submenus | Open to the right; Right opens, Left closes | Open to the left; Left opens, Right closes |
 | Alert buttons | OK then Cancel, at the lower right; icon at the left | Cancel then OK, at the lower left; icon at the right |
-| Slider | Values increase rightward; Right raises | Values increase leftward; Left raises |
+| Slider (horizontal) | Values increase rightward; Right raises | Values increase leftward; Left raises (vertical sliders are not mirrored) |
 | Text field | Text and placeholder start at the left; label at the left | Short text ends at the right; label at the right |
 | Expander | Triangle at the left, pointing right | Triangle at the right, pointing left |
 
