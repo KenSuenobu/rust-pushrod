@@ -1990,11 +1990,19 @@ impl WidgetCache {
                 self.draw_modal_backdrop(root, backend);
             }
 
-            self.draw_layer(&layer.ids, backend);
+            // The design overlay goes right over the designed form, beneath whatever is drawn
+            // after it: pop-ups, later dialogs, and the `Widget`s that follow the form.
+            match self.design_overlay_slot(&layer.ids) {
+                Some(slot) => {
+                    self.draw_layer(&layer.ids[..slot], backend);
+                    self.draw_design_overlay(backend);
+                    self.draw_layer(&layer.ids[slot..], backend);
+                }
+                None => self.draw_layer(&layer.ids, backend),
+            }
         }
 
         self.draw_drag_outline(backend);
-        self.draw_design_overlay(backend);
         self.needs_full_redraw = false;
 
         true

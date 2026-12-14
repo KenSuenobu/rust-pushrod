@@ -46,8 +46,10 @@
 //!   layout, a drag reorders the children instead.  While dragging, a dotted outline follows the
 //!   pointer and the change is made on release, so no `Widget` is repainted during the drag.
 //! - **An overlay shows the selection.**  The selection outline, the handles, the drag outline,
-//!   and the alignment guides are drawn over the composed frame; no `Widget` texture is
-//!   repainted for them.
+//!   and the alignment guides are drawn over the composed frame, right after the form's
+//!   `Widget`s; no `Widget` texture is repainted for them.  What is drawn after the form (a
+//!   menu, a pop-up, a dialog, a `Widget` that follows it) covers the overlay and takes the
+//!   presses there.
 //! - **Edits are undoable.**  Every change is a [`DesignEdit`], which is a
 //!   [`Command`]: the pointer's edits are recorded on the engine's
 //!   [`UndoStack`](crate::undo::UndoStack), and the designer pushes its own (a property typed
@@ -440,7 +442,8 @@ pub fn snap_axis(moving: (i32, u32), others: &[(i32, u32)], distance: u32) -> Op
     best
 }
 
-/// Where a `Widget` sits in the tree: its parent, its place among its siblings, and its origin.
+/// Where a `Widget` sits in the tree: its parent, its place among its siblings, its origin, and
+/// its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Placement {
     /// The parent `Widget`.
@@ -449,6 +452,9 @@ pub struct Placement {
     pub index: usize,
     /// The upper left-hand corner, relative to the parent.
     pub origin: Point,
+    /// The size.  A parent with a layout may resize the `Widget`; taking the move back restores
+    /// the size it had.
+    pub size: Size,
 }
 
 /// What kind of change a [`DesignEdit`] made; carried by
@@ -533,6 +539,11 @@ pub enum DesignEdit {
         before: LayoutSpec,
         /// The layout after; kind `0` is none.
         after: LayoutSpec,
+        /// Each child's origin (relative to the container) and size when the edit was built.
+        /// A layout moves and may resize the children, so the edit puts them back here before
+        /// the layout it sets arranges them: taking the edit back restores what the layout
+        /// overwrote.
+        children: Vec<(WidgetId, Rect)>,
     },
     /// The `Widget`'s stretch, alignment, or margin inside its container's layout changes.
     LayoutParams {
@@ -622,7 +633,9 @@ impl DesignEdit {
         Self::geometry(widgets, id, Rect::new(origin.x, origin.y, size.w, size.h))
     }
 
-    /// Builds the edit that moves a `Widget`, with its descendants, to another parent.
+    /// Builds the edit that moves a `Widget`, with its descendants, to another parent.  The edit
+    /// records the `Widget`'s size too: a new parent with a layout may resize it, and taking the
+    /// edit back gives it its size back.
     ///
     /// # Arguments
     ///
@@ -648,12 +661,14 @@ impl DesignEdit {
         origin: Point,
     ) -> Result<Self> {
         let widget = widgets.get(id).ok_or(Error::UnknownWidget { id })?;
+        let size = widget.get_size();
         let before = Placement {
             parent: widget.get_parent(),
             index: widgets
                 .stacking_index(id)
                 .ok_or_else(|| Error::tree(id, "the root cannot be moved"))?,
             origin: widget.get_origin(),
+            size,
         };
 
         if widgets.get(parent).is_none() {
@@ -688,6 +703,7 @@ impl DesignEdit {
                 parent,
                 index: index.map_or(others, |index| index.min(others)),
                 origin,
+                size,
             },
         })
     }
@@ -770,6 +786,9 @@ impl DesignEdit {
     /// The layout is described as a form file stores it (see `docs/FORM_FORMAT.md`): kind `0`
     /// is none, `1` a column, and `2` a row, each with the parameters spacing and margin.
     ///
+    /// The edit also records where the container's children are now.  A layout moves and may
+    /// resize them, so taking the edit back puts each child back where it was.
+    ///
     /// # Arguments
     ///
     /// * `widgets` - The `Widget` tree.
@@ -800,10 +819,22 @@ impl DesignEdit {
                 })?,
         };
 
+        let children = widgets
+            .children_of(id)
+            .iter()
+            .filter_map(|&child| {
+                let widget = widgets.get(child)?;
+                let (origin, size) = (widget.get_origin(), widget.get_size());
+
+                Some((child, Rect::new(origin.x, origin.y, size.w, size.h)))
+            })
+            .collect();
+
         Ok(DesignEdit::Layout {
             id,
             before,
             after: layout,
+            children,
         })
     }
 
@@ -898,7 +929,8 @@ impl DesignEdit {
     }
 
     /// Returns the edit that takes this one back: the same change with before and after
-    /// exchanged.  A group is inverted edit by edit, in reverse order.
+    /// exchanged.  A layout edit keeps the children's recorded places.  A group is inverted edit
+    /// by edit, in reverse order.
     ///
     /// # Returns
     ///
@@ -931,10 +963,16 @@ impl DesignEdit {
                 before: after,
                 after: before,
             },
-            DesignEdit::Layout { id, before, after } => DesignEdit::Layout {
+            DesignEdit::Layout {
+                id,
+                before,
+                after,
+                children,
+            } => DesignEdit::Layout {
                 id,
                 before: after,
                 after: before,
+                children,
             },
             DesignEdit::LayoutParams { id, before, after } => DesignEdit::LayoutParams {
                 id,

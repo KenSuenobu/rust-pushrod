@@ -28,7 +28,8 @@ use pushrod::event::{EngineEvent, Event, EventCtx, EventKind, EventMask, Propaga
 use pushrod::form::LayoutSpec;
 use pushrod::geometry::{Point, Rect, point, rect, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
-use pushrod::layout::{Align, Alignment, Column, LayoutParams, Margin};
+use pushrod::layout::direction::LayoutDirection;
+use pushrod::layout::{Align, Alignment, Column, LayoutParams, Margin, Row};
 use pushrod::paint::Painter;
 use pushrod::pointer::PointerShape;
 use pushrod::properties::Property;
@@ -927,6 +928,23 @@ fn the_designer_chooses_a_layout_and_its_settings_with_undo() {
     d.engine.undo(&mut d.state);
     assert!(!d.engine.widgets().get(form).unwrap().has_layout());
 
+    // The children are back where they were before the row arranged them.
+    d.draw();
+    assert_eq!(d.geometry(ok), rect(20, 20, 80, 24));
+    assert_eq!(d.geometry(d.cancel), rect(20, 60, 80, 24));
+    assert_eq!(d.geometry(d.boxed), rect(120, 20, 60, 100));
+
+    // Redo arranges them as the row did the first time, and undo takes it back again.
+    assert!(d.engine.redo(&mut d.state));
+    d.draw();
+    assert_eq!(d.geometry(ok), rect(10, 10, 80, 24));
+    assert_eq!(d.geometry(d.cancel).x, 96);
+
+    assert!(d.engine.undo(&mut d.state));
+    d.draw();
+    assert_eq!(d.geometry(ok), rect(20, 20, 80, 24));
+    assert_eq!(d.geometry(d.cancel), rect(20, 60, 80, 24));
+
     // An unknown layout kind is refused, and the container keeps no layout.
     let bad = DesignEdit::layout(
         d.engine.widgets(),
@@ -1010,4 +1028,219 @@ fn a_designed_form_answers_no_mnemonic() {
     });
     assert_eq!(d.take(), Vec::<String>::new());
     assert_eq!(d.engine.widgets().focused(), None);
+}
+
+#[test]
+fn dragging_a_selected_child_of_a_selected_container_moves_the_container() {
+    let mut d = designer();
+    let (ok, boxed) = (d.ok, d.boxed);
+    let mut inner = probe("inner", point(10, 10), &d.state.log);
+
+    inner.set_size(size(40, 20));
+
+    let inner = d.engine.add_child_widget(boxed, inner);
+
+    d.draw();
+    d.design_unsnapped();
+    d.engine.widgets().set_design_selection(&[boxed, inner]);
+
+    // `inner` is at (180, 70) in the window.  It moves with the box, which keeps its size.
+    d.drag(point(185, 75), point(165, 85));
+
+    assert_eq!(d.geometry(boxed), rect(100, 30, 60, 100));
+    assert_eq!(d.geometry(inner), rect(10, 10, 40, 20));
+    assert_eq!(d.parent(inner), boxed);
+    assert_eq!(d.changes(), vec![(boxed, DesignChangeKind::Moved)]);
+
+    assert!(d.engine.undo(&mut d.state));
+    assert_eq!(d.geometry(boxed), rect(120, 20, 60, 100));
+
+    // With the form's root selected too, a child still moves: the root itself never does.
+    let form = d.form;
+
+    d.engine.widgets().set_design_selection(&[form, ok]);
+    d.drag(point(80, 70), point(80, 90));
+
+    assert_eq!(d.geometry(ok), rect(20, 40, 80, 24));
+    assert_eq!(d.geometry(form), rect(50, 40, 200, 150));
+}
+
+#[test]
+fn undoing_a_drop_into_a_layout_restores_the_size() {
+    let mut d = designer();
+    let (ok, boxed) = (d.ok, d.boxed);
+
+    // The box is a column, and `ok` stretches to the height of whatever column it is in.
+    d.engine
+        .widgets()
+        .get_mut(boxed)
+        .unwrap()
+        .set_layout(Box::new(Column::new()));
+    d.engine
+        .widgets()
+        .get_mut(ok)
+        .unwrap()
+        .set_layout_params(LayoutParams {
+            stretch: 1,
+            alignment: Alignment::new(Align::Fill, Align::Fill),
+            margin: Margin::all(0),
+        });
+    d.draw();
+    d.design_unsnapped();
+
+    d.drag(point(80, 70), point(180, 110));
+    d.draw();
+
+    assert_eq!(d.parent(ok), boxed);
+    assert_eq!(d.geometry(ok), rect(0, 0, 80, 100));
+
+    assert!(d.engine.undo(&mut d.state));
+    d.draw();
+    assert_eq!(d.parent(ok), d.form);
+    assert_eq!(d.geometry(ok), rect(20, 20, 80, 24));
+
+    assert!(d.engine.redo(&mut d.state));
+    d.draw();
+    assert_eq!(d.geometry(ok), rect(0, 0, 80, 100));
+}
+
+#[test]
+fn a_covered_handle_leaves_the_press_to_what_covers_it() {
+    let mut d = designer();
+    let ok = d.ok;
+
+    // A palette of the designer, drawn after the form, over `ok`'s lower right-hand corner.
+    let cover = probe("cover", point(140, 75), &d.state.log);
+
+    d.engine.add_widget(cover);
+    d.draw();
+    d.design();
+    d.engine.widgets().set_design_selection(&[ok]);
+
+    let handle = Handle::BottomRight.rect(rect(70, 60, 80, 24));
+    let grab = point(handle.x + 2, handle.y + 2);
+
+    assert_eq!(d.engine.widgets().design_handle_at(grab.x, grab.y), None);
+
+    d.motion(grab.x, grab.y);
+    assert_eq!(d.engine.widgets().pointer_shape(), PointerShape::Arrow);
+
+    d.take();
+    d.drag(grab, point(grab.x + 10, grab.y + 6));
+
+    assert!(d.take().iter().any(|line| line.starts_with("cover:")));
+    assert_eq!(d.geometry(ok), rect(20, 20, 80, 24));
+    assert_eq!(d.engine.undo_stack().undo_len(), 0);
+
+    // A handle nothing covers still works, until a modal dialog shuts the form out.
+    let free = Handle::TopLeft.rect(rect(70, 60, 80, 24));
+
+    assert_eq!(
+        d.engine.widgets().design_handle_at(free.x + 2, free.y + 2),
+        Some((ok, Handle::TopLeft))
+    );
+
+    let tool = d.tool;
+
+    d.engine.widgets().open_modal(tool).unwrap();
+    assert_eq!(
+        d.engine.widgets().design_handle_at(free.x + 2, free.y + 2),
+        None
+    );
+}
+
+#[test]
+fn a_rejected_layout_keeps_the_layout_the_container_had() {
+    let mut d = designer();
+    let form = d.form;
+
+    d.design();
+
+    let row = LayoutSpec {
+        kind: 2,
+        params: vec![6, 10],
+    };
+    let edit = DesignEdit::layout(d.engine.widgets(), form, row.clone()).unwrap();
+
+    d.engine.push_command(edit, &mut d.state);
+
+    for bad in [
+        LayoutSpec {
+            kind: 99,
+            params: Vec::new(),
+        },
+        LayoutSpec {
+            kind: 1,
+            params: vec![-1, 0],
+        },
+    ] {
+        let edit = DesignEdit::layout(d.engine.widgets(), form, bad).unwrap();
+
+        assert!(matches!(
+            d.engine.widgets().apply_design_edit(&edit),
+            Err(Error::Property { .. })
+        ));
+
+        // Still the row, with its spacing and margin.
+        let now = DesignEdit::layout(d.engine.widgets(), form, LayoutSpec::default()).unwrap();
+
+        assert!(matches!(&now, DesignEdit::Layout { before, .. } if *before == row));
+    }
+}
+
+#[test]
+fn a_selection_dragged_inside_a_layout_stays_where_the_layout_put_it() {
+    let mut d = designer();
+    let (form, ok, cancel) = (d.form, d.ok, d.cancel);
+
+    d.engine
+        .widgets()
+        .get_mut(form)
+        .unwrap()
+        .set_layout(Box::new(Column::new().spacing(4)));
+    d.draw();
+    d.design();
+    d.engine.widgets().set_design_selection(&[ok, cancel]);
+
+    let (ok_before, cancel_before) = (d.geometry(ok), d.geometry(cancel));
+
+    d.drag(point(60, 50), point(90, 60));
+    d.draw();
+
+    assert_eq!(d.geometry(ok), ok_before);
+    assert_eq!(d.geometry(cancel), cancel_before);
+    assert_eq!(d.engine.undo_stack().undo_len(), 0);
+    assert!(d.changes().is_empty());
+}
+
+#[test]
+fn a_drop_in_a_right_to_left_row_counts_from_the_right() {
+    let mut d = designer();
+    let (form, ok, cancel, boxed) = (d.form, d.ok, d.cancel, d.boxed);
+
+    {
+        let widgets = d.engine.widgets();
+
+        widgets.get_mut(boxed).unwrap().set_size(size(30, 100));
+        widgets
+            .get_mut(form)
+            .unwrap()
+            .set_layout(Box::new(Row::new()));
+        widgets
+            .set_widget_direction(form, Some(LayoutDirection::Rtl))
+            .unwrap();
+    }
+
+    d.draw();
+    d.design();
+
+    // The row runs from the right: `ok`, then `cancel` to its left, then the box.
+    assert_eq!(d.geometry(ok).x, 120);
+    assert_eq!(d.geometry(cancel).x, 40);
+    assert_eq!(d.geometry(boxed).x, 10);
+
+    // Drop `ok` between `cancel` and the box: second from the right.
+    d.drag(point(180, 50), point(100, 50));
+
+    assert_eq!(d.engine.widgets().children_of(form), &[cancel, ok, boxed]);
 }

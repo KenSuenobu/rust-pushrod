@@ -431,18 +431,84 @@ impl WidgetCache {
     /// # Returns
     ///
     /// The selected `Widget` the handle belongs to and the handle, or `None` if no handle is
-    /// there.  Of overlapping handles, the one of the `Widget` selected last wins.
+    /// there.  Of overlapping handles, the one of the `Widget` selected last wins.  A handle
+    /// covered by something drawn over the designed form (a menu, a pop-up, a dialog, or a
+    /// `Widget` that comes after the form) is not found there: the press belongs to what
+    /// covers it.
     pub fn design_handle_at(&self, x: i32, y: i32) -> Option<(WidgetId, Handle)> {
         self.design_root()?;
 
-        self.design.selection.iter().rev().find_map(|&id| {
+        let found = self.design.selection.iter().rev().find_map(|&id| {
             let bounds = self.design_bounds(id)?;
 
             Handle::ALL
                 .into_iter()
                 .find(|handle| handle.rect(bounds).contains(x, y))
                 .map(|handle| (id, handle))
-        })
+        })?;
+
+        self.design_overlay_shows_at(x, y).then_some(found)
+    }
+
+    /// Returns where in a drawing order the design overlay belongs: after the designed form's
+    /// `Widget`s and before everything drawn over them.
+    ///
+    /// # Arguments
+    ///
+    /// * `order` - `Widget`s in drawing order: a whole frame's, or one layer's.
+    ///
+    /// # Returns
+    ///
+    /// How many of the `Widget`s are drawn before the overlay; `None` in run mode, or if the
+    /// form's root is not among them.
+    pub(super) fn design_overlay_slot(&self, order: &[WidgetId]) -> Option<usize> {
+        let root = self.design_root()?;
+        let first = order.iter().position(|&id| id == root)?;
+
+        // The form's `Widget`s follow its root; its pop-ups, drawn later, go over the overlay.
+        let form = order[first..]
+            .iter()
+            .take_while(|&&id| self.in_design_mode(id))
+            .count();
+
+        Some(first + form)
+    }
+
+    /// Returns whether the design overlay can be seen and pressed at a point: nothing drawn
+    /// after the designed form covers it there, and no modal dialog shuts the form out.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The horizontal window coordinate, in pixels.
+    /// * `y` - The vertical window coordinate, in pixels.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the top-most `Widget` at the point is in the form or drawn before it.
+    fn design_overlay_shows_at(&self, x: i32, y: i32) -> bool {
+        let Some(root) = self.design_root() else {
+            return false;
+        };
+
+        if self
+            .top_modal()
+            .is_some_and(|modal| root != modal && !self.ancestors(root).contains(&modal))
+        {
+            return false;
+        }
+
+        let order = self.draw_order();
+        let Some(slot) = self.design_overlay_slot(&order) else {
+            return false;
+        };
+
+        order
+            .iter()
+            .rposition(|&id| {
+                self.visible_rect(id)
+                    .is_some_and(|visible| visible.contains(x, y))
+            })
+            .is_none_or(|top| top < slot)
     }
 
     /// Returns the alignment guides shown while a `Widget` is dragged.
@@ -495,7 +561,8 @@ impl WidgetCache {
     ///
     /// [`Error::UnknownWidget`] if a `Widget` the edit names does not exist, [`Error::Tree`] if a
     /// move in the tree is not possible, and [`Error::Property`] if a property or layout is
-    /// rejected.  A group stops at its first failing edit; the edits before it stay applied.
+    /// rejected.  A group stops at its first failing edit; the edits before it stay applied.  A
+    /// container whose new layout is rejected keeps the layout it had.
     pub fn apply_design_edit(&mut self, edit: &DesignEdit) -> Result<()> {
         let (id, kind) = match edit {
             DesignEdit::Group(edits) => {
@@ -506,15 +573,8 @@ impl WidgetCache {
                 return Ok(());
             }
             DesignEdit::Geometry { id, after, .. } => {
-                let widget = self.get_mut(*id).ok_or(Error::UnknownWidget { id: *id })?;
-
-                if widget.get_origin() != point(after.x, after.y) {
-                    widget.set_origin(point(after.x, after.y));
-                }
-
-                if widget.get_size() != Size::new(after.w, after.h) {
-                    widget.set_size(Size::new(after.w, after.h));
-                }
+                self.get(*id).ok_or(Error::UnknownWidget { id: *id })?;
+                self.design_place(*id, *after);
 
                 (*id, edit.kind())
             }
@@ -522,9 +582,8 @@ impl WidgetCache {
                 self.reparent(*id, after.parent)?;
                 self.set_stacking_index(*id, after.index)?;
 
-                if let Some(widget) = self.get_mut(*id) {
-                    widget.set_origin(after.origin);
-                }
+                // The size too: a layout in the parent it leaves may have resized it.
+                self.design_place(*id, make_rect(after.origin, after.size));
 
                 (*id, edit.kind())
             }
@@ -540,12 +599,31 @@ impl WidgetCache {
 
                 (*id, edit.kind())
             }
-            DesignEdit::Layout { id, after, .. } => {
+            DesignEdit::Layout {
+                id,
+                before,
+                after,
+                children,
+            } => {
                 let widget = self.get_mut(*id).ok_or(Error::UnknownWidget { id: *id })?;
 
                 widget.remove_layout();
-                apply_layout(widget, after)
-                    .map_err(|message| Error::property("layout", message))?;
+
+                if let Err(message) = apply_layout(widget, after) {
+                    // Put the old layout back.
+                    let _ = apply_layout(widget, before);
+
+                    return Err(Error::property("layout", message));
+                }
+
+                // The children go back to where they were when the edit was built.  With no
+                // layout now, that takes back what the old one did to them; with one, it
+                // arranges them from the same start as the first time.
+                for &(child, place) in children {
+                    if self.get(child).is_some_and(|w| w.get_parent() == *id) {
+                        self.design_place(child, place);
+                    }
+                }
 
                 (*id, edit.kind())
             }
@@ -572,6 +650,27 @@ impl WidgetCache {
         }
 
         Ok(())
+    }
+
+    /// Gives a `Widget` an origin and a size, touching only what differs.  A `Widget` that does
+    /// not exist is left alone.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget`.
+    /// * `place` - Its origin (relative to its parent) and size.
+    fn design_place(&mut self, id: WidgetId, place: Rect) {
+        let Some(widget) = self.get_mut(id) else {
+            return;
+        };
+
+        if widget.get_origin() != point(place.x, place.y) {
+            widget.set_origin(point(place.x, place.y));
+        }
+
+        if widget.get_size() != Size::new(place.w, place.h) {
+            widget.set_size(Size::new(place.w, place.h));
+        }
     }
 
     /// Forgets a removed `Widget`: it leaves the selection, and a drag of it ends.
@@ -619,7 +718,8 @@ impl WidgetCache {
             return Propagation::Continue;
         }
 
-        // A handle straddles the outline, so part of it may lie outside the form.
+        // A handle straddles the outline, so part of it may lie outside the form.  One that a
+        // menu, a dialog, or a neighboring `Widget` covers is not found: the press is theirs.
         let on_handle = matches!(
             event,
             Event::PointerPressed { position, .. }
@@ -898,7 +998,8 @@ impl WidgetCache {
     }
 
     /// Returns the selected `Widget`s a drag moves: every selected `Widget` except the form's
-    /// root and those inside another selected `Widget`, which move with it.
+    /// root and those inside another selected `Widget`, which move with it.  The form's root
+    /// does not move, so being inside it keeps no `Widget` back.
     ///
     /// # Arguments
     ///
@@ -914,23 +1015,26 @@ impl WidgetCache {
             selection.push(pressed);
         }
 
+        let root = self.design_root();
+
         selection
             .iter()
             .copied()
             .filter(|&id| {
-                self.design_root() != Some(id)
+                root != Some(id)
                     && self.in_design_mode(id)
                     && !self
                         .ancestors(id)
                         .iter()
-                        .any(|ancestor| selection.contains(ancestor))
+                        .any(|ancestor| Some(*ancestor) != root && selection.contains(ancestor))
             })
             .collect()
     }
 
     /// Builds the edit for a finished move.  One `Widget` dropped over another container moves
     /// into it; dropped inside a container with a layout it changes place among the children;
-    /// otherwise it moves.  Several selected `Widget`s move together, within their own parents.
+    /// otherwise it moves.  Several selected `Widget`s move together, within their own parents;
+    /// those a layout places stay where the layout put them.
     ///
     /// # Arguments
     ///
@@ -949,17 +1053,27 @@ impl WidgetCache {
         let (dx, dy) = (current.x - drag.bounds.x, current.y - drag.bounds.y);
         let movers = self.design_movers(drag.widget);
 
-        if let [id] = movers[..] {
+        // `current` is the pressed `Widget`'s rectangle, so only that `Widget` is dropped by it.
+        // A selected ancestor of the pressed `Widget` moves by the distance instead.
+        if let [id] = movers[..]
+            && id == drag.widget
+        {
             return self.design_drop_edit(id, current, point(drag.start.x + dx, drag.start.y + dy));
         }
 
         let mut edits = Vec::new();
 
         for id in movers {
-            let origin = self
-                .get(id)
-                .ok_or(Error::UnknownWidget { id })?
-                .get_origin();
+            let widget = self.get(id).ok_or(Error::UnknownWidget { id })?;
+            let origin = widget.get_origin();
+
+            // A layout places its own children, so a move there would not last.
+            if self
+                .get(widget.get_parent())
+                .is_some_and(|parent| parent.has_layout())
+            {
+                continue;
+            }
 
             edits.push(DesignEdit::move_to(
                 self,
@@ -1031,7 +1145,8 @@ impl WidgetCache {
     }
 
     /// Works out where among a container's children a dropped `Widget` goes: before the first
-    /// child whose center lies past the pointer, along a row's width or a column's height.
+    /// child whose center lies past the pointer, along a row's width or a column's height.  A
+    /// row in a right-to-left container is read from the right.
     ///
     /// # Arguments
     ///
@@ -1056,12 +1171,28 @@ impl WidgetCache {
             .filter(|&child| child != dragged)
             .collect();
 
+        // A right-to-left container arranges a row from the right, so the first child is the
+        // rightmost.
+        let mirrored = self.get(container).is_some_and(|widget| {
+            widget.is_rtl()
+                && widget
+                    .core()
+                    .layout_ref()
+                    .is_some_and(|layout| layout.mirrors())
+        });
+
         others
             .iter()
             .position(|&child| {
                 self.design_bounds(child).is_some_and(|bounds| {
                     if across {
-                        pointer.x < bounds.x + (bounds.w / 2) as i32
+                        let center = bounds.x + (bounds.w / 2) as i32;
+
+                        if mirrored {
+                            pointer.x > center
+                        } else {
+                            pointer.x < center
+                        }
                     } else {
                         pointer.y < bounds.y + (bounds.h / 2) as i32
                     }
@@ -1079,7 +1210,7 @@ impl WidgetCache {
     /// # Returns
     ///
     /// A resize shape over a handle or during a resize, the move shape during a move, and
-    /// `None` otherwise.
+    /// `None` otherwise, as over a handle that something drawn over the form covers.
     pub(super) fn design_pointer_shape(&self, position: Option<Point>) -> Option<PointerShape> {
         self.design_root()?;
 
@@ -1097,7 +1228,10 @@ impl WidgetCache {
     }
 
     /// Draws the design overlay over everything already in the frame: the outline and handles
-    /// of each selected `Widget`, the dotted outline of a drag, and the alignment guides.
+    /// of each selected `Widget`, the dotted outline of a drag, and the alignment guides.  The
+    /// frame draws it right after the designed form (see
+    /// [`WidgetCache::design_overlay_slot`]), so menus, pop-ups, dialogs, and `Widget`s that
+    /// come after the form cover it.
     ///
     /// # Arguments
     ///

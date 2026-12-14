@@ -102,10 +102,10 @@ While a form is designed:
 |---|---|
 | **Presses a widget** | It becomes the selection. |
 | **Shift-presses a widget** | It is added to the selection, or taken out if it was selected. |
-| **Drags a selected widget** | The selection moves. A dotted outline follows the pointer; the widgets move on release. |
+| **Drags a selected widget** | The selection moves. A dotted outline follows the pointer; the widgets move on release. A selected widget inside another selected widget moves with it. Of several selected widgets, those a row or column places stay where the layout put them. |
 | **Drags one of the eight handles** | The widget is resized from that edge or corner, never smaller than 4 by 4 pixels. |
 | **Drops one widget over another container** | The widget moves into that container (it is reparented). |
-| **Drags a child of a row or column** | The child changes place among its siblings; the layout arranges them again. |
+| **Drags a child of a row or column** | The child changes place among its siblings; the layout arranges them again. A row in a right-to-left container counts from the right. |
 
 The form's root can be selected and resized by its handles, but dragging it does not move it: the designer decides where the form sits.
 
@@ -135,7 +135,7 @@ A designer with a widget tree or a rubber band sets the selection directly:
 |---|---|
 | `WidgetCache::design_selection()` | The selected widgets, in the order selected. |
 | `WidgetCache::set_design_selection(&[ids])` | Replaces the selection. Widgets outside the form and composite parts are left out. |
-| `WidgetCache::design_handle_at(x, y)` | The selected widget and the `Handle` at a point, if any. |
+| `WidgetCache::design_handle_at(x, y)` | The selected widget and the `Handle` at a point, if any. A handle that a menu, a pop-up, a dialog, or a widget after the form covers is not found. |
 | `WidgetCache::design_drag_outline()` | Where a drag in progress would put the pressed widget. |
 | `WidgetCache::design_guides()` | The alignment guides shown, as one-pixel-wide rectangles. |
 
@@ -224,6 +224,10 @@ A layout is described the way a [form file](./form-file-format.md) stores it, as
 
 `DesignEdit::layout` refuses a container whose present layout cannot be described this way (a layout manager of your own), because the edit could not be undone.
 
+A layout moves and may resize the container's children. The edit records each child's origin and size when it is built, and **undo puts every child back** where it was. `DesignEdit::reparent` does the same for the moved widget's size, which a layout in the new container may change.
+
+Applying an edit whose `LayoutSpec` is rejected (an unknown kind, a negative spacing or margin) returns an error and **leaves the container's layout as it was**.
+
 To move a child between rows or columns, drag it (the pointer builds a reparent or restack edit), or build the same edit with `DesignEdit::reparent` and an `index`.
 
 ### Without an engine
@@ -234,7 +238,7 @@ Edits work in run mode too, so an undo after leaving design mode still takes the
 
 ## The overlay
 
-The selection outline (2 pixels, 3 pixels outside the widget), the eight 6-pixel handles, the dotted drag outline, and the alignment guides are drawn **over the composed frame**. No widget's texture is repainted for them, so selecting and dragging cost a frame composed from cached textures and nothing more (see [Drawing](../concepts/drawing.md)).
+The selection outline (2 pixels, 3 pixels outside the widget), the eight 6-pixel handles, the dotted drag outline, and the alignment guides are drawn **over the composed frame, right after the form's widgets**. Whatever is drawn after the form covers them: an open menu or pop-up, a modal dialog, and a widget that follows the form, such as a palette beside it. A press on a covered handle goes to what covers it, and the pointer keeps that widget's shape. No widget's texture is repainted for them, so selecting and dragging cost a frame composed from cached textures and nothing more (see [Drawing](../concepts/drawing.md)).
 
 Over a handle, and during a resize, the pointer shows the resize shape for that direction; during a move it shows the move shape (see [Pointer shapes](../events/pointer-shapes.md)).
 

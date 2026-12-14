@@ -728,10 +728,32 @@ fn the_design_mode_page_selects_and_moves_without_clicking_and_runs_again_after(
     assert_eq!(engine.widgets().get(ok).unwrap().get_origin(), before);
 
     // The Arrange button is outside the form, so it still works: the box gets a column.
+    let places = |engine: &mut Engine<ShowcaseState>| {
+        let widgets = engine.widgets();
+
+        widgets
+            .children_of(boxed)
+            .to_vec()
+            .into_iter()
+            .map(|child| {
+                let widget = widgets.get(child).unwrap();
+
+                (widget.get_origin(), widget.get_size())
+            })
+            .collect::<Vec<_>>()
+    };
+    let placed = places(&mut engine);
+
     click_widget(&mut engine, &mut state, arrange);
+    settle(&mut engine);
     assert!(engine.widgets().get(boxed).unwrap().has_layout());
+    assert_ne!(places(&mut engine), placed);
+
+    // Undo takes the column away and puts First and Second back where they were.
     assert!(engine.undo(&mut state));
+    settle(&mut engine);
     assert!(!engine.widgets().get(boxed).unwrap().has_layout());
+    assert_eq!(places(&mut engine), placed);
 
     // Leaving the page goes back to run mode.
     open(&mut engine, &mut state, "Layers");
