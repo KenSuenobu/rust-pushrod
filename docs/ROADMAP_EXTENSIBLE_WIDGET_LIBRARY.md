@@ -498,6 +498,8 @@ SDL2 ──(types disabled at source for masked classes)──> event pump
 
 ### 1.11 (#26): Application lifecycle: startup and close-request callbacks
 
+**Status:** done (#26). `Engine::on_start` runs once before the first frame (`Engine::run`, or the first `dispatch` or `next_event_with`) and emits `EngineEvent::Started`. `Engine::on_close_request` returns a `CloseDecision` (`Close` or `Stay`); one `Stay` vetoes and emits `EngineEvent::CloseVetoed`, and `Ui::quit` bypasses it. Tests in `tests/close_and_title.rs`. Docs: `pushrod-docs/docs/concepts/application-lifecycle.md`.
+
 **Problem Statement.** There is no hook to run code before the first frame, and no way to ask 'Save changes?' before the window closes.
 
 **Solution / Scope.** `Engine::on_start(|state, ui| ..)` runs once before the first frame. `Engine::on_close_request(|state, ui| -> CloseDecision)` runs when the user closes the window; `CloseDecision::Stay` keeps the application running (for example while an alert asks to save). `ui.quit()` bypasses it.

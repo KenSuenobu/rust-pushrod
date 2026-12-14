@@ -162,21 +162,22 @@ engine.on_event(|_, _, event| {
 
 ## Asking before the window closes
 
-By default, closing the window (its close button, or **Cmd+Q** on macOS) stops the engine at once. Register a callback with `engine.on_close_request` to decide yourself: closing the window then delivers `Event::CloseRequested` (to these callbacks, then to `on_event`), and the window stays open until a callback calls `ui.shutdown()`. Use it to ask about unsaved work:
+By default, closing the window (its close button, or **Cmd+Q** on macOS) stops the engine at once. Register a callback with `engine.on_close_request` to decide yourself: closing the window then delivers `Event::CloseRequested` (to these callbacks, then to `on_event`), and the callback returns a `CloseDecision`. The window closes only if every callback answers `Close`; one `Stay` keeps the application running. `ui.quit()` stops it regardless. Use it to ask about unsaved work. See [Application lifecycle](../concepts/application-lifecycle.md).
 
 ```rust
 engine.on_close_request(|document: &mut Document, ui| {
     if !document.changed {
-        ui.shutdown();
-        return;
+        return CloseDecision::Close;
     }
 
     ui.alert(AlertKind::Question, "Close without saving?", "Your changes are lost.",
              &["Close", "Cancel"], 1, |_, ui, choice| {
         if choice == 0 {
-            ui.shutdown();
+            ui.quit();
         }
     });
+
+    CloseDecision::Stay
 });
 ```
 

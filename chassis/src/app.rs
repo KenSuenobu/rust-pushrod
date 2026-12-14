@@ -91,7 +91,7 @@ use std::path::{Path, PathBuf};
 use pushrod::action::{Action, ActionId};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
-use pushrod::engine::{Engine, Ui};
+use pushrod::engine::{CloseDecision, Engine, Ui};
 use pushrod::event::{EngineEvent, EngineEventKind};
 use pushrod::form::FormFile;
 use pushrod::geometry::{Rect, Size, size};
@@ -677,7 +677,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
     // Closing the window asks to save first, like New and Open.
     engine.on_close_request(|state: &mut ChassisState, ui| {
-        confirm_discard(state, ui, |_, ui| ui.shutdown());
+        if !state.confirming && !state.status.modified {
+            return CloseDecision::Close;
+        }
+
+        // The alert's answer closes the window with `quit`, so the close request stays for now.
+        confirm_discard(state, ui, |_, ui| ui.quit());
+        CloseDecision::Stay
     });
 
     // Clicking a tab makes it the active one; the model follows the tab view.
