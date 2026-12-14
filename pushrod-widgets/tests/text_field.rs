@@ -527,6 +527,32 @@ fn max_length_stops_typing_and_paste() {
     assert_eq!(changes(&events), 0);
 }
 
+/// Regression (#461, found by the text editing property tests): a field with a validator
+/// ignored its maximum length while typing.
+#[test]
+fn max_length_applies_to_a_field_with_a_validator() {
+    let (mut cache, id) = focused(IntegerField::range(-500, 500).max_length(2));
+
+    keyed(&mut cache, id, "123");
+    assert_eq!(get(&cache, id).text(), "12");
+
+    let events = typed(&mut cache, id, "4");
+    assert_eq!(changes(&events), 0);
+
+    let (mut cache, id) = focused(IntegerField::range(-500, 500).max_length(0));
+
+    keyed(&mut cache, id, "7");
+    assert_eq!(get(&cache, id).text(), "");
+}
+
+#[test]
+fn a_paste_into_a_field_with_a_validator_keeps_to_the_maximum_length() {
+    let (mut cache, id) = focused(IntegerField::range(0, 99_999).max_length(3));
+
+    pasted(&mut cache, id, "12345");
+    assert_eq!(get(&cache, id).text(), "123");
+}
+
 #[test]
 fn set_text_emits_nothing_and_skips_the_rules() {
     let mut field = TextField::new().with_mask("99");

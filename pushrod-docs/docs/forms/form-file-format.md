@@ -165,4 +165,6 @@ Names are unique within a table, an icon's image IDs and an alert's string IDs m
 
 `FormFile::from_bytes` checks every offset, length, count, string index, and object number, and returns a `FormError` (`BadMagic`, `UnsupportedVersion`, `Truncated`, `Invalid`) instead of panicking. It also rejects broken tree links, an object listed under two parents, and parent cycles. `FormFile::to_bytes` runs the same consistency check (`FormFile::validate`) before it writes.
 
+Reading a file uses a bounded amount of memory. Entry counts are checked against the bytes that remain, and image and resource data are copied once. A file stores each string once but may refer to it many times, and many objects may share one property block, so the strings and properties the reader copies for those references are limited to `MAX_DECODED_SIZE` (64 MiB) per file. A file that would need more is rejected with `FormError::TooLarge`. The reader is fuzzed every night; see [Fuzzing and property tests](../contributing/fuzzing.md).
+
 This page covers the file format only. Loading a form into widgets, saving a widget subtree, and generating ID constants are separate steps built on it. The format is plain data, so it emits no engine events.
