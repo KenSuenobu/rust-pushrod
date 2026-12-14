@@ -195,11 +195,26 @@ pub struct Sdl2Backend {
     /// GPU reset events queued by [`Sdl2Backend::simulate_render_reset`], delivered by the next
     /// poll ahead of `SDL2`'s own events.
     simulated: Vec<Event>,
+    /// The scale factor set by [`Sdl2Backend::simulate_scale_factor`], used instead of the
+    /// window's own until cleared.
+    simulated_scale: Option<f32>,
 }
 
 impl Drop for Sdl2Backend {
-    /// Turns secure event input off if it is still on, so it never outlives the window.
+    /// Frees the `Widget` textures and the glyph atlas while the renderer is still alive (the
+    /// compositor and the image cache free their own textures, as they are declared before the
+    /// canvas), and turns secure event input off if it is still on, so it never outlives the
+    /// window.
     fn drop(&mut self) {
+        for store in self.textures.values_mut() {
+            store.destroy();
+        }
+
+        // SAFETY: `drop` runs before any field is dropped, so the canvas and its renderer are
+        // alive, and a device reset that freed the atlas has already emptied it
+        // (`forget_gpu_resources`).
+        unsafe { self.fonts.destroy_textures() };
+
         if self.secure_input
             && let Err(error) = secure_event_input::set(false)
         {
@@ -480,6 +495,7 @@ impl Sdl2Backend {
             errors: Vec::new(),
             reported: HashSet::new(),
             simulated: Vec::new(),
+            simulated_scale: None,
         })
     }
 
@@ -561,24 +577,38 @@ impl Sdl2Backend {
         });
     }
 
+    /// Simulates a change of the window's scale factor, for testing: from the next poll the
+    /// backend draws at `scale` and reports [`InputEvent::ScaleChanged`], exactly as when the
+    /// window moves to a display with another pixel density.
+    ///
+    /// # Arguments
+    ///
+    /// * `scale` - Physical pixels per logical pixel (sanitized like any scale factor), or `None`
+    ///   to go back to the window's own.
+    pub fn simulate_scale_factor(&mut self, scale: Option<f32>) {
+        self.simulated_scale = scale.map(pushrod::geometry::sanitize_scale);
+    }
+
     /// Returns how many GPU textures the backend holds: one per painted `Widget`, the frame and
     /// its blur chain, the glyph atlas pages, and the cached images.  A test compares it before
     /// and after a GPU reset to check that nothing leaks.
+    ///
+    /// The same as [`Backend::live_textures`].
     ///
     /// # Returns
     ///
     /// The number of live textures.
     pub fn texture_count(&self) -> usize {
-        let widgets = self
+        let widgets: usize = self
             .textures
             .values()
-            .filter(|store| store.has_texture())
-            .count();
+            .map(TextureStore::texture_count)
+            .sum();
 
         widgets
             + self.compositor.texture_count()
-            + self.fonts.atlas_page_count()
-            + self.images.len()
+            + self.fonts.texture_count()
+            + self.images.texture_count()
     }
 
     /// Forgets every GPU resource after a device reset (`SDL_RENDER_DEVICE_RESET`), *without*
@@ -611,6 +641,16 @@ impl Sdl2Backend {
 impl Backend for Sdl2Backend {
     fn cache_policy(&self) -> CachePolicy {
         Sdl2Painter::CACHE_POLICY
+    }
+
+    /// Adds up the textures held by every `Widget`'s [`TextureStore`], the compositor, the
+    /// [`FontCache`] and the [`ImageCache`]; see [`Sdl2Backend::texture_count`].
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures, always `Some`.
+    fn live_textures(&self) -> Option<usize> {
+        Some(self.texture_count())
     }
 
     fn window_size(&self) -> Size {
@@ -762,7 +802,9 @@ impl Backend for Sdl2Backend {
 
         // SDL2 has no scale-change event: moving the window to a display with another pixel
         // density changes its drawable size, so the scale is compared after every poll.
-        let scale = Self::read_scale(&self.canvas);
+        let scale = self
+            .simulated_scale
+            .unwrap_or_else(|| Self::read_scale(&self.canvas));
 
         if scale != self.scale {
             self.scale = scale;

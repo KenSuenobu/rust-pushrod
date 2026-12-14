@@ -65,6 +65,7 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `now()` | The clock. |
 | `paint_widget(id, size, paint)` | Paints one widget into its own texture, only when it was invalidated. A high-DPI backend makes the texture `size` times the scale factor. |
 | `release_widget(id)` | Destroys the texture of a widget that was [removed](../concepts/edit-the-widget-tree-at-run-time.md), before the next frame. Does nothing by default. |
+| `live_textures()` | How many GPU textures the backend holds now, for leak tests; `None` (the default) for a backend that does not count them. The SDL2 backend adds up what each texture holder reports, and the headless backend counts its pretend textures. See [Engineering: memory and safety](../contributing/memory-and-safety.md). |
 | `begin_frame(color)`, `draw_widget(id, source, dest)`, `present()` | Composes a frame by blitting cached textures; `source` and `dest` are logical and converted to physical pixels. The SDL2 backend composes into an offscreen frame texture and copies it to the window on `present`. |
 | `draw_backdrop(shade, blur)`, `fill_frame_rect(rect, color)` | Draw what lies beneath a [modal dialog](../forms/modal-dialogs.md#how-a-dialog-looks): darken and blur the frame so far (on the GPU, by scaling down and back up with linear filtering), and fill its border. Both do nothing by default. |
 | `take_notices()` | Engine events the backend produced (fonts loaded, atlas pages added). |
@@ -177,7 +178,7 @@ fn main() {
 
 Redraw (and, after a device reset, recreate) the texture the next time you need it, exactly as Pushrod does for its own.
 
-To test recovery without a GPU, simulate the events: `HeadlessBackend::simulate_render_targets_reset()` and `simulate_render_device_reset()` (see [Testing without a display](#testing-without-a-display)), or `Sdl2Backend::simulate_render_reset(device)`, which the next poll handles exactly as an event from SDL. `Sdl2Backend::texture_count()` returns how many textures the backend holds, so a test can check that a reset leaks nothing.
+To test recovery without a GPU, simulate the events: `HeadlessBackend::simulate_render_targets_reset()` and `simulate_render_device_reset()` (see [Testing without a display](#testing-without-a-display)), or `Sdl2Backend::simulate_render_reset(device)`, which the next poll handles exactly as an event from SDL. `Sdl2Backend::texture_count()` (the same number as `live_textures()`) returns how many textures the backend holds, so a test can check that a reset leaks nothing; `pushrod_sdl2::ledger::textures_alive()` counts every texture created and not yet freed, and matches it unless a texture leaked. `Sdl2Backend::simulate_scale_factor(Some(scale))` makes the backend draw at another scale factor and report `ScaleChanged`, as when the window moves to another display.
 
 ## Logging
 

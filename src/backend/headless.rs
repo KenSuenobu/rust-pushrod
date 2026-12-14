@@ -520,6 +520,15 @@ impl HeadlessBackend {
 }
 
 impl Backend for HeadlessBackend {
+    /// Counts the pretend textures, as [`HeadlessBackend::live_textures`] does.
+    ///
+    /// # Returns
+    ///
+    /// One pretend texture per painted `Widget` that was not released, always `Some`.
+    fn live_textures(&self) -> Option<usize> {
+        Some(self.texture_sizes.len())
+    }
+
     /// Records the font registry in [`HeadlessBackend::fonts`].
     ///
     /// # Arguments
@@ -871,6 +880,25 @@ mod tests {
     use super::*;
     use crate::color::FontStyle;
     use crate::font::Font;
+
+    #[test]
+    fn live_textures_counts_painted_widgets_until_they_are_released_or_reset() {
+        let mut backend = HeadlessBackend::new(Size::new(10, 10));
+        let counted = |backend: &HeadlessBackend| Backend::live_textures(backend);
+
+        assert_eq!(counted(&backend), Some(0));
+
+        backend.paint_widget(1, Size::new(4, 4), &mut |_| {});
+        backend.paint_widget(2, Size::new(4, 4), &mut |_| {});
+        assert_eq!(counted(&backend), Some(2));
+        assert_eq!(counted(&backend), Some(backend.live_textures()));
+
+        backend.release_widget(1);
+        assert_eq!(counted(&backend), Some(1));
+
+        backend.simulate_render_device_reset();
+        assert_eq!(counted(&backend), Some(0));
+    }
 
     #[test]
     fn the_engines_font_registry_is_shared_with_the_backend() {

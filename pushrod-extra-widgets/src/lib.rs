@@ -61,6 +61,9 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 // A library never writes to the console; it logs through the `log` facade instead.
 #![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
+// Widgets are built on the public, safe APIs of the core and the standard widgets only; `unsafe`
+// can never be allowed here.
+#![forbid(unsafe_code)]
 
 pub mod command_palette;
 pub mod drawer;
