@@ -325,7 +325,10 @@ fn child_params(child: &ChildLayout) -> Option<LayoutParams> {
 /// # Returns
 ///
 /// `Ok(())`, or a message when the kind is unknown or a parameter is negative.
-fn apply_layout(widget: &mut dyn Widget, spec: &LayoutSpec) -> std::result::Result<(), String> {
+pub(crate) fn apply_layout(
+    widget: &mut dyn Widget,
+    spec: &LayoutSpec,
+) -> std::result::Result<(), String> {
     let spacing = spec.params.first().copied().unwrap_or(0);
     let margin = spec.params.get(1).copied().unwrap_or(0);
 

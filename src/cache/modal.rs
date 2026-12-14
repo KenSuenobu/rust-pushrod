@@ -416,7 +416,7 @@ impl WidgetCache {
         self.modals.iter().map(|frame| frame.root).collect()
     }
 
-    /// Returns whether a `Widget` is blocked from input by a modal dialog.
+    /// Returns whether a `Widget` is blocked from input by a modal dialog or by design mode.
     ///
     /// # Arguments
     ///
@@ -426,11 +426,14 @@ impl WidgetCache {
     ///
     /// `true` if a dialog is open and `id` is neither its root nor one of its descendants, or
     /// if a modal pop-up (see [`WidgetCache::open_modal_popup`]) is open and `id` is neither the
-    /// pop-up nor inside it; `false` when neither is open.
+    /// pop-up nor inside it; `true` if `id` is in the form being designed (see
+    /// [`WidgetCache::in_design_mode`]); `false` otherwise.
     pub fn is_inert(&self, id: WidgetId) -> bool {
         let outside = |top: WidgetId| id != top && !self.ancestors(id).contains(&top);
 
-        self.top_modal().is_some_and(outside) || self.top_modal_popup().is_some_and(outside)
+        self.top_modal().is_some_and(outside)
+            || self.top_modal_popup().is_some_and(outside)
+            || self.in_design_mode(id)
     }
 
     /// Returns the `Widget` whose subtree receives input.

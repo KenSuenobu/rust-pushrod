@@ -93,9 +93,12 @@ flowchart TD
 | `DrawingModeChanged { old, new, reason }` | The drawing mode changed. `reason: Application` when the application called `set_drawing_mode` (`old` and `new` are the settings: `Live`, `Outline` or `Auto`); `reason: Auto` when `Auto` switched between `Live` and `Outline` because frames got slower or faster. Widgets with the `ENGINE` mask hear it too. See [Drawing modes](../platforms/drawing-modes.md). |
 | `TooltipShown { id }` | A [tooltip](../widgets/tooltip.md) appeared: the pointer rested on widget `id` for the tooltip delay. |
 | `TooltipHidden { id }` | The tooltip of widget `id` was hidden: the pointer moved, a button or key was pressed, or the widget changed or went away. |
+| `DesignModeChanged { root }` | [Design mode](../forms/design-mode-hooks-for-chassis.md) started on the form whose root is `root`, changed its settings, or ended (`root: None`). |
+| `DesignSelectionChanged { selection }` | The design mode selection changed: the user pressed a widget of the designed form, or the application called `set_design_selection`. |
+| `DesignChanged { id, kind }` | A `DesignEdit` was applied to the widget `id`, by the pointer in design mode, by the application, or by an undo or redo. `kind` is `Moved`, `Resized`, `Reparented`, `Restacked`, `Property`, `Layout`, or `LayoutParams`. |
 | `TouchRecognized { target, gesture }` | The engine decided what a touch on a touch screen is, once per touch: `Tap` (also delivered as a left click), `Drag` (one finger moved, so the widget under it scrolls instead of selecting), or `MultiFinger` (a pinch, rotation, or two-finger pan). `target` is the widget the touches go to. See [Gestures](./gestures.md). |
 | `EventFilterAdded { filter, target }` / `EventFilterRemoved { filter }` | An [event filter](./event-filters.md) was installed, or removed (also when the widget it watched was removed). |
-| `EventFiltered { filter, target, kind }` | An [event filter](./event-filters.md) swallowed an input event of `kind` meant for the widget `target`. |
+| `EventFiltered { filter, target, kind }` | An [event filter](./event-filters.md) swallowed an input event of `kind` meant for the widget `target`. `filter` is `DESIGN_FILTER` when [design mode](../forms/design-mode-hooks-for-chassis.md) swallowed it. |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
 
 More variants are added by the features that need them (windows, drawing modes, ...). `EngineEvent` is `#[non_exhaustive]`, so always include a `_` arm when you `match` on it.

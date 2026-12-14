@@ -61,7 +61,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Fixes to MVP widgets (done):** #431, #432, #434, #436, #437, #438, #439, #457.
 - **Safety-critical hardening (done):** GPU reset recovery 1.30 (#452), grapheme editing (#453), texture lifetime safety 7.11 (#454), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462). The checks by hand for #452 (Windows) and #439 (Windows, macOS, Linux) are done before the tag.
 - **API freeze:** application lifecycle 1.11 (#26, done), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
-- **Core:** layers and invalidation 1.20 (#113, done), event filters 9.3 (#95, done), drawing modes 10.1 (#105, done), flow layout 5.10 (#121), and design-mode hooks 6.9 (#68). The design-mode hooks are in 1.0 because they change how events reach widgets, which is the change most likely to break the API once Chassis is built on it.
+- **Core:** layers and invalidation 1.20 (#113, done), event filters 9.3 (#95, done), drawing modes 10.1 (#105, done), flow layout 5.10 (#121, done), and design-mode hooks 6.9 (#68, done). The design-mode hooks are in 1.0 because they change how events reach widgets, which is the change most likely to break the API once Chassis is built on it.
 - **Widgets:** tooltips 2.13 (#77, done).
 - **Polish:** pointer shapes 9.9 (#101, done), keyboard-only focus ring 1.31 (#465, done), form validation 6.14 (#466), remembered window and layout state 1.32 (#467, done), locale 1.33 (#468, done).
 
@@ -2081,6 +2081,8 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### 5.10 (#121): Flow layout (wrapping rows)
 
+**Status:** done (#121). `pushrod::layout::Flow` wraps children onto rows with `column_spacing`, `row_spacing`, `margins`, `align` (within a row), and `row_align`; `height_for_width` and `measure` report the height for a width, and the layout pass measures a container again when its width changes. Docs: `pushrod-docs/docs/layouts/flow.md`; Showcase: Flow Layout page; example: `tag_list`.
+
 **Problem Statement.** Tag lists, icon views, and toolbars that wrap need content to reflow as the width changes.
 
 **Solution / Scope.** `Flow` with horizontal and vertical spacing and row alignment; measure reports the height needed for a given width.
@@ -2340,6 +2342,8 @@ Widget registry, property introspection, a binary form file format, loader and w
 **Sources.** [Apple: Target-Action](https://developer.apple.com/library/archive/documentation/General/Devpedia-CocoaApp-MOSX/TargetAction.html)
 
 ### 6.9 (#68): Design-mode hooks for Chassis
+
+**Status:** done (#68). `pushrod::design::{DesignMode, DesignEdit, Handle, Placement, DesignChangeKind, DESIGN_FILTER}`; `Engine::set_design_mode(Some(DesignMode::new(form)))` / `Ui::set_design_mode` (and `None` for run mode) on one form, the rest of the window keeps working. A design filter ahead of the event filters swallows the form's input (`EventFiltered` with `DESIGN_FILTER`), and the form's widgets are inert (`WidgetCache::is_inert`, `in_design_mode`). `WidgetCache::design_hit` finds disabled widgets and returns the composite for a part; `design_selection` / `set_design_selection`, `design_handle_at`, `design_guides`, `set_design_container`. The pointer selects (Shift adds), moves with a dotted outline and snapping guides, resizes by eight handles, reparents on a drop over a container, and reorders inside a row or column; each drag is one `DesignEdit` on the undo stack. `DesignEdit::{move_to, resize, geometry, reparent, restack, property, layout, layout_params}` and `Group` for the designer's own edits; `WidgetCache::apply_design_edit`. The overlay is drawn over the composed frame. Emits `DesignModeChanged`, `DesignSelectionChanged`, and `DesignChanged { id, kind }`. Not done: a grid layout's cells (the core has no grid layout yet), and keys in design mode (a designer adds them as actions). Tests in `tests/design_mode.rs`; example `pushrod-sdl2/examples/design_mode.rs`; the Showcase Design Mode page. Docs: `pushrod-docs/docs/forms/design-mode-hooks-for-chassis.md`.
 
 **Problem Statement.** Chassis will be a drag-and-drop form designer built on Pushrod. It must hit-test every object, draw selection handles, and edit widgets without them reacting.
 
