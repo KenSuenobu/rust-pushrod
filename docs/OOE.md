@@ -7,7 +7,7 @@ The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: *
 ## How to use this document
 
 - **Work top to bottom.** Don't skip ahead: later steps assume earlier ones are merged.
-- **For the 1.0 release,** take the steps listed in [Release plan: Pushrod 1.0 and the Chassis MVP](#release-plan-pushrod-10-and-the-chassis-mvp) in step order; the steps it defers wait until after the release.
+- **For the 1.0 release,** take the steps listed in [Release plan: Pushrod 1.0, then the Chassis MVP](#release-plan-pushrod-10-then-the-chassis-mvp) in step order; the steps it defers wait until after the release.
 - **One step, one pull request, one video.** Each step lists what it delivers, which earlier steps it builds on, and an on-camera checklist taken from the issue's acceptance criteria. Show each item working in the video, and the step is done.
 - **Done steps** keep their number (marked *done*), so the series numbering never shifts; their videos can be recaps.
 - **Checkpoints** are episodes of their own: a release or the end of a phase, demonstrating everything built so far.
@@ -38,85 +38,86 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
 | [Part 17: Research backlog](#part-17-research-backlog) | 321 to 321 (1) | Parked ideas with a stated reopening condition: the Atari ST backend. |
 
-## Release plan: Pushrod 1.0 and the Chassis MVP
+## Release plan: Pushrod 1.0, then the Chassis MVP
 
-Decided in the Pushrod 1.0 scope review (2026-12-09). **Pushrod 1.0 is released together with the Chassis MVP**, and both are hardened first. Only what the core and the key Chassis features need is in; everything else ships in a Pushrod 1.x (non-breaking) or in Chassis v2/v3. Debugging and the other Chassis V3 features are not part of the MVP.
+Revised in the 1.0 scope review of 2026-12-13, which replaces the plan of 2026-12-09 (Pushrod 1.0 released together with the Chassis MVP). **Pushrod 1.0 ships first, on its own.** It takes the open work up to step 164 (design-mode hooks), the two API freeze tickets, and the hardening fixes. The Chassis MVP follows on Pushrod 1.x: everything it still needs from the core and the standard widgets is an addition, so it ships in a 1.x minor release without breaking 1.0.
 
-The steps below keep their numbers; the release takes them in step order, and steps later in this document that the release needs are pulled forward (marked *pulled forward*). GitHub milestones: **Pushrod 1.0** and, for Chassis, **Chassis M3**, **Chassis M4**, **Chassis M5** and **Chassis MVP: code editor and widgets**.
+The steps below keep their numbers, and the release takes them in step order. GitHub milestones: **Pushrod 1.0**, **Pushrod 1.1** (the standard widgets the Chassis MVP needs), and, for Chassis, **Chassis M3**, **Chassis M4**, **Chassis M5** and **Chassis MVP: code editor and widgets**.
 
 **Decisions**
 
+- **1.0 is cut by scope, not by step number.** It holds steps 150 to 153 (150 is done) and 160 to 164, plus #484 and #485, which have no step of their own. Steps 154 to 158 are numbered below the cut but stay deferred to 1.x (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)).
+- **Design-mode hooks are in 1.0** (step 164, #68). They belong to the core and change how events reach widgets, so they are the most likely source of a breaking change once Chassis is built on them.
+- **What holds the tag:** #484, #68, #485 (last), the checks by hand below, and any open `1.0-blocker` issue. Steps 151 to 153 and 160 to 163 only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1 and doesn't hold the tag.
+- **Hardening:** a bug found before the tag holds it only when it is labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). Every other bug goes to 1.0.1.
 - **Multiple windows:** the application and window API is settled for 1.0 ([#484](https://github.com/KenSuenobu/rust-pushrod/issues/484)); multiple windows ship in 1.x (step 217, #82).
-- **SDL3:** a separate backend crate (`pushrod-sdl3`, step 220, #135) in a 1.x, once SDL3 itself is mature. The backend trait grows only through methods with default implementations, so adding it doesn't break 1.0.
+- **SDL3:** a separate backend crate (`pushrod-sdl3`, step 220, #135) in a 1.x. SDL3 itself is stable; the backend waits for the Rust bindings (the `sdl3` crate is still migrating; `sdl3-sys` is an option). The backend trait grows only through methods with default implementations, so adding it doesn't break 1.0.
 - **no_std:** dropped. The core requires `std` (step 219, #107, closed as not planned).
-- **Form file format:** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters (see [`FORM_FORMAT.md`](../FORM_FORMAT.md#compatibility-promise)).
-- **Semver:** an API freeze review closes the release ([#485](https://github.com/KenSuenobu/rust-pushrod/issues/485)), and `cargo semver-checks` runs in CI from 1.0 on.
+- **Form file format:** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters (see [`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
+- **Semver:** an API freeze review closes the release ([#485](https://github.com/KenSuenobu/rust-pushrod/issues/485)), and `cargo semver-checks` runs in CI from 1.0 on. The review also confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take platform screen-reader adapters in 1.x without changing.
 
 ### Pushrod 1.0 (milestone **Pushrod 1.0**)
 
-**Fixes to MVP widgets**
+**Before the tag**
+
+- [ ] Checks by hand on Windows for GPU reset recovery (step 135, #452).
+- [ ] Checks by hand on Windows, macOS, and Linux for password fields and the input method (step 130, #439).
+- [ ] No open issue labeled `1.0-blocker`.
+- [ ] The API freeze review (#485) is done, after everything else in this list.
+- [ ] The three crates are at version `1.0.0`, the installation snippets say `"1.0"`, and **Unreleased** in `CHANGELOG.md` becomes **1.0.0**.
+
+**Still to do**
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 124 | ⬜ [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | fix 4.1 · `pushrod` | ? | Progress bar: inset the fill 2 px inside the border |
-| 125 | ⬜ [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | fix 2.2 · `pushrod` | ? | Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing |
-| 126 | ⬜ [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | fix 2.9 · `pushrod` | ? | Alert: the warning icon is a triangle |
-| 127 | ⬜ [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | fix 2.6 · `pushrod` | ? | Password fields: word movement, word delete, and double-click show where the text breaks |
-| 128 | ⬜ [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | fix 2.6 · `pushrod` | ? | Paste is one edit: one TextChanged, one undo step, checked as a whole |
-| 129 | ⬜ [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | fix 2.6 · `pushrod` | ? | Clipboard: read it when the user pastes, not on every pass |
-| 130 | ⬜ [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | fix 1.19 · `pushrod` | ? | Password fields: the input method stays on, and its candidate window shows what is typed |
-| 140 | ✅ [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | fix 2.7 · `pushrod` | ? | Images larger than the GPU's maximum texture size |
-
-**Safety-critical hardening**
-
-| # | Ticket | Code · area | Parallel | What and why |
-| --- | --- | --- | --- | --- |
-| 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
-| 136 | ✅ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
-| 138 | ✅ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
-| 139 | ✅ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
-| 146 | ✅ [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | 7.16 · `pushrod` | ? | Fuzz and property tests for form files, resources, masks, validators, and text editing |
-| 147 | ✅ [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | 7.17 · `pushrod` | ? | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
-
-**What Chassis needs from the core**
-
-| # | Ticket | Code · area | Parallel | What and why |
-| --- | --- | --- | --- | --- |
-| 142 | ✅ [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | 1.20 · `pushrod` | ? | Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
+| — | ⬜ [#484](https://github.com/KenSuenobu/rust-pushrod/issues/484) | 1.36 · `pushrod` | ? | Multiple windows: settle the application and window API before 1.0 (no step number; do it first) |
+| 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
+| 152 | ⬜ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
+| 153 | ⬜ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 160 | ⬜ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
 | 161 | ⬜ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
 | 162 | ⬜ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
+| 163 | ⬜ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
 | 164 | ⬜ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
+| — | ⬜ [#485](https://github.com/KenSuenobu/rust-pushrod/issues/485) | 7.18 · `pushrod` | ? | API freeze review for 1.0: backend trait, form format promise, and semver checks (no step number; do it last) |
 
-**Widgets**
+**Done for 1.0**
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 163 | ⬜ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
+| 124 | ✅ [#431](https://github.com/KenSuenobu/rust-pushrod/issues/431) | fix 4.1 · `pushrod` | ? | Progress bar: inset the fill 2 px inside the border |
+| 125 | ✅ [#432](https://github.com/KenSuenobu/rust-pushrod/issues/432) | fix 2.2 · `pushrod` | ? | Glyph button: triangle arrows (▲ ▼ ◀ ▶) draw nothing |
+| 126 | ✅ [#434](https://github.com/KenSuenobu/rust-pushrod/issues/434) | fix 2.9 · `pushrod` | ? | Alert: the warning icon is a triangle |
+| 127 | ✅ [#436](https://github.com/KenSuenobu/rust-pushrod/issues/436) | fix 2.6 · `pushrod` | ? | Password fields: word movement, word delete, and double-click show where the text breaks |
+| 128 | ✅ [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | fix 2.6 · `pushrod` | ? | Paste is one edit: one TextChanged, one undo step, checked as a whole |
+| 129 | ✅ [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | fix 2.6 · `pushrod` | ? | Clipboard: read it when the user pastes, not on every pass |
+| 130 | ✅ [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | fix 1.19 · `pushrod` | ? | Password fields: the input method stays on, and its candidate window shows what is typed (the checks by hand are pending) |
+| 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (the checks by hand on Windows are pending) |
+| 136 | ✅ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
+| 138 | ✅ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
+| 139 | ✅ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
+| 140 | ✅ [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | fix 2.7 · `pushrod` | ? | Images larger than the GPU's maximum texture size |
+| 142 | ✅ [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | 1.20 · `pushrod` | ? | Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
+| 143 | ✅ [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | 1.11 · `pushrod` | ? | Application lifecycle: startup and close-request callbacks |
+| 146 | ✅ [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | 7.16 · `pushrod` | ? | Fuzz and property tests for form files, resources, masks, validators, and text editing |
+| 147 | ✅ [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | 7.17 · `pushrod` | ? | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
+| 149 | ✅ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
+| 150 | ✅ [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | 1.31 · `pushrod` | ? | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
+
+### Pushrod 1.1 (milestone **Pushrod 1.1**)
+
+The standard widgets the Chassis MVP needs. Each is an addition to 1.0.
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
 | 177 | ⬜ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
 | 178 | ⬜ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
 | 179 | ⬜ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
 | 215 | ⬜ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area (*pulled forward*) |
 
-**Polish**
-
-| # | Ticket | Code · area | Parallel | What and why |
-| --- | --- | --- | --- | --- |
-| 149 | ✅ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
-| 150 | ✅ [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | 1.31 · `pushrod` | ? | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
-| 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
-| 152 | ⬜ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
-| 153 | ⬜ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
-
-**API freeze**
-
-| # | Ticket | Code · area | Parallel | What and why |
-| --- | --- | --- | --- | --- |
-| 143 | ✅ [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | 1.11 · `pushrod` | ? | Application lifecycle: startup and close-request callbacks |
-| 31 | ⬜ [#484](https://github.com/KenSuenobu/rust-pushrod/issues/484) | 1.36 · `pushrod` | ? | Multiple windows: settle the application and window API before 1.0 |
-| 32 | ⬜ [#485](https://github.com/KenSuenobu/rust-pushrod/issues/485) | 7.18 · `pushrod` | ? | API freeze review for 1.0: backend trait, form format promise, and semver checks |
-
 ### Chassis MVP
+
+Built on Pushrod 1.1. It contains only the key features; debugging and the other Chassis V3 features are not part of the MVP.
 
 **Chassis M3: form designer**
 
@@ -182,7 +183,7 @@ The steps below keep their numbers; the release takes them in step order, and st
 
 ### Deferred to Pushrod 1.x
 
-Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a 1.x without breaking changes.
+Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a 1.x without breaking changes. Steps 154 to 158 are numbered before the 1.0 cut but are not part of 1.0.
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
@@ -197,6 +198,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ⬜ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ⬜ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
+| 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ⬜ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
 | 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |

@@ -285,8 +285,9 @@ The Chassis MVP is a version in which a developer can:
    typed ID.
 7. Save, build, and run the application from Chassis.
 
-**Release.** The Chassis MVP ships together with Pushrod 1.0 (decided 2026-12-09; see the
-[Release plan](roadmaps/ORDER_OF_EXECUTION.md#release-plan-pushrod-10-and-the-chassis-mvp)). It
+**Release.** Pushrod 1.0 ships first, on its own, and the Chassis MVP follows on Pushrod 1.1, which
+adds the standard widgets it needs (decided 2026-12-13, replacing the plan of 2026-12-09 to release
+both together; see the [Release plan](OOE.md#release-plan-pushrod-10-then-the-chassis-mvp)). It
 contains only the key features: milestones Chassis M3 (form designer), M4 (inspector, events, and code)
 and M5 (build, run, and release), the whole Tier 1 code editor (`chassis-code-editor`, Pushrod 11.1 to
 11.9, #142 to #150) that the Code tab needs, and the extra widgets Chassis uses (tool palette #42,
