@@ -55,6 +55,7 @@ use std::time::Duration;
 
 mod access;
 mod animate;
+mod design;
 mod direction;
 mod dnd;
 mod drawing;
@@ -141,6 +142,8 @@ pub struct WidgetCache {
     reduced_motion: bool,
     /// The drawing mode, the frame time Auto measures, and the drag outline.
     drawing: drawing::DrawingState,
+    /// The design mode settings, the selection, and the drag in progress.
+    design: design::DesignState,
     /// The fingers on the touch screen or trackpad, and the `Widget` they go to.
     touch: touch::TouchState,
     /// The application's text editing key bindings, for [`EventCtx::key_bindings`].
@@ -224,6 +227,7 @@ impl WidgetCache {
             primary_selection: false,
             reduced_motion: false,
             drawing: drawing::DrawingState::default(),
+            design: design::DesignState::default(),
             touch: touch::TouchState::default(),
             key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
@@ -1453,7 +1457,8 @@ impl WidgetCache {
 
     /// Routes a raw input event as [`WidgetCache::handle_event`] does, offering each event to
     /// the event filters before any `Widget` receives it.  See the [`filter`](crate::filter)
-    /// module.
+    /// module.  In design mode, the design filter is asked first (see the
+    /// [`design`](crate::design) module).
     ///
     /// # Arguments
     ///
@@ -1468,7 +1473,18 @@ impl WidgetCache {
         event: InputEvent,
         filter: &mut InputFilter<'_>,
     ) -> Vec<Event> {
-        let events = self.route_input(event, filter);
+        let events = if self.design_mode().is_some() {
+            // Design mode is the first filter: it owns the designed form's input.
+            self.route_input(event, &mut |cache, target, event| {
+                if cache.design_filter(target, event) == Propagation::Stop {
+                    Propagation::Stop
+                } else {
+                    filter(cache, target, event)
+                }
+            })
+        } else {
+            self.route_input(event, filter)
+        };
 
         self.refresh_pointer();
         events
@@ -1978,6 +1994,7 @@ impl WidgetCache {
         }
 
         self.draw_drag_outline(backend);
+        self.draw_design_overlay(backend);
         self.needs_full_redraw = false;
 
         true

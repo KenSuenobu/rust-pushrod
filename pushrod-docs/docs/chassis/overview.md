@@ -87,6 +87,18 @@ stateDiagram-v2
     Code --> Code: open another form
 ```
 
+### Built on Pushrod's design mode
+
+The Designer shows the real form, built from real widgets, and puts it in Pushrod's **design mode**: a click selects a widget instead of pressing it, a drag moves or resizes it, and every change is an undoable edit. Design mode is part of the `pushrod` crate, so your own tools can use it too. See [Design-mode hooks for Chassis](../forms/design-mode-hooks-for-chassis.md).
+
+```mermaid
+flowchart LR
+    P["Pointer on the design surface"] --> D["Pushrod design mode"]
+    D --> S["Selection, outline and handles"]
+    D --> E["DesignEdit on the undo stack"]
+    E --> C["DesignChanged: Chassis updates the inspector"]
+```
+
 ## Menus
 
 ![The Edit menu open: Undo and Redo dimmed, a separator, Cut, Copy, Paste, Delete, a separator, and Select All, each with its shortcut on the right](/img/screenshots/chassis-edit-menu.png)

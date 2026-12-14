@@ -90,6 +90,7 @@
 
 use crate::action::ActionId;
 use crate::animation::{AnimationId, AnimationRequest, Easing};
+use crate::design::DesignChangeKind;
 use crate::dnd::DragPayload;
 use crate::drawing_mode::{DrawingMode, DrawingModeReason, DrawingModeState};
 use crate::error::Error;
@@ -481,6 +482,12 @@ pub enum EngineEventKind {
     EventFiltered,
     /// See [`EngineEvent::DrawingModeChanged`].
     DrawingModeChanged,
+    /// See [`EngineEvent::DesignModeChanged`].
+    DesignModeChanged,
+    /// See [`EngineEvent::DesignSelectionChanged`].
+    DesignSelectionChanged,
+    /// See [`EngineEvent::DesignChanged`].
+    DesignChanged,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1055,6 +1062,28 @@ pub enum EngineEvent {
         /// Who changed it.
         reason: DrawingModeReason,
     },
+    /// Design mode was turned on, moved to another form, given other settings, or turned off,
+    /// with [`Engine::set_design_mode`](crate::engine::Engine::set_design_mode).  See the
+    /// [`design`](crate::design) module.
+    DesignModeChanged {
+        /// The root of the form being designed now, or `None` back in run mode.
+        root: Option<WidgetId>,
+    },
+    /// The design mode selection changed: the user pressed a `Widget` of the designed form, or
+    /// the application called
+    /// [`WidgetCache::set_design_selection`](crate::cache::WidgetCache::set_design_selection).
+    DesignSelectionChanged {
+        /// The selected `Widget`s, in the order selected; empty when nothing is selected.
+        selection: Vec<WidgetId>,
+    },
+    /// A [`DesignEdit`](crate::design::DesignEdit) was applied to a `Widget`: by the pointer in
+    /// design mode, by the application, or by an undo or redo.
+    DesignChanged {
+        /// The `Widget` that changed.
+        id: WidgetId,
+        /// What changed.
+        kind: DesignChangeKind,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1155,6 +1184,9 @@ impl EngineEvent {
             EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
             EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,
             EngineEvent::DrawingModeChanged { .. } => EngineEventKind::DrawingModeChanged,
+            EngineEvent::DesignModeChanged { .. } => EngineEventKind::DesignModeChanged,
+            EngineEvent::DesignSelectionChanged { .. } => EngineEventKind::DesignSelectionChanged,
+            EngineEvent::DesignChanged { .. } => EngineEventKind::DesignChanged,
         }
     }
 }

@@ -597,6 +597,7 @@ impl WidgetCache {
             self.forget_modal(current);
             self.forget_validation(current);
             self.forget_popup(current);
+            self.design_forget(current);
 
             if self.captured_widget_id == Some(current) {
                 self.captured_widget_id = None;

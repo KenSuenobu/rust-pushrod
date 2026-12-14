@@ -1,0 +1,1156 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Design mode on the `WidgetCache`: the filter that takes the designed form's input, hit
+//! testing, the selection, pointer edits, and the overlay.  See the
+//! [`design`](crate::design) module.
+
+use super::WidgetCache;
+use crate::backend::Backend;
+use crate::color::Color;
+use crate::design::{
+    DESIGN_FILTER, DRAG_THRESHOLD, DesignEdit, DesignMode, Handle, selection_outline, snap_axis,
+};
+use crate::drawing_mode::outline_dots;
+use crate::error::{Error, Result};
+use crate::event::{EngineEvent, Event, Propagation};
+use crate::form::loader::apply_layout;
+use crate::geometry::{Point, Rect, Size, make_rect, point};
+use crate::input::{Modifiers, MouseButton};
+use crate::pointer::PointerShape;
+use crate::widget::{VisualState, WidgetId};
+use std::collections::HashSet;
+
+/// A press in the designed form that may become a move or a resize.
+#[derive(Debug, Clone, Copy)]
+struct Drag {
+    /// The `Widget` pressed.
+    widget: WidgetId,
+    /// The handle pressed, or `None` when the `Widget` itself was: a move.
+    handle: Option<Handle>,
+    /// Where the pointer was pressed, in window coordinates.
+    start: Point,
+    /// The pressed `Widget`'s rectangle at the press, in window coordinates.
+    bounds: Rect,
+    /// Where the drag would put that rectangle now; `None` until the pointer has traveled
+    /// [`DRAG_THRESHOLD`].
+    current: Option<Rect>,
+}
+
+/// The design mode settings, the selection, and the drag in progress.
+#[derive(Debug, Default)]
+pub(super) struct DesignState {
+    /// The settings; `None` in run mode.
+    mode: Option<DesignMode>,
+    /// The selected `Widget`s, in the order selected.
+    selection: Vec<WidgetId>,
+    /// The `Widget`s the designer marked as containers.
+    containers: HashSet<WidgetId>,
+    /// The press or drag in progress.
+    drag: Option<Drag>,
+    /// The alignment guides shown, in window coordinates.
+    guides: Vec<Rect>,
+    /// The edits the pointer made that nobody has taken yet.
+    edits: Vec<DesignEdit>,
+}
+
+impl WidgetCache {
+    /// Returns the design mode settings.
+    ///
+    /// # Returns
+    ///
+    /// The settings, or `None` in run mode.
+    pub fn design_mode(&self) -> Option<&DesignMode> {
+        self.design.mode.as_ref()
+    }
+
+    /// Turns design mode on for one form, changes its settings, or turns it off.  See the
+    /// [`design`](crate::design) module.
+    ///
+    /// Turning it on (or moving it to another form) clears the selection, takes the keyboard
+    /// focus, hover, and mouse capture away from the form's `Widget`s, and makes them inert.
+    /// Turning it off clears the selection and gives the `Widget`s their behavior back.  Queues
+    /// [`EngineEvent::DesignModeChanged`] when anything changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The settings, or `None` for run mode.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the mode or its settings changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if the root the settings name does not exist.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::cache::WidgetCache;
+    /// use pushrod::design::DesignMode;
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut cache = WidgetCache::new();
+    /// cache.add(Box::new(RootWidget::new(size(320, 200))));
+    /// let form = cache.add(Box::new(RootWidget::new(size(100, 100))));
+    /// let field = cache.add_child(form, Box::new(RootWidget::new(size(50, 20))));
+    ///
+    /// assert!(cache.set_design_mode(Some(DesignMode::new(form))).unwrap());
+    /// assert!(cache.in_design_mode(field));
+    /// assert!(!cache.in_design_mode(0));
+    ///
+    /// assert!(cache.set_design_mode(None).unwrap());
+    /// assert!(!cache.in_design_mode(field));
+    /// ```
+    pub fn set_design_mode(&mut self, mode: Option<DesignMode>) -> Result<bool> {
+        if let Some(settings) = mode
+            && self.get(settings.root()).is_none()
+        {
+            return Err(Error::UnknownWidget {
+                id: settings.root(),
+            });
+        }
+
+        if self.design.mode == mode {
+            return Ok(false);
+        }
+
+        let moved = self.design.mode.map(|m| m.root()) != mode.map(|m| m.root());
+
+        if moved {
+            self.design.drag = None;
+            self.design.guides.clear();
+            self.replace_design_selection(Vec::new());
+        }
+
+        if let Some(settings) = mode.filter(|_| moved) {
+            self.settle_design_form(settings.root());
+        }
+
+        self.design.mode = mode;
+        self.needs_full_redraw = true;
+        self.queue_event(Event::Engine(EngineEvent::DesignModeChanged {
+            root: mode.map(|m| m.root()),
+        }));
+        self.refresh_pointer();
+
+        Ok(true)
+    }
+
+    /// Takes the keyboard focus, hover, pressed look, and mouse capture away from a form that is
+    /// about to be designed.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The form's root.
+    fn settle_design_form(&mut self, root: WidgetId) {
+        let form = self.subtree(root);
+
+        for &id in &form {
+            self.set_state_flag(id, VisualState::HOVERED, false);
+            self.set_state_flag(id, VisualState::PRESSED, false);
+        }
+
+        if self.focused_widget_id.is_some_and(|id| form.contains(&id)) {
+            self.clear_focus();
+        }
+
+        if self.captured_widget_id.is_some_and(|id| form.contains(&id)) {
+            self.captured_widget_id = None;
+        }
+    }
+
+    /// Returns the root of the designed form.
+    ///
+    /// # Returns
+    ///
+    /// The root, or `None` in run mode or once the root has been removed.
+    fn design_root(&self) -> Option<WidgetId> {
+        self.design
+            .mode
+            .map(|mode| mode.root())
+            .filter(|&root| self.get(root).is_some())
+    }
+
+    /// Returns whether a `Widget` is being designed: design mode is on, and the `Widget` is the
+    /// designed form's root or inside it.  Such a `Widget` receives no input and is inert (see
+    /// [`WidgetCache::is_inert`]).
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The ID of the `Widget`.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the `Widget` is in the designed form.
+    pub fn in_design_mode(&self, id: WidgetId) -> bool {
+        self.design_root()
+            .is_some_and(|root| id == root || self.ancestors(id).contains(&root))
+    }
+
+    /// Returns whether a `Widget` is a composite's part.  Parts are not selected, moved, or
+    /// reparented on their own in design mode: the composite owns them.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The ID of the `Widget`.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the `Widget`'s parent is a composite that lists it as a part.
+    pub fn is_part(&self, id: WidgetId) -> bool {
+        self.owner_of(id).is_some()
+    }
+
+    /// Returns the `Widget` of the designed form at a point, for selecting it.
+    ///
+    /// Unlike input routing, this finds disabled `Widget`s too.  A hit on a composite's part
+    /// returns the composite, since parts are not separately selectable.  Hidden `Widget`s are
+    /// not found.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The horizontal window coordinate, in pixels.
+    /// * `y` - The vertical window coordinate, in pixels.
+    ///
+    /// # Returns
+    ///
+    /// The top-most `Widget` of the designed form at the point (the form's root if no other is
+    /// there), or `None` in run mode, outside the form, or where a `Widget` that is not part of
+    /// the form covers it.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::cache::WidgetCache;
+    /// use pushrod::design::DesignMode;
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    /// use pushrod::widget::Widget;
+    ///
+    /// let mut cache = WidgetCache::new();
+    /// cache.add(Box::new(RootWidget::new(size(320, 200))));
+    /// let form = cache.add(Box::new(RootWidget::new(size(100, 100))));
+    /// let mut field = RootWidget::new(size(50, 20));
+    ///
+    /// field.set_enabled(false);
+    /// let field = cache.add_child(form, Box::new(field));
+    ///
+    /// cache.set_design_mode(Some(DesignMode::new(form))).unwrap();
+    ///
+    /// assert_eq!(cache.design_hit(10, 10), Some(field)); // disabled, still found
+    /// assert_eq!(cache.design_hit(80, 80), Some(form));
+    /// assert_eq!(cache.design_hit(200, 150), None);
+    /// ```
+    pub fn design_hit(&self, x: i32, y: i32) -> Option<WidgetId> {
+        self.design_hit_skipping(point(x, y), None)
+    }
+
+    /// Finds the designed `Widget` at a point, as [`WidgetCache::design_hit`] does, optionally
+    /// looking through one `Widget` and its descendants.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - The point, in window coordinates.
+    /// * `skip` - A `Widget` to look through (the one being dragged), or `None`.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`, or `None` if the top-most `Widget` at the point is not in the form.
+    fn design_hit_skipping(&self, position: Point, skip: Option<WidgetId>) -> Option<WidgetId> {
+        let root = self.design_root()?;
+        let skipped = |id: WidgetId| {
+            skip.is_some_and(|skip| id == skip || self.ancestors(id).contains(&skip))
+        };
+        let top = self.draw_order().into_iter().rev().find(|&id| {
+            !skipped(id)
+                && self
+                    .visible_rect(id)
+                    .is_some_and(|visible| visible.contains(position.x, position.y))
+        })?;
+
+        if !self.in_design_mode(top) {
+            return None;
+        }
+
+        let mut hit = top;
+
+        while hit != root
+            && let Some(owner) = self.owner_of(hit)
+        {
+            hit = owner;
+        }
+
+        Some(hit)
+    }
+
+    /// Returns the selected `Widget`s.
+    ///
+    /// # Returns
+    ///
+    /// Their IDs, in the order they were selected; empty in run mode.
+    pub fn design_selection(&self) -> &[WidgetId] {
+        &self.design.selection
+    }
+
+    /// Selects `Widget`s of the designed form, replacing the selection.  The overlay draws an
+    /// outline and handles around each.  Queues [`EngineEvent::DesignSelectionChanged`] when the
+    /// selection changed.
+    ///
+    /// IDs that are not in the designed form, composite parts, and repeats are left out.
+    ///
+    /// # Arguments
+    ///
+    /// * `ids` - The `Widget`s to select; empty to select nothing.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the selection changed.
+    pub fn set_design_selection(&mut self, ids: &[WidgetId]) -> bool {
+        let root = self.design_root();
+        let mut selection: Vec<WidgetId> = Vec::new();
+
+        for &id in ids {
+            let selectable = self.in_design_mode(id) && (Some(id) == root || !self.is_part(id));
+
+            if selectable && !selection.contains(&id) {
+                selection.push(id);
+            }
+        }
+
+        self.replace_design_selection(selection)
+    }
+
+    /// Replaces the selection and announces the change.
+    ///
+    /// # Arguments
+    ///
+    /// * `selection` - The new selection.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the selection changed.
+    fn replace_design_selection(&mut self, selection: Vec<WidgetId>) -> bool {
+        if self.design.selection == selection {
+            return false;
+        }
+
+        self.design.selection = selection.clone();
+        self.needs_full_redraw = true;
+        self.queue_event(Event::Engine(EngineEvent::DesignSelectionChanged {
+            selection,
+        }));
+
+        true
+    }
+
+    /// Marks a `Widget` as a container for design mode, or takes the mark away.  A `Widget`
+    /// dragged in design mode can be dropped into a container, which becomes its parent.
+    ///
+    /// The designed form's root, every `Widget` with a layout, and every `Widget` that already
+    /// has children of its own (not parts) are containers without being marked.  Mark the empty
+    /// panels, frames, and group boxes of a form, which nothing else tells apart from a label.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The ID of the `Widget`.
+    /// * `container` - `true` to mark it, `false` to take the mark away.
+    pub fn set_design_container(&mut self, id: WidgetId, container: bool) {
+        if container {
+            self.design.containers.insert(id);
+        } else {
+            self.design.containers.remove(&id);
+        }
+    }
+
+    /// Returns whether a dragged `Widget` can be dropped into a `Widget` in design mode.  See
+    /// [`WidgetCache::set_design_container`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The ID of the `Widget`.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the `Widget` is the designed form's root, was marked, has a layout, or has a
+    /// child that is not one of its parts.
+    pub fn is_design_container(&self, id: WidgetId) -> bool {
+        let Some(widget) = self.get(id) else {
+            return false;
+        };
+
+        self.design_root() == Some(id)
+            || self.design.containers.contains(&id)
+            || widget.has_layout()
+            || self
+                .children_of(id)
+                .iter()
+                .any(|&child| self.owner_of(child).is_none())
+    }
+
+    /// Returns a designed `Widget`'s rectangle in window coordinates, where its selection
+    /// outline is drawn.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The ID of the `Widget`.
+    ///
+    /// # Returns
+    ///
+    /// The whole rectangle, not cropped to its ancestors; `None` if the `Widget` does not exist
+    /// or nothing of it can be seen.
+    fn design_bounds(&self, id: WidgetId) -> Option<Rect> {
+        self.visible_rect(id)?;
+
+        Some(make_rect(
+            self.absolute_origin(id),
+            self.get(id)?.get_size(),
+        ))
+    }
+
+    /// Returns the selection handle at a point.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The horizontal window coordinate, in pixels.
+    /// * `y` - The vertical window coordinate, in pixels.
+    ///
+    /// # Returns
+    ///
+    /// The selected `Widget` the handle belongs to and the handle, or `None` if no handle is
+    /// there.  Of overlapping handles, the one of the `Widget` selected last wins.
+    pub fn design_handle_at(&self, x: i32, y: i32) -> Option<(WidgetId, Handle)> {
+        self.design_root()?;
+
+        self.design.selection.iter().rev().find_map(|&id| {
+            let bounds = self.design_bounds(id)?;
+
+            Handle::ALL
+                .into_iter()
+                .find(|handle| handle.rect(bounds).contains(x, y))
+                .map(|handle| (id, handle))
+        })
+    }
+
+    /// Returns the alignment guides shown while a `Widget` is dragged.
+    ///
+    /// # Returns
+    ///
+    /// Each guide as a one-pixel-wide line, in window coordinates; empty when nothing lines up.
+    pub fn design_guides(&self) -> &[Rect] {
+        &self.design.guides
+    }
+
+    /// Returns the outline of the move or resize in progress.
+    ///
+    /// # Returns
+    ///
+    /// Where the pressed `Widget` would go if the button were released now, in window
+    /// coordinates; `None` when no drag is in progress.
+    pub fn design_drag_outline(&self) -> Option<Rect> {
+        self.design.drag.and_then(|drag| drag.current)
+    }
+
+    /// Takes the edits the pointer made in design mode since the last call.  The edits have
+    /// already been applied.  The `Engine` records them on its undo stack after every input
+    /// event; call this only when driving a `WidgetCache` without an `Engine`.
+    ///
+    /// # Returns
+    ///
+    /// The edits, in the order made.
+    pub fn take_design_edits(&mut self) -> Vec<DesignEdit> {
+        std::mem::take(&mut self.design.edits)
+    }
+
+    /// Applies a design edit to the tree: sets the state the edit calls "after".  Queues
+    /// [`EngineEvent::DesignChanged`] for each `Widget` changed.  Works in run mode too, so an
+    /// undo after leaving design mode still takes the edit back.
+    ///
+    /// Applications normally push the edit with
+    /// [`Ui::push_command`](crate::engine::Ui::push_command) instead, which applies it and makes
+    /// it undoable.
+    ///
+    /// # Arguments
+    ///
+    /// * `edit` - The edit.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the edit is applied.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if a `Widget` the edit names does not exist, [`Error::Tree`] if a
+    /// move in the tree is not possible, and [`Error::Property`] if a property or layout is
+    /// rejected.  A group stops at its first failing edit; the edits before it stay applied.
+    pub fn apply_design_edit(&mut self, edit: &DesignEdit) -> Result<()> {
+        let (id, kind) = match edit {
+            DesignEdit::Group(edits) => {
+                for edit in edits {
+                    self.apply_design_edit(edit)?;
+                }
+
+                return Ok(());
+            }
+            DesignEdit::Geometry { id, after, .. } => {
+                let widget = self.get_mut(*id).ok_or(Error::UnknownWidget { id: *id })?;
+
+                if widget.get_origin() != point(after.x, after.y) {
+                    widget.set_origin(point(after.x, after.y));
+                }
+
+                if widget.get_size() != Size::new(after.w, after.h) {
+                    widget.set_size(Size::new(after.w, after.h));
+                }
+
+                (*id, edit.kind())
+            }
+            DesignEdit::Reparent { id, after, .. } => {
+                self.reparent(*id, after.parent)?;
+                self.set_stacking_index(*id, after.index)?;
+
+                if let Some(widget) = self.get_mut(*id) {
+                    widget.set_origin(after.origin);
+                }
+
+                (*id, edit.kind())
+            }
+            DesignEdit::Restack { id, after, .. } => {
+                self.set_stacking_index(*id, *after)?;
+
+                (*id, edit.kind())
+            }
+            DesignEdit::Property {
+                id, name, after, ..
+            } => {
+                self.set_property(*id, name, after)?;
+
+                (*id, edit.kind())
+            }
+            DesignEdit::Layout { id, after, .. } => {
+                let widget = self.get_mut(*id).ok_or(Error::UnknownWidget { id: *id })?;
+
+                widget.remove_layout();
+                apply_layout(widget, after)
+                    .map_err(|message| Error::property("layout", message))?;
+
+                (*id, edit.kind())
+            }
+            DesignEdit::LayoutParams { id, after, .. } => {
+                let widget = self.get_mut(*id).ok_or(Error::UnknownWidget { id: *id })?;
+
+                widget.set_layout_params(*after);
+
+                // The container places the child again.
+                let parent = widget.get_parent();
+
+                if let Some(parent) = self.get_mut(parent) {
+                    parent.request_layout();
+                }
+
+                (*id, edit.kind())
+            }
+        };
+
+        self.needs_full_redraw = true;
+
+        if let Some(kind) = kind {
+            self.queue_event(Event::Engine(EngineEvent::DesignChanged { id, kind }));
+        }
+
+        Ok(())
+    }
+
+    /// Forgets a removed `Widget`: it leaves the selection, and a drag of it ends.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The removed `Widget`.
+    pub(super) fn design_forget(&mut self, id: WidgetId) {
+        self.design.containers.remove(&id);
+
+        if self.design.drag.is_some_and(|drag| drag.widget == id) {
+            self.design.drag = None;
+            self.design.guides.clear();
+        }
+
+        if self.design.selection.contains(&id) {
+            let selection = self
+                .design
+                .selection
+                .iter()
+                .copied()
+                .filter(|&selected| selected != id)
+                .collect();
+
+            self.replace_design_selection(selection);
+        }
+    }
+
+    /// The design mode event filter: takes every input event meant for the designed form, and
+    /// those of a drag in progress, and turns pointer presses, motion, and releases into
+    /// selection and edits.  Each event taken queues [`EngineEvent::EventFiltered`] with
+    /// [`DESIGN_FILTER`].
+    ///
+    /// # Arguments
+    ///
+    /// * `target` - The `Widget` the event is for.
+    /// * `event` - The event.
+    ///
+    /// # Returns
+    ///
+    /// [`Propagation::Stop`] if design mode took the event, otherwise
+    /// [`Propagation::Continue`].
+    pub(super) fn design_filter(&mut self, target: WidgetId, event: &Event) -> Propagation {
+        if self.design_root().is_none() || !self.loop_accepts(event.kind()) {
+            return Propagation::Continue;
+        }
+
+        // A handle straddles the outline, so part of it may lie outside the form.
+        let on_handle = matches!(
+            event,
+            Event::PointerPressed { position, .. }
+                if self.design_handle_at(position.x, position.y).is_some()
+        );
+
+        if !(self.in_design_mode(target) || on_handle || self.design.drag.is_some()) {
+            return Propagation::Continue;
+        }
+
+        match *event {
+            Event::PointerPressed {
+                button: MouseButton::Left,
+                position,
+                ..
+            } => self.design_press(position),
+            Event::PointerMoved { position, .. } => self.design_motion(position),
+            Event::PointerReleased {
+                button: MouseButton::Left,
+                ..
+            } => self.design_release(),
+            _ => {}
+        }
+
+        self.queue_event(Event::Engine(EngineEvent::EventFiltered {
+            filter: DESIGN_FILTER,
+            target,
+            kind: event.kind(),
+        }));
+
+        Propagation::Stop
+    }
+
+    /// Handles a press in the designed form: a handle starts a resize; a `Widget` is selected
+    /// (Shift adds it to or removes it from the selection) and may then be dragged.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - The pointer, in window coordinates.
+    fn design_press(&mut self, position: Point) {
+        self.design.drag = None;
+        self.design.guides.clear();
+
+        if let Some((widget, handle)) = self.design_handle_at(position.x, position.y)
+            && let Some(bounds) = self.design_bounds(widget)
+        {
+            self.design.drag = Some(Drag {
+                widget,
+                handle: Some(handle),
+                start: position,
+                bounds,
+                current: None,
+            });
+
+            return;
+        }
+
+        let Some(hit) = self.design_hit(position.x, position.y) else {
+            return;
+        };
+        let mut selection = self.design.selection.clone();
+
+        if self.held_modifiers.intersects(Modifiers::SHIFT) {
+            match selection.iter().position(|&id| id == hit) {
+                Some(index) => {
+                    selection.remove(index);
+                }
+                None => selection.push(hit),
+            }
+
+            self.replace_design_selection(selection);
+
+            return;
+        }
+
+        if !selection.contains(&hit) {
+            self.replace_design_selection(vec![hit]);
+        }
+
+        // The form itself stays where the designer put it; its handles resize it.
+        if self.design_root() != Some(hit)
+            && let Some(bounds) = self.design_bounds(hit)
+        {
+            self.design.drag = Some(Drag {
+                widget: hit,
+                handle: None,
+                start: position,
+                bounds,
+                current: None,
+            });
+        }
+    }
+
+    /// Follows the pointer during a drag: works out where the move or resize would put the
+    /// `Widget`, snaps a move to its siblings, and asks for a frame so the overlay shows it.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - The pointer, in window coordinates.
+    fn design_motion(&mut self, position: Point) {
+        let Some(drag) = self.design.drag else {
+            return;
+        };
+        let (dx, dy) = (position.x - drag.start.x, position.y - drag.start.y);
+
+        if drag.current.is_none() && dx.unsigned_abs().max(dy.unsigned_abs()) < DRAG_THRESHOLD {
+            return;
+        }
+
+        let mut guides = Vec::new();
+        let current = match drag.handle {
+            Some(handle) => handle.resize(drag.bounds, dx, dy),
+            None => {
+                let moved = Rect::new(
+                    drag.bounds.x.saturating_add(dx),
+                    drag.bounds.y.saturating_add(dy),
+                    drag.bounds.w,
+                    drag.bounds.h,
+                );
+
+                self.design_snap(drag.widget, moved, &mut guides)
+            }
+        };
+
+        if drag.current != Some(current) || self.design.guides != guides {
+            self.design.drag = Some(Drag {
+                current: Some(current),
+                ..drag
+            });
+            self.design.guides = guides;
+            self.needs_full_redraw = true;
+        }
+    }
+
+    /// Snaps a moved rectangle to the edges and centers of the `Widget`'s siblings and of its
+    /// container, and reports the guides to draw.  Nothing snaps inside a container with a
+    /// layout, where the layout places the children.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` being moved.
+    /// * `moved` - Where the pointer puts it, in window coordinates.
+    /// * `guides` - Receives the alignment guides, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The rectangle, shifted to line up where something is near enough.
+    fn design_snap(&self, id: WidgetId, moved: Rect, guides: &mut Vec<Rect>) -> Rect {
+        let distance = self.design.mode.map_or(0, |mode| mode.snap_distance());
+        let Some(parent) = self.get(id).map(|widget| widget.get_parent()) else {
+            return moved;
+        };
+
+        if distance == 0 || self.get(parent).is_none_or(|p| p.has_layout()) {
+            return moved;
+        }
+
+        let mut others: Vec<Rect> = self
+            .children_of(parent)
+            .iter()
+            .filter(|&&child| !self.design.selection.contains(&child) && child != id)
+            .filter_map(|&child| self.design_bounds(child))
+            .collect();
+
+        others.extend(self.design_bounds(parent));
+
+        let columns: Vec<(i32, u32)> = others.iter().map(|r| (r.x, r.w)).collect();
+        let rows: Vec<(i32, u32)> = others.iter().map(|r| (r.y, r.h)).collect();
+        let across = snap_axis((moved.x, moved.w), &columns, distance);
+        let down = snap_axis((moved.y, moved.h), &rows, distance);
+        let snapped = Rect::new(
+            moved.x + across.map_or(0, |snap| snap.delta),
+            moved.y + down.map_or(0, |snap| snap.delta),
+            moved.w,
+            moved.h,
+        );
+
+        // Each guide runs from the moved `Widget` to the one it lines up with.
+        if let Some(snap) = across {
+            let other = others[snap.other];
+            let top = snapped.y.min(other.y);
+            let bottom = (snapped.y + snapped.h as i32).max(other.y + other.h as i32);
+
+            guides.push(Rect::new(snap.line, top, 1, (bottom - top) as u32));
+        }
+
+        if let Some(snap) = down {
+            let other = others[snap.other];
+            let left = snapped.x.min(other.x);
+            let right = (snapped.x + snapped.w as i32).max(other.x + other.w as i32);
+
+            guides.push(Rect::new(left, snap.line, (right - left) as u32, 1));
+        }
+
+        snapped
+    }
+
+    /// Ends a drag: makes the move, resize, reorder, or move to another container, and keeps
+    /// the edit for the undo stack.  A press that never became a drag changes nothing.
+    fn design_release(&mut self) {
+        let Some(drag) = self.design.drag.take() else {
+            return;
+        };
+
+        self.design.guides.clear();
+        self.needs_full_redraw = true;
+
+        let Some(current) = drag.current else {
+            return;
+        };
+        let edit = match drag.handle {
+            Some(_) => self.design_resize_edit(drag.widget, current),
+            None => self.design_move_edit(&drag, current),
+        };
+
+        match edit {
+            Ok(edit) if !edit.is_noop() => match self.apply_design_edit(&edit) {
+                Ok(()) => self.design.edits.push(edit),
+                Err(error) => log::warn!("design edit not applied: {error}"),
+            },
+            Ok(_) => {}
+            Err(error) => log::warn!("design edit not made: {error}"),
+        }
+    }
+
+    /// Converts a rectangle in window coordinates to the coordinates of a container's children.
+    ///
+    /// # Arguments
+    ///
+    /// * `container` - The container.
+    /// * `window` - The rectangle, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The rectangle relative to the container, allowing for how far it has scrolled.
+    fn design_local(&self, container: WidgetId, window: Rect) -> Rect {
+        let origin = self.absolute_origin(container);
+        let offset = self
+            .get(container)
+            .map_or(point(0, 0), |widget| widget.child_offset());
+
+        Rect::new(
+            window.x - origin.x + offset.x,
+            window.y - origin.y + offset.y,
+            window.w,
+            window.h,
+        )
+    }
+
+    /// Builds the edit for a finished resize.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The resized `Widget`.
+    /// * `current` - Its new rectangle, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The edit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if the `Widget` is gone.
+    fn design_resize_edit(&self, id: WidgetId, current: Rect) -> Result<DesignEdit> {
+        let widget = self.get(id).ok_or(Error::UnknownWidget { id })?;
+        let parent = widget.get_parent();
+
+        // The window's root has no parent to be relative to.
+        let after = if parent == id {
+            current
+        } else {
+            self.design_local(parent, current)
+        };
+
+        DesignEdit::geometry(self, id, after)
+    }
+
+    /// Returns the selected `Widget`s a drag moves: every selected `Widget` except the form's
+    /// root and those inside another selected `Widget`, which move with it.
+    ///
+    /// # Arguments
+    ///
+    /// * `pressed` - The `Widget` under the pointer, moved even if it is not selected.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s to move.
+    fn design_movers(&self, pressed: WidgetId) -> Vec<WidgetId> {
+        let mut selection = self.design.selection.clone();
+
+        if !selection.contains(&pressed) {
+            selection.push(pressed);
+        }
+
+        selection
+            .iter()
+            .copied()
+            .filter(|&id| {
+                self.design_root() != Some(id)
+                    && self.in_design_mode(id)
+                    && !self
+                        .ancestors(id)
+                        .iter()
+                        .any(|ancestor| selection.contains(ancestor))
+            })
+            .collect()
+    }
+
+    /// Builds the edit for a finished move.  One `Widget` dropped over another container moves
+    /// into it; dropped inside a container with a layout it changes place among the children;
+    /// otherwise it moves.  Several selected `Widget`s move together, within their own parents.
+    ///
+    /// # Arguments
+    ///
+    /// * `drag` - The drag.
+    /// * `current` - The pressed `Widget`'s new rectangle, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The edit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if a `Widget` is gone, and [`Error::Tree`] if it cannot be moved
+    /// to the container.
+    fn design_move_edit(&self, drag: &Drag, current: Rect) -> Result<DesignEdit> {
+        let (dx, dy) = (current.x - drag.bounds.x, current.y - drag.bounds.y);
+        let movers = self.design_movers(drag.widget);
+
+        if let [id] = movers[..] {
+            return self.design_drop_edit(id, current, point(drag.start.x + dx, drag.start.y + dy));
+        }
+
+        let mut edits = Vec::new();
+
+        for id in movers {
+            let origin = self
+                .get(id)
+                .ok_or(Error::UnknownWidget { id })?
+                .get_origin();
+
+            edits.push(DesignEdit::move_to(
+                self,
+                id,
+                point(origin.x + dx, origin.y + dy),
+            )?);
+        }
+
+        Ok(DesignEdit::Group(edits))
+    }
+
+    /// Builds the edit for one `Widget` dropped at a point.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The dropped `Widget`.
+    /// * `current` - Its new rectangle, in window coordinates.
+    /// * `pointer` - Where it was dropped, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// A reparent, restack, or geometry edit.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if the `Widget` is gone, and [`Error::Tree`] if it cannot be
+    /// moved to the container.
+    fn design_drop_edit(&self, id: WidgetId, current: Rect, pointer: Point) -> Result<DesignEdit> {
+        let parent = self
+            .get(id)
+            .ok_or(Error::UnknownWidget { id })?
+            .get_parent();
+        let container = self.design_container_at(pointer, id).unwrap_or(parent);
+        let arranged = self.get(container).is_some_and(|c| c.has_layout());
+
+        if container != parent && !self.is_part(id) {
+            let index = arranged.then(|| self.design_drop_index(container, id, pointer));
+            let local = self.design_local(container, current);
+
+            return DesignEdit::reparent(self, id, container, index, point(local.x, local.y));
+        }
+
+        if arranged {
+            return DesignEdit::restack(self, id, self.design_drop_index(parent, id, pointer));
+        }
+
+        DesignEdit::geometry(self, id, self.design_local(parent, current))
+    }
+
+    /// Finds the container a dragged `Widget` would be dropped into.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - The pointer, in window coordinates.
+    /// * `dragged` - The `Widget` being dragged, which is looked through.
+    ///
+    /// # Returns
+    ///
+    /// The nearest container at or above the `Widget` under the pointer, or `None` outside the
+    /// designed form.
+    fn design_container_at(&self, position: Point, dragged: WidgetId) -> Option<WidgetId> {
+        let mut current = self.design_hit_skipping(position, Some(dragged))?;
+
+        while !self.is_design_container(current) {
+            current = self.get(current)?.get_parent();
+        }
+
+        Some(current)
+    }
+
+    /// Works out where among a container's children a dropped `Widget` goes: before the first
+    /// child whose center lies past the pointer, along a row's width or a column's height.
+    ///
+    /// # Arguments
+    ///
+    /// * `container` - The container, which has a layout.
+    /// * `dragged` - The dropped `Widget`, which is not counted.
+    /// * `pointer` - Where it was dropped, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The position among the container's other children.
+    fn design_drop_index(&self, container: WidgetId, dragged: WidgetId, pointer: Point) -> usize {
+        // Kind 2 is a row (see `docs/FORM_FORMAT.md`); everything else runs top to bottom.
+        let across = self
+            .get(container)
+            .and_then(|widget| widget.core().layout_ref())
+            .and_then(|layout| layout.form_spec())
+            .is_some_and(|(kind, _)| kind == 2);
+        let others: Vec<WidgetId> = self
+            .children_of(container)
+            .iter()
+            .copied()
+            .filter(|&child| child != dragged)
+            .collect();
+
+        others
+            .iter()
+            .position(|&child| {
+                self.design_bounds(child).is_some_and(|bounds| {
+                    if across {
+                        pointer.x < bounds.x + (bounds.w / 2) as i32
+                    } else {
+                        pointer.y < bounds.y + (bounds.h / 2) as i32
+                    }
+                })
+            })
+            .unwrap_or(others.len())
+    }
+
+    /// Returns the pointer shape design mode asks for.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - The pointer, in window coordinates, if it is in the window.
+    ///
+    /// # Returns
+    ///
+    /// A resize shape over a handle or during a resize, the move shape during a move, and
+    /// `None` otherwise.
+    pub(super) fn design_pointer_shape(&self, position: Option<Point>) -> Option<PointerShape> {
+        self.design_root()?;
+
+        if let Some(drag) = self.design.drag {
+            return match drag.handle {
+                Some(handle) => Some(handle.pointer_shape()),
+                None => drag.current.map(|_| PointerShape::Move),
+            };
+        }
+
+        let position = position?;
+
+        self.design_handle_at(position.x, position.y)
+            .map(|(_, handle)| handle.pointer_shape())
+    }
+
+    /// Draws the design overlay over everything already in the frame: the outline and handles
+    /// of each selected `Widget`, the dotted outline of a drag, and the alignment guides.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend composing the frame.
+    pub(super) fn draw_design_overlay(&self, backend: &mut dyn Backend) {
+        if self.design_root().is_none() {
+            return;
+        }
+
+        for &id in &self.design.selection {
+            let Some(bounds) = self.design_bounds(id) else {
+                continue;
+            };
+
+            for bar in selection_outline(bounds) {
+                backend.fill_frame_rect(bar, Color::BLACK);
+            }
+
+            for handle in Handle::ALL {
+                backend.fill_frame_rect(handle.rect(bounds), Color::BLACK);
+            }
+        }
+
+        for &guide in &self.design.guides {
+            backend.fill_frame_rect(guide, Color::GRAY);
+        }
+
+        let Some((drag, current)) = self
+            .design
+            .drag
+            .and_then(|drag| Some((drag, drag.current?)))
+        else {
+            return;
+        };
+
+        // A resize outlines the one `Widget`; a move outlines every `Widget` that moves.
+        let outlines = match drag.handle {
+            Some(_) => vec![current],
+            None => {
+                let (dx, dy) = (current.x - drag.bounds.x, current.y - drag.bounds.y);
+
+                self.design_movers(drag.widget)
+                    .into_iter()
+                    .filter_map(|id| self.design_bounds(id))
+                    .map(|bounds| Rect::new(bounds.x + dx, bounds.y + dy, bounds.w, bounds.h))
+                    .collect()
+            }
+        };
+
+        for outline in outlines {
+            for dot in outline_dots(outline) {
+                backend.fill_frame_rect(dot, Color::BLACK);
+            }
+        }
+    }
+}

@@ -81,6 +81,7 @@ pub mod cache;
 pub mod color;
 pub mod composite;
 pub mod controllers;
+pub mod design;
 pub mod dnd;
 pub mod drawing_mode;
 pub mod engine;

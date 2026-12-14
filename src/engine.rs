@@ -60,6 +60,7 @@ use crate::animation::{AnimationId, Easing};
 use crate::backend::{Backend, Waker};
 use crate::cache::WidgetCache;
 use crate::color::Color;
+use crate::design::DesignMode;
 use crate::dnd::{DragPayload, DragSource, DropTarget};
 use crate::drawing_mode::DrawingMode;
 use crate::error::Result;
@@ -559,6 +560,34 @@ impl<'a, S> Ui<'a, S> {
     /// The [`Resources`]; empty until [`Engine::set_resources`] is called.
     pub fn resources(&self) -> &Resources {
         self.resources
+    }
+
+    /// Returns the design mode settings.  See the [`design`](crate::design) module.
+    ///
+    /// # Returns
+    ///
+    /// The settings, or `None` in run mode.
+    pub fn design_mode(&self) -> Option<&DesignMode> {
+        self.widgets.design_mode()
+    }
+
+    /// Turns design mode on for one form, changes its settings, or turns it off.  See
+    /// [`Engine::set_design_mode`].
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The settings, or `None` for run mode.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the mode or its settings changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if the root the settings
+    /// name does not exist.
+    pub fn set_design_mode(&mut self, mode: Option<DesignMode>) -> Result<bool> {
+        self.widgets.set_design_mode(mode)
     }
 
     /// Returns the undo and redo history.
@@ -4309,9 +4338,14 @@ impl<S> Engine<S> {
                 Vec::new()
             }
 
-            remaining_event => self.with_filters(state.take(), |widgets, filter| {
-                widgets.handle_event_filtered(remaining_event, filter)
-            }),
+            remaining_event => {
+                let events = self.with_filters(state.take(), |widgets, filter| {
+                    widgets.handle_event_filtered(remaining_event, filter)
+                });
+
+                self.record_design_edits();
+                events
+            }
         }
     }
 
@@ -4442,6 +4476,84 @@ impl<S> Engine<S> {
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
         }
+    }
+
+    /// Returns the design mode settings.  See the [`design`](crate::design) module.
+    ///
+    /// # Returns
+    ///
+    /// The settings, or `None` in run mode.
+    pub fn design_mode(&self) -> Option<&DesignMode> {
+        self.widget_cache.design_mode()
+    }
+
+    /// Turns design mode on for one form, changes its settings, or turns it off.
+    ///
+    /// In design mode, the form's `Widget`s receive no input and do not react: a press selects
+    /// a `Widget`, a drag moves it, and a drag on a selection handle resizes it.  Every edit is
+    /// recorded on the undo stack and queues [`EngineEvent::DesignChanged`].  `Widget`s outside
+    /// the form work as usual.  Queues [`EngineEvent::DesignModeChanged`] when anything
+    /// changed.  See the [`design`](crate::design) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The settings, naming the form's root; `None` goes back to run mode.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the mode or its settings changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if the root the settings
+    /// name does not exist.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::design::DesignMode;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::{point, size};
+    /// use pushrod::input::{InputEvent, MouseButton};
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine<()> = Engine::new(size(320, 200), 30);
+    /// let form = engine.add_widget(RootWidget::new(size(200, 150)));
+    /// let label = engine.add_child_widget(form, RootWidget::new(size(60, 20)));
+    ///
+    /// engine.set_design_mode(Some(DesignMode::new(form))).unwrap();
+    ///
+    /// // A press selects the label instead of clicking it.
+    /// engine.dispatch(
+    ///     InputEvent::MouseDown {
+    ///         position: point(10, 10),
+    ///         button: MouseButton::Left,
+    ///         clicks: 1,
+    ///     },
+    ///     &mut (),
+    /// );
+    ///
+    /// assert_eq!(engine.widgets().design_selection(), &[label]);
+    /// ```
+    pub fn set_design_mode(&mut self, mode: Option<DesignMode>) -> Result<bool> {
+        self.widget_cache.set_design_mode(mode)
+    }
+
+    /// Records the edits the pointer made in design mode on the undo stack, each as one step.
+    fn record_design_edits(&mut self) {
+        let edits = self.widget_cache.take_design_edits();
+
+        if edits.is_empty() {
+            return;
+        }
+
+        for edit in edits {
+            // Each drag is a step of its own, never merged into the one before.
+            self.undo.seal();
+            self.undo.record(Box::new(edit));
+        }
+
+        self.ui().undo_changed();
     }
 
     /// Returns the undo and redo history.
