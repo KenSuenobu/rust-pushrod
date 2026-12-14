@@ -23,6 +23,7 @@ use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
+use pushrod::layout::direction::mirror;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
@@ -776,6 +777,13 @@ impl MenuItem {
     fn paint_row(&self, p: &mut dyn Painter, font: &TextStyle, color: Color) {
         let bounds = self.get_size();
         let middle = (bounds.h / 2) as i32;
+        // Right to left, the gutter is at the right and the submenu arrow at the left: places
+        // are mirrored, but the check mark keeps its shape.
+        let rtl = self.is_rtl();
+        let place = |rect: Rect| {
+            if rtl { mirror(rect, bounds.w) } else { rect }
+        };
+        let mark = if rtl { bounds.w as i32 - 21 } else { 0 };
 
         if self.checked {
             match self.kind {
@@ -783,18 +791,18 @@ impl MenuItem {
                     // A two-pixel check mark: a short stroke down, a long stroke up.
                     for offset in 0..2 {
                         p.line(
-                            point(6, middle + offset),
-                            point(9, middle + 3 + offset),
+                            point(mark + 6, middle + offset),
+                            point(mark + 9, middle + 3 + offset),
                             color,
                         );
                         p.line(
-                            point(9, middle + 3 + offset),
-                            point(15, middle - 4 + offset),
+                            point(mark + 9, middle + 3 + offset),
+                            point(mark + 15, middle - 4 + offset),
                             color,
                         );
                     }
                 }
-                MenuItemKind::Radio => p.fill_rect(Rect::new(8, middle - 3, 6, 6), color),
+                MenuItemKind::Radio => p.fill_rect(place(Rect::new(8, middle - 3, 6, 6)), color),
                 _ => {}
             }
         }
@@ -810,7 +818,7 @@ impl MenuItem {
             return;
         }
 
-        let area = Rect::new(GUTTER as i32, 0, width, bounds.h);
+        let area = place(Rect::new(GUTTER as i32, 0, width, bounds.h));
         let label = TextStyle::new(font.font.clone(), color, TextJustify::Left);
 
         paint::text_with_mnemonic(p, area, &label, color, &self.text, Truncate::End);
@@ -822,13 +830,20 @@ impl MenuItem {
         }
 
         if self.kind == MenuItemKind::Submenu {
-            // A filled triangle pointing right, drawn as shrinking vertical lines.
+            // A filled triangle pointing to where the submenu opens (right, or left right to
+            // left), drawn as shrinking vertical lines.
             let x = (bounds.w - RIGHT_PADDING - 6) as i32;
 
             for step in 0..5 {
+                let line_x = if rtl {
+                    bounds.w as i32 - 1 - (x + step)
+                } else {
+                    x + step
+                };
+
                 p.line(
-                    point(x + step, middle - 4 + step),
-                    point(x + step, middle + 4 - step),
+                    point(line_x, middle - 4 + step),
+                    point(line_x, middle + 4 - step),
                     color,
                 );
             }

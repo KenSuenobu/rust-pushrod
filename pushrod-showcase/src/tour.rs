@@ -16,8 +16,9 @@
 //! deterministic one the golden tests use), and compares it with a golden image.  The same
 //! renderer writes the page images the documentation site shows.
 //!
-//! * `pushrod-showcase --tour` compares every page with `tests/golden/<page>.png` and exits
-//!   with an error when one differs or has no golden.  Differences are written to the diff
+//! * `pushrod-showcase --tour` compares every page with `tests/golden/<page>.png`, and the
+//!   page with the whole window turned right to left with `tests/golden/<page>-rtl.png`, and
+//!   exits with an error when one differs or has no golden.  Differences are written to the diff
 //!   directory (`target/golden-diff` by default) as `.actual`, `.expected`, and `.diff` images.
 //! * `pushrod-showcase --tour --update-golden` rewrites the goldens.
 //! * `pushrod-showcase --screenshots <dir>` writes `showcase-page-<page>.png` for every page.
@@ -28,6 +29,7 @@ use pushrod::backend::Backend;
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
 use pushrod::input::InputEvent;
+use pushrod::layout::LayoutDirection;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use std::path::{Path, PathBuf};
 
@@ -113,6 +115,27 @@ pub fn slug(name: &str) -> String {
     out.trim_end_matches('-').to_string()
 }
 
+/// The directions the tour renders every page in, and the suffix of each one's golden: the
+/// locale's direction (left to right for the tour's `en-US`), then right to left.
+pub const DIRECTIONS: [(LayoutDirection, &str); 2] = [
+    (LayoutDirection::FromLocale, ""),
+    (LayoutDirection::Rtl, "-rtl"),
+];
+
+/// Returns the file stem of a page's golden in one direction.
+///
+/// # Arguments
+///
+/// * `name` - The page's name.
+/// * `suffix` - The direction's suffix from [`DIRECTIONS`].
+///
+/// # Returns
+///
+/// The stem, for example `"showcase-slider-rtl"`.
+pub fn golden_stem(name: &str, suffix: &str) -> String {
+    format!("showcase-{}{suffix}", slug(name))
+}
+
 /// Returns where the goldens live.
 ///
 /// # Returns
@@ -162,7 +185,7 @@ fn prepare_sdl() {
     }
 }
 
-/// Renders one page of the showcase window to an image file.
+/// Renders one page of the showcase window to an image file, in the locale's direction.
 ///
 /// # Arguments
 ///
@@ -177,8 +200,31 @@ fn prepare_sdl() {
 ///
 /// Returns a message when no page has that name, or the window or the file fails.
 pub fn render_page(name: &str, path: &Path) -> Result<(), String> {
+    render_page_in(name, LayoutDirection::FromLocale, path)
+}
+
+/// Renders one page of the showcase window to an image file, with the whole window in a
+/// direction.
+///
+/// # Arguments
+///
+/// * `name` - The page's name.
+/// * `direction` - The window's layout direction.
+/// * `path` - Where to save the PNG.
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// Returns a message when no page has that name, or the window or the file fails.
+pub fn render_page_in(name: &str, direction: LayoutDirection, path: &Path) -> Result<(), String> {
     let window = size(WINDOW_W, WINDOW_H);
     let mut engine: Engine<ShowcaseState> = Engine::new(window, 30);
+
+    engine.set_layout_direction(direction);
+
     let mut state = shell::build(&mut engine, None);
 
     if state.registry.find(name).is_none() {
@@ -239,7 +285,7 @@ pub fn write_screenshots(dir: &Path) -> Result<usize, String> {
     Ok(names.len())
 }
 
-/// Visits every page and compares it with its golden.
+/// Visits every page in each of [`DIRECTIONS`] and compares it with its golden.
 ///
 /// # Arguments
 ///
@@ -261,20 +307,23 @@ pub fn run_tour(update: bool) -> Result<usize, String> {
     let mut failures = Vec::new();
 
     for name in &names {
-        let stem = format!("showcase-{}", slug(name));
-        let path = scratch.join(format!("{stem}.png"));
+        for (direction, suffix) in DIRECTIONS {
+            let stem = golden_stem(name, suffix);
+            let path = scratch.join(format!("{stem}.png"));
 
-        render_page(name, &path)?;
+            render_page_in(name, direction, &path)?;
 
-        let actual = golden::load_png(&path).ok_or(format!("{name}: cannot read the render"))?;
-        let golden_path = golden_dir().join(format!("{stem}.png"));
+            let actual =
+                golden::load_png(&path).ok_or(format!("{name}: cannot read the render"))?;
+            let golden_path = golden_dir().join(format!("{stem}.png"));
 
-        if update {
-            golden::save_png(&actual, &golden_path)?;
-            continue;
+            if update {
+                golden::save_png(&actual, &golden_path)?;
+                continue;
+            }
+
+            failures.extend(check(name, &stem, &actual, &golden_path)?);
         }
-
-        failures.extend(check(name, &stem, &actual, &golden_path)?);
     }
 
     let _ = std::fs::remove_dir_all(&scratch);

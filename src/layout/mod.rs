@@ -31,6 +31,8 @@
 //! * [`FormLayout`] - aligned "Label: field" rows; see the [`form`] module.
 //! * [`Anchors`] - autoresizing for containers without a layout: a child keeps its margins or
 //!   stretches when the container is resized; see the [`anchors`] module.
+//! * [`LayoutDirection`] - left to right or right to left; a right-to-left container mirrors
+//!   what its layout placed.  See the [`direction`] module.
 //!
 //! Give any container a layout with [`Widget::set_layout`](crate::widget::Widget::set_layout).
 //! Without one, a container keeps absolute positioning.  Layout runs once per frame, before
@@ -71,10 +73,12 @@
 //! ```
 
 pub mod anchors;
+pub mod direction;
 pub mod form;
 pub mod linear;
 
 pub use anchors::Anchors;
+pub use direction::LayoutDirection;
 pub use form::FormLayout;
 pub use linear::{Column, Row, Spacer};
 
@@ -167,17 +171,34 @@ impl Default for SizeHint {
 }
 
 /// How a `Widget` sits in the space its layout gives it along one axis.
+///
+/// Horizontally, the start is the leading edge: the left in a left-to-right container and the
+/// right in a right-to-left one (see [`LayoutDirection`]).  [`Align::Leading`] and
+/// [`Align::Trailing`] name the horizontal ends that way.
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub enum Align {
-    /// At the start of the slot: the left or the top.
+    /// At the start of the slot: the leading edge (the left, or the right in a right-to-left
+    /// container) or the top.
     #[default]
     Start,
     /// Centered in the slot.
     Center,
-    /// At the end of the slot: the right or the bottom.
+    /// At the end of the slot: the trailing edge (the right, or the left in a right-to-left
+    /// container) or the bottom.
     End,
     /// Stretched to fill the slot, up to the `Widget`'s maximum size.
     Fill,
+}
+
+#[allow(non_upper_case_globals)]
+impl Align {
+    /// At the leading edge of the slot: the left, or the right in a right-to-left container.
+    /// Another name for [`Align::Start`].
+    pub const Leading: Align = Align::Start;
+
+    /// At the trailing edge of the slot: the right, or the left in a right-to-left container.
+    /// Another name for [`Align::End`].
+    pub const Trailing: Align = Align::End;
 }
 
 /// How a `Widget` sits in its slot, horizontally and vertically.
@@ -336,6 +357,19 @@ pub trait Layout {
     fn form_spec(&self) -> Option<(u8, Vec<i32>)> {
         None
     }
+
+    /// Says whether a right-to-left container mirrors this layout's rectangles.  The cache
+    /// flips every rectangle [`Layout::arrange`] returns horizontally
+    /// ([`direction::mirror`]) when the container is right to left, so a layout is written
+    /// once, left to right.
+    ///
+    /// # Returns
+    ///
+    /// `true` (the default) to mirror; a layout that places children by absolute position, or
+    /// that handles the direction itself, returns `false`.
+    fn mirrors(&self) -> bool {
+        true
+    }
 }
 
 /// Positions a `Widget` inside a slot, as its [`LayoutParams`] ask.  Layout managers call it so
@@ -458,6 +492,51 @@ mod tests {
 
         assert_eq!(start, Rect::new(0, 0, 20, 10));
         assert_eq!(centered, Rect::new(30, 30, 20, 10));
+    }
+
+    #[test]
+    fn leading_and_trailing_are_start_and_end() {
+        assert_eq!(Align::Leading, Align::Start);
+        assert_eq!(Align::Trailing, Align::End);
+        assert!(matches!(Align::End, Align::Trailing));
+    }
+
+    #[test]
+    fn layouts_mirror_by_default() {
+        #[derive(Debug)]
+        struct Nothing;
+
+        impl Layout for Nothing {
+            /// Measures nothing.
+            ///
+            /// # Arguments
+            ///
+            /// * `_children` - Unused.
+            /// * `_available` - Unused.
+            ///
+            /// # Returns
+            ///
+            /// The default hint.
+            fn measure(&self, _children: &[ChildInfo], _available: Size) -> SizeHint {
+                SizeHint::default()
+            }
+
+            /// Places nothing.
+            ///
+            /// # Arguments
+            ///
+            /// * `_children` - Unused.
+            /// * `_bounds` - Unused.
+            ///
+            /// # Returns
+            ///
+            /// No rectangles.
+            fn arrange(&self, _children: &[ChildInfo], _bounds: Rect) -> Vec<Rect> {
+                Vec::new()
+            }
+        }
+
+        assert!(Nothing.mirrors());
     }
 
     #[test]

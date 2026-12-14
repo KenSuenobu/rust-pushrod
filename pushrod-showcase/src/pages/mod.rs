@@ -46,6 +46,7 @@ mod progress_bar;
 mod radio_button;
 mod resource_form;
 mod resources_by_id;
+mod right_to_left;
 mod row_and_column;
 mod scroll_bar;
 mod separator;
@@ -92,6 +93,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);
     registry.register(form_layout::FormLayoutPage);
+    registry.register(right_to_left::RightToLeftPage);
     registry.register(resource_form::ResourceFormPage);
     registry.register(resources_by_id::ResourcesByIdPage);
     registry.register(text_field::TextFieldPage);

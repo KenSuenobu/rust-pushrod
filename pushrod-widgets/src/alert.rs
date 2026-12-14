@@ -408,6 +408,16 @@ impl Composite for Alert {
         }
     }
 
+    /// Mirrors the parts in a right-to-left alert: the icon moves to the right, and the
+    /// buttons come in reverse order at the lower left.
+    ///
+    /// # Returns
+    ///
+    /// `true`.
+    fn mirrors_parts(&self) -> bool {
+        true
+    }
+
     /// Places the icon at the upper left, the title and message beside it, the buttons given to
     /// the alert in a row at the lower right, and added buttons at the lower left.
     ///

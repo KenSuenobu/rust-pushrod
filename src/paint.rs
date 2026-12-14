@@ -41,15 +41,78 @@ use crate::widget::{VisualState, Widget};
 use unicode_segmentation::UnicodeSegmentation;
 
 /// Horizontal alignment of text within its bounds.
+///
+/// The ends are logical: the leading edge is the left in a left-to-right `Widget` and the right
+/// in a right-to-left one (see [`LayoutDirection`](crate::layout::LayoutDirection)), so a label
+/// justified [`TextJustify::Leading`] starts at the right in Arabic or Hebrew.  The older names
+/// [`TextJustify::Left`] and [`TextJustify::Right`] mean the same as `Leading` and `Trailing`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TextJustify {
-    /// Aligned to the left edge.
-    Left,
+    /// Aligned to the leading edge: the left, or the right in a right-to-left `Widget`.
+    Leading,
     /// Centered horizontally.
     Center,
-    /// Aligned to the right edge.
-    Right,
+    /// Aligned to the trailing edge: the right, or the left in a right-to-left `Widget`.
+    Trailing,
+}
+
+#[allow(non_upper_case_globals)]
+impl TextJustify {
+    /// Another name for [`TextJustify::Leading`]: the left edge, or the right edge in a
+    /// right-to-left `Widget`.
+    pub const Left: TextJustify = TextJustify::Leading;
+
+    /// Another name for [`TextJustify::Trailing`]: the right edge, or the left edge in a
+    /// right-to-left `Widget`.
+    pub const Right: TextJustify = TextJustify::Trailing;
+}
+
+thread_local! {
+    /// Whether the `Widget` being painted on this thread is right to left; see [`painting_rtl`].
+    static PAINTING_RTL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Returns whether the `Widget` being painted is right to left.  The cache sets it around each
+/// [`Widget::paint`] call from [`Widget::is_rtl`], so [`align_text`] puts
+/// [`TextJustify::Leading`] text at the right; it is `false` outside painting.
+///
+/// # Returns
+///
+/// `true` while a right-to-left `Widget` paints.
+pub fn painting_rtl() -> bool {
+    PAINTING_RTL.with(|rtl| rtl.get())
+}
+
+/// Runs a closure with the painting direction set, then restores the one before.  The cache
+/// calls it around each `Widget`'s painting; a test that paints a `Widget` by hand calls it to
+/// paint right to left.
+///
+/// # Arguments
+///
+/// * `rtl` - Whether the `Widget` being painted is right to left.
+/// * `paint` - What to run.
+///
+/// # Returns
+///
+/// What `paint` returned.
+///
+/// # Examples
+///
+/// ```
+/// use pushrod::paint::{painting_rtl, with_painting_direction};
+///
+/// assert!(!painting_rtl());
+/// assert!(with_painting_direction(true, painting_rtl));
+/// assert!(!painting_rtl());
+/// ```
+pub fn with_painting_direction<R>(rtl: bool, paint: impl FnOnce() -> R) -> R {
+    let before = PAINTING_RTL.with(|cell| cell.replace(rtl));
+    let result = paint();
+
+    PAINTING_RTL.with(|cell| cell.set(before));
+
+    result
 }
 
 /// What [`text`] does with text that is wider than its rectangle.
@@ -1082,7 +1145,9 @@ pub fn paragraph(
 /// Computes where text of a given size is drawn within a rectangle.
 ///
 /// Backends use this so every backend aligns text the same way: horizontally by `justification`,
-/// and vertically centered when the text fits (top-aligned when it doesn't).
+/// and vertically centered when the text fits (top-aligned when it doesn't).  While a
+/// right-to-left `Widget` paints ([`painting_rtl`]), leading text goes to the right edge and
+/// trailing text to the left.
 ///
 /// # Arguments
 ///
@@ -1095,11 +1160,12 @@ pub fn paragraph(
 /// The rectangle the text occupies.
 pub fn align_text(bounds: Rect, text_size: Size, justification: TextJustify) -> Rect {
     let bounds_width = bounds.w as i32;
+    let at_right = bounds_width - text_size.w as i32;
     let x = bounds.x
-        + match justification {
-            TextJustify::Left => 0,
-            TextJustify::Right => bounds_width - text_size.w as i32,
-            TextJustify::Center => (bounds_width - text_size.w as i32) / 2,
+        + match (justification, painting_rtl()) {
+            (TextJustify::Leading, false) | (TextJustify::Trailing, true) => 0,
+            (TextJustify::Trailing, false) | (TextJustify::Leading, true) => at_right,
+            (TextJustify::Center, _) => at_right / 2,
         };
     let y = if text_size.h < bounds.h {
         bounds.y + (bounds.h - text_size.h) as i32 / 2
@@ -1361,6 +1427,32 @@ mod tests {
             align_text(bounds, t, TextJustify::Center),
             Rect::new(45, 35, 30, 10)
         );
+    }
+
+    #[test]
+    fn align_text_swaps_the_ends_while_painting_right_to_left() {
+        let bounds = Rect::new(10, 20, 100, 40);
+        let t = Size::new(30, 10);
+
+        with_painting_direction(true, || {
+            assert!(painting_rtl());
+            assert_eq!(
+                align_text(bounds, t, TextJustify::Leading),
+                Rect::new(80, 35, 30, 10)
+            );
+            assert_eq!(
+                align_text(bounds, t, TextJustify::Trailing),
+                Rect::new(10, 35, 30, 10)
+            );
+            assert_eq!(
+                align_text(bounds, t, TextJustify::Center),
+                Rect::new(45, 35, 30, 10)
+            );
+        });
+
+        assert!(!painting_rtl());
+        assert_eq!(TextJustify::Left, TextJustify::Leading);
+        assert_eq!(TextJustify::Right, TextJustify::Trailing);
     }
 
     #[test]

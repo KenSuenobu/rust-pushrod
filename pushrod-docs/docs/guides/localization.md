@@ -24,6 +24,8 @@ The Showcase's **Localization** page draws the three locales above; click a pane
 
 The **value** never changes, only how it is written: a field holding 1234.56 reads back 1234.56 in every locale.
 
+The **layout direction** follows the locale too: an Arabic or Hebrew locale mirrors rows, forms, scroll bars, menus, and dialog buttons. See [Right-to-left layout](../concepts/right-to-left.md).
+
 Text you give a widget (a label, a button caption) is yours: Pushrod shows it as it is. Translate it in your application, for example with [resource strings](../forms/resources.md) loaded per language.
 
 ## Choosing the locale

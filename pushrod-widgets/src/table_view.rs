@@ -1231,8 +1231,8 @@ impl Widget for TableView {
                 count,
             } if ctx.phase() == EventPhase::Bubble || *id == self.get_id() => {
                 if let Some(column) = self.header_for_part(*id) {
-                    // Columns are measured from inside the frame.
-                    let x = position.x - ctx.origin().x - FRAME as i32;
+                    // Columns are measured from where the first one starts.
+                    let x = position.x - ctx.origin().x - self.content_left();
 
                     self.press_header(column, x, position.x, ctx);
 
@@ -1476,6 +1476,8 @@ impl Composite for TableView {
     /// Places the header cells across the top inside the one-pixel frame, the rows below them one
     /// `row_height` apart, and the scroll bar along the whole right edge, beside the header too,
     /// sharing the frame's top, right, and bottom edges, when the model has more rows than fit.
+    /// Right to left, the scroll bar runs along the left edge and the columns start beside it;
+    /// the columns keep their order.
     ///
     /// # Returns
     ///
@@ -1485,15 +1487,12 @@ impl Composite for TableView {
         let width = self.content_width();
         let mut placed = Vec::with_capacity(self.pool + self.header_pool + 1);
 
+        let left = self.content_left();
+
         for (id, slot) in self.parts.list("header").into_iter().zip(self.slots()) {
             placed.push((
                 id,
-                Rect::new(
-                    FRAME as i32 + slot.x,
-                    FRAME as i32,
-                    slot.width,
-                    self.header_height,
-                ),
+                Rect::new(left + slot.x, FRAME as i32, slot.width, self.header_height),
             ));
         }
 
@@ -1501,7 +1500,7 @@ impl Composite for TableView {
             placed.push((
                 id,
                 Rect::new(
-                    FRAME as i32,
+                    left,
                     (FRAME + self.header_height + i as u32 * self.row_height) as i32,
                     width,
                     self.row_height,
@@ -1510,15 +1509,14 @@ impl Composite for TableView {
         }
 
         if let Some(id) = self.parts.get("scroll") {
-            placed.push((
-                id,
-                Rect::new(
-                    frame.w.saturating_sub(DEFAULT_THICKNESS) as i32,
-                    0,
-                    DEFAULT_THICKNESS,
-                    frame.h,
-                ),
-            ));
+            // Right to left, the scroll bar runs along the left edge.
+            let x = if self.is_rtl() {
+                0
+            } else {
+                frame.w.saturating_sub(DEFAULT_THICKNESS) as i32
+            };
+
+            placed.push((id, Rect::new(x, 0, DEFAULT_THICKNESS, frame.h)));
         }
 
         placed
@@ -2167,6 +2165,20 @@ impl TableView {
         }
 
         self.request_arrange_parts();
+    }
+
+    /// Returns where the first column starts, relative to the table: inside the frame, or
+    /// beside the scroll bar when a right-to-left table shows it at the left edge.
+    ///
+    /// # Returns
+    ///
+    /// The left edge in pixels.
+    fn content_left(&self) -> i32 {
+        if self.is_rtl() && self.bar_shown() {
+            DEFAULT_THICKNESS as i32
+        } else {
+            FRAME as i32
+        }
     }
 
     /// Returns the width the rows and headers share: the table less its frame and the scroll

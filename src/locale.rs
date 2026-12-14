@@ -308,6 +308,48 @@ impl Locale {
             .find(|part| part.len() == 2 || part.chars().all(|c| c.is_ascii_digit()))
     }
 
+    /// Returns whether the locale's language is written right to left, which a
+    /// [`LayoutDirection::FromLocale`](crate::layout::LayoutDirection::FromLocale) layout follows.
+    ///
+    /// Right-to-left languages are Arabic (`ar`), Hebrew (`he`, and the older `iw`), Persian
+    /// (`fa`), Urdu (`ur`), Yiddish (`yi`), Pashto (`ps`), Sindhi (`sd`), Uyghur (`ug`), Dhivehi
+    /// (`dv`), and Central Kurdish (`ckb`).  A script in the tag decides when there is one:
+    /// `Arab` and `Hebr` are right to left, any other script is left to right, so `az-Arab` is
+    /// right to left and `sd-Deva` is not.
+    ///
+    /// # Returns
+    ///
+    /// `true` for a right-to-left language or script.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pushrod::locale::Locale;
+    ///
+    /// assert!(Locale::new("ar-EG").unwrap().is_rtl());
+    /// assert!(Locale::new("he").unwrap().is_rtl());
+    /// assert!(!Locale::new("en-US").unwrap().is_rtl());
+    /// ```
+    pub fn is_rtl(&self) -> bool {
+        /// Languages written right to left in their usual script.
+        const RTL_LANGUAGES: [&str; 11] = [
+            "ar", "he", "iw", "fa", "ur", "yi", "ps", "sd", "ug", "dv", "ckb",
+        ];
+        /// Scripts written right to left.
+        const RTL_SCRIPTS: [&str; 2] = ["Arab", "Hebr"];
+
+        let script = self
+            .tag
+            .split('-')
+            .skip(1)
+            .find(|part| part.len() == 4 && part.chars().all(|c| c.is_ascii_alphabetic()));
+
+        match script {
+            Some(script) => RTL_SCRIPTS.contains(&script),
+            None => RTL_LANGUAGES.contains(&self.language()),
+        }
+    }
+
     /// Returns the decimal separator.
     ///
     /// # Returns
@@ -1052,6 +1094,19 @@ mod tests {
         assert_eq!(canonical_tag("C").unwrap(), "en-US");
         assert_eq!(canonical_tag("POSIX").unwrap(), "en-US");
         assert_eq!(canonical_tag("ja").unwrap(), "ja");
+    }
+
+    #[test]
+    fn arabic_and_hebrew_are_right_to_left() {
+        for tag in [
+            "ar", "ar-EG", "he-IL", "iw", "fa-IR", "ur", "ckb", "az-Arab",
+        ] {
+            assert!(Locale::new(tag).unwrap().is_rtl(), "{tag}");
+        }
+
+        for tag in ["en-US", "de-DE", "ja", "zh-Hant-TW", "sd-Deva", "C"] {
+            assert!(!Locale::new(tag).unwrap().is_rtl(), "{tag}");
+        }
     }
 
     #[test]

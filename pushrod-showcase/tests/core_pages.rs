@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The core feature pages: appearance, focus, dialogs, form layout, and resource forms.
+//! The core feature pages: appearance, focus, dialogs, form layout, right-to-left layout, and
+//! resource forms.
 
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::composite::TypedParts;
@@ -500,4 +501,33 @@ fn the_localization_page_switches_the_application_locale() {
         .unwrap();
 
     assert_eq!(summary, "de-DE: due 24.11.2026, weeks start on Montag");
+}
+
+#[test]
+fn the_right_to_left_page_mirrors_one_form_and_turns_the_window_around() {
+    use pushrod::layout::LayoutDirection;
+    use pushrod_widgets::check_box::CheckBox;
+    use pushrod_widgets::frame::Frame;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Right-to-left Layout");
+    let forms = children_of_type::<Frame>(&mut engine, root);
+
+    assert_eq!(forms.len(), 2);
+    assert!(!engine.widgets().get(forms[0]).unwrap().is_rtl());
+    assert!(engine.widgets().get(forms[1]).unwrap().is_rtl());
+    assert!(!engine.widgets().get(root).unwrap().is_rtl());
+
+    // The check box turns the whole window around; leaving the page turns it back.
+    let check = children_of_type::<CheckBox>(&mut engine, root)[0];
+
+    click_widget(&mut engine, &mut state, check);
+
+    assert_eq!(engine.layout_direction(), LayoutDirection::Rtl);
+    assert!(engine.widgets().get(0).unwrap().is_rtl());
+
+    open(&mut engine, &mut state, "Form Layout");
+
+    assert_eq!(engine.layout_direction(), LayoutDirection::FromLocale);
+    assert!(!engine.widgets().get(0).unwrap().is_rtl());
 }
