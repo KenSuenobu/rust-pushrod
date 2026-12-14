@@ -96,5 +96,6 @@ pub mod table_view;
 pub mod text;
 pub mod text_field;
 pub mod toolbar;
+pub mod validation_summary;
 
 pub use registry::{register, register_form_types};

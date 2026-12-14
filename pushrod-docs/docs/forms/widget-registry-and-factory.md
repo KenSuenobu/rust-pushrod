@@ -80,6 +80,7 @@ These **common properties** are applied by `create` to every widget, so a constr
 | `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
 | `pushrod.tab_view` | `pages` (one tab title per line) |
 | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
+| `pushrod.validation_summary` | `title` (optional) |
 
 `CustomPaint` needs code rather than data, and `Container` and `Alert` are built from other widgets, so they are not registered. A missing required property (such as `text` for a button) is an `Error::Property`.
 

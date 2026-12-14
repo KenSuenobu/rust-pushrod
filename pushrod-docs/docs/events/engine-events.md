@@ -79,6 +79,8 @@ flowchart TD
 | `PointerVisibilityChanged { visible }` | The pointer was hidden because text was typed into a text field, or shown again when the mouse moved. |
 | `PointerStyleChanged { style }` | `set_pointer_style` switched between Pushrod's pointer set and the system pointers. |
 | `BusyChanged { scope, busy }` | `set_busy` or `set_busy_subtree` made the window (`scope: None`) or a subtree busy or idle. |
+| `ValidationChanged { id, valid, message }` | A field of a validated form became valid or invalid, or its message changed; `message` is empty when valid. See [Form validation](../concepts/validation.md). |
+| `ValidationFailed { count }` | Submitting a validated form (its default button, or `validate_form`) found `count` invalid fields; the form stays open. |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
 
 More variants are added by the features that need them (windows, drawing modes, ...). `EngineEvent` is `#[non_exhaustive]`, so always include a `_` arm when you `match` on it.

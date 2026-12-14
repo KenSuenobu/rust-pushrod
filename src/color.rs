@@ -52,6 +52,10 @@ impl Color {
     pub const CYAN: Color = Color::RGB(0, 255, 255);
     /// Opaque magenta.
     pub const MAGENTA: Color = Color::RGB(255, 0, 255);
+    /// The error color: dark red.  Fields that fail validation draw their outline and message in
+    /// it, and an error summary its border and title; a theme replaces it per widget with the
+    /// `error_color` property.
+    pub const ERROR: Color = Color::RGB(176, 0, 0);
 
     /// Creates an opaque color.
     ///
@@ -154,6 +158,7 @@ mod tests {
     fn named_colors() {
         assert_eq!(Color::BLACK, Color::RGBA(0, 0, 0, 255));
         assert_eq!(Color::WHITE.r, 255);
+        assert_eq!(Color::ERROR, Color::RGB(176, 0, 0));
     }
 
     #[test]

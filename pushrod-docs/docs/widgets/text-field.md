@@ -138,6 +138,15 @@ Besides the [core properties](../forms/property-introspection.md), the field lis
 | `masked_copy` | bool | `false` | See [Password fields](#password-fields). |
 | `key_bindings` | text | `application` | `application`, `pc` or `mac`. |
 | `caps_lock_warning` | bool | `true` with `password()`, otherwise `false` | Whether the [Caps Lock indicator](#caps-lock-warning) can show. |
+| `error_color` | color | `RGB(176, 0, 0)` | The color of the [validation error](#validation-errors) outline and message. |
+
+## Validation errors
+
+In a [validated form](../concepts/validation.md) an invalid field gets a two-pixel outline in the error color (`Color::ERROR`, dark red) around its edit box and the message below it in small text, and the message is added to its accessible description. While the message shows, the field is 16 pixels taller; in a [form layout](../layouts/form-layout.md) the rows below move down and the label stays beside the edit box. `validation_message()` returns the message shown, and `error_color(color)` changes the color.
+
+These marks are separate from `with_mask` and `with_validator`, which refuse keystrokes while typing: form validation never changes what can be typed.
+
+![The Email field with a red outline and the message Enter a whole address, like jo@example.com below it](/img/screenshots/form-validation-2.png)
 
 ## Common methods
 

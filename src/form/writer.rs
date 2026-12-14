@@ -30,6 +30,8 @@
 //!   `state`, and the layout parameters) are not repeated as named properties.
 //! * Every other property from [`Widget::properties`], so what the widget lists comes back.
 //! * A container's layout, and a child's layout parameters when they are not the defaults.
+//! * The validation of the forms the widgets belong to (`WidgetCache::set_validation`): each
+//!   field's validators, and a form's settings on its root.
 //! * **Not** the parts of a composite: they are rebuilt when the composite is created.
 //!
 //! Strings are stored once by the file format's string pool.  Images are stored once in the image
@@ -230,6 +232,7 @@ impl FormWriter {
             numbers.insert(*id, number);
         }
 
+        self.add_validation(cache, &numbers);
         self.file.add_form(name, numbers[&root]);
 
         Ok(numbers)
@@ -283,6 +286,39 @@ impl FormWriter {
         std::fs::write(path, bytes).map_err(|e| Error::form_file(shown, e.to_string()))
     }
 
+    /// Stores the validation of the widgets just written: the settings of a form whose root
+    /// was written, and the validators of every field written (see
+    /// [`crate::form::validation`]).  A matches check whose other field was not written stores
+    /// no object.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The widget tree, which holds the validation.
+    /// * `numbers` - The object number of each widget written.
+    fn add_validation(&mut self, cache: &WidgetCache, numbers: &HashMap<WidgetId, u32>) {
+        let number = |id: WidgetId| numbers.get(&id).copied();
+
+        for form in cache.validations() {
+            if let Some(n) = number(form.root()) {
+                self.file.objects[n as usize]
+                    .properties
+                    .push(Property::ValidationSettings(form.settings_record()));
+            }
+
+            for field in form.fields() {
+                let Some(n) = number(field.id) else {
+                    continue;
+                };
+
+                for validator in &field.validators {
+                    self.file.objects[n as usize]
+                        .properties
+                        .push(Property::Validator(validator.to_record(field.when, number)));
+                }
+            }
+        }
+    }
+
     /// Builds the object record of one widget, without its links.
     ///
     /// # Arguments
@@ -323,7 +359,14 @@ impl FormWriter {
         record.width = size.w;
         record.height = size.h;
         record.behavior = u32::from(widget.behavior().bits());
-        record.state = u32::from(widget.state().bits());
+        // A default button that validation disabled is stored as the application left it.
+        let mut state = widget.state();
+
+        if cache.disabled_by_validation(id) {
+            state.remove(crate::widget::VisualState::DISABLED);
+        }
+
+        record.state = u32::from(state.bits());
         record.anchors = u32::from(widget.anchors().bits());
 
         for property in widget.properties() {

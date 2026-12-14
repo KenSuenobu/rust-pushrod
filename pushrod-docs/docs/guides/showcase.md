@@ -124,6 +124,7 @@ Some pages show behavior rather than a widget. They have no `widget_types`, so t
 | **Form Layout** (Layouts) | **Drag the *Form width* slider** left. Labels sit beside their fields while the form is wide, and move above them when it is narrow. |
 | **Form from a Resource File** (Forms and resources) | A contact form (Name, Email, OK, Cancel) loaded from `pushrod-showcase/resources/showcase.prsc` by `FormId(1)`. |
 | **Strings and Images by ID** (Forms and resources) | Strings found by `StringId` and by name, and the `LOGO` image's size and cache key found by `ImageId`. |
+| **Form Validation** (Forms and resources) | **Type `jo@` into Email, then click Name**: Email is outlined in red with its message, and OK turns off. **Fix the address** and OK turns back on; **press OK with Name empty** to see the summary, and **click a summary line** to focus its field. **Clear *Disable OK while the form shows an error*** to keep OK on and check on every press. See [Form validation](../concepts/validation.md). |
 
 The resource file is built by `resources::build` and saved with `cargo run -p pushrod-showcase --example make_resources`; a test fails if the file on disk and the builder disagree. The IDs in `resources.rs` (`FORM_TITLE`, `GREETING`, `LOGO`, `CONTACT_FORM`) are checked against the names in the file by another test.
 

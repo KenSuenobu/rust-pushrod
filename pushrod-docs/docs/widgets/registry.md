@@ -51,6 +51,7 @@ Every type also accepts `x`, `y`, `width`, `height`, `hidden`, and `color`.
 | `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
 | `pushrod.tab_view` | `pages` (one tab title per line) |
 | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
+| `pushrod.validation_summary` | `title` (optional) |
 
 ## Notes
 

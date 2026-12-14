@@ -2451,6 +2451,8 @@ Names come from the resource file's symbol table (converted to `SCREAMING_SNAKE_
 
 ### 6.14 (#466): Form validation: field errors, an error summary, and OK only when the form is valid
 
+**Status:** done (#466). `pushrod::form::validation` (`Validator`, `FormValidation`, `When`), `Engine::set_validation`, `WidgetCache::validate_form`, `pushrod_widgets::validation_summary::ValidationSummary`, the text field's error marks, `Color::ERROR`, form file property tags 4 and 5, and the `ValidationChanged` and `ValidationFailed` engine events.
+
 **Problem Statement.** Each text field can check its own input (2.6), but nothing ties a form together: there is no standard way to mark a field as wrong, explain why, list every problem, or keep OK from closing a dialog with bad data. Every application reinvents it, differently.
 
 **Solution / Scope.**

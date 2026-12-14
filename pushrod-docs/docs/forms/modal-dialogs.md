@@ -149,7 +149,11 @@ When a dialog closes:
 2. Focus goes back to the widget that had it when the dialog opened, or to the next dialog down.
 3. The dismissing control's own callbacks run first (`on_click`, `on_activate`), then the `open_modal` callback runs with the control's ID.
 
-A dismissing control outside every open dialog, or with no dialog open, does nothing. If a dialog's root is removed from the tree while the dialog is open, the dialog is forgotten and its callback never runs.
+A dismissing control outside every open dialog, or with no dialog open, does nothing.
+
+### Validated dialogs
+
+When the dialog's root has a [form validation](../concepts/validation.md), its `DEFAULT_ACTION` button (OK) closes it only when the form is valid. OK is disabled while any field shows an error. Pressing it checks every field: if any is invalid, the fields are marked, the summary shows, the first invalid field takes the focus, `EngineEvent::ValidationFailed { count }` is sent, and the dialog stays open, so its callback has not run yet. Cancel and other dismissing buttons close it as usual. If a dialog's root is removed from the tree while the dialog is open, the dialog is forgotten and its callback never runs.
 
 ## Nested dialogs
 

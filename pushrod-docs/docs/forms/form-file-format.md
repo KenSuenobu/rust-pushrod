@@ -28,7 +28,7 @@ flowchart TB
 | --- | --- |
 | Form table | Each form's name and its root object number |
 | Object table | One fixed-size record per widget; the record's index is the object number. Widgets form trees through parent, first child, and next sibling numbers |
-| Property blocks | Each object's properties: named values (`text`, `value`, ...), the container's **layout** (kind and parameters), and the child's **layout parameters** (stretch, alignment, margins, grid cell) |
+| Property blocks | Each object's properties: named values (`text`, `value`, ...), the container's **layout** (kind and parameters), the child's **layout parameters** (stretch, alignment, margins, grid cell), a field's **validators**, and a form root's **validation settings** (see [Form validation](../concepts/validation.md#form-files)) |
 | String pool | Every string once; other sections store indexes |
 | Image pool | Encoded images (for example PNG files), stored untouched |
 | Symbol table | Names for object numbers (`OK_BUTTON`) and for actions (`save`) |
