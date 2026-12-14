@@ -10,8 +10,10 @@ all-features = false
 version = 2
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "warn"
-# Unmaintained crates warn instead of failing (a crate we cannot replace should not block merging).
-unmaintained = "workspace"
+# Check direct and transitive crates for unmaintained advisories. In cargo-deny's version 2 format
+# this value only selects the scope; it cannot downgrade the result to a warning, so an unmaintained
+# crate fails the check. A crate we cannot replace is listed in `ignore` below, with the reason.
+unmaintained = "all"
 ignore = []
 
 [licenses]
