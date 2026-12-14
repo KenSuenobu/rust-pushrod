@@ -29,7 +29,7 @@ jobs:
       # Windows only: where the SDL2 development libraries are unpacked (see "Install SDL2").
       SDL_DIR: ${{ github.workspace }}/sdl
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2 (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
@@ -82,7 +82,7 @@ jobs:
     name: cargo-deny (advisories, licenses, bans, sources)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check advisories licenses bans sources
@@ -108,7 +108,7 @@ jobs:
       # rejects unless this policy floor is set.
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: CMake and a C compiler (preinstalled on the runner)
         run: cmake --version
       - name: Install SDL2_ttf and SDL2_image (macOS)
@@ -150,7 +150,7 @@ jobs:
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@stable
@@ -171,7 +171,7 @@ jobs:
     name: Minimal dependency versions (nightly)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@nightly
@@ -188,7 +188,7 @@ jobs:
     name: docs.rs build (nightly)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@nightly
@@ -205,7 +205,7 @@ jobs:
     name: Golden-image rendering tests and showcase tour (Xvfb)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2 and Xvfb
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev xvfb
       - uses: dtolnay/rust-toolchain@stable
@@ -245,7 +245,7 @@ jobs:
     name: AddressSanitizer (SDL tests and soak test, nightly)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2 and Xvfb
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev xvfb
       - uses: dtolnay/rust-toolchain@nightly
@@ -267,7 +267,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: miri
@@ -279,7 +279,7 @@ jobs:
     name: Performance benchmarks (stored baseline)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: actions/setup-python@v5
@@ -304,7 +304,7 @@ jobs:
     if: github.event_name == 'pull_request' && vars.SEMVER_CHECKS == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@stable
@@ -316,7 +316,7 @@ jobs:
     name: Documentation checks (widget pages, checked samples)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Every standard and extra widget module has a page
         run: python3 scripts/check_widget_pages.py
       - name: Install SDL2
@@ -332,7 +332,7 @@ jobs:
     # without uploading anything. Publishing itself is .github/workflows/release.yml, when a version bump reaches main.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: actions/setup-python@v5
@@ -351,6 +351,6 @@ jobs:
     name: Sample data (no real e-mail addresses or home paths)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Only reserved example domains and placeholder home paths
         run: python3 scripts/check_sample_data.py
