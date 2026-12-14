@@ -65,6 +65,7 @@ use crate::event::{
     CustomEvent, EngineEvent, EngineEventKind, Event, EventKind, EventMask, EventTarget, MaskScope,
     engine_filter_accepts,
 };
+use crate::focus::FocusRing;
 use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
@@ -1890,6 +1891,26 @@ impl<S> Engine<S> {
     /// The style set with [`Engine::set_pointer_style`]; [`PointerStyle::Pushrod`] by default.
     pub fn pointer_style(&self) -> PointerStyle {
         self.widget_cache.pointer_style()
+    }
+
+    /// Chooses when the focus outline shows: after keyboard navigation only
+    /// ([`FocusRing::Keyboard`], the default), always, or never.  Text fields always show their
+    /// caret and ring.  See [`WidgetCache::set_focus_ring`].
+    ///
+    /// # Arguments
+    ///
+    /// * `ring` - The new setting.
+    pub fn set_focus_ring(&mut self, ring: FocusRing) {
+        self.widget_cache.set_focus_ring(ring);
+    }
+
+    /// Returns when the focus outline shows.
+    ///
+    /// # Returns
+    ///
+    /// The [`FocusRing`] setting; [`FocusRing::Keyboard`] by default.
+    pub fn focus_ring(&self) -> FocusRing {
+        self.widget_cache.focus_ring()
     }
 
     /// Sets whether typing into a text field hides the pointer until the mouse moves, as macOS

@@ -356,6 +356,8 @@ pub enum EngineEventKind {
     GlyphAtlasPageAdded,
     /// See [`EngineEvent::FocusChanged`].
     FocusChanged,
+    /// See [`EngineEvent::FocusRingVisibilityChanged`].
+    FocusRingVisibilityChanged,
     /// See [`EngineEvent::ActionTriggered`].
     ActionTriggered,
     /// See [`EngineEvent::DialogDismissRequested`].
@@ -554,6 +556,13 @@ pub enum EngineEvent {
         old: Option<WidgetId>,
         /// The `Widget` that has focus now, if any.
         new: Option<WidgetId>,
+    },
+    /// The focus outline appeared (after keyboard navigation) or disappeared (after a pointer
+    /// press), or the [`FocusRing`](crate::focus::FocusRing) setting changed what it shows.
+    /// See [`Engine::set_focus_ring`](crate::engine::Engine::set_focus_ring).
+    FocusRingVisibilityChanged {
+        /// `true` while the focused `Widget` draws its outline.
+        visible: bool,
     },
     /// Return or Escape activated a form's default or cancel `Widget`.
     ActionTriggered {
@@ -874,6 +883,9 @@ impl EngineEvent {
             EngineEvent::FontLoaded { .. } => EngineEventKind::FontLoaded,
             EngineEvent::GlyphAtlasPageAdded { .. } => EngineEventKind::GlyphAtlasPageAdded,
             EngineEvent::FocusChanged { .. } => EngineEventKind::FocusChanged,
+            EngineEvent::FocusRingVisibilityChanged { .. } => {
+                EngineEventKind::FocusRingVisibilityChanged
+            }
             EngineEvent::ActionTriggered { .. } => EngineEventKind::ActionTriggered,
             EngineEvent::DialogDismissRequested { .. } => EngineEventKind::DialogDismissRequested,
             EngineEvent::ModalOpened { .. } => EngineEventKind::ModalOpened,

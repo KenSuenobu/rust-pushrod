@@ -38,6 +38,7 @@ use crate::event::{
     CustomEvent, EngineEvent, EngineEventKind, Event, EventCtx, EventMask, EventPhase, EventTarget,
     MaskScope, Propagation, engine_filter_accepts,
 };
+use crate::focus::{FocusRing, FocusSource};
 use crate::geometry::{Point, Rect, make_rect, point};
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::layout::SizeHint;
@@ -107,6 +108,12 @@ pub struct WidgetCache {
     engine_filters: HashMap<WidgetId, Vec<EngineEventKind>>,
     focused_widget_id: Option<WidgetId>,
     text_input_wanted: bool,
+    /// When the focus outline shows, and how the focus last moved.
+    focus_ring: FocusRing,
+    focus_source: FocusSource,
+    /// Whether the outline was visible when [`EngineEvent::FocusRingVisibilityChanged`] was last
+    /// considered.
+    focus_ring_visible: bool,
     composing: Option<WidgetId>,
     composition_cleared: bool,
     animating: Vec<WidgetId>,
@@ -178,6 +185,9 @@ impl WidgetCache {
             engine_filters: HashMap::new(),
             focused_widget_id: None,
             text_input_wanted: false,
+            focus_ring: FocusRing::default(),
+            focus_source: FocusSource::default(),
+            focus_ring_visible: false,
             composing: None,
             composition_cleared: false,
             animating: Vec::new(),

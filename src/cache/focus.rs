@@ -24,6 +24,7 @@
 
 use super::WidgetCache;
 use crate::event::{EngineEvent, Event, EventCtx, EventPhase, Propagation};
+use crate::focus::{FocusRing, FocusSource};
 use crate::input::{Key, Modifiers};
 use crate::widget::{Behavior, ROOT_WIDGET_ID, VisualState, WidgetId};
 
@@ -68,6 +69,68 @@ impl WidgetCache {
     /// Removes the keyboard focus, so no `Widget` has it.
     pub fn clear_focus(&mut self) {
         self.move_focus(None);
+    }
+
+    /// Chooses when the focus outline shows.  The default is [`FocusRing::Keyboard`].
+    ///
+    /// # Arguments
+    ///
+    /// * `ring` - The new setting.  The focused `Widget` is updated at once, and
+    ///   [`EngineEvent::FocusRingVisibilityChanged`] is queued if what shows changed.
+    pub fn set_focus_ring(&mut self, ring: FocusRing) {
+        self.focus_ring = ring;
+        self.refresh_focus_ring();
+    }
+
+    /// Returns when the focus outline shows.
+    ///
+    /// # Returns
+    ///
+    /// The [`FocusRing`] setting.
+    pub fn focus_ring(&self) -> FocusRing {
+        self.focus_ring
+    }
+
+    /// Returns whether the focus outline is showing now.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting and how the focus last moved say the focused `Widget` draws it.
+    pub fn focus_ring_visible(&self) -> bool {
+        self.focus_ring.visible(self.focus_source)
+    }
+
+    /// Records how the focus is moving (or what acted on it), and updates the focused `Widget`.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - The keyboard or the pointer.
+    pub(super) fn set_focus_source(&mut self, source: FocusSource) {
+        self.focus_source = source;
+        self.refresh_focus_ring();
+    }
+
+    /// Returns whether a `Widget` draws its outline while focused: always for a text `Widget`,
+    /// otherwise when the focus ring is visible.
+    fn focus_ring_shows(&self, id: WidgetId) -> bool {
+        self.focus_ring_visible() || self.get(id).is_some_and(|w| w.accepts_text_input())
+    }
+
+    /// Applies the focus ring's visibility to the focused `Widget`, and queues
+    /// [`EngineEvent::FocusRingVisibilityChanged`] if it changed.
+    fn refresh_focus_ring(&mut self) {
+        if let Some(id) = self.focused_widget_id {
+            self.set_focused_state(id, true);
+        }
+
+        let visible = self.focus_ring_visible();
+
+        if visible != self.focus_ring_visible {
+            self.focus_ring_visible = visible;
+            self.queue_event(Event::Engine(EngineEvent::FocusRingVisibilityChanged {
+                visible,
+            }));
+        }
     }
 
     /// Returns whether a `Widget` can take focus now: it is focusable, nothing above it is
@@ -133,12 +196,17 @@ impl WidgetCache {
         self.queue_event(Event::Engine(EngineEvent::FocusChanged { old, new }));
     }
 
-    /// Sets or clears [`VisualState::FOCUSED`] on a `Widget`.
+    /// Sets or clears [`VisualState::FOCUSED`] on a `Widget`, and hides its outline when the
+    /// focus ring is not showing (see [`WidgetCache::set_focus_ring`]).  A `Widget` that accepts
+    /// text input never has its outline hidden.
     fn set_focused_state(&mut self, id: WidgetId, focused: bool) {
+        let hidden = focused && !self.focus_ring_shows(id);
+
         if let Some(widget) = self.get_mut(id) {
             let mut state = widget.state();
 
             state.set(VisualState::FOCUSED, focused);
+            state.set(VisualState::FOCUS_HIDDEN, hidden);
             widget.set_state(state);
         }
     }
@@ -189,6 +257,7 @@ impl WidgetCache {
         });
 
         if let Some(id) = found {
+            self.set_focus_source(FocusSource::Pointer);
             self.move_focus(Some(id));
         }
     }
@@ -292,6 +361,8 @@ impl WidgetCache {
     pub fn focus_next(&mut self, backward: bool) -> bool {
         let stops = self.tab_stops();
 
+        self.set_focus_source(FocusSource::Keyboard);
+
         if stops.is_empty() {
             return false;
         }
@@ -328,6 +399,9 @@ impl WidgetCache {
         let Some(current) = self.focused_widget_id else {
             return false;
         };
+
+        self.set_focus_source(FocusSource::Keyboard);
+
         let group = self.group_of(current);
         let Some(index) = group.iter().position(|&m| m == current) else {
             return false;
@@ -676,6 +750,8 @@ impl WidgetCache {
                 ids: ids.clone(),
             }));
         }
+
+        self.set_focus_source(FocusSource::Keyboard);
 
         let id = ids[0];
         let activates = self.get(id).is_some_and(|w| w.mnemonic_activates());

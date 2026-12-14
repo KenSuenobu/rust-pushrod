@@ -500,7 +500,8 @@ fn dotted_rect(p: &mut dyn Painter, bounds: Rect, color: Color) {
 /// - [`VisualState::DISABLED`]: a 50% white dither washes out the `Widget`.
 /// - [`VisualState::FOCUSED`]: a dotted outline around [`Widget::focus_rect`], white when
 ///   [`Widget::focus_on_dark`] says the `Widget` is drawn inverted and black otherwise.  A
-///   `Widget` returning `None` draws its own focus look.
+///   `Widget` returning `None` draws its own focus look.  No outline is drawn while
+///   [`VisualState::FOCUS_HIDDEN`] is also set (the focus came from the pointer).
 /// - [`VisualState::INDETERMINATE`]: a dotted horizontal bar through the middle.
 ///
 /// The other states (`PRESSED`, `CHECKED`, `HOVERED`, `DRAG_OVER`) are drawn by the `Widget`, since
@@ -528,6 +529,7 @@ pub fn state_overlay(p: &mut dyn Painter, widget: &dyn Widget) {
     }
 
     if state.contains(VisualState::FOCUSED)
+        && !state.contains(VisualState::FOCUS_HIDDEN)
         && let Some(bounds) = widget.focus_rect()
     {
         let color = if widget.focus_on_dark() {
