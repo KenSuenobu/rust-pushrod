@@ -283,3 +283,5 @@ A row with an icon starts its text six pixels after the icon. An image that cann
 ## Try it
 
 `cargo run -p pushrod-widgets --example list_view` drives a 10,000-row list headlessly and prints what it does.
+
+The Pushrod Showcase has a List View page: `cargo run -p pushrod-showcase`, then choose **List View** in the page list. It is registered as `pushrod.list_view`, so the property panel and the Chassis palette list it.
