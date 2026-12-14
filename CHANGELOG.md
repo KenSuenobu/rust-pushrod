@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 ### Added
 
 - [#95] Event filters: watch or swallow another widget's input [kenji]
@@ -55,6 +57,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#466] Form validation: validators, field error marks, `ValidationSummary`, and OK only when valid [kenji]
 - [#469] Animation: `ui.animate` with easing, reduced motion, sliding drawer and expander [kenji]
 - [#485] 1.0 API freeze: non_exhaustive types, sealed traits, semver CI [kenji]
+- [0] Pushrod 1.0.0: `pushrod`, `pushrod-widgets` and `pushrod-sdl2` bumped to 1.0.0, installation snippets name 1.0, and the Order of Execution lists the steps after 1.0 [kenji]
 
 ## [0.4.18] - 2026-12-13
 
