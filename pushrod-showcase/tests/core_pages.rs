@@ -531,3 +531,76 @@ fn the_right_to_left_page_mirrors_one_form_and_turns_the_window_around() {
     assert_eq!(engine.layout_direction(), LayoutDirection::FromLocale);
     assert!(!engine.widgets().get(0).unwrap().is_rtl());
 }
+
+#[test]
+fn the_gestures_page_zooms_on_a_pinch_and_coasts_after_a_flick() {
+    use pushrod::geometry::vector;
+    use pushrod::input::gestures::GestureRecording;
+    use pushrod_widgets::check_box::CheckBox;
+    use pushrod_widgets::frame::Frame;
+    use pushrod_widgets::list_view::ListView;
+    use std::time::{Duration, Instant};
+
+    const FRAME: Duration = Duration::from_millis(16);
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Gestures");
+    let panels = children_of_type::<Frame>(&mut engine, root);
+
+    assert_eq!(panels.len(), 3);
+
+    // Pinch the first picture from 20 to 80 pixels apart: four times larger.
+    let canvas = engine.widgets().children_of(panels[0])[0];
+    let at = center(&mut engine, canvas);
+    let pinch = GestureRecording::pinch(at, 20, 80, 6, FRAME);
+
+    pinch.replay(&mut engine, &mut state, Instant::now());
+    settle(&mut engine);
+
+    let notes: Vec<String> = children_of_type::<Text>(&mut engine, root)
+        .into_iter()
+        .map(|id| engine.widgets().get_as::<Text>(id).unwrap().get_text())
+        .collect();
+
+    assert!(
+        notes.contains(&"Pinch(scale): zoom 4.0x".to_string()),
+        "{notes:?}"
+    );
+
+    // A trackpad flick over the list scrolls five notches (fifteen rows), then coasts on.
+    let list = children_of_type::<ListView>(&mut engine, panels[2])[0];
+    let flick_over = |engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState| {
+        let at = center(engine, list);
+        let start_row = engine.widgets().get_as::<ListView>(list).unwrap().top_row();
+        let flick = GestureRecording::trackpad_flick(at, vector(0.0, -1.0), 5, FRAME);
+        let end = flick.replay(engine, state, Instant::now());
+
+        for n in 1..=125 {
+            engine.advance(end + FRAME * n, state);
+        }
+
+        engine.widgets().get_as::<ListView>(list).unwrap().top_row() - start_row
+    };
+
+    assert_eq!(
+        engine.widgets().get_as::<ListView>(list).unwrap().top_row(),
+        30
+    );
+    assert!(flick_over(&mut engine, &mut state) > 15);
+
+    // With reduced motion on, the same flick stops where the fingers did.
+    let check = children_of_type::<CheckBox>(&mut engine, root)[0];
+
+    engine
+        .widgets()
+        .get_as_mut::<ListView>(list)
+        .unwrap()
+        .scroll_to_row(0);
+    click_widget(&mut engine, &mut state, check);
+    assert!(engine.reduced_motion());
+    assert_eq!(flick_over(&mut engine, &mut state), 15);
+
+    // Leaving the page turns reduced motion off again.
+    open(&mut engine, &mut state, "Form Layout");
+    assert!(!engine.reduced_motion());
+}

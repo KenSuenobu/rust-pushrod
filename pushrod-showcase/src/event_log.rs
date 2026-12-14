@@ -76,7 +76,7 @@ pub const FILTERS: [&str; 15] = [
 /// The engine events the log can show.  The rest (widget added or removed, layout, idle, ...)
 /// are caused by the log's own lines, so showing them would never end.  `RenderReset` shows a
 /// GPU reset (Win+L and unlock, full screen, sleep and resume on Windows) as it is recovered from.
-pub const ENGINE_KINDS: [EngineEventKind; 16] = [
+pub const ENGINE_KINDS: [EngineEventKind; 18] = [
     EngineEventKind::FocusChanged,
     EngineEventKind::PropertyChanged,
     EngineEventKind::ActionTriggered,
@@ -93,6 +93,8 @@ pub const ENGINE_KINDS: [EngineEventKind; 16] = [
     EngineEventKind::LocaleChanged,
     EngineEventKind::StringChanged,
     EngineEventKind::LayoutDirectionChanged,
+    EngineEventKind::ReducedMotionChanged,
+    EngineEventKind::TouchRecognized,
 ];
 
 /// The names of the properties whose value is added to a `ValueChanged`, `TextChanged`, or
@@ -283,6 +285,12 @@ pub fn describe_engine(event: &EngineEvent) -> Option<Described> {
         EngineEvent::StringChanged { key } => (Vec::new(), format!("key: {key}")),
         EngineEvent::LayoutDirectionChanged { widget, rtl } => {
             (vec![*widget], format!("rtl: {rtl}"))
+        }
+        EngineEvent::ReducedMotionChanged { reduced } => {
+            (Vec::new(), format!("reduced: {reduced}"))
+        }
+        EngineEvent::TouchRecognized { target, gesture } => {
+            (vec![*target], format!("gesture: {gesture:?}"))
         }
         _ => return None,
     };

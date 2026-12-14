@@ -177,6 +177,7 @@ fn scroll_and_key_controllers_report_through_the_hook() {
         &Event::Scrolled {
             id,
             delta: point(0, 2),
+            precise: pushrod::geometry::vector(0.0, 2.0),
         },
     );
     cache.propagate(

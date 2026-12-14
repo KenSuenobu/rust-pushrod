@@ -197,7 +197,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 154 | ⬜ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
-| 157 | ⬜ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
+| 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ⬜ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
@@ -395,7 +395,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 154 | ⬜ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
-| 157 | ⬜ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
+| 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 
 **159** · checkpoint · **Pushrod polish: consistent behavior on every platform**
@@ -3024,11 +3024,11 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] Pinching over an image viewer zooms around the pinch center
-- [ ] Two-finger trackpad scrolling is smooth (fractional), and a flick coasts and slows
-- [ ] Reduced motion stops coasting
-- [ ] Gestures work the same on Linux, macOS, and Windows with a touch screen or trackpad
-- [ ] Gesture events can be recorded and replayed in headless tests
+- [x] Pinching over an image viewer zooms around the pinch center
+- [x] Two-finger trackpad scrolling is smooth (fractional), and a flick coasts and slows
+- [x] Reduced motion stops coasting
+- [x] Gestures work the same on Linux, macOS, and Windows with a touch screen or trackpad
+- [x] Gesture events can be recorded and replayed in headless tests
 
 ### Step 158: Render a widget to an image
 

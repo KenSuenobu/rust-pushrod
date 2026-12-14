@@ -62,6 +62,7 @@ mod parts;
 mod pointer;
 mod popup;
 mod scroll;
+mod touch;
 mod tree;
 
 pub use layers::{AUTO_MAX_AREA, AUTO_SETTLE_PASSES, CacheHint, DEFAULT_TEXTURE_BUDGET};
@@ -126,6 +127,10 @@ pub struct WidgetCache {
     caps_lock: bool,
     /// Whether the primary selection is in use, for [`EventCtx::primary_selection`].
     primary_selection: bool,
+    /// Whether motion is reduced, for [`EventCtx::reduced_motion`].
+    reduced_motion: bool,
+    /// The fingers on the touch screen or trackpad, and the `Widget` they go to.
+    touch: touch::TouchState,
     /// The application's text editing key bindings, for [`EventCtx::key_bindings`].
     key_bindings: Rc<KeyBindings>,
     /// The undo and redo requests `Widget`s made, for the engine.
@@ -201,6 +206,8 @@ impl WidgetCache {
             primary_write: None,
             caps_lock: false,
             primary_selection: false,
+            reduced_motion: false,
+            touch: touch::TouchState::default(),
             key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
             removed: HashSet::new(),
@@ -244,6 +251,7 @@ impl WidgetCache {
         let mut ctx = EventCtx::default();
 
         ctx.set_caps_lock(self.caps_lock);
+        ctx.set_reduced_motion(self.reduced_motion);
         ctx.set_primary_selection(self.primary_selection);
         ctx.set_key_bindings(Rc::clone(&self.key_bindings));
         ctx
@@ -1330,6 +1338,11 @@ impl WidgetCache {
     ///   (see [`WidgetCache::open_popup`]); the press is still delivered.
     /// - The wheel sends `Scrolled` to the `Widget` under the pointer (as of the last mouse
     ///   event); it bubbles, so a scrolling container sees scrolls over its children.
+    /// - A finger sends `Touch` to the `Widget` under the first finger (on a trackpad, the
+    ///   `Widget` under the pointer), and every finger goes there until the last one lifts; it
+    ///   bubbles too.  On a touch screen, one finger that lifts without moving also clicks there
+    ///   with the left button; one that moves does not, so a list scrolls instead of selecting.
+    ///   [`EngineEvent::TouchRecognized`] says which it was.
     /// - Key presses and releases go to the top open pop-up if there is one, otherwise to the
     ///   focused `Widget` (or the root with no focus), then
     ///   Tab, the arrow keys, Return, and Escape act as described in [`WidgetCache::focus_next`],
@@ -1506,10 +1519,34 @@ impl WidgetCache {
                 );
             }
 
-            InputEvent::Wheel { delta } => {
+            InputEvent::Wheel { delta, precise } => {
                 let target = self.current_widget_id;
 
-                self.propagate_with(target, &Event::Scrolled { id: target, delta }, &mut ctx);
+                self.propagate_with(
+                    target,
+                    &Event::Scrolled {
+                        id: target,
+                        delta,
+                        precise,
+                    },
+                    &mut ctx,
+                );
+            }
+
+            InputEvent::Touch {
+                finger,
+                phase,
+                position,
+                device,
+            } => {
+                let tap = self.route_touch(finger, phase, position, device, &mut ctx);
+                let mut events = self.finish(ctx);
+
+                if let Some((target, at)) = tap {
+                    events.extend(self.tap(target, at));
+                }
+
+                return events;
             }
 
             InputEvent::KeyDown {

@@ -31,6 +31,7 @@ mod file_chooser;
 mod focus;
 mod form_layout;
 mod frame;
+mod gestures;
 mod glyph_button;
 mod group_box;
 mod icon_widget;
@@ -72,6 +73,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(pointer_shapes::PointerShapesPage);
     registry.register(dialogs::DialogsPage);
     registry.register(localization::LocalizationPage);
+    registry.register(gestures::GesturesPage);
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);
     registry.register(radio_button::RadioButtonPage);

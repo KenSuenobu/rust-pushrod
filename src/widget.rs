@@ -534,7 +534,9 @@ pub trait Widget: Any {
     }
 
     /// Feeds an event to the `Widget`'s controllers and calls
-    /// [`Widget::on_controller_event`] for each result, in order.
+    /// [`Widget::on_controller_event`] for each result, in order.  When a controller is timing
+    /// something ([`Controller::wants_ticks`]), the
+    /// next frame's [`Event::Tick`] is requested for this `Widget`.
     ///
     /// The default [`Widget::handle_event`] is this call.  A `Widget` that overrides `handle_event`
     /// calls it to keep its controllers working.
@@ -552,6 +554,11 @@ pub trait Widget: Any {
         let id = self.get_id();
         let results = self.core_mut().controllers.feed(id, event);
         let mut propagation = Propagation::Continue;
+
+        // A controller timing a held finger or button needs the next frame's tick.
+        if self.core().controllers.want_ticks() {
+            ctx.request_animation();
+        }
 
         for result in &results {
             if self.on_controller_event(result, ctx) == Propagation::Stop {

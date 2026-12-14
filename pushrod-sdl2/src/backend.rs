@@ -21,7 +21,7 @@ use crate::compositor::Compositor;
 use crate::cursor::PointerCursor;
 use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits};
-use crate::input::{Wake, to_input_events, types_to_disable};
+use crate::input::{InputContext, Wake, to_input_events, touch_device_type, types_to_disable};
 use crate::painter::{Sdl2Painter, to_sdl_color, to_sdl_rect};
 use crate::scale::{blit_rects, window_scale};
 use crate::texture::TextureStore;
@@ -116,7 +116,13 @@ impl EventWatchCallback for LiveResize {
             return;
         };
 
-        let events = to_input_events(vec![event], pushrod::geometry::point(0, 0), &mut Vec::new());
+        let context = InputContext {
+            pointer: pushrod::geometry::point(0, 0),
+            window: Size::default(),
+            touch: false,
+            device: &touch_device_type,
+        };
+        let events = to_input_events(vec![event], &context, &mut Vec::new());
 
         self.slot.busy.set(true);
         // SAFETY: both pointers were taken from live borrows by `poll_events_live`, which is
@@ -948,11 +954,14 @@ impl Backend for Sdl2Backend {
         }
 
         let mouse = self.pump.mouse_state();
-        let mut events = to_input_events(
-            raw,
-            pushrod::geometry::point(mouse.x(), mouse.y()),
-            &mut self.drop_pending,
-        );
+        let (w, h) = self.canvas.window().size();
+        let context = InputContext {
+            pointer: pushrod::geometry::point(mouse.x(), mouse.y()),
+            window: Size::new(w, h),
+            touch: self.applied_mask.contains(EventMask::TOUCH),
+            device: &touch_device_type,
+        };
+        let mut events = to_input_events(raw, &context, &mut self.drop_pending);
 
         // Pointer events carry no modifiers, so report the keys held before each press.
         if events

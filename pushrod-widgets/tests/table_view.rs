@@ -478,9 +478,7 @@ fn the_wheel_scrolls_and_recycles_the_same_widgets() {
     f.send(InputEvent::MouseMove {
         position: point(X + 30, Y + 50),
     });
-    f.send(InputEvent::Wheel {
-        delta: point(0, -10),
-    });
+    f.send(InputEvent::wheel(point(0, -10)));
 
     assert_eq!(f.table().top_row(), 30);
     assert_eq!(f.table().typed_parts().rows, before);
@@ -811,4 +809,44 @@ fn the_scroll_bar_runs_beside_the_header() {
     assert_eq!(part_rect(&mut f, parts.scroll).1, 0);
     // The last header is cut short where the bar begins.
     assert_eq!(header.0 + header.2 as i32, 284);
+}
+
+#[test]
+fn trackpad_fractions_and_a_dragged_finger_scroll_the_rows() {
+    use pushrod::input::gestures::KineticSettings;
+    use pushrod::input::{TouchDevice, TouchPhase};
+
+    let mut f = Fixture::files(100);
+
+    f.table().set_kinetic(KineticSettings::disabled());
+    f.send(InputEvent::MouseMove {
+        position: point(X + 30, Y + 50),
+    });
+
+    // Half a notch is a row and a half: one row now, the half waits.
+    f.send(InputEvent::precise_wheel(pushrod::geometry::vector(
+        0.0, -0.5,
+    )));
+    assert_eq!(f.table().top_row(), 1);
+    f.send(InputEvent::precise_wheel(pushrod::geometry::vector(
+        0.0, -0.5,
+    )));
+    assert_eq!(f.table().top_row(), 3);
+
+    // A finger dragged up two rows scrolls two rows, and selects nothing.
+    let row = f.table().get_row_height() as i32;
+    let touch = |phase, y| InputEvent::Touch {
+        finger: 1,
+        phase,
+        position: point(X + 30, y),
+        device: TouchDevice::Direct,
+    };
+
+    f.send(touch(TouchPhase::Down, Y + 100));
+    f.send(touch(TouchPhase::Moved, Y + 100 - row));
+    f.send(touch(TouchPhase::Moved, Y + 100 - 2 * row));
+    f.send(touch(TouchPhase::Up, Y + 100 - 2 * row));
+
+    assert_eq!(f.table().top_row(), 5);
+    assert!(f.table().selected_rows().is_empty());
 }

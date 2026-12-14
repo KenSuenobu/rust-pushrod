@@ -1,7 +1,7 @@
 ---
 sidebar_position: 5
 title: Reusable input controllers
-description: Attach click, drag, scroll, hover, long-press, and key controllers to a widget instead of re-implementing press, track, and release logic.
+description: Attach click, drag, scroll, hover, long-press, key, and gesture controllers to a widget instead of re-implementing press, track, and release logic.
 ---
 
 # Reusable input controllers
@@ -23,10 +23,11 @@ flowchart LR
 |---|---|---|
 | `ClickController` | `ClickPressed`, `ClickArmed(bool)`, `Clicked { button, count }`, `ClickCancelled` | Left button by default (`for_button` picks another). A release is a click only while the pointer is inside. Only events addressed to the widget itself count. |
 | `DragController` | `DragStarted { start }`, `DragUpdated { start, offset }`, `DragEnded { start, offset }` | Starts after the pointer moves `threshold` pixels (default 4, `with_threshold` changes it). A press and release inside the threshold reports nothing, so it can still be a click. |
-| `ScrollController` | `Scrolled { delta }` | Scrolls bubble, so a container sees scrolls over its children. |
+| `ScrollController` | `Scrolled { delta, precise }` | Scrolls bubble, so a container sees scrolls over its children. `precise` keeps a trackpad's fractions. |
 | `HoverController` | `HoverEntered`, `HoverExited` | Each is reported once per crossing. |
 | `LongPressController` | `LongPressed { position }` | Fires once after the button is held for the delay (default 500 ms, `with_delay` changes it) without moving more than 6 pixels. Time comes from `Event::Tick`, so the widget needs the `TIMER` event class. |
 | `KeyController` | `KeyPressed { key, modifiers, repeat }`, `KeyReleased { key, modifiers }` | All keys, or only those given to `for_keys`. Keys bubble. |
+| `GestureController` (in `pushrod::input::gestures`) | `Pinch { scale, center }`, `Rotate { angle }`, `Pan { delta }`, `LongPress { position }`, `Swipe { direction, velocity }` | Touch screens and trackpads. Two fingers pinch, rotate, and pan; one finger on a touch screen long-presses and swipes. Each report is the change since the last. Needs the `TOUCH` and `TIMER` classes, which it adds. See [Gestures](./gestures.md). |
 
 Controller results are widget-internal; they are not [engine events](./engine-events.md).
 
@@ -90,7 +91,7 @@ A runnable version, driven without a window, is `examples/drag_controller.rs`: `
 
 ## Writing your own
 
-Implement the `Controller` trait: `handle(widget, event, out)` pushes results onto `out`, and `event_mask()` names the classes it needs. A controller is a plain state machine that never touches the widget, so test it by feeding it events, as the built-in controllers' tests do.
+Implement the `Controller` trait: `handle(widget, event, out)` pushes results onto `out`, and `event_mask()` names the classes it needs. A controller that times something (a held finger, say) returns `true` from `wants_ticks()` while it does, and the default `handle_event` asks for the next frame's `Event::Tick` for it. A controller is a plain state machine that never touches the widget, so test it by feeding it events, as the built-in controllers' tests do.
 
 ## Button
 
