@@ -36,13 +36,7 @@
 //!
 //! let mut appearance = Appearance::default();
 //!
-//! appearance.set(
-//!     VisualState::HOVERED,
-//!     StateStyle {
-//!         background: Some(Color::BLUE),
-//!         ..StateStyle::default()
-//!     },
-//! );
+//! appearance.set(VisualState::HOVERED, StateStyle::default().with_background(Color::BLUE));
 //!
 //! assert_eq!(appearance.effective(VisualState::HOVERED).background, Some(Color::BLUE));
 //! assert_eq!(appearance.effective(VisualState::empty()).background, None);
@@ -55,6 +49,7 @@ use crate::widget::VisualState;
 /// Look overrides for one visual state.  A field left `None` is not overridden: it falls back to
 /// the `normal` style, and then to the `Widget`'s built-in default.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct StateStyle {
     /// The background fill color.
     pub background: Option<Color>,
@@ -96,6 +91,76 @@ impl StateStyle {
             font: self.font.or_else(|| fallback.font.clone()),
         }
     }
+
+    /// Overrides the background fill color.
+    ///
+    /// # Arguments
+    ///
+    /// * `color` - The background color.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the background set.
+    pub fn with_background(mut self, color: Color) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    /// Overrides the text (foreground) color.
+    ///
+    /// # Arguments
+    ///
+    /// * `color` - The text color.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the foreground set.
+    pub fn with_foreground(mut self, color: Color) -> Self {
+        self.foreground = Some(color);
+        self
+    }
+
+    /// Overrides the border color.
+    ///
+    /// # Arguments
+    ///
+    /// * `color` - The border color.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the border color set.
+    pub fn with_border_color(mut self, color: Color) -> Self {
+        self.border_color = Some(color);
+        self
+    }
+
+    /// Overrides the border width.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - The border width in pixels; `0` draws no border.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the border width set.
+    pub fn with_border_width(mut self, width: u8) -> Self {
+        self.border_width = Some(width);
+        self
+    }
+
+    /// Overrides the font, size, and alignment of the text.
+    ///
+    /// # Arguments
+    ///
+    /// * `font` - The text style.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the font set.
+    pub fn with_font(mut self, font: TextStyle) -> Self {
+        self.font = Some(font);
+        self
+    }
 }
 
 /// The order in which active states are looked up: the first state that is set *and* has a style
@@ -113,6 +178,7 @@ const PRIORITY: [VisualState; 6] = [
 ///
 /// `INDETERMINATE` has no style of its own; it is drawn by the generic state overlay.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct Appearance {
     /// The look with no state flags set; every other state falls back to it.
     pub normal: StateStyle,
@@ -237,11 +303,9 @@ mod tests {
 
         a.set(
             VisualState::empty(),
-            StateStyle {
-                background: Some(Color::WHITE),
-                border_width: Some(1),
-                ..StateStyle::default()
-            },
+            StateStyle::default()
+                .with_background(Color::WHITE)
+                .with_border_width(1),
         );
         a.set(VisualState::HOVERED, bg(Color::BLUE));
 

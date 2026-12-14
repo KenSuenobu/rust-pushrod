@@ -69,6 +69,7 @@ use crate::widget::{Behavior, VisualState, Widget};
 
 /// The kind of value a [`Property`] holds.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PropertyKind {
     /// A true or false value.
     Bool,
@@ -105,6 +106,7 @@ impl PropertyKind {
 
 /// One named, typed value of a `Widget`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Property {
     /// The property's name, such as `width`.
     pub name: String,

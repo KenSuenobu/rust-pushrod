@@ -136,6 +136,7 @@ const FIELD_PADDING: i32 = 11;
 
 /// A [`StatusBar`]'s parts by role.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct StatusBarParts {
     /// The message area: a [`Text`].  It is the status bar's own ID before the bar is added to a
     /// `WidgetCache`.

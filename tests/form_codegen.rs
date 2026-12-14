@@ -251,43 +251,24 @@ fn with_resources() -> FormFile {
     r.strings.add("HelloWorld", "Hello".into()).unwrap();
     r.images.add("LOGO", vec![1, 2, 3]).unwrap();
     r.icons
-        .add(
-            "app icon",
-            IconResource {
-                image: 1,
-                mask: None,
-                selected: None,
-                caption: String::new(),
-            },
-        )
+        .add("app icon", IconResource::new(1, None, None, String::new()))
         .unwrap();
     r.files
         .add(
             "LICENSE",
-            FileResource {
-                mime: "text/plain".into(),
-                data: b"x".to_vec(),
-            },
+            FileResource::new("text/plain".into(), b"x".to_vec()),
         )
         .unwrap();
     r.menus
         .add(
             "MAIN_MENU",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: vec![MenuItem::command("Save", "save")],
-            },
+            MenuResource::new(MenuKind::Bar, vec![MenuItem::command("Save", "save")]),
         )
         .unwrap();
     r.alerts
         .add(
             "CONFIRM",
-            AlertResource {
-                kind: AlertKind::Question,
-                title: 1,
-                message: 2,
-                buttons: vec![1],
-            },
+            AlertResource::new(AlertKind::Question, 1, 2, vec![1]),
         )
         .unwrap();
     file

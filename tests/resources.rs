@@ -36,41 +36,25 @@ fn sample(greeting: &str) -> FormFile {
     r.icons
         .add(
             "APP",
-            IconResource {
-                image: logo,
-                mask: None,
-                selected: None,
-                caption: "Sample app".to_string(),
-            },
+            IconResource::new(logo, None, None, "Sample app".to_string()),
         )
         .unwrap();
     r.files
         .add(
             "LICENSE",
-            FileResource {
-                mime: "text/plain".to_string(),
-                data: b"Sample license".to_vec(),
-            },
+            FileResource::new("text/plain".to_string(), b"Sample license".to_vec()),
         )
         .unwrap();
     r.menus
         .add(
             "MAIN",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: vec![MenuItem::command("Quit", "quit")],
-            },
+            MenuResource::new(MenuKind::Bar, vec![MenuItem::command("Quit", "quit")]),
         )
         .unwrap();
     r.alerts
         .add(
             "WARN",
-            AlertResource {
-                kind: AlertKind::Warning,
-                title,
-                message: hello,
-                buttons: vec![title],
-            },
+            AlertResource::new(AlertKind::Warning, title, hello, vec![title]),
         )
         .unwrap();
 

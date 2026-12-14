@@ -74,145 +74,128 @@ use pushrod::registry::{EventInfo, PayloadField, Properties, WidgetRegistry};
 use pushrod::widget::Widget;
 
 /// The `Clicked` event of a button-like widget.
-const CLICKED: &[EventInfo] = &[EventInfo {
-    name: "Clicked",
-    description: "The widget was clicked.",
-    kind: EventKind::Clicked,
-    payload: &[
-        PayloadField {
-            name: "button",
-            type_name: "MouseButton",
-        },
-        PayloadField {
-            name: "count",
-            type_name: "u8",
-        },
+const CLICKED: &[EventInfo] = &[EventInfo::new(
+    "Clicked",
+    "The widget was clicked.",
+    EventKind::Clicked,
+    &[
+        PayloadField::new("button", "MouseButton"),
+        PayloadField::new("count", "u8"),
     ],
-    is_default: true,
-    callback: Some("on_click"),
-}];
+)
+.default_event()
+.with_callback("on_click")];
 
 /// The events of an icon: `Clicked` (the default) and `Activated`.
 const ICON_EVENTS: &[EventInfo] = &[
     CLICKED[0],
-    EventInfo {
-        name: "Activated",
-        description: "The icon was double-clicked, or Return was pressed while it had focus.",
-        kind: EventKind::Activated,
-        payload: &[],
-        is_default: false,
-        callback: Some("on_activate"),
-    },
+    EventInfo::new(
+        "Activated",
+        "The icon was double-clicked, or Return was pressed while it had focus.",
+        EventKind::Activated,
+        &[],
+    )
+    .with_callback("on_activate"),
 ];
 
 /// The `Toggled` event of a check box or radio button.
-const TOGGLED: &[EventInfo] = &[EventInfo {
-    name: "Toggled",
-    description: "The checked state changed.",
-    kind: EventKind::Toggled,
-    payload: &[PayloadField {
-        name: "checked",
-        type_name: "bool",
-    }],
-    is_default: true,
-    callback: Some("on_toggle"),
-}];
+const TOGGLED: &[EventInfo] = &[EventInfo::new(
+    "Toggled",
+    "The checked state changed.",
+    EventKind::Toggled,
+    &[PayloadField::new("checked", "bool")],
+)
+.default_event()
+.with_callback("on_toggle")];
 
 /// The events of a slider.
 const SLIDER_EVENTS: &[EventInfo] = &[
-    EventInfo {
-        name: "ValueChanged",
-        description: "The value changed.",
-        kind: EventKind::ValueChanged,
-        payload: &[],
-        is_default: true,
-        callback: Some("on_value_change"),
-    },
-    EventInfo {
-        name: "EditingFinished",
-        description: "The user let go of the slider or left it.",
-        kind: EventKind::EditingFinished,
-        payload: &[],
-        is_default: false,
-        callback: Some("on_editing_finished"),
-    },
+    EventInfo::new(
+        "ValueChanged",
+        "The value changed.",
+        EventKind::ValueChanged,
+        &[],
+    )
+    .default_event()
+    .with_callback("on_value_change"),
+    EventInfo::new(
+        "EditingFinished",
+        "The user let go of the slider or left it.",
+        EventKind::EditingFinished,
+        &[],
+    )
+    .with_callback("on_editing_finished"),
 ];
 
 /// The events of a text field.
 const TEXT_FIELD_EVENTS: &[EventInfo] = &[
-    EventInfo {
-        name: "TextChanged",
-        description: "The text changed.",
-        kind: EventKind::TextChanged,
-        payload: &[],
-        is_default: true,
-        callback: Some("on_text_change"),
-    },
-    EventInfo {
-        name: "EditingFinished",
-        description: "Return was pressed or the field lost focus.",
-        kind: EventKind::EditingFinished,
-        payload: &[],
-        is_default: false,
-        callback: Some("on_editing_finished"),
-    },
+    EventInfo::new(
+        "TextChanged",
+        "The text changed.",
+        EventKind::TextChanged,
+        &[],
+    )
+    .default_event()
+    .with_callback("on_text_change"),
+    EventInfo::new(
+        "EditingFinished",
+        "Return was pressed or the field lost focus.",
+        EventKind::EditingFinished,
+        &[],
+    )
+    .with_callback("on_editing_finished"),
 ];
 
 /// The events of a list view.
 const LIST_VIEW_EVENTS: &[EventInfo] = &[
-    EventInfo {
-        name: "SelectionChanged",
-        description: "The selected rows changed.",
-        kind: EventKind::SelectionChanged,
-        payload: &[],
-        is_default: true,
-        callback: Some("on_selection_change"),
-    },
-    EventInfo {
-        name: "Activated",
-        description: "A row was double-clicked, or Return was pressed.",
-        kind: EventKind::Activated,
-        payload: &[],
-        is_default: false,
-        callback: Some("on_activate"),
-    },
+    EventInfo::new(
+        "SelectionChanged",
+        "The selected rows changed.",
+        EventKind::SelectionChanged,
+        &[],
+    )
+    .default_event()
+    .with_callback("on_selection_change"),
+    EventInfo::new(
+        "Activated",
+        "A row was double-clicked, or Return was pressed.",
+        EventKind::Activated,
+        &[],
+    )
+    .with_callback("on_activate"),
 ];
 
 /// The `Toggled` event a tab view's tab buttons emit as the shown page changes.
-const TOGGLED_TAB: EventInfo = EventInfo {
-    name: "Toggled",
-    description: "A tab's button was toggled; it follows the shown page.",
-    kind: EventKind::Toggled,
-    payload: &[PayloadField {
-        name: "checked",
-        type_name: "bool",
-    }],
-    is_default: false,
-    callback: Some("on_toggle"),
-};
+const TOGGLED_TAB: EventInfo = EventInfo::new(
+    "Toggled",
+    "A tab's button was toggled; it follows the shown page.",
+    EventKind::Toggled,
+    &[PayloadField::new("checked", "bool")],
+)
+.with_callback("on_toggle");
 
 /// The events of a tab view: `SelectionChanged`, and the `Toggled` its tab buttons emit.
 const TAB_VIEW_EVENTS: &[EventInfo] = &[
-    EventInfo {
-        name: "SelectionChanged",
-        description: "A different page was shown.",
-        kind: EventKind::SelectionChanged,
-        payload: &[],
-        is_default: true,
-        callback: Some("on_selection_change"),
-    },
+    EventInfo::new(
+        "SelectionChanged",
+        "A different page was shown.",
+        EventKind::SelectionChanged,
+        &[],
+    )
+    .default_event()
+    .with_callback("on_selection_change"),
     TOGGLED_TAB,
 ];
 
 /// The events of a scroll bar.
-const SCROLL_BAR_EVENTS: &[EventInfo] = &[EventInfo {
-    name: "ValueChanged",
-    description: "The scroll position changed.",
-    kind: EventKind::ValueChanged,
-    payload: &[],
-    is_default: true,
-    callback: Some("on_value_change"),
-}];
+const SCROLL_BAR_EVENTS: &[EventInfo] = &[EventInfo::new(
+    "ValueChanged",
+    "The scroll position changed.",
+    EventKind::ValueChanged,
+    &[],
+)
+.default_event()
+.with_callback("on_value_change")];
 
 /// Every public type in `pushrod-widgets` that implements `Widget` but is not registered, with
 /// the reason.  The completeness test (`tests/registry_complete.rs`) fails when a widget type

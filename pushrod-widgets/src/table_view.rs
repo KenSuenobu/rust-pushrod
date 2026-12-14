@@ -123,6 +123,7 @@ const SORT_TRIANGLE_MARGIN: i32 = 9;
 /// A custom event posted when a header click sorts the table.  Receive it with
 /// `engine.on_custom::<SortChanged, _>(..)` or `engine.on_event(..)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SortChanged {
     /// The table.
     pub id: WidgetId,
@@ -135,6 +136,7 @@ pub struct SortChanged {
 /// A custom event posted when the user finishes dragging a column's edge.  Receive it with
 /// `engine.on_custom::<ColumnResized, _>(..)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ColumnResized {
     /// The table.
     pub id: WidgetId,
@@ -430,6 +432,7 @@ impl TableModel for VecTable {
 /// assert!(size.sortable);
 /// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct TableColumn {
     /// The header text.
     pub title: String,
@@ -512,6 +515,7 @@ impl TableColumn {
 
 /// A table's parts.  Get it with [`TypedParts::typed_parts`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TableViewParts {
     /// The header cells (`HeaderCell`), left to right.  The first [`TableView::columns`] show
     /// columns; the rest are hidden.

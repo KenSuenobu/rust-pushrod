@@ -351,13 +351,9 @@ pub fn add(file: &mut FormFile, kind: ResourceKind, name: &str) -> Result<u32, R
 
             return Ok(file.add_form(name, root));
         }
-        ResourceKind::Menus => res.menus.add(
-            name,
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: Vec::new(),
-            },
-        ),
+        ResourceKind::Menus => res
+            .menus
+            .add(name, MenuResource::new(MenuKind::Bar, Vec::new())),
         ResourceKind::Strings => res.strings.add(name, String::new()),
         ResourceKind::Images => res.images.add(name, Vec::new()),
         ResourceKind::Icons => {
@@ -365,22 +361,12 @@ pub fn add(file: &mut FormFile, kind: ResourceKind, name: &str) -> Result<u32, R
                 return refuse("An icon shows an image: add an image first");
             };
 
-            res.icons.add(
-                name,
-                IconResource {
-                    image,
-                    mask: None,
-                    selected: None,
-                    caption: String::new(),
-                },
-            )
+            res.icons
+                .add(name, IconResource::new(image, None, None, String::new()))
         }
         ResourceKind::Files => res.files.add(
             name,
-            FileResource {
-                mime: "application/octet-stream".to_string(),
-                data: Vec::new(),
-            },
+            FileResource::new("application/octet-stream".to_string(), Vec::new()),
         ),
     };
 

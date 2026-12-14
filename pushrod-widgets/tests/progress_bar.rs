@@ -316,11 +316,9 @@ fn style_colors_override_the_frame_and_fill() {
     use pushrod::widget::VisualState;
 
     let mut bar = bar(100.0, 50.0);
-    let style = StateStyle {
-        border_color: Some(Color::RGBA(1, 2, 3, 255)),
-        foreground: Some(Color::RGBA(9, 8, 7, 255)),
-        ..Default::default()
-    };
+    let style = StateStyle::default()
+        .with_border_color(Color::RGBA(1, 2, 3, 255))
+        .with_foreground(Color::RGBA(9, 8, 7, 255));
     bar.set_style(VisualState::empty(), style);
 
     let calls = painted(&bar);

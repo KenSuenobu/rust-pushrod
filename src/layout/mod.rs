@@ -179,6 +179,7 @@ impl Default for SizeHint {
 /// right in a right-to-left one (see [`LayoutDirection`]).  [`Align::Leading`] and
 /// [`Align::Trailing`] name the horizontal ends that way.
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Align {
     /// At the start of the slot: the leading edge (the left, or the right in a right-to-left
     /// container) or the top.

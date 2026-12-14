@@ -150,34 +150,24 @@ const NO_MATCHES: &str = "No matching commands";
 
 /// The events a command palette emits, for the registry.
 pub const COMMAND_PALETTE_EVENTS: &[EventInfo] = &[
-    EventInfo {
-        name: "CommandRun",
-        description: "An entry was chosen: the action runs, or the source item is handed back.",
-        kind: EventKind::Custom,
-        payload: &[
-            PayloadField {
-                name: "id",
-                type_name: "WidgetId",
-            },
-            PayloadField {
-                name: "action",
-                type_name: "PaletteCommand",
-            },
+    EventInfo::new(
+        "CommandRun",
+        "An entry was chosen: the action runs, or the source item is handed back.",
+        EventKind::Custom,
+        &[
+            PayloadField::new("id", "WidgetId"),
+            PayloadField::new("action", "PaletteCommand"),
         ],
-        is_default: true,
-        callback: Some("on_command_run"),
-    },
-    EventInfo {
-        name: "PaletteClosed",
-        description: "The palette closed without running anything: Escape or an outside press.",
-        kind: EventKind::Custom,
-        payload: &[PayloadField {
-            name: "id",
-            type_name: "WidgetId",
-        }],
-        is_default: false,
-        callback: Some("on_close"),
-    },
+    )
+    .default_event()
+    .with_callback("on_command_run"),
+    EventInfo::new(
+        "PaletteClosed",
+        "The palette closed without running anything: Escape or an outside press.",
+        EventKind::Custom,
+        &[PayloadField::new("id", "WidgetId")],
+    )
+    .with_callback("on_close"),
 ];
 
 /// Returns the shortcut that opens a palette unless [`CommandPalette::shortcut`] changes it.

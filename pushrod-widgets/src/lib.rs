@@ -87,6 +87,17 @@ pub mod progress_bar;
 pub mod radio_button;
 pub mod registry;
 pub mod scroll_bar;
+/// Seals the extension traits this crate implements for `Ui` (`AlertExt`, `FileChooserExt`), so
+/// a later release can add methods to them without breaking anyone.
+mod sealed {
+    use pushrod::engine::Ui;
+
+    /// The supertrait of every sealed trait in this crate.  It is public, so it can appear in a
+    /// public trait's bounds, but it lives in a private module, so no other crate can name it.
+    pub trait Sealed {}
+
+    impl<S> Sealed for Ui<'_, S> {}
+}
 pub mod separator;
 pub mod slider;
 mod smooth_scroll;

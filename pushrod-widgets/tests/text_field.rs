@@ -1041,10 +1041,7 @@ fn style_overrides_apply() {
 
     field.set_style(
         pushrod::widget::VisualState::empty(),
-        pushrod::appearance::StateStyle {
-            background: Some(Color::YELLOW),
-            ..Default::default()
-        },
+        pushrod::appearance::StateStyle::default().with_background(Color::YELLOW),
     );
 
     assert!(
@@ -1158,10 +1155,8 @@ fn a_field_too_small_for_its_ring_still_paints() {
 #[test]
 fn a_font_without_a_bullet_masks_with_asterisks() {
     let field = TextField::new().password().with_text("abc");
-    let mut p = RecordingPainter {
-        missing_glyphs: vec!['\u{2022}'],
-        ..RecordingPainter::default()
-    };
+    let mut p = RecordingPainter::default();
+    p.missing_glyphs = vec!['\u{2022}'];
 
     field.paint(&mut p);
 

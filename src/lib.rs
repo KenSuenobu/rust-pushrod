@@ -109,3 +109,14 @@ pub mod text;
 pub mod timer;
 pub mod undo;
 pub mod widget;
+
+/// The `regex` crate, re-exported because [`Rule::Pattern`](form::validation::Rule::Pattern)
+/// holds a [`Regex`](regex::Regex): build one with `pushrod::regex::Regex` and it is always the
+/// version Pushrod was built with.
+pub use regex;
+
+/// The `accesskit` crate (with the `accesskit` feature), re-exported because
+/// [`AccessUpdate::to_accesskit`](accessibility::AccessUpdate::to_accesskit) returns its
+/// `TreeUpdate`: a platform adapter built on `pushrod::accesskit` always matches Pushrod's version.
+#[cfg(feature = "accesskit")]
+pub use accesskit;

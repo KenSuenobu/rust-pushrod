@@ -50,10 +50,7 @@ pub fn sample_form() -> FormFile {
 
     panel.width = 320;
     panel.height = 200;
-    panel.properties.push(Property::Layout(LayoutSpec {
-        kind: 1,
-        params: vec![8, 4],
-    }));
+    panel.properties.push(Property::Layout(LayoutSpec::new(1, vec![8, 4])));
     let root = file.add_object(None, panel);
 
     let mut label = ObjectRecord::new("pushrod.text");
@@ -69,13 +66,13 @@ pub fn sample_form() -> FormFile {
         "color",
         FormValue::Color(Color::RGBA(1, 2, 3, 4)),
     ));
-    label.properties.push(Property::ChildLayout(ChildLayout {
-        stretch: 1,
-        horizontal: 2,
-        vertical: 3,
-        margins: [1, 2, 3, 4],
-        cell: [0, 1, 2, 3],
-    }));
+    let mut child = ChildLayout::default();
+    child.stretch = 1;
+    child.horizontal = 2;
+    child.vertical = 3;
+    child.margins = [1, 2, 3, 4];
+    child.cell = [0, 1, 2, 3];
+    label.properties.push(Property::ChildLayout(child));
     file.add_object(Some(root), label);
 
     let mut field = ObjectRecord::new("pushrod.text_field");
@@ -137,53 +134,34 @@ pub fn sample_resources() -> FormFile {
     res.icons
         .add(
             "DISK",
-            IconResource {
-                image: logo,
-                mask: None,
-                selected: Some(logo),
-                caption: "Save".into(),
-            },
+            IconResource::new(logo, None, Some(logo), "Save".into()),
         )
         .unwrap();
     res.files
         .add(
             "NOTES",
-            FileResource {
-                mime: "text/plain".into(),
-                data: b"notes-app".to_vec(),
-            },
+            FileResource::new("text/plain".into(), b"notes-app".to_vec()),
         )
         .unwrap();
     res.menus
         .add(
             "MAIN",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: vec![MenuItem::Submenu {
-                    label: "File".into(),
-                    items: vec![
+            MenuResource::new(MenuKind::Bar, vec![MenuItem::submenu(
+                    "File",
+                    vec![
                         MenuItem::command("Open", "open"),
                         MenuItem::Separator,
-                        MenuItem::Command {
-                            label: "Save".into(),
-                            action: "save".into(),
-                            shortcut: Some("Ctrl+S".into()),
-                            enabled: false,
-                        },
+                        MenuItem::command("Save", "save")
+                            .with_shortcut("Ctrl+S")
+                            .with_enabled(false),
                     ],
-                }],
-            },
+                )]),
         )
         .unwrap();
     res.alerts
         .add(
             "GREETING",
-            AlertResource {
-                kind: AlertKind::Question,
-                title: hello,
-                message: hello,
-                buttons: vec![ok],
-            },
+            AlertResource::new(AlertKind::Question, hello, hello, vec![ok]),
         )
         .unwrap();
 

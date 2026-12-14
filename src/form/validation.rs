@@ -83,6 +83,7 @@ pub const MISSING_MESSAGE: &str = "Invalid value";
 
 /// When a field is checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum When {
     /// When the user leaves the field (it emits `EditingFinished`), never while typing.
     #[default]
@@ -129,6 +130,7 @@ impl When {
 
 /// The text a validator shows when its check fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Message {
     /// The text itself.
     Text(String),
@@ -247,6 +249,7 @@ pub type CustomCheck = Rc<dyn Fn(&str) -> bool>;
 
 /// What a validator checks.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Rule {
     /// The value is not empty (spaces alone count as empty).
     Required,
@@ -711,6 +714,7 @@ impl Validator {
 
 /// A field's error, as shown under the field and in the summary.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ValidationError {
     /// The field.
     pub id: WidgetId,
@@ -720,8 +724,30 @@ pub struct ValidationError {
     pub summary: String,
 }
 
+impl ValidationError {
+    /// Builds a field's error.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The field.
+    /// * `message` - The text shown under the field.
+    /// * `summary` - The text shown in the summary.
+    ///
+    /// # Returns
+    ///
+    /// The error.
+    pub fn new(id: WidgetId, message: String, summary: String) -> Self {
+        Self {
+            id,
+            message,
+            summary,
+        }
+    }
+}
+
 /// One field of a form and its validators.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct FieldValidation {
     /// The field.
     pub id: WidgetId,

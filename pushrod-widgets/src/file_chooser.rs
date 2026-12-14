@@ -168,6 +168,7 @@ const CHOICE_LIST: &str = "filter_choice";
 /// What a file chooser is for; it picks the title and the default button's label, and whether
 /// the chosen file has to exist.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum FileChooserMode {
     /// Choose an existing file.
     #[default]
@@ -219,6 +220,7 @@ const LABELS: [(&str, &str); 4] = [
 /// assert_eq!(cache.part(chooser, "name"), Some(parts.name));
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FileChooserParts {
     /// The Folder field: a `TextField` holding the folder being listed.
     pub folder: WidgetId,
@@ -1166,8 +1168,9 @@ impl FileChooserHandle {
 }
 
 /// Adds [`file_chooser`](FileChooserExt::file_chooser) to [`Ui`], so any callback can open a
-/// file chooser.  It is in the [prelude](crate::prelude).
-pub trait FileChooserExt<S> {
+/// file chooser.  It is in the [prelude](crate::prelude).  The trait is sealed: only `Ui`
+/// implements it.
+pub trait FileChooserExt<S>: crate::sealed::Sealed {
     /// Builds a [`FileChooser`], centers it in the window, and opens it as a modal dialog.
     ///
     /// While it is open nothing else in the window receives input.  When it closes it is removed

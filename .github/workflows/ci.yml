@@ -301,19 +301,21 @@ jobs:
           if-no-files-found: ignore
 
   semver:
-    name: Semver checks (published crates)
-    # Runs once the crates have a published release to compare against: set the repository
-    # variable SEMVER_CHECKS to "true" after the first release.
-    if: github.event_name == 'pull_request' && vars.SEMVER_CHECKS == 'true'
+    # The API freeze (issue #485): the three published crates are compared with their latest
+    # release on crates.io. A breaking change fails unless the version in Cargo.toml allows it
+    # (a new major version; in 0.x, a new minor version). See
+    # pushrod-docs/docs/stability-and-versioning.md.
+    name: Semver checks (against the latest published release)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      # cargo semver-checks turns on most features, `parley` among them, which needs fontconfig.
       - name: Install SDL2
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libfontconfig1-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
-          workspace: true
+          package: pushrod, pushrod-widgets, pushrod-sdl2
 
   docs:
     name: Documentation checks (widget pages, checked samples)

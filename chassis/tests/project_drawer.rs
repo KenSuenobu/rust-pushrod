@@ -237,35 +237,18 @@ fn open_contacts_with(
 
     for name in ["APP_ICON", "DOC_ICON"] {
         res.icons
-            .add(
-                name,
-                IconResource {
-                    image: logo,
-                    mask: None,
-                    selected: None,
-                    caption: "Sample".into(),
-                },
-            )
+            .add(name, IconResource::new(logo, None, None, "Sample".into()))
             .unwrap();
     }
 
     res.files
         .add(
             "README",
-            FileResource {
-                mime: "text/plain".into(),
-                data: b"Sample text".to_vec(),
-            },
+            FileResource::new("text/plain".into(), b"Sample text".to_vec()),
         )
         .unwrap();
     res.menus
-        .add(
-            "MAIN_MENU",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: Vec::new(),
-            },
-        )
+        .add("MAIN_MENU", MenuResource::new(MenuKind::Bar, Vec::new()))
         .unwrap();
 
     save_project(&mut project, file, &registry).unwrap();

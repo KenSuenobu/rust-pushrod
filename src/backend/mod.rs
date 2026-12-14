@@ -65,6 +65,22 @@ pub type Waker = Arc<dyn Fn() + Send + Sync>;
 /// already freed them, then delivers [`InputEvent::RenderDeviceReset`] and creates each resource
 /// again when it is next needed.  For both, the engine repaints every `Widget` on the next frame
 /// and emits [`EngineEvent::RenderReset`].
+///
+/// # Growing the trait (1.x compatibility)
+///
+/// From Pushrod 1.0, a 1.x release adds a method to `Backend` only **with a default
+/// implementation**, so a backend written for 1.0 (and an application that uses it) keeps
+/// compiling and behaving the same.  The default does nothing, or the closest safe equivalent
+/// (`None`, an empty list, an error for a feature the backend lacks), so the engine keeps working
+/// without the new feature.  Removing a method, adding a required one, or changing a signature
+/// waits for 2.0.  The required methods today are `cache_policy`, `window_size`,
+/// `resize_window`, `set_event_mask`, `set_text_input`, `poll_events`, `waker`, `paint_widget`,
+/// `measure`, `begin_frame`, `draw_widget`, `present`, `take_notices`, `clipboard_text`,
+/// `has_clipboard_text`, `set_clipboard_text`, and `open_url`; `tests/backend_required_only.rs`
+/// implements exactly those, so a required method added by mistake fails the build.
+///
+/// No windowing library's types appear in this trait, the core, or `pushrod-widgets`: a backend
+/// such as `pushrod-sdl2` (or a later `pushrod-sdl3`) converts its own types at the edge.
 pub trait Backend {
     /// Publishes accessibility changes to the platform's assistive technology.
     ///

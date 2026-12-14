@@ -29,10 +29,9 @@ fn sample() -> FormFile {
     let mut panel = ObjectRecord::new("pushrod.panel");
     panel.width = 320;
     panel.height = 200;
-    panel.properties.push(Property::Layout(LayoutSpec {
-        kind: 2,
-        params: vec![8, -4],
-    }));
+    panel
+        .properties
+        .push(Property::Layout(LayoutSpec::new(2, vec![8, -4])));
     let root = file.add_object(None, panel);
 
     let mut label = ObjectRecord::new("pushrod.text");
@@ -45,13 +44,13 @@ fn sample() -> FormFile {
         "color",
         FormValue::Color(Color::RGBA(1, 2, 3, 4)),
     ));
-    label.properties.push(Property::ChildLayout(ChildLayout {
-        stretch: 1,
-        horizontal: 2,
-        vertical: 3,
-        margins: [1, 2, 3, 4],
-        cell: [0, 1, 2, 3],
-    }));
+    let mut child = ChildLayout::default();
+    child.stretch = 1;
+    child.horizontal = 2;
+    child.vertical = 3;
+    child.margins = [1, 2, 3, 4];
+    child.cell = [0, 1, 2, 3];
+    label.properties.push(Property::ChildLayout(child));
     file.add_object(Some(root), label);
 
     let mut button = ObjectRecord::new("pushrod.button");
@@ -419,12 +418,7 @@ fn image_and_icon_resource_properties_round_trip() {
         .icons
         .add(
             "SAVE_ICON",
-            pushrod::form::IconResource {
-                image,
-                mask: None,
-                selected: None,
-                caption: "Save".to_string(),
-            },
+            pushrod::form::IconResource::new(image, None, None, "Save".to_string()),
         )
         .unwrap();
 

@@ -161,10 +161,7 @@ impl Page for DesignModePage {
                 let layout = if arranged {
                     LayoutSpec::default()
                 } else {
-                    LayoutSpec {
-                        kind: COLUMN.0,
-                        params: COLUMN.1.to_vec(),
-                    }
+                    LayoutSpec::new(COLUMN.0, COLUMN.1.to_vec())
                 };
 
                 // The same undoable edit a designer makes when a layout is chosen.

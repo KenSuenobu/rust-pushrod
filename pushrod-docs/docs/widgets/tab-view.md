@@ -141,10 +141,7 @@ pub fn restyle() -> Engine<()> {
         {
             button.set_style(
                 VisualState::empty(),
-                StateStyle {
-                    foreground: Some(Color::RGB(0, 0, 200)),
-                    ..StateStyle::default()
-                },
+                StateStyle::default().with_foreground(Color::RGB(0, 0, 200)),
             );
         }
     });

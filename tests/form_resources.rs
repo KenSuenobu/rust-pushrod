@@ -41,53 +41,37 @@ fn sample() -> FormFile {
     r.icons
         .add(
             "APP",
-            IconResource {
-                image: logo,
-                mask: Some(mask),
-                selected: None,
-                caption: "Sample app".to_string(),
-            },
+            IconResource::new(logo, Some(mask), None, "Sample app".to_string()),
         )
         .unwrap();
     r.files
         .add(
             "LICENSE",
-            FileResource {
-                mime: "text/plain".to_string(),
-                data: b"Sample license text".to_vec(),
-            },
+            FileResource::new("text/plain".to_string(), b"Sample license text".to_vec()),
         )
         .unwrap();
     r.menus
         .add(
             "MAIN_MENU",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: vec![MenuItem::Submenu {
-                    label: "File".to_string(),
-                    items: vec![
-                        MenuItem::Command {
-                            label: "Save".to_string(),
-                            action: "save".to_string(),
-                            shortcut: Some("Ctrl+S".to_string()),
-                            enabled: false,
-                        },
+            MenuResource::new(
+                MenuKind::Bar,
+                vec![MenuItem::submenu(
+                    "File",
+                    vec![
+                        MenuItem::command("Save", "save")
+                            .with_shortcut("Ctrl+S")
+                            .with_enabled(false),
                         MenuItem::Separator,
                         MenuItem::command("Quit", "quit"),
                     ],
-                }],
-            },
+                )],
+            ),
         )
         .unwrap();
     r.alerts
         .add(
             "SAVE_FAILED",
-            AlertResource {
-                kind: AlertKind::Error,
-                title,
-                message,
-                buttons: vec![retry],
-            },
+            AlertResource::new(AlertKind::Error, title, message, vec![retry]),
         )
         .unwrap();
     file
@@ -115,26 +99,12 @@ fn every_alert_and_menu_kind_round_trips() {
     {
         file.resources
             .alerts
-            .add(
-                &format!("A{i}"),
-                AlertResource {
-                    kind,
-                    title: 1,
-                    message: 2,
-                    buttons: vec![],
-                },
-            )
+            .add(&format!("A{i}"), AlertResource::new(kind, 1, 2, vec![]))
             .unwrap();
     }
     file.resources
         .menus
-        .add(
-            "CONTEXT",
-            MenuResource {
-                kind: MenuKind::Context,
-                items: vec![],
-            },
-        )
+        .add("CONTEXT", MenuResource::new(MenuKind::Context, vec![]))
         .unwrap();
     let back = FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
     assert_eq!(back, file);
@@ -256,21 +226,12 @@ fn writer_rejects_dangling_references() {
 fn writer_rejects_menus_nested_too_deeply() {
     let mut items = vec![MenuItem::Separator];
     for _ in 0..MAX_MENU_DEPTH {
-        items = vec![MenuItem::Submenu {
-            label: "More".to_string(),
-            items,
-        }];
+        items = vec![MenuItem::submenu("More", items)];
     }
     let mut file = FormFile::new();
     file.resources
         .menus
-        .add(
-            "DEEP",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: items.clone(),
-            },
-        )
+        .add("DEEP", MenuResource::new(MenuKind::Bar, items.clone()))
         .unwrap();
     assert!(file.to_bytes().is_err());
 
@@ -281,13 +242,7 @@ fn writer_rejects_menus_nested_too_deeply() {
     let mut file = FormFile::new();
     file.resources
         .menus
-        .add(
-            "OK",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: inner,
-            },
-        )
+        .add("OK", MenuResource::new(MenuKind::Bar, inner))
         .unwrap();
     let back = FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
     assert_eq!(back, file);
@@ -300,10 +255,7 @@ fn unknown_menu_items_are_skipped() {
         .menus
         .add(
             "M",
-            MenuResource {
-                kind: MenuKind::Context,
-                items: vec![MenuItem::Separator],
-            },
+            MenuResource::new(MenuKind::Context, vec![MenuItem::Separator]),
         )
         .unwrap();
     let bytes = file.to_bytes().unwrap();

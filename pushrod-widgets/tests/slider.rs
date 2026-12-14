@@ -563,10 +563,7 @@ fn style_colors_override_the_frame() {
 
     slider.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_color: Some(ink),
-            ..Default::default()
-        },
+        StateStyle::default().with_border_color(ink),
     );
     assert!(painted(&slider).contains(&PaintCall::Rect(slider.knob_bounds(), ink)));
 }

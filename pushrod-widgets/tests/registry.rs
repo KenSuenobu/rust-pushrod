@@ -277,14 +277,11 @@ fn replacing_a_constructor_keeps_the_declared_events() {
 
 #[test]
 fn a_third_party_library_declares_its_own_events() {
-    const EVENTS: &[pushrod::registry::EventInfo] = &[pushrod::registry::EventInfo {
-        name: "Opened",
-        description: "The node opened.",
-        kind: EventKind::Custom,
-        payload: &[],
-        is_default: true,
-        callback: None,
-    }];
+    const EVENTS: &[pushrod::registry::EventInfo] =
+        &[
+            pushrod::registry::EventInfo::new("Opened", "The node opened.", EventKind::Custom, &[])
+                .default_event(),
+        ];
     let mut registry = WidgetRegistry::new();
 
     registry.register_with_events("acme.tree", EVENTS, |_| Ok(Box::new(Panel::new())));

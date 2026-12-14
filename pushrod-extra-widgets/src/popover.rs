@@ -106,34 +106,24 @@ const DEFAULT_SIZE: Size = Size { w: 200, h: 120 };
 
 /// The events a popover emits, for the registry.
 pub const POPOVER_EVENTS: &[EventInfo] = &[
-    EventInfo {
-        name: "PopoverOpened",
-        description: "The popover opened.",
-        kind: EventKind::Custom,
-        payload: &[PayloadField {
-            name: "id",
-            type_name: "WidgetId",
-        }],
-        is_default: false,
-        callback: Some("on_open"),
-    },
-    EventInfo {
-        name: "PopoverClosed",
-        description: "The popover closed: Escape, an outside press, its anchor hidden, or close().",
-        kind: EventKind::Custom,
-        payload: &[
-            PayloadField {
-                name: "id",
-                type_name: "WidgetId",
-            },
-            PayloadField {
-                name: "reason",
-                type_name: "PopoverCloseReason",
-            },
+    EventInfo::new(
+        "PopoverOpened",
+        "The popover opened.",
+        EventKind::Custom,
+        &[PayloadField::new("id", "WidgetId")],
+    )
+    .with_callback("on_open"),
+    EventInfo::new(
+        "PopoverClosed",
+        "The popover closed: Escape, an outside press, its anchor hidden, or close().",
+        EventKind::Custom,
+        &[
+            PayloadField::new("id", "WidgetId"),
+            PayloadField::new("reason", "PopoverCloseReason"),
         ],
-        is_default: true,
-        callback: Some("on_close"),
-    },
+    )
+    .default_event()
+    .with_callback("on_close"),
 ];
 
 /// The side of the anchor a popover opened on.

@@ -701,10 +701,7 @@ fn parts_can_be_retrieved_and_restyled() {
         button.set_text("Make new".to_string());
         button.set_style(
             VisualState::empty(),
-            StateStyle {
-                foreground: Some(Color::RED),
-                ..StateStyle::default()
-            },
+            StateStyle::default().with_foreground(Color::RED),
         );
     }
 

@@ -226,10 +226,7 @@ fn sizes_are_shown_in_bytes_kilobytes_or_megabytes() {
 #[test]
 fn only_text_previews() {
     let text = |mime: &str, data: &[u8]| {
-        files::preview_text(&FileResource {
-            mime: mime.into(),
-            data: data.to_vec(),
-        })
+        files::preview_text(&FileResource::new(mime.into(), data.to_vec()))
     };
 
     assert_eq!(text("text/plain", b"Hello").as_deref(), Some("Hello"));

@@ -873,10 +873,7 @@ fn the_designer_chooses_a_layout_and_its_settings_with_undo() {
     d.design();
 
     // A row with spacing 6 and margin 10.
-    let row = LayoutSpec {
-        kind: 2,
-        params: vec![6, 10],
-    };
+    let row = LayoutSpec::new(2, vec![6, 10]);
     let edit = DesignEdit::layout(d.engine.widgets(), form, row.clone()).unwrap();
 
     d.engine.push_command(edit, &mut d.state);
@@ -887,10 +884,7 @@ fn the_designer_chooses_a_layout_and_its_settings_with_undo() {
     assert_eq!(d.geometry(d.cancel).x, 96);
 
     // Change the spacing: the edit reads the row as the state before.
-    let wider = LayoutSpec {
-        kind: 2,
-        params: vec![20, 10],
-    };
+    let wider = LayoutSpec::new(2, vec![20, 10]);
     let edit = DesignEdit::layout(d.engine.widgets(), form, wider).unwrap();
 
     assert!(matches!(&edit, DesignEdit::Layout { before, .. } if *before == row));
@@ -946,15 +940,8 @@ fn the_designer_chooses_a_layout_and_its_settings_with_undo() {
     assert_eq!(d.geometry(d.cancel), rect(20, 60, 80, 24));
 
     // An unknown layout kind is refused, and the container keeps no layout.
-    let bad = DesignEdit::layout(
-        d.engine.widgets(),
-        form,
-        LayoutSpec {
-            kind: 99,
-            params: Vec::new(),
-        },
-    )
-    .unwrap();
+    let bad =
+        DesignEdit::layout(d.engine.widgets(), form, LayoutSpec::new(99, Vec::new())).unwrap();
 
     assert!(matches!(
         d.engine.widgets().apply_design_edit(&bad),
@@ -1156,23 +1143,14 @@ fn a_rejected_layout_keeps_the_layout_the_container_had() {
 
     d.design();
 
-    let row = LayoutSpec {
-        kind: 2,
-        params: vec![6, 10],
-    };
+    let row = LayoutSpec::new(2, vec![6, 10]);
     let edit = DesignEdit::layout(d.engine.widgets(), form, row.clone()).unwrap();
 
     d.engine.push_command(edit, &mut d.state);
 
     for bad in [
-        LayoutSpec {
-            kind: 99,
-            params: Vec::new(),
-        },
-        LayoutSpec {
-            kind: 1,
-            params: vec![-1, 0],
-        },
+        LayoutSpec::new(99, Vec::new()),
+        LayoutSpec::new(1, vec![-1, 0]),
     ] {
         let edit = DesignEdit::layout(d.engine.widgets(), form, bad).unwrap();
 

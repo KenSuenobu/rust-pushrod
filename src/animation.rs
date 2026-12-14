@@ -89,6 +89,7 @@ pub const DEFAULT_DURATION: Duration = Duration::from_millis(180);
 /// The curves are cubic: `EaseOut` starts fast and slows down as it arrives, which suits
 /// something opening; `EaseIn` starts slowly and speeds up; `EaseInOut` does both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Easing {
     /// The same speed from start to finish.
     Linear,
@@ -129,12 +130,16 @@ impl Easing {
         match self {
             Easing::Linear => t,
             Easing::EaseIn => t * t * t,
-            Easing::EaseOut => 1.0 - (1.0 - t).powi(3),
+            Easing::EaseOut => {
+                let u = 1.0 - t;
+                1.0 - u * u * u
+            }
             Easing::EaseInOut => {
                 if t < 0.5 {
                     4.0 * t * t * t
                 } else {
-                    1.0 - (-2.0 * t + 2.0).powi(3) / 2.0
+                    let u = -2.0 * t + 2.0;
+                    1.0 - u * u * u / 2.0
                 }
             }
         }

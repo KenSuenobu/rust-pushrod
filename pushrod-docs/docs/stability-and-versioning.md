@@ -1,0 +1,115 @@
+---
+sidebar_position: 1.6
+title: Stability and versioning
+---
+
+# Stability and versioning
+
+Pushrod's published crates (`pushrod`, `pushrod-widgets`, and `pushrod-sdl2`) are released
+together with matching versions and follow [semantic versioning](https://semver.org/). This page
+says what that promises from Pushrod 1.0 on, for the API, the minimum Rust version, and form files.
+The review behind it is
+[`docs/API_REVIEW_1.0.md`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/API_REVIEW_1.0.md).
+
+## Semantic versioning
+
+| Release | May contain |
+|---|---|
+| Patch (1.0.1) | Fixes only |
+| Minor (1.1) | New items, new enum variants, new struct fields, new trait methods with defaults, a higher minimum Rust version |
+| Major (2.0) | Anything that breaks code written for 1.x |
+
+Before 1.0, a minor release (0.4 to 0.5) is the breaking one, as Cargo treats it.
+
+`cargo semver-checks` runs in CI on every pull request and on `main`, comparing the three crates
+with their latest release on crates.io. A breaking change fails it unless the version in
+`Cargo.toml` allows it.
+
+### Writing code that keeps compiling
+
+Some public types are marked `#[non_exhaustive]` because they will grow in 1.x:
+
+- **Enums** such as `PropertyValue`, `FormValue`, `Rule`, and `Easing`: add a `_` arm when you
+  `match` on them.
+- **Structs** such as `StateStyle`, `ModalStyle`, `RowStyle`, `ImageLimits`, and the form records:
+  read and assign their fields as before, but build them with a constructor, `Default`, or their
+  `with_*` methods instead of a struct literal.
+
+```rust checked title="src/main.rs"
+use pushrod::appearance::StateStyle;
+use pushrod::cache::ModalStyle;
+use pushrod::color::Color;
+use pushrod::form::{AlertKind, AlertResource, FormValue};
+
+/// Describes a form value, with an arm for kinds added in a later 1.x release.
+fn describe(value: &FormValue) -> &'static str {
+    match value {
+        FormValue::Bool(_) => "a switch",
+        FormValue::Text(_) => "some text",
+        _ => "something else",
+    }
+}
+
+fn main() {
+    let hover = StateStyle::default()
+        .with_background(Color::BLUE)
+        .with_border_width(2);
+    let plain = ModalStyle::default().with_blur(0).with_outlined(false);
+    let alert = AlertResource::new(AlertKind::Error, 1, 2, vec![3]);
+
+    assert_eq!(hover.background, Some(Color::BLUE));
+    assert_eq!(plain.blur, 0);
+    assert_eq!(alert.buttons, vec![3]);
+    assert_eq!(describe(&FormValue::Int(3)), "something else");
+}
+```
+
+A few traits are **sealed** (only Pushrod implements them): `ResourceKind`, `AlertExt`, and
+`FileChooserExt`. The traits you implement yourself (`Widget`, `Composite`, `Layout`, `Backend`,
+`Painter`, `ListModel`, `TableModel`, and the rest) only gain methods with default
+implementations in 1.x.
+
+Crates whose types appear in Pushrod's API are re-exported: `pushrod::regex` (for
+`Rule::Pattern`), `pushrod::accesskit` (with the `accesskit` feature), and `pushrod_sdl2::sdl2`.
+Use them, and your types always match Pushrod's.
+
+## Backends
+
+The `Backend` trait grows only through methods with default implementations. A backend written
+for 1.0, which implements just the required methods, keeps compiling and working with every 1.x
+release; a new method's default does nothing or the closest safe equivalent. A later backend such
+as `pushrod-sdl3` arrives as its own crate. No windowing library's types appear in `pushrod` or
+`pushrod-widgets`.
+
+```mermaid
+flowchart LR
+    A[Pushrod 1.x adds a Backend method] --> B[It has a default]
+    B --> C[1.0 backends keep compiling]
+    B --> D[A backend that supports it overrides the default]
+```
+
+## Minimum supported Rust version
+
+Pushrod's minimum supported Rust version (`rust-version` in the workspace `Cargo.toml`) stays near
+the latest stable release: the current stable release, or the one before it. Raising it is
+allowed in a **minor** release and is listed under `Changed` in the changelog. CI builds and tests
+the minimum version on Linux; see [CI](contributing/ci.md#keeping-the-minimum-rust-version-current).
+
+## Form files
+
+Form format version 1 is frozen at 1.0:
+
+- **1.x only adds.** A 1.x release may add records and property tags, which older readers skip,
+  and widget types, which older readers cannot load (`load_form` returns an error for a widget
+  type it does not know). It never removes or changes the meaning of anything a version-1 reader
+  understands, and every 1.x reader loads every version-1 file that uses only the widget types it
+  knows.
+- **Larger changes wait for 2.0**, which ships a converter from version 1.
+- **Tested with every change:** the version-1 sample forms committed in `tests/forms/v1/` are read
+  back and loaded into widgets by the test suite.
+
+See [Form file format](forms/form-file-format.md) for the format itself.
+
+## Out of scope
+
+The core requires the standard library; a `no_std` core is not planned.

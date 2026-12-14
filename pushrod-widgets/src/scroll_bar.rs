@@ -108,6 +108,7 @@ const THUMB_INSET: i32 = 2;
 /// assert_eq!(cache.part(bar, "thumb"), Some(parts.thumb));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScrollBarParts {
     /// The arrow that moves the value toward `0.0` (up, or left): a `GlyphButton`.
     pub up: WidgetId,
@@ -357,10 +358,7 @@ impl Composite for ScrollBar {
         thumb.set_color(THUMB_COLOR);
         thumb.set_style(
             VisualState::PRESSED,
-            StateStyle {
-                background: Some(THUMB_DRAGGED_COLOR),
-                ..StateStyle::default()
-            },
+            StateStyle::default().with_background(THUMB_DRAGGED_COLOR),
         );
         parts.add("thumb", thumb);
 

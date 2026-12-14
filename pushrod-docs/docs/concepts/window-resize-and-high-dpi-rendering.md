@@ -118,7 +118,7 @@ A root without a layout is resized too, and its children keep their absolute pos
 | `backend.set_scale_factor(1.5)` | Changes the scale and queues `InputEvent::ScaleChanged(1.5)`, as a move to another display does. |
 | `backend.texture_sizes[&id]` | The physical size of each widget's texture at its latest paint. |
 | `backend.minimum_size` | The minimum window size the engine set. |
-| `RecordingPainter { scale, .. }` | A painter whose `scale_factor()` returns `scale`. |
+| `RecordingPainter::default()` with `scale` set | A painter whose `scale_factor()` returns `scale`. |
 
 The tests in `tests/high_dpi.rs` and `pushrod-sdl2/tests/high_dpi.rs` show each case. Run the [resizable example](https://github.com/KenSuenobu/rust-pushrod/blob/main/pushrod-sdl2/examples/resizable.rs) to try it in a window:
 

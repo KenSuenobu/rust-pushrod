@@ -63,33 +63,27 @@ use pushrod::form::FormWriter;
 use pushrod::registry::{EventInfo, PayloadField, Properties, WidgetRegistry};
 
 /// The `ValueChanged` event of a [`Rating`].
-const RATING_EVENTS: &[EventInfo] = &[EventInfo {
-    name: "ValueChanged",
-    description: "The rating changed.",
-    kind: EventKind::ValueChanged,
-    payload: &[],
-    is_default: true,
-    callback: Some("on_value_change"),
-}];
+const RATING_EVENTS: &[EventInfo] = &[EventInfo::new(
+    "ValueChanged",
+    "The rating changed.",
+    EventKind::ValueChanged,
+    &[],
+)
+.default_event()
+.with_callback("on_value_change")];
 
 /// The `Clicked` event of a [`ShadowButton`], the same event the standard button declares.
-const CLICKED: &[EventInfo] = &[EventInfo {
-    name: "Clicked",
-    description: "The widget was clicked.",
-    kind: EventKind::Clicked,
-    payload: &[
-        PayloadField {
-            name: "button",
-            type_name: "MouseButton",
-        },
-        PayloadField {
-            name: "count",
-            type_name: "u8",
-        },
+const CLICKED: &[EventInfo] = &[EventInfo::new(
+    "Clicked",
+    "The widget was clicked.",
+    EventKind::Clicked,
+    &[
+        PayloadField::new("button", "MouseButton"),
+        PayloadField::new("count", "u8"),
     ],
-    is_default: true,
-    callback: Some("on_click"),
-}];
+)
+.default_event()
+.with_callback("on_click")];
 
 /// Registers this library's new widgets under the `acme.` prefix.
 ///

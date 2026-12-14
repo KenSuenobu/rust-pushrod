@@ -21,6 +21,7 @@ A change cannot merge while any job fails. The badge at the top of the
 | **Performance benchmarks** | Ubuntu | `python3 scripts/check_benchmarks.py`: a budget over its tolerance fails, a slow timing warns; the results are uploaded as the `benchmark-results` artifact (see [Performance benchmarks and budgets](performance-benchmarks-and-budgets.md)) |
 | **cargo-deny** | Ubuntu | `cargo deny check advisories licenses bans sources` against [`deny.toml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/deny.toml): a RustSec vulnerability or unmaintained crate, a license outside the allowed list, or a non-crates.io source fails; a yanked crate and a duplicate version warn (see [Supply chain](#supply-chain)) |
 | **Conformance** | the **Rust** job | `cargo test --workspace` includes `tests/conformance/`, which checks every guarantee in the [specifications](specs.md) |
+| **Semver checks** | Ubuntu | `cargo semver-checks` (through `obi1kenobi/cargo-semver-checks-action`) for `pushrod`, `pushrod-widgets`, and `pushrod-sdl2` against their latest release on crates.io: a breaking change fails unless the version in `Cargo.toml` allows it (see [Stability and versioning](../stability-and-versioning.md)) |
 | **Sample data** | Ubuntu | `python3 scripts/check_sample_data.py` |
 | **Release readiness** | Ubuntu | `python3 scripts/test_check_release.py`, `python3 scripts/check_release.py` (matching versions, crates.io metadata, an `Unreleased` changelog section), and `cargo publish --workspace --dry-run` (see [Changelog, Cargo metadata, and crates.io release](changelog-cargo-metadata-and-crates-io-release.md)) |
 
@@ -50,6 +51,7 @@ python3 scripts/check_benchmarks.py
 python3 scripts/check_release.py
 cargo publish --workspace --dry-run
 cargo deny check advisories licenses bans sources
+cargo semver-checks --package pushrod --package pushrod-widgets --package pushrod-sdl2
 ```
 
 ## Supply chain
@@ -95,7 +97,8 @@ Crate manifests (every `Cargo.toml`) are not checked: their `authors` and contac
 current stable release, or the one before it. Pushrod is young and uses new language and library
 features as they arrive, so it doesn't promise to build on older compilers. Raising
 `rust-version` is not treated as a breaking change, but it is listed under `Changed` in
-`CHANGELOG.md` so users can see it.
+`CHANGELOG.md` so users can see it. Raising it is allowed in a minor release (see
+[Stability and versioning](../stability-and-versioning.md)).
 
 `rust-version` in the workspace `Cargo.toml` is the minimum supported Rust version, and CI tests it on
 Linux. When a new stable Rust is released, raise `rust-version` and the `1.100.0` entry in the

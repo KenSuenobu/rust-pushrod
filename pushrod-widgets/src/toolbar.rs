@@ -252,6 +252,7 @@ impl ToolItem {
 
 /// A [`Toolbar`]'s parts by role.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ToolbarParts {
     /// The tool buttons, left to right: [`ImageButton`]s.
     pub items: Vec<WidgetId>,

@@ -94,10 +94,7 @@ fn state(cache: &WidgetCache, id: WidgetId) -> VisualState {
 }
 
 fn blue() -> StateStyle {
-    StateStyle {
-        background: Some(Color::BLUE),
-        ..StateStyle::default()
-    }
+    StateStyle::default().with_background(Color::BLUE)
 }
 
 #[test]
@@ -144,10 +141,7 @@ fn pressed_flag_clears_when_the_pointer_leaves_while_held_and_returns_on_re_entr
 #[test]
 fn hover_style_applies_while_hovered_and_pressed_style_wins_while_pressed() {
     let (mut cache, a, _) = form();
-    let dark = StateStyle {
-        background: Some(Color::RGB(0, 0, 128)),
-        ..StateStyle::default()
-    };
+    let dark = StateStyle::default().with_background(Color::RGB(0, 0, 128));
 
     cache
         .get_mut(a)
@@ -220,18 +214,12 @@ fn disabled_style_beats_hover_and_unset_fields_fall_back_to_normal() {
 
     widget.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_width: Some(2),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_width(2),
     );
     widget.set_style(VisualState::HOVERED, blue());
     widget.set_style(
         VisualState::DISABLED,
-        StateStyle {
-            background: Some(Color::GRAY),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_background(Color::GRAY),
     );
     widget.set_state(VisualState::HOVERED | VisualState::DISABLED);
 

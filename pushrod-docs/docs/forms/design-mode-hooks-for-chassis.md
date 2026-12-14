@@ -170,10 +170,7 @@ fn main() {
     assert_eq!(engine.widgets().get(label).unwrap().get_origin(), point(40, 30));
 
     // The form gets a row layout with 6 pixels between children and a 10-pixel margin.
-    let row = LayoutSpec {
-        kind: 2,
-        params: vec![6, 10],
-    };
+    let row = LayoutSpec::new(2, vec![6, 10]);
     let edit = DesignEdit::layout(engine.widgets(), form, row).expect("form exists");
 
     engine.push_command(edit, &mut ());

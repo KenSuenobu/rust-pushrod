@@ -7,9 +7,9 @@ Frames are composed by blitting those textures, and text is drawn from a glyph a
 
 ```toml
 [dependencies]
-pushrod = "0.4"
-pushrod-widgets = "0.4"
-pushrod-sdl2 = "0.4"
+pushrod = "0.5"
+pushrod-widgets = "0.5"
+pushrod-sdl2 = "0.5"
 ```
 
 The system needs SDL2, SDL2_ttf, and SDL2_image. The

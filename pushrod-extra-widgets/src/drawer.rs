@@ -191,45 +191,31 @@ const DEFAULT_SIZE: Size = Size { w: 400, h: 240 };
 
 /// The events a drawer emits, for the registry.
 pub const DRAWER_EVENTS: &[EventInfo] = &[
-    EventInfo {
-        name: "DrawerCollapsed",
-        description: "The drawer collapsed to a strip, by its toggle button or an action.",
-        kind: EventKind::Custom,
-        payload: &[PayloadField {
-            name: "id",
-            type_name: "WidgetId",
-        }],
-        is_default: true,
-        callback: Some("on_toggle"),
-    },
-    EventInfo {
-        name: "DrawerExpanded",
-        description: "The drawer expanded to its previous width, by its toggle button, its strip, or an action.",
-        kind: EventKind::Custom,
-        payload: &[PayloadField {
-            name: "id",
-            type_name: "WidgetId",
-        }],
-        is_default: false,
-        callback: Some("on_toggle"),
-    },
-    EventInfo {
-        name: "DrawerResized",
-        description: "The divider was dragged to a new drawer width.",
-        kind: EventKind::Custom,
-        payload: &[
-            PayloadField {
-                name: "id",
-                type_name: "WidgetId",
-            },
-            PayloadField {
-                name: "width",
-                type_name: "u32",
-            },
+    EventInfo::new(
+        "DrawerCollapsed",
+        "The drawer collapsed to a strip, by its toggle button or an action.",
+        EventKind::Custom,
+        &[PayloadField::new("id", "WidgetId")],
+    )
+    .default_event()
+    .with_callback("on_toggle"),
+    EventInfo::new(
+        "DrawerExpanded",
+        "The drawer expanded to its previous width, by its toggle button, its strip, or an action.",
+        EventKind::Custom,
+        &[PayloadField::new("id", "WidgetId")],
+    )
+    .with_callback("on_toggle"),
+    EventInfo::new(
+        "DrawerResized",
+        "The divider was dragged to a new drawer width.",
+        EventKind::Custom,
+        &[
+            PayloadField::new("id", "WidgetId"),
+            PayloadField::new("width", "u32"),
         ],
-        is_default: false,
-        callback: Some("on_resize"),
-    },
+    )
+    .with_callback("on_resize"),
 ];
 
 /// The side of the drawer the pane is on.

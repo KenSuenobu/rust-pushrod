@@ -208,6 +208,7 @@ pub enum ShortcutScope {
 /// [`Engine::add_action`](crate::engine::Engine::add_action).  The fields are public so a
 /// callback can read them; change them through the `Engine` or `Ui` so bound controls follow.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Action {
     /// The ID assigned when the action was registered; `ActionId(0)` before that.
     pub id: ActionId,
@@ -374,6 +375,7 @@ impl Action {
 
 /// A set of checkable actions of which at most one, and once chosen exactly one, is checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ActionGroup {
     /// The group's ID.
     pub id: ActionGroupId,

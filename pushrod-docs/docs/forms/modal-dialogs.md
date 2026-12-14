@@ -107,12 +107,12 @@ use pushrod::engine::Engine;
 
 /// A darker backdrop with no blur, and a plain one-pixel border.
 pub fn plain_dialogs(engine: &mut Engine) {
-    engine.widgets().set_modal_style(ModalStyle {
-        shade: Color::RGBA(0, 0, 0, 96),
-        blur: 0,
-        outlined: false,
-        ..ModalStyle::default()
-    });
+    engine.widgets().set_modal_style(
+        ModalStyle::default()
+            .with_shade(Color::RGBA(0, 0, 0, 96))
+            .with_blur(0)
+            .with_outlined(false),
+    );
 }
 ```
 

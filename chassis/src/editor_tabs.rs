@@ -434,21 +434,17 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> EditorTabIds
         if let Some(button) = engine.widgets().get_as_mut::<Button>(button) {
             button.set_style(
                 VisualState::CHECKED,
-                StateStyle {
-                    background: Some(PAGE_COLOR),
-                    foreground: Some(Color::BLACK),
-                    border_width: Some(0),
-                    ..StateStyle::default()
-                },
+                StateStyle::default()
+                    .with_background(PAGE_COLOR)
+                    .with_foreground(Color::BLACK)
+                    .with_border_width(0),
             );
             button.set_style(
                 VisualState::empty(),
-                StateStyle {
-                    background: Some(STRIP_COLOR),
-                    foreground: Some(IDLE_TEXT_COLOR),
-                    border_width: Some(0),
-                    ..StateStyle::default()
-                },
+                StateStyle::default()
+                    .with_background(STRIP_COLOR)
+                    .with_foreground(IDLE_TEXT_COLOR)
+                    .with_border_width(0),
             );
         }
     }

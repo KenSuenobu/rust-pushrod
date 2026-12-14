@@ -335,13 +335,7 @@ pub fn import_bytes(
 
     file.resources
         .files
-        .add(
-            &name,
-            FileResource {
-                mime: mime.to_string(),
-                data,
-            },
-        )
+        .add(&name, FileResource::new(mime.to_string(), data))
         .map_err(|e| ResourceError(e.to_string()))?;
     Ok(name)
 }

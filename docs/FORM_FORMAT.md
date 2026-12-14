@@ -53,14 +53,19 @@ only requires the length to be at least `56`).
 
 From Pushrod 1.0, format version 1 is frozen:
 
-- **1.x only adds.** A 1.x release may add records, property tags or widget types that older readers
-  skip; it never removes or changes the meaning of anything a version-1 reader understands. Every 1.x
-  reader still loads every version-1 file.
+- **1.x only adds.** A 1.x release may add records and property tags, which older readers skip, and
+  widget types, which older readers cannot load (`load_form` returns an error for a widget type it
+  does not know). It never removes or changes the meaning of anything a version-1 reader
+  understands. Every 1.x reader still loads every version-1 file that uses only the widget types it
+  knows.
 - **Larger changes wait for 2.0**, and 2.0 ships a converter that turns version-1 files into the new
   format.
 
-The API freeze review (7.18, #485) adds a test that loads committed version-1 sample forms with every
-release.
+The version-1 sample forms committed in `tests/forms/v1/` hold the promise to account:
+`tests/form_v1_samples.rs` reads each one back and checks it still means what it was written from,
+and `pushrod-widgets/tests/form_loader.rs` loads every form in them into widgets. The samples are
+never rewritten after 1.0; a 1.x release that adds to the format adds a new sample beside them. See
+the [1.0 API review](API_REVIEW_1.0.md) (#485).
 
 ## Strings
 

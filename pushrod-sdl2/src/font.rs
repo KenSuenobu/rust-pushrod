@@ -185,6 +185,7 @@ pub struct GlyphBlock {
 /// What the font cache has done so far; tests and tools use it to check that repainting does not
 /// load or rasterize anything.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FontCacheStats {
     /// Fonts loaded from disk.
     pub fonts_loaded: usize,

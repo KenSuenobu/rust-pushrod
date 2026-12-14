@@ -133,6 +133,7 @@ fn tab_width(label: &str) -> u32 {
 ///
 /// The tabs and pages are in the same order: `tabs[i]` switches to `pages[i]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TabViewParts {
     /// The tab buttons, left to right.
     pub tabs: Vec<WidgetId>,
@@ -557,12 +558,10 @@ fn new_tab(title: &str) -> Button {
     ] {
         tab.set_style(
             state,
-            StateStyle {
-                background: Some(color),
-                foreground: Some(Color::BLACK),
-                border_width: Some(0),
-                ..StateStyle::default()
-            },
+            StateStyle::default()
+                .with_background(color)
+                .with_foreground(Color::BLACK)
+                .with_border_width(0),
         );
     }
 

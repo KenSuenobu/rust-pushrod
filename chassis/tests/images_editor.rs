@@ -90,12 +90,7 @@ fn add_samples(file: &mut FormFile, root: u32) {
         .icons
         .add(
             "LOGO_ICON",
-            IconResource {
-                image: id,
-                mask: None,
-                selected: None,
-                caption: "Acme".to_string(),
-            },
+            IconResource::new(id, None, None, "Acme".to_string()),
         )
         .unwrap();
 
