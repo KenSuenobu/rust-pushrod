@@ -20,6 +20,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#95] Event filters: watch or swallow another widget's input [kenji]
 - [#105] Drawing modes: live, outline, or auto feedback while dragging [kenji]
 - [#68] Design mode: select, move, resize, and edit widgets that do not react, with undo [kenji]
+- [#121] Flow layout: rows that wrap, with height-for-width measurement [kenji]
 
 ### Changed
 
