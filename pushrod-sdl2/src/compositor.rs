@@ -75,8 +75,7 @@ fn set_target(canvas: &mut Canvas<Window>, texture: Option<&Texture>) -> Result<
 ///
 /// Returns the `SDL2` message if the texture cannot be created.
 fn create_target(canvas: &mut Canvas<Window>, w: u32, h: u32) -> Result<Texture, String> {
-    let mut texture = canvas
-        .create_texture_target(None, w.max(1), h.max(1))
+    let mut texture = crate::ledger::track(canvas.create_texture_target(None, w.max(1), h.max(1)))
         .map_err(|e| e.to_string())?;
 
     texture.set_scale_mode(ScaleMode::Linear);
@@ -93,8 +92,9 @@ fn create_target(canvas: &mut Canvas<Window>, w: u32, h: u32) -> Result<Texture,
 fn destroy_all(textures: impl IntoIterator<Item = Texture>) {
     for texture in textures {
         // SAFETY: with `unsafe_textures` the renderer must outlive its textures; the compositor
-        // is declared before the canvas in `Sdl2Backend`, so the renderer is still alive.
-        unsafe { texture.destroy() };
+        // is declared before the canvas in `Sdl2Backend`, so the renderer is still alive, and
+        // each texture is moved in here, so it is freed only once.
+        unsafe { crate::ledger::destroy(texture) };
     }
 }
 
@@ -259,6 +259,7 @@ impl Compositor {
     pub(crate) fn forget(&mut self) {
         // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
         // the dead handles.
+        crate::ledger::forgotten(self.texture_count());
         self.frame = None;
         self.chain.clear();
         self.size = (0, 0);

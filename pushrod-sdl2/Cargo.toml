@@ -28,6 +28,9 @@ features = ["ttf", "image", "unsafe_textures"]
 
 [dev-dependencies]
 pushrod-widgets = { path = "../pushrod-widgets", version = "0.4.17" }
+# The soak test opens popovers.  Path only: the crate is not published yet, and a path-only
+# dev-dependency is left out of the published package.
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets" }
 
 [features]
 default = []

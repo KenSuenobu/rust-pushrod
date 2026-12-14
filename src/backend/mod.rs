@@ -263,6 +263,20 @@ pub trait Backend {
         let _ = id;
     }
 
+    /// Returns how many GPU textures the backend holds now, for leak tests.
+    ///
+    /// A backend that frees its textures by hand adds up what each of its texture holders
+    /// reports, so a test can run any number of frames, removals, resizes and GPU resets and
+    /// check that the count comes back to where it started.  The default returns `None`, for a
+    /// backend that does not count its textures.
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures, or `None` if the backend does not count them.
+    fn live_textures(&self) -> Option<usize> {
+        None
+    }
+
     /// Gives `measure` a [`Painter`] that only measures text: nothing is drawn.  Layout calls it
     /// to ask `Widget`s for their size hints.
     ///

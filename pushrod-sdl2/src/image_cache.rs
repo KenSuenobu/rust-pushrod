@@ -132,12 +132,23 @@ impl ImageCache {
         self.entries.is_empty()
     }
 
+    /// Returns how many GPU textures the cache holds: one per cached image, and one per inverted
+    /// copy.
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures; the same as [`len`](ImageCache::len).
+    pub fn texture_count(&self) -> usize {
+        self.entries.len()
+    }
+
     /// Forgets every cached texture *without* destroying it, after a GPU device reset
     /// (`SDL_RENDER_DEVICE_RESET`) freed them; destroying them would free them twice.  Each image
     /// is loaded again the next time it is drawn.
     pub fn forget_textures(&mut self) {
         // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
         // the dead handles.
+        crate::ledger::forgotten(self.entries.len());
         self.entries.clear();
     }
 
@@ -160,7 +171,7 @@ impl ImageCache {
             return Ok(entry.size);
         }
 
-        let texture = load_texture(&canvas.texture_creator(), path)?;
+        let texture = crate::ledger::track(load_texture(&canvas.texture_creator(), path))?;
         let query = texture.query();
         let size = Size::new(query.width, query.height);
 
@@ -201,10 +212,12 @@ impl ImageCache {
 
         surface.with_lock_mut(invert_rgba);
 
-        let texture = canvas
-            .texture_creator()
-            .create_texture_from_surface(&surface)
-            .map_err(|message| Error::image(path, message.to_string()))?;
+        let texture = crate::ledger::track(
+            canvas
+                .texture_creator()
+                .create_texture_from_surface(&surface),
+        )
+        .map_err(|message| Error::image(path, message.to_string()))?;
         let size = Size::new(surface.width(), surface.height());
 
         self.entries.insert(key, Entry { texture, size });
@@ -273,8 +286,9 @@ impl Drop for ImageCache {
     fn drop(&mut self) {
         for (_, entry) in self.entries.drain() {
             // SAFETY: the backend declares the cache before its canvas, so the renderer that
-            // owns these textures is still alive here.
-            unsafe { entry.texture.destroy() };
+            // owns these textures is still alive here, and each entry is drained, so it is freed
+            // only once.
+            unsafe { crate::ledger::destroy(entry.texture) };
         }
     }
 }

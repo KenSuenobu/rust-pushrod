@@ -59,7 +59,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 **In 1.0** (32 issues): only what the core and the key Chassis features need.
 
 - **Fixes to MVP widgets:** #431, #432, #434, #436, #437, #438, #439, #457.
-- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462).
+- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454, done), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462).
 - **API freeze:** application lifecycle 1.11 (#26), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
 - **What Chassis needs from the core:** design-mode hooks 6.9 (#68), event filters 9.3 (#95), drawing modes 10.1 (#105), layers and invalidation 1.20 (#113), flow layout 5.10 (#121).
 - **Widgets:** multi-line text area 2.18 (#87), context menus 2.19 (#88) and the text field's menu 2.26 (#443), tooltips 2.13 (#77), choice button 3.6 (#44).
@@ -2705,6 +2705,8 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 **Documentation.** Docusaurus page: `pushrod-docs/docs/guides/reference-application.md` ("Reference application", Guides, new). Guides: update the guide or concept page covering: a new Reference application tutorial that walks through it. Rustdoc: n/a. Examples: the app itself. Screenshots: Screenshots of its main screens.
 
 ### 7.11 (#454): Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe
+
+**Status.** Done. Each texture holder reports `texture_count()` and `Backend::live_textures()` adds them up; the texture ledger (`pushrod_sdl2::ledger`) counts every texture created and not yet freed; the soak test is `pushrod-sdl2/tests/soak.rs`; the CI jobs are the soak step of the golden-image job and the AddressSanitizer job. Docs: `pushrod-docs/docs/contributing/memory-and-safety.md`. Making the AddressSanitizer job required for merging is a branch-protection setting, pending.
 
 **Problem Statement.** `pushrod-sdl2` uses the `sdl2` crate's `unsafe_textures` feature: textures are not freed when dropped, and Pushrod frees them by hand (`TextureStore`, `compositor::destroy_all`, `Sdl2Painter`). That is fast, but a missed `destroy` is a GPU memory leak and an extra one is a use-after-free, and nothing tests for either. Of the 22 `unsafe` sites in `pushrod-sdl2`, only 9 have a `SAFETY` comment. `pushrod-widgets` and `pushrod-extra-widgets` have no `unsafe` at all, but nothing stops it from being added.
 

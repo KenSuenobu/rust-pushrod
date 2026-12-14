@@ -561,12 +561,17 @@ impl Painter for Sdl2Painter<'_> {
     ///
     /// Returns [`Error::Image`] if the image cannot be loaded or copied.
     fn image(&mut self, path: &str, bounds: Rect) -> Result<(), Error> {
-        let texture = crate::image_cache::load_texture(&self.canvas.texture_creator(), path)?;
+        let texture = crate::ledger::track(crate::image_cache::load_texture(
+            &self.canvas.texture_creator(),
+            path,
+        ))?;
         let result = self
             .canvas
             .copy(&texture, None, to_sdl_rect(to_physical(bounds, self.scale)));
 
-        unsafe { texture.destroy() };
+        // SAFETY: the painter borrows the canvas whose renderer created the texture, so the
+        // renderer is alive; the texture was created just above and is freed only here.
+        unsafe { crate::ledger::destroy(texture) };
 
         result.map_err(|message| Error::image(path, message))
     }

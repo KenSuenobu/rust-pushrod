@@ -304,11 +304,45 @@ impl FontCache {
     pub fn forget_textures(&mut self) {
         // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
         // the dead handles.
+        crate::ledger::forgotten(self.pages.len());
         self.pages.clear();
 
         for face in self.faces.values_mut() {
             face.glyphs.clear();
         }
+    }
+
+    /// Frees the glyph atlas textures.  The [`Sdl2Backend`](crate::Sdl2Backend) calls this when it
+    /// is dropped, while its renderer is still alive; the `FontCache` cannot do it itself on drop,
+    /// since the backend drops it after the renderer.
+    ///
+    /// The loaded fonts are kept, and every glyph is rasterized into a new atlas the next time it
+    /// is drawn.
+    ///
+    /// # Safety
+    ///
+    /// The renderer that created the atlas textures must still be alive, and no GPU device reset
+    /// may have freed them since they were created (one that did is handled by
+    /// [`forget_textures`](FontCache::forget_textures)).
+    pub(crate) unsafe fn destroy_textures(&mut self) {
+        for page in self.pages.drain(..) {
+            // SAFETY: the caller guarantees that the renderer is alive and the pages not yet
+            // freed; each page is drained, so it is freed only once.
+            unsafe { crate::ledger::destroy(page.texture) };
+        }
+
+        for face in self.faces.values_mut() {
+            face.glyphs.clear();
+        }
+    }
+
+    /// Returns how many GPU textures the cache holds: its glyph atlas pages.
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures; the same as [`atlas_page_count`](FontCache::atlas_page_count).
+    pub fn texture_count(&self) -> usize {
+        self.pages.len()
     }
 
     /// Removes and returns the notices recorded since the last call, in order.
@@ -495,15 +529,13 @@ impl FontCache {
 
         // A bitmap larger than a standard page gets a page of its own.
         let (page_w, page_h) = (ATLAS_PAGE_SIZE.max(w), ATLAS_PAGE_SIZE.max(h));
-        let mut texture = c
-            .texture_creator()
-            .create_texture(
-                PixelFormatEnum::ARGB8888,
-                TextureAccess::Static,
-                page_w,
-                page_h,
-            )
-            .map_err(|e| Error::texture(e.to_string()))?;
+        let mut texture = crate::ledger::track(c.texture_creator().create_texture(
+            PixelFormatEnum::ARGB8888,
+            TextureAccess::Static,
+            page_w,
+            page_h,
+        ))
+        .map_err(|e| Error::texture(e.to_string()))?;
 
         texture.set_blend_mode(BlendMode::Blend);
 
