@@ -58,4 +58,5 @@ pub use crate::text::Text;
 pub use crate::text_field::validate::{Mask, Validator, Validity};
 pub use crate::text_field::{Accessory, IntegerField, NumberField, TextField};
 pub use crate::toolbar::{ToolButtonStyle, Toolbar, ToolbarParts};
+pub use crate::tooltip::{Tooltip, TooltipExt};
 pub use crate::validation_summary::ValidationSummary;

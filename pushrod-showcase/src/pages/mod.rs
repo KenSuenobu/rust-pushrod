@@ -62,6 +62,7 @@ mod table_view;
 mod text;
 mod text_field;
 mod toolbar;
+mod tooltip;
 
 /// Registers every page.  Adding a page is one line here.
 ///
@@ -110,6 +111,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(file_chooser::FileChooserPage);
     registry.register(split_view::SplitViewPage);
     registry.register(toolbar::ToolbarPage);
+    registry.register(tooltip::TooltipPage);
 }
 
 /// Adds the root panel of a page.

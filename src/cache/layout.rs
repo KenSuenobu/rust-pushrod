@@ -368,7 +368,8 @@ impl WidgetCache {
         let mut infos = Vec::with_capacity(children.len());
 
         for id in children {
-            if self.cache[id as usize].is_hidden() {
+            // The tooltip box floats by the pointer; no layout places it.
+            if self.cache[id as usize].is_hidden() || Some(id) == self.tooltip_box() {
                 continue;
             }
 

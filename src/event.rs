@@ -482,6 +482,10 @@ pub enum EngineEventKind {
     EventFiltered,
     /// See [`EngineEvent::DrawingModeChanged`].
     DrawingModeChanged,
+    /// See [`EngineEvent::TooltipShown`].
+    TooltipShown,
+    /// See [`EngineEvent::TooltipHidden`].
+    TooltipHidden,
     /// See [`EngineEvent::DesignModeChanged`].
     DesignModeChanged,
     /// See [`EngineEvent::DesignSelectionChanged`].
@@ -1062,6 +1066,18 @@ pub enum EngineEvent {
         /// Who changed it.
         reason: DrawingModeReason,
     },
+    /// A tooltip appeared: the pointer rested on a `Widget` with tooltip text for the tooltip
+    /// delay.  See [`Engine::set_tooltip_box`](crate::engine::Engine::set_tooltip_box).
+    TooltipShown {
+        /// The `Widget` whose tooltip text is shown.
+        id: WidgetId,
+    },
+    /// The tooltip on screen was hidden: the pointer moved, a button or key was pressed, or the
+    /// `Widget` it described changed or went away.
+    TooltipHidden {
+        /// The `Widget` whose tooltip was shown.
+        id: WidgetId,
+    },
     /// Design mode was turned on, moved to another form, given other settings, or turned off,
     /// with [`Engine::set_design_mode`](crate::engine::Engine::set_design_mode).  See the
     /// [`design`](crate::design) module.
@@ -1184,6 +1200,8 @@ impl EngineEvent {
             EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
             EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,
             EngineEvent::DrawingModeChanged { .. } => EngineEventKind::DrawingModeChanged,
+            EngineEvent::TooltipShown { .. } => EngineEventKind::TooltipShown,
+            EngineEvent::TooltipHidden { .. } => EngineEventKind::TooltipHidden,
             EngineEvent::DesignModeChanged { .. } => EngineEventKind::DesignModeChanged,
             EngineEvent::DesignSelectionChanged { .. } => EngineEventKind::DesignSelectionChanged,
             EngineEvent::DesignChanged { .. } => EngineEventKind::DesignChanged,

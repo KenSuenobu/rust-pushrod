@@ -39,6 +39,7 @@ use pushrod_widgets::custom_paint::CustomPaint;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
+use pushrod_widgets::tooltip::TooltipExt;
 use std::path::PathBuf;
 
 /// The window's starting size, in pixels.
@@ -477,6 +478,12 @@ pub fn build_with(
             _ => {}
         }
     });
+
+    // Every page shows its widgets' tooltips.  Added last, so the window's own widgets keep
+    // their places among the root's children.
+    if let Err(error) = engine.enable_tooltips() {
+        log::warn!("[shell::build_with] Could not turn tooltips on: {error}");
+    }
 
     state
 }
