@@ -41,7 +41,7 @@ The helpers `paint::fill`, `paint::border` and `paint::text` build on these, so 
 
 | Backend | Where | Does |
 |---|---|---|
-| `Sdl2Painter` | `pushrod_sdl2` | Each widget paints into its own GPU texture when invalidated; frames are blits of cached textures. See [Backends](./backends.md). |
+| `Sdl2Painter` | `pushrod_sdl2` | Each widget paints into a GPU texture (its own or its parent's; see [Layers and invalidation](../concepts/layers-and-invalidation.md)) when invalidated; frames are blits of cached textures. See [Backends](./backends.md). |
 | `RecordingPainter` | `pushrod::backend::headless` | Draws nothing and records every call as a `PaintCall`. For unit tests with no window. |
 
 ## Cache policy

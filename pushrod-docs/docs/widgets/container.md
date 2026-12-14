@@ -292,7 +292,7 @@ flowchart TD
 - **A wheel that cannot pan any further is passed on.** With one container inside another, the inner one scrolls to its end and then the outer one takes over.
 - **The offset is always clamped.** It runs from `0,0` to the content's size less the viewport's. When the content shrinks or the container grows, the offset is pulled back.
 - **`ViewportChanged` from the wheel and keys is emitted at once.** From `scroll_to`, a scroll bar, or a resize it is emitted when the next frame is laid out, once, however many times the offset changed.
-- **Large content works.** The content is never drawn into one texture, so it can be far larger than the GPU's largest texture (often 4096 to 16384 pixels). Each child keeps its own texture, and a frame copies only the children that intersect the viewport, cropped to it.
+- **Large content works.** The content is never drawn into one texture, so it can be far larger than the GPU's largest texture (often 4096 to 16384 pixels). Each child keeps its own texture (with the default `CacheHint::Auto`, the children of a scrolling viewport are never painted into it; see [Layers and invalidation](../concepts/layers-and-invalidation.md)), and a frame copies only the children that intersect the viewport, cropped to it.
 - **Panning repaints nothing.** Children that did not change keep their textures; the frame copies them to new places.
 - **`FitChildren` and `FollowWidth` are worked out when the frame is laid out.** Before the container is added to a window, and until its first frame, a fitted content size is `0`.
 - Pointer positions arrive in window coordinates. A child converts them with `EventCtx::origin()`, which already allows for the scroll offset.

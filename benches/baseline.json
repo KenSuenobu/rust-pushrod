@@ -10,7 +10,9 @@
         "text_atlas_warmup_us": 783.7,
         "text_layout_cached_ns": 4437.1,
         "form_load_us": 379.3,
-        "texture_bytes_per_widget": 113102.7,
+        "texture_bytes_per_widget": 97608.1,
+        "gallery_textures": 23.0,
+        "gallery_textures_own": 149.0,
         "gallery_widgets": 148.0,
         "showcase_binary_bytes": 2708768.0
       }

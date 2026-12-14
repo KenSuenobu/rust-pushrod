@@ -196,7 +196,9 @@ slower warns.  Numbers from an Apple-silicon laptop (macOS, release build):
 | Text: first layout (font load and glyph atlas warm-up) | 784 | µs |
 | Text: repeat layout of the same text | 4,437 | ns |
 | Form load (40 label and field rows, first frame) | 379 | µs |
-| Texture memory per widget (gallery average) | 113,103 | bytes |
+| Texture memory per widget (gallery average, settled) | 97,608 | bytes |
+| Gallery textures (settled, `CacheHint::Auto`) | 23 | count |
+| Gallery textures (every widget `CacheHint::Own`) | 149 | count |
 | Showcase binary (release) | 2,708,768 | bytes |
 
 These time Pushrod's own work (event routing, layout, painting calls, cache bookkeeping); GPU

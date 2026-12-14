@@ -423,6 +423,10 @@ pub enum EngineEventKind {
     CommandRedone,
     /// See [`EngineEvent::RenderReset`].
     RenderReset,
+    /// See [`EngineEvent::LayersChanged`].
+    LayersChanged,
+    /// See [`EngineEvent::TextureEvicted`].
+    TextureEvicted,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -779,6 +783,25 @@ pub enum EngineEvent {
         /// `true` when the whole device was reset and every texture was lost.
         device: bool,
     },
+    /// A visible `Widget` moved from one texture to another: it now paints into an ancestor's
+    /// texture, or it got a texture of its own back (see
+    /// [`CacheHint`](crate::cache::CacheHint)).  Emitted once per frame in which that happened,
+    /// after the frame's textures are painted.
+    LayersChanged {
+        /// The visible `Widget`s with a texture of their own.
+        own: usize,
+        /// The visible `Widget`s painted into an ancestor's texture.
+        merged: usize,
+    },
+    /// A `Widget`'s texture was freed to keep within the texture memory budget (see
+    /// [`WidgetCache::set_texture_budget`](crate::cache::WidgetCache::set_texture_budget)).  The
+    /// `Widget` was not drawn on that frame; it is repainted when it is next shown.
+    TextureEvicted {
+        /// The `Widget` whose texture was freed.
+        id: WidgetId,
+        /// The size of the freed texture, in bytes.
+        bytes: u64,
+    },
 }
 
 impl EngineEvent {
@@ -838,6 +861,8 @@ impl EngineEvent {
             EngineEvent::CommandUndone { .. } => EngineEventKind::CommandUndone,
             EngineEvent::CommandRedone { .. } => EngineEventKind::CommandRedone,
             EngineEvent::RenderReset { .. } => EngineEventKind::RenderReset,
+            EngineEvent::LayersChanged { .. } => EngineEventKind::LayersChanged,
+            EngineEvent::TextureEvicted { .. } => EngineEventKind::TextureEvicted,
         }
     }
 }

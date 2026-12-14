@@ -41,7 +41,7 @@ use crate::event::{
 use crate::geometry::{Point, Rect, make_rect, point};
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::layout::SizeHint;
-use crate::paint::{self, CachePolicy};
+use crate::paint::CachePolicy;
 use crate::registry::PropertyValue;
 use crate::text::{EditCommand, KeyBindings};
 use crate::widget::{Behavior, ROOT_WIDGET_ID, VisualState, Widget, WidgetId};
@@ -53,6 +53,7 @@ use std::time::Duration;
 mod access;
 mod dnd;
 mod focus;
+mod layers;
 mod layout;
 mod modal;
 mod parts;
@@ -60,6 +61,7 @@ mod popup;
 mod scroll;
 mod tree;
 
+pub use layers::{AUTO_MAX_AREA, AUTO_SETTLE_PASSES, CacheHint, DEFAULT_TEXTURE_BUDGET};
 pub use modal::ModalStyle;
 
 /// The most times one frame lays out and arranges parts before drawing.  A composite whose
@@ -127,6 +129,8 @@ pub struct WidgetCache {
     /// The open pop-ups (menus), first opened first.  See [`WidgetCache::open_popup`].
     popups: Vec<popup::PopupFrame>,
     dnd: dnd::DndState,
+    /// Which `Widget`s keep a texture of their own, and the texture budget.
+    layers: layers::LayerState,
 }
 
 impl std::fmt::Debug for WidgetCache {
@@ -189,6 +193,7 @@ impl WidgetCache {
             modal_style: ModalStyle::default(),
             popups: Vec::new(),
             dnd: dnd::DndState::default(),
+            layers: layers::LayerState::default(),
         }
     }
 
@@ -1037,12 +1042,15 @@ impl WidgetCache {
     ///
     /// # Returns
     ///
-    /// `true` if a full redraw is pending, any `Widget` is invalidated, or layout is needed.
+    /// `true` if a full redraw is pending, any `Widget` is invalidated at any
+    /// [`Invalidation`](crate::widget::Invalidation) level, or a composite asked for its parts to
+    /// be arranged.
     pub fn needs_draw(&self) -> bool {
         self.needs_full_redraw
-            || self.cache.iter().any(|w| {
-                w.is_invalidated() || w.core().layout_dirty() || w.core().arrange_requested()
-            })
+            || self
+                .cache
+                .iter()
+                .any(|w| w.invalidation().is_some() || w.core().arrange_requested())
     }
 
     /// Sends an event to a `Widget`.  Disabled and hidden `Widget`s, and `Widget`s whose event mask
@@ -1634,23 +1642,6 @@ impl WidgetCache {
         }
     }
 
-    /// Paints a single `Widget` into its texture through the backend.
-    fn paint(&mut self, id: WidgetId, backend: &mut dyn Backend) {
-        let widget = &mut self.cache[id as usize];
-        let size = widget.get_size();
-
-        if size.w == 0 || size.h == 0 {
-            return;
-        }
-
-        let painter: &dyn Widget = widget.as_ref();
-
-        backend.paint_widget(id, size, &mut |p| {
-            painter.paint(p);
-            paint::state_overlay(p, painter);
-        });
-    }
-
     /// Queues the engine events the backend produced while painting (fonts loaded, glyph atlas
     /// pages added).
     fn queue_backend_notices(&mut self, backend: &mut dyn Backend) {
@@ -1668,10 +1659,15 @@ impl WidgetCache {
     /// that asked for it lay their parts out again, so painting sees the final sizes (see the
     /// [`layout`](crate::layout) and [`composite`](crate::composite) modules).
     ///
-    /// Every invalidated, visible `Widget` is repainted into its texture.  If any `Widget` changed (or
-    /// a full redraw was requested), the window is cleared and every visible `Widget`'s texture is
-    /// copied to the screen in drawing order.  Copying cached textures is cheap; repainting only
-    /// happens for `Widget`s that changed.
+    /// The visible `Widget`s are then split into layers, following each `Widget`'s
+    /// [`CacheHint`]: a `Widget` with a texture of its own, followed by the `Widget`s painted
+    /// into that texture.  Each texture with an invalidated `Widget` in it, or whose `Widget`s
+    /// changed or moved within it, is repainted.  If anything was repainted, a `Widget` was only
+    /// moved, shown or hidden ([`Invalidation::Composite`](crate::widget::Invalidation)), or a
+    /// full redraw was requested, the window is cleared and every texture is copied to the screen
+    /// in drawing order.  Copying cached textures is cheap; repainting only happens for the
+    /// textures that changed.  Finally the texture budget is enforced (see
+    /// [`WidgetCache::set_texture_budget`]).
     ///
     /// # Arguments
     ///
@@ -1683,7 +1679,8 @@ impl WidgetCache {
     /// changed.
     pub fn draw_loop(&mut self, backend: &mut dyn Backend) -> bool {
         // Removed `Widget`s never draw again, so their textures are destroyed first.
-        for id in self.released_textures.drain(..) {
+        for id in std::mem::take(&mut self.released_textures) {
+            self.forget_texture(id);
             backend.release_widget(id);
         }
 
@@ -1706,24 +1703,20 @@ impl WidgetCache {
         } else {
             self.draw_layers()
         };
-        let mut visible = vec![false; self.cache.len()];
         let mut redraw = self.needs_full_redraw;
 
-        for id in layers.iter().flat_map(|layer| &layer.ids) {
-            visible[*id as usize] = true;
+        // A `Widget` that was only moved, shown or hidden needs no repainting, only a new frame.
+        for widget in &mut self.cache {
+            redraw |= widget.core().composite_dirty();
+            widget.core_mut().set_composite_dirty(false);
         }
 
-        for (id, is_visible) in visible.into_iter().enumerate() {
-            // A `Widget` that is not visible (hidden, or inside a hidden ancestor) is not painted,
-            // so it stays invalidated until it is: showing its ancestor invalidates only the
-            // ancestor, and the parts below it (a scroll bar's arrows and track) must still be
-            // painted the first time they are seen.
-            if is_visible && self.cache[id].is_invalidated() {
-                self.paint(id as WidgetId, backend);
-                self.cache[id].set_invalidated(false);
-                redraw = true;
-            }
-        }
+        // A `Widget` that is not visible (hidden, or inside a hidden ancestor) is not painted,
+        // so it stays invalidated until it is: showing its ancestor does not repaint it, and the
+        // parts below it (a scroll bar's arrows and track) must still be painted the first time
+        // they are seen.
+        self.start_layer_pass(&layers);
+        redraw |= self.paint_layers(&layers, backend);
 
         self.queue_backend_notices(backend);
 
@@ -1747,7 +1740,7 @@ impl WidgetCache {
     }
 
     /// Copies the cached textures of one layer's `Widget`s into the frame, cropped to their
-    /// ancestors' bounds.
+    /// ancestors' bounds.  A `Widget` painted into an ancestor's texture is copied with it.
     ///
     /// # Arguments
     ///
@@ -1755,6 +1748,10 @@ impl WidgetCache {
     /// * `backend` - The backend composing the frame.
     fn draw_layer(&self, ids: &[WidgetId], backend: &mut dyn Backend) {
         for &id in ids {
+            if !self.layers.plan.is_host(id) {
+                continue;
+            }
+
             let Some(dest) = self.visible_rect(id) else {
                 continue;
             };

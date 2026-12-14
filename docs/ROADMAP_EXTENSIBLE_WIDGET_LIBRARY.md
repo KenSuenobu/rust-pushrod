@@ -793,6 +793,8 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### 1.20 (#113): Layers and invalidation: cache hints, texture memory budget, incremental pipeline
 
+**Status:** done (#113). `pushrod::cache::CacheHint { Own, Parent, Auto }` (`Widget::cache_hint`, `set_cache_hint`); `WidgetCache::texture_count`, `texture_memory`, `texture_budget`, `set_texture_budget`, `has_own_texture`; `pushrod::widget::Invalidation { Composite, Paint, Layout }` (`Widget::invalidate`, `invalidation`); `set_origin` and `set_hidden` only re-composite; engine events `LayersChanged` and `TextureEvicted`; benchmarks `gallery_textures` and `gallery_textures_own`. Tests in `tests/layers.rs` and `pushrod-sdl2/tests/layers.rs`; a Showcase page (Layers). Docs: `pushrod-docs/docs/concepts/layers-and-invalidation.md`.
+
 **Problem Statement.** Pushrod gives every widget its own texture. Cached layers avoid re-rendering unchanged content, but they cost GPU memory, and too many small layers can be slower than drawing into a parent. A toolkit is at heart an incremental computation engine: work should be redone only at the level that changed.
 
 **Solution / Scope.** Add `CacheHint { Own, Parent, Auto }` per widget: `Own` keeps a texture (a repaint boundary), `Parent` paints into the nearest ancestor's texture, `Auto` uses heuristics (size, repaint frequency, child count). A texture memory budget with LRU eviction frees textures of hidden or rarely changing widgets. Split invalidation into three levels: layout (size/position or text layout changed), paint (appearance changed), and composite (only position or visibility changed, so no repaint, just a re-blit). Report texture memory in benchmarks (7.7 (#115)).
