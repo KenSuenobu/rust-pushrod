@@ -22,7 +22,7 @@ jobs:
       matrix:
         target: [form_load, form_roundtrip, resource_set, mask_and_validate]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
         with:
