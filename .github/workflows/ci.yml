@@ -136,6 +136,71 @@ jobs:
       - name: Build with bundled
         run: cargo build -p pushrod-sdl2 --all-targets --features bundled
 
+  features:
+    # Every optional feature (issue #459): each alone must build, and every pair must pass the
+    # tests. `static-link` is left out (it can't be combined with `bundled`, see the `bundled` job)
+    # and `bundled` is checked on its own but left out of the powerset (SDL2 would be compiled from
+    # source for every combination).
+    name: Features (cargo hack, ${{ matrix.check }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [each-feature, powerset]
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-hack
+      - name: Each feature alone builds
+        if: matrix.check == 'each-feature'
+        run: cargo hack --each-feature --no-dev-deps --exclude-features static-link check -p pushrod -p pushrod-widgets -p pushrod-sdl2
+      - name: Every pair of features passes the tests
+        if: matrix.check == 'powerset'
+        run: cargo hack --feature-powerset --depth 2 --exclude-features bundled,static-link test -p pushrod -p pushrod-widgets -p pushrod-sdl2
+
+  minimal-versions:
+    # The lowest version each Cargo.toml requirement allows must still build, so a published crate
+    # never claims a dependency version it doesn't build with.
+    name: Minimal dependency versions (nightly)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+      - name: Resolve this workspace's direct dependencies to their lowest allowed versions
+        run: cargo +nightly update -Z direct-minimal-versions
+      - name: Check the workspace
+        run: cargo check --workspace
+      - name: Check the workspace with the optional parley and accesskit features
+        run: cargo check -p pushrod -p pushrod-widgets -p pushrod-sdl2 --features parley,accesskit
+
+  docsrs:
+    # The docs.rs build: the feature set from `[package.metadata.docs.rs]` and `--cfg docsrs`.
+    name: docs.rs build (nightly)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the docs of each published crate with its docs.rs features
+        env:
+          RUSTDOCFLAGS: --cfg docsrs -D warnings
+        run: |
+          cargo +nightly doc --no-deps -p pushrod --features parley
+          cargo +nightly doc --no-deps -p pushrod-widgets --features parley
+          cargo +nightly doc --no-deps -p pushrod-sdl2 --features parley
+
   golden:
     name: Golden-image rendering tests and showcase tour (Xvfb)
     runs-on: ubuntu-24.04
