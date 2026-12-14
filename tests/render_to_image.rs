@@ -229,6 +229,7 @@ fn the_engine_renders_the_root_at_any_scale() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "writes to the file system")]
 fn a_rendered_image_saves_as_a_png() {
     let (mut cache, parent, _) = panel();
     let mut backend = HeadlessBackend::new(size(100, 100));

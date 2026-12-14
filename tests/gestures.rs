@@ -269,7 +269,13 @@ fn a_saved_recording_replays_the_same_way() {
         original > 150.0,
         "a flick coasts past where the finger lifted: {original}"
     );
-    assert_eq!(run(&loaded), original);
+    // A tolerance, because Miri varies the last bits of some float results from run to run.
+    let replayed = run(&loaded);
+
+    assert!(
+        (replayed - original).abs() < 0.01,
+        "{replayed} is not {original}"
+    );
 }
 
 #[test]
