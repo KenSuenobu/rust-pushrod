@@ -39,6 +39,7 @@
 //! | `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
 //! | `pushrod.tab_view` | `pages` (one tab title per line) |
 //! | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
+//! | `pushrod.validation_summary` | `title` (optional) |
 //!
 //! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button`,
 //! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
@@ -395,6 +396,15 @@ pub fn register(registry: &mut WidgetRegistry) {
         done(TextField::new())
     });
     registry.register("pushrod.frame", |_| done(Frame::new()));
+    registry.register("pushrod.validation_summary", |p| {
+        let mut w = ValidationSummary::new();
+
+        if let Some(title) = p.get_text("title") {
+            w.set_title(title);
+        }
+
+        done(w)
+    });
     registry.register("pushrod.panel", |_| done(Panel::new()));
     registry.register_with_events("pushrod.list_view", LIST_VIEW_EVENTS, |p| {
         let mut w = ListView::new(VecModel::new(lines(
@@ -496,6 +506,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<ListView>("pushrod.list_view");
     writer.register_type::<TabView>("pushrod.tab_view");
     writer.register_type::<ScrollBar>("pushrod.scroll_bar");
+    writer.register_type::<ValidationSummary>("pushrod.validation_summary");
     writer.image_property("path");
     writer.image_property("image");
 }

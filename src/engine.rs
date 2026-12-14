@@ -2635,9 +2635,41 @@ impl<S> Engine<S> {
             name,
         )?;
 
+        // The form's stored validation may name string resources.
+        self.widget_cache.resolve_validation(&self.resources);
+
         self.restore_logged(Some(&handle.widget_ids()));
 
         Ok(handle)
+    }
+
+    /// Validates a form: from now on its fields are checked as the user edits them, invalid
+    /// fields are marked, and its default button is disabled while it shows an error.  See
+    /// [`crate::form::validation`].  Messages that are string resources are looked up in the
+    /// loaded resources, now and whenever [`set_resources`](Engine::set_resources) replaces them.
+    ///
+    /// # Arguments
+    ///
+    /// * `form` - The form's validation.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::form::validation::{FormValidation, Validator};
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(320, 200), 30);
+    /// let dialog = engine.add_widget(RootWidget::new(size(100, 100)));
+    ///
+    /// engine.set_validation(FormValidation::new(dialog).field(dialog, vec![Validator::required("Required")]));
+    ///
+    /// assert!(engine.widgets().validation(dialog).is_some());
+    /// ```
+    pub fn set_validation(&mut self, mut form: crate::form::validation::FormValidation) {
+        form.resolve(&self.resources);
+        self.widget_cache.set_validation(form);
     }
 
     /// Returns the resources the application loaded.
@@ -2666,6 +2698,7 @@ impl<S> Engine<S> {
         let sets = resources.sets();
 
         self.resources = resources;
+        self.widget_cache.resolve_validation(&self.resources);
         self.widget_cache
             .queue_event(Event::Engine(EngineEvent::ResourcesLoaded { sets }));
         self.apply_resource_strings();

@@ -58,6 +58,7 @@
 use super::format::{
     ChildLayout, FormFile, FormValue, LayoutSpec, NO_OBJECT, ObjectRecord, Property, SymbolKind,
 };
+use super::validation::{FormValidation, Validator};
 use crate::error::{Error, Result};
 use crate::event::{EngineEvent, Event};
 use crate::geometry::{point, size};
@@ -484,11 +485,64 @@ fn build(
 
                 widget.set_layout_params(params);
             }
-            Property::Named { .. } => {}
+            // Validators are installed with the whole form; see `stored_validation`.
+            Property::Named { .. } | Property::Validator(_) | Property::ValidationSettings(_) => {}
         }
     }
 
     Ok(widget)
+}
+
+/// Reads the validation stored with a form: the settings on its root and the validators of its
+/// objects.  The validation refers to object numbers, not widget IDs, until it is remapped.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `form` - The form's name, for errors.
+/// * `root` - The form's root object number.
+/// * `order` - The form's object numbers.
+///
+/// # Returns
+///
+/// The validation, or `None` if the form stores none.
+///
+/// # Errors
+///
+/// Returns an error naming the object when a validator cannot be read (such as a pattern that
+/// does not compile).
+fn stored_validation(
+    file: &FormFile,
+    form: &str,
+    root: u32,
+    order: &[u32],
+) -> Result<Option<FormValidation>> {
+    let mut validation = FormValidation::new(root);
+    let mut found = false;
+
+    for &number in order {
+        let record = &file.objects[number as usize];
+
+        for property in &record.properties {
+            match property {
+                Property::Validator(stored) => {
+                    let validator = Validator::from_record(stored).map_err(|e| {
+                        object_error(form, number, record, &format!("validator: {e}"))
+                    })?;
+
+                    validation.add_stored(number, validator, stored.when);
+                    found = true;
+                }
+                Property::ValidationSettings(settings) if number == root => {
+                    validation.apply_settings(settings);
+                    found = true;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    Ok(found.then_some(validation))
 }
 
 /// Loads a form into the widget tree.
@@ -503,7 +557,8 @@ fn build(
 ///
 /// # Returns
 ///
-/// The [`FormHandle`] for the new widgets.  Queues [`EngineEvent::FormLoaded`].
+/// The [`FormHandle`] for the new widgets.  Installs the validation stored with the form
+/// (`WidgetCache::set_validation`) and queues [`EngineEvent::FormLoaded`].
 ///
 /// # Errors
 ///
@@ -537,6 +592,8 @@ pub(crate) fn load(
     for &number in &order {
         built.push(build(registry, file, name, number)?);
     }
+
+    let validation = stored_validation(file, name, entry.root, &order)?;
 
     if cache.get(parent).is_none() {
         return Err(Error::UnknownWidget { id: parent });
@@ -587,6 +644,11 @@ pub(crate) fn load(
         names,
         actions,
     };
+
+    if let Some(mut validation) = validation {
+        validation.remap(|number| handle.ids.get(&number).copied());
+        cache.set_validation(validation);
+    }
 
     cache.queue_event(Event::Engine(EngineEvent::FormLoaded {
         form: name.to_string(),

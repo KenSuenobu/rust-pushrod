@@ -30,6 +30,7 @@ mod expander;
 mod file_chooser;
 mod focus;
 mod form_layout;
+mod form_validation;
 mod frame;
 mod gestures;
 mod glyph_button;
@@ -97,6 +98,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(form_layout::FormLayoutPage);
     registry.register(right_to_left::RightToLeftPage);
     registry.register(resource_form::ResourceFormPage);
+    registry.register(form_validation::FormValidationPage);
     registry.register(resources_by_id::ResourcesByIdPage);
     registry.register(text_field::TextFieldPage);
     registry.register(status_bar::StatusBarPage);

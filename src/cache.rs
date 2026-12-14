@@ -64,6 +64,7 @@ mod popup;
 mod scroll;
 mod touch;
 mod tree;
+mod validation;
 
 pub use layers::{AUTO_MAX_AREA, AUTO_SETTLE_PASSES, CacheHint, DEFAULT_TEXTURE_BUDGET};
 pub use modal::ModalStyle;
@@ -139,6 +140,8 @@ pub struct WidgetCache {
     released_textures: Vec<WidgetId>,
     layout_hints: HashMap<WidgetId, SizeHint>,
     modals: Vec<modal::ModalFrame>,
+    /// The validated forms; see [`WidgetCache::set_validation`].
+    validations: Vec<validation::FormState>,
     modal_style: ModalStyle,
     /// The open pop-ups (menus), first opened first.  See [`WidgetCache::open_popup`].
     popups: Vec<popup::PopupFrame>,
@@ -214,6 +217,7 @@ impl WidgetCache {
             released_textures: Vec::new(),
             layout_hints: HashMap::new(),
             modals: Vec::new(),
+            validations: Vec::new(),
             modal_style: ModalStyle::default(),
             popups: Vec::new(),
             dnd: dnd::DndState::default(),
@@ -995,9 +999,15 @@ impl WidgetCache {
             self.clipboard_write = Some(text);
         }
 
+        let focus_request = ctx.take_focus_request();
         let events = self.apply_exclusive(ctx.into_events());
 
+        self.validate_on(&events);
         self.dismiss_on(&events);
+
+        if let Some(id) = focus_request {
+            self.set_focus(id);
+        }
 
         events
     }

@@ -476,6 +476,7 @@ fn shared_string(count: usize, len: usize) -> Vec<u8> {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "decodes tens of megabytes, too slow under Miri")]
 fn a_string_copied_past_the_decode_limit_is_too_large() {
     // 300 copies of 256 KiB is 75 MiB, over the 64 MiB limit; the file is about 260 KiB.
     let bytes = shared_string(300, 256 * 1024);
@@ -488,6 +489,7 @@ fn a_string_copied_past_the_decode_limit_is_too_large() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "decodes tens of megabytes, too slow under Miri")]
 fn a_string_copied_within_the_decode_limit_loads() {
     // 200 copies of 256 KiB is 50 MiB, under the limit.
     let bytes = shared_string(200, 256 * 1024);
@@ -497,6 +499,7 @@ fn a_string_copied_within_the_decode_limit_loads() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "decodes tens of megabytes, too slow under Miri")]
 fn a_property_block_shared_by_many_objects_is_too_large() {
     // 2,000 objects all pointing at one block of 1,000 properties: the file is about 110 KiB,
     // but decoding it would build two million properties.

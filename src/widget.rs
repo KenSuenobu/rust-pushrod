@@ -52,6 +52,7 @@ use crate::composite::Composite;
 use crate::controllers::{Controller, ControllerEvent, Controllers};
 use crate::error::Result;
 use crate::event::{Event, EventCtx, EventMask, Propagation};
+use crate::form::validation::ValidationError;
 use crate::geometry::{Point, Rect, Size};
 use crate::input::TextInputPurpose;
 use crate::layout::{Anchors, Layout, LayoutDirection, LayoutParams, SizeHint};
@@ -1413,6 +1414,33 @@ pub trait Widget: Any {
     /// its content, overrides it, usually to call
     /// [`request_arrange_parts`](Widget::request_arrange_parts).  The default does nothing.
     fn descendant_changed(&mut self) {}
+
+    /// Shows or clears this field's validation error (see [`crate::form::validation`]).  The
+    /// `WidgetCache` calls it when a check of the field fails or passes again.
+    ///
+    /// A field that can show an error overrides it: a text field draws an error outline and the
+    /// message under its edit box, and adds the message to its accessible description.  The
+    /// default does nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `message` - The message to show, or `None` when the field is valid.
+    fn set_validation_message(&mut self, message: Option<&str>) {
+        let _ = message;
+    }
+
+    /// Gives this `Widget` the errors of the validated form it belongs to.  The `WidgetCache`
+    /// calls it on every `Widget` of the form whenever the errors shown change, with an empty list
+    /// until the form has been submitted once.
+    ///
+    /// An error summary overrides it to list them.  The default does nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `errors` - The form's errors, in field order.
+    fn set_validation_errors(&mut self, errors: &[ValidationError]) {
+        let _ = errors;
+    }
 
     /// Tells the `Widget` that the user interface's locale changed, or that the application
     /// replaced one of Pushrod's own strings.  The engine calls it on every `Widget` before

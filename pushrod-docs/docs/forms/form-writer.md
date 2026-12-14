@@ -70,6 +70,7 @@ A widget does not know its registry name, so tell the writer which Rust type is 
 | Properties | Everything `Widget::properties()` lists, except the ones the record already holds (`x`, `y`, `width`, `height`, `hidden`, `enabled`, `behavior`, `state`, and the layout parameters). |
 | A container's layout | `Column` and `Row` (spacing and one margin for all sides). A layout the format cannot store, such as `Column::align` or different margins per side, is an `Error::FormFile`. |
 | A child's layout parameters | Only when they differ from the defaults. |
+| Validation | Each written field's validators, and the settings of a validated form whose root is written (see [Form validation](../concepts/validation.md#form-files)). A default button that validation disabled is stored enabled. |
 | **Composite parts** | **Not written.** A composite is saved as its own type and rebuilt when it is created. |
 | Strings | Once each, by the file's string pool. |
 | Images | Once each, in the image pool. |

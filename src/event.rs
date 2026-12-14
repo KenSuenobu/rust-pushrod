@@ -452,6 +452,10 @@ pub enum EngineEventKind {
     PointerStyleChanged,
     /// See [`EngineEvent::BusyChanged`].
     BusyChanged,
+    /// See [`EngineEvent::ValidationChanged`].
+    ValidationChanged,
+    /// See [`EngineEvent::ValidationFailed`].
+    ValidationFailed,
     /// See [`EngineEvent::LocaleChanged`].
     LocaleChanged,
     /// See [`EngineEvent::StringChanged`].
@@ -906,6 +910,22 @@ pub enum EngineEvent {
         /// The new state.
         busy: Busy,
     },
+    /// A field of a validated form became valid or invalid, or its message changed (see
+    /// [`crate::form::validation`]).
+    ValidationChanged {
+        /// The field.
+        id: WidgetId,
+        /// Whether the field is now valid.
+        valid: bool,
+        /// The message the field shows; empty when it is valid.
+        message: String,
+    },
+    /// Submitting a form (pressing its default button, or `WidgetCache::validate_form`) found
+    /// invalid fields; the form stays open and its errors are shown.
+    ValidationFailed {
+        /// How many fields are invalid.
+        count: usize,
+    },
     /// The user interface's locale changed: detected from the operating system as the run loop
     /// started, or set with [`Engine::set_locale`](crate::engine::Engine::set_locale).  Numbers,
     /// dates and Pushrod's own text were redrawn in the new locale.  See the
@@ -1041,6 +1061,8 @@ impl EngineEvent {
             }
             EngineEvent::PointerStyleChanged { .. } => EngineEventKind::PointerStyleChanged,
             EngineEvent::BusyChanged { .. } => EngineEventKind::BusyChanged,
+            EngineEvent::ValidationChanged { .. } => EngineEventKind::ValidationChanged,
+            EngineEvent::ValidationFailed { .. } => EngineEventKind::ValidationFailed,
             EngineEvent::LocaleChanged { .. } => EngineEventKind::LocaleChanged,
             EngineEvent::StringChanged { .. } => EngineEventKind::StringChanged,
             EngineEvent::LayoutDirectionChanged { .. } => EngineEventKind::LayoutDirectionChanged,
@@ -1790,6 +1812,7 @@ pub struct EventCtx {
     primary_selection: bool,
     key_bindings: Rc<KeyBindings>,
     history_requests: Vec<EditCommand>,
+    focus_request: Option<WidgetId>,
 }
 
 impl EventCtx {
@@ -1918,6 +1941,29 @@ impl EventCtx {
     /// * `on` - Whether the primary selection is in use.
     pub(crate) fn set_primary_selection(&mut self, on: bool) {
         self.primary_selection = on;
+    }
+
+    /// Asks to move the keyboard focus to another `Widget`, such as the field an error summary
+    /// entry names.  After the handler returns, the engine focuses it as `WidgetCache::set_focus`
+    /// does (a `Widget` that cannot take the focus is ignored).  The last request wins.  Does
+    /// nothing outside event handling.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` to focus.
+    pub fn request_focus(&mut self, id: WidgetId) {
+        if self.source.is_some() {
+            self.focus_request = Some(id);
+        }
+    }
+
+    /// Takes the focus request a `Widget` made.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget` to focus, if one was asked for.
+    pub(crate) fn take_focus_request(&mut self) -> Option<WidgetId> {
+        self.focus_request.take()
     }
 
     /// Asks to paste, for the `Widget` currently handling an event.

@@ -453,6 +453,52 @@ fn the_pointer_shapes_page_shows_each_shape_and_switches_styles_and_busy_states(
 }
 
 #[test]
+fn the_form_validation_page_marks_a_left_field_and_refuses_ok_until_fixed() {
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Form Validation");
+    let form = children_of_type::<Panel>(&mut engine, root)[0];
+    let fields = children_of_type::<TextField>(&mut engine, form);
+    let (name, email) = (fields[0], fields[1]);
+    let bar = children_of_type::<Panel>(&mut engine, form)[0];
+    let ok = children_of_type::<Button>(&mut engine, bar)[0];
+    let status = *children_of_type::<Text>(&mut engine, root).last().unwrap();
+    let message = |engine: &mut Engine<ShowcaseState>, id| {
+        engine
+            .widgets()
+            .get_as::<TextField>(id)
+            .unwrap()
+            .validation_message()
+            .map(str::to_string)
+    };
+
+    // Typing marks nothing; leaving the field marks it and turns OK off.
+    click_widget(&mut engine, &mut state, email);
+    engine.dispatch(InputEvent::Text("jo@".into()), &mut state);
+    assert_eq!(message(&mut engine, email), None);
+
+    click_widget(&mut engine, &mut state, name);
+    assert_eq!(
+        message(&mut engine, email).as_deref(),
+        Some("Enter a whole address, like jo@example.com")
+    );
+    assert!(!engine.widgets().get(ok).unwrap().is_enabled());
+
+    // Fixing both turns OK on, and OK saves.
+    engine.dispatch(InputEvent::Text("Jo Example".into()), &mut state);
+    click_widget(&mut engine, &mut state, email);
+    engine.dispatch(InputEvent::Text("example.com".into()), &mut state);
+    settle(&mut engine);
+    assert_eq!(message(&mut engine, email), None);
+    assert!(engine.widgets().get(ok).unwrap().is_enabled());
+
+    click_widget(&mut engine, &mut state, ok);
+    assert_eq!(
+        engine.widgets().get_as::<Text>(status).unwrap().get_text(),
+        "Saved Jo Example <jo@example.com>"
+    );
+}
+
+#[test]
 fn the_localization_page_switches_the_application_locale() {
     use pushrod::widget::Widget;
     use pushrod_widgets::frame::Frame;

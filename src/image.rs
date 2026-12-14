@@ -161,6 +161,10 @@ impl Image {
     ///
     /// * `path` - Where to write the file; it is created or replaced.
     ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the file is written.
+    ///
     /// # Errors
     ///
     /// Returns [`Error::Image`] naming `path` if the image cannot be encoded or the file cannot
@@ -219,6 +223,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "writes to the file system")]
     fn save_png_names_the_path_on_failure() {
         let image = Image::new(1, 1, vec![0; 4]).unwrap();
         let error = image.save_png("/nonexistent-dir/x.png").unwrap_err();
