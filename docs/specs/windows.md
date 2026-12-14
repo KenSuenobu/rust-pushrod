@@ -13,7 +13,9 @@ the plan, and #82 may refine them as long as nothing in 1.0 has to change.
 
 - **One engine per window.** Each operating-system window has its own `Engine<S>`: its own
   widget tree, widget IDs, focus, modal dialogs, timers, title, event mask, actions, undo stack,
-  `Sender`, and state file. Nothing in an `Engine` is shared with another window.
+  `Sender`, and state file. The one exception is the locale and the replaced built-in strings:
+  they belong to the UI thread, so every window shares them. Opening a window **must not** reset
+  them, and a change **must** reach every window *(1.x)*.
 - **One backend per window.** Each window has its own `Backend`. A backend crate that needs one
   shared system context (SDL has one per process) keeps it inside the crate; the `Backend` trait
   does not change.
@@ -57,6 +59,9 @@ let state = pushrod_sdl2::run(engine, WindowSettings::new("Inventory", size(640,
 - The application reads system events, finds the window each belongs to, and passes it to that
   window's engine *(1.x)*. Events with no window (a timer, a wake from another thread) go to the
   engine that owns the timer or the `Sender`.
+- A quit request for the whole application names no window. The application passes
+  `InputEvent::Quit` to every window in turn: each asks its own close-request callbacks, and a
+  window that answers `Stay` stays open *(1.x)*.
 - **Events carry no window ID.** `Event`, `InputEvent`, and `EngineEvent` are about the engine
   that receives them, so `Event::WindowResized { size }`, `Event::WindowFocusChanged { focused }`,
   and `Event::CloseRequested` keep their fields in 1.x. A callback learns its window from its
@@ -108,7 +113,8 @@ sequenceDiagram
         E-->>A: stays open (CloseVetoed)
     else all answer Close
         E-->>A: stopped
-        A->>A: drop window 2, emit WindowClosed
+        A->>E: emit WindowClosed
+        A->>A: drop window 2
         A->>A: no windows left? end run and return S
     end
 ```
@@ -147,5 +153,6 @@ multi-window entry.
 | `Backend` | No: one backend per window | None |
 | `Sender` | No: posts to its own engine | None |
 | `SavedState`, `WindowPlacement` | No: one state file per window | None |
+| `Engine::set_locale`, `Engine::set_string`, `Ui::set_locale`, `Ui::set_string` | Locale and replaced strings are per UI thread, shared by every window; `Engine::new` resets them | None in 1.0; #82 must not reset them when a window opens, and must send a change to every window |
 
 Conformance: `tests/conformance/windows.rs`.
