@@ -82,6 +82,7 @@ pub mod color;
 pub mod composite;
 pub mod controllers;
 pub mod dnd;
+pub mod drawing_mode;
 pub mod engine;
 pub mod error;
 pub mod event;

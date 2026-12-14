@@ -35,9 +35,13 @@
 //! * **Positions** can be read with [`SplitView::positions`] and set with
 //!   [`SplitView::set_position`], for example to save and restore them.
 //!
-//! In **outline mode** ([`SplitView::set_outline_mode`]) only a line follows the pointer while
-//! a divider is dragged; the panes are resized once, when the button is released.  Otherwise
-//! the panes follow the pointer.
+//! In **outline mode** only a line follows the pointer while a divider is dragged; the panes are
+//! resized once, when the button is released.  Otherwise the panes follow the pointer.  The
+//! split view follows the engine's [drawing mode](pushrod::drawing_mode)
+//! ([`Engine::set_drawing_mode`](pushrod::engine::Engine::set_drawing_mode)) unless it has one
+//! of its own ([`SplitView::set_outline_mode`], or
+//! [`Widget::set_drawing_mode`]).  A drag finishes in
+//! the mode it started in.
 //!
 //! It emits `ValueChanged { id }` when the user moves a divider (on release in outline mode)
 //! and when a double-click collapses or restores a pane; read the new layout with
@@ -59,6 +63,7 @@ use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
+use pushrod::drawing_mode::DrawingMode;
 use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::MouseButton;
@@ -309,6 +314,8 @@ struct Drag {
     start_size: u32,
     /// Where the pane before the divider would end now, in outline mode.
     wanted: i64,
+    /// Whether the drag is in outline mode, as the drawing mode was at the press.
+    outline: bool,
 }
 
 /// Panes with draggable dividers between them.  See the [module documentation](self).
@@ -334,7 +341,6 @@ pub struct SplitView {
     parts: PartList,
     direction: SplitDirection,
     panes: Vec<PaneState>,
-    outline_mode: bool,
     drag: Option<Drag>,
     /// The length the panes were last fitted to; `None` until the first arrangement.
     fitted: Option<u32>,
@@ -447,6 +453,7 @@ impl Widget for SplitView {
                         start: self.along(*position),
                         start_size: self.panes[divider].size,
                         wanted: i64::from(self.panes[divider].size),
+                        outline: self.effective_drawing_mode(ctx).is_outline(),
                     });
                 }
 
@@ -459,7 +466,7 @@ impl Widget for SplitView {
                 let wanted =
                     i64::from(drag.start_size) + i64::from(self.along(*position) - drag.start);
 
-                if self.outline_mode {
+                if drag.outline {
                     drag.wanted = wanted;
                     self.drag = Some(drag);
                     self.request_arrange_parts();
@@ -477,8 +484,7 @@ impl Widget for SplitView {
                     return Propagation::Continue;
                 };
 
-                if self.outline_mode
-                    && sizing::move_divider(&mut self.panes, drag.divider, drag.wanted)
+                if drag.outline && sizing::move_divider(&mut self.panes, drag.divider, drag.wanted)
                 {
                     self.changed(ctx);
                 } else {
@@ -570,7 +576,7 @@ impl Composite for SplitView {
             set_hidden(cache, *id, pane.collapsed.is_some());
         }
 
-        let dragging = self.outline_mode && self.drag.is_some();
+        let dragging = self.drag.is_some_and(|drag| drag.outline);
 
         if let Some(outline) = self.parts.get(OUTLINE_PART) {
             set_hidden(cache, outline, !dragging);
@@ -654,7 +660,6 @@ impl SplitView {
             parts: PartList::new(),
             direction,
             panes: Vec::new(),
-            outline_mode: false,
             drag: None,
             fitted: None,
         };
@@ -736,28 +741,35 @@ impl SplitView {
     /// The split view, for chaining.
     #[must_use]
     pub fn outline_mode(mut self) -> Self {
-        self.outline_mode = true;
+        self.set_outline_mode(true);
         self
     }
 
     /// Switches outline drawing mode.  In outline mode a dragged divider leaves the panes alone
     /// and only a line follows the pointer; the panes are resized, and `ValueChanged` is
-    /// emitted, once on release.  Otherwise the panes follow the pointer.
+    /// emitted, once on release.  Otherwise the panes follow the pointer.  A drag in progress
+    /// finishes in the mode it started in.
+    ///
+    /// This is the split view's own [drawing mode](pushrod::drawing_mode): `true` sets it to
+    /// [`DrawingMode::Outline`], and `false` removes it, so the split view follows the engine's
+    /// mode again (live unless the application chose otherwise).
     ///
     /// # Arguments
     ///
-    /// * `outline` - `true` for outline mode, `false` for live.
+    /// * `outline` - `true` for outline mode, `false` to follow the engine.
     pub fn set_outline_mode(&mut self, outline: bool) {
-        self.outline_mode = outline;
+        self.set_drawing_mode(outline.then_some(DrawingMode::Outline));
     }
 
-    /// Returns whether the split view is in outline drawing mode.
+    /// Returns whether the split view has outline mode of its own
+    /// ([`SplitView::set_outline_mode`]).  It may still drag in outline mode when it follows an
+    /// engine in outline mode.
     ///
     /// # Returns
     ///
-    /// `true` in outline mode.
+    /// `true` when its own drawing mode is [`DrawingMode::Outline`].
     pub fn is_outline_mode(&self) -> bool {
-        self.outline_mode
+        self.drawing_mode() == Some(DrawingMode::Outline)
     }
 
     /// Returns which way the panes are arranged.

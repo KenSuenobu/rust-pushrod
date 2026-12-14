@@ -18,6 +18,7 @@
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::color::Color;
 use pushrod::composite::TypedParts;
+use pushrod::drawing_mode::DrawingMode;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
@@ -849,4 +850,49 @@ fn trackpad_fractions_and_a_dragged_finger_scroll_the_rows() {
 
     assert_eq!(f.table().top_row(), 5);
     assert!(f.table().selected_rows().is_empty());
+}
+
+#[test]
+fn in_outline_mode_a_column_edge_moves_an_outline_and_resizes_once() {
+    let mut f = Fixture::files(5);
+    let start = point(X + 150 - 2, Y + 10);
+
+    f.engine.set_drawing_mode(DrawingMode::Outline);
+    f.send(InputEvent::MouseMove { position: start });
+    f.send(InputEvent::MouseDown {
+        position: start,
+        button: MouseButton::Left,
+        clicks: 1,
+    });
+    f.send(InputEvent::MouseMove {
+        position: point(start.x + 30, start.y),
+    });
+
+    // The column waits for the release; a dotted outline shows its new width.
+    assert_eq!(f.table().columns()[0].width, 150);
+    assert_eq!(
+        f.engine.widgets().drag_outline(),
+        Some(Rect::new(X + 1, Y + 1, 180, 124))
+    );
+
+    f.send(InputEvent::MouseUp {
+        position: point(start.x + 30, start.y),
+        button: MouseButton::Left,
+        clicks: 1,
+    });
+
+    assert_eq!(f.table().columns()[0].width, 180);
+    assert_eq!(f.engine.widgets().drag_outline(), None);
+    assert_eq!(f.log, vec!["resize 0 180"]);
+}
+
+#[test]
+fn in_outline_mode_the_outline_respects_the_minimum() {
+    let mut f = Fixture::files(5);
+
+    f.engine.set_drawing_mode(DrawingMode::Outline);
+    f.drag_edge(150, -500);
+
+    assert_eq!(f.table().columns()[0].width, 24);
+    assert_eq!(f.log, vec!["resize 0 24"]);
 }

@@ -33,6 +33,10 @@
 //! dragging, and for each key press), and `EditingFinished { id }` when the mouse button is
 //! released.  Changing the value with [`Slider::set_value`] emits nothing.
 //!
+//! In outline [drawing mode](pushrod::drawing_mode) the knob still follows the pointer, but a
+//! drag emits a single `ValueChanged` on release (before `EditingFinished`), so what depends on
+//! the value is updated once.  The mode in effect at the press holds until the release.
+//!
 //! A horizontal slider has its minimum on the left; a vertical one has it at the bottom.
 
 use pushrod::accessibility::{AccessActions, AccessInfo, NumericValue, Role};
@@ -96,6 +100,10 @@ pub struct Slider {
     show_value: bool,
     pressed: bool,
     grab: i32,
+    /// Whether the drag in progress is in outline mode, as the drawing mode was at the press.
+    outline: bool,
+    /// Whether the value changed during an outline drag, so `ValueChanged` is due on release.
+    unannounced: bool,
 }
 
 impl Widget for Slider {
@@ -322,6 +330,8 @@ impl Widget for Slider {
                     0
                 };
                 self.pressed = true;
+                self.outline = self.effective_drawing_mode(ctx).is_outline();
+                self.unannounced = false;
                 self.set_invalidated(true);
                 self.follow(local.x, local.y, ctx);
                 Propagation::Stop
@@ -340,6 +350,12 @@ impl Widget for Slider {
             } if self.pressed => {
                 self.pressed = false;
                 self.set_invalidated(true);
+
+                // Outline mode: the change is announced once, now.
+                if std::mem::take(&mut self.unannounced) {
+                    ctx.emit(Event::ValueChanged { id: self.get_id() });
+                }
+
                 ctx.emit(Event::EditingFinished { id: self.get_id() });
                 Propagation::Stop
             }
@@ -386,6 +402,8 @@ impl Slider {
             show_value: false,
             pressed: false,
             grab: 0,
+            outline: false,
+            unannounced: false,
         };
 
         slider.set_behavior(Behavior::FOCUSABLE);
@@ -816,14 +834,19 @@ impl Slider {
     }
 
     /// Sets a new value and, if it differs from the current one, invalidates the slider and
-    /// emits `ValueChanged`.
+    /// emits `ValueChanged`, or, during a drag in outline mode, leaves it for the release.
     fn change_to(&mut self, value: f64, ctx: &mut EventCtx) {
         let value = self.snap(value);
 
         if value != self.value {
             self.value = value;
             self.set_invalidated(true);
-            ctx.emit(Event::ValueChanged { id: self.get_id() });
+
+            if self.pressed && self.outline {
+                self.unannounced = true;
+            } else {
+                ctx.emit(Event::ValueChanged { id: self.get_id() });
+            }
         }
     }
 

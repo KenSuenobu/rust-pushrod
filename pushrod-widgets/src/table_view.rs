@@ -37,7 +37,8 @@
 //!   ascending the first time and then alternating.  The view does not reorder anything itself, so
 //!   a model that sorts on a server or from an index works the same as [`VecTable`].
 //! * **Resizing:** drag the right edge of a header.  The width never goes below the column's
-//!   minimum.
+//!   minimum.  In outline [drawing mode](pushrod::drawing_mode) only a dotted outline of the
+//!   column follows the pointer, and the column is resized once, on release.
 //! * **Touch and trackpad:** a trackpad scrolls by fractions of a row, one finger dragged on a
 //!   touch screen scrolls rather than selects (a tap still selects), and after a flick the rows
 //!   coast and slow down ([`TableView::set_kinetic`]); never while motion is reduced.
@@ -993,6 +994,10 @@ struct Drag {
     column: usize,
     start_x: i32,
     start_width: u32,
+    /// Whether the drag is in outline mode, as the drawing mode was at the press.
+    outline: bool,
+    /// The width the column would have now, in outline mode.
+    wanted: u32,
 }
 
 /// A multi-column table of rows from a [`TableModel`].
@@ -1261,10 +1266,20 @@ impl Widget for TableView {
                 Propagation::Stop
             }
             Event::PointerMoved { position, .. } if self.drag.is_some() => {
-                if let Some(drag) = self.drag {
+                if let Some(mut drag) = self.drag {
                     let wanted = i64::from(drag.start_width) + i64::from(position.x - drag.start_x);
+                    let wanted = wanted.clamp(0, i64::from(u32::MAX)) as u32;
 
-                    self.apply_width(drag.column, wanted.clamp(0, i64::from(u32::MAX)) as u32);
+                    if drag.outline {
+                        drag.wanted = wanted.max(self.columns[drag.column].min_width);
+                        self.drag = Some(drag);
+
+                        if let Some(bounds) = self.column_outline(drag, ctx) {
+                            ctx.show_drag_outline(bounds);
+                        }
+                    } else {
+                        self.apply_width(drag.column, wanted);
+                    }
                 }
 
                 Propagation::Stop
@@ -1273,7 +1288,14 @@ impl Widget for TableView {
                 button: MouseButton::Left,
                 ..
             } if self.drag.is_some() => {
-                if let Some(drag) = self.drag.take()
+                let drag = self.drag.take();
+
+                // Outline mode: the one real resize happens now.
+                if let Some(drag) = drag.filter(|drag| drag.outline) {
+                    self.apply_width(drag.column, drag.wanted);
+                }
+
+                if let Some(drag) = drag
                     && let Some(column) = self.columns.get(drag.column)
                     && column.width != drag.start_width
                 {
@@ -2294,6 +2316,28 @@ impl TableView {
         slots
     }
 
+    /// Returns where the drag outline goes while a column edge is dragged in outline mode: the
+    /// column at its new width, from the header to the bottom of the rows.
+    ///
+    /// # Arguments
+    ///
+    /// * `drag` - The drag in progress.
+    /// * `ctx` - The event context; its origin is the table's window position.
+    ///
+    /// # Returns
+    ///
+    /// The outline in window coordinates, or `None` if the column is not on screen.
+    fn column_outline(&self, drag: Drag, ctx: &EventCtx) -> Option<Rect> {
+        let slot = self.slots().get(drag.column).copied()?;
+
+        Some(Rect::new(
+            ctx.origin().x + self.content_left() + slot.x,
+            ctx.origin().y + FRAME as i32,
+            drag.wanted,
+            self.get_size().h.saturating_sub(2 * FRAME),
+        ))
+    }
+
     /// Sets a column's width, never below its minimum, and lays the parts out again.
     ///
     /// # Arguments
@@ -2417,6 +2461,8 @@ impl TableView {
                 column,
                 start_x: window_x,
                 start_width: self.columns[column].width,
+                outline: self.effective_drawing_mode(ctx).is_outline(),
+                wanted: self.columns[column].width,
             });
 
             return;

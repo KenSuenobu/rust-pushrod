@@ -18,6 +18,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#95] Event filters: watch or swallow another widget's input [kenji]
+- [#105] Drawing modes: live, outline, or auto feedback while dragging [kenji]
 
 ### Changed
 

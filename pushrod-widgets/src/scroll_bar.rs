@@ -42,6 +42,10 @@
 //!
 //! It emits `ValueChanged { id }` each time the value actually changes; read the new value with
 //! [`ScrollBar::get_value`].  Changing the value with [`ScrollBar::set_value`] emits nothing.
+//!
+//! In outline [drawing mode](pushrod::drawing_mode) the thumb still follows the pointer, but a
+//! thumb drag emits a single `ValueChanged` on release, so the scrolled content is moved and
+//! repainted once.  The mode in effect at the press holds until the release.
 
 use crate::frame::Frame;
 use crate::glyph_button::GlyphButton;
@@ -141,6 +145,11 @@ pub struct ScrollBar {
     dragging: bool,
     /// While dragging, the pointer's distance from the start of the thumb, along the track.
     grab: i32,
+    /// Whether the thumb drag in progress is in outline mode, as the drawing mode was at the
+    /// press.
+    outline: bool,
+    /// Whether the value changed during an outline drag, so `ValueChanged` is due on release.
+    unannounced: bool,
 }
 
 impl Widget for ScrollBar {
@@ -274,6 +283,8 @@ impl Widget for ScrollBar {
                 if self.thumb_bounds().contains(x, y) {
                     self.dragging = true;
                     self.grab = at - thumb_start;
+                    self.outline = self.effective_drawing_mode(ctx).is_outline();
+                    self.unannounced = false;
                 } else if at < thumb_start {
                     self.change_to(self.value - self.page_step(), ctx);
                 } else {
@@ -293,6 +304,12 @@ impl Widget for ScrollBar {
                 ..
             } if self.dragging => {
                 self.dragging = false;
+
+                // Outline mode: the change is announced once, now.
+                if std::mem::take(&mut self.unannounced) {
+                    ctx.emit(Event::ValueChanged { id: self.get_id() });
+                }
+
                 Propagation::Stop
             }
             _ => Propagation::Continue,
@@ -476,6 +493,8 @@ impl ScrollBar {
             step: DEFAULT_STEP,
             dragging: false,
             grab: 0,
+            outline: false,
+            unannounced: false,
         }
     }
 
@@ -786,14 +805,19 @@ impl ScrollBar {
     }
 
     /// Sets a new value (clamped) and, if it differs from the current one, moves the thumb and
-    /// emits `ValueChanged`.
+    /// emits `ValueChanged`, or, during a thumb drag in outline mode, leaves it for the release.
     fn change_to(&mut self, value: f64, ctx: &mut EventCtx) {
         let value = clamp_unit(value, self.value);
 
         if value != self.value {
             self.value = value;
             self.request_arrange_parts();
-            ctx.emit(Event::ValueChanged { id: self.get_id() });
+
+            if self.dragging && self.outline {
+                self.unannounced = true;
+            } else {
+                ctx.emit(Event::ValueChanged { id: self.get_id() });
+            }
         }
     }
 }
