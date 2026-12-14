@@ -182,6 +182,22 @@ jobs:
         # An explicit target keeps build scripts and proc macros out of the sanitizer.
         run: xvfb-run -a cargo +nightly test -p pushrod-sdl2 --lib --tests --target x86_64-unknown-linux-gnu
 
+  miri:
+    # Undefined behavior in the core crate (issue #460): runs the core crate's tests under Miri,
+    # which stops at an invalid memory access.  The core crate needs no SDL.  Tests that need the
+    # file system or a child process are marked `#[cfg_attr(miri, ignore = "...")]`.  See
+    # pushrod-docs/docs/contributing/memory-and-safety.md.
+    name: Miri (core crate tests, nightly)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - uses: Swatinem/rust-cache@v2
+      - name: Core crate tests under Miri
+        run: cargo +nightly miri test -p pushrod
+
   benchmarks:
     name: Performance benchmarks (stored baseline)
     runs-on: ubuntu-24.04

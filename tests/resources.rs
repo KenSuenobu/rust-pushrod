@@ -88,6 +88,7 @@ fn write_sample(name: &str) -> std::path::PathBuf {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn file_and_embedded_bytes_give_the_same_results() {
     let path = write_sample("same.prsc");
     let from_file = Resources::load(&path).unwrap();
@@ -186,6 +187,7 @@ fn an_image_is_one_shared_upload_key() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn malformed_input_is_an_error_never_a_panic() {
     let good = sample("Hello").to_bytes().unwrap();
 

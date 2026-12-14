@@ -7,7 +7,7 @@ title: "Engineering: memory and safety"
 
 Pushrod's widgets and core are safe Rust. The only `unsafe` code lives in the SDL2 backend,
 `pushrod-sdl2`, and most of it is about one thing: GPU textures that are freed by hand. This
-page explains why, how the soak test and the AddressSanitizer job check it, and the rules for
+page explains why, how the soak test, the AddressSanitizer job and the Miri job check it, and the rules for
 `unsafe` code in each crate.
 
 ## Why textures are freed by hand
@@ -117,6 +117,43 @@ RUSTFLAGS=-Zsanitizer=address ASAN_OPTIONS=detect_leaks=0 \
 
 The sanitizer is available on Linux and macOS with a nightly toolchain; the same command runs
 locally.
+
+## The Miri job
+
+The core crate, `pushrod`, does not depend on SDL: its widget cache, geometry, undo stack,
+layout, form reader and writer, and resource sets are pure Rust. The **Miri** job in CI runs
+its tests under [Miri](https://github.com/rust-lang/miri), which stops at undefined behavior
+and invalid memory accesses that ordinary tests miss:
+
+```bash
+rustup +nightly component add miri
+cargo +nightly miri test -p pushrod
+```
+
+Miri is slow, so while working on one test, name it: `cargo +nightly miri test -p pushrod
+--test form_codegen generates_a_module`.
+
+Miri cannot touch the file system or start a process, so a test that does either is skipped
+under Miri with a reason:
+
+```rust
+#[test]
+#[cfg_attr(miri, ignore = "spawns a process, which Miri cannot run")]
+fn output_is_rustfmt_clean() { /* ... */ }
+```
+
+Every ignored test needs a reason, and fewer than 10% of the core tests may be ignored. The
+pure code generator tests in `tests/form_codegen.rs` run under Miri.
+
+```mermaid
+flowchart LR
+    T[cargo miri test -p pushrod] --> P{Needs files or a process?}
+    P -- no --> R[Runs under Miri]
+    P -- yes --> I["Ignored: cfg_attr(miri, ignore = reason)"]
+    R --> U{Undefined behavior?}
+    U -- yes --> F[Job fails]
+    U -- no --> OK[Job passes]
+```
 
 ## Rules for `unsafe` code
 
