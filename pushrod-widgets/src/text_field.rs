@@ -175,6 +175,7 @@ const MASK_CHAR: char = '*';
 
 /// A button drawn inside the edit area of a [`TextField`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Accessory {
     /// A cross, shown only while the field has text.  Clicking it clears the text and emits
     /// `TextChanged`.

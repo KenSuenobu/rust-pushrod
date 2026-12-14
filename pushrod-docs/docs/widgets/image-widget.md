@@ -95,10 +95,11 @@ A refused image gives `Error::ImageTooLarge { width, height, limit }` (`limit` i
 ```rust
 use pushrod_sdl2::ImageLimits;
 
-backend.set_image_limits(ImageLimits {
-    scale_oversized: false,
-    max_decode_pixels: 50_000_000,
-});
+backend.set_image_limits(
+    ImageLimits::default()
+        .with_scale_oversized(false)
+        .with_max_decode_pixels(50_000_000),
+);
 ```
 
 The limits apply to images loaded after they are set; cached images stay as they are.

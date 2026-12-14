@@ -164,29 +164,21 @@ fn save_then_reopen_restores_every_resource_exactly() {
     res.icons
         .add(
             "APP_ICON",
-            IconResource {
-                image,
-                mask: None,
-                selected: Some(image),
-                caption: "App".into(),
-            },
+            IconResource::new(image, None, Some(image), "App".into()),
         )
         .unwrap();
     res.files
         .add(
             "LICENSE",
-            FileResource {
-                mime: "text/plain".into(),
-                data: b"Sample license text".to_vec(),
-            },
+            FileResource::new("text/plain".into(), b"Sample license text".to_vec()),
         )
         .unwrap();
     res.menus
         .add(
             "MAIN_MENU",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: vec![
+            MenuResource::new(
+                MenuKind::Bar,
+                vec![
                     MenuItem::Command {
                         label: "Quit".into(),
                         action: "quit".into(),
@@ -195,18 +187,13 @@ fn save_then_reopen_restores_every_resource_exactly() {
                     },
                     MenuItem::Separator,
                 ],
-            },
+            ),
         )
         .unwrap();
     res.alerts
         .add(
             "SAVE_ALERT",
-            AlertResource {
-                kind: AlertKind::Question,
-                title,
-                message,
-                buttons: vec![ok],
-            },
+            AlertResource::new(AlertKind::Question, title, message, vec![ok]),
         )
         .unwrap();
 

@@ -38,6 +38,7 @@ const MIN_WIDTH: u32 = 80;
 
 /// A [`Menu`]'s parts by role.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MenuParts {
     /// The items, top to bottom, separators included.
     pub items: Vec<WidgetId>,

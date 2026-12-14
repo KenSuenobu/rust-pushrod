@@ -59,8 +59,11 @@ From Pushrod 1.0, format version 1 is frozen:
 - **Larger changes wait for 2.0**, and 2.0 ships a converter that turns version-1 files into the new
   format.
 
-The API freeze review (7.18, #485) adds a test that loads committed version-1 sample forms with every
-release.
+The version-1 sample forms committed in `tests/forms/v1/` hold the promise to account:
+`tests/form_v1_samples.rs` reads each one back and checks it still means what it was written from,
+and `pushrod-widgets/tests/form_loader.rs` loads every form in them into widgets. The samples are
+never rewritten after 1.0; a 1.x release that adds to the format adds a new sample beside them. See
+the [1.0 API review](API_REVIEW_1.0.md) (#485).
 
 ## Strings
 

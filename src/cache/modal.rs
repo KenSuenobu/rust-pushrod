@@ -51,16 +51,17 @@ use std::collections::VecDeque;
 /// let mut cache = WidgetCache::new();
 ///
 /// // A plain one-pixel border and a darker backdrop, with no blur.
-/// cache.set_modal_style(ModalStyle {
-///     shade: Color::RGBA(0, 0, 0, 96),
-///     blur: 0,
-///     outlined: false,
-///     ..ModalStyle::default()
-/// });
+/// cache.set_modal_style(
+///     ModalStyle::default()
+///         .with_shade(Color::RGBA(0, 0, 0, 96))
+///         .with_blur(0)
+///         .with_outlined(false),
+/// );
 ///
 /// assert_eq!(cache.modal_style().blur, 0);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ModalStyle {
     /// The color laid over everything beneath a dialog.  Its alpha sets how much it darkens;
     /// fully transparent draws no shade.
@@ -92,6 +93,78 @@ impl Default for ModalStyle {
             outlined: true,
             gap: Color::WHITE,
         }
+    }
+}
+
+impl ModalStyle {
+    /// Sets the color laid over everything beneath a dialog.
+    ///
+    /// # Arguments
+    ///
+    /// * `shade` - The color; its alpha sets how much it darkens.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the shade set.
+    pub fn with_shade(mut self, shade: Color) -> Self {
+        self.shade = shade;
+        self
+    }
+
+    /// Sets how much everything beneath a dialog is softened.
+    ///
+    /// # Arguments
+    ///
+    /// * `blur` - Halvings of resolution: `0` keeps it sharp.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the blur set.
+    pub fn with_blur(mut self, blur: u8) -> Self {
+        self.blur = blur;
+        self
+    }
+
+    /// Sets the color of the one-pixel border drawn just outside the dialog.
+    ///
+    /// # Arguments
+    ///
+    /// * `border` - The border color.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the border color set.
+    pub fn with_border(mut self, border: Color) -> Self {
+        self.border = border;
+        self
+    }
+
+    /// Sets whether GEM's outline is drawn outside the border.
+    ///
+    /// # Arguments
+    ///
+    /// * `outlined` - `true` to draw the gap and the outline.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the outline turned on or off.
+    pub fn with_outlined(mut self, outlined: bool) -> Self {
+        self.outlined = outlined;
+        self
+    }
+
+    /// Sets the color of the gap between the border and the outline.
+    ///
+    /// # Arguments
+    ///
+    /// * `gap` - The gap color.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the gap color set.
+    pub fn with_gap(mut self, gap: Color) -> Self {
+        self.gap = gap;
+        self
     }
 }
 

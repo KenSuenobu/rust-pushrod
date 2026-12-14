@@ -327,10 +327,7 @@ fn add_section<S: 'static>(
     expander.set_color(PANE_COLOR);
     expander.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_width: Some(0),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_width(0),
     );
 
     let expander = engine.add_child_widget(pane, expander);
@@ -349,21 +346,14 @@ fn add_section<S: 'static>(
     let mut list = ListView::new(VecModel::default())
         .size(width, DEFAULT_ROW_HEIGHT)
         .max_visible_rows(MAX_ROWS)
-        .row_style(move |_| RowStyle {
-            icon: Some(icon.to_string()),
-            indent: Some(ROW_INDENT),
-            ..RowStyle::default()
-        });
+        .row_style(move |_| RowStyle::default().with_icon(icon).with_indent(ROW_INDENT));
 
     workspace::fill(&mut list);
 
     // The mockup's drawer lists sit flat in the pane, without a frame.
     list.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_width: Some(0),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_width(0),
     );
 
     let list = engine.add_child_widget(content, list);

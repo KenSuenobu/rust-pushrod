@@ -206,10 +206,7 @@ fn unknown_types_forms_and_layouts_are_errors_and_change_nothing() {
 
     file.objects[0]
         .properties
-        .push(Property::Layout(LayoutSpec {
-            kind: 99,
-            params: vec![],
-        }));
+        .push(Property::Layout(LayoutSpec::new(99, vec![])));
 
     let error = engine.load_form(&file, "main").unwrap_err().to_string();
 
@@ -374,12 +371,7 @@ fn an_icon_resource_property_gives_the_widget_its_image_caption_and_selected_ima
         .icons
         .add(
             "SAVE_ICON",
-            pushrod::form::IconResource {
-                image: normal,
-                mask: None,
-                selected: Some(selected),
-                caption: "Save".to_string(),
-            },
+            pushrod::form::IconResource::new(normal, None, Some(selected), "Save".to_string()),
         )
         .unwrap();
     let mut record = ObjectRecord::new("pushrod.icon");
@@ -413,12 +405,7 @@ fn an_icon_widget_keeps_a_caption_its_object_sets() {
         .icons
         .add(
             "SAVE_ICON",
-            pushrod::form::IconResource {
-                image: normal,
-                mask: None,
-                selected: None,
-                caption: "Save".to_string(),
-            },
+            pushrod::form::IconResource::new(normal, None, None, "Save".to_string()),
         )
         .unwrap();
     let mut record = ObjectRecord::new("pushrod.icon");
@@ -438,4 +425,39 @@ fn an_icon_widget_keeps_a_caption_its_object_sets() {
 
     assert_eq!(widget.caption(), "Keep");
     assert_eq!(widget.selected_image_path(), None);
+}
+
+#[test]
+fn every_committed_version_1_sample_form_loads_with_the_standard_widgets() {
+    // The form format's 1.x compatibility promise (docs/FORM_FORMAT.md, #485): the frozen
+    // version-1 samples in tests/forms/v1 keep loading into widgets, not only into a FormFile.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/forms/v1");
+    let mut loaded = 0;
+
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+
+        if path.extension().is_none_or(|e| e != "prsc") {
+            continue;
+        }
+
+        let file = FormFile::from_bytes(&std::fs::read(&path).unwrap())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+
+        for form in &file.forms {
+            let name = &form.name;
+            let mut engine = engine();
+            let handle = engine
+                .load_form(&file, name)
+                .unwrap_or_else(|e| panic!("{} form {name}: {e}", path.display()));
+
+            assert!(
+                handle.id(form.root).is_some(),
+                "{name}: the root widget exists"
+            );
+            loaded += 1;
+        }
+    }
+
+    assert!(loaded >= 3, "every sample's forms were loaded");
 }

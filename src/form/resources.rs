@@ -64,6 +64,7 @@ pub const MAX_MENU_DEPTH: usize = 16;
 
 /// One resource: its stable ID, its name, and its value.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ResourceEntry<T> {
     /// The ID, assigned once and never reused.  IDs start at 1.
     pub id: u32,
@@ -321,6 +322,7 @@ impl<'a, T> IntoIterator for &'a ResourceTable<T> {
 ///
 /// The images are IDs in the image table.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct IconResource {
     /// The image drawn normally.
     pub image: u32,
@@ -332,8 +334,32 @@ pub struct IconResource {
     pub caption: String,
 }
 
+impl IconResource {
+    /// Builds an icon.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `image` - The image drawn normally (an image ID).
+    /// * `mask` - The image used as a mask, if any.
+    /// * `selected` - The image drawn when the icon is selected, if any.
+    /// * `caption` - The caption drawn with the icon.
+    ///
+    /// # Returns
+    ///
+    /// The icon.
+    pub fn new(image: u32, mask: Option<u32>, selected: Option<u32>, caption: String) -> Self {
+        Self {
+            image,
+            mask,
+            selected,
+            caption,
+        }
+    }
+}
+
 /// A named blob of bytes with a MIME type.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FileResource {
     /// The MIME type, such as `text/plain`.
     pub mime: String,
@@ -341,8 +367,25 @@ pub struct FileResource {
     pub data: Vec<u8>,
 }
 
+impl FileResource {
+    /// Builds a file resource.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `mime` - The MIME type, such as `text/plain`.
+    /// * `data` - The bytes, stored untouched.
+    ///
+    /// # Returns
+    ///
+    /// The file resource.
+    pub fn new(mime: String, data: Vec<u8>) -> Self {
+        Self { mime, data }
+    }
+}
+
 /// What a menu is used for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MenuKind {
     /// A menu bar: each top-level item is a title with a submenu.
     Bar,
@@ -352,6 +395,7 @@ pub enum MenuKind {
 
 /// One item of a menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MenuItem {
     /// An item that triggers an action.
     Command {
@@ -398,6 +442,7 @@ impl MenuItem {
 
 /// A menu bar or context menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MenuResource {
     /// What the menu is used for.
     pub kind: MenuKind,
@@ -405,8 +450,25 @@ pub struct MenuResource {
     pub items: Vec<MenuItem>,
 }
 
+impl MenuResource {
+    /// Builds a menu.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `kind` - What the menu is used for.
+    /// * `items` - The top-level items.
+    ///
+    /// # Returns
+    ///
+    /// The menu.
+    pub fn new(kind: MenuKind, items: Vec<MenuItem>) -> Self {
+        Self { kind, items }
+    }
+}
+
 /// How serious an alert is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AlertKind {
     /// Information.
     Info,
@@ -420,6 +482,7 @@ pub enum AlertKind {
 
 /// An alert: its kind and the strings it shows, as IDs in the string table.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AlertResource {
     /// How serious the alert is.
     pub kind: AlertKind,
@@ -431,8 +494,32 @@ pub struct AlertResource {
     pub buttons: Vec<u32>,
 }
 
+impl AlertResource {
+    /// Builds an alert.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `kind` - How serious the alert is.
+    /// * `title` - The title string (a string ID).
+    /// * `message` - The message string (a string ID).
+    /// * `buttons` - The button strings (string IDs), in order.
+    ///
+    /// # Returns
+    ///
+    /// The alert.
+    pub fn new(kind: AlertKind, title: u32, message: u32, buttons: Vec<u32>) -> Self {
+        Self {
+            kind,
+            title,
+            message,
+            buttons,
+        }
+    }
+}
+
 /// Every resource table of a form file.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct Resources {
     /// UTF-8 text.
     pub strings: ResourceTable<String>,

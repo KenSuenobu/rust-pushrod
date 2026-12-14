@@ -114,6 +114,7 @@ pub enum ImagePosition {
 /// assert_eq!(cache.part(id, "label"), Some(parts.label));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ImageButtonParts {
     /// Holds the picture path: an `ImageWidget`.
     pub image: WidgetId,

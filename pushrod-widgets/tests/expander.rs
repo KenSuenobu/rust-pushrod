@@ -438,10 +438,7 @@ fn a_style_recolors_or_removes_the_border() {
 
     expander.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_color: Some(Color::BLACK),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_color(Color::BLACK),
     );
     assert!(matches!(
         borders(&expander).as_slice(),
@@ -450,10 +447,7 @@ fn a_style_recolors_or_removes_the_border() {
 
     expander.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_width: Some(0),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_width(0),
     );
     assert!(borders(&expander).is_empty());
 }

@@ -91,7 +91,7 @@ fn main() {
 
     swatch.set_style(
         VisualState::HOVERED,
-        StateStyle { background: Some(Color::BLUE), ..StateStyle::default() },
+        StateStyle::default().with_background(Color::BLUE),
     );
 
     assert_eq!(swatch.style().background, None);

@@ -49,6 +49,7 @@ use std::time::Duration;
 
 /// How content looks while it is moved or resized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum DrawingMode {
     /// The content follows the pointer and is repainted at every position.  The default.
     #[default]
@@ -134,6 +135,7 @@ impl DrawingMode {
 /// Who changed the drawing mode, in
 /// [`EngineEvent::DrawingModeChanged`](crate::event::EngineEvent::DrawingModeChanged).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum DrawingModeReason {
     /// The application called `set_drawing_mode`.
     Application,

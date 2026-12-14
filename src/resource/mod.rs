@@ -49,8 +49,17 @@ pub use set::{IconHandle, ImageHandle, ResourceSet};
 use crate::error::Result;
 use crate::form::{AlertResource, MenuResource};
 
+/// Keeps [`ResourceKind`] implemented only by this crate's ID types.
+mod sealed {
+    /// The supertrait that seals [`ResourceKind`](super::ResourceKind).
+    pub trait Sealed {}
+}
+
 /// A resource ID type that can be looked up by name.
-pub trait ResourceKind: Sized {
+///
+/// The trait is sealed: only the ID types in [`id`] implement it, so a later release can add a
+/// resource kind or a method without breaking anyone.
+pub trait ResourceKind: Sized + sealed::Sealed {
     /// Finds the ID of the resource with a name in one set.
     ///
     /// # Arguments
@@ -72,6 +81,8 @@ pub trait ResourceKind: Sized {
 /// * `$table` - The table field of the file's resources.
 macro_rules! kind_by_name {
     ($($id:ident => $table:ident),+ $(,)?) => {$(
+        impl sealed::Sealed for $id {}
+
         impl ResourceKind for $id {
             /// Looks the named resource up in this kind's table of the set's file.
             ///
@@ -98,6 +109,8 @@ kind_by_name!(
     MenuId => menus,
     AlertId => alerts,
 );
+
+impl sealed::Sealed for FormId {}
 
 impl ResourceKind for FormId {
     /// Looks the named form up in the set's file; a form's ID is its stable form ID.

@@ -75,6 +75,7 @@ pub enum PaintCall {
 
 /// A [`Painter`] that records its calls in [`calls`](RecordingPainter::calls).
 #[derive(Debug, Default)]
+#[non_exhaustive]
 pub struct RecordingPainter {
     /// Every call made, in order.
     pub calls: Vec<PaintCall>,
@@ -348,6 +349,7 @@ impl Painter for RecordingPainter {
 /// assert_eq!(backend.poll_events(None), vec![InputEvent::Quit]);
 /// ```
 #[derive(Debug, Default)]
+#[non_exhaustive]
 pub struct HeadlessBackend {
     size: Size,
     /// The scripted input; `None` ends a batch (see [`HeadlessBackend::end_batch`]).

@@ -95,11 +95,9 @@ fn button_hover_style_changes_the_fill_and_text_color_only_while_hovered() {
 
     w.set_style(
         VisualState::HOVERED,
-        StateStyle {
-            background: Some(Color::BLUE),
-            foreground: Some(Color::WHITE),
-            ..StateStyle::default()
-        },
+        StateStyle::default()
+            .with_background(Color::BLUE)
+            .with_foreground(Color::WHITE),
     );
     assert_eq!(
         painted(&w),
@@ -127,12 +125,10 @@ fn button_pressed_style_overrides_the_inverted_default() {
 
     w.set_style(
         VisualState::PRESSED,
-        StateStyle {
-            background: Some(Color::RGB(0, 0, 128)),
-            border_color: Some(Color::BLUE),
-            border_width: Some(2),
-            ..StateStyle::default()
-        },
+        StateStyle::default()
+            .with_background(Color::RGB(0, 0, 128))
+            .with_border_color(Color::BLUE)
+            .with_border_width(2),
     );
     w.set_state(VisualState::PRESSED);
 
@@ -151,13 +147,11 @@ fn box_base_and_text_widgets_honor_their_styles() {
     use pushrod::appearance::StateStyle;
     use pushrod::widget::VisualState;
 
-    let style = StateStyle {
-        background: Some(Color::YELLOW),
-        foreground: Some(Color::RED),
-        border_color: Some(Color::GREEN),
-        border_width: Some(1),
-        ..StateStyle::default()
-    };
+    let style = StateStyle::default()
+        .with_background(Color::YELLOW)
+        .with_foreground(Color::RED)
+        .with_border_color(Color::GREEN)
+        .with_border_width(1);
 
     let mut base = Panel::new().size(10, 10);
     base.set_style(VisualState::empty(), style.clone());

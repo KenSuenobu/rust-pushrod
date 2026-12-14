@@ -38,6 +38,7 @@ const BORDER: u32 = 1;
 ///
 /// The titles and menus are in the same order: `titles[i]` opens `menus[i]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MenuBarParts {
     /// The titles, left to right: [`MenuItem`]s in the bar.
     pub titles: Vec<WidgetId>,

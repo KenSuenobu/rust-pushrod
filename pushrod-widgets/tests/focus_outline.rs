@@ -99,10 +99,7 @@ fn a_checked_button_with_a_styled_background_keeps_a_black_outline() {
     // A tab view styles its shown tab white instead of inverting it.
     tab.set_style(
         VisualState::CHECKED,
-        StateStyle {
-            background: Some(Color::WHITE),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_background(Color::WHITE),
     );
     tab.set_checked(true);
 

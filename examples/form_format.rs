@@ -28,10 +28,9 @@ fn main() {
     let mut panel = ObjectRecord::new("pushrod.panel");
     panel.width = 240;
     panel.height = 120;
-    panel.properties.push(Property::Layout(LayoutSpec {
-        kind: 2,
-        params: vec![8],
-    }));
+    panel
+        .properties
+        .push(Property::Layout(LayoutSpec::new(2, vec![8])));
     let root = file.add_object(None, panel);
 
     let mut label = ObjectRecord::new("pushrod.text");
@@ -65,22 +64,14 @@ fn main() {
         .alerts
         .add(
             "SAVE_FAILED",
-            AlertResource {
-                kind: AlertKind::Error,
-                title,
-                message,
-                buttons: vec![],
-            },
+            AlertResource::new(AlertKind::Error, title, message, vec![]),
         )
         .unwrap();
     file.resources
         .menus
         .add(
             "MAIN_MENU",
-            MenuResource {
-                kind: MenuKind::Bar,
-                items: vec![MenuItem::command("Quit", "quit")],
-            },
+            MenuResource::new(MenuKind::Bar, vec![MenuItem::command("Quit", "quit")]),
         )
         .unwrap();
 

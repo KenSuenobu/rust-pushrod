@@ -64,12 +64,7 @@ fn add_samples(file: &mut FormFile, root: u32) {
         .icons
         .add(
             "SAVE_ICON",
-            IconResource {
-                image: 1,
-                mask: None,
-                selected: None,
-                caption: "Save".to_string(),
-            },
+            IconResource::new(1, None, None, "Save".to_string()),
         )
         .unwrap();
 

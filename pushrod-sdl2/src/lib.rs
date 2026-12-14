@@ -96,3 +96,8 @@ pub use backend::{Sdl2Backend, WindowSettings, event_loop, run};
 pub use image_cache::{ImageCache, ImageLimits};
 pub use painter::Sdl2Painter;
 pub use ttf_layout::TtfLayout;
+
+/// The `sdl2` crate, re-exported because this backend's lower-level API (the painter, the image
+/// and texture caches) takes and returns its types: code that reaches below [`Sdl2Backend`]
+/// through `pushrod_sdl2::sdl2` always uses the version this crate was built with.
+pub use sdl2;

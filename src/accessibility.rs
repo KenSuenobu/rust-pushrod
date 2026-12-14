@@ -152,6 +152,7 @@ bitflags! {
 
 /// A request from assistive technology.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum AccessAction {
     /// Press or toggle the `Widget`, as a click would.
     Click,
@@ -165,6 +166,7 @@ pub enum AccessAction {
 
 /// Which kind of [`AccessAction`] was requested, without its data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum AccessActionKind {
     /// See [`AccessAction::Click`].
     Click,
@@ -219,6 +221,7 @@ pub struct TextSelection {
 ///
 /// Build one with [`AccessInfo::new`] and the `with_*` methods.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct AccessInfo {
     /// What kind of control it is.
     pub role: Role,
@@ -432,6 +435,7 @@ pub fn strip_mnemonic(label: &str) -> String {
 
 /// One node of the accessibility tree: a `Widget`, as published.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct AccessNode {
     /// The `Widget`'s ID, which is the node's stable key.
     pub id: WidgetId,
@@ -447,6 +451,7 @@ pub struct AccessNode {
 
 /// The changes to publish since the last update.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct AccessUpdate {
     /// The nodes that are new or changed; every node on the first update.
     pub nodes: Vec<AccessNode>,

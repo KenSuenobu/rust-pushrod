@@ -264,10 +264,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> WorkspaceIds {
     // the line, so the drawer's own border is drawn in the panes' color.
     drawer.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_color: Some(PANE_COLOR),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_color(PANE_COLOR),
     );
     fill(&mut drawer);
 

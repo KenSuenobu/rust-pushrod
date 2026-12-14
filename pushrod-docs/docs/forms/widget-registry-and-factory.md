@@ -141,14 +141,7 @@ use pushrod::geometry::size;
 use pushrod::registry::{EventInfo, PayloadField, WidgetRegistry};
 use pushrod::root_widget::RootWidget;
 
-const SWITCH_EVENTS: &[EventInfo] = &[EventInfo {
-    name: "Toggled",
-    description: "The switch was flipped.",
-    kind: EventKind::Toggled,
-    payload: &[PayloadField { name: "checked", type_name: "bool" }],
-    is_default: true,
-    callback: Some("on_toggle"),
-}];
+const SWITCH_EVENTS: &[EventInfo] = &[EventInfo::new("Toggled", "The switch was flipped.", EventKind::Toggled, &[PayloadField::new("checked", "bool")]).default_event().with_callback("on_toggle")];
 
 pub fn register(registry: &mut WidgetRegistry) {
     registry.register_with_events("acme.blank", SWITCH_EVENTS, |props| {

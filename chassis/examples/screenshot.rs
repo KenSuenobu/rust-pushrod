@@ -184,13 +184,9 @@ fn sample_resources() -> FormFile {
     file.add_form("ContactDialog", dialog);
 
     let res = &mut file.resources;
-    let _ = res.menus.add(
-        "MAIN_MENU",
-        MenuResource {
-            kind: MenuKind::Bar,
-            items: Vec::new(),
-        },
-    );
+    let _ = res
+        .menus
+        .add("MAIN_MENU", MenuResource::new(MenuKind::Bar, Vec::new()));
 
     for (name, text) in SAMPLE_STRINGS {
         let _ = res.strings.add(name, text.to_string());
@@ -203,12 +199,12 @@ fn sample_resources() -> FormFile {
             .find(|e| e.name == name)
             .map_or(0, |e| e.id)
     };
-    let save_error = AlertResource {
-        kind: AlertKind::Error,
-        title: string("APP_TITLE"),
-        message: string("SAVE_FAILED"),
-        buttons: vec![string("OK_LABEL")],
-    };
+    let save_error = AlertResource::new(
+        AlertKind::Error,
+        string("APP_TITLE"),
+        string("SAVE_FAILED"),
+        vec![string("OK_LABEL")],
+    );
     let _ = res.alerts.add("SAVE_ERROR", save_error);
 
     let logo = res.images.add("logo.png", Vec::new()).unwrap_or(1);
@@ -216,12 +212,7 @@ fn sample_resources() -> FormFile {
     for name in ["APP_ICON", "CONTACT_ICON", "SAVE_ICON", "DELETE_ICON"] {
         let _ = res.icons.add(
             name,
-            IconResource {
-                image: logo,
-                mask: None,
-                selected: None,
-                caption: "Sample".to_string(),
-            },
+            IconResource::new(logo, None, None, "Sample".to_string()),
         );
     }
 

@@ -128,6 +128,22 @@ callbacks, behavior and state, input controllers, composites, custom events, and
 
 Pushrod requires Rust 1.100 or newer (edition 2024).
 
+## Stability and versioning
+
+`pushrod`, `pushrod-widgets`, and `pushrod-sdl2` are released together and follow
+[semantic versioning](https://semver.org/): from 1.0, nothing public breaks until 2.0, and
+`cargo semver-checks` runs in CI against the latest release on crates.io.
+
+- **Minimum Rust version (MSRV):** stays near the latest stable release (the current one or the
+  one before it). Raising it is allowed in a minor release and is noted in the changelog.
+- **Form files:** format version 1 is frozen at 1.0. A 1.x release only adds what older readers
+  skip; larger changes wait for 2.0, with a converter from version 1.
+- **Backends:** the `Backend` trait gains methods only with default implementations, so a 1.0
+  backend keeps working.
+
+See [Stability and versioning](https://pushrod.nobudata.com/stability-and-versioning) and the
+[1.0 API review](docs/API_REVIEW_1.0.md).
+
 ## Design philosophy
 
 Pushrod follows one rule: **Keep It Stupid Simple.** Widgets are flat: fills, one-pixel borders,

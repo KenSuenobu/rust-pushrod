@@ -56,10 +56,7 @@ fn oversized_images_scale_or_are_refused() {
     }
 
     // Scaling off: the same image is refused, and the painter records the error.
-    let mut images = ImageCache::with_limits(ImageLimits {
-        scale_oversized: false,
-        ..ImageLimits::default()
-    });
+    let mut images = ImageCache::with_limits(ImageLimits::default().with_scale_oversized(false));
 
     images.set_max_texture(100, 100);
     {
@@ -81,10 +78,7 @@ fn oversized_images_scale_or_are_refused() {
     assert_eq!(images.len(), 1);
 
     // Over the decode limit: refused by its header, even though it would fit the texture limit.
-    let mut images = ImageCache::with_limits(ImageLimits {
-        max_decode_pixels: 50_000,
-        ..ImageLimits::default()
-    });
+    let mut images = ImageCache::with_limits(ImageLimits::default().with_max_decode_pixels(50_000));
 
     images.set_max_texture(10_000, 10_000);
     {

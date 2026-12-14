@@ -473,9 +473,10 @@ fn row_style_callback_styles_model_rows() {
         ListView::new(model)
             .at(10, 10)
             .size(200, 102)
-            .row_style(|row| RowStyle {
-                color: (row % 2 == 1).then_some(Color::RGB(200, 0, 0)),
-                ..RowStyle::default()
+            .row_style(|row| {
+                let mut style = RowStyle::default();
+                style.color = (row % 2 == 1).then_some(Color::RGB(200, 0, 0));
+                style
             }),
     );
 
@@ -512,10 +513,10 @@ fn row_style_icon_is_drawn_before_the_text_and_inverted_when_selected() {
         ListView::new(model)
             .at(10, 10)
             .size(200, 102)
-            .row_style(|row| RowStyle {
-                icon: (row == 0).then(|| "form.png".to_string()),
-                indent: Some(18),
-                ..RowStyle::default()
+            .row_style(|row| {
+                let mut style = RowStyle::default().with_indent(18);
+                style.icon = (row == 0).then(|| "form.png".to_string());
+                style
             }),
     );
 
@@ -695,10 +696,7 @@ fn a_zero_border_width_removes_the_frame() {
 
     list.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_width: Some(0),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_width(0),
     );
 
     let mut f = Fixture::new(list);

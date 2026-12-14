@@ -72,6 +72,7 @@ pub const VISIBLE_EDGE: u32 = 48;
 
 /// One value in a [`WidgetState`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StateValue {
     /// A whole number, such as a selected tab's index.
     Int(i64),

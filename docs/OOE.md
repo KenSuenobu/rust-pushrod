@@ -63,7 +63,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 - [ ] Checks by hand on Windows for GPU reset recovery (step 135, #452).
 - [ ] Checks by hand on Windows, macOS, and Linux for password fields and the input method (step 130, #439).
 - [ ] No open issue labeled `1.0-blocker`.
-- [ ] The API freeze review (#485) is done, after everything else in this list.
+- [x] The API freeze review (#485) is done, after everything else in this list.
 - [ ] The three crates are at version `1.0.0`, the installation snippets say `"1.0"`, and **Unreleased** in `CHANGELOG.md` becomes **1.0.0**.
 
 **Still to do**
@@ -79,7 +79,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 | 162 | ⬜ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
 | 163 | ⬜ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
 | 164 | ✅ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
-| — | ⬜ [#485](https://github.com/KenSuenobu/rust-pushrod/issues/485) | 7.18 · `pushrod` | ? | API freeze review for 1.0: backend trait, form format promise, and semver checks (no step number; do it last) |
+| — | ✅ [#485](https://github.com/KenSuenobu/rust-pushrod/issues/485) | 7.18 · `pushrod` | ? | API freeze review for 1.0: backend trait, form format promise, and semver checks (no step number; do it last) |
 
 **Done for 1.0**
 

@@ -187,11 +187,9 @@ fn a_styled_border_applies_to_the_face_and_colors_the_ring() {
 
     button.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_width: Some(2),
-            border_color: Some(Color::RED),
-            ..StateStyle::default()
-        },
+        StateStyle::default()
+            .with_border_width(2)
+            .with_border_color(Color::RED),
     );
 
     let drawn = outlines(button);

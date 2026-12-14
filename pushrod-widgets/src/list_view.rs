@@ -341,6 +341,7 @@ pub enum SelectionMode {
 /// The look of one row, returned by a [`ListView::row_style`] callback.  Unset fields keep the
 /// list's defaults.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct RowStyle {
     /// The font, or `None` for the default font.
     pub font: Option<Font>,
@@ -357,8 +358,81 @@ pub struct RowStyle {
     pub indent: Option<u32>,
 }
 
+impl RowStyle {
+    /// Sets the row's font.
+    ///
+    /// # Arguments
+    ///
+    /// * `font` - The value to use.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the field set.
+    pub fn with_font(mut self, font: Font) -> Self {
+        self.font = Some(font);
+        self
+    }
+
+    /// Sets the row's text color.
+    ///
+    /// # Arguments
+    ///
+    /// * `color` - The value to use.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the field set.
+    pub fn with_color(mut self, color: Color) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    /// Sets the row's background.
+    ///
+    /// # Arguments
+    ///
+    /// * `color` - The value to use.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the field set.
+    pub fn with_background(mut self, color: Color) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    /// Sets the path of the image drawn before the text.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The value to use.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the field set.
+    pub fn with_icon(mut self, path: impl Into<String>) -> Self {
+        self.icon = Some(path.into());
+        self
+    }
+
+    /// Sets the space before the icon (or the text), in pixels.
+    ///
+    /// # Arguments
+    ///
+    /// * `pixels` - The value to use.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the field set.
+    pub fn with_indent(mut self, pixels: u32) -> Self {
+        self.indent = Some(pixels);
+        self
+    }
+}
+
 /// A list view's parts.  Get it with [`TypedParts::typed_parts`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ListViewParts {
     /// The pool of row widgets (`ListRow`), top to bottom.  The first
     /// [`ListView::visible_rows`] show rows; the rest are hidden.

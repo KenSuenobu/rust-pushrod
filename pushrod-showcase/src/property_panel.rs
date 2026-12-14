@@ -250,6 +250,8 @@ pub fn format_value(value: &PropertyValue) -> String {
         PropertyValue::Float(f) => f.to_string(),
         PropertyValue::Text(t) => t.clone(),
         PropertyValue::Color(c) => format!("#{:02x}{:02x}{:02x}{:02x}", c.r, c.g, c.b, c.a),
+        // A kind added in a later 1.x release: show its debug form until the panel learns it.
+        other => format!("{other:?}"),
     }
 }
 
@@ -276,6 +278,8 @@ pub fn parse_value(kind: PropertyKind, text: &str) -> Option<PropertyValue> {
             .map(PropertyValue::Float),
         PropertyKind::Text => Some(PropertyValue::Text(text.to_string())),
         PropertyKind::Color => parse_color(text).map(PropertyValue::Color),
+        // A kind added in a later 1.x release cannot be typed in yet.
+        _ => None,
     }
 }
 

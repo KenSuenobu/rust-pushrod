@@ -106,6 +106,7 @@ pub enum SplitDirection {
 
 /// A split view's parts, by role.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SplitViewParts {
     /// The panes, in order: each a [`Panel`] to add widgets to.
     pub panes: Vec<WidgetId>,

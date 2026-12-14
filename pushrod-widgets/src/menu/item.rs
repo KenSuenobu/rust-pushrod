@@ -57,6 +57,7 @@ const SEPARATOR_COLOR: Color = Color::RGB(150, 150, 150);
 
 /// What a [`MenuItem`] is and does when chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MenuItemKind {
     /// An ordinary item: choosing it emits `Clicked` and `Triggered`.
     Normal,

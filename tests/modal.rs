@@ -646,12 +646,10 @@ fn a_dialog_is_drawn_and_hit_on_top_wherever_it_sits_in_the_tree() {
 #[test]
 fn the_modal_style_changes_the_backdrop_and_border() {
     let mut app = App::new();
-    let style = ModalStyle {
-        shade: Color::RGBA(0, 0, 0, 128),
-        blur: 0,
-        outlined: false,
-        ..ModalStyle::default()
-    };
+    let style = ModalStyle::default()
+        .with_shade(Color::RGBA(0, 0, 0, 128))
+        .with_blur(0)
+        .with_outlined(false);
 
     app.engine.widgets().set_modal_style(style);
     app.open(app.dialog);

@@ -83,19 +83,15 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     let mut styled = Button::new("Hover me").at(20, 320).size(120, 20);
     styled.set_style(
         VisualState::HOVERED,
-        StateStyle {
-            background: Some(Color::BLUE),
-            foreground: Some(Color::WHITE),
-            ..StateStyle::default()
-        },
+        StateStyle::default()
+            .with_background(Color::BLUE)
+            .with_foreground(Color::WHITE),
     );
     styled.set_style(
         VisualState::PRESSED,
-        StateStyle {
-            background: Some(Color::RGB(0, 0, 128)),
-            foreground: Some(Color::WHITE),
-            ..StateStyle::default()
-        },
+        StateStyle::default()
+            .with_background(Color::RGB(0, 0, 128))
+            .with_foreground(Color::WHITE),
     );
     engine.add_child_widget(panel_id, styled);
 

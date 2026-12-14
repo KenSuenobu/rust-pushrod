@@ -197,6 +197,7 @@ impl std::error::Error for FormError {}
 
 /// A typed value of a named property.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum FormValue {
     /// A true or false value.
     Bool(bool),
@@ -227,6 +228,7 @@ pub enum FormValue {
 /// The kind codes are defined in `docs/FORM_FORMAT.md`; the format stores them without
 /// interpreting them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct LayoutSpec {
     /// The layout kind code (`0` is none).
     pub kind: u8,
@@ -234,8 +236,25 @@ pub struct LayoutSpec {
     pub params: Vec<i32>,
 }
 
+impl LayoutSpec {
+    /// Builds a layout spec.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `kind` - The layout kind code (`0` is none), as defined in `docs/FORM_FORMAT.md`.
+    /// * `params` - The kind's parameters (spacing, columns, and so on).
+    ///
+    /// # Returns
+    ///
+    /// The layout spec.
+    pub fn new(kind: u8, params: Vec<i32>) -> Self {
+        Self { kind, params }
+    }
+}
+
 /// A child's parameters inside its parent's layout.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub struct ChildLayout {
     /// The share of spare space the child takes (`0` takes none).
     pub stretch: u16,
@@ -251,6 +270,7 @@ pub struct ChildLayout {
 
 /// One entry of an object's property block.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum Property {
     /// A property stored by name, such as `text` or `value`.
     Named {
@@ -272,6 +292,7 @@ pub enum Property {
 /// A field's validator as stored in a form file (property tag 4).  Which parameters are used
 /// depends on `kind`; see [`Validator::to_record`](crate::form::validation::Validator::to_record).
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ValidatorRecord {
     /// The kind: `0` required, `1` length, `2` pattern, `3` range, `4` matches, `5` custom.
     pub kind: u8,
@@ -299,6 +320,7 @@ impl ValidatorRecord {
 
 /// A form's validation settings as stored in a form file (property tag 5, on the form's root).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ValidationSettingsRecord {
     /// When fields are checked by default: `0` on leave, `1` on change, `2` on submit.
     pub when: u8,
@@ -327,6 +349,7 @@ impl Property {
 
 /// One widget in the object table.  Its number is its index in [`FormFile::objects`].
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ObjectRecord {
     /// The registered type name, such as `pushrod.button`.
     pub type_name: String,
@@ -405,6 +428,7 @@ impl From<FormIndex> for u32 {
 
 /// One entry of the form table.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct FormEntry {
     /// The form's name.
     pub name: String,
@@ -417,6 +441,7 @@ pub struct FormEntry {
 
 /// One entry of the image pool.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ImageEntry {
     /// The image's name.
     pub name: String,
@@ -426,6 +451,7 @@ pub struct ImageEntry {
 
 /// What a [`Symbol`] names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SymbolKind {
     /// The name of an object number (an ID constant).
     Id,
@@ -435,6 +461,7 @@ pub enum SymbolKind {
 
 /// One entry of the symbol table: a stable number and its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Symbol {
     /// What the symbol names.
     pub kind: SymbolKind,
@@ -446,6 +473,7 @@ pub struct Symbol {
 
 /// A whole form file in memory.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct FormFile {
     /// The forms: a name and the root object of each.
     pub forms: Vec<FormEntry>,

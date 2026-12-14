@@ -293,12 +293,7 @@ fn deleting_refuses_what_is_still_used() {
         .alerts
         .add(
             "ALERT",
-            AlertResource {
-                kind: AlertKind::Info,
-                title,
-                message: title,
-                buttons: Vec::new(),
-            },
+            AlertResource::new(AlertKind::Info, title, title, Vec::new()),
         )
         .unwrap();
 

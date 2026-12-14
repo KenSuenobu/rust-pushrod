@@ -60,14 +60,14 @@
 //! use pushrod::registry::{EventInfo, PayloadField, Properties, WidgetRegistry};
 //! use pushrod::root_widget::RootWidget;
 //!
-//! const EVENTS: &[EventInfo] = &[EventInfo {
-//!     name: "Toggled",
-//!     description: "The switch was flipped.",
-//!     kind: EventKind::Toggled,
-//!     payload: &[PayloadField { name: "checked", type_name: "bool" }],
-//!     is_default: true,
-//!     callback: Some("on_toggle"),
-//! }];
+//! const EVENTS: &[EventInfo] = &[EventInfo::new(
+//!     "Toggled",
+//!     "The switch was flipped.",
+//!     EventKind::Toggled,
+//!     &[PayloadField::new("checked", "bool")],
+//! )
+//! .default_event()
+//! .with_callback("on_toggle")];
 //!
 //! let mut registry = WidgetRegistry::new();
 //!
@@ -87,6 +87,7 @@ use std::fmt;
 
 /// One property value: the kinds a form file can store.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum PropertyValue {
     /// A true or false value.
     Bool(bool),
@@ -301,6 +302,7 @@ impl Properties {
 
 /// One field of an event's payload, besides the widget `id` every widget-addressed event carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PayloadField {
     /// The field name, as it appears on the `Event` variant (`"checked"`).
     pub name: &'static str,
@@ -311,6 +313,7 @@ pub struct PayloadField {
 /// What a designer needs to know about one event a widget can emit: enough to list it, document
 /// it, and generate a handler stub with the right parameters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EventInfo {
     /// The event's name (`"Clicked"`), the same as its `Event` variant.
     pub name: &'static str,
@@ -326,6 +329,97 @@ pub struct EventInfo {
     /// The `Engine` registration method that handles this event (`"on_click"`), or `None` if it
     /// is handled only through `Engine::on_event`.
     pub callback: Option<&'static str>,
+}
+
+impl PayloadField {
+    /// Builds a payload field; usable in a `const` table.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The field name, as it appears on the `Event` variant (`"checked"`).
+    /// * `type_name` - The field's type as written in Rust (`"bool"`).
+    ///
+    /// # Returns
+    ///
+    /// The field.
+    pub const fn new(name: &'static str, type_name: &'static str) -> Self {
+        Self { name, type_name }
+    }
+}
+
+impl EventInfo {
+    /// Builds an event that is not the widget's default and has no `Engine` registration method;
+    /// usable in a `const` table.  Chain [`EventInfo::default_event`] and
+    /// [`EventInfo::with_callback`] to set those.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The event's name (`"Clicked"`), the same as its `Event` variant.
+    /// * `description` - A one-line description.
+    /// * `kind` - The kind of `Event` this declares.
+    /// * `payload` - The payload fields besides the widget `id`.
+    ///
+    /// # Returns
+    ///
+    /// The event.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pushrod::event::EventKind;
+    /// use pushrod::registry::{EventInfo, PayloadField};
+    ///
+    /// const CLICKED: EventInfo = EventInfo::new(
+    ///     "Clicked",
+    ///     "The widget was clicked.",
+    ///     EventKind::Clicked,
+    ///     &[PayloadField::new("count", "u8")],
+    /// )
+    /// .default_event()
+    /// .with_callback("on_click");
+    ///
+    /// assert!(CLICKED.is_default);
+    /// assert_eq!(CLICKED.callback, Some("on_click"));
+    /// ```
+    pub const fn new(
+        name: &'static str,
+        description: &'static str,
+        kind: EventKind,
+        payload: &'static [PayloadField],
+    ) -> Self {
+        Self {
+            name,
+            description,
+            kind,
+            payload,
+            is_default: false,
+            callback: None,
+        }
+    }
+
+    /// Marks this event as the widget's default, the one a designer wires on a double-click.
+    ///
+    /// # Returns
+    ///
+    /// The event, as the default.
+    pub const fn default_event(mut self) -> Self {
+        self.is_default = true;
+        self
+    }
+
+    /// Sets the `Engine` registration method that handles this event.
+    ///
+    /// # Arguments
+    ///
+    /// * `callback` - The method's name (`"on_click"`).
+    ///
+    /// # Returns
+    ///
+    /// The event, with the method set.
+    pub const fn with_callback(mut self, callback: &'static str) -> Self {
+        self.callback = Some(callback);
+        self
+    }
 }
 
 /// Builds a payload field in a `const` table.

@@ -61,12 +61,12 @@ fn add_samples(file: &mut FormFile) -> u32 {
     }
 
     let id = |file: &FormFile, name| resources::id_of(file, ResourceKind::Strings, name).unwrap();
-    let alert = AlertResource {
-        kind: AlertKind::Error,
-        title: id(file, "SAVE_FAILED"),
-        message: id(file, "SAVE_FAILED"),
-        buttons: vec![id(file, "OK_LABEL")],
-    };
+    let alert = AlertResource::new(
+        AlertKind::Error,
+        id(file, "SAVE_FAILED"),
+        id(file, "SAVE_FAILED"),
+        vec![id(file, "OK_LABEL")],
+    );
 
     file.resources.alerts.add("SAVE_ERROR", alert).unwrap();
 

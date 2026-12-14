@@ -198,10 +198,7 @@ pub fn flat() -> ListView {
 
     list.set_style(
         VisualState::empty(),
-        StateStyle {
-            border_width: Some(0),
-            ..StateStyle::default()
-        },
+        StateStyle::default().with_border_width(0),
     );
     list
 }
@@ -229,10 +226,11 @@ pub fn styled() -> Engine<()> {
         ListView::new(VecModel::new(items))
             .at(20, 20)
             .size(240, 102)
-            .row_style(move |row| RowStyle {
-                color: overdue.get(row).copied().unwrap_or(false).then_some(Color::RGB(180, 0, 0)),
-                background: (row % 2 == 1).then_some(Color::RGB(240, 240, 240)),
-                ..RowStyle::default()
+            .row_style(move |row| {
+                let mut style = RowStyle::default();
+                style.color = overdue.get(row).copied().unwrap_or(false).then_some(Color::RGB(180, 0, 0));
+                style.background = (row % 2 == 1).then_some(Color::RGB(240, 240, 240));
+                style
             }),
     );
     engine

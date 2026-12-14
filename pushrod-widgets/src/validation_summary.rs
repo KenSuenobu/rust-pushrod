@@ -419,11 +419,7 @@ mod tests {
     use super::*;
 
     fn error(id: u32, summary: &str) -> ValidationError {
-        ValidationError {
-            id,
-            message: format!("{summary} (long)"),
-            summary: summary.to_string(),
-        }
+        ValidationError::new(id, format!("{summary} (long)"), summary.to_string())
     }
 
     #[test]

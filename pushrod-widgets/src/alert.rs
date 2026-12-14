@@ -109,6 +109,7 @@ const BUTTON_LIST: &str = "button";
 
 /// What an alert is about; it picks the icon's symbol and colors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum AlertKind {
     /// Information: a white `i` on blue.
     #[default]
@@ -173,6 +174,7 @@ impl AlertKind {
 /// assert_eq!(cache.part(alert, "message"), Some(parts.message));
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AlertParts {
     /// The icon: a `BoxedLabel` holding the kind's symbol.
     pub icon: WidgetId,
@@ -898,8 +900,8 @@ impl AlertHandle {
 
 /// Adds [`alert`](AlertExt::alert) to [`Ui`], so any callback can open an alert.
 ///
-/// It is in the [prelude](crate::prelude).
-pub trait AlertExt<S> {
+/// It is in the [prelude](crate::prelude).  The trait is sealed: only `Ui` implements it.
+pub trait AlertExt<S>: crate::sealed::Sealed {
     /// Builds an [`Alert`], centers it in the window, and opens it as a modal dialog.
     ///
     /// While it is open nothing else in the window receives input.  When a button is chosen

@@ -37,6 +37,7 @@ use std::collections::HashMap;
 /// is decoded.  An image larger than the renderer's maximum texture size is scaled down to fit
 /// when `scale_oversized` is set, and refused otherwise.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ImageLimits {
     /// Whether an image larger than the renderer's maximum texture size is scaled down to fit.
     pub scale_oversized: bool,
@@ -56,6 +57,36 @@ impl Default for ImageLimits {
             scale_oversized: true,
             max_decode_pixels: 100_000_000,
         }
+    }
+}
+
+impl ImageLimits {
+    /// Sets whether an image larger than the renderer's maximum texture size is scaled down to fit.
+    ///
+    /// # Arguments
+    ///
+    /// * `scale` - The value to use.
+    ///
+    /// # Returns
+    ///
+    /// The limits, with the field set.
+    pub fn with_scale_oversized(mut self, scale: bool) -> Self {
+        self.scale_oversized = scale;
+        self
+    }
+
+    /// Sets the most pixels (width times height) an image may have and still be decoded.
+    ///
+    /// # Arguments
+    ///
+    /// * `pixels` - The value to use.
+    ///
+    /// # Returns
+    ///
+    /// The limits, with the field set.
+    pub fn with_max_decode_pixels(mut self, pixels: u64) -> Self {
+        self.max_decode_pixels = pixels;
+        self
     }
 }
 

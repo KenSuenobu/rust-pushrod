@@ -69,6 +69,7 @@ use crate::widget::{Behavior, VisualState, Widget};
 
 /// The kind of value a [`Property`] holds.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PropertyKind {
     /// A true or false value.
     Bool,

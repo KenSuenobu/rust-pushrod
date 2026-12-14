@@ -39,10 +39,7 @@ fn build(greeting: &str) -> Vec<u8> {
         .files
         .add(
             "NOTES",
-            FileResource {
-                mime: "text/plain".to_string(),
-                data: b"Sample notes".to_vec(),
-            },
+            FileResource::new("text/plain".to_string(), b"Sample notes".to_vec()),
         )
         .unwrap();
 

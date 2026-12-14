@@ -99,6 +99,7 @@ pub enum ScrollBars {
 
 /// How a container's content gets its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum ContentSize {
     /// The size given to [`Container::new`] or [`Container::set_content_size`].
     #[default]
@@ -136,6 +137,7 @@ pub enum ContentSize {
 /// assert_eq!(cache.part(id, "content"), Some(parts.content));
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ContainerParts {
     /// The viewport that holds the children: a `Panel`.  Add children to this part.
     pub content: WidgetId,
