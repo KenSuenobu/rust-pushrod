@@ -37,6 +37,7 @@ use crate::font::FontRegistry;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter, TextStyle};
+use crate::pointer::PointerRequest;
 use crate::widget::WidgetId;
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
@@ -409,6 +410,10 @@ pub struct HeadlessBackend {
     pub frame_fills: Vec<(Rect, Color)>,
     /// The window title the engine last set ([`Backend::set_title`]); `None` until it sets one.
     pub title: Option<String>,
+    /// The pointer the engine last asked for ([`Backend::set_pointer`]); `None` until it asks.
+    pub pointer: Option<PointerRequest>,
+    /// How many times the engine asked for a pointer.
+    pub pointer_calls: usize,
     /// How many pretend `Widget` textures were created: once for a `Widget`'s first paint, and
     /// again whenever its size changes or a device reset forgot it.
     pub textures_created: usize,
@@ -625,6 +630,16 @@ impl Backend for HeadlessBackend {
     /// * `title` - The new title.
     fn set_title(&mut self, title: &str) {
         self.title = Some(title.to_string());
+    }
+
+    /// Records the pointer in [`HeadlessBackend::pointer`] and counts the call.
+    ///
+    /// # Arguments
+    ///
+    /// * `pointer` - What to show.
+    fn set_pointer(&mut self, pointer: &PointerRequest) {
+        self.pointer = Some(pointer.clone());
+        self.pointer_calls += 1;
     }
 
     /// Records the caret rectangle in [`HeadlessBackend::text_input_rect`] and

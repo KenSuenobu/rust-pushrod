@@ -37,6 +37,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#462] SECURITY.md, cargo-deny job with deny.toml, and weekly Dependabot updates [kenji]
 - [#456] Panic boundaries: a panic in a live-resize callback no longer unwinds through SDL, and the panic policy is written [kenji]
 
+## [0.4.18] - 2026-12-13
+
+### Added
+
+- [#101] Pushrod draws its own pointer set: shapes per widget region, drag feedback, busy states, and hiding while typing [KenSuenobu]
+
 ## [0.4.17] - 2026-12-13
 
 ### Fixed

@@ -57,6 +57,7 @@ Call `engine.set_widget_property(id, name, &value)` (or `ui.set_widget_property(
 | `hidden` | Bool | Hidden widgets and their children are not drawn. |
 | `enabled` | Bool | Disabled widgets receive no input. |
 | `tooltip` | Text | Tooltip text; empty for none. It is stored only: showing it is not part of this step. |
+| `cursor` | Text | The [pointer shape](../events/pointer-shapes.md) over the widget (`text`, `link`, `col_resize`, ... or `custom:<image id>`); empty for the parent's. Form files store it only when it is set. |
 | `behavior` | Int | The `Behavior` flag bits. Unknown bits are an error. |
 | `state` | Int | The `VisualState` flag bits. Unknown bits are an error. |
 | `stretch` | Int | Layout stretch factor. |

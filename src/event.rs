@@ -92,6 +92,7 @@ use crate::dnd::DragPayload;
 use crate::error::Error;
 use crate::geometry::{Point, Size};
 use crate::input::{Key, Modifiers, MouseButton};
+use crate::pointer::{Busy, PointerShape, PointerStyle};
 use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerId;
 use crate::widget::WidgetId;
@@ -431,6 +432,14 @@ pub enum EngineEventKind {
     Started,
     /// See [`EngineEvent::CloseVetoed`].
     CloseVetoed,
+    /// See [`EngineEvent::PointerShapeChanged`].
+    PointerShapeChanged,
+    /// See [`EngineEvent::PointerVisibilityChanged`].
+    PointerVisibilityChanged,
+    /// See [`EngineEvent::PointerStyleChanged`].
+    PointerStyleChanged,
+    /// See [`EngineEvent::BusyChanged`].
+    BusyChanged,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -814,6 +823,34 @@ pub enum EngineEvent {
     /// An `on_close_request` callback answered [`CloseDecision::Stay`](crate::engine::CloseDecision::Stay),
     /// so the window stays open.
     CloseVetoed,
+    /// The pointer's shape changed: it moved over a region that wants another shape, a drag
+    /// moved over a target that accepts or refuses, or the application became busy or idle.
+    /// See the [`pointer`](crate::pointer) module.
+    PointerShapeChanged {
+        /// The shape the pointer shows now.
+        shape: PointerShape,
+    },
+    /// The pointer was hidden because text was typed into a text field, or shown again because
+    /// the mouse moved.  See [`Engine::set_hide_pointer_while_typing`](crate::engine::Engine::set_hide_pointer_while_typing).
+    PointerVisibilityChanged {
+        /// `true` once the pointer shows again.
+        visible: bool,
+    },
+    /// The way pointer shapes are shown changed with
+    /// [`Engine::set_pointer_style`](crate::engine::Engine::set_pointer_style).
+    PointerStyleChanged {
+        /// The style now in use.
+        style: PointerStyle,
+    },
+    /// The application became busy or idle, for the whole window or for one `Widget` subtree,
+    /// with [`Ui::set_busy`](crate::engine::Ui::set_busy) or
+    /// [`Ui::set_busy_subtree`](crate::engine::Ui::set_busy_subtree).
+    BusyChanged {
+        /// The root of the busy subtree, or `None` for the whole window.
+        scope: Option<WidgetId>,
+        /// The new state.
+        busy: Busy,
+    },
 }
 
 impl EngineEvent {
@@ -877,6 +914,12 @@ impl EngineEvent {
             EngineEvent::TextureEvicted { .. } => EngineEventKind::TextureEvicted,
             EngineEvent::Started { .. } => EngineEventKind::Started,
             EngineEvent::CloseVetoed => EngineEventKind::CloseVetoed,
+            EngineEvent::PointerShapeChanged { .. } => EngineEventKind::PointerShapeChanged,
+            EngineEvent::PointerVisibilityChanged { .. } => {
+                EngineEventKind::PointerVisibilityChanged
+            }
+            EngineEvent::PointerStyleChanged { .. } => EngineEventKind::PointerStyleChanged,
+            EngineEvent::BusyChanged { .. } => EngineEventKind::BusyChanged,
         }
     }
 }

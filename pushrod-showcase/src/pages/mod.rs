@@ -40,6 +40,7 @@ mod layers;
 mod list_view;
 mod menu;
 mod panel;
+mod pointer_shapes;
 mod progress_bar;
 mod radio_button;
 mod resource_form;
@@ -66,6 +67,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(appearance::AppearancePage);
     registry.register(focus::FocusPage);
     registry.register(layers::LayersPage);
+    registry.register(pointer_shapes::PointerShapesPage);
     registry.register(dialogs::DialogsPage);
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);

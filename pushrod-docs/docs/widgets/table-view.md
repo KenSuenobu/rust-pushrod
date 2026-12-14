@@ -176,7 +176,7 @@ pub fn sorted() -> Engine<Sorted> {
 
 ## Resizing
 
-Press near the right edge of a header (the last five pixels) and drag. The column follows the pointer and never gets narrower than its `min_width`; the columns after it move with it. When the button goes up, the table posts `ColumnResized { id, column, width }` if the width changed. A press on the edge never sorts.
+Press near the right edge of a header (the last five pixels) and drag. The column follows the pointer and never gets narrower than its `min_width`; the columns after it move with it. When the button goes up, the table posts `ColumnResized { id, column, width }` if the width changed. A press on the edge never sorts. Over that edge the pointer shows the [column-resize shape](../events/pointer-shapes.md).
 
 ## Selection
 

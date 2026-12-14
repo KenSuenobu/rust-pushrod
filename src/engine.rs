@@ -69,8 +69,9 @@ use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
+use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerStyle};
 use crate::registry::{PropertyValue, WidgetRegistry};
-use crate::resource::{FormId, Resources};
+use crate::resource::{FormId, ImageId, Resources};
 use crate::root_widget::RootWidget;
 use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerSchedule;
@@ -906,6 +907,67 @@ impl<'a, S> Ui<'a, S> {
     pub fn window_title(&self) -> Option<&str> {
         self.title.get()
     }
+
+    /// Makes the whole window busy or idle.
+    ///
+    /// [`Busy::Wait`] shows the wait pointer and drops pointer and key input; [`Busy::Progress`]
+    /// shows the progress pointer and keeps input; [`Busy::Idle`] restores the pointer.  Emits
+    /// [`EngineEvent::BusyChanged`].  See [`WidgetCache::set_busy`].
+    ///
+    /// # Arguments
+    ///
+    /// * `busy` - The new state.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::prelude::*;
+    /// use pushrod::pointer::{Busy, PointerShape};
+    ///
+    /// let mut engine: Engine = Engine::new(size(200, 100), 30);
+    ///
+    /// engine.on_start(|_, ui| ui.set_busy(Busy::Wait));
+    /// engine.dispatch(InputEvent::MouseMove { position: point(5, 5) }, &mut ());
+    ///
+    /// assert_eq!(engine.widgets().pointer_shape(), PointerShape::Wait);
+    /// ```
+    pub fn set_busy(&mut self, busy: Busy) {
+        self.widgets.set_busy(busy);
+    }
+
+    /// Makes one `Widget` and its descendants busy or idle, as [`Ui::set_busy`] does for the
+    /// whole window.  See [`WidgetCache::set_busy_subtree`].
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The root of the subtree.
+    /// * `busy` - The new state; [`Busy::Idle`] removes the subtree's own state.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the `Widget` exists.
+    pub fn set_busy_subtree(&mut self, root: WidgetId, busy: Busy) -> bool {
+        self.widgets.set_busy_subtree(root, busy)
+    }
+
+    /// Returns the busy state of the whole window.
+    ///
+    /// # Returns
+    ///
+    /// The state set with [`Ui::set_busy`].
+    pub fn busy(&self) -> Busy {
+        self.widgets.busy()
+    }
+
+    /// Sets how pointer shapes are shown, at any time, for example from a preferences check box.
+    /// See [`Engine::set_pointer_style`].
+    ///
+    /// # Arguments
+    ///
+    /// * `style` - The style.
+    pub fn set_pointer_style(&mut self, style: PointerStyle) {
+        self.widgets.set_pointer_style(style);
+    }
 }
 
 /// The run loop: owns the window's widget tree, routes input to `Widget`s, calls the application's
@@ -977,6 +1039,21 @@ pub struct Engine<S = ()> {
     start_callbacks: Vec<StartCallback<S>>,
     /// Whether the `on_start` callbacks have run.
     started: bool,
+    /// The hotspots and 2x images of the custom pointer shapes, by image.
+    custom_pointers: HashMap<ImageId, CustomPointer>,
+    /// What the backend was last asked to show as the pointer.
+    applied_pointer: Option<AppliedPointer>,
+}
+
+/// What the backend was last asked to show as the pointer, so it is asked again only when
+/// something changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct AppliedPointer {
+    shape: PointerShape,
+    visible: bool,
+    style: PointerStyle,
+    /// The pointer scale, in percent.
+    scale: u32,
 }
 
 impl<S> std::fmt::Debug for Engine<S> {
@@ -1061,6 +1138,8 @@ impl<S> Engine<S> {
             close_callbacks: Vec::new(),
             start_callbacks: Vec::new(),
             started: false,
+            custom_pointers: HashMap::new(),
+            applied_pointer: None,
         }
     }
 
@@ -1676,6 +1755,175 @@ impl<S> Engine<S> {
 
         self.flush_clipboard(backend);
         self.widget_cache.set_caps_lock(backend.caps_lock());
+        self.sync_pointer(backend);
+    }
+
+    /// Gives the backend the pointer when its shape, visibility, style, or scale changed.  The
+    /// shape is worked out again first, so a change in the `Widget`s since the last input event
+    /// (one disabled, a `cursor` property set) shows too.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend to update.
+    fn sync_pointer(&mut self, backend: &mut dyn Backend) {
+        self.widget_cache.refresh_pointer();
+
+        let scale = crate::geometry::sanitize_scale(backend.pointer_scale());
+        let applied = AppliedPointer {
+            shape: self.widget_cache.pointer_shape(),
+            visible: self.widget_cache.is_pointer_visible(),
+            style: self.widget_cache.pointer_style(),
+            scale: crate::geometry::scale_percent(scale),
+        };
+
+        if self.applied_pointer == Some(applied) {
+            return;
+        }
+
+        backend.set_pointer(&self.pointer_request(applied.shape, applied.visible, scale));
+        self.applied_pointer = Some(applied);
+    }
+
+    /// Builds what the backend should show for a pointer shape.
+    ///
+    /// # Arguments
+    ///
+    /// * `shape` - The shape.
+    /// * `visible` - Whether the pointer shows at all.
+    /// * `scale` - The pointer scale.
+    ///
+    /// # Returns
+    ///
+    /// The request: hidden, a custom image, a system cursor, or Pushrod's artwork.  A custom
+    /// shape whose image is not in the resources shows as the arrow.
+    pub fn pointer_request(
+        &self,
+        shape: PointerShape,
+        visible: bool,
+        scale: f32,
+    ) -> PointerRequest {
+        if !visible {
+            return PointerRequest::Hidden;
+        }
+
+        let shape = match shape {
+            PointerShape::Custom(image) => match self.custom_pointer_request(image, scale) {
+                Some(request) => return request,
+                None => PointerShape::Arrow,
+            },
+            other => other,
+        };
+
+        match self.widget_cache.pointer_style() {
+            PointerStyle::System => PointerRequest::System(shape.closest_system()),
+            _ => PointerRequest::Bitmap(crate::pointer::artwork(shape, scale)),
+        }
+    }
+
+    /// Builds the request for a custom pointer from its image resources: the 2x image at scales
+    /// of 1.5 and above when there is one, else the 1x image, scaled to fit.
+    ///
+    /// # Arguments
+    ///
+    /// * `image` - The 1x image.
+    /// * `scale` - The pointer scale.
+    ///
+    /// # Returns
+    ///
+    /// The request, or `None` if the image is not in the resources.
+    fn custom_pointer_request(&self, image: ImageId, scale: f32) -> Option<PointerRequest> {
+        let custom = self
+            .custom_pointers
+            .get(&image)
+            .copied()
+            .unwrap_or_else(|| CustomPointer::new(Point::new(0, 0)));
+        let double = custom
+            .image_2x
+            .filter(|_| scale >= 1.5)
+            .and_then(|id| self.resources.image(id));
+
+        if let Some(handle) = double {
+            return Some(PointerRequest::Image {
+                data: handle.data().to_vec(),
+                hotspot: Point::new(custom.hotspot.x * 2, custom.hotspot.y * 2),
+                scale: scale / 2.0,
+            });
+        }
+
+        let handle = self.resources.image(image)?;
+
+        Some(PointerRequest::Image {
+            data: handle.data().to_vec(),
+            hotspot: custom.hotspot,
+            scale,
+        })
+    }
+
+    /// Sets how pointer shapes are shown: [`PointerStyle::Pushrod`] (the default) draws
+    /// Pushrod's own pointer set, so the pointer looks the same on every system;
+    /// [`PointerStyle::System`] uses the platform's closest cursors.  Emits
+    /// [`EngineEvent::PointerStyleChanged`] when the style changes.
+    ///
+    /// # Arguments
+    ///
+    /// * `style` - The style.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::prelude::*;
+    /// use pushrod::pointer::PointerStyle;
+    ///
+    /// let mut engine: Engine = Engine::new(size(200, 100), 30);
+    ///
+    /// engine.set_pointer_style(PointerStyle::System);
+    /// assert_eq!(engine.pointer_style(), PointerStyle::System);
+    /// ```
+    pub fn set_pointer_style(&mut self, style: PointerStyle) {
+        self.widget_cache.set_pointer_style(style);
+    }
+
+    /// Returns how pointer shapes are shown.
+    ///
+    /// # Returns
+    ///
+    /// The style set with [`Engine::set_pointer_style`]; [`PointerStyle::Pushrod`] by default.
+    pub fn pointer_style(&self) -> PointerStyle {
+        self.widget_cache.pointer_style()
+    }
+
+    /// Sets whether typing into a text field hides the pointer until the mouse moves, as macOS
+    /// and Windows do.  On by default.  See [`WidgetCache::set_hide_pointer_while_typing`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether to hide the pointer while typing.
+    pub fn set_hide_pointer_while_typing(&mut self, on: bool) {
+        self.widget_cache.set_hide_pointer_while_typing(on);
+    }
+
+    /// Returns whether typing into a text field hides the pointer.
+    ///
+    /// # Returns
+    ///
+    /// `true` (the default) if it does.
+    pub fn hide_pointer_while_typing(&self) -> bool {
+        self.widget_cache.hide_pointer_while_typing()
+    }
+
+    /// Registers the hotspot (and optionally a 2x image) of a custom pointer shape,
+    /// [`PointerShape::Custom(image)`](PointerShape::Custom).  The image is read from the
+    /// application's resources ([`Engine::set_resources`]) when the shape is shown; without a
+    /// registration the hotspot is the image's upper left-hand corner.
+    ///
+    /// # Arguments
+    ///
+    /// * `image` - The 1x image resource, as named by the shape.
+    /// * `pointer` - The hotspot, and the 2x image if there is one.
+    pub fn set_custom_pointer(&mut self, image: ImageId, pointer: CustomPointer) {
+        self.custom_pointers.insert(image, pointer);
+        // The backend is asked again, in case this shape is showing.
+        self.applied_pointer = None;
     }
 
     /// Writes a pending copy, then answers pending paste requests, so a paste sees the clipboard

@@ -32,6 +32,7 @@
 //! | `hidden` | Bool | Hidden. |
 //! | `enabled` | Bool | Enabled. |
 //! | `tooltip` | Text | Tooltip text; empty for none. |
+//! | `cursor` | Text | The pointer shape over the `Widget` ([`PointerShape::name`], or `custom:<image id>`); empty for the parent's. |
 //! | `behavior` | Int | The [`Behavior`] bits. |
 //! | `state` | Int | The [`VisualState`] bits. |
 //! | `stretch` | Int | Layout stretch factor (see [`LayoutParams`](crate::layout::LayoutParams)). |
@@ -62,6 +63,7 @@ use crate::color::Color;
 use crate::error::{Error, Result};
 use crate::geometry::{Point, Size};
 use crate::layout::Align;
+use crate::pointer::PointerShape;
 use crate::registry::PropertyValue;
 use crate::widget::{Behavior, VisualState, Widget};
 
@@ -433,6 +435,12 @@ pub fn core_properties<W: Widget + ?Sized>(w: &W) -> Vec<Property> {
         Property::bool("hidden", w.is_hidden()),
         Property::bool("enabled", w.is_enabled()),
         Property::text("tooltip", w.tooltip()),
+        Property::text(
+            "cursor",
+            w.cursor()
+                .map(PointerShape::to_property)
+                .unwrap_or_default(),
+        ),
         Property::int("behavior", i64::from(w.behavior().bits())),
         Property::int("state", i64::from(w.state().bits())),
         Property::int("stretch", i64::from(params.stretch)),
@@ -546,6 +554,22 @@ pub fn set_core_property<W: Widget + ?Sized>(
                 return Ok(false);
             }
             w.set_tooltip(t);
+        }
+        "cursor" => {
+            let t = expect_text(name, value)?;
+            let shape = if t.is_empty() {
+                None
+            } else {
+                Some(
+                    PointerShape::from_property(t)
+                        .ok_or_else(|| Error::property(name, "not a pointer shape"))?,
+                )
+            };
+
+            if shape == w.cursor() {
+                return Ok(false);
+            }
+            w.set_cursor(shape);
         }
         "behavior" => {
             let b = Behavior::from_bits(

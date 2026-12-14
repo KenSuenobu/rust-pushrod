@@ -91,6 +91,7 @@ pub mod image_data;
 pub mod input;
 pub mod layout;
 pub mod paint;
+pub mod pointer;
 pub mod prelude;
 pub mod properties;
 pub mod registry;

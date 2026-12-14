@@ -331,6 +331,12 @@ impl FormWriter {
                 continue;
             }
 
+            // A `Widget` with no pointer shape of its own stores none, so older files and
+            // readers see no change.
+            if property.name == "cursor" && property.value == PropertyValue::Text(String::new()) {
+                continue;
+            }
+
             let value = self.value(&property.name, &property.value);
 
             record

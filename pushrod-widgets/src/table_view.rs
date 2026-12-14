@@ -69,6 +69,7 @@ use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
+use pushrod::pointer::PointerShape;
 use pushrod::properties::{Property, core_properties, set_core_property, track};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
@@ -722,6 +723,20 @@ impl Widget for HeaderCell {
 
             paint_sort_triangle(p, point(triangle_x, top), ascending, foreground);
         }
+    }
+
+    /// Shows the column-resize pointer over the header's right edge, where a press starts a
+    /// resize, and the parent's shape elsewhere.
+    ///
+    /// # Arguments
+    ///
+    /// * `point` - The pointer position, in the cell's own coordinates.
+    ///
+    /// # Returns
+    ///
+    /// [`PointerShape::ColumnResize`] within the grip, else `None`.
+    fn pointer_shape(&self, point: Point) -> Option<PointerShape> {
+        (point.x >= self.get_size().w as i32 - GRIP_WIDTH).then_some(PointerShape::ColumnResize)
     }
 }
 

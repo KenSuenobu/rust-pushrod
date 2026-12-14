@@ -270,6 +270,8 @@ fn the_engine_reports_start_update_and_commit() {
                 text: "にほ".to_string(),
                 cursor: Some((2, 0))
             },
+            // Committed text is typed text: the pointer hides until the mouse moves.
+            EngineEvent::PointerVisibilityChanged { visible: false },
             EngineEvent::CompositionEnded {
                 id,
                 committed: true

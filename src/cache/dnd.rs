@@ -21,6 +21,7 @@ use super::WidgetCache;
 use crate::dnd::{DragPayload, DragSource, DropTarget};
 use crate::event::{EngineEvent, Event, EventCtx};
 use crate::geometry::{Point, point};
+use crate::pointer::PointerShape;
 use crate::widget::{ROOT_WIDGET_ID, VisualState, WidgetId};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -39,6 +40,8 @@ struct Session {
     payload: DragPayload,
     image: Option<WidgetId>,
     over: Option<WidgetId>,
+    /// Whether a drop moves the item (the pointer shows `Move` rather than `Copy`).
+    moves: bool,
 }
 
 /// The registered sources and targets, and the drag in progress.
@@ -88,6 +91,22 @@ impl WidgetCache {
 
         self.dnd.targets.insert(id, target);
         true
+    }
+
+    /// Returns the pointer shape the drag in progress shows: `Copy` or `Move` over a target
+    /// that accepts the payload, `NoDrop` elsewhere.
+    ///
+    /// # Returns
+    ///
+    /// The shape, or `None` when no drag is in progress.
+    pub(super) fn drag_pointer_shape(&self) -> Option<PointerShape> {
+        let session = self.dnd.active.as_ref()?;
+
+        Some(match (session.over, session.moves) {
+            (None, _) => PointerShape::NoDrop,
+            (Some(_), true) => PointerShape::Move,
+            (Some(_), false) => PointerShape::Copy,
+        })
     }
 
     /// Returns whether a drag is in progress.
@@ -174,6 +193,7 @@ impl WidgetCache {
             payload: description.make_payload(),
             image: description.image,
             over: None,
+            moves: description.moves,
         });
         self.queue_event(Event::Engine(EngineEvent::DragStarted { source }));
     }

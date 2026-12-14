@@ -37,6 +37,7 @@ use crate::font::FontRegistry;
 use crate::geometry::{Rect, Size};
 use crate::input::{InputEvent, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter};
+use crate::pointer::PointerRequest;
 use crate::widget::WidgetId;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -131,6 +132,31 @@ pub trait Backend {
     /// * `title` - The new title.
     fn set_title(&mut self, title: &str) {
         let _ = title;
+    }
+
+    /// Shows a pointer: Pushrod's artwork, a platform cursor, a custom image, or none.  The
+    /// engine calls it when the shape, the visibility, the [`PointerStyle`](crate::pointer::PointerStyle),
+    /// or the scale factor changes; see the [`pointer`](crate::pointer) module.  A backend without
+    /// a pointer ignores it (the default).
+    ///
+    /// # Arguments
+    ///
+    /// * `pointer` - What to show.
+    fn set_pointer(&mut self, pointer: &PointerRequest) {
+        let _ = pointer;
+    }
+
+    /// Returns the scale factor Pushrod's pointer artwork should be drawn at.
+    ///
+    /// Most platforms size a color cursor in physical pixels, so this is the window's
+    /// [`scale_factor`](Backend::scale_factor) (the default).  A platform that sizes it in
+    /// logical points returns `1.0`.
+    ///
+    /// # Returns
+    ///
+    /// Physical pixels per logical pixel for the pointer.
+    fn pointer_scale(&self) -> f32 {
+        self.scale_factor()
     }
 
     /// Tells the backend which input classes the application wants, so it can stop delivering the
