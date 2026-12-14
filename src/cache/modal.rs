@@ -377,6 +377,14 @@ impl WidgetCache {
             }
         }
 
+        // The tooltip has the last layer, above every dialog and menu.
+        if let Some(tip) = self.tooltip_box() {
+            layers.push(DrawLayer {
+                modal: None,
+                ids: self.visible_subtree(tip, &roots),
+            });
+        }
+
         layers
     }
 
@@ -411,7 +419,10 @@ impl WidgetCache {
                     continue;
                 };
 
-                if widget.is_hidden() || (id != top && dialogs.contains(&id)) {
+                // Dialogs and the tooltip box are each listed in a layer of their own.
+                if widget.is_hidden()
+                    || (id != top && (dialogs.contains(&id) || Some(id) == self.tooltip_box()))
+                {
                     continue;
                 }
 

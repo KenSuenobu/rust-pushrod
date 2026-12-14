@@ -587,6 +587,8 @@ fn collect(
         .iter()
         .copied()
         .filter(|&c| cache.get(c).is_some_and(|w| !w.is_hidden()))
+        // A tooltip repeats the description its `Widget` already has.
+        .filter(|&c| Some(c) != cache.tooltip_box())
         .collect();
     let mut info = widget.accessibility();
 

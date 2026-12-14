@@ -14,6 +14,7 @@ Layouts are optional and extensible. A container without a layout behaves exactl
 |---|---|
 | [Row and Column](./row-and-column.md) | Children in a line, with spacing, margins, alignment, stretch, and `Spacer`: a column of fields, a row of buttons. |
 | [Form Layout](./form-layout.md) | "Label: field" rows with labels aligned to the widest label, stretching fields, full-width rows, and labels above fields when narrow. |
+| [Flow](./flow.md) | Children in rows that wrap when the width runs out: tag lists, icon views, wrapping toolbars. |
 
 ## The pieces
 
@@ -47,6 +48,7 @@ flowchart TD
 - **Invalidation stops early.** A change is measured up through containers only while each container's hint keeps changing. A container whose hint is unchanged is arranged, but its parent is not.
 - **Moving is cheap.** A child that only moved is not repainted; its cached texture is copied to the new place. A child that was resized is repainted, and if it is a container, arranged in turn.
 - **Once per frame.** Several changes in one frame cause one measure and one arrange per container.
+- **Height for width.** A container with a layout that is given a new width is measured again, since its height may depend on it (see [Flow](./flow.md#height-for-width)). If its hint changes, its parents are arranged again in the same pass, and each still reports one `LayoutChanged`.
 - **Text measures itself.** `Text` reports its size from the text layout through the painter, so a label is as wide as its words.
 
 ## Giving a container a layout
@@ -142,4 +144,4 @@ A container without a layout keeps absolute positions, but its children can stil
 
 ## Example
 
-`cargo run -p pushrod-sdl2 --example custom_layout` shows a wrapping `Flow` layout written by the application: **Add label** adds a label, **Hide/show first** moves the others without repainting them, and **Longer text** resizes the first label.
+`cargo run -p pushrod-sdl2 --example custom_layout` shows a simple wrapping layout written by the application (Pushrod's own [Flow](./flow.md) does more): **Add label** adds a label, **Hide/show first** moves the others without repainting them, and **Longer text** resizes the first label.

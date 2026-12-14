@@ -215,7 +215,7 @@ impl FormWriter {
             let parts = part_ids(cache.get(id));
 
             for &child in cache.children_of(id).iter().rev() {
-                if !parts.contains(&child) {
+                if !parts.contains(&child) && cache.tooltip_box() != Some(child) {
                     stack.push((child, Some(index)));
                 }
             }

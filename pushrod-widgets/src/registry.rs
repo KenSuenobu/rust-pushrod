@@ -209,6 +209,10 @@ pub const UNREGISTERED: &[(&str, &str)] = &[
         "built from other widgets and shown through the dialog API",
     ),
     (
+        "Tooltip",
+        "drawn by the engine near the pointer, turned on with `enable_tooltips`",
+    ),
+    (
         "Container",
         "a scrolling container the application fills with children in code",
     ),

@@ -29,6 +29,7 @@ mod design_mode;
 mod dialogs;
 mod expander;
 mod file_chooser;
+mod flow;
 mod focus;
 mod form_layout;
 mod form_validation;
@@ -61,6 +62,7 @@ mod table_view;
 mod text;
 mod text_field;
 mod toolbar;
+mod tooltip;
 
 /// Registers every page.  Adding a page is one line here.
 ///
@@ -97,6 +99,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);
     registry.register(form_layout::FormLayoutPage);
+    registry.register(flow::FlowPage);
     registry.register(right_to_left::RightToLeftPage);
     registry.register(resource_form::ResourceFormPage);
     registry.register(form_validation::FormValidationPage);
@@ -108,6 +111,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(file_chooser::FileChooserPage);
     registry.register(split_view::SplitViewPage);
     registry.register(toolbar::ToolbarPage);
+    registry.register(tooltip::TooltipPage);
 }
 
 /// Adds the root panel of a page.

@@ -28,6 +28,7 @@
 //!   container needs; [`Layout::arrange`] returns a rectangle for each child.
 //! * [`Row`], [`Column`], and [`Spacer`] - ready-made layouts that place children in a line; see
 //!   the [`linear`] module.
+//! * [`Flow`] - rows that wrap when the width runs out; see the [`flow`] module.
 //! * [`FormLayout`] - aligned "Label: field" rows; see the [`form`] module.
 //! * [`Anchors`] - autoresizing for containers without a layout: a child keeps its margins or
 //!   stretches when the container is resized; see the [`anchors`] module.
@@ -74,11 +75,13 @@
 
 pub mod anchors;
 pub mod direction;
+pub mod flow;
 pub mod form;
 pub mod linear;
 
 pub use anchors::Anchors;
 pub use direction::LayoutDirection;
+pub use flow::Flow;
 pub use form::FormLayout;
 pub use linear::{Column, Row, Spacer};
 
