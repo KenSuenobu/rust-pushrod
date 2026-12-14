@@ -303,8 +303,8 @@ impl WidgetCache {
         PointerShape::Arrow
     }
 
-    /// Returns the shape the pointer should show now: busy waiting, then drag feedback, then the
-    /// shape kept by a press, then busy progress, then the shape of the region under it.
+    /// Returns the shape the pointer should show now: busy waiting, then drag feedback, then
+    /// design mode's handles and drags, then the shape kept by a press, then busy progress, then the shape of the region under it.
     ///
     /// # Returns
     ///
@@ -321,6 +321,10 @@ impl WidgetCache {
         }
 
         if let Some(shape) = self.drag_pointer_shape() {
+            return shape;
+        }
+
+        if let Some(shape) = self.design_pointer_shape(self.pointer.position) {
             return shape;
         }
 

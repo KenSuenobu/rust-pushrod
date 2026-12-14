@@ -31,6 +31,8 @@ Filters run in the order installed. The first to answer `Stop` ends delivery, an
 
 When a watched widget is removed, its filters are removed with it.
 
+[Design mode](../forms/design-mode-hooks-for-chassis.md) is a filter of Pushrod's own that runs before yours: it swallows all input meant for the form being designed, so your filters do not see those events.
+
 ## Logging every key press
 
 ```rust checked title="src/main.rs"
@@ -105,6 +107,6 @@ A tap on a touch screen is delivered as touches and then as a left click, so fil
 |---|---|
 | `EventFilterAdded { filter, target }` | A filter was installed. |
 | `EventFilterRemoved { filter }` | A filter was removed, by you or with its widget. |
-| `EventFiltered { filter, target, kind }` | A filter swallowed an event of `kind` meant for the widget `target`. |
+| `EventFiltered { filter, target, kind }` | A filter swallowed an event of `kind` meant for the widget `target`. Design mode reports the events it swallows with the filter ID `pushrod::design::DESIGN_FILTER`. |
 
 See [Engine events](./engine-events.md).
