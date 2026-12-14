@@ -257,6 +257,7 @@ impl WidgetCache {
         });
 
         if let Some(id) = found {
+            self.set_focus_source(FocusSource::Pointer);
             self.move_focus(Some(id));
         }
     }

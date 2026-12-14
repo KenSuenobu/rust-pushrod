@@ -1384,7 +1384,6 @@ impl WidgetCache {
                 self.captured_widget_id = Some(target);
                 self.pointer_pressed(target, point(x, y));
                 self.set_state_flag(target, VisualState::PRESSED, true);
-                self.set_focus_source(FocusSource::Pointer);
                 self.focus_for_click(target);
                 self.propagate_with(
                     target,

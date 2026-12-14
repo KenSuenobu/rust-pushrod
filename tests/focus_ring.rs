@@ -155,6 +155,21 @@ fn clicking_the_focused_widget_hides_its_outline() {
 }
 
 #[test]
+fn clicking_a_non_focusable_area_keeps_the_outline() {
+    let (mut cache, a, _) = form(false);
+
+    press(&mut cache, Key::Tab, Modifiers::empty());
+    assert_eq!(cache.focused(), Some(a));
+    assert_eq!(outline_edges(&cache, a), 4);
+
+    click(&mut cache, 100);
+
+    assert_eq!(cache.focused(), Some(a));
+    assert_eq!(outline_edges(&cache, a), 4);
+    assert!(cache.focus_ring_visible());
+}
+
+#[test]
 fn a_mnemonic_shows_the_outline() {
     let (mut cache, a, _) = form(false);
 
