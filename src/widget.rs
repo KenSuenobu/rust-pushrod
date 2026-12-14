@@ -1399,6 +1399,25 @@ pub trait Widget: Any {
     /// [`request_arrange_parts`](Widget::request_arrange_parts).  The default does nothing.
     fn descendant_changed(&mut self) {}
 
+    /// Tells the `Widget` that the user interface's locale changed, or that the application
+    /// replaced one of Pushrod's own strings.  The engine calls it on every `Widget` before
+    /// repainting them all and emitting
+    /// [`EngineEvent::LocaleChanged`](crate::event::EngineEvent::LocaleChanged) or
+    /// [`EngineEvent::StringChanged`](crate::event::EngineEvent::StringChanged).
+    ///
+    /// A `Widget` that reads [`locale::current`](crate::locale::current) while painting needs
+    /// nothing more: it is repainted.  One that keeps text made from the locale (a number written
+    /// with its separators, a translated caption given to a part) overrides it to write that text
+    /// again; a composite usually calls
+    /// [`request_arrange_parts`](Widget::request_arrange_parts) and relabels its parts in
+    /// [`Composite::sync_parts`].  The default does nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `_old` - The locale before the change; the same as the current one when only a string
+    ///   was replaced.
+    fn locale_changed(&mut self, _old: &crate::locale::Locale) {}
+
     /// Returns this `Widget` as a [`Composite`], if it is one.
     ///
     /// The `WidgetCache` calls this to build a composite's parts when it is added, and to route

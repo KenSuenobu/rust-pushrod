@@ -91,6 +91,7 @@ pub mod geometry;
 pub mod image_data;
 pub mod input;
 pub mod layout;
+pub mod locale;
 pub mod paint;
 pub mod pointer;
 pub mod prelude;

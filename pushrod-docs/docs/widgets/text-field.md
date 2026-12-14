@@ -115,7 +115,8 @@ While a password field has the keyboard focus and Caps Lock is on, it draws an i
 | `selected_text()` / `caret()` | The selection, and the caret position in `char`s (code points) from the start. The caret is always on a [cluster](#characters-are-clusters) boundary. |
 | `get_backspace_by()` | What Backspace removes without a selection (`BackspaceUnit::Cluster` or `CodePoint`). |
 | `validity()` | `Valid`, `Intermediate` or `Invalid`, judged by the mask or validator (`Valid` with neither). |
-| `value_i64()` / `value_f64()` | The text as a number, or `None`. |
+| `value_i64()` / `value_f64()` | The text as a number, read with the locale's separators (`1.234,56` in `de-DE`), or `None`. |
+| `set_number(f64)` | Shows a number in a numeric field with the locale's separators (`1,234.56` in `en-US`), emitting nothing. Returns `false`, leaving the text alone, for a field without a numeric validator. See [Localization](../guides/localization.md). |
 | `is_revealed()` | Whether a password field is showing its characters. |
 | `get_masked_input_method()` / `set_masked_input_method(setting)` | Whether a password field keeps the input method (`MaskedInputMethod::Off` or `On`). |
 | `text_input_purpose()` | What the engine passes to the backend: `TextInputPurpose::Text`, or `PasswordHidden` / `PasswordVisible` for a password with the input method off. |
@@ -345,6 +346,8 @@ pub fn username() -> TextField {
     TextField::new().with_validator(Lowercase)
 }
 ```
+
+`IntegerValidator` and `NumberValidator` (behind `IntegerField` and `NumberField`) read numbers with the current locale's separators: `1,234.56` in `en-US`, `1.234,56` in `de-DE`. Grouping separators are optional while typing. When the locale changes, the field writes its number again for the new locale; a validator of your own does the same by implementing `Validator::format_number` and `Validator::rewrite`. See [Localization](../guides/localization.md).
 
 ## Paste is one edit
 

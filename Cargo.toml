@@ -42,6 +42,11 @@ parley = { version = "0.13", optional = true }
 swash = { version = "0.2", optional = true }
 log = "0.4"
 unicode-segmentation = "1"
+# Optional locale data (number symbols, date patterns, names, first day of the week) from ICU4X.
+icu_calendar = { version = "2", optional = true }
+icu_datetime = { version = "2", optional = true }
+icu_decimal = { version = "2", optional = true }
+icu_locale_core = { version = "2", optional = true }
 
 [features]
 default = []
@@ -49,6 +54,8 @@ default = []
 parley = ["dep:parley", "dep:swash"]
 # Convert accessibility updates to AccessKit trees (`AccessUpdate::to_accesskit`).
 accesskit = ["dep:accesskit"]
+# Format numbers and dates for any locale with ICU4X; without it, English (US) formats are used.
+locale = ["dep:icu_calendar", "dep:icu_datetime", "dep:icu_decimal", "dep:icu_locale_core"]
 
 # docs.rs documents the optional Parley text engine too.
 [package.metadata.docs.rs]

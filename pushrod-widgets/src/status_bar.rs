@@ -110,6 +110,7 @@ use pushrod::widget::{Widget, WidgetCore, WidgetId};
 use std::collections::HashMap;
 use std::time::Duration;
 
+use crate::strings;
 use crate::text::Text;
 
 /// The default height of a status bar, in pixels.
@@ -203,7 +204,7 @@ impl Widget for StatusBar {
     ///
     /// A group named "Status bar".
     fn accessibility(&self) -> AccessInfo {
-        AccessInfo::of(self, Role::Group).with_name("Status bar")
+        AccessInfo::of(self, Role::Group).with_name(&strings::text(strings::STATUS_BAR))
     }
 
     /// Draws the background, the border, and a divider before each field; the text parts draw

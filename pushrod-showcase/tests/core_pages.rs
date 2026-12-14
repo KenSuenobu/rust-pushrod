@@ -450,3 +450,54 @@ fn the_pointer_shapes_page_shows_each_shape_and_switches_styles_and_busy_states(
     assert!(engine.hide_pointer_while_typing());
     assert_eq!(engine.widgets().busy(), Busy::Idle);
 }
+
+#[test]
+fn the_localization_page_switches_the_application_locale() {
+    use pushrod::widget::Widget;
+    use pushrod_widgets::frame::Frame;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Localization");
+    let panels = children_of_type::<Frame>(&mut engine, root);
+    let german = children_of_type::<Button>(&mut engine, panels[1]);
+    let caption = engine
+        .widgets()
+        .get_as::<Button>(german[0])
+        .unwrap()
+        .get_text();
+
+    assert_eq!(panels.len(), 3);
+    assert_eq!(caption, "Öffnen");
+
+    click_widget(&mut engine, &mut state, german[0]);
+
+    assert_eq!(engine.locale().tag(), "de-DE");
+
+    // The live Amount field is written again with the German separators.
+    let amount = children_of_type::<TextField>(&mut engine, root)[0];
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(amount).unwrap().text(),
+        "1.234,56"
+    );
+
+    // The LocaleChanged note shows under the German panel only.
+    let texts = children_of_type::<Text>(&mut engine, root);
+    let cache = engine.widgets();
+    let shown: Vec<bool> = texts
+        .into_iter()
+        .map(|id| cache.get_as::<Text>(id).unwrap())
+        .filter(|text| text.get_text() == "LocaleChanged")
+        .map(|text| !text.is_hidden())
+        .collect();
+
+    assert_eq!(shown, [false, true, false]);
+
+    let summary = children_of_type::<Text>(&mut engine, root)
+        .into_iter()
+        .map(|id| engine.widgets().get_as::<Text>(id).unwrap().get_text())
+        .find(|text| text.contains(": due "))
+        .unwrap();
+
+    assert_eq!(summary, "de-DE: due 24.11.2026, weeks start on Montag");
+}

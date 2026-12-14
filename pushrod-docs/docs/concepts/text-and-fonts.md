@@ -103,6 +103,15 @@ flowchart LR
 
 The engine owns the registry and shares it with the backend when the run loop starts. The backend's font cache loads each `(family, size, style)` once, the first time text is drawn with it, and emits a `FontLoaded` [engine event](../events/engine-events.md). After that, text is drawn from the [glyph atlas](./gpu-text.md).
 
+## Text in the user's language
+
+The text a widget draws is the text you give it; Pushrod never translates it. Two kinds of text do change with the user's locale:
+
+- **Numbers and dates** in numeric fields and date displays are written with the locale's separators and order: `1,234.56` and `11/24/2026` in `en-US`, `1.234,56` and `24.11.2026` in `de-DE`.
+- **Pushrod's own text** (the file chooser's labels, the alert's `OK`, Cancel buttons, accessibility names such as "Status bar") comes from a built-in string table in English, German, French and Spanish.
+
+When the locale changes, every widget is repainted, and translated text may be wider: layouts measure it again. Choose a font that has the characters your languages need; French, for example, groups digits with a narrow no-break space (U+202F). See [Localization](../guides/localization.md).
+
 ## API summary
 
 | Item | Does |

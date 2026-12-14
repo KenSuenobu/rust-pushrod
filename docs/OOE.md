@@ -73,7 +73,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 | — | ⬜ [#484](https://github.com/KenSuenobu/rust-pushrod/issues/484) | 1.36 · `pushrod` | ? | Multiple windows: settle the application and window API before 1.0 (no step number; do it first) |
 | 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
-| 153 | ⬜ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
+| 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 160 | ⬜ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
 | 161 | ⬜ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
 | 162 | ⬜ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
@@ -391,7 +391,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 150 | ✅ [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | 1.31 · `pushrod` | ? | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
 | 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
-| 153 | ⬜ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
+| 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 154 | ⬜ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ⬜ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
@@ -2950,12 +2950,12 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] With `de-DE`, a numeric field shows and accepts `1.234,56`; with `en-US`, `1,234.56`
-- [ ] Dates follow the locale's order; the first day of the week follows the locale
-- [ ] Pushrod's own buttons and dialogs appear translated for each shipped language
-- [ ] An application can override any built-in string
-- [ ] Changing the locale at run time updates visible text
-- [ ] Without the `locale` feature, English formats are used and everything still builds
+- [x] With `de-DE`, a numeric field shows and accepts `1.234,56`; with `en-US`, `1,234.56`
+- [x] Dates follow the locale's order; the first day of the week follows the locale
+- [x] Pushrod's own buttons and dialogs appear translated for each shipped language
+- [x] An application can override any built-in string
+- [x] Changing the locale at run time updates visible text
+- [x] Without the `locale` feature, English formats are used and everything still builds
 
 ### Step 154: Animation
 

@@ -735,6 +735,14 @@ impl Backend for Sdl2Backend {
         self.scale
     }
 
+    /// The user's first preferred locale, from `SDL_GetPreferredLocales` (the system's language
+    /// and region settings), such as `de_DE`.
+    fn system_locale(&self) -> Option<String> {
+        sdl2::locale::get_preferred_locales()
+            .next()
+            .map(|locale| locale.to_string())
+    }
+
     /// A failure is reported through [`Backend::take_notices`].
     fn set_minimum_window_size(&mut self, size: Size) {
         if let Err(error) = self

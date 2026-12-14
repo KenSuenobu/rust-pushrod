@@ -75,6 +75,7 @@ pub mod listing;
 use crate::alert::set_flag;
 use crate::button::{Button, default_button_bounds};
 use crate::list_view::{ListView, VecModel};
+use crate::strings;
 use crate::text::Text;
 use crate::text_field::TextField;
 use listing::{Entry, PARENT, list_folder};
@@ -87,6 +88,7 @@ use pushrod::error::{Error, Result};
 use pushrod::event::{EngineEvent, Event, EventCtx};
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::MouseButton;
+use pushrod::locale::Locale;
 use pushrod::paint::{self, Painter, TextJustify};
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 use std::path::{Path, PathBuf};
@@ -175,18 +177,28 @@ pub enum FileChooserMode {
 }
 
 impl FileChooserMode {
-    /// Returns the dialog's title, which is also the default button's label.
+    /// Returns the dialog's title, which is also the default button's label, in the current
+    /// locale's language (see [`strings`]).
     ///
     /// # Returns
     ///
-    /// `Open` or `Save`.
-    pub fn title(self) -> &'static str {
-        match self {
-            FileChooserMode::Open => "Open",
-            FileChooserMode::Save => "Save",
-        }
+    /// `Open` or `Save` in English, `Öffnen` or `Speichern` in German.
+    pub fn title(self) -> String {
+        strings::text(match self {
+            FileChooserMode::Open => strings::OPEN,
+            FileChooserMode::Save => strings::SAVE,
+        })
     }
 }
+
+/// The parts showing Pushrod's own text, and the keys of their strings.  The default button
+/// takes the mode's title instead.
+const LABELS: [(&str, &str); 4] = [
+    ("folder_label", strings::FILE_CHOOSER_FOLDER),
+    ("filter_label", strings::FILE_CHOOSER_FILTER),
+    ("name_label", strings::FILE_CHOOSER_NAME),
+    ("button:1", strings::CANCEL),
+];
 
 /// A file chooser's parts, by role.
 ///
@@ -269,6 +281,8 @@ pub struct FileChooser {
     requests: Vec<Request>,
     listed: bool,
     result: Option<PathBuf>,
+    /// Whether the locale changed, so the parts showing Pushrod's own text are written again.
+    relabel: bool,
 }
 
 impl Widget for FileChooser {
@@ -296,7 +310,7 @@ impl Widget for FileChooser {
     ///
     /// A dialog named by its title, described by the folder it lists.
     fn accessibility(&self) -> AccessInfo {
-        let mut info = AccessInfo::of(self, Role::Dialog).with_name(self.mode.title());
+        let mut info = AccessInfo::of(self, Role::Dialog).with_name(&self.mode.title());
 
         info.description = self.folder.display().to_string();
         info
@@ -321,6 +335,17 @@ impl Widget for FileChooser {
             frame,
         );
         paint::border(p, area, frame, 1);
+    }
+
+    /// Notes that the parts showing Pushrod's own text must be written again in the new
+    /// language, which [`sync_parts`](Composite::sync_parts) does.
+    ///
+    /// # Arguments
+    ///
+    /// * `_old` - Unused; the text is always written in the current locale.
+    fn locale_changed(&mut self, _old: &Locale) {
+        self.relabel = true;
+        self.request_arrange_parts();
     }
 
     /// Returns the chooser as a composite.
@@ -355,15 +380,11 @@ impl Composite for FileChooser {
         title.set_color(Color::WHITE);
         parts.add("title", title);
 
-        for (name, text) in [
-            ("folder_label", "Folder:"),
-            ("filter_label", "Filter:"),
-            ("name_label", "Name:"),
-        ] {
-            let mut label = Text::new(text);
+        for (name, key) in &LABELS[..3] {
+            let mut label = Text::new(strings::text(key));
 
             label.set_color(self.get_color());
-            parts.add(name, label);
+            parts.add(*name, label);
         }
 
         // Added in Tab order: folder, filter, list, name, then the buttons.
@@ -382,7 +403,9 @@ impl Composite for FileChooser {
         );
         parts.add(
             format!("{BUTTON_LIST}:1"),
-            Button::new("Cancel").dismisses_dialog().cancel_action(),
+            Button::new(strings::text(strings::CANCEL))
+                .dismisses_dialog()
+                .cancel_action(),
         );
     }
 
@@ -463,6 +486,11 @@ impl Composite for FileChooser {
             if self.get_origin() != origin {
                 self.set_origin(origin);
             }
+        }
+
+        if self.relabel {
+            self.relabel = false;
+            self.relabel_parts(cache);
         }
 
         if !self.listed && !self.parts.is_empty() {
@@ -621,6 +649,7 @@ impl FileChooser {
             requests: Vec::new(),
             listed: false,
             result: None,
+            relabel: false,
         };
 
         chooser.set_color(CHOOSER_COLOR);
@@ -850,6 +879,32 @@ impl FileChooser {
             .and_then(|id| cache.get_as::<TextField>(id))
             .map(TextField::text)
             .unwrap_or_default()
+    }
+
+    /// Writes the title, the field labels, and the chooser's own buttons again in the current
+    /// locale's language.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the parts.
+    fn relabel_parts(&self, cache: &mut WidgetCache) {
+        let title = self.mode.title();
+        let labels = LABELS
+            .iter()
+            .map(|(part, key)| (*part, strings::text(key)))
+            .chain([("title", title.clone()), ("button:0", title)]);
+
+        for (part, text) in labels {
+            let Some(id) = self.parts.get(part) else {
+                continue;
+            };
+
+            if let Some(label) = cache.get_as_mut::<Text>(id) {
+                label.set_text(text);
+            } else if let Some(button) = cache.get_as_mut::<Button>(id) {
+                button.set_text(text);
+            }
+        }
     }
 
     /// Replaces a text field part's text, if it differs.

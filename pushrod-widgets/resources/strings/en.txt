@@ -1,0 +1,16 @@
+# Pushrod's own text: English, the built-in language and the fallback for every other one.
+#
+# One string per line: `key = text`.  Lines starting with `#` are comments.  A translation lists
+# the same keys; a key it leaves out is shown in English.  See the Localization guide.
+pushrod.ok = OK
+pushrod.cancel = Cancel
+pushrod.open = Open
+pushrod.save = Save
+pushrod.file_chooser.folder = Folder:
+pushrod.file_chooser.filter = Filter:
+pushrod.file_chooser.name = Name:
+pushrod.caps_lock_on = Caps Lock is on
+pushrod.menu_bar = Menu bar
+pushrod.status_bar = Status bar
+pushrod.toolbar = Toolbar
+pushrod.more_tools = More tools

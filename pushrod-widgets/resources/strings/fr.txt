@@ -1,0 +1,13 @@
+# Pushrod's own text: French.  See en.txt for the format.
+pushrod.ok = OK
+pushrod.cancel = Annuler
+pushrod.open = Ouvrir
+pushrod.save = Enregistrer
+pushrod.file_chooser.folder = Dossier :
+pushrod.file_chooser.filter = Filtre :
+pushrod.file_chooser.name = Nom :
+pushrod.caps_lock_on = Verrouillage des majuscules activé
+pushrod.menu_bar = Barre de menus
+pushrod.status_bar = Barre d’état
+pushrod.toolbar = Barre d’outils
+pushrod.more_tools = Autres outils

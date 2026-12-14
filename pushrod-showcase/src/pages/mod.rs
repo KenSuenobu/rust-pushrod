@@ -38,6 +38,7 @@ mod image_button;
 mod image_widget;
 mod layers;
 mod list_view;
+mod localization;
 mod menu;
 mod panel;
 mod pointer_shapes;
@@ -69,6 +70,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(layers::LayersPage);
     registry.register(pointer_shapes::PointerShapesPage);
     registry.register(dialogs::DialogsPage);
+    registry.register(localization::LocalizationPage);
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);
     registry.register(radio_button::RadioButtonPage);

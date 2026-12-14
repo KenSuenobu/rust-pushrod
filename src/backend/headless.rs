@@ -420,6 +420,9 @@ pub struct HeadlessBackend {
     pub frame_fills: Vec<(Rect, Color)>,
     /// The window title the engine last set ([`Backend::set_title`]); `None` until it sets one.
     pub title: Option<String>,
+    /// The pretend operating system's locale tag, such as `de-DE`, which
+    /// [`Backend::system_locale`] reports; `None` by default, so the locale is left as it is.
+    pub system_locale: Option<String>,
     /// The pointer the engine last asked for ([`Backend::set_pointer`]); `None` until it asks.
     pub pointer: Option<PointerRequest>,
     /// How many times the engine asked for a pointer.
@@ -588,6 +591,15 @@ impl Backend for HeadlessBackend {
     /// [`HeadlessBackend::set_scale_factor`]; `1.0` by default.
     fn scale_factor(&self) -> f32 {
         sanitize_scale(self.scale)
+    }
+
+    /// Returns the pretend operating system's locale.
+    ///
+    /// # Returns
+    ///
+    /// [`HeadlessBackend::system_locale`].
+    fn system_locale(&self) -> Option<String> {
+        self.system_locale.clone()
     }
 
     /// Records the minimum size in [`HeadlessBackend::minimum_size`].

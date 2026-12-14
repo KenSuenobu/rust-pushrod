@@ -125,6 +125,13 @@ pub enum Error {
         /// What went wrong.
         message: String,
     },
+    /// A locale tag is malformed.  See [`Locale::new`](crate::locale::Locale::new).
+    Locale {
+        /// The tag as it was given.
+        tag: String,
+        /// What is wrong with it.
+        message: String,
+    },
 }
 
 /// The result of a fallible Pushrod function.
@@ -292,6 +299,23 @@ impl Error {
             message: message.into(),
         }
     }
+
+    /// Creates a [`Error::Locale`].
+    ///
+    /// # Arguments
+    ///
+    /// * `tag` - The locale tag as it was given.
+    /// * `message` - What is wrong with it.
+    ///
+    /// # Returns
+    ///
+    /// The error.
+    pub fn locale(tag: impl Into<String>, message: impl Into<String>) -> Self {
+        Error::Locale {
+            tag: tag.into(),
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Display for Error {
@@ -328,6 +352,7 @@ impl fmt::Display for Error {
             }
             Error::Property { name, message } => write!(f, "property \"{name}\": {message}"),
             Error::StateFile { path, message } => write!(f, "state file \"{path}\": {message}"),
+            Error::Locale { tag, message } => write!(f, "locale \"{tag}\": {message}"),
         }
     }
 }
@@ -368,6 +393,10 @@ mod tests {
         assert_eq!(
             Error::tree(0, "the root cannot be removed").to_string(),
             "widget 0: the root cannot be removed"
+        );
+        assert_eq!(
+            Error::locale("x", "malformed").to_string(),
+            "locale \"x\": malformed"
         );
     }
 

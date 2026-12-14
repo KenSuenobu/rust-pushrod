@@ -446,6 +446,10 @@ pub enum EngineEventKind {
     PointerStyleChanged,
     /// See [`EngineEvent::BusyChanged`].
     BusyChanged,
+    /// See [`EngineEvent::LocaleChanged`].
+    LocaleChanged,
+    /// See [`EngineEvent::StringChanged`].
+    StringChanged,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -884,6 +888,23 @@ pub enum EngineEvent {
         /// The new state.
         busy: Busy,
     },
+    /// The user interface's locale changed: detected from the operating system as the run loop
+    /// started, or set with [`Engine::set_locale`](crate::engine::Engine::set_locale).  Numbers,
+    /// dates and Pushrod's own text were redrawn in the new locale.  See the
+    /// [`locale`](crate::locale) module.
+    LocaleChanged {
+        /// The tag of the locale before the change, such as `en-US`.
+        old: String,
+        /// The tag of the locale now, such as `de-DE`.
+        new: String,
+    },
+    /// The application replaced one of Pushrod's own strings, or restored it, with
+    /// [`Engine::set_string`](crate::engine::Engine::set_string) or a resource set.  The text
+    /// shown was redrawn.
+    StringChanged {
+        /// The string's key, such as `pushrod.cancel`.
+        key: String,
+    },
 }
 
 impl EngineEvent {
@@ -958,6 +979,8 @@ impl EngineEvent {
             }
             EngineEvent::PointerStyleChanged { .. } => EngineEventKind::PointerStyleChanged,
             EngineEvent::BusyChanged { .. } => EngineEventKind::BusyChanged,
+            EngineEvent::LocaleChanged { .. } => EngineEventKind::LocaleChanged,
+            EngineEvent::StringChanged { .. } => EngineEventKind::StringChanged,
         }
     }
 }

@@ -16,6 +16,7 @@
 //! The [`MenuBar`]: a row of menu titles, each opening a drop-down [`Menu`].
 
 use super::{MENU_LIST, Menu, MenuItem, TITLE_LIST};
+use crate::strings;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -151,7 +152,7 @@ impl Widget for MenuBar {
     ///
     /// A group named "Menu bar".
     fn accessibility(&self) -> AccessInfo {
-        AccessInfo::of(self, Role::Group).with_name("Menu bar")
+        AccessInfo::of(self, Role::Group).with_name(&strings::text(strings::MENU_BAR))
     }
 
     /// Draws the bar's background and one-pixel border; the titles draw themselves.

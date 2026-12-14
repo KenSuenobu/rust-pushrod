@@ -70,6 +70,7 @@ use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
+use crate::locale::Locale;
 use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerStyle};
 use crate::registry::{PropertyValue, WidgetRegistry};
 use crate::resource::{FormId, ImageId, Resources};
@@ -322,6 +323,7 @@ pub struct Ui<'a, S = ()> {
     undo: &'a mut UndoStack<S>,
     title: &'a mut WindowTitle,
     layout_state: &'a mut StateStore,
+    locale_chosen: &'a mut bool,
 }
 
 impl<S> std::fmt::Debug for Ui<'_, S> {
@@ -342,6 +344,52 @@ impl<S> std::fmt::Debug for Ui<'_, S> {
 }
 
 impl<'a, S> Ui<'a, S> {
+    /// Returns the user interface's locale.  See [`Engine::locale`].
+    ///
+    /// # Returns
+    ///
+    /// The locale.
+    pub fn locale(&self) -> Locale {
+        crate::locale::current()
+    }
+
+    /// Sets the user interface's locale from a callback, such as a language menu.  See
+    /// [`Engine::set_locale`].
+    ///
+    /// # Arguments
+    ///
+    /// * `tag` - The locale tag, such as `de-DE`.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the locale changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Locale`](crate::error::Error::Locale) when the tag is malformed.
+    pub fn set_locale(&mut self, tag: &str) -> Result<bool> {
+        let locale = Locale::new(tag)?;
+
+        *self.locale_chosen = true;
+
+        Ok(change_locale(self.widgets, locale))
+    }
+
+    /// Replaces one of Pushrod's own strings, or restores it, from a callback.  See
+    /// [`Engine::set_string`].
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The string's key, such as `pushrod.cancel`.
+    /// * `text` - The replacement, or `None` for the built-in translation.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the replacement changed.
+    pub fn set_string(&mut self, key: &str, text: Option<&str>) -> bool {
+        change_string(self.widgets, key, text)
+    }
+
     /// Returns a registered action.
     ///
     /// # Arguments
@@ -1002,6 +1050,59 @@ impl<'a, S> Ui<'a, S> {
     }
 }
 
+/// Makes a locale the user interface's, and tells and repaints the `Widget`s when it changed.
+/// Queues [`EngineEvent::LocaleChanged`] then.
+///
+/// # Arguments
+///
+/// * `widgets` - The window's `Widget`s.
+/// * `locale` - The new locale.
+///
+/// # Returns
+///
+/// `true` if the locale changed.
+fn change_locale(widgets: &mut WidgetCache, locale: Locale) -> bool {
+    if crate::locale::current().tag() == locale.tag() {
+        return false;
+    }
+
+    let new = locale.tag().to_string();
+    let old = crate::locale::set_current(locale);
+
+    widgets.locale_changed(&old);
+    widgets.queue_event(Event::Engine(EngineEvent::LocaleChanged {
+        old: old.tag().to_string(),
+        new,
+    }));
+
+    true
+}
+
+/// Replaces one of Pushrod's own strings or restores it, and tells and repaints the `Widget`s
+/// when it changed.  Queues [`EngineEvent::StringChanged`] then.
+///
+/// # Arguments
+///
+/// * `widgets` - The window's `Widget`s.
+/// * `key` - The string's key.
+/// * `text` - The replacement, or `None` for the built-in translation.
+///
+/// # Returns
+///
+/// `true` if the replacement changed.
+fn change_string(widgets: &mut WidgetCache, key: &str, text: Option<&str>) -> bool {
+    if !crate::locale::set_string_override(key, text) {
+        return false;
+    }
+
+    widgets.locale_changed(&crate::locale::current());
+    widgets.queue_event(Event::Engine(EngineEvent::StringChanged {
+        key: key.to_string(),
+    }));
+
+    true
+}
+
 /// The run loop: owns the window's widget tree, routes input to `Widget`s, calls the application's
 /// callbacks, and draws.
 ///
@@ -1077,6 +1178,11 @@ pub struct Engine<S = ()> {
     applied_pointer: Option<AppliedPointer>,
     /// The window and layout state settings, and what is known of the window.
     layout_state: StateStore,
+    /// Whether the application chose the locale with [`Engine::set_locale`], so the run loop
+    /// does not replace it with the operating system's.
+    locale_chosen: bool,
+    /// The keys of Pushrod's own strings the loaded resource sets replace.
+    resource_strings: Vec<String>,
 }
 
 /// What the backend was last asked to show as the pointer, so it is asked again only when
@@ -1175,6 +1281,8 @@ impl<S> Engine<S> {
             custom_pointers: HashMap::new(),
             applied_pointer: None,
             layout_state: StateStore::default(),
+            locale_chosen: false,
+            resource_strings: Vec::new(),
         }
     }
 
@@ -1763,6 +1871,7 @@ impl<S> Engine<S> {
                 undo: &mut self.undo,
                 title: &mut self.title,
                 layout_state: &mut self.layout_state,
+                locale_chosen: &mut self.locale_chosen,
             };
 
             callback(state, &mut ui);
@@ -1799,6 +1908,7 @@ impl<S> Engine<S> {
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         };
 
         for callback in self.idle_callbacks.iter_mut() {
@@ -2486,6 +2596,9 @@ impl<S> Engine<S> {
     /// Queues [`EngineEvent::ResourcesFreed`] if sets were replaced, then
     /// [`EngineEvent::ResourcesLoaded`].
     ///
+    /// A string resource named after one of Pushrod's own strings (a name starting `pushrod.`,
+    /// such as `pushrod.cancel`) replaces it, as [`Engine::set_string`] does.
+    ///
     /// # Arguments
     ///
     /// * `resources` - The loaded sets; the `Engine` owns them from now on.
@@ -2497,9 +2610,11 @@ impl<S> Engine<S> {
         self.resources = resources;
         self.widget_cache
             .queue_event(Event::Engine(EngineEvent::ResourcesLoaded { sets }));
+        self.apply_resource_strings();
     }
 
     /// Frees the loaded resources.  Queues [`EngineEvent::ResourcesFreed`] if there were any.
+    /// Pushrod's own strings the resources replaced get their built-in text back.
     pub fn clear_resources(&mut self) {
         let sets = self.resources.sets();
 
@@ -2508,6 +2623,33 @@ impl<S> Engine<S> {
             self.widget_cache
                 .queue_event(Event::Engine(EngineEvent::ResourcesFreed { sets }));
         }
+
+        for key in std::mem::take(&mut self.resource_strings) {
+            self.set_string(&key, None);
+        }
+    }
+
+    /// Replaces Pushrod's own strings with the loaded resources' strings named after them
+    /// (names starting `pushrod.`, such as `pushrod.cancel`).  When several sets have the same
+    /// name, the first set wins, as for every resource lookup.
+    fn apply_resource_strings(&mut self) {
+        let mut replaced: Vec<(String, String)> = Vec::new();
+
+        for set in self.resources.iter() {
+            for entry in set.file().resources.strings.iter() {
+                if entry.name.starts_with(crate::locale::STRING_PREFIX)
+                    && !replaced.iter().any(|(key, _)| *key == entry.name)
+                {
+                    replaced.push((entry.name.clone(), entry.value.clone()));
+                }
+            }
+        }
+
+        for (key, text) in &replaced {
+            self.set_string(key, Some(text));
+        }
+
+        self.resource_strings = replaced.into_iter().map(|(key, _)| key).collect();
     }
 
     /// Builds a form from the loaded resources, as a child of the root `Widget`.
@@ -3268,6 +3410,114 @@ impl<S> Engine<S> {
         self.size
     }
 
+    /// Returns the user interface's locale.
+    ///
+    /// # Returns
+    ///
+    /// The locale: `en-US` until the run loop starts, then the operating system's, unless the
+    /// application set one with [`Engine::set_locale`].
+    pub fn locale(&self) -> Locale {
+        crate::locale::current()
+    }
+
+    /// Sets the user interface's locale: how numbers and dates are written and the language of
+    /// Pushrod's own text.  The operating system's locale is no longer looked up when the run
+    /// loop starts.
+    ///
+    /// When the locale changes, every `Widget` is told ([`Widget::locale_changed`]), every
+    /// layout is laid out again, every `Widget` is repainted, and
+    /// [`EngineEvent::LocaleChanged`] is queued.  See the [`locale`](crate::locale) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `tag` - The locale tag, such as `de-DE` or `fr_FR`; see
+    ///   [`Locale::new`](crate::locale::Locale::new).
+    ///
+    /// # Returns
+    ///
+    /// `true` if the locale changed, `false` if it already was this one.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Locale`](crate::error::Error::Locale) when the tag is malformed; the locale is
+    /// unchanged.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_locale("de-DE").unwrap());
+    /// assert_eq!(engine.locale().tag(), "de-DE");
+    /// assert!(engine.set_locale("not a tag").is_err());
+    /// ```
+    pub fn set_locale(&mut self, tag: &str) -> Result<bool> {
+        let locale = Locale::new(tag)?;
+
+        self.locale_chosen = true;
+
+        Ok(change_locale(&mut self.widget_cache, locale))
+    }
+
+    /// Takes the operating system's locale from the backend when a run loop starts, unless the
+    /// application chose one with [`Engine::set_locale`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn adopt_system_locale(&mut self, backend: &dyn Backend) {
+        if self.locale_chosen {
+            return;
+        }
+
+        if let Some(tag) = backend.system_locale() {
+            match Locale::new(&tag) {
+                Ok(locale) => {
+                    change_locale(&mut self.widget_cache, locale);
+                }
+                Err(error) => log::debug!("ignoring the system locale: {error}"),
+            }
+        }
+    }
+
+    /// Replaces one of Pushrod's own strings (a button caption, a dialog label, an
+    /// accessibility description), in every language, or restores the built-in translation.
+    /// The keys are listed on the documentation site's *Localization* guide.
+    ///
+    /// A loaded resource set does the same for each of its strings named after a key (see
+    /// [`Engine::set_resources`]).
+    ///
+    /// When the text changes, every `Widget` is told ([`Widget::locale_changed`]) and
+    /// repainted, and [`EngineEvent::StringChanged`] is queued.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The string's key, such as `pushrod.cancel`.
+    /// * `text` - The replacement, or `None` for the built-in translation.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the replacement changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::locale::string_override;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_string("pushrod.cancel", Some("Dismiss")));
+    /// assert_eq!(string_override("pushrod.cancel").as_deref(), Some("Dismiss"));
+    /// ```
+    pub fn set_string(&mut self, key: &str, text: Option<&str>) -> bool {
+        change_string(&mut self.widget_cache, key, text)
+    }
+
     /// Returns the window's scale factor.
     ///
     /// # Returns
@@ -3436,6 +3686,7 @@ impl<S> Engine<S> {
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         };
 
         for callback in self.start_callbacks.iter_mut() {
@@ -3566,6 +3817,7 @@ impl<S> Engine<S> {
                     undo: &mut self.undo,
                     title: &mut self.title,
                     layout_state: &mut self.layout_state,
+                    locale_chosen: &mut self.locale_chosen,
                 };
 
                 callback(state, &mut ui, *dismissed_by);
@@ -3622,6 +3874,7 @@ impl<S> Engine<S> {
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         }
     }
 
@@ -4014,6 +4267,7 @@ impl<S> Engine<S> {
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         };
 
         if let Event::Custom(custom) = event {
@@ -4108,6 +4362,7 @@ impl<S> Engine<S> {
     pub fn run(&mut self, backend: &mut dyn Backend, mut state: S) -> S {
         self.connect_sender(backend);
         self.adopt_backend_scale(backend);
+        self.adopt_system_locale(backend);
 
         // Determines the amount of time to wait between frames.
         let frame_time = Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64);
@@ -4256,6 +4511,7 @@ impl<S> Engine<S> {
         self.widget_cache.invalidate_all();
         self.connect_sender(backend.as_mut());
         self.adopt_backend_scale(backend.as_ref());
+        self.adopt_system_locale(backend.as_ref());
 
         EventLoop {
             backend,
