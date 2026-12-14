@@ -65,6 +65,7 @@ use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::Key;
+use pushrod::layout::direction::mirror;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
@@ -280,12 +281,27 @@ impl Widget for Expander {
             foreground
         };
 
-        paint_triangle(p, self.expanded, header.h as i32, ink);
+        // Right to left, the triangle and the title are mirrored: the triangle sits at the
+        // right and points left.
+        let place = |rect: Rect| {
+            if self.is_rtl() {
+                mirror(rect, width)
+            } else {
+                rect
+            }
+        };
+
+        paint_triangle(p, self.expanded, header.h as i32, ink, &place);
 
         if width as i32 > TITLE_INSET {
             paint::text_with_mnemonic(
                 p,
-                Rect::new(TITLE_INSET, 0, width - TITLE_INSET as u32, header.h),
+                place(Rect::new(
+                    TITLE_INSET,
+                    0,
+                    width - TITLE_INSET as u32,
+                    header.h,
+                )),
                 font,
                 ink,
                 &self.title,
@@ -703,7 +719,8 @@ impl Expander {
 }
 
 /// Draws the disclosure triangle in the header: pointing right when collapsed, down when
-/// expanded, centered vertically in a header `height` pixels tall.
+/// expanded, centered vertically in a header `height` pixels tall.  `place` mirrors it in a
+/// right-to-left expander, so it sits at the right and points left.
 ///
 /// # Arguments
 ///
@@ -711,7 +728,14 @@ impl Expander {
 /// * `expanded` - Which way it points.
 /// * `height` - The header's height.
 /// * `color` - The triangle's color.
-fn paint_triangle(p: &mut dyn Painter, expanded: bool, height: i32, color: Color) {
+/// * `place` - Turns each left-to-right rectangle into the one to fill.
+fn paint_triangle(
+    p: &mut dyn Painter,
+    expanded: bool,
+    height: i32,
+    color: Color,
+    place: &dyn Fn(Rect) -> Rect,
+) {
     let top = (height - TRIANGLE) / 2;
     let half = TRIANGLE / 2;
 
@@ -719,12 +743,12 @@ fn paint_triangle(p: &mut dyn Painter, expanded: bool, height: i32, color: Color
         // Down: the widest bar at the top, one pixel narrower each row.
         for row in 0..=half {
             p.fill_rect(
-                Rect::new(
+                place(Rect::new(
                     TRIANGLE_INSET + row,
                     top + 2 + row,
                     (TRIANGLE - 2 * row) as u32,
                     1,
-                ),
+                )),
                 color,
             );
         }
@@ -732,12 +756,12 @@ fn paint_triangle(p: &mut dyn Painter, expanded: bool, height: i32, color: Color
         // Right: the tallest bar at the left, one pixel shorter each column.
         for col in 0..=half {
             p.fill_rect(
-                Rect::new(
+                place(Rect::new(
                     TRIANGLE_INSET + col,
                     top + col,
                     1,
                     (TRIANGLE - 2 * col) as u32,
-                ),
+                )),
                 color,
             );
         }

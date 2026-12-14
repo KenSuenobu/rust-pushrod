@@ -20,9 +20,10 @@ Layouts are optional and extensible. A container without a layout behaves exactl
 | Type | What it is |
 |---|---|
 | `SizeHint { min, preferred, max }` | What a widget reports: the smallest, wanted, and largest size. `UNBOUNDED` as a maximum means no limit. |
-| `LayoutParams { stretch, alignment, margin }` | What a child asks of its container: its share of extra space, how it sits in its slot (`Alignment` of `Align::Start`, `Center`, `End`, `Fill`), and the space around it (`Margin`). |
+| `LayoutParams { stretch, alignment, margin }` | What a child asks of its container: its share of extra space, how it sits in its slot (`Alignment` of `Align::Start`, `Center`, `End`, `Fill`; horizontally, `Align::Leading` and `Align::Trailing` are the same as `Start` and `End`), and the space around it (`Margin`). |
+| `LayoutDirection` | `Ltr`, `Rtl`, or `FromLocale` (the default). A right-to-left container mirrors what its layout placed; see [Right-to-left layout](../concepts/right-to-left.md). |
 | `ChildInfo { id, hint, params }` | What a layout is told about each visible child. |
-| `trait Layout` | `measure(children, available) -> SizeHint` and `arrange(children, bounds) -> Vec<Rect>`; optionally `focus_target(child)`, the widget a click on a child focuses (a form label's field). |
+| `trait Layout` | `measure(children, available) -> SizeHint` and `arrange(children, bounds) -> Vec<Rect>`; optionally `focus_target(child)`, the widget a click on a child focuses (a form label's field), and `mirrors()`, whether a right-to-left container flips the rectangles (`true` by default). |
 
 `place_in_slot(slot, child)` applies a child's margin and alignment to a slot, so managers treat them the same way.
 
@@ -125,6 +126,11 @@ Rules for a layout:
 - It receives **visible children only**, and must return **one rectangle per child**, in the same order, relative to the container's upper left-hand corner. A missing rectangle leaves its child where it is.
 - It must be a **pure function** of its arguments, since layout can run any number of times.
 - It never paints; the engine repaints only the widgets whose size changed.
+- It works **left to right**; the cache mirrors its rectangles in a right-to-left container.
+
+## Right to left
+
+A layout always arranges left to right. In a right-to-left container (an Arabic or Hebrew locale, or `set_layout_direction(LayoutDirection::Rtl)`), the cache flips every rectangle the layout returns, so a row's first child is at the right, a form's labels are right of their fields, and `Align::Leading` is the right edge. A layout that places children by absolute position returns `false` from `Layout::mirrors`. See [Right-to-left layout](../concepts/right-to-left.md).
 
 ## Containers without a layout
 

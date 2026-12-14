@@ -104,6 +104,7 @@ use pushrod::event::{AccessorySide, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton, TextInputPurpose};
+use pushrod::layout::direction::mirror;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::pointer::PointerShape;
 use pushrod::properties::{
@@ -242,6 +243,9 @@ struct Layout {
 #[derive(Debug, Default)]
 struct Metrics {
     label_width: u32,
+    /// How far the text was moved right so a right-to-left field's short text ends at the
+    /// right edge; `0` left to right.
+    shift: i32,
     widths: Vec<u32>,
     line_height: u32,
     /// The caret as drawn at the last paint, in the field's own coordinates.
@@ -591,9 +595,16 @@ impl Widget for TextField {
         .min(bounds.w);
 
         if let Some(label) = &self.label {
+            let area = Rect::new(0, 0, label_width.saturating_sub(LABEL_GAP), bounds.h);
+
             paint::text(
                 p,
-                Rect::new(0, 0, label_width.saturating_sub(LABEL_GAP), bounds.h),
+                // Right to left, the label is at the right, before the edit area.
+                if self.is_rtl() {
+                    mirror(area, bounds.w)
+                } else {
+                    area
+                },
                 font,
                 text_color,
                 label,
@@ -664,8 +675,15 @@ impl Widget for TextField {
         scroll = scroll.clamp(0, (total - room).max(0));
         self.scroll.set(scroll);
 
+        // Right to left, text shorter than the field ends at its right edge.
+        let shift = if self.is_rtl() {
+            (room - total).max(0)
+        } else {
+            0
+        };
+
         // The text, clipped so it never runs under an accessory.
-        let origin = layout.text.x - scroll;
+        let origin = layout.text.x - scroll + shift;
         let line_y = layout.edit.y + (layout.edit.h as i32 - line_height as i32) / 2;
 
         p.clip(Some(layout.text));
@@ -762,6 +780,7 @@ impl Widget for TextField {
         let mut metrics = self.metrics.borrow_mut();
 
         metrics.label_width = label_width;
+        metrics.shift = shift;
         metrics.widths = widths;
         metrics.line_height = line_height;
         metrics.caret = Some(caret_rect);
@@ -1655,13 +1674,29 @@ impl TextField {
                     && area.y + area.h as i32 <= edit.y + edit.h as i32
             });
         let right = caps.map_or(trailing.x, |area| area.x) - PADDING as i32;
+        let text = Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side);
+
+        // Right to left, everything is mirrored: the edit area is left of the label, the
+        // leading accessory at the right, the trailing one and the Caps Lock indicator at the
+        // left.
+        if self.is_rtl() {
+            let flip = |rect: Rect| mirror(rect, bounds.w);
+
+            return Layout {
+                edit: flip(edit),
+                leading: flip(leading),
+                trailing: flip(trailing),
+                caps: caps.map(flip),
+                text: flip(text),
+            };
+        }
 
         Layout {
             edit,
             leading,
             trailing,
             caps,
-            text: Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side),
+            text,
         }
     }
 
@@ -1674,8 +1709,8 @@ impl TextField {
     /// click never lands inside a character.
     fn index_at(&self, x: i32) -> usize {
         let layout = self.current_layout();
-        let relative = x - layout.text.x + self.scroll.get();
         let metrics = self.metrics.borrow();
+        let relative = x - layout.text.x + self.scroll.get() - metrics.shift;
         let count = self.chars.len();
         let stops = boundaries::cluster_boundaries(&self.chars);
         // Each stop's index into the widths: the stop itself, or its cluster number when masked.

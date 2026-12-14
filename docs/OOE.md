@@ -196,7 +196,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 145 | ✅ [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | 7.15 · `pushrod` | ? | Run the core crate's tests under Miri |
 | 154 | ⬜ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
-| 156 | ⬜ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
+| 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ⬜ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ⬜ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
@@ -394,7 +394,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 154 | ⬜ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
-| 156 | ⬜ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
+| 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ⬜ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 
@@ -3006,11 +3006,11 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] A form in RTL places labels on the right, fields to their left, and the scroll bar on the left
-- [ ] Menus and submenus open leftward; dialog buttons reverse
-- [ ] Text fields align text to the right
-- [ ] Every standard widget has an RTL golden image
-- [ ] `FromLocale` picks RTL for Arabic and Hebrew locales
+- [x] A form in RTL places labels on the right, fields to their left, and the scroll bar on the left
+- [x] Menus and submenus open leftward; dialog buttons reverse
+- [x] Text fields align text to the right
+- [x] Every standard widget has an RTL golden image
+- [x] `FromLocale` picks RTL for Arabic and Hebrew locales
 
 ### Step 157: Touch and trackpad gestures
 

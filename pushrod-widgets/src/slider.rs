@@ -264,7 +264,10 @@ impl Widget for Slider {
         p.rect(knob, ink);
 
         if self.show_value {
-            let area = if horizontal {
+            let area = if horizontal && self.reversed() {
+                // Right to left, the value is written at the left end.
+                Rect::new(0, 0, VALUE_WIDTH.saturating_sub(8), bounds.h)
+            } else if horizontal {
                 Rect::new(
                     (bounds.w.saturating_sub(VALUE_WIDTH) + 8) as i32,
                     0,
@@ -697,9 +700,10 @@ impl Slider {
         } else {
             0.0
         };
-        let along = match self.orientation {
-            Orientation::Horizontal => fraction,
-            Orientation::Vertical => 1.0 - fraction,
+        let along = if self.reversed() {
+            1.0 - fraction
+        } else {
+            fraction
         };
 
         start + (length as f64 * along).round() as i32
@@ -722,10 +726,7 @@ impl Slider {
         } else {
             0.0
         };
-        let fraction = match self.orientation {
-            Orientation::Horizontal => along,
-            Orientation::Vertical => 1.0 - along,
-        };
+        let fraction = if self.reversed() { 1.0 - along } else { along };
 
         self.snap(self.min + fraction * (self.max - self.min))
     }
@@ -764,10 +765,29 @@ impl Slider {
             Orientation::Horizontal => (bounds.w, if self.show_value { VALUE_WIDTH } else { 0 }),
             Orientation::Vertical => (bounds.h, if self.show_value { VALUE_HEIGHT } else { 0 }),
         };
-        let start = KNOB_THICKNESS as i32 / 2;
+        // Right to left, the value text takes the room at the left end instead of the right.
+        let before = if self.orientation == Orientation::Horizontal && self.is_rtl() {
+            reserved as i32
+        } else {
+            0
+        };
+        let start = before + KNOB_THICKNESS as i32 / 2;
         let length = extent as i32 - reserved as i32 - KNOB_THICKNESS as i32;
 
         (start, length.max(0))
+    }
+
+    /// Says whether the values run against the track's coordinate: upward when vertical (the
+    /// coordinate grows downward), and leftward when horizontal and right to left.
+    ///
+    /// # Returns
+    ///
+    /// `true` when a larger value is at a smaller coordinate.
+    fn reversed(&self) -> bool {
+        match self.orientation {
+            Orientation::Horizontal => self.is_rtl(),
+            Orientation::Vertical => true,
+        }
     }
 
     /// Returns the coordinate, across the track, of its center line.
@@ -807,10 +827,15 @@ impl Slider {
         }
     }
 
-    /// Handles the keys that adjust the value.
+    /// Handles the keys that adjust the value.  Right to left, a horizontal slider's values
+    /// increase leftward, so Left raises the value and Right lowers it.  A vertical slider's
+    /// axis is not mirrored, so its keys keep their meaning.
     fn on_key(&mut self, key: Key, ctx: &mut EventCtx) -> Propagation {
         let step = self.key_step();
+        let rtl = self.is_rtl() && self.orientation == Orientation::Horizontal;
         let target = match key {
+            Key::Left if rtl => self.value + step,
+            Key::Right if rtl => self.value - step,
             Key::Left | Key::Down => self.value - step,
             Key::Right | Key::Up => self.value + step,
             Key::PageDown => self.value - step * 10.0,

@@ -52,6 +52,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 mod access;
+mod direction;
 mod dnd;
 mod focus;
 mod layers;
@@ -141,6 +142,9 @@ pub struct WidgetCache {
     pointer: pointer::PointerState,
     /// Which `Widget`s keep a texture of their own, and the texture budget.
     layers: layers::LayerState,
+    /// The direction of `Widget`s that choose none and whose ancestors choose none; see
+    /// [`WidgetCache::layout_direction`].
+    direction: crate::layout::LayoutDirection,
 }
 
 impl std::fmt::Debug for WidgetCache {
@@ -208,6 +212,7 @@ impl WidgetCache {
             dnd: dnd::DndState::default(),
             pointer: pointer::PointerState::default(),
             layers: layers::LayerState::default(),
+            direction: crate::layout::LayoutDirection::FromLocale,
         }
     }
 
@@ -452,6 +457,7 @@ impl WidgetCache {
 
         widget.core_mut().id = id;
         widget.core_mut().parent = parent;
+        widget.core_mut().rtl = self.resolve_direction(widget.as_ref(), parent);
         widget.set_invalidated(true);
         widget.request_layout();
 

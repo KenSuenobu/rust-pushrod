@@ -158,6 +158,8 @@ impl WidgetCache {
         self.cache[old_parent as usize].request_layout();
         self.cache[new_parent as usize].request_layout();
         self.notify_ancestors(id);
+        // A `Widget` that follows its parent's direction follows the new parent now.
+        self.resolve_directions(id);
         self.needs_full_redraw = true;
         self.queue_event(Event::Engine(EngineEvent::WidgetReparented {
             id,

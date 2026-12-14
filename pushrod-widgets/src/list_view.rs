@@ -943,6 +943,15 @@ impl Composite for ListView {
         }
     }
 
+    /// Mirrors the parts in a right-to-left list: the scroll bar moves to the left edge.
+    ///
+    /// # Returns
+    ///
+    /// `true`.
+    fn mirrors_parts(&self) -> bool {
+        true
+    }
+
     /// Places the rows inside the one-pixel frame, one `row_height` apart, and the scroll bar
     /// along the right edge when the model has more rows than fit.  The scroll bar is as tall as
     /// the list, so its border shares the frame's top, right, and bottom edges.

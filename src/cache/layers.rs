@@ -607,8 +607,10 @@ impl WidgetCache {
         let widget: &dyn Widget = cache[host as usize].as_ref();
 
         backend.paint_widget(host, size, &mut |p| {
-            widget.paint(p);
-            paint::state_overlay(p, widget);
+            paint::with_painting_direction(widget.is_rtl(), || {
+                widget.paint(p);
+                paint::state_overlay(p, widget);
+            });
 
             for member in members {
                 let Some(clip) = member.clip else {
@@ -617,8 +619,10 @@ impl WidgetCache {
                 let part: &dyn Widget = cache[member.id as usize].as_ref();
                 let mut merged = MergedPainter::new(p, member.offset, part.get_size(), clip);
 
-                part.paint(&mut merged);
-                paint::state_overlay(&mut merged, part);
+                paint::with_painting_direction(part.is_rtl(), || {
+                    part.paint(&mut merged);
+                    paint::state_overlay(&mut merged, part);
+                });
 
                 if merged.inexact {
                     inexact.push(member.id);

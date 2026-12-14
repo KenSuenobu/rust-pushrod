@@ -83,6 +83,7 @@ flowchart TD
 | `BusyChanged { scope, busy }` | `set_busy` or `set_busy_subtree` made the window (`scope: None`) or a subtree busy or idle. |
 | `LocaleChanged { old, new }` | The user interface's locale changed from the tag `old` to `new` (such as `en-US` to `de-DE`): detected from the operating system as the run loop started, or set with `set_locale`. Every widget was told and repainted, so numbers, dates and Pushrod's own text follow. See [Localization](../guides/localization.md). |
 | `StringChanged { key }` | One of Pushrod's own strings (such as `pushrod.cancel`) was replaced or restored with `set_string`, or by loading or freeing a resource set, and every widget was repainted. |
+| `LayoutDirectionChanged { widget, rtl }` | A widget and the descendants that follow it turned around, between left to right and right to left: the application called `set_layout_direction` or `set_widget_direction`, or the locale changed under a `FromLocale` direction. They were laid out again, mirrored, and repainted. Emitted once for the top of each subtree that turned around; `widget` is `0` when the whole window did. See [Right-to-left layout](../concepts/right-to-left.md). |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
 
 More variants are added by the features that need them (windows, drawing modes, ...). `EngineEvent` is `#[non_exhaustive]`, so always include a `_` arm when you `match` on it.

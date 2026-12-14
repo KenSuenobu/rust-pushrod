@@ -526,6 +526,20 @@ pub trait Composite: Widget {
         Vec::new()
     }
 
+    /// Says whether a right-to-left composite mirrors the rectangles
+    /// [`Composite::layout_parts`] returns, flipping each horizontally inside the composite
+    /// ([`mirror`](crate::layout::direction::mirror)): a list's scroll bar moves to the left, a
+    /// dialog's buttons come in reverse order.
+    ///
+    /// # Returns
+    ///
+    /// `false` (the default): the parts stay where `layout_parts` put them.  A composite whose
+    /// parts read left to right overrides it to return `true`; one that handles the direction
+    /// itself, or whose parts are dragged along the horizontal axis, keeps `false`.
+    fn mirrors_parts(&self) -> bool {
+        false
+    }
+
     /// Brings the parts up to date with the composite's own state, with access to the whole
     /// `WidgetCache`: set a part's value, hide it, or read what the parts hold.  The
     /// `WidgetCache` calls this just before [`Composite::layout_parts`], every time the parts

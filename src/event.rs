@@ -450,6 +450,8 @@ pub enum EngineEventKind {
     LocaleChanged,
     /// See [`EngineEvent::StringChanged`].
     StringChanged,
+    /// See [`EngineEvent::LayoutDirectionChanged`].
+    LayoutDirectionChanged,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -905,6 +907,20 @@ pub enum EngineEvent {
         /// The string's key, such as `pushrod.cancel`.
         key: String,
     },
+    /// A `Widget` and the descendants that follow it turned around, between left to right and
+    /// right to left: the application set the engine's direction
+    /// ([`Engine::set_layout_direction`](crate::engine::Engine::set_layout_direction)) or a
+    /// subtree's ([`WidgetCache::set_widget_direction`](crate::cache::WidgetCache::set_widget_direction)),
+    /// or the locale changed under a [`LayoutDirection::FromLocale`](crate::layout::LayoutDirection::FromLocale)
+    /// direction.  They were laid out again, mirrored, and repainted.  Emitted once for the top
+    /// of each subtree that turned around; the root (`0`) when the whole window did.  See the
+    /// [`direction`](crate::layout::direction) module.
+    LayoutDirectionChanged {
+        /// The top `Widget` of the subtree that turned around.
+        widget: WidgetId,
+        /// `true` when it is now right to left.
+        rtl: bool,
+    },
 }
 
 impl EngineEvent {
@@ -981,6 +997,7 @@ impl EngineEvent {
             EngineEvent::BusyChanged { .. } => EngineEventKind::BusyChanged,
             EngineEvent::LocaleChanged { .. } => EngineEventKind::LocaleChanged,
             EngineEvent::StringChanged { .. } => EngineEventKind::StringChanged,
+            EngineEvent::LayoutDirectionChanged { .. } => EngineEventKind::LayoutDirectionChanged,
         }
     }
 }

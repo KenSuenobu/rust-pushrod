@@ -54,7 +54,7 @@ use crate::error::Result;
 use crate::event::{Event, EventCtx, EventMask, Propagation};
 use crate::geometry::{Point, Rect, Size};
 use crate::input::TextInputPurpose;
-use crate::layout::{Anchors, Layout, LayoutParams, SizeHint};
+use crate::layout::{Anchors, Layout, LayoutDirection, LayoutParams, SizeHint};
 use crate::paint::Painter;
 use crate::pointer::PointerShape;
 use crate::properties::{Property, core_properties, set_core_property};
@@ -252,6 +252,12 @@ pub struct WidgetCore {
     /// The size of the area the children are placed on, when it differs from the `Widget`'s own
     /// size; see [`Widget::child_area`].
     pub(crate) child_area: Option<Size>,
+    /// The direction the application chose for the `Widget` and its descendants; `None`
+    /// follows the parent.  See [`Widget::set_layout_direction`].
+    direction: Option<LayoutDirection>,
+    /// Whether the `Widget` is right to left, as the cache last resolved it; see
+    /// [`Widget::is_rtl`].
+    pub(crate) rtl: bool,
 }
 
 /// Holds a container's layout manager, so `WidgetCore` can still derive `Debug`.
@@ -459,6 +465,8 @@ impl WidgetCore {
             arrange_requested: false,
             child_offset: Point::new(0, 0),
             child_area: None,
+            direction: None,
+            rtl: false,
         }
     }
 }
@@ -1417,6 +1425,71 @@ pub trait Widget: Any {
     /// * `_old` - The locale before the change; the same as the current one when only a string
     ///   was replaced.
     fn locale_changed(&mut self, _old: &crate::locale::Locale) {}
+
+    /// Returns the direction the application chose for this `Widget` and its descendants.
+    ///
+    /// # Returns
+    ///
+    /// The direction, or `None` (the default) when the `Widget` follows its parent, and the
+    /// root follows the engine ([`Engine::set_layout_direction`](crate::engine::Engine::set_layout_direction)).
+    fn layout_direction(&self) -> Option<LayoutDirection> {
+        self.core().direction
+    }
+
+    /// Chooses the direction of this `Widget` and its descendants, overriding the engine's.  See
+    /// the [`direction`](crate::layout::direction) module.
+    ///
+    /// Call it before the `Widget` is added; once it is in the tree, call
+    /// [`WidgetCache::set_widget_direction`](crate::cache::WidgetCache::set_widget_direction)
+    /// instead, which also resolves the descendants, lays them out again, and repaints them.
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The direction, or `None` to follow the parent.
+    fn set_layout_direction(&mut self, direction: Option<LayoutDirection>) {
+        self.core_mut().direction = direction;
+    }
+
+    /// Returns whether this `Widget` is laid out and painted right to left, as the cache
+    /// resolved it from the `Widget`'s own direction, its ancestors', the engine's, and the
+    /// locale.  A `Widget` reads it while painting and handling events: a slider's values
+    /// increase leftward, a text field's text starts at the right.
+    ///
+    /// # Returns
+    ///
+    /// `true` when right to left; `false` until the `Widget` is added.
+    fn is_rtl(&self) -> bool {
+        self.core().rtl
+    }
+
+    /// Keeps this `Widget` and its descendants left to right in a right-to-left window, for
+    /// what must not be mirrored: media controls, a clock face, a number pad.  The same as
+    /// [`set_layout_direction`](Widget::set_layout_direction) with `Some(LayoutDirection::Ltr)`;
+    /// the `Widget`'s own place in its parent is still mirrored.
+    ///
+    /// # Arguments
+    ///
+    /// * `no_mirror` - `true` to keep left to right, `false` to follow the parent again.
+    fn set_no_mirror(&mut self, no_mirror: bool) {
+        self.set_layout_direction(no_mirror.then_some(LayoutDirection::Ltr));
+    }
+
+    /// Returns whether this `Widget` is kept left to right; see
+    /// [`set_no_mirror`](Widget::set_no_mirror).
+    ///
+    /// # Returns
+    ///
+    /// `true` when the `Widget`'s direction is `Some(LayoutDirection::Ltr)`.
+    fn is_no_mirror(&self) -> bool {
+        self.layout_direction() == Some(LayoutDirection::Ltr)
+    }
+
+    /// Tells the `Widget` that it changed between left to right and right to left
+    /// ([`is_rtl`](Widget::is_rtl) already returns the new value).  The cache calls it, then
+    /// repaints the `Widget`, lays it out again if it is a container, and arranges its parts
+    /// if it is a composite.  A `Widget` that keeps positions made from its direction
+    /// overrides it to make them again; the default does nothing.
+    fn layout_direction_changed(&mut self) {}
 
     /// Returns this `Widget` as a [`Composite`], if it is one.
     ///

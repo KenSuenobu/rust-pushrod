@@ -492,6 +492,16 @@ impl Composite for Container {
         }
     }
 
+    /// Mirrors the parts in a right-to-left container: the vertical scroll bar and the corner
+    /// move to the left edge, and the viewport beside them.
+    ///
+    /// # Returns
+    ///
+    /// `true`.
+    fn mirrors_parts(&self) -> bool {
+        true
+    }
+
     /// Places the content over the viewport, the scroll bars along the right and bottom edges,
     /// and the corner between them.
     ///

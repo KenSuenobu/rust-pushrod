@@ -70,6 +70,7 @@ use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
+use crate::layout::LayoutDirection;
 use crate::locale::Locale;
 use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerStyle};
 use crate::registry::{PropertyValue, WidgetRegistry};
@@ -351,6 +352,29 @@ impl<'a, S> Ui<'a, S> {
     /// The locale.
     pub fn locale(&self) -> Locale {
         crate::locale::current()
+    }
+
+    /// Returns the window's layout direction.  See [`Engine::layout_direction`].
+    ///
+    /// # Returns
+    ///
+    /// The direction.
+    pub fn layout_direction(&self) -> LayoutDirection {
+        self.widgets.layout_direction()
+    }
+
+    /// Sets the window's layout direction from a callback, such as a menu item.  See
+    /// [`Engine::set_layout_direction`].
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The new direction.
+    ///
+    /// # Returns
+    ///
+    /// `true` if any `Widget` turned around.
+    pub fn set_layout_direction(&mut self, direction: LayoutDirection) -> bool {
+        self.widgets.set_layout_direction(direction)
     }
 
     /// Sets the user interface's locale from a callback, such as a language menu.  See
@@ -1051,7 +1075,8 @@ impl<'a, S> Ui<'a, S> {
 }
 
 /// Makes a locale the user interface's, and tells and repaints the `Widget`s when it changed.
-/// Queues [`EngineEvent::LocaleChanged`] then.
+/// Queues [`EngineEvent::LocaleChanged`] then, and resolves every `Widget`'s direction again,
+/// which queues [`EngineEvent::LayoutDirectionChanged`] when the window turned around.
 ///
 /// # Arguments
 ///
@@ -1074,6 +1099,11 @@ fn change_locale(widgets: &mut WidgetCache, locale: Locale) -> bool {
         old: old.tag().to_string(),
         new,
     }));
+
+    // A `FromLocale` direction turns around between, say, English and Arabic.
+    let direction = widgets.layout_direction();
+
+    widgets.set_layout_direction(direction);
 
     true
 }
@@ -3422,6 +3452,52 @@ impl<S> Engine<S> {
     /// application set one with [`Engine::set_locale`].
     pub fn locale(&self) -> Locale {
         crate::locale::current()
+    }
+
+    /// Returns the window's layout direction: the direction of every `Widget` that chooses none
+    /// and whose ancestors choose none.
+    ///
+    /// # Returns
+    ///
+    /// The direction; [`LayoutDirection::FromLocale`] (right to left for Arabic, Hebrew, and
+    /// other right-to-left locales) unless the application set another.
+    pub fn layout_direction(&self) -> LayoutDirection {
+        self.widget_cache.layout_direction()
+    }
+
+    /// Sets the window's layout direction.  Right to left mirrors rows, forms, scroll bars,
+    /// menus, and dialog buttons; see the [`direction`](crate::layout::direction) module.  A
+    /// `Widget` can still choose its own direction
+    /// ([`Widget::set_layout_direction`]).
+    ///
+    /// Every `Widget` that turned around is told
+    /// ([`Widget::layout_direction_changed`]),
+    /// laid out again, and repainted, and [`EngineEvent::LayoutDirectionChanged`] is queued.
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The new direction.
+    ///
+    /// # Returns
+    ///
+    /// `true` if any `Widget` turned around.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::layout::LayoutDirection;
+    /// use pushrod::widget::Widget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_layout_direction(LayoutDirection::Rtl));
+    /// assert_eq!(engine.layout_direction(), LayoutDirection::Rtl);
+    /// assert!(engine.widgets().get(0).unwrap().is_rtl());
+    /// ```
+    pub fn set_layout_direction(&mut self, direction: LayoutDirection) -> bool {
+        self.widget_cache.set_layout_direction(direction)
     }
 
     /// Sets the user interface's locale: how numbers and dates are written and the language of
