@@ -18,7 +18,8 @@
 //! - **Drag the window's edge** to make it narrower or wider: the tags reflow, and the list
 //!   grows or shrinks by whole rows.
 //! - **Add tag** and **Remove tag** change the list.
-//! - The line under the list moves with the list's height; it shows each `LayoutChanged` event.
+//! - The line under the list moves with the list's height; it shows the list's `LayoutChanged`
+//!   event.
 //!
 //! Run it with `cargo run -p pushrod-sdl2 --example tag_list`.  All sample data is fictional.
 
@@ -134,7 +135,10 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     });
 
     engine.on_engine_event(move |_state, ui, event| {
+        // Only the tag list's event: setting the text arranges the window's column again,
+        // which reports its own event, and reacting to that would repeat on every frame.
         if let EngineEvent::LayoutChanged { container } = event
+            && *container == tags
             && let Some(text) = ui.get_mut::<Text>(status)
         {
             text.set_text(format!("LayoutChanged {{ container: {container} }}"));

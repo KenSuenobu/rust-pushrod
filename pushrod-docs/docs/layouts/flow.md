@@ -89,7 +89,7 @@ fn main() {
 }
 ```
 
-`cargo run -p pushrod-sdl2 --example tag_list` shows a tag list in a window you can resize. **Add tag** and **Remove tag** change the list, and the line under it shows each `LayoutChanged` event. The Showcase has a **Flow Layout** page:
+`cargo run -p pushrod-sdl2 --example tag_list` shows a tag list in a window you can resize. **Add tag** and **Remove tag** change the list, and the line under it shows the tag list's `LayoutChanged` event. The Showcase has a **Flow Layout** page:
 
 ![The Flow Layout page of the Showcase: tags in a wide panel and a narrow one](/img/screenshots/showcase-page-flow-layout.png)
 

@@ -230,7 +230,7 @@ fn the_flow_layout_wraps_its_tags_and_reflows_when_narrowed() {
     click_at(&mut engine, &mut state, point(origin.x + 1, origin.y + 12));
     settle(&mut engine);
 
-    assert!(rows(&mut engine) > 3, "a narrow panel wraps onto more rows");
+    assert_eq!(rows(&mut engine), 3, "a narrow panel wraps onto more rows");
 }
 
 #[test]

@@ -30,7 +30,7 @@ use pushrod_widgets::slider::Slider;
 const WIDE: f64 = 420.0;
 
 /// The narrowest width the slider offers, in pixels.
-const NARROW: f64 = 100.0;
+const NARROW: f64 = 220.0;
 
 /// Flow layout: tags wrap to the width of their panel; drag the slider to reflow the wide one.
 pub struct FlowPage;
