@@ -306,6 +306,10 @@ impl FrameTimer {
     ///
     /// let mut timer = FrameTimer::new();
     ///
+    /// for _ in 1..FrameTimer::WINDOW {
+    ///     assert!(!timer.record(Duration::from_millis(400)));
+    /// }
+    ///
     /// assert!(timer.record(Duration::from_millis(400)));
     /// assert!(timer.is_slow());
     /// ```
@@ -320,7 +324,7 @@ impl FrameTimer {
         let slow = if self.slow {
             average >= self.threshold / 2
         } else {
-            average > self.threshold
+            average > self.threshold && self.samples.len() == Self::WINDOW
         };
         let changed = slow != self.slow;
 
@@ -478,10 +482,28 @@ mod tests {
     }
 
     #[test]
+    fn one_slow_frame_does_not_turn_frames_slow() {
+        let mut timer = FrameTimer::new();
+
+        // A slow first frame, then fast ones: the average of the window is under 50 ms.
+        assert!(!timer.record(Duration::from_millis(200)));
+        assert!(!timer.is_slow());
+
+        for _ in 1..FrameTimer::WINDOW {
+            timer.record(Duration::from_millis(1));
+        }
+
+        assert!(!timer.is_slow());
+    }
+
+    #[test]
     fn reset_forgets_the_frames() {
         let mut timer = FrameTimer::new();
 
-        timer.record(Duration::from_secs(1));
+        for _ in 0..FrameTimer::WINDOW {
+            timer.record(Duration::from_secs(1));
+        }
+
         assert!(timer.reset());
         assert!(!timer.is_slow());
         assert_eq!(timer.average(), None);

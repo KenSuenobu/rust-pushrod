@@ -282,9 +282,12 @@ fn every_change_is_broadcast_to_engine_widgets_and_callbacks() {
     // Slow frames: Auto switches to outline.
     h.engine
         .set_drawing_mode_threshold(Duration::from_millis(10));
-    h.engine
-        .widgets()
-        .record_frame_time(Duration::from_millis(100));
+    for _ in 0..FrameTimer::WINDOW {
+        h.engine
+            .widgets()
+            .record_frame_time(Duration::from_millis(100));
+    }
+
     h.frame();
 
     assert_eq!(

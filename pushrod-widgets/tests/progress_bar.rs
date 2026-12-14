@@ -376,3 +376,46 @@ fn a_busy_bar_sweeps_again_when_the_engine_goes_back_to_live() {
     // The DrawingModeChanged broadcast asked for the next tick.
     assert!(engine.widgets().animation_requested());
 }
+
+#[test]
+fn a_busy_bar_with_its_own_auto_mode_sweeps_again_when_frames_turn_fast() {
+    use pushrod::drawing_mode::FrameTimer;
+
+    let (mut engine, id) = engine_with(ProgressBar::indeterminate());
+    let start = Instant::now();
+
+    engine
+        .widgets()
+        .get_as_mut::<ProgressBar>(id)
+        .unwrap()
+        .set_drawing_mode(Some(DrawingMode::Auto));
+    engine.widgets().request_animation(id);
+    engine.advance(start, &mut ());
+
+    // Slow frames: stripes, but the bar keeps ticking, since no event says when they end.
+    for _ in 0..FrameTimer::WINDOW {
+        engine.widgets().record_frame_time(Duration::from_secs(1));
+    }
+
+    assert!(!get(&mut engine, id).is_animating());
+    engine.advance(start + Duration::from_millis(100), &mut ());
+    assert!(engine.widgets().animation_requested());
+
+    // Fast frames again: it sweeps.
+    for _ in 0..FrameTimer::WINDOW {
+        engine.widgets().record_frame_time(Duration::from_millis(1));
+    }
+
+    assert!(get(&mut engine, id).is_animating());
+    engine.advance(start + Duration::from_millis(200), &mut ());
+    assert!(engine.widgets().animation_requested());
+}
+
+#[test]
+fn setting_the_drawing_mode_repaints_the_bar() {
+    let mut bar = ProgressBar::indeterminate();
+
+    bar.set_invalidated(false);
+    bar.set_drawing_mode(Some(DrawingMode::Outline));
+    assert!(bar.is_invalidated());
+}

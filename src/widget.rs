@@ -1555,13 +1555,15 @@ pub trait Widget: Any {
 
     /// Chooses this `Widget`'s own drawing mode, overriding the engine's: live or outline
     /// feedback while it is dragged, resized, or has its value dragged.  It can change at any
-    /// time; an interaction already in progress finishes in the mode it started in.
+    /// time; an interaction already in progress finishes in the mode it started in.  The
+    /// `Widget` is repainted, since its look may depend on the mode.
     ///
     /// # Arguments
     ///
     /// * `mode` - The mode, or `None` to follow the engine.
     fn set_drawing_mode(&mut self, mode: Option<DrawingMode>) {
         self.core_mut().drawing_mode = mode;
+        self.set_invalidated(true);
     }
 
     /// Returns the drawing mode in effect for this `Widget`: its own, or the engine's, with

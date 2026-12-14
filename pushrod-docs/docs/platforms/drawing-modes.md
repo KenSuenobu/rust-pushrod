@@ -144,7 +144,7 @@ A widget that drags without a controller reads the mode when the interaction sta
 
 ## Auto
 
-`Auto` measures how long each drawn frame takes to compose and present, averaged over the last eight frames. It switches to outline when the average goes above the threshold (50 ms, that is 20 frames per second, unless changed with `engine.set_drawing_mode_threshold(duration)`), and back to live only when it drops below half of it, so it does not flicker near the threshold. `engine.widgets().record_frame_time(duration)` feeds a frame time by hand, for testing Auto headless.
+`Auto` measures how long each drawn frame takes to compose and present, averaged over the last eight frames. It switches to outline when the average goes above the threshold (50 ms, that is 20 frames per second, unless changed with `engine.set_drawing_mode_threshold(duration)`), and back to live only when it drops below half of it, so it does not flicker near the threshold. It judges nothing until eight frames have been measured, so one slow first frame does not switch it, and it does not measure the cheap frames drawn while a drag in outline mode is held. `engine.widgets().record_frame_time(duration)` feeds a frame time by hand, for testing Auto headless.
 
 ## Events
 

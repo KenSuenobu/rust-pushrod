@@ -260,6 +260,13 @@ impl Widget for ProgressBar {
             Event::Engine(EngineEvent::DrawingModeChanged { .. }) if self.is_animating() => {
                 ctx.request_animation();
             }
+            // A bar with its own Auto mode gets no event when frames turn fast again, so it
+            // keeps ticking while it shows stripes.
+            Event::Tick { .. }
+                if self.is_indeterminate() && self.drawing_mode() == Some(DrawingMode::Auto) =>
+            {
+                ctx.request_animation();
+            }
             _ => {}
         }
 

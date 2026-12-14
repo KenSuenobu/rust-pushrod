@@ -137,7 +137,9 @@ impl WidgetCache {
     /// When frames turn slow or fast, every `Widget` is told
     /// ([`Widget::drawing_mode_changed`](crate::widget::Widget::drawing_mode_changed)), and, if
     /// the setting is Auto, [`EngineEvent::DrawingModeChanged`] is queued with
-    /// [`DrawingModeReason::Auto`].
+    /// [`DrawingModeReason::Auto`].  Frames are judged once [`FrameTimer::WINDOW`] have been
+    /// measured.  While frames are slow and a `Widget` holds the mouse, frames are not
+    /// measured: outline frames are cheap and say nothing about a live frame.
     ///
     /// # Arguments
     ///
@@ -151,7 +153,7 @@ impl WidgetCache {
     ///
     /// ```rust
     /// use pushrod::cache::WidgetCache;
-    /// use pushrod::drawing_mode::DrawingMode;
+    /// use pushrod::drawing_mode::{DrawingMode, FrameTimer};
     /// use std::time::Duration;
     ///
     /// let mut cache = WidgetCache::new();
@@ -159,11 +161,19 @@ impl WidgetCache {
     /// cache.set_drawing_mode(DrawingMode::Auto);
     /// assert_eq!(cache.drawing_mode_state().effective(), DrawingMode::Live);
     ///
-    /// cache.record_frame_time(Duration::from_millis(500));
+    /// for _ in 0..FrameTimer::WINDOW {
+    ///     cache.record_frame_time(Duration::from_millis(500));
+    /// }
     /// assert_eq!(cache.drawing_mode_state().effective(), DrawingMode::Outline);
     /// ```
     pub fn record_frame_time(&mut self, elapsed: Duration) -> bool {
         let before = self.drawing.state();
+
+        // Frames drawn during a drag in outline mode are cheap by design; they say nothing
+        // about how long a live frame would take.
+        if before.frames_slow() && self.captured_widget_id.is_some() {
+            return false;
+        }
 
         if !self.drawing.timer.record(elapsed) {
             return false;
@@ -340,6 +350,10 @@ mod tests {
         cache.set_drawing_mode_threshold(Duration::from_millis(20));
         changes(&mut cache);
 
+        for _ in 1..FrameTimer::WINDOW {
+            assert!(!cache.record_frame_time(Duration::from_millis(200)));
+        }
+
         assert!(cache.record_frame_time(Duration::from_millis(200)));
         assert_eq!(
             changes(&mut cache),
@@ -366,10 +380,42 @@ mod tests {
     }
 
     #[test]
+    fn outline_frames_during_a_drag_are_not_measured() {
+        let (mut cache, _) = setup();
+
+        cache.set_drawing_mode(DrawingMode::Auto);
+
+        for _ in 0..FrameTimer::WINDOW {
+            cache.record_frame_time(Duration::from_secs(1));
+        }
+
+        changes(&mut cache);
+        cache.captured_widget_id = Some(1);
+
+        for _ in 0..FrameTimer::WINDOW {
+            assert!(!cache.record_frame_time(Duration::from_millis(1)));
+        }
+
+        assert_eq!(cache.drawing_mode_state().effective(), DrawingMode::Outline);
+        assert!(changes(&mut cache).is_empty());
+
+        cache.captured_widget_id = None;
+
+        for _ in 0..FrameTimer::WINDOW {
+            cache.record_frame_time(Duration::from_millis(1));
+        }
+
+        assert_eq!(cache.drawing_mode_state().effective(), DrawingMode::Live);
+    }
+
+    #[test]
     fn slow_frames_under_another_setting_are_not_announced() {
         let (mut cache, seen) = setup();
 
-        assert!(cache.record_frame_time(Duration::from_secs(1)));
+        for _ in 0..FrameTimer::WINDOW {
+            cache.record_frame_time(Duration::from_secs(1));
+        }
+
         assert!(changes(&mut cache).is_empty());
         // Widgets with a mode of Auto of their own still hear about it.
         assert!(seen.borrow().last().unwrap().frames_slow());
