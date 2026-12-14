@@ -18,6 +18,7 @@
 
 use crate::alpha;
 use crate::compositor::Compositor;
+use crate::cursor::PointerCursor;
 use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits};
 use crate::input::{Wake, to_input_events, types_to_disable};
@@ -32,6 +33,7 @@ use pushrod::event::{EngineEvent, EventMask};
 use pushrod::geometry::{Rect, Size, to_physical, to_physical_size};
 use pushrod::input::{InputEvent, TextInputPurpose};
 use pushrod::paint::{CachePolicy, Painter};
+use pushrod::pointer::PointerRequest;
 use pushrod::widget::WidgetId;
 use sdl2::EventPump;
 use sdl2::Sdl;
@@ -192,6 +194,8 @@ pub struct Sdl2Backend {
     // Declared first so the watch is removed before `SDL2` shuts down.
     /// Keeps the live-resize watch registered.
     _live_watch: EventWatch<'static, LiveResize>,
+    /// The cursor being shown; declared before `sdl` so it is freed while `SDL2` is running.
+    pointer: PointerCursor,
     sdl: Sdl,
     // Declared before `canvas` so the cached textures are freed while the renderer lives.
     images: ImageCache,
@@ -511,6 +515,7 @@ impl Sdl2Backend {
         Ok(Self {
             live_slot,
             _live_watch: live_watch,
+            pointer: PointerCursor::default(),
             scale,
             pump: sdl.event_pump()?,
             drop_pending: Vec::new(),
@@ -744,6 +749,31 @@ impl Backend for Sdl2Backend {
         if let Err(error) = self.canvas.window_mut().set_title(title) {
             self.report(Error::backend(error.to_string()));
         }
+    }
+
+    /// Shows the pointer as an `SDL2` hardware cursor (see [`crate::cursor`]).  A cursor that
+    /// cannot be created is reported through [`Backend::take_notices`], and the previous one
+    /// stays.
+    ///
+    /// # Arguments
+    ///
+    /// * `pointer` - What to show.
+    fn set_pointer(&mut self, pointer: &PointerRequest) {
+        let mouse = self.sdl.mouse();
+
+        if let Err(error) = self.pointer.apply(&mouse, pointer) {
+            self.report(Error::backend(format!("pointer: {error}")));
+        }
+    }
+
+    /// Returns the scale the pointer artwork is drawn at: the window's, except on macOS, where
+    /// `SDL2` sizes cursors in points (see [`crate::cursor::pointer_scale`]).
+    ///
+    /// # Returns
+    ///
+    /// Physical pixels per logical pixel for the pointer.
+    fn pointer_scale(&self) -> f32 {
+        crate::cursor::pointer_scale(self.scale_factor())
     }
 
     fn set_event_mask(&mut self, mask: EventMask) {

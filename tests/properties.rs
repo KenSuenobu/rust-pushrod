@@ -221,5 +221,5 @@ fn core_properties_works_on_a_trait_object() {
     let widget = RootWidget::new(size(5, 6));
     let dynamic: &dyn Widget = &widget;
 
-    assert_eq!(core_properties(dynamic).len(), 17);
+    assert_eq!(core_properties(dynamic).len(), 18);
 }

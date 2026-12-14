@@ -102,7 +102,7 @@ The steps below keep their numbers; the release takes them in step order, and st
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 149 | ⬜ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
+| 149 | ✅ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
 | 150 | ⬜ [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | 1.31 · `pushrod` | ? | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
 | 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ⬜ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
@@ -385,7 +385,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 149 | ⬜ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
+| 149 | ✅ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
 | 150 | ⬜ [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | 1.31 · `pushrod` | ? | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
 | 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ⬜ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
@@ -2863,21 +2863,23 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Delivers:** Pushrod draws its own pointer artwork, identical on every system, with shapes per region of a widget, feedback while dragging, busy states, custom shapes, and hiding while typing.
 
+**Status:** done (issue closed). Its video can be a recap of the finished work.
+
 **Builds on:** step 4.
 
 **Mockups:** [9.9-1.png](../mockups/9.9-1.png)
 
 **Show on video:**
 
-- [ ] Every shape in the mockup is drawn by Pushrod and looks identical on Linux, macOS, and Windows (golden images of the artwork at 1x and 2x)
-- [ ] A split view shows column-resize only over its divider, and keeps it while dragging outside the divider
-- [ ] A text field shows an I-beam over its text and an arrow over its clear button
-- [ ] Dragging over a target that refuses shows no-drop; over one that accepts, copy or move
-- [ ] `ui.set_busy(Busy::Wait)` and `Busy::Progress` show the right shapes and restore afterwards
-- [ ] A custom shape from an image resource appears with its hotspot
-- [ ] The pointer hides while typing and returns on mouse movement; the setting turns it off
-- [ ] `PointerStyle::System` uses the platform's cursors instead
-- [ ] `PointerShapeChanged` is emitted
+- [x] Every shape in the mockup is drawn by Pushrod and looks identical on Linux, macOS, and Windows (golden images of the artwork at 1x and 2x)
+- [x] A split view shows column-resize only over its divider, and keeps it while dragging outside the divider
+- [x] A text field shows an I-beam over its text and an arrow over its clear button
+- [x] Dragging over a target that refuses shows no-drop; over one that accepts, copy or move
+- [x] `ui.set_busy(Busy::Wait)` and `Busy::Progress` show the right shapes and restore afterwards
+- [x] A custom shape from an image resource appears with its hotspot
+- [x] The pointer hides while typing and returns on mouse movement; the setting turns it off
+- [x] `PointerStyle::System` uses the platform's cursors instead
+- [x] `PointerShapeChanged` is emitted
 
 ### Step 150: Keyboard-only focus ring
 

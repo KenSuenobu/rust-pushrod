@@ -75,6 +75,10 @@ flowchart TD
 | `TextureEvicted { id, bytes }` | The texture of widget `id`, which was not drawn on that frame, was freed to keep within the texture memory budget. It is repainted when it is next shown. |
 | `Started { callbacks }` | The `on_start` callbacks ran, once, before the first frame. See [Application lifecycle](../concepts/application-lifecycle.md). |
 | `CloseVetoed` | An `on_close_request` callback answered `CloseDecision::Stay`, so the window stays open. |
+| `PointerShapeChanged { shape }` | The pointer's shape changed. See [Pointer shapes](./pointer-shapes.md). |
+| `PointerVisibilityChanged { visible }` | The pointer was hidden because text was typed into a text field, or shown again when the mouse moved. |
+| `PointerStyleChanged { style }` | `set_pointer_style` switched between Pushrod's pointer set and the system pointers. |
+| `BusyChanged { scope, busy }` | `set_busy` or `set_busy_subtree` made the window (`scope: None`) or a subtree busy or idle. |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
 
 More variants are added by the features that need them (windows, drawing modes, ...). `EngineEvent` is `#[non_exhaustive]`, so always include a `_` arm when you `match` on it.

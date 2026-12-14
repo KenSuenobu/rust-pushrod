@@ -96,9 +96,10 @@ use pushrod::color::Color;
 use pushrod::error::{Error, Result};
 use pushrod::event::{AccessorySide, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
-use pushrod::geometry::{Rect, point, size};
+use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton, TextInputPurpose};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
+use pushrod::pointer::PointerShape;
 use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
 };
@@ -342,6 +343,35 @@ impl Widget for TextField {
     /// `true`.
     fn accepts_text_input(&self) -> bool {
         true
+    }
+
+    /// Shows the arrow over a shown accessory (such as the clear button) and the I-beam
+    /// everywhere else.  A `cursor` property set on the field is ignored here, since every point
+    /// has a shape of its own.
+    ///
+    /// # Arguments
+    ///
+    /// * `point` - The pointer position, in the field's own coordinates.
+    ///
+    /// # Returns
+    ///
+    /// [`PointerShape::Arrow`] or [`PointerShape::Text`].
+    fn pointer_shape(&self, point: Point) -> Option<PointerShape> {
+        let layout = self.current_layout();
+        let over_accessory = [
+            (self.leading, layout.leading),
+            (self.trailing, layout.trailing),
+        ]
+        .into_iter()
+        .any(|(accessory, area)| {
+            accessory.is_some_and(|a| self.is_shown(a)) && area.contains(point.x, point.y)
+        });
+
+        Some(if over_accessory {
+            PointerShape::Arrow
+        } else {
+            PointerShape::Text
+        })
     }
 
     /// Lists the widget's properties: the core properties, then its own.

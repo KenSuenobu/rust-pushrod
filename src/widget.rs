@@ -56,6 +56,7 @@ use crate::geometry::{Point, Rect, Size};
 use crate::input::TextInputPurpose;
 use crate::layout::{Anchors, Layout, LayoutParams, SizeHint};
 use crate::paint::Painter;
+use crate::pointer::PointerShape;
 use crate::properties::{Property, core_properties, set_core_property};
 use crate::registry::PropertyValue;
 use bitflags::bitflags;
@@ -220,6 +221,8 @@ pub struct WidgetCore {
     cache_hint: CacheHint,
     /// The tooltip text; empty for none.
     tooltip: String,
+    /// The pointer shape over the whole `Widget`; see [`Widget::cursor`].
+    cursor: Option<PointerShape>,
     controllers: Controllers,
     /// The size the application asked for; unlike `size`, a layout never changes it, so the
     /// default size hint does not depend on where a layout placed the `Widget`.
@@ -433,6 +436,7 @@ impl WidgetCore {
             composite_dirty: false,
             cache_hint: CacheHint::Auto,
             tooltip: String::new(),
+            cursor: None,
             controllers: Controllers::default(),
             requested_size: size,
             hint_override: None,
@@ -689,6 +693,48 @@ pub trait Widget: Any {
     /// * `text` - The tooltip text; empty for none.
     fn set_tooltip(&mut self, text: &str) {
         self.core_mut().tooltip = text.to_string();
+    }
+
+    /// Returns the pointer shape over the whole `Widget` (its `cursor` property).
+    ///
+    /// Asked when [`pointer_shape`](Widget::pointer_shape) returns `None`.
+    ///
+    /// # Returns
+    ///
+    /// The shape, or `None` (the default) to show the parent's shape.
+    fn cursor(&self) -> Option<PointerShape> {
+        self.core().cursor
+    }
+
+    /// Sets the pointer shape over the whole `Widget` (its `cursor` property).  It does not
+    /// change how the `Widget` looks.
+    ///
+    /// # Arguments
+    ///
+    /// * `shape` - The shape, or `None` to show the parent's shape.
+    fn set_cursor(&mut self, shape: Option<PointerShape>) {
+        self.core_mut().cursor = shape;
+    }
+
+    /// Returns the pointer shape over one point of the `Widget`, for `Widget`s whose regions want
+    /// different shapes (an I-beam over a text field's text, an arrow over its clear button).
+    ///
+    /// The `WidgetCache` asks this when the pointer moves over the `Widget`, and when a button is
+    /// pressed on it (that shape then stays until the button is released, even outside the
+    /// `Widget`).  `None` falls back to the [`cursor`](Widget::cursor) property, then to the
+    /// parent's shape.  It is not asked while the `Widget` is disabled: disabled `Widget`s show
+    /// [`PointerShape::Arrow`].  See the [`pointer`](crate::pointer) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `point` - The pointer position, relative to the `Widget`'s upper left-hand corner.
+    ///
+    /// # Returns
+    ///
+    /// The shape, or `None` (the default) to fall back.
+    fn pointer_shape(&self, point: Point) -> Option<PointerShape> {
+        let _ = point;
+        None
     }
 
     /// Lists the `Widget`'s properties: name, kind, and current value.

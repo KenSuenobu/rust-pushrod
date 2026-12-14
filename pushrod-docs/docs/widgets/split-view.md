@@ -85,6 +85,8 @@ When the panes do not fill the split view exactly, the difference is shared as o
 
 Dragging a divider resizes the two panes next to it and no others. The divider stops where either pane would go below its minimum or above its maximum. A divider is 6 pixels thick.
 
+Over a divider the pointer shows the [column-resize shape](../events/pointer-shapes.md) (row-resize when the panes are stacked), and keeps it while the divider is dragged, even outside it. Over the panes it shows the arrow.
+
 ### Outline mode
 
 In outline mode only a line follows the pointer while a divider is dragged. The panes are resized once, when the button is released. This is faster on slow machines and software renderers, since nothing but the line is redrawn while dragging. Switch it at any time with `set_outline_mode(bool)`.

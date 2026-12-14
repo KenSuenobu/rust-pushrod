@@ -77,6 +77,7 @@
 mod alpha;
 mod backend;
 mod compositor;
+pub mod cursor;
 mod drawable;
 pub mod font;
 pub mod image_cache;

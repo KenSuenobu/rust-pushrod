@@ -183,6 +183,8 @@ The other editing keys depend on the platform; they are in the table under [Key 
 | Double click | Selects a word (in a hidden password, everything). |
 | Triple click | Selects everything. |
 
+The pointer is an I-beam over the edit area and an arrow over a shown accessory, such as the clear button. Typing hides it until the mouse moves; see [Pointer shapes](../events/pointer-shapes.md).
+
 ## Characters are clusters
 
 The caret moves, deletes and selects by **user-perceived character**: an extended grapheme cluster, as the platforms' own text fields do. One such character can be several code points (`char`s):

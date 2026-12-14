@@ -34,7 +34,10 @@ OS-native controls, so an application looks the same on every platform.
 
 **Usability.** State is shown by contrast, not by subtle shading: pressed and selected items
 are inverted, disabled items are dithered, and the focused item has a dotted outline. These
-read instantly and at any size or resolution.
+read instantly and at any size or resolution. The pointer follows the same rules: Pushrod draws
+its own [pointer set](./events/pointer-shapes.md), black with a white outline, and its shape
+says what will happen (an I-beam over text, a resize arrow over a divider, no-drop over a
+target that refuses).
 
 **Predictable behavior.** Every widget follows the same rules: the same visual states, the same
 keyboard handling, the same events and callbacks. Once you know one Pushrod widget, you know how

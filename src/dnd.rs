@@ -34,7 +34,11 @@
 //!   A target accepts them by listing `Vec<PathBuf>`.
 //!
 //! While a drag is in progress the other `Widget`s receive no pointer events, so a `Button` under
-//! the pointer is not clicked.  Every step emits an [`EngineEvent`](crate::event::EngineEvent):
+//! the pointer is not clicked.  The pointer shows
+//! [`PointerShape::Copy`](crate::pointer::PointerShape::Copy) (or
+//! [`Move`](crate::pointer::PointerShape::Move), for a source made with
+//! [`DragSource::moves`]) over a target that accepts the payload, and
+//! [`NoDrop`](crate::pointer::PointerShape::NoDrop) everywhere else.  Every step emits an [`EngineEvent`](crate::event::EngineEvent):
 //! `DragStarted`, `DragEnded { dropped }` and `FilesDropped`.
 //!
 //! # Examples
@@ -138,6 +142,7 @@ pub type PayloadFn = Rc<dyn Fn() -> DragPayload>;
 pub struct DragSource {
     pub(crate) make: PayloadFn,
     pub(crate) image: Option<WidgetId>,
+    pub(crate) moves: bool,
 }
 
 impl DragSource {
@@ -158,6 +163,7 @@ impl DragSource {
         Self {
             make: Rc::new(make),
             image: None,
+            moves: false,
         }
     }
 
@@ -173,6 +179,24 @@ impl DragSource {
     /// The source with the image set.
     pub fn image(mut self, image: WidgetId) -> Self {
         self.image = Some(image);
+        self
+    }
+
+    /// Says whether dropping moves the item instead of copying it.  Over a target that accepts
+    /// the payload, the pointer shows [`PointerShape::Move`](crate::pointer::PointerShape::Move)
+    /// for a moving source and [`PointerShape::Copy`](crate::pointer::PointerShape::Copy)
+    /// otherwise; over anything else it shows
+    /// [`PointerShape::NoDrop`](crate::pointer::PointerShape::NoDrop).
+    ///
+    /// # Arguments
+    ///
+    /// * `moves` - `true` if a drop moves the item; `false` (the default) if it copies it.
+    ///
+    /// # Returns
+    ///
+    /// The source with the setting changed.
+    pub fn moves(mut self, moves: bool) -> Self {
+        self.moves = moves;
         self
     }
 
@@ -199,6 +223,7 @@ impl fmt::Debug for DragSource {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DragSource")
             .field("image", &self.image)
+            .field("moves", &self.moves)
             .finish_non_exhaustive()
     }
 }
@@ -293,6 +318,9 @@ mod tests {
         let source = DragSource::new(|| DragPayload::new(1u8)).image(4);
 
         assert_eq!(source.image, Some(4));
+        assert!(!source.moves);
+        assert!(source.clone().moves(true).moves);
+        assert!(format!("{source:?}").contains("moves"));
         assert_eq!(source.make_payload().get::<u8>(), Some(&1));
     }
 }

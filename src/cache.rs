@@ -57,6 +57,7 @@ mod layers;
 mod layout;
 mod modal;
 mod parts;
+mod pointer;
 mod popup;
 mod scroll;
 mod tree;
@@ -129,6 +130,8 @@ pub struct WidgetCache {
     /// The open pop-ups (menus), first opened first.  See [`WidgetCache::open_popup`].
     popups: Vec<popup::PopupFrame>,
     dnd: dnd::DndState,
+    /// The pointer's shape and visibility, and the busy states.
+    pointer: pointer::PointerState,
     /// Which `Widget`s keep a texture of their own, and the texture budget.
     layers: layers::LayerState,
 }
@@ -193,6 +196,7 @@ impl WidgetCache {
             modal_style: ModalStyle::default(),
             popups: Vec::new(),
             dnd: dnd::DndState::default(),
+            pointer: pointer::PointerState::default(),
             layers: layers::LayerState::default(),
         }
     }
@@ -1296,6 +1300,11 @@ impl WidgetCache {
     ///   focused `Widget`.
     /// - Other events are ignored.
     /// - Disabled `Widget`s receive none of these events, but still block the `Widget`s beneath them.
+    /// - While [`Busy::Wait`](crate::pointer::Busy::Wait) applies to the `Widget` under the
+    ///   pointer (or the focused `Widget`, for keys and text), the event is dropped.
+    /// - Afterwards the pointer's shape is worked out again (see the [`pointer`](crate::pointer)
+    ///   module), which may queue
+    ///   [`EngineEvent::PointerShapeChanged`].
     ///
     /// # Arguments
     ///
@@ -1305,6 +1314,22 @@ impl WidgetCache {
     ///
     /// The `Event`s the `Widget`s generated while handling the event, in the order emitted.
     pub fn handle_event(&mut self, event: InputEvent) -> Vec<Event> {
+        let events = self.route_input(event);
+
+        self.refresh_pointer();
+        events
+    }
+
+    /// Routes a raw input event to the `Widget`s; see [`WidgetCache::handle_event`].
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The input event from the backend.
+    ///
+    /// # Returns
+    ///
+    /// The `Event`s the `Widget`s generated while handling the event, in the order emitted.
+    fn route_input(&mut self, event: InputEvent) -> Vec<Event> {
         match &event {
             InputEvent::ModifiersChanged(modifiers) => self.held_modifiers = *modifiers,
             InputEvent::KeyDown { modifiers, .. } | InputEvent::KeyUp { modifiers, .. } => {
@@ -1318,7 +1343,7 @@ impl WidgetCache {
 
         ctx.set_modifiers(self.held_modifiers);
 
-        if self.cache.is_empty() {
+        if self.cache.is_empty() || self.pointer_input(&event) {
             return self.finish(ctx);
         }
 
@@ -1347,6 +1372,7 @@ impl WidgetCache {
                 }
 
                 self.captured_widget_id = Some(target);
+                self.pointer_pressed(target, point(x, y));
                 self.set_state_flag(target, VisualState::PRESSED, true);
                 self.focus_for_click(target);
                 self.propagate_with(

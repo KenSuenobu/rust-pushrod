@@ -3272,6 +3272,8 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### 9.9 (#101): Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback
 
+**Status:** done (#101). `pushrod::pointer` (`PointerShape`, `PointerStyle`, `Busy`, `artwork`), `Widget::pointer_shape` and the `cursor` property, `Ui::set_busy`, `Engine::set_pointer_style`, and `pushrod_sdl2::cursor`; four new engine events.
+
 **Problem Statement.** The pointer's shape tells users what will happen: text can be selected, a divider can be dragged, a link can be followed, a drop will be refused. Three things are missing today:
 
 - **No shapes at all:** the pointer is always the system arrow.

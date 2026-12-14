@@ -381,3 +381,72 @@ fn the_layers_page_moves_and_hides_the_box_and_shows_the_textures() {
     assert!(readout.starts_with("Textures: "), "{readout}");
     assert!(readout.contains("KiB"), "{readout}");
 }
+
+#[test]
+fn the_pointer_shapes_page_shows_each_shape_and_switches_styles_and_busy_states() {
+    use pushrod::pointer::{Busy, PointerShape, PointerStyle};
+    use pushrod_widgets::check_box::CheckBox;
+    use pushrod_widgets::split_view::SplitView;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Pointer Shapes");
+    let children = engine.widgets().children_of(root).to_vec();
+    let cells = engine.widgets().children_of(children[1]).to_vec();
+
+    assert_eq!(cells.len(), PointerShape::ALL.len());
+
+    for (cell, shape) in cells.iter().zip(PointerShape::ALL) {
+        let at = center(&mut engine, *cell);
+
+        engine.dispatch(InputEvent::MouseMove { position: at }, &mut state);
+        assert_eq!(engine.widgets().pointer_shape(), shape);
+    }
+
+    settle(&mut engine);
+
+    let readout = engine
+        .widgets()
+        .get_as::<Text>(children[15])
+        .unwrap()
+        .get_text();
+
+    assert_eq!(readout, "PointerShapeChanged(cell)");
+
+    let divider = engine
+        .widgets()
+        .get_as::<SplitView>(children[3])
+        .unwrap()
+        .dividers()[0];
+    let on_divider = center(&mut engine, divider);
+
+    engine.dispatch(
+        InputEvent::MouseMove {
+            position: on_divider,
+        },
+        &mut state,
+    );
+    assert_eq!(engine.widgets().pointer_shape(), PointerShape::ColumnResize);
+
+    let boxes = children_of_type::<CheckBox>(&mut engine, root);
+
+    click_widget(&mut engine, &mut state, boxes[0]);
+    assert_eq!(engine.pointer_style(), PointerStyle::System);
+    click_widget(&mut engine, &mut state, boxes[1]);
+    assert!(!engine.hide_pointer_while_typing());
+    click_widget(&mut engine, &mut state, boxes[3]);
+    assert_eq!(engine.widgets().busy_for(children[3]), Busy::Wait);
+
+    engine.dispatch(
+        InputEvent::MouseMove {
+            position: on_divider,
+        },
+        &mut state,
+    );
+    assert_eq!(engine.widgets().pointer_shape(), PointerShape::Wait);
+
+    // Leaving the page puts everything back.
+    open(&mut engine, &mut state, "Layers");
+    assert_eq!(engine.pointer_style(), PointerStyle::Pushrod);
+    assert!(engine.hide_pointer_while_typing());
+    assert_eq!(engine.widgets().busy(), Busy::Idle);
+}

@@ -63,6 +63,7 @@ use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::MouseButton;
 use pushrod::paint::{self, Painter};
+use pushrod::pointer::PointerShape;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 use sizing::{Pane, PaneState};
 
@@ -179,6 +180,24 @@ impl Widget for SplitDivider {
     /// [`Propagation::Continue`], so the press bubbles to the split view.
     fn handle_event(&mut self, _event: &Event, _ctx: &mut EventCtx) -> Propagation {
         Propagation::Continue
+    }
+
+    /// Shows the column-resize pointer over a vertical divider (panes side by side) and the
+    /// row-resize pointer over a horizontal one.  The shape stays while the divider is dragged,
+    /// even outside it.
+    ///
+    /// # Arguments
+    ///
+    /// * `_point` - Unused: the whole divider has one shape.
+    ///
+    /// # Returns
+    ///
+    /// [`PointerShape::ColumnResize`] or [`PointerShape::RowResize`].
+    fn pointer_shape(&self, _point: Point) -> Option<PointerShape> {
+        Some(match self.direction {
+            SplitDirection::Horizontal => PointerShape::ColumnResize,
+            SplitDirection::Vertical => PointerShape::RowResize,
+        })
     }
 }
 
