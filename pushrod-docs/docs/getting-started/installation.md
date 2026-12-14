@@ -78,7 +78,7 @@ Every optional feature is off by default. `pushrod-widgets` and `pushrod-sdl2` p
 | `bundled` | `pushrod-sdl2` | Compiles SDL2 from source. | CMake, a C compiler, and a longer first build |
 | `static-link` | `pushrod-sdl2` | Links SDL2 statically. | Static builds of the libraries; not with `bundled` |
 
-CI keeps every feature working. On each pull request it checks each feature alone (`cargo hack --each-feature`), runs the tests for every pair of features (`cargo hack --feature-powerset --depth 2`), builds with the lowest dependency versions each `Cargo.toml` allows (`cargo update -Z minimal-versions`), and builds the docs the way docs.rs does (`--features parley` and `--cfg docsrs`). Run the same checks yourself with [cargo-hack](https://github.com/taiki-e/cargo-hack) installed.
+CI keeps every feature working. On each pull request it checks each feature alone (`cargo hack --each-feature`), runs the tests for every pair of features (`cargo hack --feature-powerset --depth 2`), builds with the lowest dependency versions each `Cargo.toml` allows (`cargo update -Z direct-minimal-versions`), and builds the docs the way docs.rs does (`--features parley` and `--cfg docsrs`). Run the same checks yourself with [cargo-hack](https://github.com/taiki-e/cargo-hack) installed.
 
 ```mermaid
 flowchart LR

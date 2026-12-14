@@ -165,10 +165,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
-      - name: Resolve every dependency to its lowest allowed version
-        run: cargo +nightly update -Z minimal-versions
+      - name: Resolve this workspace's direct dependencies to their lowest allowed versions
+        run: cargo +nightly update -Z direct-minimal-versions
       - name: Check the workspace
         run: cargo check --workspace
+      - name: Check the workspace with the optional parley and accesskit features
+        run: cargo check -p pushrod -p pushrod-widgets -p pushrod-sdl2 --features parley,accesskit
 
   docsrs:
     # The docs.rs build: the feature set from `[package.metadata.docs.rs]` and `--cfg docsrs`.
