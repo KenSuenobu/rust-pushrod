@@ -66,7 +66,7 @@ Listen for changes with `engine.on_toggle(id, |state, ui, expanded| ..)`; `expan
 | `content_height()` / `set_content_height(h)` | The height of the content when it is shown, not counting the header. |
 | `set_title(text)` / `get_title()` | The title. |
 | `is_pressed()` | `true` while the mouse button is down on the header. |
-| `toggle(ctx)` | Toggles as a click would and emits `Toggled`. |
+| `toggle(ctx)` | Toggles as a click would, sliding the height, and emits `Toggled`. |
 
 The header is `HEADER_HEIGHT` (22 pixels) tall.
 
@@ -91,6 +91,7 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 - **Click** the header (the triangle, the title, or the space beside them), **Space** while it has keyboard focus, or **Alt plus the mnemonic letter** toggles it.
 - Collapsed, the expander is as tall as its header and the content is hidden. Expanded, it is as tall as its header plus its content.
+- A click, Space, or the mnemonic **slides** the height to its new value over 180 ms with ease-out, by [animating](../concepts/animation.md) the `height` property; the content stays visible until a collapsing expander is down to its header. `is_expanded` and `Toggled` report the new state at once. With `engine.set_reduced_motion(true)` it resizes at once.
 - Hidden content is not drawn, receives no mouse events, and is skipped by the Tab key. The controls in it are only hidden, never removed, so they keep their IDs, values, and callbacks.
 - It is drawn on a light gray background (`expander::BACKGROUND`) with a one-pixel gray border; `set_color` changes the background, and the content follows it. A style's `border_color` recolors the border, and `border_width: Some(0)` removes it, for flat sections stacked in a side panel. A check box or other control inside is white until you give it the same color with `set_color`.
 - While the mouse button is held down on the header it is drawn inverted: filled black, with the triangle and title in white.
@@ -99,7 +100,7 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 - **Following siblings.** Changing the expander's height marks the layout of its parent as needing work. When the parent has a layout, such as a `Column`, the widgets after the expander move up and down with it. Without one, move them yourself in the `Toggled` callback.
 - Collapsing while the keyboard focus is on a control inside the content clears the keyboard focus, as the control is no longer visible.
-- Setting `expanded` through the property list (`engine.set_widget_property(id, "expanded", ..)`) works like `set_expanded`: it resizes the expander and emits no `Toggled`.
+- Setting `expanded` through the property list (`engine.set_widget_property(id, "expanded", ..)`) works like `set_expanded`: it resizes the expander at once, without animating, and emits no `Toggled`.
 
 ## Try it
 

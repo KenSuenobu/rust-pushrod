@@ -31,6 +31,7 @@
 //! A flat list addressed by ID avoids reference-counted parent pointers entirely, and allows a
 //! form to be stored and reloaded by ID.
 
+use crate::animation::AnimationSchedule;
 use crate::backend::Backend;
 use crate::color::Color;
 use crate::error::{Error, Result};
@@ -52,6 +53,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 mod access;
+mod animate;
 mod dnd;
 mod focus;
 mod layers;
@@ -117,6 +119,8 @@ pub struct WidgetCache {
     composing: Option<WidgetId>,
     composition_cleared: bool,
     animating: Vec<WidgetId>,
+    /// The property animations that are running, and whether motion is reduced.
+    animations: AnimationSchedule,
     paste_requests: Vec<WidgetId>,
     primary_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
@@ -191,6 +195,7 @@ impl WidgetCache {
             composing: None,
             composition_cleared: false,
             animating: Vec::new(),
+            animations: AnimationSchedule::default(),
             paste_requests: Vec::new(),
             primary_requests: Vec::new(),
             clipboard_write: None,
@@ -968,6 +973,7 @@ impl WidgetCache {
     /// The events the `Widget`s generated, in the order emitted.
     pub(crate) fn finish(&mut self, mut ctx: EventCtx) -> Vec<Event> {
         self.animating.extend(ctx.take_animation_requests());
+        self.start_requested_animations(ctx.take_animation_starts());
 
         self.paste_requests.extend(ctx.take_paste_requests());
         self.primary_requests.extend(ctx.take_primary_requests());

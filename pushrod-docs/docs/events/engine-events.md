@@ -49,6 +49,8 @@ flowchart TD
 | `TimerFired { id, repeat }` | A timer's callback ran. See [Timers and idle callbacks](../concepts/timers-and-idle-callbacks.md). |
 | `TimerCancelled { id }` | A waiting timer was cancelled with `cancel_timer`. |
 | `AnimationTicked { recipients, elapsed }` | `Tick` was delivered to the `recipients` widgets that asked for animation. |
+| `AnimationStarted { animation, id, property }` | An animation started changing widget `id`'s `property`. See [Animation](../concepts/animation.md). |
+| `AnimationFinished { animation, id, property, cancelled }` | An animation ended: it reached its target (`cancelled: false`), or was cancelled, replaced by a new animation of the same property, or lost its widget (`cancelled: true`). Also sent when reduced motion finishes it at once. |
 | `IdleRan { callbacks }` | The idle callbacks ran because no events were waiting. |
 | `ScaleFactorChanged { old_percent, new_percent }` | The window's scale factor changed (it moved to a display with another pixel density, or opened on a high-DPI one), and every widget was invalidated to repaint at the new resolution. `100` is 1x, `200` is 2x. See [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md). |
 | `MinimumWindowSizeChanged { size }` | The root layout's minimum size changed and was given to the backend as the window's minimum size. |

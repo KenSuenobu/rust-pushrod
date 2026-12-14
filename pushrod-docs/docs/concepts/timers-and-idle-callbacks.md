@@ -6,11 +6,12 @@ description: Run code after a delay or on a schedule, animate widgets frame by f
 
 # Timers and idle callbacks
 
-Caret blinking, auto-repeat on an arrow button, a progress bar that moves while it waits, a clock: they all need **time**. Pushrod gives you three tools, from the application side to the widget side.
+Caret blinking, auto-repeat on an arrow button, a progress bar that moves while it waits, a clock: they all need **time**. Pushrod gives you four tools, from the application side to the widget side.
 
 | Tool | Use it for | Delivered as |
 |---|---|---|
 | `engine.on_timer(interval, repeat, callback)` | Running application code after a delay, or on a schedule | A callback, `FnMut(&mut S, &mut Ui)` |
+| `ui.animate(id, property, to, duration, easing)` | Moving or resizing a widget smoothly to a new value | The property changes each frame; see [Animation](animation.md) |
 | `ctx.request_animation()` | A widget that changes a little every frame | `Event::Tick { elapsed }` |
 | `engine.on_idle(callback)` | Work that should yield to input, such as deferred layout or incremental loading | A callback, `FnMut(&mut S, &mut Ui)` |
 
@@ -20,7 +21,8 @@ flowchart TD
     B --> C{"Timers due?"}
     C -- yes --> D["Timer callbacks run<br/>(EngineEvent::TimerFired)"]
     C -- no --> E
-    D --> E{"Widgets asked<br/>for animation?"}
+    D --> P["Running animations<br/>set their properties"]
+    P --> E{"Widgets asked<br/>for animation?"}
     E -- yes --> F["Event::Tick { elapsed }<br/>(EngineEvent::AnimationTicked)"]
     E -- no --> G
     F --> G{"Were any events<br/>waiting this frame?"}
@@ -118,6 +120,10 @@ The rules:
 - **Starting an animation from a callback:** call `ui.request_animation(widget_id)` (or `engine.widgets().request_animation(id)`).
 - Widgets that only need a one-off time check, such as a long press, are built on `Tick` too. See [Reusable input controllers](../events/reusable-input-controllers.md).
 
+## Moving and resizing with `animate`
+
+To slide a widget to a new position or size, you don't need `Tick` at all: `ui.animate(id, "width", 240.0, DEFAULT_DURATION, Easing::EaseOut)` changes the property each frame until it arrives, and `ui.cancel_animation(handle)` stops it where it is. The loop stays awake only while an animation runs. With `engine.set_reduced_motion(true)` every animation finishes at once. See [Animation](animation.md).
+
 ## Idle callbacks
 
 `engine.on_idle(callback)` registers work for the moments when nothing else is pending: it runs **once per loop iteration in which no events were waiting**. Input always goes first.
@@ -151,6 +157,8 @@ Every one of these is an [engine event](../events/engine-events.md):
 | `TimerFired { id, repeat }` | A timer's callback ran. |
 | `TimerCancelled { id }` | A waiting timer was cancelled. |
 | `AnimationTicked { recipients, elapsed }` | `Tick` was delivered to the widgets that asked for it. |
+| `AnimationStarted { animation, id, property }` | An `animate` animation started. |
+| `AnimationFinished { animation, id, property, cancelled }` | It reached its target, or was cancelled. |
 | `IdleRan { callbacks }` | The idle callbacks ran. |
 
 `IdleRan` and `AnimationTicked` fire every frame while they are active. Use `engine.on_engine_event_filtered(..)` to receive only the kinds you want.
@@ -161,4 +169,4 @@ Timers, ticks, and idle callbacks run in `Engine::run` and in the callback-style
 
 ## Testing without waiting
 
-`engine.advance(now, &mut state)` moves the engine's clock to a time you choose: it runs the timers that are due, delivers `Tick`, and delivers the resulting events. `engine.run_idle(&mut state)` runs the idle callbacks. Both work without a window, so a test never has to sleep. See `examples/timers.rs` in the repository, a clock label updated every second.
+`engine.advance(now, &mut state)` moves the engine's clock to a time you choose: it runs the timers that are due, moves the running animations, delivers `Tick`, and delivers the resulting events. `engine.run_idle(&mut state)` runs the idle callbacks. Both work without a window, so a test never has to sleep. See `examples/timers.rs` in the repository, a clock label updated every second.

@@ -88,6 +88,7 @@
 //! Window-system input arrives as a backend's [`InputEvent`](crate::input::InputEvent).
 
 use crate::action::ActionId;
+use crate::animation::{AnimationId, AnimationRequest, Easing};
 use crate::dnd::DragPayload;
 use crate::error::Error;
 use crate::geometry::{Point, Size};
@@ -384,6 +385,10 @@ pub enum EngineEventKind {
     IdleRan,
     /// See [`EngineEvent::AnimationTicked`].
     AnimationTicked,
+    /// See [`EngineEvent::AnimationStarted`].
+    AnimationStarted,
+    /// See [`EngineEvent::AnimationFinished`].
+    AnimationFinished,
     /// See [`EngineEvent::Error`].
     Error,
     /// See [`EngineEvent::ScaleFactorChanged`].
@@ -670,6 +675,30 @@ pub enum EngineEvent {
         /// The time since the previous frame's tick.
         elapsed: Duration,
     },
+    /// An animation started changing a `Widget`'s property; see
+    /// [`animation`](crate::animation).
+    AnimationStarted {
+        /// The animation's handle.
+        animation: AnimationId,
+        /// The `Widget` being animated.
+        id: WidgetId,
+        /// The property being animated, such as `width`.
+        property: String,
+    },
+    /// An animation ended: it reached its target, or it was cancelled.  Also sent when reduced
+    /// motion made it finish at once.
+    AnimationFinished {
+        /// The animation's handle.
+        animation: AnimationId,
+        /// The `Widget` that was animated.
+        id: WidgetId,
+        /// The property that was animated.
+        property: String,
+        /// `true` if it stopped before its target: cancelled with `cancel_animation`, replaced
+        /// by a new animation of the same property, or its `Widget` was removed.  The property
+        /// keeps the value it had reached.
+        cancelled: bool,
+    },
     /// An operation failed while the run loop was running (a font that would not load, a texture
     /// the driver could not create).  The loop keeps running; the failed drawing is skipped.
     Error {
@@ -944,6 +973,8 @@ impl EngineEvent {
             EngineEvent::TimerCancelled { .. } => EngineEventKind::TimerCancelled,
             EngineEvent::IdleRan { .. } => EngineEventKind::IdleRan,
             EngineEvent::AnimationTicked { .. } => EngineEventKind::AnimationTicked,
+            EngineEvent::AnimationStarted { .. } => EngineEventKind::AnimationStarted,
+            EngineEvent::AnimationFinished { .. } => EngineEventKind::AnimationFinished,
             EngineEvent::Error { .. } => EngineEventKind::Error,
             EngineEvent::ScaleFactorChanged { .. } => EngineEventKind::ScaleFactorChanged,
             EngineEvent::MinimumWindowSizeChanged { .. } => {
@@ -1689,6 +1720,7 @@ pub struct EventCtx {
     origin: Point,
     phase: EventPhase,
     animating: Vec<WidgetId>,
+    animations: Vec<AnimationRequest>,
     paste_requests: Vec<WidgetId>,
     primary_requests: Vec<WidgetId>,
     clipboard_write: Option<String>,
@@ -1942,6 +1974,50 @@ impl EventCtx {
         if let Some(id) = self.source {
             self.animating.push(id);
         }
+    }
+
+    /// Asks the engine to animate a property of a `Widget`, usually the one handling the event:
+    /// to move or resize it smoothly to `to` over `duration`.  The animation starts when the
+    /// event handling ends, from the property's value then, and replaces any running animation
+    /// of the same property of that `Widget`.  With reduced motion on, the property jumps to
+    /// `to` instead.  See [`animation`](crate::animation).
+    ///
+    /// A request that cannot be honoured (no such `Widget`, or the property is not a number) is
+    /// logged and dropped.  Outside an engine the request is never started, so a `Widget` that
+    /// is tested alone should not depend on it.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` to animate.
+    /// * `property` - The `Int` or `Float` property to change, such as `height`.
+    /// * `to` - The value to arrive at.
+    /// * `duration` - How long it takes; usually
+    ///   [`DEFAULT_DURATION`](crate::animation::DEFAULT_DURATION).
+    /// * `easing` - The curve it follows.
+    pub fn animate(
+        &mut self,
+        id: WidgetId,
+        property: &str,
+        to: f64,
+        duration: Duration,
+        easing: Easing,
+    ) {
+        self.animations.push(AnimationRequest {
+            widget: id,
+            property: property.to_string(),
+            to,
+            duration,
+            easing,
+        });
+    }
+
+    /// Takes the animations requested through [`EventCtx::animate`].
+    ///
+    /// # Returns
+    ///
+    /// The requests, in the order they were made.
+    pub(crate) fn take_animation_starts(&mut self) -> Vec<AnimationRequest> {
+        std::mem::take(&mut self.animations)
     }
 
     /// Takes the animation requests made through [`EventCtx::request_animation`].

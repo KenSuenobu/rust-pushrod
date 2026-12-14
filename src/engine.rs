@@ -56,6 +56,7 @@
 
 use crate::accessibility::{AccessAction, AccessTree, AccessUpdate, Role};
 use crate::action::{Action, ActionGroupId, ActionId, Actions};
+use crate::animation::{AnimationId, Easing};
 use crate::backend::{Backend, Waker};
 use crate::cache::WidgetCache;
 use crate::color::Color;
@@ -790,6 +791,72 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.request_animation(id);
     }
 
+    /// Moves or resizes a `Widget` smoothly: changes a numeric property from its current value
+    /// to `to` over `duration`, along `easing`.  Each frame sets the property, which invalidates
+    /// only that `Widget`.  Emits [`EngineEvent::AnimationStarted`], then
+    /// [`EngineEvent::AnimationFinished`] when it arrives or is cancelled.  With reduced motion
+    /// on ([`Engine::set_reduced_motion`]) the property jumps to `to` at once, and both events
+    /// are still sent.  See [`animation`](crate::animation) and [`WidgetCache::animate`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` to animate.
+    /// * `property` - An `Int` or `Float` property, such as `x`, `y`, `width`, or `height`.
+    /// * `to` - The value to arrive at.
+    /// * `duration` - How long it takes; Pushrod's own animations use
+    ///   [`DEFAULT_DURATION`](crate::animation::DEFAULT_DURATION) (180 ms).
+    /// * `easing` - The curve it follows.
+    ///
+    /// # Returns
+    ///
+    /// The animation's handle, for [`Ui::cancel_animation`].
+    ///
+    /// # Errors
+    ///
+    /// The same as [`WidgetCache::animate`]: an unknown `Widget`, or a property that is
+    /// missing or not a number.
+    pub fn animate(
+        &mut self,
+        id: WidgetId,
+        property: &str,
+        to: f64,
+        duration: Duration,
+        easing: Easing,
+    ) -> Result<AnimationId> {
+        self.widgets.animate(id, property, to, duration, easing)
+    }
+
+    /// Turns reduced motion on or off; see [`Engine::set_reduced_motion`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to make animations finish at once.
+    pub fn set_reduced_motion(&mut self, on: bool) {
+        self.widgets.set_reduced_motion(on);
+    }
+
+    /// Returns whether motion is reduced; see [`Engine::set_reduced_motion`].
+    ///
+    /// # Returns
+    ///
+    /// `true` when animations finish at once.
+    pub fn reduced_motion(&self) -> bool {
+        self.widgets.reduced_motion()
+    }
+
+    /// Stops an animation where it is.  See [`WidgetCache::cancel_animation`].
+    ///
+    /// # Arguments
+    ///
+    /// * `animation` - The animation to stop.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it was running.
+    pub fn cancel_animation(&mut self, animation: AnimationId) -> bool {
+        self.widgets.cancel_animation(animation)
+    }
+
     /// Posts a custom event, to be delivered after the callbacks currently running.
     ///
     /// The event is queued, never delivered from inside this call.  Posting from a custom-event
@@ -1424,10 +1491,11 @@ impl<S> Engine<S> {
     }
 
     /// Returns whether the run loop can block waiting for input: nothing needs repainting, timer
-    /// events are masked out, and no idle callbacks want to run.
+    /// events are masked out, no animation is running, and no idle callbacks want to run.
     fn is_idle(&self) -> bool {
         !self.event_mask.intersects(EventMask::TIMER)
             && !self.widget_cache.needs_draw()
+            && !self.widget_cache.is_animating()
             && self.idle_callbacks.is_empty()
     }
 
@@ -1512,6 +1580,91 @@ impl<S> Engine<S> {
         }
 
         cancelled
+    }
+
+    /// Moves or resizes a `Widget` smoothly; see [`Ui::animate`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` to animate.
+    /// * `property` - An `Int` or `Float` property, such as `x`, `y`, `width`, or `height`.
+    /// * `to` - The value to arrive at.
+    /// * `duration` - How long it takes.
+    /// * `easing` - The curve it follows.
+    ///
+    /// # Returns
+    ///
+    /// The animation's handle, for [`Engine::cancel_animation`].
+    ///
+    /// # Errors
+    ///
+    /// The same as [`WidgetCache::animate`].
+    pub fn animate(
+        &mut self,
+        id: WidgetId,
+        property: &str,
+        to: f64,
+        duration: Duration,
+        easing: Easing,
+    ) -> Result<AnimationId> {
+        self.widget_cache
+            .animate(id, property, to, duration, easing)
+    }
+
+    /// Stops an animation where it is; see [`Ui::cancel_animation`].
+    ///
+    /// # Arguments
+    ///
+    /// * `animation` - The animation to stop.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it was running.
+    pub fn cancel_animation(&mut self, animation: AnimationId) -> bool {
+        self.widget_cache.cancel_animation(animation)
+    }
+
+    /// Turns reduced motion on or off.  With it on, every animation finishes at once: the
+    /// property jumps to its target, and [`EngineEvent::AnimationStarted`] and
+    /// [`EngineEvent::AnimationFinished`] are still sent.  Turning it on also finishes the
+    /// animations already running.  Off by default; offer it to people who find motion
+    /// distracting or uncomfortable.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` to make animations finish at once.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::animation::DEFAULT_DURATION;
+    /// use pushrod::animation::Easing;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    /// let panel = engine.add_widget(RootWidget::new(size(100, 50)));
+    ///
+    /// engine.set_reduced_motion(true);
+    /// engine
+    ///     .animate(panel, "x", 200.0, DEFAULT_DURATION, Easing::EaseOut)
+    ///     .unwrap();
+    ///
+    /// // No frame needed: the widget is already there.
+    /// assert_eq!(engine.widgets().get(panel).unwrap().get_origin().x, 200);
+    /// ```
+    pub fn set_reduced_motion(&mut self, on: bool) {
+        self.widget_cache.set_reduced_motion(on);
+    }
+
+    /// Returns whether motion is reduced; see [`Engine::set_reduced_motion`].
+    ///
+    /// # Returns
+    ///
+    /// `true` when animations finish at once.
+    pub fn reduced_motion(&self) -> bool {
+        self.widget_cache.reduced_motion()
     }
 
     /// Registers a callback that runs when the loop is idle: once per loop iteration in which no
@@ -1925,8 +2078,8 @@ impl<S> Engine<S> {
             .queue_event(Event::Engine(EngineEvent::IdleRan { callbacks }));
     }
 
-    /// Delivers [`Event::Tick`] to the `Widget`s that requested animation, measuring the time
-    /// since the previous call.
+    /// Advances the running property animations to `now`, then delivers [`Event::Tick`] to the
+    /// `Widget`s that requested animation, measuring the time since the previous call.
     ///
     /// # Arguments
     ///
@@ -1939,13 +2092,15 @@ impl<S> Engine<S> {
         let elapsed = now.saturating_duration_since(self.last_tick);
 
         self.last_tick = now;
+        self.widget_cache.step_animations(now);
 
         let generated = self.widget_cache.tick(elapsed);
 
         self.expand_custom(generated)
     }
 
-    /// Advances the engine's clock to `now`: runs the timers that are due, then delivers one
+    /// Advances the engine's clock to `now`: runs the timers that are due, moves the running
+    /// [animations](crate::animation) one frame, then delivers one
     /// [`Event::Tick`] to the `Widget`s that requested animation, and delivers everything they
     /// cause to the callbacks.  [`Engine::run`] calls this once per frame; call it directly to
     /// test an application's timers headless, with times of your own choosing.
@@ -5082,5 +5237,38 @@ mod registry_tests {
             fire_one(&mut e, Event::Activated { id: 1 }),
             vec!["a", "b", "catch-all"]
         );
+    }
+}
+
+#[cfg(test)]
+mod animation_idle_tests {
+    use super::*;
+    use crate::geometry::size;
+    use crate::root_widget::RootWidget;
+
+    #[test]
+    fn the_loop_stays_awake_only_while_an_animation_runs() {
+        let mut engine: Engine = Engine::new(size(200, 100), 30);
+        let id = engine.add_widget(RootWidget::new(size(50, 50)));
+        let mut backend = crate::backend::headless::HeadlessBackend::new(size(200, 100));
+
+        // Timer events masked out and nothing to draw: the loop may sleep.
+        engine.set_event_mask(EventMask::ALL & !EventMask::TIMER);
+        engine.widget_cache.draw_loop(&mut backend);
+        assert!(engine.is_idle());
+
+        engine
+            .animate(id, "x", 40.0, Duration::from_millis(100), Easing::Linear)
+            .unwrap();
+        assert!(!engine.is_idle());
+
+        let start = Instant::now();
+
+        engine.advance(start, &mut ());
+        engine.advance(start + Duration::from_millis(100), &mut ());
+        engine.widget_cache.draw_loop(&mut backend);
+
+        assert_eq!(engine.widgets().get(id).unwrap().get_origin().x, 40);
+        assert!(engine.is_idle());
     }
 }

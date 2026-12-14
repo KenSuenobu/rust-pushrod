@@ -12,12 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Expander page: a collapsible section above a button that follows it.
+//! The Expander page: a collapsible section above a button that follows it, and a "Reduce
+//! motion" check box that makes it open and close at once instead of sliding.
 
 use super::{label, page_root, remember};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::color::Color;
+use pushrod::event::Event;
 use pushrod::geometry::size;
 use pushrod::layout::{Column, Margin};
 use pushrod::widget::{Widget, WidgetId};
@@ -51,8 +53,16 @@ impl Page for ExpanderPage {
             10,
             10,
             480,
-            "Click the header or press Space; the Save button follows it",
+            "Click the header or press Space; it slides and the Save button follows",
         );
+
+        // Reduced motion makes every animation finish at once.
+        let reduce = CheckBox::new("Reduce motion")
+            .at(310, 36)
+            .size(180, 20)
+            .checked(ui.reduced_motion());
+
+        ui.widgets().add_child(root, Box::new(reduce));
 
         let mut form = Panel::new().at(10, 36).size(280, 180);
 
@@ -91,6 +101,17 @@ impl Page for ExpanderPage {
         }
 
         root
+    }
+
+    fn handle_event(&self, ui: &mut ShowcaseUi<'_>, root: WidgetId, event: &Event) {
+        let Event::Toggled { id, checked } = *event else {
+            return;
+        };
+
+        // The "Reduce motion" check box is the page's only direct check box.
+        if ui.widgets().children_of(root).contains(&id) && ui.get::<CheckBox>(id).is_some() {
+            ui.set_reduced_motion(checked);
+        }
     }
 
     fn source(&self) -> &'static str {

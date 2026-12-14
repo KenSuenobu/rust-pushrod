@@ -15,7 +15,8 @@
 
 //! The Drawer page: a project drawer on the left, as in the roadmap mockup, an inspector drawer
 //! on the right, and an output drawer along the bottom.  Ctrl+D (the showcase's "Toggle drawers"
-//! action) toggles all three.
+//! action) toggles all three.  They slide open and closed; the "Reduce motion" check box makes
+//! them open and close at once.
 
 use std::sync::LazyLock;
 
@@ -30,6 +31,7 @@ use pushrod_extra_widgets::drawer::{
 use pushrod_showcase::extract;
 use pushrod_showcase::page::{Group, Page};
 use pushrod_showcase::shell::ShowcaseUi;
+use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::list_view::{ListView, VecModel};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
@@ -97,9 +99,17 @@ impl Page for DrawerPage {
             root,
             10,
             10,
-            540,
+            400,
             "Click a drawer's arrow or strip, drag its divider, or press Ctrl+D.",
         );
+
+        // Reduced motion makes every animation finish at once.
+        let reduce = CheckBox::new("Reduce motion")
+            .at(420, 8)
+            .size(130, 20)
+            .checked(ui.reduced_motion());
+
+        ui.widgets().add_child(root, Box::new(reduce));
 
         // As in the mockup: the project drawer, with a list, beside the work area.
         let project = add_drawer(
@@ -149,7 +159,8 @@ impl Page for DrawerPage {
         root
     }
 
-    /// Reports each drawer event on the status line.
+    /// Turns reduced motion on or off from the check box, and reports each drawer event on the
+    /// status line.
     ///
     /// # Arguments
     ///
@@ -157,6 +168,15 @@ impl Page for DrawerPage {
     /// * `root` - The page's root.
     /// * `event` - The event.
     fn handle_event(&self, ui: &mut ShowcaseUi<'_>, root: WidgetId, event: &Event) {
+        // The "Reduce motion" check box is the page's only direct check box.
+        if let Event::Toggled { id, checked } = *event
+            && ui.widgets().children_of(root).contains(&id)
+            && ui.get::<CheckBox>(id).is_some()
+        {
+            ui.set_reduced_motion(checked);
+            return;
+        }
+
         let Event::Custom(custom) = event else {
             return;
         };

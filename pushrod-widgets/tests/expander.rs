@@ -15,6 +15,7 @@
 
 //! Tests for the `Expander`: a titled section that shows or hides its contents.
 
+use pushrod::animation::DEFAULT_DURATION;
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::engine::Engine;
 use pushrod::geometry::{point, size};
@@ -26,6 +27,7 @@ use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::expander::{Expander, HEADER_HEIGHT};
 use pushrod_widgets::panel::Panel;
+use std::time::{Duration, Instant};
 
 /// What the callbacks saw, in order.
 type Log = Vec<String>;
@@ -73,6 +75,21 @@ impl Fixture {
     fn frame(&mut self) {
         self.engine.widgets().draw_loop(&mut self.backend);
         self.engine.run_idle(&mut self.log);
+    }
+
+    /// Runs the animation clock: one frame to start the running animations, one `after` later,
+    /// then draws a frame.
+    fn run_clock(&mut self, after: Duration) {
+        let start = Instant::now();
+
+        self.engine.advance(start, &mut self.log);
+        self.engine.advance(start + after, &mut self.log);
+        self.frame();
+    }
+
+    /// Lets every running animation arrive.
+    fn settle(&mut self) {
+        self.run_clock(DEFAULT_DURATION);
     }
 
     /// Sends an input event, then draws a frame.
@@ -143,11 +160,78 @@ fn clicking_the_header_expands_it_and_emits_toggled() {
     let mut f = Fixture::new();
 
     f.click_at(40, 10);
+    f.settle();
 
     assert!(f.expander().is_expanded());
     assert_eq!(f.height(), 100);
     assert!(!f.content_hidden());
     assert_eq!(f.log, vec!["toggled true"]);
+}
+
+#[test]
+fn clicking_animates_the_height_with_ease_out() {
+    let mut f = Fixture::new();
+
+    f.click_at(40, 10);
+
+    // Toggled at once, but still as tall as the header until the clock runs.
+    assert!(f.expander().is_expanded());
+    assert_eq!(f.height(), HEADER_HEIGHT);
+    assert!(!f.content_hidden());
+    assert!(f.engine.widgets().is_animating());
+
+    // Halfway through, ease-out is well past halfway: 22 + 78 * 0.875 = 90.
+    f.run_clock(DEFAULT_DURATION / 2);
+
+    assert_eq!(f.height(), 90);
+
+    f.settle();
+
+    assert_eq!(f.height(), 100);
+    assert!(!f.engine.widgets().is_animating());
+}
+
+#[test]
+fn collapsing_keeps_the_content_shown_until_it_is_down_to_the_header() {
+    let mut f = Fixture::new();
+
+    f.click_at(40, 10);
+    f.settle();
+    f.click_at(40, 10);
+    f.run_clock(DEFAULT_DURATION / 2);
+
+    assert!(!f.expander().is_expanded());
+    assert!(f.height() > HEADER_HEIGHT);
+    assert!(!f.content_hidden());
+
+    f.settle();
+
+    assert_eq!(f.height(), HEADER_HEIGHT);
+    assert!(f.content_hidden());
+}
+
+#[test]
+fn toggling_back_before_the_clock_runs_stays_collapsed() {
+    let mut f = Fixture::new();
+
+    f.click_at(40, 10);
+    f.click_at(40, 10);
+    f.settle();
+
+    assert!(!f.expander().is_expanded());
+    assert_eq!(f.height(), HEADER_HEIGHT);
+    assert!(f.content_hidden());
+}
+
+#[test]
+fn with_reduced_motion_it_resizes_at_once() {
+    let mut f = Fixture::new();
+
+    f.engine.set_reduced_motion(true);
+    f.click_at(40, 10);
+
+    assert_eq!(f.height(), 100);
+    assert!(!f.engine.widgets().is_animating());
 }
 
 #[test]

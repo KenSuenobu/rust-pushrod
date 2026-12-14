@@ -20,6 +20,7 @@ use std::time::Instant;
 use chassis::app::{self, ChassisState, OpenForm, WINDOW_H, WINDOW_W};
 use chassis::project::{new_project, open_project, save_project};
 use chassis::project_drawer::{self, MAX_ROWS, ResourceKind, Section};
+use pushrod::animation::DEFAULT_DURATION;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
@@ -52,13 +53,15 @@ fn start() -> (Engine<ChassisState>, ChassisState) {
     (engine, state)
 }
 
-/// Draws a few frames and runs what they queued.
+/// Draws a few frames and runs what they queued.  Each frame is one animation length after the
+/// last, so a section that slides open or closed has arrived.
 fn settle(engine: &mut Engine<ChassisState>, state: &mut ChassisState) {
     let mut backend = HeadlessBackend::new(size(WINDOW_W, WINDOW_H));
+    let start = Instant::now();
 
-    for _ in 0..3 {
+    for frame in 0..3 {
         engine.widgets().draw_loop(&mut backend);
-        engine.advance(Instant::now(), state);
+        engine.advance(start + DEFAULT_DURATION * frame, state);
     }
 }
 

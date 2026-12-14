@@ -32,6 +32,12 @@
 //! `Column`) moves the siblings that follow it; otherwise move them from the `Toggled` callback.
 //! Hidden content is not drawn, receives no mouse events, and is skipped by the Tab key.
 //!
+//! A click, Space, or the mnemonic **animates** the change: the expander's `height` slides to
+//! its new value over [`DEFAULT_DURATION`] (180 ms) with ease-out, and the content stays shown
+//! until a collapsing expander is down to its header.  `is_expanded` and `Toggled` report the
+//! new state at once.  With reduced motion on (`Engine::set_reduced_motion`) the expander
+//! resizes at once.  [`Expander::set_expanded`] and the `expanded` property never animate.
+//!
 //! A click on the header, Space while the expander has the keyboard focus, or its mnemonic (an
 //! `_` before a letter of the title) toggles it and emits `Toggled { id, checked }`, where
 //! `checked` is the new *expanded* state.
@@ -41,7 +47,8 @@
 //!   C[Click the header] --> T[toggle]
 //!   K[Space] --> T
 //!   M[Mnemonic] --> T
-//!   T --> R[resize, content hidden or shown]
+//!   T --> A[animate height, 180 ms]
+//!   A --> R[content hidden or shown]
 //!   T --> E[Toggled]
 //! ```
 //!
@@ -56,6 +63,7 @@
 //! ```
 
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, Toggled};
+use pushrod::animation::{DEFAULT_DURATION, Easing};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder};
@@ -399,8 +407,8 @@ impl Composite for Expander {
         &mut self.parts
     }
 
-    /// Shows the content while expanded and hides it while collapsed, and gives it the
-    /// expander's color.  If the keyboard focus was
+    /// Shows the content while expanded (or while a collapse is still animating) and hides it
+    /// while collapsed, and gives it the expander's color.  If the keyboard focus was
     /// inside the content that was just hidden, the focus is cleared.
     ///
     /// # Arguments
@@ -412,9 +420,11 @@ impl Composite for Expander {
             return;
         };
 
+        let shown = self.content_shown();
+
         if let Some(widget) = cache.get_mut(content) {
-            if widget.is_hidden() == self.expanded {
-                widget.set_hidden(!self.expanded);
+            if widget.is_hidden() == shown {
+                widget.set_hidden(!shown);
             }
 
             // The content takes the expander's color, so the two look like one surface.
@@ -423,7 +433,7 @@ impl Composite for Expander {
             }
         }
 
-        if !self.expanded
+        if !shown
             && let Some(focused) = cache.focused()
             && is_inside(cache, focused, content)
         {
@@ -431,7 +441,8 @@ impl Composite for Expander {
         }
     }
 
-    /// Places the content panel under the header, inside the border.
+    /// Places the content panel under the header, inside the border; while the height is
+    /// animating, the panel is only as tall as the room under the header.
     ///
     /// # Returns
     ///
@@ -445,7 +456,7 @@ impl Composite for Expander {
                         1,
                         HEADER_HEIGHT as i32,
                         self.get_size().w.saturating_sub(2),
-                        self.content_height.saturating_sub(1),
+                        self.visible_content_height().saturating_sub(1),
                     ),
                 )
             })
@@ -668,29 +679,79 @@ impl Expander {
     }
 
     /// Toggles the expander as a click would, and emits `Toggled { id, checked }` with the new
-    /// expanded state.
+    /// expanded state.  The height slides to its new value over [`DEFAULT_DURATION`] with
+    /// ease-out (at once with reduced motion on); outside an engine it stays where it was until
+    /// [`Expander::set_expanded`] is called.
     ///
     /// # Arguments
     ///
     /// * `ctx` - The context used to emit `Toggled`.
     pub fn toggle(&mut self, ctx: &mut EventCtx) {
+        let from = self.get_size();
+
         self.set_expanded(!self.expanded);
+
+        let to = self.get_size().h;
+
+        // Back to where it was, then slide to the new height.  Always asked for, so a toggle
+        // made while an earlier one is still sliding replaces it.
+        Widget::set_size(self, from);
+        ctx.animate(
+            self.get_id(),
+            "height",
+            f64::from(to),
+            DEFAULT_DURATION,
+            Easing::EaseOut,
+        );
+
         ctx.emit(Event::Toggled {
             id: self.get_id(),
             checked: self.expanded,
         });
     }
 
-    /// Resizes to the width given and the height the state calls for: the header alone when
-    /// collapsed, the header and the content when expanded.
-    fn apply_size(&mut self, width: u32) {
-        let height = if self.expanded {
+    /// Returns the height the state calls for: the header alone when collapsed, the header and
+    /// the content when expanded.
+    ///
+    /// # Returns
+    ///
+    /// The height in pixels.
+    fn target_height(&self) -> u32 {
+        if self.expanded {
             HEADER_HEIGHT + self.content_height
         } else {
             HEADER_HEIGHT
-        };
+        }
+    }
 
-        Widget::set_size(self, size(width, height));
+    /// Returns how much of the content fits under the header now: all of it once settled, less
+    /// while the height is animating.
+    ///
+    /// # Returns
+    ///
+    /// The height in pixels.
+    fn visible_content_height(&self) -> u32 {
+        self.content_height
+            .min(self.get_size().h.saturating_sub(HEADER_HEIGHT))
+    }
+
+    /// Returns whether the content is shown: while expanded, and while a collapse is still
+    /// animating down to the header.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the content panel should be visible.
+    fn content_shown(&self) -> bool {
+        self.expanded || self.get_size().h > HEADER_HEIGHT
+    }
+
+    /// Resizes to the width given and the height the state calls for.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - The width in pixels.
+    fn apply_size(&mut self, width: u32) {
+        Widget::set_size(self, size(width, self.target_height()));
     }
 
     /// Sets the pressed look, repainting only on a change.
