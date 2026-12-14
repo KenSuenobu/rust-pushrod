@@ -3518,8 +3518,11 @@ impl<S> Engine<S> {
             }
 
             if stay {
-                ui.widgets
-                    .queue_event(Event::Engine(EngineEvent::CloseVetoed));
+                // `Ui::quit` bypasses the veto, so only report one while still running.
+                if *ui.running {
+                    ui.widgets
+                        .queue_event(Event::Engine(EngineEvent::CloseVetoed));
+                }
             } else {
                 *ui.running = false;
             }
