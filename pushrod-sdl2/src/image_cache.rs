@@ -31,13 +31,220 @@ use sdl2::surface::Surface;
 use sdl2::video::{Window, WindowContext};
 use std::collections::HashMap;
 
+/// Limits on the images the backend will load.
+///
+/// An image whose header says it has more than `max_decode_pixels` pixels is refused before it
+/// is decoded.  An image larger than the renderer's maximum texture size is scaled down to fit
+/// when `scale_oversized` is set, and refused otherwise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageLimits {
+    /// Whether an image larger than the renderer's maximum texture size is scaled down to fit.
+    pub scale_oversized: bool,
+    /// The most pixels (width times height) an image may have and still be decoded.
+    pub max_decode_pixels: u64,
+}
+
+impl Default for ImageLimits {
+    /// Returns the default limits: oversized images are scaled, and 100 million pixels may be
+    /// decoded.
+    ///
+    /// # Returns
+    ///
+    /// The default `ImageLimits`.
+    fn default() -> Self {
+        Self {
+            scale_oversized: true,
+            max_decode_pixels: 100_000_000,
+        }
+    }
+}
+
+/// Reads the renderer's maximum texture size.
+///
+/// # Arguments
+///
+/// * `canvas` - The canvas whose renderer is asked.
+///
+/// # Returns
+///
+/// The largest texture width and height; `u32::MAX` for a side the renderer does not report.
+pub fn canvas_max_texture(canvas: &Canvas<Window>) -> (u32, u32) {
+    let info = canvas.info();
+    let side = |value: u32| if value == 0 { u32::MAX } else { value };
+
+    (side(info.max_texture_width), side(info.max_texture_height))
+}
+
+/// Reads an image's size from its header, without decoding it.
+///
+/// # Arguments
+///
+/// * `path` - The image's path or key.
+///
+/// # Returns
+///
+/// The width and height, or `None` when the header cannot be read (the decoder then reports why).
+fn header_size(path: &str) -> Option<(u32, u32)> {
+    let size = match pushrod::image_data::get(path) {
+        Some(data) => imagesize::blob_size(&data),
+        None => imagesize::size(path),
+    }
+    .ok()?;
+
+    Some((
+        u32::try_from(size.width).ok()?,
+        u32::try_from(size.height).ok()?,
+    ))
+}
+
+/// Returns the largest size that fits inside a maximum, keeping the aspect ratio.  A size that
+/// already fits is returned unchanged.
+///
+/// # Arguments
+///
+/// * `width` - The image's width.
+/// * `height` - The image's height.
+/// * `max` - The largest width and height allowed, each at least 1.
+///
+/// # Returns
+///
+/// The width and height to scale to; neither is ever 0.
+pub fn fit_within(width: u32, height: u32, max: (u32, u32)) -> (u32, u32) {
+    if width <= max.0 && height <= max.1 {
+        return (width, height);
+    }
+
+    let ratio = (f64::from(max.0) / f64::from(width)).min(f64::from(max.1) / f64::from(height));
+    let scaled = |side: u32, limit: u32| ((f64::from(side) * ratio).round() as u32).clamp(1, limit);
+
+    (scaled(width, max.0), scaled(height, max.1))
+}
+
+/// Scales tightly packed RGBA pixels down with a box (area-average) filter.  Each destination
+/// pixel is the average of the source pixels it covers, so no detail is skipped.
+///
+/// # Arguments
+///
+/// * `source` - Four bytes per pixel, rows without padding.
+/// * `from` - The source width and height.
+/// * `to` - The destination width and height; neither is larger than the source's.
+///
+/// # Returns
+///
+/// The scaled pixels, four bytes each, rows without padding.
+pub fn scale_down_rgba(source: &[u8], from: (u32, u32), to: (u32, u32)) -> Vec<u8> {
+    let (sw, sh, dw, dh) = (
+        from.0 as usize,
+        from.1 as usize,
+        to.0 as usize,
+        to.1 as usize,
+    );
+    let mut out = vec![0u8; dw * dh * 4];
+    let edge = |index: usize, count: usize, total: usize| index * total / count;
+
+    for dy in 0..dh {
+        let (y0, y1) = (
+            edge(dy, dh, sh),
+            edge(dy + 1, dh, sh).max(edge(dy, dh, sh) + 1),
+        );
+
+        for dx in 0..dw {
+            let (x0, x1) = (
+                edge(dx, dw, sw),
+                edge(dx + 1, dw, sw).max(edge(dx, dw, sw) + 1),
+            );
+            let mut sum = [0u64; 4];
+
+            for y in y0..y1.min(sh) {
+                for x in x0..x1.min(sw) {
+                    let at = (y * sw + x) * 4;
+
+                    for (channel, total) in sum.iter_mut().enumerate() {
+                        *total += u64::from(source[at + channel]);
+                    }
+                }
+            }
+
+            let count = ((y1.min(sh) - y0) * (x1.min(sw) - x0)) as u64;
+            let at = (dy * dw + dx) * 4;
+
+            for (channel, total) in sum.iter().enumerate() {
+                out[at + channel] = ((total + count / 2) / count) as u8;
+            }
+        }
+    }
+
+    out
+}
+
+/// Checks an image's header size against the limits.
+///
+/// # Arguments
+///
+/// * `path` - The image's path or key.
+/// * `limits` - The limits to apply.
+/// * `max_texture` - The renderer's maximum texture width and height.
+///
+/// # Returns
+///
+/// The size to scale to when the image must be scaled down, or `None` to load it as it is.
+///
+/// # Errors
+///
+/// Returns [`Error::ImageTooLarge`] if the image has more than `max_decode_pixels` pixels, or is
+/// larger than `max_texture` while `scale_oversized` is off.
+fn check_header(
+    path: &str,
+    limits: &ImageLimits,
+    max_texture: (u32, u32),
+) -> Result<Option<(u32, u32)>, Error> {
+    let Some((width, height)) = header_size(path) else {
+        log::debug!("image \"{path}\": header unreadable, size limits not applied");
+        return Ok(None);
+    };
+    let too_large = |limit: u64| Error::ImageTooLarge {
+        path: path.to_string(),
+        width,
+        height,
+        limit,
+    };
+
+    if u64::from(width) * u64::from(height) > limits.max_decode_pixels {
+        return Err(too_large(limits.max_decode_pixels));
+    }
+
+    let fitted = fit_within(width, height, max_texture);
+
+    if fitted == (width, height) {
+        return Ok(None);
+    }
+
+    if !limits.scale_oversized {
+        return Err(too_large(u64::from(max_texture.0.min(max_texture.1))));
+    }
+
+    log::warn!(
+        "image \"{path}\" is {width} x {height}, over the renderer's {} x {} texture limit; scaled to {} x {}",
+        max_texture.0,
+        max_texture.1,
+        fitted.0,
+        fitted.1
+    );
+
+    Ok(Some(fitted))
+}
+
 /// Loads an image into a texture, from [`pushrod::image_data`] when the path is a key held in
-/// memory and from the file otherwise.
+/// memory and from the file otherwise.  The image's header is checked first: an image over the
+/// decode limit is refused without decoding, and one larger than the renderer's maximum texture
+/// size is scaled down to fit (or refused when `scale_oversized` is off).
 ///
 /// # Arguments
 ///
 /// * `creator` - The texture creator of the canvas that will draw it.
 /// * `path` - The image's path or key.
+/// * `limits` - The limits to apply.
+/// * `max_texture` - The renderer's maximum texture width and height.
 ///
 /// # Returns
 ///
@@ -45,13 +252,76 @@ use std::collections::HashMap;
 ///
 /// # Errors
 ///
-/// Returns [`Error::Image`] if the image cannot be read or decoded.
-pub fn load_texture(creator: &TextureCreator<WindowContext>, path: &str) -> Result<Texture, Error> {
-    match pushrod::image_data::get(path) {
-        Some(data) => creator.load_texture_bytes(&data),
-        None => creator.load_texture(path),
+/// Returns [`Error::Image`] if the image cannot be read or decoded, and [`Error::ImageTooLarge`]
+/// if it is over a limit.
+pub fn load_texture(
+    creator: &TextureCreator<WindowContext>,
+    path: &str,
+    limits: &ImageLimits,
+    max_texture: (u32, u32),
+) -> Result<Texture, Error> {
+    let fail = |message: String| Error::image(path, message);
+
+    match check_header(path, limits, max_texture)? {
+        None => match pushrod::image_data::get(path) {
+            Some(data) => creator.load_texture_bytes(&data),
+            None => creator.load_texture(path),
+        }
+        .map_err(fail),
+        Some(target) => {
+            let loaded = load_surface(path).map_err(fail)?;
+            let surface = loaded
+                .convert_format(PixelFormatEnum::RGBA32)
+                .map_err(|message| Error::image(path, message))?;
+            let scaled = scale_surface(&surface, target).map_err(|m| Error::image(path, m))?;
+
+            creator
+                .create_texture_from_surface(&scaled)
+                .map_err(|message| Error::image(path, message.to_string()))
+        }
     }
-    .map_err(|message| Error::image(path, message))
+}
+
+/// Scales an RGBA32 surface down to a size.
+///
+/// # Arguments
+///
+/// * `surface` - The source, in `RGBA32` format.
+/// * `target` - The width and height to scale to.
+///
+/// # Returns
+///
+/// The scaled surface.
+///
+/// # Errors
+///
+/// Returns the `SDL2` message if the surface cannot be created or read.
+fn scale_surface(surface: &Surface<'_>, target: (u32, u32)) -> Result<Surface<'static>, String> {
+    let (width, height, pitch) = (surface.width(), surface.height(), surface.pitch() as usize);
+    let row = width as usize * 4;
+    let mut packed = Vec::with_capacity(row * height as usize);
+
+    surface.with_lock(|pixels| {
+        for y in 0..height as usize {
+            packed.extend_from_slice(&pixels[y * pitch..y * pitch + row]);
+        }
+    });
+
+    let scaled = scale_down_rgba(&packed, (width, height), target);
+    drop(packed);
+
+    let mut out = Surface::new(target.0, target.1, PixelFormatEnum::RGBA32)?;
+    let out_pitch = out.pitch() as usize;
+    let out_row = target.0 as usize * 4;
+
+    out.with_lock_mut(|pixels| {
+        for y in 0..target.1 as usize {
+            pixels[y * out_pitch..y * out_pitch + out_row]
+                .copy_from_slice(&scaled[y * out_row..(y + 1) * out_row]);
+        }
+    });
+
+    Ok(out)
 }
 
 /// Loads an image into a surface, from [`pushrod::image_data`] when the path is a key held in
@@ -85,6 +355,9 @@ struct Entry {
 #[derive(Default)]
 pub struct ImageCache {
     entries: HashMap<String, Entry>,
+    limits: ImageLimits,
+    /// The renderer's maximum texture size; read from the canvas on the first load.
+    max_texture: Option<(u32, u32)>,
 }
 
 impl std::fmt::Debug for ImageCache {
@@ -112,6 +385,66 @@ impl ImageCache {
     /// The new `ImageCache`.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Creates an empty cache with the given limits.
+    ///
+    /// # Arguments
+    ///
+    /// * `limits` - The limits to apply to every image loaded.
+    ///
+    /// # Returns
+    ///
+    /// The new `ImageCache`.
+    pub fn with_limits(limits: ImageLimits) -> Self {
+        let mut cache = Self::default();
+
+        cache.limits = limits;
+        cache
+    }
+
+    /// Returns the limits in force.
+    ///
+    /// # Returns
+    ///
+    /// The `ImageLimits`.
+    pub fn limits(&self) -> ImageLimits {
+        self.limits
+    }
+
+    /// Sets the limits for images loaded from now on; images already cached stay as they are.
+    ///
+    /// # Arguments
+    ///
+    /// * `limits` - The new limits.
+    pub fn set_limits(&mut self, limits: ImageLimits) {
+        self.limits = limits;
+    }
+
+    /// Overrides the renderer's maximum texture size, which is otherwise read from the canvas
+    /// on the first load.  Each side is at least 1.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - The largest texture width.
+    /// * `height` - The largest texture height.
+    pub fn set_max_texture(&mut self, width: u32, height: u32) {
+        self.max_texture = Some((width.max(1), height.max(1)));
+    }
+
+    /// Returns the renderer's maximum texture size, reading it from the canvas once.
+    ///
+    /// # Arguments
+    ///
+    /// * `canvas` - The canvas whose renderer is asked.
+    ///
+    /// # Returns
+    ///
+    /// The largest texture width and height; `u32::MAX` for a side the renderer does not report.
+    fn max_texture(&mut self, canvas: &Canvas<Window>) -> (u32, u32) {
+        *self
+            .max_texture
+            .get_or_insert_with(|| canvas_max_texture(canvas))
     }
 
     /// Returns how many images are cached.
@@ -165,13 +498,20 @@ impl ImageCache {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Image`] if the file cannot be read or decoded.
+    /// Returns [`Error::Image`] if the file cannot be read or decoded, and
+    /// [`Error::ImageTooLarge`] if it is over a limit.
     pub fn load(&mut self, canvas: &Canvas<Window>, path: &str) -> Result<Size, Error> {
         if let Some(entry) = self.entries.get(path) {
             return Ok(entry.size);
         }
 
-        let texture = crate::ledger::track(load_texture(&canvas.texture_creator(), path))?;
+        let max_texture = self.max_texture(canvas);
+        let texture = crate::ledger::track(load_texture(
+            &canvas.texture_creator(),
+            path,
+            &self.limits,
+            max_texture,
+        ))?;
         let query = texture.query();
         let size = Size::new(query.width, query.height);
 
@@ -196,7 +536,8 @@ impl ImageCache {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Image`] if the file cannot be read or decoded, or the copy cannot be made.
+    /// Returns [`Error::Image`] if the file cannot be read or decoded, or the copy cannot be made,
+    /// and [`Error::ImageTooLarge`] if it is over a limit.
     pub fn load_inverted(&mut self, canvas: &Canvas<Window>, path: &str) -> Result<Size, Error> {
         let key = inverted_key(path);
 
@@ -204,11 +545,19 @@ impl ImageCache {
             return Ok(entry.size);
         }
 
+        let max_texture = self.max_texture(canvas);
+
+        let target = check_header(path, &self.limits, max_texture)?;
+
         let fail = |message: String| Error::image(path, message);
         let loaded = load_surface(path).map_err(fail)?;
         let mut surface = loaded
             .convert_format(PixelFormatEnum::RGBA32)
             .map_err(|message| Error::image(path, message))?;
+
+        if let Some(target) = target {
+            surface = scale_surface(&surface, target).map_err(|m| Error::image(path, m))?;
+        }
 
         surface.with_lock_mut(invert_rgba);
 
@@ -304,5 +653,35 @@ mod tests {
         invert_rgba(&mut pixels);
 
         assert_eq!(pixels, [255, 245, 0, 77, 0, 0, 0, 0]);
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::{fit_within, scale_down_rgba};
+
+    #[test]
+    fn fit_within_keeps_aspect_ratio_and_never_returns_zero() {
+        assert_eq!(fit_within(20000, 12000, (16384, 16384)), (16384, 9830));
+        assert_eq!(fit_within(100, 50, (200, 200)), (100, 50));
+        assert_eq!(fit_within(10000, 1, (100, 100)), (100, 1));
+    }
+
+    #[test]
+    fn scale_down_averages_the_pixels_it_covers() {
+        // A 2 x 2 image of black and white halves averages to mid-gray in one pixel.
+        let source = [
+            0, 0, 0, 255, 255, 255, 255, 255, //
+            0, 0, 0, 255, 255, 255, 255, 255,
+        ];
+
+        assert_eq!(
+            scale_down_rgba(&source, (2, 2), (1, 1)),
+            [128, 128, 128, 255]
+        );
+        assert_eq!(
+            scale_down_rgba(&source, (2, 2), (2, 1)),
+            [0, 0, 0, 255, 255, 255, 255, 255]
+        );
     }
 }

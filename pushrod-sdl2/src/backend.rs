@@ -19,7 +19,7 @@
 use crate::alpha;
 use crate::compositor::Compositor;
 use crate::font::{FontCache, FontNotice};
-use crate::image_cache::ImageCache;
+use crate::image_cache::{ImageCache, ImageLimits};
 use crate::input::{Wake, to_input_events, types_to_disable};
 use crate::painter::{Sdl2Painter, to_sdl_color, to_sdl_rect};
 use crate::scale::{blit_rects, window_scale};
@@ -473,6 +473,11 @@ impl Sdl2Backend {
             thread: thread::current().id(),
         });
 
+        let mut images = ImageCache::new();
+        let (max_width, max_height) = crate::image_cache::canvas_max_texture(&canvas);
+
+        images.set_max_texture(max_width, max_height);
+
         Ok(Self {
             live_slot,
             _live_watch: live_watch,
@@ -485,7 +490,7 @@ impl Sdl2Backend {
             clipboard: video.clipboard(),
             sdl,
             canvas,
-            images: ImageCache::new(),
+            images,
             compositor: Compositor::default(),
             waker,
             textures: HashMap::new(),
@@ -635,6 +640,27 @@ impl Sdl2Backend {
     /// loaded.
     pub fn fonts(&self) -> &FontCache {
         &self.fonts
+    }
+}
+
+impl Sdl2Backend {
+    /// Returns the limits applied to images loaded from now on.
+    ///
+    /// # Returns
+    ///
+    /// The [`ImageLimits`]; by default oversized images are scaled and 100 million pixels may be
+    /// decoded.
+    pub fn image_limits(&self) -> ImageLimits {
+        self.images.limits()
+    }
+
+    /// Sets the limits applied to images loaded from now on; cached images stay as they are.
+    ///
+    /// # Arguments
+    ///
+    /// * `limits` - The new [`ImageLimits`].
+    pub fn set_image_limits(&mut self, limits: ImageLimits) {
+        self.images.set_limits(limits);
     }
 }
 

@@ -20,6 +20,7 @@ path = "src/lib.rs"
 [dependencies]
 pushrod = { path = "..", version = "0.4.17" }
 log = "0.4"
+imagesize = "0.15.0"
 
 # sdl2 0.39.0 doesn't compile with `unsafe_textures`; stay on 0.38 until a fixed release.
 [dependencies.sdl2]

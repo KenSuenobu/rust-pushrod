@@ -92,6 +92,6 @@ pub mod ttf_layout;
 pub(crate) const LOG_TARGET: &str = "pushrod::sdl2";
 
 pub use backend::{Sdl2Backend, WindowSettings, event_loop, run};
-pub use image_cache::ImageCache;
+pub use image_cache::{ImageCache, ImageLimits};
 pub use painter::Sdl2Painter;
 pub use ttf_layout::TtfLayout;
