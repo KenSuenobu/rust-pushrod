@@ -14,7 +14,7 @@
 
 //! The Tab View page: three tabs, one with a form, and a tab that is disabled.
 
-use super::{label, page_root};
+use super::{label, page_root, remember};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::composite::TypedParts;
@@ -68,6 +68,8 @@ impl Page for TabViewPage {
                     .with_page("About"),
             ),
         );
+        remember(ui, view, "tab_view.profile");
+
         let parts = ui
             .widgets()
             .get_as::<TabView>(view)

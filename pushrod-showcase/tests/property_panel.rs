@@ -130,12 +130,7 @@ fn reveal(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, editor:
 
         let step = if middle.y >= top.y + height { -1 } else { 1 };
 
-        engine.dispatch(
-            InputEvent::Wheel {
-                delta: point(0, step),
-            },
-            state,
-        );
+        engine.dispatch(InputEvent::wheel(point(0, step)), state);
         settle(engine);
     }
 

@@ -36,13 +36,13 @@ event on.
 
 ## Which events propagate
 
-Pointer presses, releases, motion, scrolls, key presses and releases, and text input propagate
+Pointer presses, releases, motion, scrolls, touches, key presses and releases, and text input propagate
 (`EventKind::propagates`). Hover and semantic events go to **one widget only**.
 
 ## Masks
 
 An `EventMask` is a set of classes (`POINTER_BUTTONS`, `POINTER_MOTION`, `HOVER`, `SCROLL`,
-`KEYBOARD`, `TEXT`, `FOCUS`, `WINDOW`, `LIFECYCLE`, `TIMER`, `CUSTOM`, `ENGINE`).
+`KEYBOARD`, `TEXT`, `FOCUS`, `WINDOW`, `LIFECYCLE`, `TIMER`, `CUSTOM`, `ENGINE`, `TOUCH`).
 
 - The **run-loop mask** (`Engine::set_event_mask`) is applied first: an input event outside it is
   dropped before any widget sees it.

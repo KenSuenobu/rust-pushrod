@@ -130,6 +130,26 @@ pub const TITLE_LIST: &str = "title";
 /// The name of the list of a menu bar's menu parts: `"menu:0"`, and so on.
 pub const MENU_LIST: &str = "menu";
 
+/// Turns Left and Right around in a right-to-left menu, so the arrow keys follow what the user
+/// sees: Left moves to the next title and opens a submenu (which opens leftward), Right goes
+/// back.
+///
+/// # Arguments
+///
+/// * `key` - The key pressed.
+/// * `rtl` - Whether the menu is right to left.
+///
+/// # Returns
+///
+/// The key as a left-to-right menu understands it.
+pub(crate) fn logical_key(key: Key, rtl: bool) -> Key {
+    match key {
+        Key::Left if rtl => Key::Right,
+        Key::Right if rtl => Key::Left,
+        other => other,
+    }
+}
+
 /// Estimates the width of a label, for sizing a menu before it is drawn.
 ///
 /// Menus are sized when their items change, outside of painting, so no font is available to

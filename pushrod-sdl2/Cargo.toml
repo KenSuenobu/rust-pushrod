@@ -42,6 +42,8 @@ bundled = ["sdl2/bundled"]
 static-link = ["sdl2/static-link"]
 # Lay out text with Parley and rasterize glyphs with swash.
 parley = ["pushrod/parley"]
+# Format numbers and dates for any locale with ICU4X; without it, English (US) formats are used.
+locale = ["pushrod/locale"]
 # Convert accessibility updates to AccessKit trees.
 accesskit = ["pushrod/accesskit"]
 

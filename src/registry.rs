@@ -422,7 +422,19 @@ pub const SHARED_EVENTS: &[EventInfo] = &[
         "Scrolled",
         "The wheel or trackpad scrolled over the widget.",
         EventKind::Scrolled,
-        &[field("delta", "Point")],
+        &[field("delta", "Point"), field("precise", "Vector")],
+        None,
+    ),
+    shared(
+        "Touch",
+        "A finger touched, moved on, or lifted from a touch screen or trackpad over the widget.",
+        EventKind::Touch,
+        &[
+            field("finger", "u64"),
+            field("phase", "TouchPhase"),
+            field("position", "Point"),
+            field("device", "TouchDevice"),
+        ],
         None,
     ),
     shared(

@@ -41,7 +41,8 @@ Positions are `Point`s in window coordinates.
 | `PointerPressed { id, button, position, count }` | A mouse button goes down over widget `id`. The widget captures the mouse until release. |
 | `PointerReleased { id, button, position, count }` | A mouse button goes up. Sent to the widget that captured the press. |
 | `Clicked { id, button, count }` | A widget was pressed and released on itself. `count` is 1 for a single click, 2 for a double click. |
-| `Scrolled { id, delta }` | The wheel or trackpad scrolls over widget `id` (the widget under the pointer as of the last mouse event). `delta.y` is positive away from the user (up) and `delta.x` positive to the right. It bubbles, so a [Container](../widgets/container.md) pans for scrolls over its children. |
+| `Scrolled { id, delta, precise }` | The wheel or trackpad scrolls over widget `id` (the widget under the pointer as of the last mouse event). `delta.y` is positive away from the user (up) and `delta.x` positive to the right, in whole notches; `precise` is the same distance with a trackpad's fractions kept. It bubbles, so a [Container](../widgets/container.md) pans for scrolls over its children. |
+| `Touch { id, finger, phase, position, device }` | A finger touches (`Down`), moves on (`Moved`), or lifts from (`Up`, `Cancelled`) a touch screen (`Direct`) or trackpad (`Indirect`). Every finger of one touch goes to the widget under the first finger. It bubbles. See [Gestures](./gestures.md). |
 
 ## Keyboard
 

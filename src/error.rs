@@ -117,6 +117,29 @@ pub enum Error {
         /// What went wrong.
         message: String,
     },
+    /// The window and layout state file could not be read or written.  See the
+    /// [`state`](crate::state) module.
+    StateFile {
+        /// The path of the state file.
+        path: String,
+        /// What went wrong.
+        message: String,
+    },
+    /// A locale tag is malformed.  See [`Locale::new`](crate::locale::Locale::new).
+    Locale {
+        /// The tag as it was given.
+        tag: String,
+        /// What is wrong with it.
+        message: String,
+    },
+    /// A gesture recording could not be read.  See
+    /// [`GestureRecording::parse`](crate::input::gestures::GestureRecording::parse).
+    Recording {
+        /// The line that could not be read, counting from 1.
+        line: usize,
+        /// What is wrong with it.
+        message: String,
+    },
 }
 
 /// The result of a fallible Pushrod function.
@@ -267,6 +290,57 @@ impl Error {
             message: message.into(),
         }
     }
+
+    /// Creates a [`Error::StateFile`].
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The state file's path.
+    /// * `message` - What went wrong.
+    ///
+    /// # Returns
+    ///
+    /// The error.
+    pub fn state_file(path: impl Into<String>, message: impl Into<String>) -> Self {
+        Error::StateFile {
+            path: path.into(),
+            message: message.into(),
+        }
+    }
+
+    /// Creates a [`Error::Locale`].
+    ///
+    /// # Arguments
+    ///
+    /// * `tag` - The locale tag as it was given.
+    /// * `message` - What is wrong with it.
+    ///
+    /// # Returns
+    ///
+    /// The error.
+    pub fn locale(tag: impl Into<String>, message: impl Into<String>) -> Self {
+        Error::Locale {
+            tag: tag.into(),
+            message: message.into(),
+        }
+    }
+
+    /// Creates a [`Error::Recording`].
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line that could not be read, counting from 1.
+    /// * `message` - What is wrong with it.
+    ///
+    /// # Returns
+    ///
+    /// The error.
+    pub fn recording(line: usize, message: impl Into<String>) -> Self {
+        Error::Recording {
+            line,
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Display for Error {
@@ -302,6 +376,11 @@ impl fmt::Display for Error {
                 write!(f, "widget type \"{name}\" is not registered")
             }
             Error::Property { name, message } => write!(f, "property \"{name}\": {message}"),
+            Error::StateFile { path, message } => write!(f, "state file \"{path}\": {message}"),
+            Error::Locale { tag, message } => write!(f, "locale \"{tag}\": {message}"),
+            Error::Recording { line, message } => {
+                write!(f, "gesture recording, line {line}: {message}")
+            }
         }
     }
 }
@@ -342,6 +421,10 @@ mod tests {
         assert_eq!(
             Error::tree(0, "the root cannot be removed").to_string(),
             "widget 0: the root cannot be removed"
+        );
+        assert_eq!(
+            Error::locale("x", "malformed").to_string(),
+            "locale \"x\": malformed"
         );
     }
 

@@ -84,6 +84,10 @@ fn open_window() -> Result<(), pushrod::error::Error> {
 
     settings.resizable = true;
 
+    // The window's size and position, and each page's split positions, column widths, tabs, and
+    // expanders, are remembered between launches (issue #467).
+    engine.set_application_name("Pushrod Showcase");
+
     let state = shell::build(&mut engine, pushrod_showcase::settings::default_path());
 
     pushrod_sdl2::run(engine, settings, state)?;

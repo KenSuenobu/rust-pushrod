@@ -16,7 +16,7 @@
 //! # Controllers
 //!
 //! Reusable input controllers.  A controller owns one input pattern (click, drag, scroll, hover,
-//! long-press, key), watches the raw [`Event`]s a `Widget` receives, and reports high-level
+//! long-press, key, and touch gestures), watches the raw [`Event`]s a `Widget` receives, and reports high-level
 //! [`ControllerEvent`]s, so a `Widget` never re-implements "press, track, release inside",
 //! dragging thresholds, or press timing.
 //!
@@ -62,9 +62,14 @@
 //!
 //! Controllers are plain state machines: they never touch the `Widget`, the clock, or SDL2, so
 //! they are tested by feeding events in.  Time comes from [`Event::Tick`] only.
+//!
+//! Touch and trackpad gestures (pinch, rotate, two-finger pan, long press, swipe) are recognized
+//! by [`GestureController`](crate::input::gestures::GestureController), in the
+//! [`gestures`](crate::input::gestures) module.
 
 use crate::event::{Event, EventMask};
-use crate::geometry::{Point, point};
+use crate::geometry::{Point, Vector, point};
+use crate::input::gestures::SwipeDirection;
 use crate::input::{Key, Modifiers, MouseButton};
 use crate::widget::WidgetId;
 use std::time::Duration;
@@ -110,8 +115,47 @@ pub enum ControllerEvent {
 
     /// [`ScrollController`]: the wheel or trackpad scrolled.
     Scrolled {
-        /// How far it scrolled, horizontally (`x`) and vertically (`y`).
+        /// How far it scrolled, horizontally (`x`) and vertically (`y`), in whole wheel steps.
         delta: Point,
+        /// The same distance with fractions kept, for smooth trackpad scrolling.
+        precise: Vector,
+    },
+
+    /// [`GestureController`](crate::input::gestures::GestureController): two fingers moved
+    /// apart or together.  Zoom by multiplying by `scale`, keeping `center` still.
+    Pinch {
+        /// How much the distance between the fingers changed since the last report: above `1.0`
+        /// they spread (zoom in), below `1.0` they pinched (zoom out).
+        scale: f32,
+        /// The point midway between the fingers, in window coordinates.
+        center: Point,
+    },
+    /// [`GestureController`](crate::input::gestures::GestureController): two fingers turned
+    /// around each other.
+    Rotate {
+        /// How far they turned since the last report, in radians, clockwise on screen.
+        angle: f32,
+    },
+    /// [`GestureController`](crate::input::gestures::GestureController): two fingers moved
+    /// together in one direction.
+    Pan {
+        /// How far the point midway between them moved since the last report, in pixels.
+        delta: Vector,
+    },
+    /// [`GestureController`](crate::input::gestures::GestureController): one finger was held
+    /// still on a touch screen for the delay.  (A held mouse button is
+    /// [`ControllerEvent::LongPressed`].)
+    LongPress {
+        /// Where the finger is, in window coordinates.
+        position: Point,
+    },
+    /// [`GestureController`](crate::input::gestures::GestureController): one finger moved
+    /// quickly and lifted.
+    Swipe {
+        /// The main direction it moved in.
+        direction: SwipeDirection,
+        /// How fast it was moving when it lifted, in pixels per second.
+        velocity: Vector,
     },
 
     /// [`HoverController`]: the pointer entered the `Widget`.
@@ -163,6 +207,20 @@ pub trait Controller {
     /// The mask [`WidgetCore::add_controller`](crate::widget::WidgetCore::add_controller) adds to
     /// the `Widget`'s event mask.
     fn event_mask(&self) -> EventMask;
+
+    /// Returns whether the controller is timing something, such as a held press, and needs
+    /// [`Event::Tick`] on the next frame.
+    ///
+    /// The default [`Widget::handle_event`](crate::widget::Widget::handle_event) asks for the
+    /// tick ([`EventCtx::request_animation`](crate::event::EventCtx::request_animation)) after
+    /// feeding an event whenever a controller answers `true`, so the `Widget` need not.
+    ///
+    /// # Returns
+    ///
+    /// `false` unless the controller overrides it.
+    fn wants_ticks(&self) -> bool {
+        false
+    }
 }
 
 /// The list of controllers a `Widget` owns.
@@ -234,6 +292,16 @@ impl Controllers {
         }
 
         out
+    }
+
+    /// Returns whether any controller needs [`Event::Tick`] on the next frame (see
+    /// [`Controller::wants_ticks`]).
+    ///
+    /// # Returns
+    ///
+    /// `true` if at least one controller is timing something.
+    pub fn want_ticks(&self) -> bool {
+        self.list.iter().any(|controller| controller.wants_ticks())
     }
 }
 
@@ -508,8 +576,11 @@ impl Controller for ScrollController {
     /// * `event` - The event the `Widget` received.
     /// * `out` - Where results are pushed.
     fn handle(&mut self, _widget: WidgetId, event: &Event, out: &mut Vec<ControllerEvent>) {
-        if let Event::Scrolled { delta, .. } = event {
-            out.push(ControllerEvent::Scrolled { delta: *delta });
+        if let Event::Scrolled { delta, precise, .. } = event {
+            out.push(ControllerEvent::Scrolled {
+                delta: *delta,
+                precise: *precise,
+            });
         }
     }
 
@@ -971,13 +1042,15 @@ mod tests {
             &[Event::Scrolled {
                 id: ID + 5,
                 delta: point(0, -3),
+                precise: Vector::new(0.0, -3.25),
             }],
         );
 
         assert_eq!(
             out,
             vec![ControllerEvent::Scrolled {
-                delta: point(0, -3)
+                delta: point(0, -3),
+                precise: Vector::new(0.0, -3.25),
             }]
         );
     }

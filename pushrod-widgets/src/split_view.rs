@@ -64,6 +64,7 @@ use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::MouseButton;
 use pushrod::paint::{self, Painter};
 use pushrod::pointer::PointerShape;
+use pushrod::state::{Persist, WidgetState};
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 use sizing::{Pane, PaneState};
 
@@ -358,6 +359,24 @@ impl Widget for SplitView {
         &mut self.core
     }
 
+    /// Returns the split view as [`Persist`], so its pane sizes is remembered.
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist(&self) -> Option<&dyn Persist> {
+        Some(self)
+    }
+
+    /// Returns the split view as a mutable [`Persist`].
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist_mut(&mut self) -> Option<&mut dyn Persist> {
+        Some(self)
+    }
+
     /// Describes the split view to a screen reader: a group whose value is the divider
     /// positions.
     ///
@@ -642,6 +661,22 @@ impl SplitView {
 
         split.set_color(Color::WHITE);
         split
+    }
+
+    /// Sets whether the split view's pane sizes is remembered between launches (on by default, for a
+    /// named split view); see [`Widget::set_persist`].
+    ///
+    /// # Arguments
+    ///
+    /// * `persist` - `false` to opt out.
+    ///
+    /// # Returns
+    ///
+    /// The split view, for chaining.
+    #[must_use]
+    pub fn persist(mut self, persist: bool) -> Self {
+        self.set_persist(persist);
+        self
     }
 
     /// Sets the upper left-hand corner, relative to the parent.
@@ -979,5 +1014,67 @@ fn set_hidden(cache: &mut WidgetCache, id: WidgetId, hidden: bool) {
         && widget.is_hidden() != hidden
     {
         widget.set_hidden(hidden);
+    }
+}
+
+/// Remembers each pane's size along the split, and which panes are collapsed.
+///
+/// The state holds `sizes` (one per pane) and `collapsed` (the size before collapsing, or `-1`
+/// for an open pane).  It is restored only when the split view still has the same number of
+/// panes; each size is clamped to the pane's limits, and a pane that is no longer collapsible
+/// opens.
+impl Persist for SplitView {
+    /// Writes the pane sizes and collapsed panes.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The state to fill.
+    fn save_state(&self, state: &mut WidgetState) {
+        state.set_ints(
+            "sizes",
+            self.panes.iter().map(|p| i64::from(p.size)).collect(),
+        );
+        state.set_ints(
+            "collapsed",
+            self.panes
+                .iter()
+                .map(|p| p.collapsed.map_or(-1, i64::from))
+                .collect(),
+        );
+    }
+
+    /// Gives the panes their remembered sizes.  The panes are fitted to the split view's length
+    /// again at the next arrangement.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The remembered state.
+    fn restore_state(&mut self, state: &WidgetState) {
+        let Some(sizes) = state.ints("sizes").filter(|s| s.len() == self.panes.len()) else {
+            return;
+        };
+        let collapsed = state
+            .ints("collapsed")
+            .filter(|c| c.len() == self.panes.len());
+
+        for (index, pane) in self.panes.iter_mut().enumerate() {
+            let before = collapsed.and_then(|c| u32::try_from(c[index]).ok());
+
+            pane.collapsed = None;
+
+            let (min, max) = pane.limits();
+            let clamp = |wanted: i64| wanted.clamp(i64::from(min), i64::from(max)) as u32;
+
+            match before.filter(|_| pane.pane.is_collapsible()) {
+                Some(before) => {
+                    pane.collapsed = Some(clamp(i64::from(before)));
+                    pane.size = 0;
+                }
+                None => pane.size = clamp(sizes[index]),
+            }
+        }
+
+        self.fitted = None;
+        self.request_arrange_parts();
     }
 }

@@ -21,7 +21,7 @@ flowchart TD
 
 | Propagates | Does not propagate |
 |---|---|
-| `PointerPressed`, `PointerReleased`, `PointerMoved`, `Scrolled`, `KeyPressed`, `KeyReleased`, `TextEntered` | `PointerEntered` and `PointerExited` (one widget at a time), semantic events such as `Clicked` and `ValueChanged` (they go to callbacks), broadcasts, custom events |
+| `PointerPressed`, `PointerReleased`, `PointerMoved`, `Scrolled`, `Touch`, `KeyPressed`, `KeyReleased`, `TextEntered` | `PointerEntered` and `PointerExited` (one widget at a time), semantic events such as `Clicked` and `ValueChanged` (they go to callbacks), broadcasts, custom events |
 
 Disabled and hidden widgets are skipped, and so are widgets whose [event mask](../concepts/event-masks-for-the-run-loop-and-for-widgets.md) excludes the event. The event is handled only when it also passes the run loop's mask.
 

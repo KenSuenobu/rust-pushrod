@@ -69,11 +69,15 @@ use crate::focus::FocusRing;
 use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
+use crate::image::Image;
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
+use crate::layout::LayoutDirection;
+use crate::locale::Locale;
 use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerStyle};
 use crate::registry::{PropertyValue, WidgetRegistry};
 use crate::resource::{FormId, ImageId, Resources};
 use crate::root_widget::RootWidget;
+use crate::state::{SavedState, StateStore, fit_window};
 use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerSchedule;
 use crate::undo::{Command, TextEdit, UndoStack};
@@ -81,6 +85,7 @@ use crate::widget::{Widget, WidgetId};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
@@ -319,6 +324,8 @@ pub struct Ui<'a, S = ()> {
     actions: &'a mut Actions,
     undo: &'a mut UndoStack<S>,
     title: &'a mut WindowTitle,
+    layout_state: &'a mut StateStore,
+    locale_chosen: &'a mut bool,
 }
 
 impl<S> std::fmt::Debug for Ui<'_, S> {
@@ -339,6 +346,98 @@ impl<S> std::fmt::Debug for Ui<'_, S> {
 }
 
 impl<'a, S> Ui<'a, S> {
+    /// Returns the user interface's locale.  See [`Engine::locale`].
+    ///
+    /// # Returns
+    ///
+    /// The locale.
+    pub fn locale(&self) -> Locale {
+        crate::locale::current()
+    }
+
+    /// Returns the window's layout direction.  See [`Engine::layout_direction`].
+    ///
+    /// # Returns
+    ///
+    /// The direction.
+    pub fn layout_direction(&self) -> LayoutDirection {
+        self.widgets.layout_direction()
+    }
+
+    /// Sets the window's layout direction from a callback, such as a menu item.  See
+    /// [`Engine::set_layout_direction`].
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The new direction.
+    ///
+    /// # Returns
+    ///
+    /// `true` if any `Widget` turned around.
+    pub fn set_layout_direction(&mut self, direction: LayoutDirection) -> bool {
+        self.widgets.set_layout_direction(direction)
+    }
+
+    /// Returns whether motion is reduced.  See [`Engine::reduced_motion`].
+    ///
+    /// # Returns
+    ///
+    /// `true` while motion is reduced.
+    pub fn reduced_motion(&self) -> bool {
+        self.widgets.reduced_motion()
+    }
+
+    /// Turns reduced motion on or off from a callback, such as a settings check box.  See
+    /// [`Engine::set_reduced_motion`].
+    ///
+    /// # Arguments
+    ///
+    /// * `reduced` - `true` to reduce motion.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
+        self.widgets.set_reduced_motion(reduced)
+    }
+
+    /// Sets the user interface's locale from a callback, such as a language menu.  See
+    /// [`Engine::set_locale`].
+    ///
+    /// # Arguments
+    ///
+    /// * `tag` - The locale tag, such as `de-DE`.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the locale changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Locale`](crate::error::Error::Locale) when the tag is malformed.
+    pub fn set_locale(&mut self, tag: &str) -> Result<bool> {
+        let locale = Locale::new(tag)?;
+
+        *self.locale_chosen = true;
+
+        Ok(change_locale(self.widgets, locale))
+    }
+
+    /// Replaces one of Pushrod's own strings, or restores it, from a callback.  See
+    /// [`Engine::set_string`].
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The string's key, such as `pushrod.cancel`.
+    /// * `text` - The replacement, or `None` for the built-in translation.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the replacement changed.
+    pub fn set_string(&mut self, key: &str, text: Option<&str>) -> bool {
+        change_string(self.widgets, key, text)
+    }
+
     /// Returns a registered action.
     ///
     /// # Arguments
@@ -969,6 +1068,93 @@ impl<'a, S> Ui<'a, S> {
     pub fn set_pointer_style(&mut self, style: PointerStyle) {
         self.widgets.set_pointer_style(style);
     }
+
+    /// Writes the window and layout state to the state file now, as [`Engine::save_state`]
+    /// does.  Call it before removing `Widget`s whose state should be remembered.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the file was written; `false` if there is no state file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be written.
+    pub fn save_state(&mut self) -> Result<bool> {
+        self.layout_state.save(self.widgets)
+    }
+
+    /// Gives the named `Widget`s their remembered state now, as [`Engine::restore_state`] does.
+    /// Call it after adding `Widget`s outside a form, such as a page built on demand.
+    ///
+    /// # Returns
+    ///
+    /// `true` if state was restored; `false` if there is no state file, or it does not exist yet.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be read.
+    pub fn restore_state(&mut self) -> Result<bool> {
+        self.layout_state.restore(self.widgets, None)
+    }
+}
+
+/// Makes a locale the user interface's, and tells and repaints the `Widget`s when it changed.
+/// Queues [`EngineEvent::LocaleChanged`] then, and resolves every `Widget`'s direction again,
+/// which queues [`EngineEvent::LayoutDirectionChanged`] when the window turned around.
+///
+/// # Arguments
+///
+/// * `widgets` - The window's `Widget`s.
+/// * `locale` - The new locale.
+///
+/// # Returns
+///
+/// `true` if the locale changed.
+fn change_locale(widgets: &mut WidgetCache, locale: Locale) -> bool {
+    if crate::locale::current().tag() == locale.tag() {
+        return false;
+    }
+
+    let new = locale.tag().to_string();
+    let old = crate::locale::set_current(locale);
+
+    widgets.locale_changed(&old);
+    widgets.queue_event(Event::Engine(EngineEvent::LocaleChanged {
+        old: old.tag().to_string(),
+        new,
+    }));
+
+    // A `FromLocale` direction turns around between, say, English and Arabic.
+    let direction = widgets.layout_direction();
+
+    widgets.set_layout_direction(direction);
+
+    true
+}
+
+/// Replaces one of Pushrod's own strings or restores it, and tells and repaints the `Widget`s
+/// when it changed.  Queues [`EngineEvent::StringChanged`] then.
+///
+/// # Arguments
+///
+/// * `widgets` - The window's `Widget`s.
+/// * `key` - The string's key.
+/// * `text` - The replacement, or `None` for the built-in translation.
+///
+/// # Returns
+///
+/// `true` if the replacement changed.
+fn change_string(widgets: &mut WidgetCache, key: &str, text: Option<&str>) -> bool {
+    if !crate::locale::set_string_override(key, text) {
+        return false;
+    }
+
+    widgets.locale_changed(&crate::locale::current());
+    widgets.queue_event(Event::Engine(EngineEvent::StringChanged {
+        key: key.to_string(),
+    }));
+
+    true
 }
 
 /// The run loop: owns the window's widget tree, routes input to `Widget`s, calls the application's
@@ -1044,6 +1230,13 @@ pub struct Engine<S = ()> {
     custom_pointers: HashMap<ImageId, CustomPointer>,
     /// What the backend was last asked to show as the pointer.
     applied_pointer: Option<AppliedPointer>,
+    /// The window and layout state settings, and what is known of the window.
+    layout_state: StateStore,
+    /// Whether the application chose the locale with [`Engine::set_locale`], so the run loop
+    /// does not replace it with the operating system's.
+    locale_chosen: bool,
+    /// The keys of Pushrod's own strings the loaded resource sets replace.
+    resource_strings: Vec<String>,
 }
 
 /// What the backend was last asked to show as the pointer, so it is asked again only when
@@ -1094,6 +1287,10 @@ impl<S> Engine<S> {
     pub fn new(size: Size, frame_rate: u32) -> Self {
         let mut widget_cache = WidgetCache::default();
 
+        // The locale and the replaced strings are per thread: start from `en-US` and the
+        // built-in text, not from an earlier engine's choices.
+        crate::locale::reset();
+
         widget_cache.set_primary_selection(DEFAULT_PRIMARY_SELECTION);
         widget_cache.add(Box::new(RootWidget::new(Size::new(size.w, size.h))));
 
@@ -1141,6 +1338,9 @@ impl<S> Engine<S> {
             started: false,
             custom_pointers: HashMap::new(),
             applied_pointer: None,
+            layout_state: StateStore::default(),
+            locale_chosen: false,
+            resource_strings: Vec::new(),
         }
     }
 
@@ -1498,6 +1698,205 @@ impl<S> Engine<S> {
         self.title.get()
     }
 
+    /// Remembers the window and layout state in the platform's configuration directory, under
+    /// the application's name (see [`state_file_for`](crate::state::state_file_for)): for example
+    /// `~/Library/Application Support/<name>/window-state.txt` on macOS.
+    ///
+    /// Once a state file is set, the state is saved when the window closes and restored when the
+    /// run loop starts and after each form loads, unless [`set_auto_state`](Engine::set_auto_state)
+    /// turned that off.  See the [`state`](crate::state) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The application's name, such as `"Pushrod Showcase"`.
+    ///
+    /// # Returns
+    ///
+    /// `true` if a state file was set; `false` (nothing changes) if the name is empty or the
+    /// platform has no configuration directory.
+    pub fn set_application_name(&mut self, name: &str) -> bool {
+        match crate::state::state_file_for(name) {
+            Some(path) => {
+                self.layout_state.file = Some(path);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Sets the window and layout state file to a path the application chooses, or turns
+    /// remembering state off.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The file, or `None` to stop remembering state.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(640, 480), 60);
+    ///
+    /// assert_eq!(engine.state_file(), None);
+    ///
+    /// engine.set_state_file(Some(std::env::temp_dir().join("my-app-state.txt")));
+    /// assert!(engine.state_file().is_some());
+    /// ```
+    pub fn set_state_file(&mut self, path: Option<PathBuf>) {
+        self.layout_state.file = path;
+    }
+
+    /// Returns the window and layout state file.
+    ///
+    /// # Returns
+    ///
+    /// The path, or `None` until [`set_application_name`](Engine::set_application_name) or
+    /// [`set_state_file`](Engine::set_state_file) sets one.
+    pub fn state_file(&self) -> Option<&Path> {
+        self.layout_state.file.as_deref()
+    }
+
+    /// Sets whether the state is saved automatically when the window closes, and restored when
+    /// the run loop starts and after each form loads.  On by default.  With it off, the
+    /// application calls [`save_state`](Engine::save_state) and
+    /// [`restore_state`](Engine::restore_state) itself.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `false` to save and restore only when asked.
+    pub fn set_auto_state(&mut self, on: bool) {
+        self.layout_state.auto = on;
+    }
+
+    /// Returns whether state is saved and restored automatically.
+    ///
+    /// # Returns
+    ///
+    /// `true` by default.
+    pub fn auto_state(&self) -> bool {
+        self.layout_state.auto
+    }
+
+    /// Collects the window and layout state without writing it: the window's placement (as the
+    /// backend last reported it) and the state of every named `Widget` that persists.
+    ///
+    /// # Returns
+    ///
+    /// The state.
+    pub fn capture_state(&self) -> SavedState {
+        self.layout_state.capture(&self.widget_cache)
+    }
+
+    /// Gives remembered state back to the window and the named `Widget`s, without reading a
+    /// file.  `Widget`s with no saved entry (new, or renamed since) keep their defaults.  A saved
+    /// window placement is moved onto a display that exists, and clamped to the minimum size,
+    /// before the next frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `saved` - The state, from [`capture_state`](Engine::capture_state) or
+    ///   [`SavedState::load`].
+    ///
+    /// # Returns
+    ///
+    /// How many `Widget`s were restored.
+    pub fn apply_state(&mut self, saved: &SavedState) -> usize {
+        self.layout_state.apply(&mut self.widget_cache, saved)
+    }
+
+    /// Writes the window and layout state to the state file and queues
+    /// [`EngineEvent::StateSaved`].  Entries for named `Widget`s that are not in the window now
+    /// (a form or page not shown this time) are kept; entries for `Widget`s with persistence
+    /// turned off are dropped.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the file was written; `false` if there is no state file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be written.
+    pub fn save_state(&mut self) -> Result<bool> {
+        self.layout_state.save(&mut self.widget_cache)
+    }
+
+    /// Reads the state file and gives every named `Widget` its remembered state, then queues
+    /// [`EngineEvent::StateRestored`].  The window's placement is restored only once per run (the
+    /// first restore, normally at start), so a later restore never moves the window under the
+    /// user.
+    ///
+    /// # Returns
+    ///
+    /// `true` if state was restored; `false` if there is no state file, or it does not exist yet.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be read.
+    pub fn restore_state(&mut self) -> Result<bool> {
+        self.layout_state.restore(&mut self.widget_cache, None)
+    }
+
+    /// Restores state automatically, logging a failure instead of returning it.
+    ///
+    /// # Arguments
+    ///
+    /// * `only` - Restore only these `Widget`s, or every `Widget` when `None`.
+    fn restore_logged(&mut self, only: Option<&[WidgetId]>) {
+        if !self.layout_state.auto {
+            return;
+        }
+
+        if let Err(error) = self.layout_state.restore(&mut self.widget_cache, only) {
+            log::warn!("[Engine::restore_state] Could not restore the window state: {error}");
+        }
+    }
+
+    /// Restores every `Widget` and the window when a run loop starts, if state is restored
+    /// automatically and the window was not restored yet.
+    fn restore_at_start(&mut self) {
+        if !self.layout_state.window_restored {
+            self.restore_logged(None);
+        }
+    }
+
+    /// Gives the backend a restored window placement, fitted to the displays and the minimum
+    /// size, then reads back where the window is.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn sync_window(&mut self, backend: &mut dyn Backend) {
+        if let Some(saved) = self.layout_state.pending_window.take() {
+            let placed = fit_window(saved, &backend.displays(), self.minimum_size);
+
+            backend.place_window(&placed);
+        }
+
+        self.layout_state.window = backend.window_placement();
+    }
+
+    /// Saves the state when the run loop stops, if state is saved automatically.  A placement
+    /// still waiting for the backend is saved as it was read, so closing at once loses nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn save_on_close(&mut self, backend: &mut dyn Backend) {
+        if !self.layout_state.auto || self.layout_state.file.is_none() {
+            return;
+        }
+
+        if self.layout_state.pending_window.is_none() {
+            self.layout_state.window = backend.window_placement();
+        }
+
+        if let Err(error) = self.save_state() {
+            log::warn!("[Engine::save_state] Could not save the window state: {error}");
+        }
+    }
+
     /// Runs the timers that are due at `now`, in due order.  Events they cause are queued, not
     /// delivered.
     ///
@@ -1529,6 +1928,8 @@ impl<S> Engine<S> {
                 actions: &mut self.actions,
                 undo: &mut self.undo,
                 title: &mut self.title,
+                layout_state: &mut self.layout_state,
+                locale_chosen: &mut self.locale_chosen,
             };
 
             callback(state, &mut ui);
@@ -1564,6 +1965,8 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         };
 
         for callback in self.idle_callbacks.iter_mut() {
@@ -2235,6 +2638,8 @@ impl<S> Engine<S> {
         // The form's stored validation may name string resources.
         self.widget_cache.resolve_validation(&self.resources);
 
+        self.restore_logged(Some(&handle.widget_ids()));
+
         Ok(handle)
     }
 
@@ -2281,6 +2686,9 @@ impl<S> Engine<S> {
     /// Queues [`EngineEvent::ResourcesFreed`] if sets were replaced, then
     /// [`EngineEvent::ResourcesLoaded`].
     ///
+    /// A string resource named after one of Pushrod's own strings (a name starting `pushrod.`,
+    /// such as `pushrod.cancel`) replaces it, as [`Engine::set_string`] does.
+    ///
     /// # Arguments
     ///
     /// * `resources` - The loaded sets; the `Engine` owns them from now on.
@@ -2293,9 +2701,11 @@ impl<S> Engine<S> {
         self.widget_cache.resolve_validation(&self.resources);
         self.widget_cache
             .queue_event(Event::Engine(EngineEvent::ResourcesLoaded { sets }));
+        self.apply_resource_strings();
     }
 
     /// Frees the loaded resources.  Queues [`EngineEvent::ResourcesFreed`] if there were any.
+    /// Pushrod's own strings the resources replaced get their built-in text back.
     pub fn clear_resources(&mut self) {
         let sets = self.resources.sets();
 
@@ -2304,6 +2714,33 @@ impl<S> Engine<S> {
             self.widget_cache
                 .queue_event(Event::Engine(EngineEvent::ResourcesFreed { sets }));
         }
+
+        for key in std::mem::take(&mut self.resource_strings) {
+            self.set_string(&key, None);
+        }
+    }
+
+    /// Replaces Pushrod's own strings with the loaded resources' strings named after them
+    /// (names starting `pushrod.`, such as `pushrod.cancel`).  When several sets have the same
+    /// name, the first set wins, as for every resource lookup.
+    fn apply_resource_strings(&mut self) {
+        let mut replaced: Vec<(String, String)> = Vec::new();
+
+        for set in self.resources.iter() {
+            for entry in set.file().resources.strings.iter() {
+                if entry.name.starts_with(crate::locale::STRING_PREFIX)
+                    && !replaced.iter().any(|(key, _)| *key == entry.name)
+                {
+                    replaced.push((entry.name.clone(), entry.value.clone()));
+                }
+            }
+        }
+
+        for (key, text) in &replaced {
+            self.set_string(key, Some(text));
+        }
+
+        self.resource_strings = replaced.into_iter().map(|(key, _)| key).collect();
     }
 
     /// Builds a form from the loaded resources, as a child of the root `Widget`.
@@ -3064,6 +3501,200 @@ impl<S> Engine<S> {
         self.size
     }
 
+    /// Returns the user interface's locale.
+    ///
+    /// # Returns
+    ///
+    /// The locale: `en-US` until the run loop starts, then the operating system's, unless the
+    /// application set one with [`Engine::set_locale`].
+    pub fn locale(&self) -> Locale {
+        crate::locale::current()
+    }
+
+    /// Returns the window's layout direction: the direction of every `Widget` that chooses none
+    /// and whose ancestors choose none.
+    ///
+    /// # Returns
+    ///
+    /// The direction; [`LayoutDirection::FromLocale`] (right to left for Arabic, Hebrew, and
+    /// other right-to-left locales) unless the application set another.
+    pub fn layout_direction(&self) -> LayoutDirection {
+        self.widget_cache.layout_direction()
+    }
+
+    /// Sets the window's layout direction.  Right to left mirrors rows, forms, scroll bars,
+    /// menus, and dialog buttons; see the [`direction`](crate::layout::direction) module.  A
+    /// `Widget` can still choose its own direction
+    /// ([`Widget::set_layout_direction`]).
+    ///
+    /// Every `Widget` that turned around is told
+    /// ([`Widget::layout_direction_changed`]),
+    /// laid out again, and repainted, and [`EngineEvent::LayoutDirectionChanged`] is queued.
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The new direction.
+    ///
+    /// # Returns
+    ///
+    /// `true` if any `Widget` turned around.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::layout::LayoutDirection;
+    /// use pushrod::widget::Widget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_layout_direction(LayoutDirection::Rtl));
+    /// assert_eq!(engine.layout_direction(), LayoutDirection::Rtl);
+    /// assert!(engine.widgets().get(0).unwrap().is_rtl());
+    /// ```
+    pub fn set_layout_direction(&mut self, direction: LayoutDirection) -> bool {
+        self.widget_cache.set_layout_direction(direction)
+    }
+
+    /// Returns whether motion is reduced.
+    ///
+    /// # Returns
+    ///
+    /// `true` while motion is reduced; `false` until the application turns it on.
+    pub fn reduced_motion(&self) -> bool {
+        self.widget_cache.reduced_motion()
+    }
+
+    /// Turns reduced motion on or off, for people who are bothered by movement on screen.
+    ///
+    /// While it is on, `Widget`s that animate on their own jump to the end instead: a list or
+    /// container flicked on a trackpad or touch screen stops at once rather than coasting (see
+    /// the [`gestures`](crate::input::gestures) module).  `Widget`s read it with
+    /// [`EventCtx::reduced_motion`](crate::event::EventCtx::reduced_motion).
+    /// [`EngineEvent::ReducedMotionChanged`] is queued when the setting changes.
+    ///
+    /// # Arguments
+    ///
+    /// * `reduced` - `true` to reduce motion.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_reduced_motion(true));
+    /// assert!(engine.reduced_motion());
+    /// ```
+    pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
+        self.widget_cache.set_reduced_motion(reduced)
+    }
+
+    /// Sets the user interface's locale: how numbers and dates are written and the language of
+    /// Pushrod's own text.  The operating system's locale is no longer looked up when the run
+    /// loop starts.
+    ///
+    /// When the locale changes, every `Widget` is told ([`Widget::locale_changed`]), every
+    /// layout is laid out again, every `Widget` is repainted, and
+    /// [`EngineEvent::LocaleChanged`] is queued.  See the [`locale`](crate::locale) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `tag` - The locale tag, such as `de-DE` or `fr_FR`; see
+    ///   [`Locale::new`](crate::locale::Locale::new).
+    ///
+    /// # Returns
+    ///
+    /// `true` if the locale changed, `false` if it already was this one.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Locale`](crate::error::Error::Locale) when the tag is malformed; the locale is
+    /// unchanged.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_locale("de-DE").unwrap());
+    /// assert_eq!(engine.locale().tag(), "de-DE");
+    /// assert!(engine.set_locale("not a tag").is_err());
+    /// ```
+    pub fn set_locale(&mut self, tag: &str) -> Result<bool> {
+        let locale = Locale::new(tag)?;
+
+        self.locale_chosen = true;
+
+        Ok(change_locale(&mut self.widget_cache, locale))
+    }
+
+    /// Takes the operating system's locale from the backend when a run loop starts, unless the
+    /// application chose one with [`Engine::set_locale`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn adopt_system_locale(&mut self, backend: &dyn Backend) {
+        if self.locale_chosen {
+            return;
+        }
+
+        if let Some(tag) = backend.system_locale() {
+            match Locale::new(&tag) {
+                Ok(locale) => {
+                    change_locale(&mut self.widget_cache, locale);
+                }
+                Err(error) => log::debug!("ignoring the system locale: {error}"),
+            }
+        }
+    }
+
+    /// Replaces one of Pushrod's own strings (a button caption, a dialog label, an
+    /// accessibility description), in every language, or restores the built-in translation.
+    /// The keys are listed on the documentation site's *Localization* guide.
+    ///
+    /// A loaded resource set does the same for each of its strings named after a key (see
+    /// [`Engine::set_resources`]).
+    ///
+    /// When the text changes, every `Widget` is told ([`Widget::locale_changed`]) and
+    /// repainted, and [`EngineEvent::StringChanged`] is queued.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The string's key, such as `pushrod.cancel`.
+    /// * `text` - The replacement, or `None` for the built-in translation.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the replacement changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::locale::string_override;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_string("pushrod.cancel", Some("Dismiss")));
+    /// assert_eq!(string_override("pushrod.cancel").as_deref(), Some("Dismiss"));
+    /// ```
+    pub fn set_string(&mut self, key: &str, text: Option<&str>) -> bool {
+        change_string(&mut self.widget_cache, key, text)
+    }
+
     /// Returns the window's scale factor.
     ///
     /// # Returns
@@ -3231,6 +3862,8 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         };
 
         for callback in self.start_callbacks.iter_mut() {
@@ -3360,6 +3993,8 @@ impl<S> Engine<S> {
                     actions: &mut self.actions,
                     undo: &mut self.undo,
                     title: &mut self.title,
+                    layout_state: &mut self.layout_state,
+                    locale_chosen: &mut self.locale_chosen,
                 };
 
                 callback(state, &mut ui, *dismissed_by);
@@ -3415,6 +4050,8 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         }
     }
 
@@ -3806,6 +4443,8 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
+            locale_chosen: &mut self.locale_chosen,
         };
 
         if let Event::Custom(custom) = event {
@@ -3900,11 +4539,13 @@ impl<S> Engine<S> {
     pub fn run(&mut self, backend: &mut dyn Backend, mut state: S) -> S {
         self.connect_sender(backend);
         self.adopt_backend_scale(backend);
+        self.adopt_system_locale(backend);
 
         // Determines the amount of time to wait between frames.
         let frame_time = Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64);
 
         self.start(&mut state);
+        self.restore_at_start();
         self.widget_cache.invalidate_all();
 
         let mut applied_mask = EventMask::ALL;
@@ -3990,6 +4631,7 @@ impl<S> Engine<S> {
             }
 
             self.sync_minimum_size(backend);
+            self.sync_window(backend);
             self.sync_text_input_rect(backend);
 
             if let Some(update) = self.accessibility_update() {
@@ -4003,9 +4645,65 @@ impl<S> Engine<S> {
             }
         }
 
+        // The `StateSaved` event reaches the callbacks before the loop returns.
+        self.save_on_close(backend);
+        self.flush_pending(&mut state);
         self.release_secure_input(backend);
 
         state
+    }
+
+    /// Renders a `Widget` and its descendants to an [`Image`], at a scale factor.
+    ///
+    /// The picture is what the window shows for that `Widget`: its own painting, then each visible
+    /// descendant's, state overlays included.  It is `size * scale` pixels, so a scale of `2.0`
+    /// doubles the resolution.  It works without a window (with the
+    /// [`HeadlessBackend`](crate::backend::headless::HeadlessBackend), or any backend that
+    /// implements [`Backend::render_to_image`]), and for a `Widget` that is hidden or outside the
+    /// window.  Nothing is invalidated.  The layout is rendered as it stands, so call it after the
+    /// window has been laid out (after a frame).
+    ///
+    /// Queues [`EngineEvent::WidgetRendered`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that draws the picture.
+    /// * `id` - The `Widget` to render.
+    /// * `scale` - Physical pixels per logical pixel; a value that is not finite and above zero
+    ///   counts as `1.0`.
+    ///
+    /// # Returns
+    ///
+    /// The rendered [`Image`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if `id` does not exist, [`Error::Image`](crate::error::Error::Image) if the `Widget`
+    /// has no area, or [`Error::Backend`](crate::error::Error::Backend) if the backend cannot render offscreen.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::backend::headless::HeadlessBackend;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::widget::ROOT_WIDGET_ID;
+    ///
+    /// let mut engine: Engine = Engine::new(size(40, 20), 30);
+    /// let mut backend = HeadlessBackend::new(size(40, 20));
+    /// let image = engine
+    ///     .render_to_image(&mut backend, ROOT_WIDGET_ID, 2.0)
+    ///     .unwrap();
+    ///
+    /// assert_eq!((image.width(), image.height()), (80, 40));
+    /// ```
+    pub fn render_to_image(
+        &mut self,
+        backend: &mut dyn Backend,
+        id: WidgetId,
+        scale: f32,
+    ) -> Result<Image> {
+        self.widget_cache.render_to_image(id, scale, backend)
     }
 
     /// Starts an application-driven event loop, as an alternative to [`Engine::run`] and callbacks.
@@ -4039,15 +4737,18 @@ impl<S> Engine<S> {
     /// }
     /// ```
     pub fn event_loop(&mut self, mut backend: Box<dyn Backend>) -> EventLoop {
+        self.restore_at_start();
         self.widget_cache.invalidate_all();
         self.connect_sender(backend.as_mut());
         self.adopt_backend_scale(backend.as_ref());
+        self.adopt_system_locale(backend.as_ref());
 
         EventLoop {
             backend,
             frame_time: Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64),
             queue: EventQueue::default(),
             applied_mask: EventMask::ALL,
+            closed: false,
         }
     }
 
@@ -4092,6 +4793,13 @@ impl<S> Engine<S> {
             }
 
             if !self.running {
+                // Saving queues `StateSaved`; the next pass returns it before `None`.
+                if !events.closed {
+                    events.closed = true;
+                    self.save_on_close(events.backend.as_mut());
+                    continue;
+                }
+
                 self.release_secure_input(events.backend.as_mut());
                 return None;
             }
@@ -4103,6 +4811,7 @@ impl<S> Engine<S> {
             }
 
             self.sync_minimum_size(events.backend.as_mut());
+            self.sync_window(events.backend.as_mut());
             self.sync_text_input_rect(events.backend.as_mut());
 
             if let Some(update) = self.accessibility_update() {
@@ -4257,6 +4966,8 @@ pub struct EventLoop {
     frame_time: Duration,
     queue: EventQueue,
     applied_mask: EventMask,
+    /// Whether the loop has seen the engine stop (and saved the state on close).
+    closed: bool,
 }
 
 impl std::fmt::Debug for EventLoop {

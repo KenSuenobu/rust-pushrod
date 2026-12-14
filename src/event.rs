@@ -52,6 +52,7 @@
 //! | Pointer | `PointerPressed` | A mouse button goes down over a widget. |
 //! | Pointer | `PointerReleased` | A mouse button goes up; sent to the widget that captured the press. |
 //! | Pointer | `Clicked` | A widget (such as a button) was pressed and released on itself. |
+//! | Pointer | `Touch` | A finger touches, moves on, or lifts from a touch screen or trackpad. |
 //! | Pointer | `Scrolled` | The wheel or trackpad scrolls over a widget. |
 //! | Keyboard | `KeyPressed` | A key goes down (or repeats) while a widget has the keyboard. |
 //! | Keyboard | `KeyReleased` | A key goes up. |
@@ -90,8 +91,8 @@
 use crate::action::ActionId;
 use crate::dnd::DragPayload;
 use crate::error::Error;
-use crate::geometry::{Point, Size};
-use crate::input::{Key, Modifiers, MouseButton};
+use crate::geometry::{Point, Size, Vector};
+use crate::input::{Key, Modifiers, MouseButton, TouchDevice, TouchPhase};
 use crate::pointer::{Busy, PointerShape, PointerStyle};
 use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerId;
@@ -229,8 +230,11 @@ impl EventMask {
     pub const CUSTOM: EventMask = EventMask(1 << 10);
     /// Engine events ([`Event::Engine`]).  A `Widget` receives them only with this class in its mask.
     pub const ENGINE: EventMask = EventMask(1 << 11);
+    /// Fingers on a touch screen or trackpad ([`Event::Touch`]).  Gesture controllers
+    /// ([`GestureController`](crate::input::gestures::GestureController)) need it.
+    pub const TOUCH: EventMask = EventMask(1 << 12);
     /// Every class.
-    pub const ALL: EventMask = EventMask((1 << 12) - 1);
+    pub const ALL: EventMask = EventMask((1 << 13) - 1);
 
     /// Returns whether every class in `other` is in this mask.
     ///
@@ -358,6 +362,10 @@ pub enum EngineEventKind {
     FocusChanged,
     /// See [`EngineEvent::FocusRingVisibilityChanged`].
     FocusRingVisibilityChanged,
+    /// See [`EngineEvent::StateSaved`].
+    StateSaved,
+    /// See [`EngineEvent::StateRestored`].
+    StateRestored,
     /// See [`EngineEvent::ActionTriggered`].
     ActionTriggered,
     /// See [`EngineEvent::DialogDismissRequested`].
@@ -430,6 +438,8 @@ pub enum EngineEventKind {
     LayersChanged,
     /// See [`EngineEvent::TextureEvicted`].
     TextureEvicted,
+    /// See [`EngineEvent::WidgetRendered`].
+    WidgetRendered,
     /// See [`EngineEvent::Started`].
     Started,
     /// See [`EngineEvent::CloseVetoed`].
@@ -446,6 +456,16 @@ pub enum EngineEventKind {
     ValidationChanged,
     /// See [`EngineEvent::ValidationFailed`].
     ValidationFailed,
+    /// See [`EngineEvent::LocaleChanged`].
+    LocaleChanged,
+    /// See [`EngineEvent::StringChanged`].
+    StringChanged,
+    /// See [`EngineEvent::LayoutDirectionChanged`].
+    LayoutDirectionChanged,
+    /// See [`EngineEvent::ReducedMotionChanged`].
+    ReducedMotionChanged,
+    /// See [`EngineEvent::TouchRecognized`].
+    TouchRecognized,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -567,6 +587,26 @@ pub enum EngineEvent {
     FocusRingVisibilityChanged {
         /// `true` while the focused `Widget` draws its outline.
         visible: bool,
+    },
+    /// The window and layout state was written to the state file, by
+    /// [`Engine::save_state`](crate::engine::Engine::save_state) or on close.
+    StateSaved {
+        /// The state file.
+        path: std::path::PathBuf,
+        /// How many named `Widget`s were saved.
+        widgets: usize,
+    },
+    /// Remembered window and layout state was read from the state file and given back to the
+    /// window and the named `Widget`s, by
+    /// [`Engine::restore_state`](crate::engine::Engine::restore_state), at start, or after a form
+    /// loaded.  Not sent when there is no state file yet.
+    StateRestored {
+        /// The state file.
+        path: std::path::PathBuf,
+        /// How many named `Widget`s were restored.
+        widgets: usize,
+        /// Whether the window's placement was restored.
+        window: bool,
     },
     /// Return or Escape activated a form's default or cancel `Widget`.
     ActionTriggered {
@@ -828,6 +868,12 @@ pub enum EngineEvent {
         /// The size of the freed texture, in bytes.
         bytes: u64,
     },
+    /// A `Widget` and its descendants were rendered to an [`Image`](crate::image::Image) with
+    /// [`Engine::render_to_image`](crate::engine::Engine::render_to_image).
+    WidgetRendered {
+        /// The `Widget` that was rendered.
+        id: WidgetId,
+    },
     /// The `on_start` callbacks ran, once, before the first frame.
     Started {
         /// How many `on_start` callbacks ran.
@@ -880,6 +926,66 @@ pub enum EngineEvent {
         /// How many fields are invalid.
         count: usize,
     },
+    /// The user interface's locale changed: detected from the operating system as the run loop
+    /// started, or set with [`Engine::set_locale`](crate::engine::Engine::set_locale).  Numbers,
+    /// dates and Pushrod's own text were redrawn in the new locale.  See the
+    /// [`locale`](crate::locale) module.
+    LocaleChanged {
+        /// The tag of the locale before the change, such as `en-US`.
+        old: String,
+        /// The tag of the locale now, such as `de-DE`.
+        new: String,
+    },
+    /// The application replaced one of Pushrod's own strings, or restored it, with
+    /// [`Engine::set_string`](crate::engine::Engine::set_string) or a resource set.  The text
+    /// shown was redrawn.
+    StringChanged {
+        /// The string's key, such as `pushrod.cancel`.
+        key: String,
+    },
+    /// A `Widget` and the descendants that follow it turned around, between left to right and
+    /// right to left: the application set the engine's direction
+    /// ([`Engine::set_layout_direction`](crate::engine::Engine::set_layout_direction)) or a
+    /// subtree's ([`WidgetCache::set_widget_direction`](crate::cache::WidgetCache::set_widget_direction)),
+    /// or the locale changed under a [`LayoutDirection::FromLocale`](crate::layout::LayoutDirection::FromLocale)
+    /// direction.  They were laid out again, mirrored, and repainted.  Emitted once for the top
+    /// of each subtree that turned around; the root (`0`) when the whole window did.  See the
+    /// [`direction`](crate::layout::direction) module.
+    LayoutDirectionChanged {
+        /// The top `Widget` of the subtree that turned around.
+        widget: WidgetId,
+        /// `true` when it is now right to left.
+        rtl: bool,
+    },
+    /// The reduced-motion setting changed
+    /// ([`Engine::set_reduced_motion`](crate::engine::Engine::set_reduced_motion)).  While it is
+    /// on, scrolling never coasts after a flick.
+    ReducedMotionChanged {
+        /// `true` when motion is now reduced.
+        reduced: bool,
+    },
+    /// The engine decided what a finger on a touch screen is doing, once per touch: a tap
+    /// (delivered as a click too), a one-finger drag (delivered as touches only, so the `Widget`
+    /// under it scrolls instead of selecting), or a gesture of two or more fingers.  See the
+    /// [`gestures`](crate::input::gestures) module.
+    TouchRecognized {
+        /// The `Widget` the touches go to.
+        target: WidgetId,
+        /// What the touch turned out to be.
+        gesture: TouchGesture,
+    },
+}
+
+/// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TouchGesture {
+    /// One finger lifted without moving: also delivered as a left-button click.
+    Tap,
+    /// One finger moved past the tap distance: a drag, which scrolls a scrollable `Widget`.
+    Drag,
+    /// A second finger touched down: a pinch, rotation, or two-finger pan.
+    MultiFinger,
 }
 
 impl EngineEvent {
@@ -906,6 +1012,8 @@ impl EngineEvent {
             EngineEvent::FocusRingVisibilityChanged { .. } => {
                 EngineEventKind::FocusRingVisibilityChanged
             }
+            EngineEvent::StateSaved { .. } => EngineEventKind::StateSaved,
+            EngineEvent::StateRestored { .. } => EngineEventKind::StateRestored,
             EngineEvent::ActionTriggered { .. } => EngineEventKind::ActionTriggered,
             EngineEvent::DialogDismissRequested { .. } => EngineEventKind::DialogDismissRequested,
             EngineEvent::ModalOpened { .. } => EngineEventKind::ModalOpened,
@@ -944,6 +1052,7 @@ impl EngineEvent {
             EngineEvent::RenderReset { .. } => EngineEventKind::RenderReset,
             EngineEvent::LayersChanged { .. } => EngineEventKind::LayersChanged,
             EngineEvent::TextureEvicted { .. } => EngineEventKind::TextureEvicted,
+            EngineEvent::WidgetRendered { .. } => EngineEventKind::WidgetRendered,
             EngineEvent::Started { .. } => EngineEventKind::Started,
             EngineEvent::CloseVetoed => EngineEventKind::CloseVetoed,
             EngineEvent::PointerShapeChanged { .. } => EngineEventKind::PointerShapeChanged,
@@ -954,6 +1063,11 @@ impl EngineEvent {
             EngineEvent::BusyChanged { .. } => EngineEventKind::BusyChanged,
             EngineEvent::ValidationChanged { .. } => EngineEventKind::ValidationChanged,
             EngineEvent::ValidationFailed { .. } => EngineEventKind::ValidationFailed,
+            EngineEvent::LocaleChanged { .. } => EngineEventKind::LocaleChanged,
+            EngineEvent::StringChanged { .. } => EngineEventKind::StringChanged,
+            EngineEvent::LayoutDirectionChanged { .. } => EngineEventKind::LayoutDirectionChanged,
+            EngineEvent::ReducedMotionChanged { .. } => EngineEventKind::ReducedMotionChanged,
+            EngineEvent::TouchRecognized { .. } => EngineEventKind::TouchRecognized,
         }
     }
 }
@@ -990,6 +1104,8 @@ pub enum EventKind {
     Clicked,
     /// See [`Event::Scrolled`].
     Scrolled,
+    /// See [`Event::Touch`].
+    Touch,
     /// See [`Event::KeyPressed`].
     KeyPressed,
     /// See [`Event::KeyReleased`].
@@ -1069,6 +1185,7 @@ impl EventKind {
             K::PointerMoved => Some(EventMask::POINTER_MOTION),
             K::PointerEntered | K::PointerExited => Some(EventMask::HOVER),
             K::Scrolled => Some(EventMask::SCROLL),
+            K::Touch => Some(EventMask::TOUCH),
             K::KeyPressed | K::KeyReleased => Some(EventMask::KEYBOARD),
             K::TextEntered | K::TextComposing => Some(EventMask::TEXT),
             K::FocusGained | K::FocusLost => Some(EventMask::FOCUS),
@@ -1119,6 +1236,7 @@ impl EventKind {
                 | EventKind::PointerReleased
                 | EventKind::PointerMoved
                 | EventKind::Scrolled
+                | EventKind::Touch
                 | EventKind::KeyPressed
                 | EventKind::KeyReleased
                 | EventKind::TextEntered
@@ -1189,8 +1307,28 @@ pub enum Event {
     Scrolled {
         /// The widget under the pointer.
         id: WidgetId,
-        /// How far it scrolled, horizontally (`x`) and vertically (`y`).
+        /// How far it scrolled, horizontally (`x`) and vertically (`y`), in whole wheel steps.
         delta: Point,
+        /// The same distance with fractions kept, for smooth trackpad scrolling; equal to
+        /// `delta` for a wheel that turns in whole steps.
+        precise: Vector,
+    },
+    /// A finger touched, moved on, or lifted from a touch screen or trackpad over widget `id`.
+    ///
+    /// Every finger of one touch goes to the `Widget` under the first finger, until the last
+    /// finger lifts.  It bubbles, so a scrolling container sees touches over its children.
+    /// Recognize gestures with a [`GestureController`](crate::input::gestures::GestureController).
+    Touch {
+        /// The widget under the first finger.
+        id: WidgetId,
+        /// The finger, as the backend numbers it.
+        finger: u64,
+        /// Down, moved, up, or cancelled.
+        phase: TouchPhase,
+        /// Where the finger is, in window coordinates.
+        position: Point,
+        /// A touch screen or a trackpad.
+        device: TouchDevice,
     },
 
     // ---- Keyboard ----
@@ -1460,6 +1598,7 @@ impl Event {
             Event::PointerReleased { .. } => EventKind::PointerReleased,
             Event::Clicked { .. } => EventKind::Clicked,
             Event::Scrolled { .. } => EventKind::Scrolled,
+            Event::Touch { .. } => EventKind::Touch,
             Event::KeyPressed { .. } => EventKind::KeyPressed,
             Event::KeyReleased { .. } => EventKind::KeyReleased,
             Event::TextEntered { .. } => EventKind::TextEntered,
@@ -1510,6 +1649,7 @@ impl Event {
             | Event::PointerReleased { id, .. }
             | Event::Clicked { id, .. }
             | Event::Scrolled { id, .. }
+            | Event::Touch { id, .. }
             | Event::KeyPressed { id, .. }
             | Event::KeyReleased { id, .. }
             | Event::TextEntered { id, .. }
@@ -1668,6 +1808,7 @@ pub struct EventCtx {
     primary_write: Option<String>,
     modifiers: Modifiers,
     caps_lock: bool,
+    reduced_motion: bool,
     primary_selection: bool,
     key_bindings: Rc<KeyBindings>,
     history_requests: Vec<EditCommand>,
@@ -1759,6 +1900,26 @@ impl EventCtx {
     /// * `on` - Whether Caps Lock is on.
     pub(crate) fn set_caps_lock(&mut self, on: bool) {
         self.caps_lock = on;
+    }
+
+    /// Returns whether motion is reduced, as set with
+    /// [`Engine::set_reduced_motion`](crate::engine::Engine::set_reduced_motion).  A `Widget`
+    /// that animates on its own, such as one that coasts after a flick, jumps to the end instead.
+    ///
+    /// # Returns
+    ///
+    /// `true` while motion is reduced.
+    pub fn reduced_motion(&self) -> bool {
+        self.reduced_motion
+    }
+
+    /// Records the reduced-motion setting, for [`EventCtx::reduced_motion`].
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether motion is reduced.
+    pub(crate) fn set_reduced_motion(&mut self, on: bool) {
+        self.reduced_motion = on;
     }
 
     /// Returns whether the primary selection is in use, as set with

@@ -94,6 +94,7 @@ pub fn listen() -> Engine<View> {
 | `scroll_bars(policy)` | `ScrollBars` | `Auto` | `Auto` shows each bar only while the content is larger than the viewport in its direction. `Always` shows both. `Never` shows none; the wheel, keys, and code still pan. |
 | `content_mode(mode)` | `ContentSize` | `Fixed` | How the content gets its size. See [Content size](#content-size). |
 | `line_step(pixels)` | `u32` | `20` | How far an arrow key or a scroll bar arrow pans. One notch of the wheel pans three times as far. |
+| `kinetic(settings)` | `KineticSettings` | on | How the content coasts after a flick; `KineticSettings::disabled()` turns coasting off. `set_kinetic` and `kinetic_settings` change and read it later. See [Gestures](../events/gestures.md#smooth-and-kinetic-scrolling). |
 
 ## Methods
 
@@ -278,6 +279,8 @@ flowchart TD
 | Input | Pans |
 |---|---|
 | Wheel, one notch | Three line steps (60 pixels by default), up, down, left, or right. |
+| Trackpad, two fingers | The same, by fractions of a notch; after a flick the content coasts and slows down (never while motion is reduced). |
+| Touch screen, one finger dragged | With the finger; after a flick it coasts. A tap still clicks the child under it. |
 | Up / Down / Left / Right | One line step. |
 | Page Up / Page Down | The viewport's height. |
 | Home / End | To the top or the bottom of the content. |

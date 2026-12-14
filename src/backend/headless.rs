@@ -29,15 +29,18 @@
 //! assert_eq!(p.calls, vec![PaintCall::Fill(Color::WHITE)]);
 //! ```
 
+use super::raster::RasterPainter;
 use super::{Backend, Waker};
 use crate::color::Color;
 use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::font::FontRegistry;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
+use crate::image::Image;
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter, TextStyle};
 use crate::pointer::PointerRequest;
+use crate::state::WindowPlacement;
 use crate::widget::WidgetId;
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
@@ -398,6 +401,15 @@ pub struct HeadlessBackend {
     scale: f32,
     /// The minimum window size the engine last set.
     pub minimum_size: Option<Size>,
+    /// The pretend window's upper left-hand corner on the desktop.
+    pub window_position: Point,
+    /// Whether the pretend window is maximized.
+    pub maximized: bool,
+    /// The pretend displays' bounds, the main display first; empty by default (the backend then
+    /// cannot tell, and a restored window is only resized).
+    pub displays: Vec<Rect>,
+    /// Every [`Backend::place_window`] call, in order.
+    pub placements: Vec<WindowPlacement>,
     /// The physical size of each `Widget`'s pretend texture, as of its latest paint.  A removed
     /// `Widget`'s entry is dropped when its texture is released.
     pub texture_sizes: HashMap<WidgetId, Size>,
@@ -410,6 +422,9 @@ pub struct HeadlessBackend {
     pub frame_fills: Vec<(Rect, Color)>,
     /// The window title the engine last set ([`Backend::set_title`]); `None` until it sets one.
     pub title: Option<String>,
+    /// The pretend operating system's locale tag, such as `de-DE`, which
+    /// [`Backend::system_locale`] reports; `None` by default, so the locale is left as it is.
+    pub system_locale: Option<String>,
     /// The pointer the engine last asked for ([`Backend::set_pointer`]); `None` until it asks.
     pub pointer: Option<PointerRequest>,
     /// How many times the engine asked for a pointer.
@@ -534,6 +549,35 @@ impl Backend for HeadlessBackend {
         Some(self.texture_sizes.len())
     }
 
+    /// Rasterizes into memory with a [`RasterPainter`]: fills, outlines, lines, and dithers are
+    /// drawn; text and images are not.  The picture is not recorded in
+    /// [`painted`](HeadlessBackend::painted).
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - The picture's size in logical pixels.
+    /// * `scale` - Physical pixels per logical pixel.
+    /// * `paint` - Draws the picture.
+    ///
+    /// # Returns
+    ///
+    /// The picture.
+    fn render_to_image(
+        &mut self,
+        size: Size,
+        scale: f32,
+        paint: &mut dyn FnMut(&mut dyn Painter),
+    ) -> Result<Image, Error> {
+        let mut painter = RasterPainter::new(size, scale)?;
+
+        paint(&mut painter);
+
+        let (width, height, rgba) = painter.finish();
+
+        Image::new(width, height, rgba)
+            .ok_or_else(|| Error::backend("the rasterized picture has the wrong byte count"))
+    }
+
     /// Records the font registry in [`HeadlessBackend::fonts`].
     ///
     /// # Arguments
@@ -580,6 +624,15 @@ impl Backend for HeadlessBackend {
         sanitize_scale(self.scale)
     }
 
+    /// Returns the pretend operating system's locale.
+    ///
+    /// # Returns
+    ///
+    /// [`HeadlessBackend::system_locale`].
+    fn system_locale(&self) -> Option<String> {
+        self.system_locale.clone()
+    }
+
     /// Records the minimum size in [`HeadlessBackend::minimum_size`].
     ///
     /// # Arguments
@@ -587,6 +640,53 @@ impl Backend for HeadlessBackend {
     /// * `size` - The minimum size in logical pixels.
     fn set_minimum_window_size(&mut self, size: Size) {
         self.minimum_size = Some(size);
+    }
+
+    /// Returns the pretend window's placement: [`HeadlessBackend::window_position`], its size,
+    /// [`HeadlessBackend::maximized`], and the display holding its upper left-hand corner.
+    ///
+    /// # Returns
+    ///
+    /// The placement; always known.
+    fn window_placement(&self) -> Option<WindowPlacement> {
+        let display = self
+            .displays
+            .iter()
+            .position(|d| d.contains(self.window_position.x, self.window_position.y))
+            .unwrap_or(0);
+
+        Some(WindowPlacement {
+            position: self.window_position,
+            size: self.size,
+            maximized: self.maximized,
+            display: display as u32,
+        })
+    }
+
+    /// Returns [`HeadlessBackend::displays`].
+    ///
+    /// # Returns
+    ///
+    /// The pretend displays.
+    fn displays(&self) -> Vec<Rect> {
+        self.displays.clone()
+    }
+
+    /// Records the placement in [`HeadlessBackend::placements`] and applies it to the pretend
+    /// window.  A size change queues [`InputEvent::Resized`], as a real window reports it.
+    ///
+    /// # Arguments
+    ///
+    /// * `placement` - Where the window goes.
+    fn place_window(&mut self, placement: &WindowPlacement) {
+        self.placements.push(*placement);
+        self.window_position = placement.position;
+        self.maximized = placement.maximized;
+
+        if self.size != placement.size {
+            self.size = placement.size;
+            self.push_event(InputEvent::Resized(placement.size));
+        }
     }
 
     /// Records the event mask in [`HeadlessBackend::mask`].

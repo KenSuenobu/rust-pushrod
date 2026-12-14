@@ -78,6 +78,7 @@ use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{Key, Modifiers};
 use pushrod::paint::{self, Painter};
+use pushrod::state::{Persist, WidgetState};
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 
 use crate::button::Button;
@@ -184,6 +185,24 @@ impl Widget for TabView {
     /// The `WidgetCore`.
     fn core_mut(&mut self) -> &mut WidgetCore {
         &mut self.core
+    }
+
+    /// Returns the tab view as [`Persist`], so its selected tab is remembered.
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist(&self) -> Option<&dyn Persist> {
+        Some(self)
+    }
+
+    /// Returns the tab view as a mutable [`Persist`].
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist_mut(&mut self) -> Option<&mut dyn Persist> {
+        Some(self)
     }
 
     /// Describes the widget to a screen reader.
@@ -604,6 +623,22 @@ impl TabView {
         view
     }
 
+    /// Sets whether the tab view's selected tab is remembered between launches (on by default, for a
+    /// named tab view); see [`Widget::set_persist`].
+    ///
+    /// # Arguments
+    ///
+    /// * `persist` - `false` to opt out.
+    ///
+    /// # Returns
+    ///
+    /// The tab view, for chaining.
+    #[must_use]
+    pub fn persist(mut self, persist: bool) -> Self {
+        self.set_persist(persist);
+        self
+    }
+
     /// Sets the upper left-hand corner, relative to the parent `Widget`.
     ///
     /// # Arguments
@@ -924,5 +959,31 @@ impl Default for TabView {
     /// The new `TabView`.
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Remembers the selected tab, as `selected` (the page's index).  A remembered index past the
+/// last page is ignored.
+impl Persist for TabView {
+    /// Writes the selected page's index.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The state to fill.
+    fn save_state(&self, state: &mut WidgetState) {
+        if let Some(index) = self.selected_page() {
+            state.set_int("selected", index as i64);
+        }
+    }
+
+    /// Shows the remembered page, if it still exists.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The remembered state.
+    fn restore_state(&mut self, state: &WidgetState) {
+        if let Some(index) = state.int("selected").and_then(|i| usize::try_from(i).ok()) {
+            self.select_page(index);
+        }
     }
 }

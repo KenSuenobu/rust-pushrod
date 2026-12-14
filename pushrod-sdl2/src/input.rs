@@ -15,10 +15,15 @@
 
 //! Converts `SDL2` input events, keys, modifiers and buttons to Pushrod's own types, and works
 //! out which `SDL2` event types an event mask lets the backend disable.
+//!
+//! Touch: `SDL2` finger events become [`InputEvent::Touch`], placed in the window (touch screen)
+//! or around the pointer (trackpad).  While touches are delivered, the mouse events `SDL2` makes
+//! up from a touch screen are dropped, because the engine makes its own clicks from taps.  The
+//! wheel's fractional (`precise_x`, `precise_y`) distance is kept for smooth trackpad scrolling.
 
 use pushrod::event::EventMask;
-use pushrod::geometry::{Point, Size};
-use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::geometry::{Point, Size, Vector};
+use pushrod::input::{InputEvent, Key, Modifiers, MouseButton, TouchDevice, TouchPhase};
 use sdl2::event::{Event, EventType, WindowEvent};
 use sdl2::keyboard::{Keycode, Mod, Scancode};
 use sdl2::mouse::MouseButton as SdlButton;
@@ -174,9 +179,13 @@ pub(crate) fn to_input_event(event: Event) -> Option<InputEvent> {
         Event::MouseMotion { x, y, .. } => InputEvent::MouseMove {
             position: Point::new(x, y),
         },
-        Event::MouseWheel { x, y, .. } => InputEvent::Wheel {
-            delta: Point::new(x, y),
-        },
+        Event::MouseWheel {
+            x,
+            y,
+            precise_x,
+            precise_y,
+            ..
+        } => to_wheel(Point::new(x, y), Vector::new(precise_x, precise_y)),
         Event::KeyDown {
             keycode: Some(key),
             keymod,
@@ -213,8 +222,132 @@ pub(crate) fn to_input_event(event: Event) -> Option<InputEvent> {
     })
 }
 
+/// Builds a wheel event, keeping fractions.  `SDL2` older than 2.0.18 reports no fractions
+/// (both zero), so the whole steps are used then.
+///
+/// # Arguments
+///
+/// * `delta` - The whole steps.
+/// * `precise` - The fractional distance.
+///
+/// # Returns
+///
+/// The [`InputEvent::Wheel`].
+pub(crate) fn to_wheel(delta: Point, precise: Vector) -> InputEvent {
+    let precise = if precise == Vector::ZERO || !precise.is_finite() {
+        Vector::from(delta)
+    } else {
+        precise
+    };
+
+    InputEvent::Wheel { delta, precise }
+}
+
+/// What converting a batch of events needs to know about the window.
+pub(crate) struct InputContext<'a> {
+    /// Where the pointer is now: the drop position, and the center of trackpad fingers.
+    pub pointer: Point,
+    /// The window's size in logical pixels, to place fingers.
+    pub window: Size,
+    /// Whether touches are delivered ([`EventMask::TOUCH`] is on).  While they are, mouse
+    /// events `SDL2` makes up from a touch screen are dropped.
+    pub touch: bool,
+    /// Tells a touch screen from a trackpad, by `SDL2` touch device ID.
+    pub device: &'a dyn Fn(i64) -> TouchDevice,
+}
+
+impl InputContext<'_> {
+    /// Places a finger in the window.  A touch screen's normalized position is scaled to the
+    /// window; a trackpad's is placed around the pointer, so the middle of the pad is the
+    /// pointer.
+    ///
+    /// # Arguments
+    ///
+    /// * `device` - The kind of surface.
+    /// * `x`, `y` - The finger's normalized position, `0.0` to `1.0`.
+    ///
+    /// # Returns
+    ///
+    /// The position in window coordinates.
+    fn place(&self, device: TouchDevice, x: f32, y: f32) -> Point {
+        let (w, h) = (self.window.w as f32, self.window.h as f32);
+        let (x, y) = (
+            if x.is_finite() { x } else { 0.0 },
+            if y.is_finite() { y } else { 0.0 },
+        );
+
+        match device {
+            TouchDevice::Indirect => Point::new(
+                self.pointer
+                    .x
+                    .saturating_add(((x - 0.5) * w).round() as i32),
+                self.pointer
+                    .y
+                    .saturating_add(((y - 0.5) * h).round() as i32),
+            ),
+            _ => Point::new((x * w).round() as i32, (y * h).round() as i32),
+        }
+    }
+
+    /// Converts an `SDL2` finger event.
+    ///
+    /// # Arguments
+    ///
+    /// * `phase` - Down, moved, or up.
+    /// * `touch_id` - The touch device.
+    /// * `finger_id` - The finger.
+    /// * `x`, `y` - The finger's normalized position.
+    ///
+    /// # Returns
+    ///
+    /// The [`InputEvent::Touch`].
+    fn finger(
+        &self,
+        phase: TouchPhase,
+        touch_id: i64,
+        finger_id: i64,
+        x: f32,
+        y: f32,
+    ) -> InputEvent {
+        let device = (self.device)(touch_id);
+
+        InputEvent::Touch {
+            finger: finger_id as u64,
+            phase,
+            position: self.place(device, x, y),
+            device,
+        }
+    }
+}
+
+/// Asks `SDL2` what kind of surface a touch device is.
+///
+/// # Arguments
+///
+/// * `touch_id` - The `SDL2` touch device ID.
+///
+/// # Returns
+///
+/// [`TouchDevice::Direct`] for a touch screen (and for a device `SDL2` cannot name),
+/// [`TouchDevice::Indirect`] for a trackpad.
+pub(crate) fn touch_device_type(touch_id: i64) -> TouchDevice {
+    use sdl2::sys::SDL_TouchDeviceType as Kind;
+
+    // SAFETY: `SDL_GetTouchDeviceType` only reads SDL's list of touch devices and returns
+    // `SDL_TOUCH_DEVICE_INVALID` for an unknown ID; it is called on the thread that polls events.
+    #[allow(unsafe_code)]
+    let kind = unsafe { sdl2::sys::SDL_GetTouchDeviceType(touch_id) };
+
+    match kind {
+        Kind::SDL_TOUCH_DEVICE_INDIRECT_ABSOLUTE | Kind::SDL_TOUCH_DEVICE_INDIRECT_RELATIVE => {
+            TouchDevice::Indirect
+        }
+        _ => TouchDevice::Direct,
+    }
+}
+
 /// Converts a batch of `SDL2` events, gathering the files of each drop into one
-/// [`InputEvent::FilesDropped`].
+/// [`InputEvent::FilesDropped`], and converting finger events to [`InputEvent::Touch`].
 ///
 /// `SDL2` reports a drop as `DropBegin`, one `DropFile` per file, then `DropComplete`, without a
 /// position, so the pointer position is supplied by the caller.
@@ -222,7 +355,7 @@ pub(crate) fn to_input_event(event: Event) -> Option<InputEvent> {
 /// # Arguments
 ///
 /// * `events` - The `SDL2` events, in order.
-/// * `pointer` - Where the pointer is now, used as the drop position.
+/// * `context` - The pointer position, the window size, and how to treat touches.
 /// * `pending` - The files of a drop still in progress; kept between calls because a drop can
 ///   span two polls.
 ///
@@ -231,13 +364,37 @@ pub(crate) fn to_input_event(event: Event) -> Option<InputEvent> {
 /// The input events, with a `FilesDropped` at each `DropComplete`.
 pub(crate) fn to_input_events(
     events: impl IntoIterator<Item = Event>,
-    pointer: Point,
+    context: &InputContext<'_>,
     pending: &mut Vec<PathBuf>,
 ) -> Vec<InputEvent> {
+    let pointer = context.pointer;
     let mut out = Vec::new();
 
     for event in events {
         match event {
+            // The engine makes its own clicks from taps, and scrolls on a drag.
+            ref mouse if context.touch && mouse.is_touch() => {}
+            Event::FingerDown {
+                touch_id,
+                finger_id,
+                x,
+                y,
+                ..
+            } => out.push(context.finger(TouchPhase::Down, touch_id, finger_id, x, y)),
+            Event::FingerMotion {
+                touch_id,
+                finger_id,
+                x,
+                y,
+                ..
+            } => out.push(context.finger(TouchPhase::Moved, touch_id, finger_id, x, y)),
+            Event::FingerUp {
+                touch_id,
+                finger_id,
+                x,
+                y,
+                ..
+            } => out.push(context.finger(TouchPhase::Up, touch_id, finger_id, x, y)),
             Event::DropBegin { .. } => pending.clear(),
             Event::DropFile { filename, .. } => pending.push(PathBuf::from(filename)),
             Event::DropComplete { .. } => {
@@ -328,6 +485,14 @@ pub(crate) fn types_to_disable(mask: EventMask) -> Vec<EventType> {
         types.push(EventType::MouseWheel);
     }
 
+    if !mask.contains(EventMask::TOUCH) {
+        types.extend([
+            EventType::FingerDown,
+            EventType::FingerUp,
+            EventType::FingerMotion,
+        ]);
+    }
+
     if !mask.contains(EventMask::KEYBOARD) {
         types.extend([EventType::KeyDown, EventType::KeyUp]);
     }
@@ -342,6 +507,169 @@ pub(crate) fn types_to_disable(mask: EventMask) -> Vec<EventType> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A 200 x 100 window with touches on; touch ID 7 is a trackpad, every other a touch screen.
+    fn context(pointer: Point) -> InputContext<'static> {
+        InputContext {
+            pointer,
+            window: Size::new(200, 100),
+            touch: true,
+            device: &|id| {
+                if id == 7 {
+                    TouchDevice::Indirect
+                } else {
+                    TouchDevice::Direct
+                }
+            },
+        }
+    }
+
+    fn finger_down(touch_id: i64, x: f32, y: f32) -> Event {
+        Event::FingerDown {
+            timestamp: 0,
+            touch_id,
+            finger_id: 3,
+            x,
+            y,
+            dx: 0.0,
+            dy: 0.0,
+            pressure: 1.0,
+        }
+    }
+
+    #[test]
+    fn touch_screen_fingers_are_placed_in_the_window() {
+        let out = to_input_events(
+            [
+                finger_down(1, 0.25, 0.5),
+                Event::FingerMotion {
+                    timestamp: 0,
+                    touch_id: 1,
+                    finger_id: 3,
+                    x: 0.5,
+                    y: 0.5,
+                    dx: 0.25,
+                    dy: 0.0,
+                    pressure: 1.0,
+                },
+                Event::FingerUp {
+                    timestamp: 0,
+                    touch_id: 1,
+                    finger_id: 3,
+                    x: 1.0,
+                    y: f32::NAN,
+                    dx: 0.0,
+                    dy: 0.0,
+                    pressure: 0.0,
+                },
+            ],
+            &context(Point { x: 0, y: 0 }),
+            &mut Vec::new(),
+        );
+        let touch = |phase, x, y| InputEvent::Touch {
+            finger: 3,
+            phase,
+            position: Point { x, y },
+            device: TouchDevice::Direct,
+        };
+
+        assert_eq!(
+            out,
+            vec![
+                touch(TouchPhase::Down, 50, 50),
+                touch(TouchPhase::Moved, 100, 50),
+                touch(TouchPhase::Up, 200, 0),
+            ]
+        );
+    }
+
+    #[test]
+    fn trackpad_fingers_are_placed_around_the_pointer() {
+        let out = to_input_events(
+            [finger_down(7, 0.5, 0.75)],
+            &context(Point { x: 60, y: 40 }),
+            &mut Vec::new(),
+        );
+
+        assert_eq!(
+            out,
+            vec![InputEvent::Touch {
+                finger: 3,
+                phase: TouchPhase::Down,
+                position: Point { x: 60, y: 65 },
+                device: TouchDevice::Indirect,
+            }]
+        );
+    }
+
+    #[test]
+    fn mouse_events_made_up_from_touches_are_dropped_while_touches_arrive() {
+        const SDL_TOUCH_MOUSEID: u32 = 0xFFFF_FFFF;
+        let synthetic = || Event::MouseButtonDown {
+            timestamp: 0,
+            window_id: 0,
+            which: SDL_TOUCH_MOUSEID,
+            mouse_btn: SdlButton::Left,
+            clicks: 1,
+            x: 5,
+            y: 6,
+        };
+        let mut without_touch = context(Point { x: 0, y: 0 });
+
+        assert!(
+            to_input_events(
+                [synthetic()],
+                &context(Point { x: 0, y: 0 }),
+                &mut Vec::new()
+            )
+            .is_empty()
+        );
+
+        without_touch.touch = false;
+        assert_eq!(
+            to_input_events([synthetic()], &without_touch, &mut Vec::new()).len(),
+            1
+        );
+    }
+
+    #[test]
+    fn the_wheel_keeps_fractions() {
+        let wheel = |x, y, precise_x, precise_y| Event::MouseWheel {
+            timestamp: 0,
+            window_id: 0,
+            which: 0,
+            x,
+            y,
+            direction: sdl2::mouse::MouseWheelDirection::Normal,
+            precise_x,
+            precise_y,
+            mouse_x: 0,
+            mouse_y: 0,
+        };
+
+        assert_eq!(
+            to_input_event(wheel(0, -1, 0.0, -1.375)),
+            Some(InputEvent::Wheel {
+                delta: Point { x: 0, y: -1 },
+                precise: Vector::new(0.0, -1.375)
+            })
+        );
+        // SDL2 before 2.0.18 reports no fractions.
+        assert_eq!(
+            to_input_event(wheel(0, 2, 0.0, 0.0)),
+            Some(InputEvent::wheel(Point { x: 0, y: 2 }))
+        );
+    }
+
+    #[test]
+    fn masking_touch_disables_finger_events() {
+        let types = types_to_disable(EventMask::ALL & !EventMask::TOUCH);
+
+        assert!(types.contains(&EventType::FingerDown));
+        assert!(types.contains(&EventType::FingerMotion));
+        assert!(types.contains(&EventType::FingerUp));
+        assert!(!types.contains(&EventType::MouseWheel));
+    }
 
     #[test]
     fn held_modifiers_are_read_from_individual_keys() {
@@ -433,7 +761,7 @@ mod tests {
                 window_id: 0,
             },
         ];
-        let out = to_input_events(events, Point { x: 5, y: 6 }, &mut pending);
+        let out = to_input_events(events, &context(Point { x: 5, y: 6 }), &mut pending);
 
         assert_eq!(
             out,
@@ -458,12 +786,14 @@ mod tests {
             window_id: 0,
         };
 
-        assert!(to_input_events([file], Point { x: 0, y: 0 }, &mut pending).is_empty());
+        assert!(to_input_events([file], &context(Point { x: 0, y: 0 }), &mut pending).is_empty());
         assert_eq!(
-            to_input_events([complete()], Point { x: 0, y: 0 }, &mut pending).len(),
+            to_input_events([complete()], &context(Point { x: 0, y: 0 }), &mut pending).len(),
             1
         );
-        assert!(to_input_events([complete()], Point { x: 0, y: 0 }, &mut pending).is_empty());
+        assert!(
+            to_input_events([complete()], &context(Point { x: 0, y: 0 }), &mut pending).is_empty()
+        );
     }
 
     #[test]

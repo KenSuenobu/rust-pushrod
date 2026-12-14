@@ -41,6 +41,7 @@
 
 use crate::boxed_label::BoxedLabel;
 use crate::button::{Button, default_button_bounds};
+use crate::strings;
 use crate::text::Text;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
@@ -51,6 +52,7 @@ use pushrod::error::{Error, Result};
 use pushrod::event::EventCtx;
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
+use pushrod::locale::Locale;
 use pushrod::paint::{self, Painter, Wrap};
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 
@@ -211,6 +213,11 @@ pub struct Alert {
     added: Vec<WidgetId>,
     /// The buttons that are default buttons, which are placed with room for their ring.
     ringed: Vec<WidgetId>,
+    /// The caption of the `OK` button the alert made itself (it was given no labels), which
+    /// follows the locale; `None` when the application named the buttons.
+    own_ok: Option<String>,
+    /// Whether the locale changed, so the own `OK` button is written again.
+    relabel: bool,
 }
 
 impl Widget for Alert {
@@ -251,6 +258,20 @@ impl Widget for Alert {
     /// * `p` - The painter, targeting the alert.
     fn paint(&self, p: &mut dyn Painter) {
         paint::fill(p, self.style().background.unwrap_or(self.get_color()));
+    }
+
+    /// Notes that the `OK` button the alert made itself must be written again in the new
+    /// language, which [`sync_parts`](Composite::sync_parts) does.  Buttons the application
+    /// named are its own text, and stay as they are.
+    ///
+    /// # Arguments
+    ///
+    /// * `_old` - Unused; the caption is always written in the current locale.
+    fn locale_changed(&mut self, _old: &Locale) {
+        if self.own_ok.is_some() {
+            self.relabel = true;
+            self.request_arrange_parts();
+        }
     }
 
     /// Returns the alert as a composite.
@@ -347,6 +368,10 @@ impl Composite for Alert {
     /// * `cache` - The cache holding the window's root, whose size the alert centers in.
     /// * `_ctx` - Unused; the alert emits no events of its own here.
     fn sync_parts(&mut self, cache: &mut WidgetCache, _ctx: &mut EventCtx) {
+        if std::mem::take(&mut self.relabel) {
+            self.relabel_ok(cache);
+        }
+
         let buttons = self.parts.list(BUTTON_LIST);
 
         self.added.retain(|id| buttons.contains(id));
@@ -381,6 +406,16 @@ impl Composite for Alert {
                 self.set_origin(origin);
             }
         }
+    }
+
+    /// Mirrors the parts in a right-to-left alert: the icon moves to the right, and the
+    /// buttons come in reverse order at the lower left.
+    ///
+    /// # Returns
+    ///
+    /// `true`.
+    fn mirrors_parts(&self) -> bool {
+        true
     }
 
     /// Places the icon at the upper left, the title and message beside it, the buttons given to
@@ -483,7 +518,8 @@ impl Alert {
     /// * `kind` - Picks the icon.
     /// * `title` - The first line, in a larger font.
     /// * `message` - The text under the title; it wraps onto two lines.
-    /// * `buttons` - The button labels, left to right.  An empty list gets one `OK` button.
+    /// * `buttons` - The button labels, left to right.  An empty list gets one `OK` button,
+    ///   whose caption follows the locale (see [`strings`]).
     /// * `default` - The index of the button Return chooses; past the end means the last one.
     ///
     /// # Returns
@@ -496,8 +532,9 @@ impl Alert {
         buttons: &[&str],
         default: usize,
     ) -> Self {
-        let labels: Vec<String> = if buttons.is_empty() {
-            vec!["OK".to_string()]
+        let own_ok = buttons.is_empty().then(|| strings::text(strings::OK));
+        let labels: Vec<String> = if let Some(ok) = &own_ok {
+            vec![ok.clone()]
         } else {
             buttons.iter().map(|label| (*label).to_string()).collect()
         };
@@ -516,10 +553,38 @@ impl Alert {
             default,
             added: Vec::new(),
             ringed: Vec::new(),
+            own_ok,
+            relabel: false,
         };
 
         alert.set_color(ALERT_COLOR);
         alert
+    }
+
+    /// Writes the caption of the `OK` button the alert made itself again in the current
+    /// locale's language, unless the application has relabelled it.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the parts.
+    fn relabel_ok(&mut self, cache: &mut WidgetCache) {
+        let Some(shown) = self.own_ok.clone() else {
+            return;
+        };
+        let ok = strings::text(strings::OK);
+        let first = self.parts.list(BUTTON_LIST).first().copied();
+
+        if let Some(button) = first.and_then(|id| cache.get_as_mut::<Button>(id))
+            && button.get_text() == shown
+        {
+            button.set_text(ok.clone());
+
+            if let Some(label) = self.labels.first_mut() {
+                *label = ok.clone();
+            }
+
+            self.own_ok = Some(ok);
+        }
     }
 
     /// Returns what the alert is about.

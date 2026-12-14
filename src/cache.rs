@@ -52,6 +52,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 mod access;
+mod direction;
 mod dnd;
 mod focus;
 mod layers;
@@ -61,6 +62,7 @@ mod parts;
 mod pointer;
 mod popup;
 mod scroll;
+mod touch;
 mod tree;
 mod validation;
 
@@ -126,6 +128,10 @@ pub struct WidgetCache {
     caps_lock: bool,
     /// Whether the primary selection is in use, for [`EventCtx::primary_selection`].
     primary_selection: bool,
+    /// Whether motion is reduced, for [`EventCtx::reduced_motion`].
+    reduced_motion: bool,
+    /// The fingers on the touch screen or trackpad, and the `Widget` they go to.
+    touch: touch::TouchState,
     /// The application's text editing key bindings, for [`EventCtx::key_bindings`].
     key_bindings: Rc<KeyBindings>,
     /// The undo and redo requests `Widget`s made, for the engine.
@@ -144,6 +150,9 @@ pub struct WidgetCache {
     pointer: pointer::PointerState,
     /// Which `Widget`s keep a texture of their own, and the texture budget.
     layers: layers::LayerState,
+    /// The direction of `Widget`s that choose none and whose ancestors choose none; see
+    /// [`WidgetCache::layout_direction`].
+    direction: crate::layout::LayoutDirection,
 }
 
 impl std::fmt::Debug for WidgetCache {
@@ -200,6 +209,8 @@ impl WidgetCache {
             primary_write: None,
             caps_lock: false,
             primary_selection: false,
+            reduced_motion: false,
+            touch: touch::TouchState::default(),
             key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
             removed: HashSet::new(),
@@ -212,6 +223,7 @@ impl WidgetCache {
             dnd: dnd::DndState::default(),
             pointer: pointer::PointerState::default(),
             layers: layers::LayerState::default(),
+            direction: crate::layout::LayoutDirection::FromLocale,
         }
     }
 
@@ -243,6 +255,7 @@ impl WidgetCache {
         let mut ctx = EventCtx::default();
 
         ctx.set_caps_lock(self.caps_lock);
+        ctx.set_reduced_motion(self.reduced_motion);
         ctx.set_primary_selection(self.primary_selection);
         ctx.set_key_bindings(Rc::clone(&self.key_bindings));
         ctx
@@ -456,6 +469,7 @@ impl WidgetCache {
 
         widget.core_mut().id = id;
         widget.core_mut().parent = parent;
+        widget.core_mut().rtl = self.resolve_direction(widget.as_ref(), parent);
         widget.set_invalidated(true);
         widget.request_layout();
 
@@ -658,6 +672,27 @@ impl WidgetCache {
         }
 
         self.needs_full_redraw = true;
+    }
+
+    /// Tells every `Widget` that the locale changed or one of Pushrod's own strings was
+    /// replaced ([`Widget::locale_changed`]), lays every layout out again (translated text has
+    /// another width), and repaints every `Widget`.  The engine calls it from
+    /// [`Engine::set_locale`](crate::engine::Engine::set_locale) and
+    /// [`Engine::set_string`](crate::engine::Engine::set_string).
+    ///
+    /// # Arguments
+    ///
+    /// * `old` - The locale before the change.
+    pub fn locale_changed(&mut self, old: &crate::locale::Locale) {
+        for widget in &mut self.cache {
+            widget.locale_changed(old);
+
+            if widget.has_layout() {
+                widget.request_layout();
+            }
+        }
+
+        self.repaint_all();
     }
 
     /// Returns the origin of a `Widget` in window coordinates.
@@ -1313,6 +1348,11 @@ impl WidgetCache {
     ///   (see [`WidgetCache::open_popup`]); the press is still delivered.
     /// - The wheel sends `Scrolled` to the `Widget` under the pointer (as of the last mouse
     ///   event); it bubbles, so a scrolling container sees scrolls over its children.
+    /// - A finger sends `Touch` to the `Widget` under the first finger (on a trackpad, the
+    ///   `Widget` under the pointer), and every finger goes there until the last one lifts; it
+    ///   bubbles too.  On a touch screen, one finger that lifts without moving also clicks there
+    ///   with the left button; one that moves does not, so a list scrolls instead of selecting.
+    ///   [`EngineEvent::TouchRecognized`] says which it was.
     /// - Key presses and releases go to the top open pop-up if there is one, otherwise to the
     ///   focused `Widget` (or the root with no focus), then
     ///   Tab, the arrow keys, Return, and Escape act as described in [`WidgetCache::focus_next`],
@@ -1489,10 +1529,34 @@ impl WidgetCache {
                 );
             }
 
-            InputEvent::Wheel { delta } => {
+            InputEvent::Wheel { delta, precise } => {
                 let target = self.current_widget_id;
 
-                self.propagate_with(target, &Event::Scrolled { id: target, delta }, &mut ctx);
+                self.propagate_with(
+                    target,
+                    &Event::Scrolled {
+                        id: target,
+                        delta,
+                        precise,
+                    },
+                    &mut ctx,
+                );
+            }
+
+            InputEvent::Touch {
+                finger,
+                phase,
+                position,
+                device,
+            } => {
+                let tap = self.route_touch(finger, phase, position, device, &mut ctx);
+                let mut events = self.finish(ctx);
+
+                if let Some((target, at)) = tap {
+                    events.extend(self.tap(target, at));
+                }
+
+                return events;
             }
 
             InputEvent::KeyDown {

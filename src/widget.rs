@@ -55,7 +55,7 @@ use crate::event::{Event, EventCtx, EventMask, Propagation};
 use crate::form::validation::ValidationError;
 use crate::geometry::{Point, Rect, Size};
 use crate::input::TextInputPurpose;
-use crate::layout::{Anchors, Layout, LayoutParams, SizeHint};
+use crate::layout::{Anchors, Layout, LayoutDirection, LayoutParams, SizeHint};
 use crate::paint::Painter;
 use crate::pointer::PointerShape;
 use crate::properties::{Property, core_properties, set_core_property};
@@ -226,6 +226,11 @@ pub struct WidgetCore {
     cache_hint: CacheHint,
     /// The tooltip text; empty for none.
     tooltip: String,
+    /// The `Widget`'s name, the key its remembered layout state is saved under; see
+    /// [`Widget::name`].
+    name: Option<String>,
+    /// Whether the `Widget`'s layout state is remembered; see [`Widget::persists`].
+    persist: bool,
     /// The pointer shape over the whole `Widget`; see [`Widget::cursor`].
     cursor: Option<PointerShape>,
     controllers: Controllers,
@@ -248,6 +253,12 @@ pub struct WidgetCore {
     /// The size of the area the children are placed on, when it differs from the `Widget`'s own
     /// size; see [`Widget::child_area`].
     pub(crate) child_area: Option<Size>,
+    /// The direction the application chose for the `Widget` and its descendants; `None`
+    /// follows the parent.  See [`Widget::set_layout_direction`].
+    direction: Option<LayoutDirection>,
+    /// Whether the `Widget` is right to left, as the cache last resolved it; see
+    /// [`Widget::is_rtl`].
+    pub(crate) rtl: bool,
 }
 
 /// Holds a container's layout manager, so `WidgetCore` can still derive `Debug`.
@@ -441,6 +452,8 @@ impl WidgetCore {
             composite_dirty: false,
             cache_hint: CacheHint::Auto,
             tooltip: String::new(),
+            name: None,
+            persist: true,
             cursor: None,
             controllers: Controllers::default(),
             requested_size: size,
@@ -453,6 +466,8 @@ impl WidgetCore {
             arrange_requested: false,
             child_offset: Point::new(0, 0),
             child_area: None,
+            direction: None,
+            rtl: false,
         }
     }
 }
@@ -520,7 +535,9 @@ pub trait Widget: Any {
     }
 
     /// Feeds an event to the `Widget`'s controllers and calls
-    /// [`Widget::on_controller_event`] for each result, in order.
+    /// [`Widget::on_controller_event`] for each result, in order.  When a controller is timing
+    /// something ([`Controller::wants_ticks`]), the
+    /// next frame's [`Event::Tick`] is requested for this `Widget`.
     ///
     /// The default [`Widget::handle_event`] is this call.  A `Widget` that overrides `handle_event`
     /// calls it to keep its controllers working.
@@ -538,6 +555,11 @@ pub trait Widget: Any {
         let id = self.get_id();
         let results = self.core_mut().controllers.feed(id, event);
         let mut propagation = Propagation::Continue;
+
+        // A controller timing a held finger or button needs the next frame's tick.
+        if self.core().controllers.want_ticks() {
+            ctx.request_animation();
+        }
 
         for result in &results {
             if self.on_controller_event(result, ctx) == Propagation::Stop {
@@ -698,6 +720,67 @@ pub trait Widget: Any {
     /// * `text` - The tooltip text; empty for none.
     fn set_tooltip(&mut self, text: &str) {
         self.core_mut().tooltip = text.to_string();
+    }
+
+    /// Returns the `Widget`'s name: the key its remembered layout state is saved under (see the
+    /// [`state`](crate::state) module).  A form names each widget that has an ID symbol after the
+    /// symbol, so state survives form edits that keep the names.
+    ///
+    /// # Returns
+    ///
+    /// The name, or `None` if the `Widget` has none (its state is not remembered).
+    fn name(&self) -> Option<&str> {
+        self.core().name.as_deref()
+    }
+
+    /// Names the `Widget`.  Names should be unique in a window; when two `Widget`s share one,
+    /// both save to and restore from the same entry.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The name, or `None` to remove it.
+    fn set_name(&mut self, name: Option<&str>) {
+        self.core_mut().name = name.map(str::to_string);
+    }
+
+    /// Returns whether the `Widget`'s layout state is remembered, when it has a name and
+    /// implements [`Persist`](crate::state::Persist).
+    ///
+    /// # Returns
+    ///
+    /// `true` by default.
+    fn persists(&self) -> bool {
+        self.core().persist
+    }
+
+    /// Turns remembering the `Widget`'s layout state on or off.  While off, it is neither saved
+    /// nor restored, and any state saved earlier is dropped at the next save.
+    ///
+    /// # Arguments
+    ///
+    /// * `persist` - `false` to opt out.
+    fn set_persist(&mut self, persist: bool) {
+        self.core_mut().persist = persist;
+    }
+
+    /// Returns this `Widget` as [`Persist`](crate::state::Persist), if it has layout state to
+    /// remember.  A `Widget` that implements `Persist` overrides it to return `Some(self)`.
+    ///
+    /// # Returns
+    ///
+    /// `None` by default.
+    fn as_persist(&self) -> Option<&dyn crate::state::Persist> {
+        None
+    }
+
+    /// Returns this `Widget` as a mutable [`Persist`](crate::state::Persist), like
+    /// [`Widget::as_persist`].
+    ///
+    /// # Returns
+    ///
+    /// `None` by default.
+    fn as_persist_mut(&mut self) -> Option<&mut dyn crate::state::Persist> {
+        None
     }
 
     /// Returns the pointer shape over the whole `Widget` (its `cursor` property).
@@ -1358,6 +1441,90 @@ pub trait Widget: Any {
     fn set_validation_errors(&mut self, errors: &[ValidationError]) {
         let _ = errors;
     }
+
+    /// Tells the `Widget` that the user interface's locale changed, or that the application
+    /// replaced one of Pushrod's own strings.  The engine calls it on every `Widget` before
+    /// repainting them all and emitting
+    /// [`EngineEvent::LocaleChanged`](crate::event::EngineEvent::LocaleChanged) or
+    /// [`EngineEvent::StringChanged`](crate::event::EngineEvent::StringChanged).
+    ///
+    /// A `Widget` that reads [`locale::current`](crate::locale::current) while painting needs
+    /// nothing more: it is repainted.  One that keeps text made from the locale (a number written
+    /// with its separators, a translated caption given to a part) overrides it to write that text
+    /// again; a composite usually calls
+    /// [`request_arrange_parts`](Widget::request_arrange_parts) and relabels its parts in
+    /// [`Composite::sync_parts`].  The default does nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `_old` - The locale before the change; the same as the current one when only a string
+    ///   was replaced.
+    fn locale_changed(&mut self, _old: &crate::locale::Locale) {}
+
+    /// Returns the direction the application chose for this `Widget` and its descendants.
+    ///
+    /// # Returns
+    ///
+    /// The direction, or `None` (the default) when the `Widget` follows its parent, and the
+    /// root follows the engine ([`Engine::set_layout_direction`](crate::engine::Engine::set_layout_direction)).
+    fn layout_direction(&self) -> Option<LayoutDirection> {
+        self.core().direction
+    }
+
+    /// Chooses the direction of this `Widget` and its descendants, overriding the engine's.  See
+    /// the [`direction`](crate::layout::direction) module.
+    ///
+    /// Call it before the `Widget` is added; once it is in the tree, call
+    /// [`WidgetCache::set_widget_direction`](crate::cache::WidgetCache::set_widget_direction)
+    /// instead, which also resolves the descendants, lays them out again, and repaints them.
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The direction, or `None` to follow the parent.
+    fn set_layout_direction(&mut self, direction: Option<LayoutDirection>) {
+        self.core_mut().direction = direction;
+    }
+
+    /// Returns whether this `Widget` is laid out and painted right to left, as the cache
+    /// resolved it from the `Widget`'s own direction, its ancestors', the engine's, and the
+    /// locale.  A `Widget` reads it while painting and handling events: a slider's values
+    /// increase leftward, a text field's text starts at the right.
+    ///
+    /// # Returns
+    ///
+    /// `true` when right to left; `false` until the `Widget` is added.
+    fn is_rtl(&self) -> bool {
+        self.core().rtl
+    }
+
+    /// Keeps this `Widget` and its descendants left to right in a right-to-left window, for
+    /// what must not be mirrored: media controls, a clock face, a number pad.  The same as
+    /// [`set_layout_direction`](Widget::set_layout_direction) with `Some(LayoutDirection::Ltr)`;
+    /// the `Widget`'s own place in its parent is still mirrored.
+    ///
+    /// # Arguments
+    ///
+    /// * `no_mirror` - `true` to keep left to right, `false` to follow the parent again.
+    fn set_no_mirror(&mut self, no_mirror: bool) {
+        self.set_layout_direction(no_mirror.then_some(LayoutDirection::Ltr));
+    }
+
+    /// Returns whether this `Widget` is kept left to right; see
+    /// [`set_no_mirror`](Widget::set_no_mirror).
+    ///
+    /// # Returns
+    ///
+    /// `true` when the `Widget`'s direction is `Some(LayoutDirection::Ltr)`.
+    fn is_no_mirror(&self) -> bool {
+        self.layout_direction() == Some(LayoutDirection::Ltr)
+    }
+
+    /// Tells the `Widget` that it changed between left to right and right to left
+    /// ([`is_rtl`](Widget::is_rtl) already returns the new value).  The cache calls it, then
+    /// repaints the `Widget`, lays it out again if it is a container, and arranges its parts
+    /// if it is a composite.  A `Widget` that keeps positions made from its direction
+    /// overrides it to make them again; the default does nothing.
+    fn layout_direction_changed(&mut self) {}
 
     /// Returns this `Widget` as a [`Composite`], if it is one.
     ///

@@ -257,7 +257,8 @@ impl WidgetCache {
         hint
     }
 
-    /// Arranges one container's children and applies the rectangles.  A child that only moved is
+    /// Arranges one container's children and applies the rectangles, mirrored horizontally in a
+    /// right-to-left container whose layout [mirrors](crate::layout::Layout::mirrors).  A child that only moved is
     /// not invalidated; the frame copies its cached texture to the new place.  A child that was
     /// resized is repainted, and if it is a container, arranged in turn.
     ///
@@ -277,7 +278,13 @@ impl WidgetCache {
         let Some(layout) = self.cache[container as usize].core().layout_ref() else {
             return;
         };
-        let rects = layout.arrange(&infos, Rect::new(0, 0, w, h));
+        let mut rects = layout.arrange(&infos, Rect::new(0, 0, w, h));
+
+        if layout.mirrors() && self.cache[container as usize].is_rtl() {
+            for rect in &mut rects {
+                *rect = crate::layout::direction::mirror(*rect, w);
+            }
+        }
 
         for (info, rect) in infos.iter().zip(rects) {
             let (moved, resized) = self.cache[info.id as usize].core_mut().place(rect);

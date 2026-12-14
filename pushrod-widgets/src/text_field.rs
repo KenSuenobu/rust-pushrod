@@ -73,12 +73,17 @@
 //!   would make the text [`Validity::Invalid`]; the edit simply does not happen.
 //!   [`IntegerField`] and [`NumberField`] build fields that accept numbers within a range.
 //!   `set_text` is for the application and skips these rules.
+//! * **Numbers follow the locale:** a numeric field accepts and shows numbers with the current
+//!   [`Locale`](pushrod::locale::Locale)'s separators (`1,234.56` in `en-US`, `1.234,56` in
+//!   `de-DE`, `1 234,56` in `fr-FR`).  [`TextField::set_number`] shows a number,
+//!   [`TextField::value_f64`] reads it back, and a locale change writes the number again for the
+//!   new locale; the value never changes.
 //! * **Accessories:** a glyph button at the leading and/or trailing edge, *inside* the edit
 //!   area; the text never runs underneath one.  See [`Accessory`].
 //! * **Caps Lock warning:** while a password field has the focus and Caps Lock is on, an
 //!   indicator (an up-pointing triangle over a short bar) is drawn inside the trailing edge,
 //!   before any accessory; the text never runs underneath it, and the accessibility description
-//!   gains "Caps Lock is on".  See [`TextField::caps_lock_warning`].
+//!   gains "Caps Lock is on" (translated; see [`strings`]).  See [`TextField::caps_lock_warning`].
 //! * **Label:** `with_label("Name:")` draws a label to the left of the edit area.
 //! * **Focus:** a solid one-pixel ring two pixels outside the edit area.  The edit area is inset
 //!   by two pixels on every side to make room for it, so a field needs to be at least 26 pixels
@@ -90,6 +95,7 @@
 //! consumed, so a default button still sees it.  A clickable accessory emits
 //! `AccessoryClicked { id, which }`.
 
+use crate::strings;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, TextSelection};
 use pushrod::action::Shortcut;
 use pushrod::color::Color;
@@ -99,6 +105,7 @@ use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton, TextInputPurpose};
 use pushrod::layout::SizeHint;
+use pushrod::layout::direction::mirror;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::pointer::PointerShape;
 use pushrod::properties::{
@@ -140,9 +147,6 @@ const CAPS_HEIGHT: u32 = 16;
 /// The space between the Caps Lock indicator and the right side of the edit area when there is no
 /// trailing accessory, in pixels.
 const CAPS_INSET: u32 = 6;
-
-/// What a screen reader is told while the Caps Lock indicator shows.
-const CAPS_DESCRIPTION: &str = "Caps Lock is on";
 
 /// The room under the edit box for a validation message, in pixels.
 const MESSAGE_ROOM: u32 = 16;
@@ -246,6 +250,9 @@ struct Layout {
 #[derive(Debug, Default)]
 struct Metrics {
     label_width: u32,
+    /// How far the text was moved right so a right-to-left field's short text ends at the
+    /// right edge; `0` left to right.
+    shift: i32,
     widths: Vec<u32>,
     line_height: u32,
     /// The caret as drawn at the last paint, in the field's own coordinates.
@@ -505,12 +512,33 @@ impl Widget for TextField {
         }
     }
 
+    /// Writes a numeric field's number again with the new locale's separators, keeping its
+    /// value: `1,234.56` becomes `1.234,56` when the locale changes from `en-US` to `de-DE`.
+    /// Other fields keep their text.  Emits nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `old` - The locale the text was written for.
+    fn locale_changed(&mut self, old: &pushrod::locale::Locale) {
+        let text = self.text();
+        let rewritten = self
+            .validator
+            .as_ref()
+            .and_then(|validator| validator.rewrite(&text, old, &pushrod::locale::current()));
+
+        if let Some(rewritten) = rewritten
+            && rewritten != text
+        {
+            self.set_text(&rewritten);
+        }
+    }
+
     /// Describes the widget to a screen reader.
     ///
     /// # Returns
     ///
     /// The widget's role, name, value, state, and actions.  While the Caps Lock indicator shows,
-    /// the description ends with "Caps Lock is on".
+    /// the description ends with "Caps Lock is on" in the current locale's language.
     fn accessibility(&self) -> AccessInfo {
         let name = self
             .label
@@ -538,7 +566,8 @@ impl Widget for TextField {
                 info.description.push_str(". ");
             }
 
-            info.description.push_str(CAPS_DESCRIPTION);
+            info.description
+                .push_str(&strings::text(strings::CAPS_LOCK_ON));
         }
 
         if let Some(message) = &self.validation_message {
@@ -593,9 +622,16 @@ impl Widget for TextField {
         .min(bounds.w);
 
         if let Some(label) = &self.label {
+            let area = Rect::new(0, 0, label_width.saturating_sub(LABEL_GAP), bounds.h);
+
             paint::text(
                 p,
-                Rect::new(0, 0, label_width.saturating_sub(LABEL_GAP), bounds.h),
+                // Right to left, the label is at the right, before the edit area.
+                if self.is_rtl() {
+                    mirror(area, bounds.w)
+                } else {
+                    area
+                },
                 font,
                 text_color,
                 label,
@@ -698,8 +734,15 @@ impl Widget for TextField {
         scroll = scroll.clamp(0, (total - room).max(0));
         self.scroll.set(scroll);
 
+        // Right to left, text shorter than the field ends at its right edge.
+        let shift = if self.is_rtl() {
+            (room - total).max(0)
+        } else {
+            0
+        };
+
         // The text, clipped so it never runs under an accessory.
-        let origin = layout.text.x - scroll;
+        let origin = layout.text.x - scroll + shift;
         let line_y = layout.edit.y + (layout.edit.h as i32 - line_height as i32) / 2;
 
         p.clip(Some(layout.text));
@@ -796,6 +839,7 @@ impl Widget for TextField {
         let mut metrics = self.metrics.borrow_mut();
 
         metrics.label_width = label_width;
+        metrics.shift = shift;
         metrics.widths = widths;
         metrics.line_height = line_height;
         metrics.caret = Some(caret_rect);
@@ -1560,22 +1604,63 @@ impl TextField {
         }
     }
 
-    /// Returns the text as a whole number.
+    /// Returns the text as a whole number, read with the current locale's grouping separator
+    /// (`1,234` in `en-US`, `1.234` in `de-DE`).
     ///
     /// # Returns
     ///
     /// The number, or `None` if the text is not one.
     pub fn value_i64(&self) -> Option<i64> {
-        self.text().parse().ok()
+        let text = self.text();
+
+        pushrod::locale::current()
+            .normalize_number(&text)
+            .and_then(|plain| plain.parse().ok())
+            .or_else(|| text.parse().ok())
     }
 
-    /// Returns the text as a decimal number.
+    /// Returns the text as a decimal number, read with the current locale's separators
+    /// (`1,234.56` in `en-US`, `1.234,56` in `de-DE`).
     ///
     /// # Returns
     ///
     /// The number, or `None` if the text is not one.
     pub fn value_f64(&self) -> Option<f64> {
-        self.text().parse().ok()
+        let text = self.text();
+
+        pushrod::locale::current()
+            .parse_number(&text)
+            .or_else(|| text.parse().ok())
+    }
+
+    /// Shows a number in a numeric field ([`IntegerField`], [`NumberField`], or a field with
+    /// another validator that writes numbers), with the current locale's separators: `1,234.56`
+    /// in `en-US`, `1.234,56` in `de-DE`.  Like [`TextField::set_text`], it emits nothing.  When
+    /// the locale changes, the field writes the number again for the new locale.
+    ///
+    /// # Arguments
+    ///
+    /// * `value` - The number.  A number field rounds it to its decimals, an integer field to a
+    ///   whole number.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the number was shown, `false` if the field has no numeric validator (its
+    /// text is unchanged) or the number is not finite.
+    pub fn set_number(&mut self, value: f64) -> bool {
+        let text = self
+            .validator
+            .as_ref()
+            .and_then(|validator| validator.format_number(value, &pushrod::locale::current()));
+
+        match text {
+            Some(text) => {
+                self.set_text(&text);
+                self.set_invalidated(true);
+                true
+            }
+            None => false,
+        }
     }
 
     /// Returns whether a password field is showing its characters.
@@ -1735,13 +1820,29 @@ impl TextField {
                     && area.y + area.h as i32 <= edit.y + edit.h as i32
             });
         let right = caps.map_or(trailing.x, |area| area.x) - PADDING as i32;
+        let text = Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side);
+
+        // Right to left, everything is mirrored: the edit area is left of the label, the
+        // leading accessory at the right, the trailing one and the Caps Lock indicator at the
+        // left.
+        if self.is_rtl() {
+            let flip = |rect: Rect| mirror(rect, bounds.w);
+
+            return Layout {
+                edit: flip(edit),
+                leading: flip(leading),
+                trailing: flip(trailing),
+                caps: caps.map(flip),
+                text: flip(text),
+            };
+        }
 
         Layout {
             edit,
             leading,
             trailing,
             caps,
-            text: Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side),
+            text,
         }
     }
 
@@ -1754,8 +1855,8 @@ impl TextField {
     /// click never lands inside a character.
     fn index_at(&self, x: i32) -> usize {
         let layout = self.current_layout();
-        let relative = x - layout.text.x + self.scroll.get();
         let metrics = self.metrics.borrow();
+        let relative = x - layout.text.x + self.scroll.get() - metrics.shift;
         let count = self.chars.len();
         let stops = boundaries::cluster_boundaries(&self.chars);
         // Each stop's index into the widths: the stop itself, or its cluster number when masked.

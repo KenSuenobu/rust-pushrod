@@ -160,6 +160,18 @@ impl FormHandle {
         self.ids.len()
     }
 
+    /// Returns every widget the form created.
+    ///
+    /// # Returns
+    ///
+    /// The widget IDs, lowest first.
+    pub fn widget_ids(&self) -> Vec<WidgetId> {
+        let mut ids: Vec<WidgetId> = self.ids.values().copied().collect();
+
+        ids.sort_unstable();
+        ids
+    }
+
     /// Returns whether the form created no widgets.
     ///
     /// # Returns
@@ -611,6 +623,17 @@ pub(crate) fn load(
             SymbolKind::Action => {
                 actions.entry(symbol.name.clone()).or_insert(symbol.id);
             }
+        }
+    }
+
+    // Each widget with an ID symbol is named after it (the first symbol wins), so its
+    // remembered layout state survives form edits that keep the name.  A name the widget
+    // already has (set by its constructor) is kept.
+    for symbol in file.symbols.iter().filter(|s| s.kind == SymbolKind::Id) {
+        if let Some(widget) = ids.get(&symbol.id).and_then(|&id| cache.get_mut(id))
+            && widget.name().is_none()
+        {
+            widget.set_name(Some(&symbol.name));
         }
     }
 

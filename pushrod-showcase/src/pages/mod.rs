@@ -32,6 +32,7 @@ mod focus;
 mod form_layout;
 mod form_validation;
 mod frame;
+mod gestures;
 mod glyph_button;
 mod group_box;
 mod icon_widget;
@@ -39,6 +40,7 @@ mod image_button;
 mod image_widget;
 mod layers;
 mod list_view;
+mod localization;
 mod menu;
 mod panel;
 mod pointer_shapes;
@@ -46,6 +48,7 @@ mod progress_bar;
 mod radio_button;
 mod resource_form;
 mod resources_by_id;
+mod right_to_left;
 mod row_and_column;
 mod scroll_bar;
 mod separator;
@@ -70,6 +73,8 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(layers::LayersPage);
     registry.register(pointer_shapes::PointerShapesPage);
     registry.register(dialogs::DialogsPage);
+    registry.register(localization::LocalizationPage);
+    registry.register(gestures::GesturesPage);
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);
     registry.register(radio_button::RadioButtonPage);
@@ -91,6 +96,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);
     registry.register(form_layout::FormLayoutPage);
+    registry.register(right_to_left::RightToLeftPage);
     registry.register(resource_form::ResourceFormPage);
     registry.register(form_validation::FormValidationPage);
     registry.register(resources_by_id::ResourcesByIdPage);
@@ -114,6 +120,20 @@ pub fn register_all(registry: &mut Registry) {
 /// The panel's ID.
 pub(crate) fn page_root(ui: &mut ShowcaseUi<'_>, page_size: Size) -> WidgetId {
     ui.widgets().add(Box::new(PageRoot::new(page_size)))
+}
+
+/// Names a widget so its layout state (split positions, column widths, the selected tab, an
+/// expander's state) is remembered between launches; see `pushrod::state`.
+///
+/// # Arguments
+///
+/// * `ui` - The callback handle.
+/// * `id` - The widget.
+/// * `name` - Its name, unique in the Showcase, such as `split_view.mail`.
+pub(crate) fn remember(ui: &mut ShowcaseUi<'_>, id: WidgetId, name: &str) {
+    if let Some(widget) = ui.widgets().get_mut(id) {
+        widget.set_name(Some(name));
+    }
 }
 
 /// Adds a plain text label.

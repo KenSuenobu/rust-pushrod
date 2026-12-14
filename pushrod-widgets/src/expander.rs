@@ -65,11 +65,13 @@ use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::Key;
+use pushrod::layout::direction::mirror;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
+use pushrod::state::{Persist, WidgetState};
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 
 use crate::panel::Panel;
@@ -126,6 +128,24 @@ impl Widget for Expander {
     /// The `WidgetCore`.
     fn core_mut(&mut self) -> &mut WidgetCore {
         &mut self.core
+    }
+
+    /// Returns the expander as [`Persist`], so its expanded state is remembered.
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist(&self) -> Option<&dyn Persist> {
+        Some(self)
+    }
+
+    /// Returns the expander as a mutable [`Persist`].
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_persist_mut(&mut self) -> Option<&mut dyn Persist> {
+        Some(self)
     }
 
     /// Only the header inverts while pressed, so the outline turns white only when the header is the
@@ -261,12 +281,27 @@ impl Widget for Expander {
             foreground
         };
 
-        paint_triangle(p, self.expanded, header.h as i32, ink);
+        // Right to left, the triangle and the title are mirrored: the triangle sits at the
+        // right and points left.
+        let place = |rect: Rect| {
+            if self.is_rtl() {
+                mirror(rect, width)
+            } else {
+                rect
+            }
+        };
+
+        paint_triangle(p, self.expanded, header.h as i32, ink, &place);
 
         if width as i32 > TITLE_INSET {
             paint::text_with_mnemonic(
                 p,
-                Rect::new(TITLE_INSET, 0, width - TITLE_INSET as u32, header.h),
+                place(Rect::new(
+                    TITLE_INSET,
+                    0,
+                    width - TITLE_INSET as u32,
+                    header.h,
+                )),
                 font,
                 ink,
                 &self.title,
@@ -471,6 +506,22 @@ impl Expander {
         expander
     }
 
+    /// Sets whether the expander's expanded state is remembered between launches (on by default, for a
+    /// named expander); see [`Widget::set_persist`].
+    ///
+    /// # Arguments
+    ///
+    /// * `persist` - `false` to opt out.
+    ///
+    /// # Returns
+    ///
+    /// The expander, for chaining.
+    #[must_use]
+    pub fn persist(mut self, persist: bool) -> Self {
+        self.set_persist(persist);
+        self
+    }
+
     /// Sets the upper left-hand corner, relative to the parent `Widget`.
     ///
     /// # Arguments
@@ -668,7 +719,8 @@ impl Expander {
 }
 
 /// Draws the disclosure triangle in the header: pointing right when collapsed, down when
-/// expanded, centered vertically in a header `height` pixels tall.
+/// expanded, centered vertically in a header `height` pixels tall.  `place` mirrors it in a
+/// right-to-left expander, so it sits at the right and points left.
 ///
 /// # Arguments
 ///
@@ -676,7 +728,14 @@ impl Expander {
 /// * `expanded` - Which way it points.
 /// * `height` - The header's height.
 /// * `color` - The triangle's color.
-fn paint_triangle(p: &mut dyn Painter, expanded: bool, height: i32, color: Color) {
+/// * `place` - Turns each left-to-right rectangle into the one to fill.
+fn paint_triangle(
+    p: &mut dyn Painter,
+    expanded: bool,
+    height: i32,
+    color: Color,
+    place: &dyn Fn(Rect) -> Rect,
+) {
     let top = (height - TRIANGLE) / 2;
     let half = TRIANGLE / 2;
 
@@ -684,12 +743,12 @@ fn paint_triangle(p: &mut dyn Painter, expanded: bool, height: i32, color: Color
         // Down: the widest bar at the top, one pixel narrower each row.
         for row in 0..=half {
             p.fill_rect(
-                Rect::new(
+                place(Rect::new(
                     TRIANGLE_INSET + row,
                     top + 2 + row,
                     (TRIANGLE - 2 * row) as u32,
                     1,
-                ),
+                )),
                 color,
             );
         }
@@ -697,12 +756,12 @@ fn paint_triangle(p: &mut dyn Painter, expanded: bool, height: i32, color: Color
         // Right: the tallest bar at the left, one pixel shorter each column.
         for col in 0..=half {
             p.fill_rect(
-                Rect::new(
+                place(Rect::new(
                     TRIANGLE_INSET + col,
                     top + col,
                     1,
                     (TRIANGLE - 2 * col) as u32,
-                ),
+                )),
                 color,
             );
         }
@@ -741,4 +800,27 @@ fn is_inside(cache: &WidgetCache, widget: WidgetId, ancestor: WidgetId) -> bool 
     }
 
     false
+}
+
+/// Remembers whether the expander is expanded, as `expanded`.
+impl Persist for Expander {
+    /// Writes whether the content shows.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The state to fill.
+    fn save_state(&self, state: &mut WidgetState) {
+        state.set_bool("expanded", self.expanded);
+    }
+
+    /// Expands or collapses the expander as remembered.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The remembered state.
+    fn restore_state(&mut self, state: &WidgetState) {
+        if let Some(expanded) = state.bool("expanded") {
+            self.set_expanded(expanded);
+        }
+    }
 }

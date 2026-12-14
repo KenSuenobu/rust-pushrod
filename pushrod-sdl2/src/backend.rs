@@ -21,7 +21,7 @@ use crate::compositor::Compositor;
 use crate::cursor::PointerCursor;
 use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits};
-use crate::input::{Wake, to_input_events, types_to_disable};
+use crate::input::{InputContext, Wake, to_input_events, touch_device_type, types_to_disable};
 use crate::painter::{Sdl2Painter, to_sdl_color, to_sdl_rect};
 use crate::scale::{blit_rects, window_scale};
 use crate::texture::TextureStore;
@@ -30,10 +30,12 @@ use pushrod::color::Color;
 use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EventMask};
-use pushrod::geometry::{Rect, Size, to_physical, to_physical_size};
+use pushrod::geometry::{Point, Rect, Size, to_physical, to_physical_size};
+use pushrod::image::Image;
 use pushrod::input::{InputEvent, TextInputPurpose};
 use pushrod::paint::{CachePolicy, Painter};
 use pushrod::pointer::PointerRequest;
+use pushrod::state::WindowPlacement;
 use pushrod::widget::WidgetId;
 use sdl2::EventPump;
 use sdl2::Sdl;
@@ -44,7 +46,7 @@ use sdl2::keyboard::TextInputUtil;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{BlendMode, Canvas};
 use sdl2::surface::Surface;
-use sdl2::video::Window;
+use sdl2::video::{Window, WindowPos};
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -115,7 +117,13 @@ impl EventWatchCallback for LiveResize {
             return;
         };
 
-        let events = to_input_events(vec![event], pushrod::geometry::point(0, 0), &mut Vec::new());
+        let context = InputContext {
+            pointer: pushrod::geometry::point(0, 0),
+            window: Size::default(),
+            touch: false,
+            device: &touch_device_type,
+        };
+        let events = to_input_events(vec![event], &context, &mut Vec::new());
 
         self.slot.busy.set(true);
         // SAFETY: both pointers were taken from live borrows by `poll_events_live`, which is
@@ -734,6 +742,14 @@ impl Backend for Sdl2Backend {
         self.scale
     }
 
+    /// The user's first preferred locale, from `SDL_GetPreferredLocales` (the system's language
+    /// and region settings), such as `de_DE`.
+    fn system_locale(&self) -> Option<String> {
+        sdl2::locale::get_preferred_locales()
+            .next()
+            .map(|locale| locale.to_string())
+    }
+
     /// A failure is reported through [`Backend::take_notices`].
     fn set_minimum_window_size(&mut self, size: Size) {
         if let Err(error) = self
@@ -742,6 +758,76 @@ impl Backend for Sdl2Backend {
             .set_minimum_size(size.w.max(1), size.h.max(1))
         {
             self.report(Error::backend(error.to_string()));
+        }
+    }
+
+    /// Reads the window's position, size, maximized state and display from `SDL2`.
+    ///
+    /// # Returns
+    ///
+    /// The placement, always `Some`; the display is `0` if `SDL2` cannot tell.
+    fn window_placement(&self) -> Option<WindowPlacement> {
+        let window = self.canvas.window();
+        let (x, y) = window.position();
+        let (w, h) = window.size();
+
+        Some(WindowPlacement {
+            position: Point::new(x, y),
+            size: Size::new(w, h),
+            maximized: window.is_maximized(),
+            display: window
+                .display_index()
+                .ok()
+                .and_then(|i| u32::try_from(i).ok())
+                .unwrap_or(0),
+        })
+    }
+
+    /// Reads every display's bounds from `SDL2`, the main display first.
+    ///
+    /// # Returns
+    ///
+    /// The bounds; empty if `SDL2` cannot count the displays.
+    fn displays(&self) -> Vec<Rect> {
+        let video = self.canvas.window().subsystem();
+        let count = video.num_video_displays().unwrap_or(0);
+
+        (0..count)
+            .filter_map(|index| video.display_bounds(index).ok())
+            .map(|r| Rect::new(r.x(), r.y(), r.width(), r.height()))
+            .collect()
+    }
+
+    /// Moves and resizes the window, then maximizes it if it was maximized (so restoring it
+    /// returns to the remembered bounds).  A failure is reported through
+    /// [`Backend::take_notices`].
+    ///
+    /// # Arguments
+    ///
+    /// * `placement` - Where the window goes.
+    fn place_window(&mut self, placement: &WindowPlacement) {
+        let window = self.canvas.window_mut();
+
+        if window.is_maximized() {
+            window.restore();
+        }
+
+        window.set_position(
+            WindowPos::Positioned(placement.position.x),
+            WindowPos::Positioned(placement.position.y),
+        );
+
+        if let Err(error) = window.set_size(placement.size.w, placement.size.h) {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[backend::place_window] Could not resize the window: {error}"
+            );
+            self.report(Error::backend(error.to_string()));
+            return;
+        }
+
+        if placement.maximized {
+            self.canvas.window_mut().maximize();
         }
     }
 
@@ -869,11 +955,14 @@ impl Backend for Sdl2Backend {
         }
 
         let mouse = self.pump.mouse_state();
-        let mut events = to_input_events(
-            raw,
-            pushrod::geometry::point(mouse.x(), mouse.y()),
-            &mut self.drop_pending,
-        );
+        let (w, h) = self.canvas.window().size();
+        let context = InputContext {
+            pointer: pushrod::geometry::point(mouse.x(), mouse.y()),
+            window: Size::new(w, h),
+            touch: self.applied_mask.contains(EventMask::TOUCH),
+            device: &touch_device_type,
+        };
+        let mut events = to_input_events(raw, &context, &mut self.drop_pending);
 
         // Pointer events carry no modifiers, so report the keys held before each press.
         if events
@@ -1030,6 +1119,84 @@ impl Backend for Sdl2Backend {
         if let Err(error) = result {
             self.report(Error::texture(error.to_string()));
         }
+    }
+
+    /// Draws into an offscreen target texture of `size` times `scale`, cleared to transparent,
+    /// with the same [`Sdl2Painter`] the `Widget` textures use, and reads it back as straight
+    /// RGBA.  The window and the `Widget` textures are not touched, so it works for any `Widget`.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - The picture's size in logical pixels.
+    /// * `scale` - Physical pixels per logical pixel.
+    /// * `paint` - Draws the picture.
+    ///
+    /// # Returns
+    ///
+    /// The picture.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Texture`] if the target cannot be created or read, or the first error
+    /// the painter hit (a missing image, an unreadable font).
+    fn render_to_image(
+        &mut self,
+        size: Size,
+        scale: f32,
+        paint: &mut dyn FnMut(&mut dyn Painter),
+    ) -> Result<Image, Error> {
+        let physical = to_physical_size(size, scale);
+        let mut texture = crate::ledger::track(self.canvas.create_texture_target(
+            PixelFormatEnum::ARGB8888,
+            physical.w,
+            physical.h,
+        ))
+        .map_err(|e| Error::texture(e.to_string()))?;
+        let fonts = &mut self.fonts;
+        let images = &mut self.images;
+        let mut errors = Vec::new();
+        let mut see_through = false;
+        let mut pixels = Err(String::from("the picture was not drawn"));
+        let result = self
+            .canvas
+            .with_texture_canvas(&mut texture, |texture_canvas| {
+                texture_canvas.set_blend_mode(BlendMode::None);
+                texture_canvas.set_draw_color(sdl2::pixels::Color::RGBA(0, 0, 0, 0));
+                texture_canvas.clear();
+
+                let mut painter = Sdl2Painter::new(texture_canvas, fonts)
+                    .with_images(images)
+                    .with_scale(scale)
+                    .layered();
+
+                paint(&mut painter);
+                see_through = painter.is_see_through();
+                errors = painter.take_errors();
+
+                let area = sdl2::rect::Rect::new(0, 0, physical.w, physical.h);
+
+                pixels = texture_canvas.read_pixels(Some(area), PixelFormatEnum::RGBA32);
+            });
+
+        // SAFETY: `self.canvas` is borrowed, so the renderer that created the texture is alive;
+        // the texture was created above and is freed only here.
+        unsafe { crate::ledger::destroy(texture) };
+
+        result.map_err(|e| Error::texture(e.to_string()))?;
+
+        if let Some(error) = errors.into_iter().next() {
+            return Err(error);
+        }
+
+        let mut rgba = pixels.map_err(Error::texture)?;
+
+        // A transparent surface holds premultiplied pixels (see `crate::alpha`).
+        if see_through {
+            alpha::unpremultiply(&mut rgba);
+        }
+
+        Image::new(physical.w, physical.h, rgba)
+            .ok_or_else(|| Error::texture("the picture has the wrong byte count"))
     }
 
     /// Destroys the removed `Widget`'s GPU texture and forgets its store.

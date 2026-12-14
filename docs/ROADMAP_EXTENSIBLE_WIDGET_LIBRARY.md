@@ -54,26 +54,31 @@ Everything else (actions and shortcuts, bindings, drag and drop, lists, tables, 
 
 ## Release 1.0
 
-The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x on crates.io). **Pushrod 1.0** is the first release with a semver promise, and it ships **together with the Chassis MVP** ([`ROADMAP_CHASSIS.md`](ROADMAP_CHASSIS.md#mvp-definition)). Decided in the 1.0 scope review (2026-12-09); the GitHub milestone is **Pushrod 1.0**, and the work order is in [Release plan: Pushrod 1.0 and the Chassis MVP](roadmaps/ORDER_OF_EXECUTION.md#release-plan-pushrod-10-and-the-chassis-mvp).
+The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x on crates.io). **Pushrod 1.0** is the first release with a semver promise. It ships **first, on its own**; the Chassis MVP ([`ROADMAP_CHASSIS.md`](ROADMAP_CHASSIS.md#mvp-definition)) follows on Pushrod 1.x. Decided in the 1.0 scope review of 2026-12-13, which replaces the plan of 2026-12-09 (1.0 together with the Chassis MVP). The GitHub milestone is **Pushrod 1.0**, and the work order is in [Release plan: Pushrod 1.0, then the Chassis MVP](OOE.md#release-plan-pushrod-10-then-the-chassis-mvp).
 
-**In 1.0** (32 issues): only what the core and the key Chassis features need.
+**In 1.0:** the open work up to Order of Execution step 164, the API freeze, and the hardening fixes. It is cut by scope, not by step number.
 
-- **Fixes to MVP widgets:** #431, #432, #434, #436, #437, #438, #439, #457.
-- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454, done), panic boundaries 7.13 (#456, done), fuzzing form files 7.16 (#461, done), security policy 7.17 (#462).
-- **API freeze:** application lifecycle 1.11 (#26), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
-- **What Chassis needs from the core:** design-mode hooks 6.9 (#68), event filters 9.3 (#95), drawing modes 10.1 (#105), layers and invalidation 1.20 (#113), flow layout 5.10 (#121).
-- **Widgets:** multi-line text area 2.18 (#87), context menus 2.19 (#88) and the text field's menu 2.26 (#443), tooltips 2.13 (#77), choice button 3.6 (#44).
-- **Polish:** keyboard-only focus ring 1.31 (#465), pointer shapes 9.9 (#101), form validation 6.14 (#466), remembered window and layout state 1.32 (#467), locale 1.33 (#468).
+- **Fixes to MVP widgets (done):** #431, #432, #434, #436, #437, #438, #439, #457.
+- **Safety-critical hardening (done):** GPU reset recovery 1.30 (#452), grapheme editing (#453), texture lifetime safety 7.11 (#454), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462). The checks by hand for #452 (Windows) and #439 (Windows, macOS, Linux) are done before the tag.
+- **API freeze:** application lifecycle 1.11 (#26, done), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
+- **Core:** layers and invalidation 1.20 (#113, done), event filters 9.3 (#95), drawing modes 10.1 (#105), flow layout 5.10 (#121), and design-mode hooks 6.9 (#68). The design-mode hooks are in 1.0 because they change how events reach widgets, which is the change most likely to break the API once Chassis is built on it.
+- **Widgets:** tooltips 2.13 (#77).
+- **Polish:** pointer shapes 9.9 (#101, done), keyboard-only focus ring 1.31 (#465, done), form validation 6.14 (#466), remembered window and layout state 1.32 (#467, done), locale 1.33 (#468, done).
+
+**What holds the tag:** #484, #68, #485, the checks by hand, and any open issue labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). The other open items only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1. Bugs found before the tag without the `1.0-blocker` label go to 1.0.1.
+
+**In 1.1** (milestone **Pushrod 1.1**): the standard widgets the Chassis MVP needs, each an addition to 1.0: choice button 3.6 (#44), multi-line text area 2.18 (#87), context menus 2.19 (#88), and the text field's menu 2.26 (#443).
 
 **Decisions.**
 
 - **Multiple windows** ship in 1.x (1.16 (#82)); 1.0 settles only the API shape (1.36 (#484)) so they can be added without breaking changes.
-- **SDL3** is a separate backend crate in a 1.x (10.5 (#135)), once SDL3 itself is mature. The backend trait grows only through methods with default implementations.
+- **SDL3** is a separate backend crate in a 1.x (10.5 (#135)). SDL3 itself is stable; the backend waits for the Rust bindings (the `sdl3` crate is still migrating; `sdl3-sys` is an option). The backend trait grows only through methods with default implementations.
 - **no_std** is dropped: the core requires `std` (10.3 (#107), closed as not planned).
 - **Form file format** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters ([`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
+- **Accessibility:** the screen-reader adapters for each platform come in 1.x. The API freeze review (#485) confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take them without changing.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), logging 7.12 (#455, done), feature CI 7.14 (#459, done), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), Caps Lock indicator 2.25 (#441), primary selection 1.29 (#442), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471), gestures 9.12 (#472), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469), system preferences 8.3 (#470), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
 
 ## Epics
 
@@ -1140,6 +1145,8 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 
 ### 1.33 (#468): Locale: number and date formatting, and translations of Pushrod's own text
 
+**Status:** done (#468). `pushrod::locale::Locale` formats and reads numbers and dates (ICU4X behind the `locale` feature, English formats without it); `Engine::set_locale` and `Ui::set_locale` override the system locale from `Backend::system_locale`, tell every widget (`Widget::locale_changed`), and emit `LocaleChanged`. Numeric text fields display and parse with the locale's separators; the file chooser, alerts and accessibility names use the string table in `pushrod-widgets/resources/strings/` (English, German, French, Spanish), replaceable with `Engine::set_string` or resource strings (`StringChanged`). Spin boxes and the date and time widgets (extra widgets 3.1 to 3.3) don't exist yet; they use `Locale` when built. Docs: `pushrod-docs/docs/guides/localization.md`; Showcase: Localization page.
+
 **Problem Statement.** Pushrod formats every number with a decimal point and every date month-first, and its own text (OK, Cancel, the file chooser, context menus) is English only. A German user typing `1.234,56` gets an error; a French user sees a calendar starting on Sunday and buttons in English.
 
 **Solution / Scope.**
@@ -1217,6 +1224,8 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 **Technical Stack.** Rust, Pushrod, `png`
 
 **Documentation.** Add `pushrod-docs/docs/guides/rendering-to-images.md` ("Rendering widgets to images", in **Guides**)
+
+**Status:** done (#473). `Engine::render_to_image(backend, id, scale)` (and `WidgetCache::render_to_image`) returns a `pushrod::image::Image` (RGBA pixels, `pixels()`, `pixel(x, y)`, `save_png(path)`, `encode_png()`) of a widget and its visible descendants, state overlays included, and queues `EngineEvent::WidgetRendered { id }`. A new `Backend::render_to_image` hook draws offscreen: `pushrod-sdl2` uses a render-target texture with its own painter, and the headless backend uses the `RasterPainter` software rasterizer (fills, outlines, lines and dithers; no text or images). The dragged-item image for drag and drop (9.8) can call it. Docs: `pushrod-docs/docs/guides/rendering-to-images.md`; example: `cargo run --example render_to_image`.
 
 
 ### 1.36 (#484): Multiple windows: settle the application and window API before 1.0
@@ -2088,6 +2097,8 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 **Documentation.** Docusaurus page: `pushrod-docs/docs/layouts/flow.md` ("Flow", Layouts, new). Guides: 'Layouts' section. Rustdoc: `Flow`. Examples: Tag list example. Screenshots: Gallery tile.
 
 ### 5.11 (#471): Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons
+
+**Status:** done (#471). `pushrod::layout::LayoutDirection` (`Ltr`, `Rtl`, `FromLocale`, the default, from `Locale::is_rtl`) is set with `Engine::set_layout_direction` and per subtree with `Widget::set_layout_direction`, `WidgetCache::set_widget_direction` or `Widget::set_no_mirror`; the cache resolves `Widget::is_rtl` and emits `LayoutDirectionChanged`. Layout rectangles are mirrored in right-to-left containers (`Layout::mirrors`), composites opt in with `Composite::mirrors_parts` (list view, container, alert, menu bar), `Align::Leading`/`Trailing` and `TextJustify::Leading`/`Trailing` are the logical names (the old ones are aliases), and the slider, text field, menus, table view and expander mirror themselves. The tour renders every Showcase page right to left (`*-rtl.png` goldens). No tree view exists yet; it mirrors its indentation when built. Docs: `pushrod-docs/docs/concepts/right-to-left.md`; Showcase: Right-to-left Layout page.
 
 **Problem Statement.** Parley (1.18) shapes Arabic and Hebrew text correctly, but the layout around it stays left to right: labels on the left, scroll bars on the right, menus opening rightward. To a right-to-left reader the whole form reads backwards.
 
@@ -3390,6 +3401,8 @@ Like every widget, it can also receive application-defined custom events in `han
 **Sources.** [GEM AES object structure (flags, states, object tree)](https://www.seasip.info/Gem/aestruct.html)
 
 ### 9.12 (#472): Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling
+
+**Status:** done (#472). Backends deliver `InputEvent::Touch` (finger, phase, position, `TouchDevice::Direct` or `Indirect`) and wheel events with a fractional `precise` distance; the engine routes every finger of a touch to the widget under the first one as `Event::Touch` (class `EventMask::TOUCH`), turns a still single-finger tap on a touch screen into a left click, and emits `TouchRecognized` (`Tap`, `Drag`, `MultiFinger`). `pushrod::input::gestures::GestureController` reports `Pinch`, `Rotate`, `Pan`, `LongPress` and `Swipe`; `KineticScroller` and `KineticSettings` give `Container`, `ListView` and `TableView` smooth, touch-drag and kinetic scrolling, stopped by `Engine::set_reduced_motion` (`ReducedMotionChanged`) until 1.34 (#469) and 8.3 (#470) supply the system setting. `GestureRecording` records, saves and replays gestures headless. `pushrod-sdl2` converts finger events and precise wheel deltas; SDL3 follows with its backend (#135). The image viewer and canvas view (extra widgets 4.12, 4.14) don't exist yet; the Showcase's zoomable picture shows the pattern they use. Docs: `pushrod-docs/docs/events/gestures.md`; Showcase: Gestures page.
 
 **Problem Statement.** Trackpads and touch screens are how many people scroll and zoom, and Pushrod only understands mouse wheels and clicks: no pinch to zoom an image, no smooth trackpad scrolling, and scrolling that stops dead instead of coasting after a flick.
 
