@@ -21,6 +21,7 @@ and the tests in [`tests/conformance/`](https://github.com/KenSuenobu/rust-pushr
 | [Events](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/specs/events.md) | Vocabulary, phases, masks, engine events, and ordering | `events.rs` |
 | [Painting](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/specs/paint.md) | The `Painter` trait and the cache policy | `paint.rs` |
 | [Forms](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/specs/forms.md) | Modal dialogs and form layout; the form file format is specified when it lands | none yet |
+| [Windows](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/specs/windows.md) | The application and its windows: one engine per window, shared state, close requests, and the multi-window API planned for 1.x | `windows.rs` |
 
 ## Engine and design layer
 
@@ -50,6 +51,7 @@ Four rules keep them apart, and `boundaries.rs` fails when one is broken:
 | Events | Capture, target, then bubble order; `Stop` ends delivery in any phase; hover and semantic events reach one widget; widget and run-loop masks filter; broadcasts run parents first and report their recipients; engine events are emitted in order, reach only widgets that ask, and never loop; callbacks and the event loop see the same sequence |
 | Widgets | Defaults of a new widget; IDs are ordered and never reused; `get_as` returns the concrete type; a widget paints only when invalidated; hiding invalidates; parts are child widgets found by name and list |
 | Painting | Default cache policy; a painter reports a usable scale; paint calls arrive in order; frames blit cached textures; an expose re-blits and a scale change repaints |
+| Windows | Engines driven with one state share it; close requests, `Ui::shutdown`, senders, and modal dialogs stay in their own window; `Ui::quit` bypasses the close callbacks; window events carry no window ID |
 | Boundaries | The four rules above |
 
 ## Run the conformance tests

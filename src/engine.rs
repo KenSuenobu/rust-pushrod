@@ -252,7 +252,13 @@ type CloseCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>) -> CloseDecision>;
 type StartCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
 
 /// What an [`Engine::on_close_request`] callback decides when the user closes the window.
+///
+/// The decision is about the callback's own window: each window has its own [`Engine`], so it is
+/// asked only about that window.  More decisions may be added in a 1.x release (for example,
+/// hiding a tool window instead of closing it), so a `match` on it needs a `_` arm.  See the
+/// application and window spec (`docs/specs/windows.md`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum CloseDecision {
     /// Let the window close.  It closes once every callback has answered `Close`.
     #[default]
@@ -1024,17 +1030,24 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.focused()
     }
 
-    /// Stops the `Engine`.
+    /// Stops the `Engine`, which closes its window.
     ///
     /// The run loop finishes the current batch of events, then returns the application state from
     /// [`Engine::run`]; in the event-loop style, [`Engine::next_event`] returns `None`.
+    ///
+    /// It concerns this callback's window only.  With one window, closing it ends the
+    /// application, so it is the same as [`quit`](Ui::quit).  When multiple windows arrive in a
+    /// 1.x release, the other windows keep running.
     pub fn shutdown(&mut self) {
         *self.running = false;
     }
 
-    /// Stops the `Engine` at once, bypassing the [`Engine::on_close_request`] callbacks.  Call it
-    /// when the application has decided to quit, for example after the user chose *Don't Save*.
-    /// It is the same as [`shutdown`](Ui::shutdown).
+    /// Ends the application at once, bypassing the [`Engine::on_close_request`] callbacks.  Call
+    /// it when the application has decided to quit, for example after the user chose *Don't
+    /// Save*.
+    ///
+    /// With one window it is the same as [`shutdown`](Ui::shutdown).  When multiple windows
+    /// arrive in a 1.x release, it closes every window, not only this callback's.
     pub fn quit(&mut self) {
         self.shutdown();
     }

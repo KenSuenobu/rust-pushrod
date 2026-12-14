@@ -12,6 +12,7 @@ copies that directory and runs it to prove it keeps the same contracts.
 | [events.md](events.md) | The event vocabulary, phases, masks, engine events, and ordering | `tests/conformance/events.rs` |
 | [paint.md](paint.md) | The `Painter` trait and the cache policy | `tests/conformance/paint.rs` |
 | [forms.md](forms.md) | Forms, modal dialogs, and the form file format | `tests/conformance/forms.rs` |
+| [windows.md](windows.md) | The application and its windows: one engine per window, shared state, close requests, and the multi-window API planned for 1.x | `tests/conformance/windows.rs` |
 
 Run the suite with `cargo test --test conformance`; CI runs it with `cargo test --workspace`.
 

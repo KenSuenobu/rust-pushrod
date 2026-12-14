@@ -684,6 +684,8 @@ Like every widget, it can also receive application-defined custom events in `han
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/concepts/multiple-windows.md` ("Multiple windows", Concepts, new). Guides: Windows section. Rustdoc: Window API. Examples: Example with a second window. Screenshots: n/a.
 
+**Design.** Implement against [`docs/specs/windows.md`](specs/windows.md) (1.36 (#484)), which settles the shape for 1.0: `pushrod_sdl2::Application<S>` owns the windows and the state, `pushrod::window::WindowId`, `Ui::window()` and `Ui::app()`, `EngineEvent::WindowOpened` and `WindowClosed`, `Application::set_quit_on_last_window_closed`, and a separate-window dialog opened with a parent. `pushrod_sdl2::run` and `event_loop` stay the one-window case with the same signatures, and events gain no window field, so it ships in 1.x without breaking changes.
+
 ### 1.17 (#104): Per-state appearance: colors, border, and font for each visual state
 
 **Status:** done (#104). `WidgetCache` sets `HOVERED` and `PRESSED`; the `DRAG_OVER` flag and form-file storage wait for drag and drop and 6.2 (#61).
@@ -1248,6 +1250,8 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 **Technical Stack.** Rust, `src/engine.rs`, `pushrod-sdl2`
 
 **Documentation.** A `docs/specs/` page for the application and window model; update the application guide in `pushrod-docs/` if start-up code changes.
+
+**Status:** done (#484). The design is [`docs/specs/windows.md`](specs/windows.md): one `Engine` per window, one shared state, per-window close requests, `Ui::shutdown` closes a window and `Ui::quit` ends the application, and an `Application` with `WindowId` arrives in 1.x. `CloseDecision` is now `#[non_exhaustive]`; nothing else had to change, and start-up code is unchanged. Conformance: `tests/conformance/windows.rs`.
 
 ## Epic 2: Core dialog widgets (#12)
 
@@ -2962,7 +2966,7 @@ Pushrod is Apache-2.0 and ships the Open Sans font under the OFL, so dependency 
 
 - **Backend trait:** can grow only through methods with default implementations, so `pushrod-sdl3` (10.5 (#135)) arrives in a 1.x without breaking 1.0 backends or applications; no SDL types in the core or widget APIs.
 - **Form file format:** version 1 is frozen at 1.0; 1.x may only add (records, properties or widget types that older loaders skip), never remove or change; larger changes wait for 2.0 with a converter from version 1. Written into `FORM_FORMAT.md` and tested against committed version-1 sample forms.
-- **Planned 1.x additions:** confirm each can be added without breaking changes, or change the API now. This covers multiple windows (#82, shape in 1.36 (#484)), combo box (#53), spin box (#49), callback handles (#99), bindings (#98), right-to-left layout (#471) and theming (Epic 8).
+- **Planned 1.x additions:** confirm each can be added without breaking changes, or change the API now. This covers multiple windows (#82, shape in 1.36 (#484); its review is the "1.0 API review" table in [`docs/specs/windows.md`](specs/windows.md)), combo box (#53), spin box (#49), callback handles (#99), bindings (#98), right-to-left layout (#471) and theming (Epic 8).
 - **Mechanics:** `#[non_exhaustive]` enums and option structs where they will grow, builders instead of public fields, sealed traits where outside implementations aren't supported, no unintended public dependency types, and `cargo semver-checks` in CI.
 - **MSRV policy:** stays near the latest stable; raising it is allowed in a minor release.
 - **Out of scope:** a `no_std` core (10.3 (#107)) is dropped.
