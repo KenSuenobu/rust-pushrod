@@ -24,6 +24,7 @@
 
 use super::WidgetCache;
 use crate::event::{EngineEvent, Event, EventCtx, EventPhase, Propagation};
+use crate::filter::InputFilter;
 use crate::focus::{FocusRing, FocusSource};
 use crate::input::{Key, Modifiers};
 use crate::widget::{Behavior, ROOT_WIDGET_ID, VisualState, WidgetId};
@@ -294,7 +295,7 @@ impl WidgetCache {
     /// [`WidgetCache::open_popup`]), or the top pop-up itself when the focus is elsewhere;
     /// with no pop-up open, the focused `Widget`, or with no focus the root of the top modal
     /// dialog (the window's root when no dialog is open).
-    pub(super) fn key_target(&self) -> WidgetId {
+    pub(crate) fn key_target(&self) -> WidgetId {
         let focused = self.focused_widget_id.filter(|&id| self.can_focus(id));
 
         if let Some(popup) = self.top_popup() {
@@ -605,12 +606,14 @@ impl WidgetCache {
     /// * `modifiers` - The modifier keys held.
     /// * `repeat` - `true` if this is an auto-repeat.
     /// * `ctx` - The context collecting generated events.
+    /// * `filter` - The event filters, which see the key press first.
     pub(super) fn handle_key_down(
         &mut self,
         key: Key,
         modifiers: Modifiers,
         repeat: bool,
         ctx: &mut EventCtx,
+        filter: &mut InputFilter<'_>,
     ) {
         let target = self.key_target();
         let event = Event::KeyPressed {
@@ -620,7 +623,7 @@ impl WidgetCache {
             repeat,
         };
 
-        if self.propagate_with(target, &event, ctx) == Propagation::Stop {
+        if self.propagate_filtered(target, &event, ctx, filter) == Propagation::Stop {
             return;
         }
 

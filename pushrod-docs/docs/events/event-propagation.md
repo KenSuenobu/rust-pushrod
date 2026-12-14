@@ -17,6 +17,8 @@ flowchart TD
     C -. "Propagation::Stop" .-> S
 ```
 
+Before the first phase, [event filters](./event-filters.md) may watch or swallow the event.
+
 ## What propagates
 
 | Propagates | Does not propagate |

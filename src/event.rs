@@ -92,6 +92,7 @@ use crate::action::ActionId;
 use crate::animation::{AnimationId, AnimationRequest, Easing};
 use crate::dnd::DragPayload;
 use crate::error::Error;
+use crate::filter::{FilterId, FilterTarget};
 use crate::geometry::{Point, Size, Vector};
 use crate::input::{Key, Modifiers, MouseButton, TouchDevice, TouchPhase};
 use crate::pointer::{Busy, PointerShape, PointerStyle};
@@ -471,6 +472,12 @@ pub enum EngineEventKind {
     ReducedMotionChanged,
     /// See [`EngineEvent::TouchRecognized`].
     TouchRecognized,
+    /// See [`EngineEvent::EventFilterAdded`].
+    EventFilterAdded,
+    /// See [`EngineEvent::EventFilterRemoved`].
+    EventFilterRemoved,
+    /// See [`EngineEvent::EventFiltered`].
+    EventFiltered,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1003,6 +1010,31 @@ pub enum EngineEvent {
         /// What the touch turned out to be.
         gesture: TouchGesture,
     },
+    /// An event filter was installed with
+    /// [`Engine::add_event_filter`](crate::engine::Engine::add_event_filter).
+    EventFilterAdded {
+        /// The new filter.
+        filter: FilterId,
+        /// What it watches.
+        target: FilterTarget,
+    },
+    /// An event filter was taken out, with
+    /// [`Engine::remove_event_filter`](crate::engine::Engine::remove_event_filter) or because
+    /// the `Widget` it watched was removed.
+    EventFilterRemoved {
+        /// The filter.
+        filter: FilterId,
+    },
+    /// An event filter swallowed an input event: no `Widget` received it.  See the
+    /// [`filter`](crate::filter) module.
+    EventFiltered {
+        /// The filter that answered [`Propagation::Stop`].
+        filter: FilterId,
+        /// The `Widget` the event was for.
+        target: WidgetId,
+        /// The kind of event swallowed.
+        kind: EventKind,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1099,6 +1131,9 @@ impl EngineEvent {
             EngineEvent::LayoutDirectionChanged { .. } => EngineEventKind::LayoutDirectionChanged,
             EngineEvent::ReducedMotionChanged { .. } => EngineEventKind::ReducedMotionChanged,
             EngineEvent::TouchRecognized { .. } => EngineEventKind::TouchRecognized,
+            EngineEvent::EventFilterAdded { .. } => EngineEventKind::EventFilterAdded,
+            EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
+            EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,
         }
     }
 }

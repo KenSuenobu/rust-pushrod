@@ -27,6 +27,7 @@
 
 use super::WidgetCache;
 use crate::event::{EngineEvent, Event, EventCtx, TouchGesture};
+use crate::filter::InputFilter;
 use crate::geometry::{Point, Vector};
 use crate::input::gestures::TAP_SLOP;
 use crate::input::{InputEvent, MouseButton, TouchDevice, TouchPhase};
@@ -108,6 +109,7 @@ impl WidgetCache {
     /// * `position` - Where the finger is, in window coordinates.
     /// * `device` - A touch screen or a trackpad.
     /// * `ctx` - The context the `Widget`s handle the event with.
+    /// * `filter` - The event filters, which see the touch first.
     ///
     /// # Returns
     ///
@@ -120,6 +122,7 @@ impl WidgetCache {
         position: Point,
         device: TouchDevice,
         ctx: &mut EventCtx,
+        filter: &mut InputFilter<'_>,
     ) -> Option<(WidgetId, Point)> {
         if phase == TouchPhase::Down {
             self.touch_down(finger, position, device);
@@ -135,7 +138,7 @@ impl WidgetCache {
         }
 
         if self.get(target).is_some() {
-            self.propagate_with(
+            self.propagate_filtered(
                 target,
                 &Event::Touch {
                     id: target,
@@ -145,6 +148,7 @@ impl WidgetCache {
                     device,
                 },
                 ctx,
+                filter,
             );
         }
 
@@ -270,11 +274,17 @@ impl WidgetCache {
     ///
     /// * `target` - The `Widget` the touch went to.
     /// * `at` - Where the finger touched down.
+    /// * `filter` - The event filters, which see the click's events too.
     ///
     /// # Returns
     ///
     /// The events the `Widget`s generated, in order.
-    pub(super) fn tap(&mut self, target: WidgetId, at: Point) -> Vec<Event> {
+    pub(super) fn tap(
+        &mut self,
+        target: WidgetId,
+        at: Point,
+        filter: &mut InputFilter<'_>,
+    ) -> Vec<Event> {
         let mut events = Vec::new();
 
         for input in [
@@ -290,7 +300,7 @@ impl WidgetCache {
                 clicks: 1,
             },
         ] {
-            events.extend(self.route_input(input));
+            events.extend(self.route_input(input, filter));
         }
 
         self.queue_event(Event::Engine(EngineEvent::TouchRecognized {

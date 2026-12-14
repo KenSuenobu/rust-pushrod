@@ -61,7 +61,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Fixes to MVP widgets (done):** #431, #432, #434, #436, #437, #438, #439, #457.
 - **Safety-critical hardening (done):** GPU reset recovery 1.30 (#452), grapheme editing (#453), texture lifetime safety 7.11 (#454), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462). The checks by hand for #452 (Windows) and #439 (Windows, macOS, Linux) are done before the tag.
 - **API freeze:** application lifecycle 1.11 (#26, done), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
-- **Core:** layers and invalidation 1.20 (#113, done), event filters 9.3 (#95), drawing modes 10.1 (#105), flow layout 5.10 (#121), and design-mode hooks 6.9 (#68). The design-mode hooks are in 1.0 because they change how events reach widgets, which is the change most likely to break the API once Chassis is built on it.
+- **Core:** layers and invalidation 1.20 (#113, done), event filters 9.3 (#95, done), drawing modes 10.1 (#105), flow layout 5.10 (#121), and design-mode hooks 6.9 (#68). The design-mode hooks are in 1.0 because they change how events reach widgets, which is the change most likely to break the API once Chassis is built on it.
 - **Widgets:** tooltips 2.13 (#77).
 - **Polish:** pointer shapes 9.9 (#101, done), keyboard-only focus ring 1.31 (#465, done), form validation 6.14 (#466), remembered window and layout state 1.32 (#467, done), locale 1.33 (#468, done).
 
@@ -3146,6 +3146,8 @@ SystemEvent(id, sdl_event) ->  PointerPressed / PointerReleased / PointerMoved {
 **Sources.** [GTK 4: input handling (event controllers, capture/target/bubble phases)](https://docs.gtk.org/gtk4/input-handling.html); [Qt: The Event System (accept/ignore, event filters, posting custom events)](https://doc.qt.io/qt-6/eventsandfilters.html)
 
 ### 9.3 (#95): Event filters: observe or intercept another widget's events
+
+**Status:** done (#95).
 
 **Problem Statement.** Sometimes one object must watch or change another's input without subclassing it: a dialog changing Return handling in a field, a global shortcut layer, Chassis design mode, input recording for tests.
 

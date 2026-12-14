@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#95] Event filters: watch or swallow another widget's input [kenji]
+
 ### Changed
 
 - [0] Chassis v3 roadmap proposed in docs/ROADMAP_CHASSIS_V3.md for review, revised 2026-12-08: IDE debugging hand-off, IDE bridges, project targets, and the code editor tier 2 moved last [kenji]

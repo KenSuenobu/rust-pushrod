@@ -64,8 +64,9 @@ use crate::dnd::{DragPayload, DragSource, DropTarget};
 use crate::error::Result;
 use crate::event::{
     CustomEvent, EngineEvent, EngineEventKind, Event, EventKind, EventMask, EventTarget, MaskScope,
-    engine_filter_accepts,
+    Propagation, engine_filter_accepts,
 };
+use crate::filter::{FilterId, FilterTarget, Filters, InputFilter};
 use crate::focus::FocusRing;
 use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
@@ -1286,6 +1287,8 @@ pub struct Engine<S = ()> {
     locale_chosen: bool,
     /// The keys of Pushrod's own strings the loaded resource sets replace.
     resource_strings: Vec<String>,
+    /// The installed event filters; see [`Engine::add_event_filter`].
+    filters: Filters<S>,
 }
 
 /// What the backend was last asked to show as the pointer, so it is asked again only when
@@ -1390,6 +1393,7 @@ impl<S> Engine<S> {
             layout_state: StateStore::default(),
             locale_chosen: false,
             resource_strings: Vec::new(),
+            filters: Filters::default(),
         }
     }
 
@@ -3454,6 +3458,107 @@ impl<S> Engine<S> {
         )
     }
 
+    /// Installs an event filter, which sees the input for `target` before any `Widget` does and
+    /// may swallow it.  See the [`filter`](crate::filter) module for which events filters see.
+    ///
+    /// Filters run before the capture phase, in the order installed; the first to answer
+    /// [`Propagation::Stop`] ends delivery, and later filters do not see the event.  They run for
+    /// input routed by [`Engine::dispatch`], [`Engine::run`], and
+    /// [`Engine::next_event_with`].  [`Engine::next_event`] has no application state to give
+    /// them, so it runs none, as it runs no callbacks.
+    ///
+    /// A filter on a `Widget` that does not exist never runs.  When the watched `Widget` is
+    /// removed, its filters are taken out.
+    ///
+    /// # Arguments
+    ///
+    /// * `target` - What the filter watches.
+    /// * `filter` - Called with the application state, a [`Ui`] handle, and the event.  Answer
+    ///   [`Propagation::Continue`] to let the event through, or [`Propagation::Stop`] to swallow
+    ///   it.
+    ///
+    /// # Returns
+    ///
+    /// The [`FilterId`], for [`Engine::remove_event_filter`].  Queues
+    /// [`EngineEvent::EventFilterAdded`].
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::event::{Event, Propagation};
+    /// use pushrod::filter::FilterTarget;
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::{InputEvent, Key, Modifiers};
+    ///
+    /// let mut engine: Engine<Vec<Key>> = Engine::new(size(320, 200), 30);
+    ///
+    /// // Record every key press, and swallow the Escape key.
+    /// let filter = engine.add_event_filter(FilterTarget::Application, |keys, _ui, event| {
+    ///     let Event::KeyPressed { key, .. } = event else {
+    ///         return Propagation::Continue;
+    ///     };
+    ///
+    ///     keys.push(*key);
+    ///
+    ///     if *key == Key::Escape {
+    ///         Propagation::Stop
+    ///     } else {
+    ///         Propagation::Continue
+    ///     }
+    /// });
+    /// let mut keys = Vec::new();
+    ///
+    /// engine.dispatch(
+    ///     InputEvent::KeyDown {
+    ///         key: Key::Escape,
+    ///         modifiers: Modifiers::empty(),
+    ///         repeat: false,
+    ///     },
+    ///     &mut keys,
+    /// );
+    ///
+    /// assert_eq!(keys, [Key::Escape]);
+    /// assert!(engine.remove_event_filter(filter));
+    /// ```
+    pub fn add_event_filter<F>(&mut self, target: FilterTarget, filter: F) -> FilterId
+    where
+        F: FnMut(&mut S, &mut Ui<S>, &Event) -> Propagation + 'static,
+    {
+        let id = self.filters.add(target, Box::new(filter));
+
+        self.widget_cache
+            .queue_event(Event::Engine(EngineEvent::EventFilterAdded {
+                filter: id,
+                target,
+            }));
+
+        id
+    }
+
+    /// Takes out an event filter installed with [`Engine::add_event_filter`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The filter.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it was installed; `false` if it was never installed or has already been taken
+    /// out.  Queues [`EngineEvent::EventFilterRemoved`] when `true`.
+    pub fn remove_event_filter(&mut self, id: FilterId) -> bool {
+        let removed = self.filters.remove(id);
+
+        if removed {
+            self.widget_cache
+                .queue_event(Event::Engine(EngineEvent::EventFilterRemoved {
+                    filter: id,
+                }));
+        }
+
+        removed
+    }
+
     /// Registers a callback that receives every event the `Widget`s generate.
     ///
     /// These callbacks run after the `Widget`-specific callbacks for the same event, in the order
@@ -3941,7 +4046,7 @@ impl<S> Engine<S> {
         self.start(state);
         self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
 
-        let routed = self.route(event);
+        let routed = self.route(event, Some(&mut *state));
 
         for pushrod_event in self.expand_custom(routed) {
             self.fire(&pushrod_event, state);
@@ -3994,9 +4099,18 @@ impl<S> Engine<S> {
     }
 
     /// Routes a single input event to the `Widget`s and returns the `Event`s they
-    /// generated, without calling any callbacks.  Window-level events (quit, expose, resize) are
-    /// handled here.
-    fn route(&mut self, event: InputEvent) -> Vec<Event> {
+    /// generated, without calling any callbacks other than the event filters.  Window-level
+    /// events (quit, expose, resize) are handled here.
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The input event.
+    /// * `state` - The application state for the event filters, or `None` to run none.
+    ///
+    /// # Returns
+    ///
+    /// The generated events, in order.
+    fn route(&mut self, event: InputEvent, mut state: Option<&mut S>) -> Vec<Event> {
         // Secure event input follows the window's activation, even with window events masked.
         if let InputEvent::FocusChanged(focused) = event {
             self.window_active = focused;
@@ -4017,7 +4131,21 @@ impl<S> Engine<S> {
                 .actions
                 .find_shortcut(&self.widget_cache, *key, *modifiers)
         {
-            self.actions.trigger(&mut self.widget_cache, action);
+            // Event filters come before shortcuts, so a filter can swallow one.
+            let target = self.widget_cache.key_target();
+            let press = Event::KeyPressed {
+                id: target,
+                key: *key,
+                modifiers: *modifiers,
+                repeat: false,
+            };
+
+            if self.with_filters(state, |widgets, filter| filter(widgets, target, &press))
+                == Propagation::Continue
+            {
+                self.actions.trigger(&mut self.widget_cache, action);
+            }
+
             return Vec::new();
         }
 
@@ -4079,8 +4207,51 @@ impl<S> Engine<S> {
                 Vec::new()
             }
 
-            remaining_event => self.widget_cache.handle_event(remaining_event),
+            remaining_event => self.with_filters(state.take(), |widgets, filter| {
+                widgets.handle_event_filtered(remaining_event, filter)
+            }),
         }
+    }
+
+    /// Runs `route` with the event filters in the form the [`WidgetCache`] calls them.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state for the filters, or `None` to run none.
+    /// * `route` - Routes input, given the `Widget` tree and the filters.
+    ///
+    /// # Returns
+    ///
+    /// What `route` returned.
+    fn with_filters<R>(
+        &mut self,
+        state: Option<&mut S>,
+        route: impl FnOnce(&mut WidgetCache, &mut InputFilter<'_>) -> R,
+    ) -> R {
+        let Some(state) = state.filter(|_| !self.filters.is_empty()) else {
+            return route(&mut self.widget_cache, &mut |_, _, _| Propagation::Continue);
+        };
+
+        route(&mut self.widget_cache, &mut |widgets, target, event| {
+            self.filters.run(widgets, target, event, |filter, widgets| {
+                let mut ui = Ui {
+                    widgets,
+                    running: &mut self.running,
+                    event_mask: &mut self.event_mask,
+                    posted: &mut self.posted,
+                    timers: &mut self.timers,
+                    modals: &mut self.modal_callbacks,
+                    resources: &self.resources,
+                    actions: &mut self.actions,
+                    undo: &mut self.undo,
+                    title: &mut self.title,
+                    layout_state: &mut self.layout_state,
+                    locale_chosen: &mut self.locale_chosen,
+                };
+
+                filter(state, &mut ui, event)
+            })
+        })
     }
 
     /// Runs the dismissal callback of a modal dialog that just closed, before the other
@@ -4620,6 +4791,11 @@ impl<S> Engine<S> {
         // the callbacks registered on it can never run again.
         if let Event::Removed { id } = event {
             self.registry.retain(|(widget, _), _| widget != id);
+
+            for filter in self.filters.forget(*id) {
+                self.widget_cache
+                    .queue_event(Event::Engine(EngineEvent::EventFilterRemoved { filter }));
+            }
         }
     }
 
@@ -4904,7 +5080,11 @@ impl<S> Engine<S> {
         mut state: Option<&mut S>,
     ) -> Option<Event> {
         loop {
-            if let Some(event) = self.next_queued(&mut events.queue, events.backend.as_mut()) {
+            if let Some(event) = self.next_queued(
+                &mut events.queue,
+                events.backend.as_mut(),
+                state.as_deref_mut(),
+            ) {
                 return Some(event);
             }
 
@@ -5032,11 +5212,17 @@ impl<S> Engine<S> {
     ///
     /// * `queue` - The generated and raw events waiting to be returned.
     /// * `backend` - The backend whose clipboard answers the paste requests each raw event makes.
+    /// * `state` - The application state for the event filters, or `None` to run none.
     ///
     /// # Returns
     ///
     /// The next event, or `None` if the queue is empty and nothing more is pending.
-    fn next_queued(&mut self, queue: &mut EventQueue, backend: &mut dyn Backend) -> Option<Event> {
+    fn next_queued(
+        &mut self,
+        queue: &mut EventQueue,
+        backend: &mut dyn Backend,
+        mut state: Option<&mut S>,
+    ) -> Option<Event> {
         loop {
             if let Some(event) = queue.pending.pop_front() {
                 return Some(event);
@@ -5053,7 +5239,7 @@ impl<S> Engine<S> {
 
             self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
 
-            let routed = self.route(raw);
+            let routed = self.route(raw, state.as_deref_mut());
 
             // No application state here: undo and redo requests go only to bound actions.
             self.run_history_requests(None);
@@ -5158,7 +5344,7 @@ mod parity_tests {
 
         let mut backend = HeadlessBackend::new(size(400, 200));
 
-        while let Some(event) = by_loop.next_queued(&mut queue, &mut backend) {
+        while let Some(event) = by_loop.next_queued(&mut queue, &mut backend, None) {
             by_loop.fire(&event, &mut count);
             returned.push(format!("cb:{:?}", event));
         }
@@ -5179,7 +5365,7 @@ mod parity_tests {
 
         engine.set_event_mask(EventMask::NONE);
 
-        assert!(engine.next_queued(&mut queue, &mut backend).is_some());
+        assert!(engine.next_queued(&mut queue, &mut backend, None).is_some());
         assert!(log.borrow().is_empty());
     }
 }
