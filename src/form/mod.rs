@@ -39,7 +39,7 @@ pub mod writer;
 
 pub use format::{
     ChildLayout, FORMAT_VERSION, FormEntry, FormError, FormFile, FormIndex, FormValue, ImageEntry,
-    LayoutSpec, MAGIC, NO_OBJECT, ObjectRecord, Property, Symbol, SymbolKind,
+    LayoutSpec, MAGIC, MAX_DECODED_SIZE, NO_OBJECT, ObjectRecord, Property, Symbol, SymbolKind,
 };
 pub use loader::FormHandle;
 pub use resources::{

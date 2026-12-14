@@ -43,6 +43,7 @@
 
 use super::resources::{Resources, read_form_ids, write_form_ids};
 use crate::color::Color;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -54,6 +55,20 @@ pub const FORMAT_VERSION: u16 = 1;
 
 /// The object number that means "no object" (no parent, no child, no sibling).
 pub const NO_OBJECT: u32 = u32::MAX;
+
+/// The most memory, in bytes, that [`FormFile::from_bytes`] spends on what one file *refers to*
+/// rather than holds: 64 MiB.
+///
+/// A file stores each string once, in its string pool, and each property block once, but any
+/// number of objects, forms, symbols, and properties may refer to the same string or block.  The
+/// reader copies a string each time something names it and decodes a block each time an object
+/// points at it, so a small file could otherwise ask for gigabytes.  Every such copy (the string's
+/// bytes, and the size of each decoded property) counts against this limit, and a file that goes
+/// over it is rejected with [`FormError::TooLarge`].
+///
+/// Everything else the reader builds is at most a small multiple of the file's own size: entry
+/// counts are checked against the bytes that remain, and image and resource data are copied once.
+pub const MAX_DECODED_SIZE: usize = 64 * 1024 * 1024;
 
 /// The property-block offset that means "this object has no properties".
 const NO_PROPERTIES: u32 = u32::MAX;
@@ -120,7 +135,9 @@ pub enum FormError {
         /// What is wrong.
         message: String,
     },
-    /// A value is too large for the format (more than `u32::MAX` entries or bytes).
+    /// A value is too large for the format (more than `u32::MAX` entries or bytes), or a file
+    /// being read would need more than [`MAX_DECODED_SIZE`] bytes of decoded strings and
+    /// properties.
     TooLarge {
         /// What was too large.
         what: &'static str,
@@ -875,7 +892,9 @@ impl FormFile {
     /// # Errors
     ///
     /// A [`FormError`] describing why the bytes are not a valid form file: a wrong magic, a newer
-    /// version, a truncated section, or an inconsistent table.
+    /// version, a truncated section, or an inconsistent table.  [`FormError::TooLarge`] when the
+    /// strings and properties the file refers to would take more than [`MAX_DECODED_SIZE`] bytes
+    /// to decode.  Nothing panics on malformed input.
     pub fn from_bytes(bytes: &[u8]) -> Result<FormFile, FormError> {
         if bytes.len() < 4 || bytes[0..4] != MAGIC {
             return Err(FormError::BadMagic);
@@ -1059,20 +1078,49 @@ impl StringPool {
     }
 }
 
-/// The strings a reader decoded.
-struct ReadPool(Vec<String>);
+/// The strings a reader decoded, and what is left of the file's [`MAX_DECODED_SIZE`] budget.
+struct ReadPool {
+    strings: Vec<String>,
+    budget: Cell<usize>,
+}
 
 impl ReadPool {
-    /// Returns string `n`, or an error when the number is out of range.
+    /// Returns a copy of string `n`, charging its length to the budget.
+    ///
+    /// # Errors
+    ///
+    /// [`FormError::Invalid`] when the number is out of range, and [`FormError::TooLarge`] when
+    /// the copy would go over the budget.
     fn get(&self, n: u32) -> Result<String, FormError> {
-        self.0
+        let s = self
+            .strings
             .get(n as usize)
-            .cloned()
-            .ok_or_else(|| FormError::invalid(format!("string {n} does not exist")))
+            .ok_or_else(|| FormError::invalid(format!("string {n} does not exist")))?;
+
+        self.spend(s.len())?;
+        Ok(s.clone())
+    }
+
+    /// Charges `n` bytes of decoded data to the budget.
+    ///
+    /// # Errors
+    ///
+    /// [`FormError::TooLarge`] when fewer than `n` bytes are left.
+    fn spend(&self, n: usize) -> Result<(), FormError> {
+        let left = self
+            .budget
+            .get()
+            .checked_sub(n)
+            .ok_or(FormError::TooLarge {
+                what: "the decoded form (strings and properties)",
+            })?;
+
+        self.budget.set(left);
+        Ok(())
     }
 }
 
-/// Decodes the string pool section.
+/// Decodes the string pool section, with a fresh [`MAX_DECODED_SIZE`] budget.
 fn read_strings(bytes: &[u8]) -> Result<ReadPool, FormError> {
     let mut r = Reader::new(bytes, "string pool");
     let count = r.count(4)?;
@@ -1083,7 +1131,10 @@ fn read_strings(bytes: &[u8]) -> Result<ReadPool, FormError> {
             .map_err(|_| FormError::invalid("a string is not valid UTF-8"))?;
         out.push(text.to_string());
     }
-    Ok(ReadPool(out))
+    Ok(ReadPool {
+        strings: out,
+        budget: Cell::new(MAX_DECODED_SIZE),
+    })
 }
 
 /// Appends one property as a tag-length-value entry.
@@ -1176,6 +1227,8 @@ fn read_property_block(
         let tag = r.u16()?;
         let len = r.u32()? as usize;
         let mut body = Reader::new(r.take(len)?, "property");
+        // Many objects may point at one block, so each decoded property counts.
+        pool.spend(std::mem::size_of::<Property>())?;
         let property = match tag {
             tag::NAMED => read_named(&mut body, pool)?,
             tag::LAYOUT => {
