@@ -28,6 +28,7 @@ mod check_box;
 mod dialogs;
 mod expander;
 mod file_chooser;
+mod flow;
 mod focus;
 mod form_layout;
 mod form_validation;
@@ -96,6 +97,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);
     registry.register(form_layout::FormLayoutPage);
+    registry.register(flow::FlowPage);
     registry.register(right_to_left::RightToLeftPage);
     registry.register(resource_form::ResourceFormPage);
     registry.register(form_validation::FormValidationPage);

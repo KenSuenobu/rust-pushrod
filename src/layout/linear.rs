@@ -308,15 +308,15 @@ impl Linear {
 
 /// One child's lengths along the main axis, margin included.
 #[derive(Debug, Copy, Clone)]
-struct Share {
+pub(super) struct Share {
     /// The smallest length.
-    min: u32,
+    pub(super) min: u32,
     /// The wanted length.
-    preferred: u32,
+    pub(super) preferred: u32,
     /// The largest length.
-    max: u32,
+    pub(super) max: u32,
     /// Its share of extra space.
-    stretch: u32,
+    pub(super) stretch: u32,
 }
 
 /// Divides the main-axis room between children.
@@ -355,7 +355,7 @@ fn distribute(room: u32, shares: &[Share]) -> Vec<u32> {
 /// * `lengths` - The children's lengths, changed in place.
 /// * `shares` - Each child's limits and stretch.
 /// * `extra` - The length to give out.
-fn grow(lengths: &mut [u32], shares: &[Share], mut extra: u64) {
+pub(super) fn grow(lengths: &mut [u32], shares: &[Share], mut extra: u64) {
     while extra > 0 {
         let open: Vec<usize> = (0..shares.len())
             .filter(|&i| shares[i].stretch > 0 && lengths[i] < shares[i].max)

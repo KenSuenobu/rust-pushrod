@@ -206,6 +206,34 @@ fn the_form_layout_reflows_when_the_form_is_narrowed() {
 }
 
 #[test]
+fn the_flow_layout_wraps_its_tags_and_reflows_when_narrowed() {
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Flow Layout");
+    let slider = children_of_type::<Slider>(&mut engine, root)[0];
+    let wide = children_of_type::<Panel>(&mut engine, root)[0];
+    let tags = engine.widgets().children_of(wide).to_vec();
+    let rows = |engine: &mut Engine<ShowcaseState>| {
+        let mut tops: Vec<i32> = tags
+            .iter()
+            .map(|id| engine.widgets().get(*id).unwrap().get_origin().y)
+            .collect();
+
+        tops.dedup();
+        tops.len()
+    };
+
+    assert_eq!(rows(&mut engine), 2, "as in the mockup's wide panel");
+
+    // Press the far left of the slider's track: the knob jumps to the narrowest width.
+    let origin = engine.widgets().absolute_origin(slider);
+
+    click_at(&mut engine, &mut state, point(origin.x + 1, origin.y + 12));
+    settle(&mut engine);
+
+    assert!(rows(&mut engine) > 3, "a narrow panel wraps onto more rows");
+}
+
+#[test]
 fn a_dialog_page_button_opens_a_modal_alert_and_reports_the_choice() {
     let (mut engine, mut state) = start();
     let root = open(&mut engine, &mut state, "Dialogs and Alerts");

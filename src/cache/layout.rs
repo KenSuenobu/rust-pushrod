@@ -195,8 +195,19 @@ impl WidgetCache {
             }
         }
 
+        let mut arranged = Vec::new();
+        let mut reflowed = BTreeSet::new();
+
         while let Some((_, container)) = arrange.pop_first() {
-            self.arrange_container(container, p, &mut arrange);
+            if self.arrange_container(container, p, &mut arrange, &mut reflowed)
+                && !arranged.contains(&container)
+            {
+                arranged.push(container);
+            }
+        }
+
+        for container in arranged {
+            self.queue_event(Event::Engine(EngineEvent::LayoutChanged { container }));
         }
     }
 
@@ -262,21 +273,32 @@ impl WidgetCache {
     /// not invalidated; the frame copies its cached texture to the new place.  A child that was
     /// resized is repainted, and if it is a container, arranged in turn.
     ///
+    /// A layout's height can depend on its width ([`Flow`](crate::layout::Flow)), and a child
+    /// is measured before its width is known.  So a child with a layout whose width changed is
+    /// measured again; if its hint changed, its ancestors are measured and arranged again.
+    /// Each child is measured again at most once per pass, so the pass always ends.
+    ///
     /// # Arguments
     ///
     /// * `container` - A container with a layout.
     /// * `p` - The measuring painter.
     /// * `arrange` - The containers still to arrange; resized containers are added.
+    /// * `reflowed` - The containers already measured again for a new width.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the container was arranged; `false` if it has no layout.
     fn arrange_container(
         &mut self,
         container: WidgetId,
         p: &mut dyn Painter,
         arrange: &mut BTreeSet<(usize, WidgetId)>,
-    ) {
+        reflowed: &mut BTreeSet<WidgetId>,
+    ) -> bool {
         let infos = self.child_infos(container, p);
         let Size { w, h } = self.layout_area(container);
         let Some(layout) = self.cache[container as usize].core().layout_ref() else {
-            return;
+            return false;
         };
         let mut rects = layout.arrange(&infos, Rect::new(0, 0, w, h));
 
@@ -286,7 +308,10 @@ impl WidgetCache {
             }
         }
 
+        let mut widened = Vec::new();
+
         for (info, rect) in infos.iter().zip(rects) {
+            let width = self.layout_area(info.id).w;
             let (moved, resized) = self.cache[info.id as usize].core_mut().place(rect);
 
             if moved || resized {
@@ -296,9 +321,19 @@ impl WidgetCache {
             if resized && self.cache[info.id as usize].has_layout() {
                 arrange.insert((self.depth(info.id), info.id));
             }
+
+            if self.cache[info.id as usize].has_layout() && self.layout_area(info.id).w != width {
+                widened.push(info.id);
+            }
         }
 
-        self.queue_event(Event::Engine(EngineEvent::LayoutChanged { container }));
+        for child in widened {
+            if reflowed.insert(child) {
+                self.measure_upward(child, p, arrange);
+            }
+        }
+
+        true
     }
 
     /// Returns the size of the area a container's layout places its children on: its child
