@@ -114,6 +114,20 @@ pub(crate) fn page_root(ui: &mut ShowcaseUi<'_>, page_size: Size) -> WidgetId {
     ui.widgets().add(Box::new(PageRoot::new(page_size)))
 }
 
+/// Names a widget so its layout state (split positions, column widths, the selected tab, an
+/// expander's state) is remembered between launches; see `pushrod::state`.
+///
+/// # Arguments
+///
+/// * `ui` - The callback handle.
+/// * `id` - The widget.
+/// * `name` - Its name, unique in the Showcase, such as `split_view.mail`.
+pub(crate) fn remember(ui: &mut ShowcaseUi<'_>, id: WidgetId, name: &str) {
+    if let Some(widget) = ui.widgets().get_mut(id) {
+        widget.set_name(Some(name));
+    }
+}
+
 /// Adds a plain text label.
 ///
 /// # Arguments

@@ -11,14 +11,18 @@ An application has two moments it often needs to handle: the start, before anyth
 flowchart TD
     A["Engine::run (or the first dispatch)"] --> B["on_start callbacks run once"]
     B --> C["EngineEvent::Started"]
-    C --> D["First frame is drawn"]
+    C --> R["Remembered state restored (EngineEvent::StateRestored)"]
+    R --> D["First frame is drawn"]
     D --> E["User closes the window"]
     E --> F{"on_close_request callbacks"}
     F -- "all answer Close" --> G["Engine stops"]
     F -- "any answers Stay" --> H["EngineEvent::CloseVetoed"]
     H --> D
     I["ui.quit()"] --> G
+    G --> S["State saved (EngineEvent::StateSaved)"]
 ```
+
+With a state file (`engine.set_application_name("My App")`), the window's size and position and the widgets' layout state are restored when the run loop starts and saved when it stops. See [Remembering window and layout state](../guides/remembering-state.md).
 
 ## Startup
 

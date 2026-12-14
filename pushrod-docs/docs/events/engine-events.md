@@ -75,6 +75,8 @@ flowchart TD
 | `TextureEvicted { id, bytes }` | The texture of widget `id`, which was not drawn on that frame, was freed to keep within the texture memory budget. It is repainted when it is next shown. |
 | `Started { callbacks }` | The `on_start` callbacks ran, once, before the first frame. See [Application lifecycle](../concepts/application-lifecycle.md). |
 | `CloseVetoed` | An `on_close_request` callback answered `CloseDecision::Stay`, so the window stays open. |
+| `StateSaved { path, widgets }` | The window and layout state was written to `path`, with `widgets` named widgets, on close or by `save_state`. See [Remembering window and layout state](../guides/remembering-state.md). |
+| `StateRestored { path, widgets, window }` | Remembered state was read from `path` and given back to `widgets` named widgets (and the window, when `window` is `true`), at start, after a form loaded, or by `restore_state`. Not sent before the first save. |
 | `PointerShapeChanged { shape }` | The pointer's shape changed. See [Pointer shapes](./pointer-shapes.md). |
 | `PointerVisibilityChanged { visible }` | The pointer was hidden because text was typed into a text field, or shown again when the mouse moved. |
 | `PointerStyleChanged { style }` | `set_pointer_style` switched between Pushrod's pointer set and the system pointers. |

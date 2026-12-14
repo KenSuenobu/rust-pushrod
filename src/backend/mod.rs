@@ -38,6 +38,7 @@ use crate::geometry::{Rect, Size};
 use crate::input::{InputEvent, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter};
 use crate::pointer::PointerRequest;
+use crate::state::WindowPlacement;
 use crate::widget::WidgetId;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -121,6 +122,39 @@ pub trait Backend {
     /// * `size` - The minimum size in logical pixels.
     fn set_minimum_window_size(&mut self, size: Size) {
         let _ = size;
+    }
+
+    /// Returns where the window is and how it is shown, for the remembered window state (see the
+    /// [`state`](crate::state) module).  A backend that cannot tell returns `None` (the default),
+    /// and the window's placement is not saved.
+    ///
+    /// # Returns
+    ///
+    /// The window's position, size, maximized state and display, or `None`.
+    fn window_placement(&self) -> Option<WindowPlacement> {
+        None
+    }
+
+    /// Returns the bounds of each display, the main display first, in the desktop's logical
+    /// coordinates.  The engine moves a restored window onto one of them (see
+    /// [`fit_window`](crate::state::fit_window)).
+    ///
+    /// # Returns
+    ///
+    /// The displays; empty (the default) if the backend cannot tell.
+    fn displays(&self) -> Vec<Rect> {
+        Vec::new()
+    }
+
+    /// Moves, resizes, and maximizes (or restores) the window as remembered.  The engine has
+    /// already fitted the placement to the displays and the minimum size.  The default only
+    /// resizes the window.
+    ///
+    /// # Arguments
+    ///
+    /// * `placement` - Where the window goes.
+    fn place_window(&mut self, placement: &WindowPlacement) {
+        self.resize_window(placement.size);
     }
 
     /// Changes the window's title, as the title bar shows it.  The engine calls it when the

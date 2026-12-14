@@ -38,6 +38,7 @@ use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter, TextStyle};
 use crate::pointer::PointerRequest;
+use crate::state::WindowPlacement;
 use crate::widget::WidgetId;
 use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
@@ -398,6 +399,15 @@ pub struct HeadlessBackend {
     scale: f32,
     /// The minimum window size the engine last set.
     pub minimum_size: Option<Size>,
+    /// The pretend window's upper left-hand corner on the desktop.
+    pub window_position: Point,
+    /// Whether the pretend window is maximized.
+    pub maximized: bool,
+    /// The pretend displays' bounds, the main display first; empty by default (the backend then
+    /// cannot tell, and a restored window is only resized).
+    pub displays: Vec<Rect>,
+    /// Every [`Backend::place_window`] call, in order.
+    pub placements: Vec<WindowPlacement>,
     /// The physical size of each `Widget`'s pretend texture, as of its latest paint.  A removed
     /// `Widget`'s entry is dropped when its texture is released.
     pub texture_sizes: HashMap<WidgetId, Size>,
@@ -587,6 +597,53 @@ impl Backend for HeadlessBackend {
     /// * `size` - The minimum size in logical pixels.
     fn set_minimum_window_size(&mut self, size: Size) {
         self.minimum_size = Some(size);
+    }
+
+    /// Returns the pretend window's placement: [`HeadlessBackend::window_position`], its size,
+    /// [`HeadlessBackend::maximized`], and the display holding its upper left-hand corner.
+    ///
+    /// # Returns
+    ///
+    /// The placement; always known.
+    fn window_placement(&self) -> Option<WindowPlacement> {
+        let display = self
+            .displays
+            .iter()
+            .position(|d| d.contains(self.window_position.x, self.window_position.y))
+            .unwrap_or(0);
+
+        Some(WindowPlacement {
+            position: self.window_position,
+            size: self.size,
+            maximized: self.maximized,
+            display: display as u32,
+        })
+    }
+
+    /// Returns [`HeadlessBackend::displays`].
+    ///
+    /// # Returns
+    ///
+    /// The pretend displays.
+    fn displays(&self) -> Vec<Rect> {
+        self.displays.clone()
+    }
+
+    /// Records the placement in [`HeadlessBackend::placements`] and applies it to the pretend
+    /// window.  A size change queues [`InputEvent::Resized`], as a real window reports it.
+    ///
+    /// # Arguments
+    ///
+    /// * `placement` - Where the window goes.
+    fn place_window(&mut self, placement: &WindowPlacement) {
+        self.placements.push(*placement);
+        self.window_position = placement.position;
+        self.maximized = placement.maximized;
+
+        if self.size != placement.size {
+            self.size = placement.size;
+            self.push_event(InputEvent::Resized(placement.size));
+        }
     }
 
     /// Records the event mask in [`HeadlessBackend::mask`].

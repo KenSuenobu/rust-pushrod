@@ -225,6 +225,11 @@ pub struct WidgetCore {
     cache_hint: CacheHint,
     /// The tooltip text; empty for none.
     tooltip: String,
+    /// The `Widget`'s name, the key its remembered layout state is saved under; see
+    /// [`Widget::name`].
+    name: Option<String>,
+    /// Whether the `Widget`'s layout state is remembered; see [`Widget::persists`].
+    persist: bool,
     /// The pointer shape over the whole `Widget`; see [`Widget::cursor`].
     cursor: Option<PointerShape>,
     controllers: Controllers,
@@ -440,6 +445,8 @@ impl WidgetCore {
             composite_dirty: false,
             cache_hint: CacheHint::Auto,
             tooltip: String::new(),
+            name: None,
+            persist: true,
             cursor: None,
             controllers: Controllers::default(),
             requested_size: size,
@@ -697,6 +704,67 @@ pub trait Widget: Any {
     /// * `text` - The tooltip text; empty for none.
     fn set_tooltip(&mut self, text: &str) {
         self.core_mut().tooltip = text.to_string();
+    }
+
+    /// Returns the `Widget`'s name: the key its remembered layout state is saved under (see the
+    /// [`state`](crate::state) module).  A form names each widget that has an ID symbol after the
+    /// symbol, so state survives form edits that keep the names.
+    ///
+    /// # Returns
+    ///
+    /// The name, or `None` if the `Widget` has none (its state is not remembered).
+    fn name(&self) -> Option<&str> {
+        self.core().name.as_deref()
+    }
+
+    /// Names the `Widget`.  Names should be unique in a window; when two `Widget`s share one,
+    /// both save to and restore from the same entry.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The name, or `None` to remove it.
+    fn set_name(&mut self, name: Option<&str>) {
+        self.core_mut().name = name.map(str::to_string);
+    }
+
+    /// Returns whether the `Widget`'s layout state is remembered, when it has a name and
+    /// implements [`Persist`](crate::state::Persist).
+    ///
+    /// # Returns
+    ///
+    /// `true` by default.
+    fn persists(&self) -> bool {
+        self.core().persist
+    }
+
+    /// Turns remembering the `Widget`'s layout state on or off.  While off, it is neither saved
+    /// nor restored, and any state saved earlier is dropped at the next save.
+    ///
+    /// # Arguments
+    ///
+    /// * `persist` - `false` to opt out.
+    fn set_persist(&mut self, persist: bool) {
+        self.core_mut().persist = persist;
+    }
+
+    /// Returns this `Widget` as [`Persist`](crate::state::Persist), if it has layout state to
+    /// remember.  A `Widget` that implements `Persist` overrides it to return `Some(self)`.
+    ///
+    /// # Returns
+    ///
+    /// `None` by default.
+    fn as_persist(&self) -> Option<&dyn crate::state::Persist> {
+        None
+    }
+
+    /// Returns this `Widget` as a mutable [`Persist`](crate::state::Persist), like
+    /// [`Widget::as_persist`].
+    ///
+    /// # Returns
+    ///
+    /// `None` by default.
+    fn as_persist_mut(&mut self) -> Option<&mut dyn crate::state::Persist> {
+        None
     }
 
     /// Returns the pointer shape over the whole `Widget` (its `cursor` property).

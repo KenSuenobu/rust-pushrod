@@ -30,10 +30,11 @@ use pushrod::color::Color;
 use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EventMask};
-use pushrod::geometry::{Rect, Size, to_physical, to_physical_size};
+use pushrod::geometry::{Point, Rect, Size, to_physical, to_physical_size};
 use pushrod::input::{InputEvent, TextInputPurpose};
 use pushrod::paint::{CachePolicy, Painter};
 use pushrod::pointer::PointerRequest;
+use pushrod::state::WindowPlacement;
 use pushrod::widget::WidgetId;
 use sdl2::EventPump;
 use sdl2::Sdl;
@@ -44,7 +45,7 @@ use sdl2::keyboard::TextInputUtil;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{BlendMode, Canvas};
 use sdl2::surface::Surface;
-use sdl2::video::Window;
+use sdl2::video::{Window, WindowPos};
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -742,6 +743,76 @@ impl Backend for Sdl2Backend {
             .set_minimum_size(size.w.max(1), size.h.max(1))
         {
             self.report(Error::backend(error.to_string()));
+        }
+    }
+
+    /// Reads the window's position, size, maximized state and display from `SDL2`.
+    ///
+    /// # Returns
+    ///
+    /// The placement, always `Some`; the display is `0` if `SDL2` cannot tell.
+    fn window_placement(&self) -> Option<WindowPlacement> {
+        let window = self.canvas.window();
+        let (x, y) = window.position();
+        let (w, h) = window.size();
+
+        Some(WindowPlacement {
+            position: Point::new(x, y),
+            size: Size::new(w, h),
+            maximized: window.is_maximized(),
+            display: window
+                .display_index()
+                .ok()
+                .and_then(|i| u32::try_from(i).ok())
+                .unwrap_or(0),
+        })
+    }
+
+    /// Reads every display's bounds from `SDL2`, the main display first.
+    ///
+    /// # Returns
+    ///
+    /// The bounds; empty if `SDL2` cannot count the displays.
+    fn displays(&self) -> Vec<Rect> {
+        let video = self.canvas.window().subsystem();
+        let count = video.num_video_displays().unwrap_or(0);
+
+        (0..count)
+            .filter_map(|index| video.display_bounds(index).ok())
+            .map(|r| Rect::new(r.x(), r.y(), r.width(), r.height()))
+            .collect()
+    }
+
+    /// Moves and resizes the window, then maximizes it if it was maximized (so restoring it
+    /// returns to the remembered bounds).  A failure is reported through
+    /// [`Backend::take_notices`].
+    ///
+    /// # Arguments
+    ///
+    /// * `placement` - Where the window goes.
+    fn place_window(&mut self, placement: &WindowPlacement) {
+        let window = self.canvas.window_mut();
+
+        if window.is_maximized() {
+            window.restore();
+        }
+
+        window.set_position(
+            WindowPos::Positioned(placement.position.x),
+            WindowPos::Positioned(placement.position.y),
+        );
+
+        if let Err(error) = window.set_size(placement.size.w, placement.size.h) {
+            log::warn!(
+                target: crate::LOG_TARGET,
+                "[backend::place_window] Could not resize the window: {error}"
+            );
+            self.report(Error::backend(error.to_string()));
+            return;
+        }
+
+        if placement.maximized {
+            self.canvas.window_mut().maximize();
         }
     }
 

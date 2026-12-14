@@ -1,6 +1,6 @@
 //! The Table View page: columns that sort and resize, over fictional files.
 
-use super::{label, page_root};
+use super::{label, page_root, remember};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::geometry::size;
@@ -56,7 +56,9 @@ impl Page for TableViewPage {
 
         table.sort_by(1, false);
         table.select(1);
-        ui.widgets().add_child(root, Box::new(table));
+        let table = ui.widgets().add_child(root, Box::new(table));
+
+        remember(ui, table, "table_view.files");
 
         label(
             ui,

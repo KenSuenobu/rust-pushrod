@@ -15,7 +15,7 @@
 //! The Split View page: a list and a detail pane side by side, and three stacked panes in
 //! outline mode.
 
-use super::{label, page_root};
+use super::{label, page_root, remember};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::geometry::size;
@@ -59,6 +59,8 @@ impl Page for SplitViewPage {
             .pane(Pane::new(300).min(120));
         let mail = ui.widgets().add_child(root, Box::new(mail));
 
+        remember(ui, mail, "split_view.mail");
+
         if let [list, detail] = panes(ui, mail)[..] {
             for (pane, lines) in [
                 (list, &["Inbox", "Drafts", "Sent"][..]),
@@ -93,7 +95,9 @@ impl Page for SplitViewPage {
             .pane(Pane::new(20).min(10).stretch(1))
             .pane(Pane::new(20).min(10));
 
-        ui.widgets().add_child(root, Box::new(stacked));
+        let stacked = ui.widgets().add_child(root, Box::new(stacked));
+
+        remember(ui, stacked, "split_view.stacked");
         root
     }
 

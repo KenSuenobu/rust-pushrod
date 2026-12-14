@@ -74,6 +74,7 @@ use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerS
 use crate::registry::{PropertyValue, WidgetRegistry};
 use crate::resource::{FormId, ImageId, Resources};
 use crate::root_widget::RootWidget;
+use crate::state::{SavedState, StateStore, fit_window};
 use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerSchedule;
 use crate::undo::{Command, TextEdit, UndoStack};
@@ -81,6 +82,7 @@ use crate::widget::{Widget, WidgetId};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::thread::sleep;
@@ -319,6 +321,7 @@ pub struct Ui<'a, S = ()> {
     actions: &'a mut Actions,
     undo: &'a mut UndoStack<S>,
     title: &'a mut WindowTitle,
+    layout_state: &'a mut StateStore,
 }
 
 impl<S> std::fmt::Debug for Ui<'_, S> {
@@ -969,6 +972,34 @@ impl<'a, S> Ui<'a, S> {
     pub fn set_pointer_style(&mut self, style: PointerStyle) {
         self.widgets.set_pointer_style(style);
     }
+
+    /// Writes the window and layout state to the state file now, as [`Engine::save_state`]
+    /// does.  Call it before removing `Widget`s whose state should be remembered.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the file was written; `false` if there is no state file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be written.
+    pub fn save_state(&mut self) -> Result<bool> {
+        self.layout_state.save(self.widgets)
+    }
+
+    /// Gives the named `Widget`s their remembered state now, as [`Engine::restore_state`] does.
+    /// Call it after adding `Widget`s outside a form, such as a page built on demand.
+    ///
+    /// # Returns
+    ///
+    /// `true` if state was restored; `false` if there is no state file, or it does not exist yet.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be read.
+    pub fn restore_state(&mut self) -> Result<bool> {
+        self.layout_state.restore(self.widgets, None)
+    }
 }
 
 /// The run loop: owns the window's widget tree, routes input to `Widget`s, calls the application's
@@ -1044,6 +1075,8 @@ pub struct Engine<S = ()> {
     custom_pointers: HashMap<ImageId, CustomPointer>,
     /// What the backend was last asked to show as the pointer.
     applied_pointer: Option<AppliedPointer>,
+    /// The window and layout state settings, and what is known of the window.
+    layout_state: StateStore,
 }
 
 /// What the backend was last asked to show as the pointer, so it is asked again only when
@@ -1141,6 +1174,7 @@ impl<S> Engine<S> {
             started: false,
             custom_pointers: HashMap::new(),
             applied_pointer: None,
+            layout_state: StateStore::default(),
         }
     }
 
@@ -1498,6 +1532,205 @@ impl<S> Engine<S> {
         self.title.get()
     }
 
+    /// Remembers the window and layout state in the platform's configuration directory, under
+    /// the application's name (see [`state_file_for`](crate::state::state_file_for)): for example
+    /// `~/Library/Application Support/<name>/window-state.txt` on macOS.
+    ///
+    /// Once a state file is set, the state is saved when the window closes and restored when the
+    /// run loop starts and after each form loads, unless [`set_auto_state`](Engine::set_auto_state)
+    /// turned that off.  See the [`state`](crate::state) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The application's name, such as `"Pushrod Showcase"`.
+    ///
+    /// # Returns
+    ///
+    /// `true` if a state file was set; `false` (nothing changes) if the name is empty or the
+    /// platform has no configuration directory.
+    pub fn set_application_name(&mut self, name: &str) -> bool {
+        match crate::state::state_file_for(name) {
+            Some(path) => {
+                self.layout_state.file = Some(path);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Sets the window and layout state file to a path the application chooses, or turns
+    /// remembering state off.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The file, or `None` to stop remembering state.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(640, 480), 60);
+    ///
+    /// assert_eq!(engine.state_file(), None);
+    ///
+    /// engine.set_state_file(Some(std::env::temp_dir().join("my-app-state.txt")));
+    /// assert!(engine.state_file().is_some());
+    /// ```
+    pub fn set_state_file(&mut self, path: Option<PathBuf>) {
+        self.layout_state.file = path;
+    }
+
+    /// Returns the window and layout state file.
+    ///
+    /// # Returns
+    ///
+    /// The path, or `None` until [`set_application_name`](Engine::set_application_name) or
+    /// [`set_state_file`](Engine::set_state_file) sets one.
+    pub fn state_file(&self) -> Option<&Path> {
+        self.layout_state.file.as_deref()
+    }
+
+    /// Sets whether the state is saved automatically when the window closes, and restored when
+    /// the run loop starts and after each form loads.  On by default.  With it off, the
+    /// application calls [`save_state`](Engine::save_state) and
+    /// [`restore_state`](Engine::restore_state) itself.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `false` to save and restore only when asked.
+    pub fn set_auto_state(&mut self, on: bool) {
+        self.layout_state.auto = on;
+    }
+
+    /// Returns whether state is saved and restored automatically.
+    ///
+    /// # Returns
+    ///
+    /// `true` by default.
+    pub fn auto_state(&self) -> bool {
+        self.layout_state.auto
+    }
+
+    /// Collects the window and layout state without writing it: the window's placement (as the
+    /// backend last reported it) and the state of every named `Widget` that persists.
+    ///
+    /// # Returns
+    ///
+    /// The state.
+    pub fn capture_state(&self) -> SavedState {
+        self.layout_state.capture(&self.widget_cache)
+    }
+
+    /// Gives remembered state back to the window and the named `Widget`s, without reading a
+    /// file.  `Widget`s with no saved entry (new, or renamed since) keep their defaults.  A saved
+    /// window placement is moved onto a display that exists, and clamped to the minimum size,
+    /// before the next frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `saved` - The state, from [`capture_state`](Engine::capture_state) or
+    ///   [`SavedState::load`].
+    ///
+    /// # Returns
+    ///
+    /// How many `Widget`s were restored.
+    pub fn apply_state(&mut self, saved: &SavedState) -> usize {
+        self.layout_state.apply(&mut self.widget_cache, saved)
+    }
+
+    /// Writes the window and layout state to the state file and queues
+    /// [`EngineEvent::StateSaved`].  Entries for named `Widget`s that are not in the window now
+    /// (a form or page not shown this time) are kept; entries for `Widget`s with persistence
+    /// turned off are dropped.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the file was written; `false` if there is no state file.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be written.
+    pub fn save_state(&mut self) -> Result<bool> {
+        self.layout_state.save(&mut self.widget_cache)
+    }
+
+    /// Reads the state file and gives every named `Widget` its remembered state, then queues
+    /// [`EngineEvent::StateRestored`].  The window's placement is restored only once per run (the
+    /// first restore, normally at start), so a later restore never moves the window under the
+    /// user.
+    ///
+    /// # Returns
+    ///
+    /// `true` if state was restored; `false` if there is no state file, or it does not exist yet.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::StateFile`](crate::error::Error::StateFile) if the file cannot be read.
+    pub fn restore_state(&mut self) -> Result<bool> {
+        self.layout_state.restore(&mut self.widget_cache, None)
+    }
+
+    /// Restores state automatically, logging a failure instead of returning it.
+    ///
+    /// # Arguments
+    ///
+    /// * `only` - Restore only these `Widget`s, or every `Widget` when `None`.
+    fn restore_logged(&mut self, only: Option<&[WidgetId]>) {
+        if !self.layout_state.auto {
+            return;
+        }
+
+        if let Err(error) = self.layout_state.restore(&mut self.widget_cache, only) {
+            log::warn!("[Engine::restore_state] Could not restore the window state: {error}");
+        }
+    }
+
+    /// Restores every `Widget` and the window when a run loop starts, if state is restored
+    /// automatically and the window was not restored yet.
+    fn restore_at_start(&mut self) {
+        if !self.layout_state.window_restored {
+            self.restore_logged(None);
+        }
+    }
+
+    /// Gives the backend a restored window placement, fitted to the displays and the minimum
+    /// size, then reads back where the window is.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn sync_window(&mut self, backend: &mut dyn Backend) {
+        if let Some(saved) = self.layout_state.pending_window.take() {
+            let placed = fit_window(saved, &backend.displays(), self.minimum_size);
+
+            backend.place_window(&placed);
+        }
+
+        self.layout_state.window = backend.window_placement();
+    }
+
+    /// Saves the state when the run loop stops, if state is saved automatically.  A placement
+    /// still waiting for the backend is saved as it was read, so closing at once loses nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn save_on_close(&mut self, backend: &mut dyn Backend) {
+        if !self.layout_state.auto || self.layout_state.file.is_none() {
+            return;
+        }
+
+        if self.layout_state.pending_window.is_none() {
+            self.layout_state.window = backend.window_placement();
+        }
+
+        if let Err(error) = self.save_state() {
+            log::warn!("[Engine::save_state] Could not save the window state: {error}");
+        }
+    }
+
     /// Runs the timers that are due at `now`, in due order.  Events they cause are queued, not
     /// delivered.
     ///
@@ -1529,6 +1762,7 @@ impl<S> Engine<S> {
                 actions: &mut self.actions,
                 undo: &mut self.undo,
                 title: &mut self.title,
+                layout_state: &mut self.layout_state,
             };
 
             callback(state, &mut ui);
@@ -1564,6 +1798,7 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
         };
 
         for callback in self.idle_callbacks.iter_mut() {
@@ -2224,13 +2459,17 @@ impl<S> Engine<S> {
         file: &FormFile,
         name: &str,
     ) -> Result<FormHandle> {
-        crate::form::loader::load(
+        let handle = crate::form::loader::load(
             &mut self.widget_cache,
             &self.widget_registry,
             parent,
             file,
             name,
-        )
+        )?;
+
+        self.restore_logged(Some(&handle.widget_ids()));
+
+        Ok(handle)
     }
 
     /// Returns the resources the application loaded.
@@ -3196,6 +3435,7 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
         };
 
         for callback in self.start_callbacks.iter_mut() {
@@ -3325,6 +3565,7 @@ impl<S> Engine<S> {
                     actions: &mut self.actions,
                     undo: &mut self.undo,
                     title: &mut self.title,
+                    layout_state: &mut self.layout_state,
                 };
 
                 callback(state, &mut ui, *dismissed_by);
@@ -3380,6 +3621,7 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
         }
     }
 
@@ -3771,6 +4013,7 @@ impl<S> Engine<S> {
             actions: &mut self.actions,
             undo: &mut self.undo,
             title: &mut self.title,
+            layout_state: &mut self.layout_state,
         };
 
         if let Event::Custom(custom) = event {
@@ -3870,6 +4113,7 @@ impl<S> Engine<S> {
         let frame_time = Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64);
 
         self.start(&mut state);
+        self.restore_at_start();
         self.widget_cache.invalidate_all();
 
         let mut applied_mask = EventMask::ALL;
@@ -3955,6 +4199,7 @@ impl<S> Engine<S> {
             }
 
             self.sync_minimum_size(backend);
+            self.sync_window(backend);
             self.sync_text_input_rect(backend);
 
             if let Some(update) = self.accessibility_update() {
@@ -3968,6 +4213,9 @@ impl<S> Engine<S> {
             }
         }
 
+        // The `StateSaved` event reaches the callbacks before the loop returns.
+        self.save_on_close(backend);
+        self.flush_pending(&mut state);
         self.release_secure_input(backend);
 
         state
@@ -4004,6 +4252,7 @@ impl<S> Engine<S> {
     /// }
     /// ```
     pub fn event_loop(&mut self, mut backend: Box<dyn Backend>) -> EventLoop {
+        self.restore_at_start();
         self.widget_cache.invalidate_all();
         self.connect_sender(backend.as_mut());
         self.adopt_backend_scale(backend.as_ref());
@@ -4013,6 +4262,7 @@ impl<S> Engine<S> {
             frame_time: Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64),
             queue: EventQueue::default(),
             applied_mask: EventMask::ALL,
+            closed: false,
         }
     }
 
@@ -4057,6 +4307,13 @@ impl<S> Engine<S> {
             }
 
             if !self.running {
+                // Saving queues `StateSaved`; the next pass returns it before `None`.
+                if !events.closed {
+                    events.closed = true;
+                    self.save_on_close(events.backend.as_mut());
+                    continue;
+                }
+
                 self.release_secure_input(events.backend.as_mut());
                 return None;
             }
@@ -4068,6 +4325,7 @@ impl<S> Engine<S> {
             }
 
             self.sync_minimum_size(events.backend.as_mut());
+            self.sync_window(events.backend.as_mut());
             self.sync_text_input_rect(events.backend.as_mut());
 
             if let Some(update) = self.accessibility_update() {
@@ -4222,6 +4480,8 @@ pub struct EventLoop {
     frame_time: Duration,
     queue: EventQueue,
     applied_mask: EventMask,
+    /// Whether the loop has seen the engine stop (and saved the state on close).
+    closed: bool,
 }
 
 impl std::fmt::Debug for EventLoop {

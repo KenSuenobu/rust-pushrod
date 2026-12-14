@@ -24,6 +24,7 @@ cargo run -p pushrod-showcase
 - **Type in the Search field** to filter the list. A page matches when what you typed (any case) appears in its name or its description. Groups with no match disappear; with no match at all, the list says **No pages match.**
 - **Resize the window.** The list keeps its width and the page area takes the rest.
 - **Close and reopen it.** The last page is remembered in `$XDG_CONFIG_HOME/pushrod-showcase/last_page` (or `~/.config/pushrod-showcase/last_page`).
+- **Resize and move the window, drag a split divider, widen a table column, pick a tab, or fold the expander, then close and reopen it.** All of it comes back: the Showcase names those widgets and calls `engine.set_application_name("Pushrod Showcase")`. See [Remembering window and layout state](remembering-state.md).
 
 ## Changing a property live
 
