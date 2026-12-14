@@ -41,9 +41,9 @@ The three crates are published to [crates.io](https://crates.io/crates/pushrod) 
 
 ```toml
 [dependencies]
-pushrod = "0.4"
-pushrod-widgets = "0.4"
-pushrod-sdl2 = "0.4"
+pushrod = "0.5"
+pushrod-widgets = "0.5"
+pushrod-sdl2 = "0.5"
 ```
 
 Or add them from the command line:
@@ -105,9 +105,9 @@ Enable `bundled` and Cargo compiles SDL2 from source instead of using the system
 
 ```toml
 [dependencies]
-pushrod = "0.4"
-pushrod-widgets = "0.4"
-pushrod-sdl2 = { version = "0.4", features = ["bundled"] }
+pushrod = "0.5"
+pushrod-widgets = "0.5"
+pushrod-sdl2 = { version = "0.5", features = ["bundled"] }
 ```
 
 CI builds `pushrod-sdl2` this way on macOS and Windows on every pull request.

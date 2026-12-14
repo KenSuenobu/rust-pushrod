@@ -47,13 +47,15 @@ built the structs with literals or matched the enums exhaustively.
 | Item | Change | Why |
 |---|---|---|
 | `registry::PropertyValue`, `properties::PropertyKind` | `#[non_exhaustive]` | New property value kinds (bindings #98, theming) |
+| `properties::Property` | `#[non_exhaustive]`; `Property::new` and the typed constructors already build it | A property may gain a range or a read-only flag |
+| `action::ActionGroup` | `#[non_exhaustive]`; built only by `Actions::add_group` | A group may gain settings, such as allowing none checked |
 | `registry::EventInfo`, `registry::PayloadField` | `#[non_exhaustive]`; new `const fn` `EventInfo::new`, `EventInfo::default_event`, `EventInfo::with_callback`, `PayloadField::new` | Introspection may describe more about an event (callback handles #99) |
 | `form::FormValue`, `form::Property`, `form::SymbolKind` | `#[non_exhaustive]` | The form format may add value kinds, property tags and symbol kinds in 1.x |
 | `form::ObjectRecord`, `ValidatorRecord`, `ValidationSettingsRecord`, `ChildLayout`, `FormEntry`, `ImageEntry`, `Symbol`, `FormFile` | `#[non_exhaustive]` | New optional record data in 1.x (layers #113, right-to-left #471); `ObjectRecord::new`, `ChildLayout::default` and `FormFile::new` already build them |
 | `form::LayoutSpec` | `#[non_exhaustive]`; new `LayoutSpec::new` | Layout kinds may take more settings |
 | `form::Resources`, `ResourceEntry` | `#[non_exhaustive]` | New resource tables (theming) |
 | `form::IconResource`, `FileResource`, `MenuResource`, `AlertResource` | `#[non_exhaustive]`; new `new` constructor each | Resources may gain optional data (an alert's default button, a menu's mnemonic) |
-| `form::MenuItem`, `form::MenuKind`, `form::AlertKind` | `#[non_exhaustive]` | Context menus and checkable items may add variants |
+| `form::MenuItem`, `form::MenuKind`, `form::AlertKind` | `#[non_exhaustive]`; `MenuItem::Command` and `MenuItem::Submenu` are `#[non_exhaustive]` variants too, with new `MenuItem::submenu`, `MenuItem::with_shortcut` and `MenuItem::with_enabled` | Context menus and checkable items may add variants; a menu item may gain a mnemonic, a checked state or an icon |
 | `form::validation::Rule`, `When`, `Message` | `#[non_exhaustive]` | Form validation (#466) gains rules and timings |
 | `form::validation::ValidationError` | `#[non_exhaustive]`; new `ValidationError::new` | Errors may gain a severity |
 | `form::validation::FieldValidation` | `#[non_exhaustive]` | Fields may gain settings |

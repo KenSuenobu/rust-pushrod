@@ -21,7 +21,7 @@
 //! written again with:
 //!
 //! ```text
-//! cargo test --test form_v1_samples -- --ignored
+//! PUSHROD_WRITE_V1_SAMPLES=1 cargo test --test form_v1_samples -- --ignored
 //! ```
 //!
 //! `pushrod-widgets/tests/form_loader.rs` loads the same files into an engine with the standard
@@ -188,19 +188,14 @@ fn resources() -> FormFile {
             "MAIN_MENU",
             MenuResource::new(
                 MenuKind::Bar,
-                vec![MenuItem::Submenu {
-                    label: "File".into(),
-                    items: vec![
-                        MenuItem::Command {
-                            label: "Save".into(),
-                            action: "save".into(),
-                            shortcut: Some("Ctrl+S".into()),
-                            enabled: true,
-                        },
+                vec![MenuItem::submenu(
+                    "File",
+                    vec![
+                        MenuItem::command("Save", "save").with_shortcut("Ctrl+S"),
                         MenuItem::Separator,
                         MenuItem::command("Quit", "quit"),
                     ],
-                }],
+                )],
             ),
         )
         .unwrap();
@@ -312,6 +307,10 @@ fn the_current_format_version_is_still_1() {
 #[test]
 #[ignore = "writes the committed samples; never run once Pushrod 1.0 is tagged"]
 fn write_the_version_1_samples() {
+    // Opt-in, so a broad `--include-ignored` run cannot rewrite the frozen samples.
+    if std::env::var_os("PUSHROD_WRITE_V1_SAMPLES").is_none() {
+        return;
+    }
     std::fs::create_dir_all(samples_dir()).unwrap();
     for (name, file) in samples() {
         std::fs::write(samples_dir().join(name), file.to_bytes().unwrap()).unwrap();

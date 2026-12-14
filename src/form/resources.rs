@@ -397,7 +397,9 @@ pub enum MenuKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum MenuItem {
-    /// An item that triggers an action.
+    /// An item that triggers an action.  Build it with [`MenuItem::command`], then
+    /// [`MenuItem::with_shortcut`] and [`MenuItem::with_enabled`]; match it with `..`.
+    #[non_exhaustive]
     Command {
         /// The text shown.
         label: String,
@@ -410,7 +412,8 @@ pub enum MenuItem {
     },
     /// A divider line.
     Separator,
-    /// An item that opens a submenu.
+    /// An item that opens a submenu.  Build it with [`MenuItem::submenu`]; match it with `..`.
+    #[non_exhaustive]
     Submenu {
         /// The text shown.
         label: String,
@@ -437,6 +440,55 @@ impl MenuItem {
             shortcut: None,
             enabled: true,
         }
+    }
+
+    /// Builds a submenu.
+    ///
+    /// # Arguments
+    ///
+    /// * `label` - The text shown.
+    /// * `items` - The items of the submenu.
+    ///
+    /// # Returns
+    ///
+    /// The item.
+    pub fn submenu(label: &str, items: Vec<MenuItem>) -> Self {
+        MenuItem::Submenu {
+            label: label.to_string(),
+            items,
+        }
+    }
+
+    /// Sets a command's keyboard shortcut.  Other items are returned unchanged.
+    ///
+    /// # Arguments
+    ///
+    /// * `shortcut` - The shortcut, such as `Ctrl+S`.
+    ///
+    /// # Returns
+    ///
+    /// The item.
+    pub fn with_shortcut(mut self, shortcut: &str) -> Self {
+        if let MenuItem::Command { shortcut: s, .. } = &mut self {
+            *s = Some(shortcut.to_string());
+        }
+        self
+    }
+
+    /// Sets whether a command can be chosen.  Other items are returned unchanged.
+    ///
+    /// # Arguments
+    ///
+    /// * `enabled` - Whether the item can be chosen.
+    ///
+    /// # Returns
+    ///
+    /// The item.
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        if let MenuItem::Command { enabled: e, .. } = &mut self {
+            *e = enabled;
+        }
+        self
     }
 }
 

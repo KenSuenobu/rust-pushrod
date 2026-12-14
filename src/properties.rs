@@ -106,6 +106,7 @@ impl PropertyKind {
 
 /// One named, typed value of a `Widget`.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Property {
     /// The property's name, such as `width`.
     pub name: String,

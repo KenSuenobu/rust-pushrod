@@ -99,9 +99,11 @@ the minimum version on Linux; see [CI](contributing/ci.md#keeping-the-minimum-ru
 
 Form format version 1 is frozen at 1.0:
 
-- **1.x only adds.** A 1.x release may add records, property tags, or widget types that older
-  readers skip. It never removes or changes the meaning of anything a version-1 reader
-  understands, and every 1.x reader loads every version-1 file.
+- **1.x only adds.** A 1.x release may add records and property tags, which older readers skip,
+  and widget types, which older readers cannot load (`load_form` returns an error for a widget
+  type it does not know). It never removes or changes the meaning of anything a version-1 reader
+  understands, and every 1.x reader loads every version-1 file that uses only the widget types it
+  knows.
 - **Larger changes wait for 2.0**, which ships a converter from version 1.
 - **Tested with every change:** the version-1 sample forms committed in `tests/forms/v1/` are read
   back and loaded into widgets by the test suite.

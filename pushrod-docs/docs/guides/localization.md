@@ -107,7 +107,7 @@ The formats come from [ICU4X](https://github.com/unicode-org/icu4x), behind the 
 
 ```toml title="Cargo.toml"
 [dependencies]
-pushrod = { version = "0.4", features = ["locale"] }
+pushrod = { version = "0.5", features = ["locale"] }
 ```
 
 `pushrod-widgets` and `pushrod-sdl2` pass the same feature on. **Without it**, every locale uses English (United States) formats (`1,234.56`, `11/24/2026`, weeks starting on Sunday) and Pushrod builds without ICU4X. Pushrod's own text is translated either way: the language comes from the tag, not from ICU4X.

@@ -179,12 +179,7 @@ fn save_then_reopen_restores_every_resource_exactly() {
             MenuResource::new(
                 MenuKind::Bar,
                 vec![
-                    MenuItem::Command {
-                        label: "Quit".into(),
-                        action: "quit".into(),
-                        shortcut: Some("Ctrl+Q".into()),
-                        enabled: true,
-                    },
+                    MenuItem::command("Quit", "quit").with_shortcut("Ctrl+Q"),
                     MenuItem::Separator,
                 ],
             ),

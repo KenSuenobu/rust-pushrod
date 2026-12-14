@@ -130,10 +130,10 @@ fn main() {
     r.menus
         .add(
             "MAIN_MENU",
-            MenuResource::new(MenuKind::Bar, vec![MenuItem::Submenu {
-                    label: "File".to_string(),
-                    items: vec![MenuItem::command("Quit", "quit")],
-                }]),
+            MenuResource::new(
+                MenuKind::Bar,
+                vec![MenuItem::submenu("File", vec![MenuItem::command("Quit", "quit")])],
+            ),
         )
         .unwrap();
 
@@ -154,7 +154,7 @@ Names are unique within a table, an icon's image IDs and an alert's string IDs m
 - The header carries a version. A reader accepts its own version and older, and returns `FormError::UnsupportedVersion` for a newer file.
 - Properties are **tag-length-value** entries, so adding a property in a later version does not break older readers: they skip tags (and value kinds) they do not know.
 - Resource tables are tag-length-value too, and menu items inside a menu carry their own length, so a reader skips a table or an item kind it does not know. A file with resources has a longer header, which a reader written before resources existed accepts and ignores; a file without resources is unchanged.
-- **From Pushrod 1.0, version 1 is frozen.** A 1.x release only adds records, property tags, or widget types that older readers skip; larger changes wait for 2.0 and come with a converter from version 1. The version-1 sample forms in `tests/forms/v1/` are read and loaded by the test suite with every change. See [Stability and versioning](../stability-and-versioning.md).
+- **From Pushrod 1.0, version 1 is frozen.** A 1.x release only adds records and property tags, which older readers skip, and widget types, which older readers cannot load (`load_form` returns an error for a widget type it does not know); larger changes wait for 2.0 and come with a converter from version 1. The version-1 sample forms in `tests/forms/v1/` are read and loaded by the test suite with every change. See [Stability and versioning](../stability-and-versioning.md).
 - The record types (`ObjectRecord`, `LayoutSpec`, `IconResource`, `AlertResource`, and the rest) are `#[non_exhaustive]`, so a 1.x field can be added: build them with `new`, `Default`, or `FormFile`'s `add_*` methods.
 
 ## Damaged files

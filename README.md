@@ -42,9 +42,9 @@ Pushrod is a Cargo workspace with three crates, published to crates.io with matc
 
 ```toml
 [dependencies]
-pushrod = "0.4"
-pushrod-widgets = "0.4"
-pushrod-sdl2 = "0.4"
+pushrod = "0.5"
+pushrod-widgets = "0.5"
+pushrod-sdl2 = "0.5"
 ```
 
 SDL2 lives in its own backend crate, `pushrod-sdl2`, so the core and the widgets don't depend on

@@ -146,19 +146,16 @@ pub fn sample_resources() -> FormFile {
     res.menus
         .add(
             "MAIN",
-            MenuResource::new(MenuKind::Bar, vec![MenuItem::Submenu {
-                    label: "File".into(),
-                    items: vec![
+            MenuResource::new(MenuKind::Bar, vec![MenuItem::submenu(
+                    "File",
+                    vec![
                         MenuItem::command("Open", "open"),
                         MenuItem::Separator,
-                        MenuItem::Command {
-                            label: "Save".into(),
-                            action: "save".into(),
-                            shortcut: Some("Ctrl+S".into()),
-                            enabled: false,
-                        },
+                        MenuItem::command("Save", "save")
+                            .with_shortcut("Ctrl+S")
+                            .with_enabled(false),
                     ],
-                }]),
+                )]),
         )
         .unwrap();
     res.alerts

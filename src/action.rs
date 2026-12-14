@@ -375,6 +375,7 @@ impl Action {
 
 /// A set of checkable actions of which at most one, and once chosen exactly one, is checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ActionGroup {
     /// The group's ID.
     pub id: ActionGroupId,

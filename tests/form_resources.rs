@@ -55,19 +55,16 @@ fn sample() -> FormFile {
             "MAIN_MENU",
             MenuResource::new(
                 MenuKind::Bar,
-                vec![MenuItem::Submenu {
-                    label: "File".to_string(),
-                    items: vec![
-                        MenuItem::Command {
-                            label: "Save".to_string(),
-                            action: "save".to_string(),
-                            shortcut: Some("Ctrl+S".to_string()),
-                            enabled: false,
-                        },
+                vec![MenuItem::submenu(
+                    "File",
+                    vec![
+                        MenuItem::command("Save", "save")
+                            .with_shortcut("Ctrl+S")
+                            .with_enabled(false),
                         MenuItem::Separator,
                         MenuItem::command("Quit", "quit"),
                     ],
-                }],
+                )],
             ),
         )
         .unwrap();
@@ -229,10 +226,7 @@ fn writer_rejects_dangling_references() {
 fn writer_rejects_menus_nested_too_deeply() {
     let mut items = vec![MenuItem::Separator];
     for _ in 0..MAX_MENU_DEPTH {
-        items = vec![MenuItem::Submenu {
-            label: "More".to_string(),
-            items,
-        }];
+        items = vec![MenuItem::submenu("More", items)];
     }
     let mut file = FormFile::new();
     file.resources
