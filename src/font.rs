@@ -435,6 +435,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
     fn load_registers_a_family_and_reports_a_missing_file() {
         let fonts = FontRegistry::new();
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/OpenSans-Regular.ttf");
@@ -452,6 +453,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "load_bytes keeps its data for the life of the process, which Miri reports as a leak"
+    )]
     fn load_bytes_registers_a_family_and_rejects_empty_data() {
         let fonts = FontRegistry::new();
 
@@ -465,6 +470,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "load_bytes keeps its data for the life of the process, which Miri reports as a leak"
+    )]
     fn the_default_can_change_and_clones_share_it() {
         let fonts = FontRegistry::new();
         let shared = fonts.clone();
