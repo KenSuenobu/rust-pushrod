@@ -230,7 +230,7 @@ jobs:
         run: xvfb-run -a cargo test -p pushrod-sdl2 --test soak
       - name: Upload diff images
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: golden-diff
           path: golden-diff/
@@ -291,7 +291,7 @@ jobs:
         run: python3 scripts/check_benchmarks.py --output benchmark-results.json
       - name: Upload the results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: benchmark-results
           path: benchmark-results.json
