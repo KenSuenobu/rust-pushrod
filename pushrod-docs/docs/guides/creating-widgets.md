@@ -369,7 +369,9 @@ Instead of tracking presses, drags, and timing yourself, attach a controller wit
 `core.add_controller(...)` and implement `on_controller_event`. The default `handle_event` feeds
 the controllers, and adding one also adds the event classes it needs to the widget's mask. The
 controllers are `ClickController`, `DragController`, `ScrollController`, `HoverController`,
-`LongPressController`, and `KeyController`; see [Reusable input controllers](../events/reusable-input-controllers.md).
+`LongPressController`, `KeyController`, and, for touch screens and trackpads, `GestureController`
+(pinch, rotate, pan); see [Reusable input controllers](../events/reusable-input-controllers.md)
+and [Gestures](../events/gestures.md).
 
 This is the swatch again, with a `ClickController` doing the click tracking. A press that ends
 outside the widget is now cancelled rather than counted as a click.

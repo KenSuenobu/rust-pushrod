@@ -18,10 +18,43 @@
 //! Pushrod's own input vocabulary: [`Key`], [`Modifiers`], [`MouseButton`], and the
 //! [`InputEvent`]s a [`Backend`](crate::backend::Backend) delivers to the engine.  No windowing
 //! library type appears here, so a widget library never compiles against one.
+//!
+//! Touch and trackpad gestures (pinch, rotate, two-finger pan, long press, swipe) and kinetic
+//! scrolling are in the [`gestures`] submodule.
+
+pub mod gestures;
 
 use crate::event::EventMask;
-use crate::geometry::{Point, Size};
+use crate::geometry::{Point, Size, Vector};
 use bitflags::bitflags;
+
+/// Where a finger is in its contact with a touch screen or trackpad.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum TouchPhase {
+    /// The finger touched down.
+    Down,
+    /// The finger moved while touching.
+    Moved,
+    /// The finger lifted.
+    Up,
+    /// The system took the touch away (another window, a system gesture); treat it as lifted
+    /// without acting on it.
+    Cancelled,
+}
+
+/// The kind of surface a finger touches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum TouchDevice {
+    /// A touch screen: the finger is on the window itself, at the position reported.
+    #[default]
+    Direct,
+    /// A trackpad: the finger is off screen.  The backend places it around the pointer, so a
+    /// gesture's center is near the pointer.  The engine leaves taps and one-finger movement to
+    /// the pointer and wheel events the system already sends for trackpads.
+    Indirect,
+}
 
 /// A keyboard key, by what it means rather than where it sits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -148,10 +181,31 @@ pub enum InputEvent {
         /// The pointer position.
         position: Point,
     },
-    /// The wheel or trackpad scrolled.
+    /// The wheel or trackpad scrolled.  Build one with [`InputEvent::wheel`] or
+    /// [`InputEvent::precise_wheel`].
     Wheel {
-        /// How far it scrolled, horizontally (`x`) and vertically (`y`).
+        /// How far it scrolled, horizontally (`x`) and vertically (`y`), in whole wheel steps.
         delta: Point,
+        /// The same distance with fractions kept, for smooth trackpad scrolling.  Equal to
+        /// `delta` for a mouse wheel that reports whole steps only.
+        precise: Vector,
+    },
+    /// A finger touched, moved on, or lifted from a touch screen or trackpad.
+    ///
+    /// The engine sends it to the `Widget` under the first finger as [`Event::Touch`](crate::event::Event::Touch),
+    /// and keeps sending that finger's and every other finger's events to it until the last
+    /// finger lifts.  On a touch screen, a single finger that lifts without moving is also a
+    /// left-button click at that spot; one that moves is not, so a scrollable `Widget` scrolls
+    /// rather than selecting.
+    Touch {
+        /// The finger, as the backend numbers it; unique while it touches.
+        finger: u64,
+        /// Down, moved, up, or cancelled.
+        phase: TouchPhase,
+        /// Where the finger is, in window coordinates.
+        position: Point,
+        /// A touch screen or a trackpad.
+        device: TouchDevice,
     },
     /// Files were dropped on the window from the operating system.
     FilesDropped {
@@ -258,6 +312,46 @@ impl TextInputPurpose {
 }
 
 impl InputEvent {
+    /// Creates a [`InputEvent::Wheel`] for a wheel that turns in whole steps.
+    ///
+    /// # Arguments
+    ///
+    /// * `delta` - How far it turned, horizontally and vertically.
+    ///
+    /// # Returns
+    ///
+    /// The event, with `precise` equal to `delta`.
+    pub fn wheel(delta: Point) -> InputEvent {
+        InputEvent::Wheel {
+            delta,
+            precise: Vector::from(delta),
+        }
+    }
+
+    /// Creates a [`InputEvent::Wheel`] for a trackpad or smooth wheel that reports fractions of a
+    /// step.
+    ///
+    /// # Arguments
+    ///
+    /// * `precise` - How far it scrolled, in wheel steps, with fractions.  A value that is not a
+    ///   finite number is read as no movement.
+    ///
+    /// # Returns
+    ///
+    /// The event, with `delta` rounded toward zero, as `SDL` reports whole steps.
+    pub fn precise_wheel(precise: Vector) -> InputEvent {
+        let precise = if precise.is_finite() {
+            precise
+        } else {
+            Vector::ZERO
+        };
+
+        InputEvent::Wheel {
+            delta: Point::new(precise.x.trunc() as i32, precise.y.trunc() as i32),
+            precise,
+        }
+    }
+
     /// The [`EventMask`] class this event belongs to.
     ///
     /// # Returns
@@ -281,6 +375,7 @@ impl InputEvent {
             }
             InputEvent::MouseMove { .. } => Some(EventMask::POINTER_MOTION | EventMask::HOVER),
             InputEvent::Wheel { .. } => Some(EventMask::SCROLL),
+            InputEvent::Touch { .. } => Some(EventMask::TOUCH),
             InputEvent::KeyDown { .. } | InputEvent::KeyUp { .. } => Some(EventMask::KEYBOARD),
             InputEvent::Text(_) | InputEvent::Composition { .. } => Some(EventMask::TEXT),
             InputEvent::FocusChanged(_) => Some(EventMask::WINDOW),
@@ -330,6 +425,44 @@ mod tests {
         assert_eq!(
             InputEvent::FocusChanged(true).class(),
             Some(EventMask::WINDOW)
+        );
+    }
+
+    #[test]
+    fn wheels_keep_whole_steps_and_fractions() {
+        assert_eq!(
+            InputEvent::wheel(Point { x: 0, y: -2 }),
+            InputEvent::Wheel {
+                delta: Point { x: 0, y: -2 },
+                precise: Vector::new(0.0, -2.0)
+            }
+        );
+        assert_eq!(
+            InputEvent::precise_wheel(Vector::new(1.75, -0.25)),
+            InputEvent::Wheel {
+                delta: Point { x: 1, y: 0 },
+                precise: Vector::new(1.75, -0.25)
+            }
+        );
+        assert_eq!(
+            InputEvent::precise_wheel(Vector::new(f32::NAN, 1.0)),
+            InputEvent::wheel(Point { x: 0, y: 0 })
+        );
+    }
+
+    #[test]
+    fn touches_are_in_the_touch_class() {
+        let touch = InputEvent::Touch {
+            finger: 1,
+            phase: TouchPhase::Down,
+            position: Point { x: 3, y: 4 },
+            device: TouchDevice::Direct,
+        };
+
+        assert_eq!(touch.class(), Some(EventMask::TOUCH));
+        assert_eq!(
+            InputEvent::wheel(Point { x: 0, y: 1 }).class(),
+            Some(EventMask::SCROLL)
         );
     }
 

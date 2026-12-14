@@ -134,7 +134,7 @@ fn release(x: i32, y: i32) -> InputEvent {
 }
 
 fn wheel(x: i32, y: i32) -> InputEvent {
-    InputEvent::Wheel { delta: point(x, y) }
+    InputEvent::wheel(point(x, y))
 }
 
 fn key(key: Key) -> InputEvent {
@@ -834,4 +834,106 @@ fn the_parts_before_the_container_is_added_are_its_own_id() {
 
     assert_eq!(parts.content, container.get_id());
     assert_eq!(parts.corner, container.get_id());
+}
+
+/// Replays a recording, then lets it coast for two seconds.
+fn replay_and_coast(f: &mut Fixture, recording: &pushrod::input::gestures::GestureRecording) {
+    let frame = std::time::Duration::from_millis(16);
+    let end = recording.replay(&mut f.engine, &mut f.log, std::time::Instant::now());
+
+    for n in 1..=125 {
+        f.engine.advance(end + frame * n, &mut f.log);
+    }
+
+    f.frame();
+}
+
+#[test]
+fn trackpad_fractions_pan_smoothly() {
+    let mut f = Fixture::standard();
+
+    f.send(motion(40, 40));
+
+    // A quarter notch is a quarter of three 20-pixel line steps: 15 pixels.
+    for _ in 0..2 {
+        f.send(InputEvent::precise_wheel(pushrod::geometry::vector(
+            0.0, -0.25,
+        )));
+    }
+
+    assert_eq!(f.container().scroll_offset(), point(0, 30));
+
+    // A hundredth of a notch is 0.6 pixels: fractions of a pixel wait until they add up.
+    f.send(InputEvent::precise_wheel(pushrod::geometry::vector(
+        0.0, -0.01,
+    )));
+    assert_eq!(f.container().scroll_offset(), point(0, 30));
+    f.send(InputEvent::precise_wheel(pushrod::geometry::vector(
+        0.0, -0.01,
+    )));
+    assert_eq!(f.container().scroll_offset(), point(0, 31));
+}
+
+#[test]
+fn a_trackpad_flick_coasts_unless_motion_is_reduced() {
+    use pushrod::input::gestures::GestureRecording;
+
+    let flick = GestureRecording::trackpad_flick(
+        point(40, 40),
+        pushrod::geometry::vector(0.0, -0.5),
+        4,
+        std::time::Duration::from_millis(16),
+    );
+    let mut coasting = Fixture::standard();
+    let mut reduced = Fixture::standard();
+
+    reduced.engine.set_reduced_motion(true);
+    replay_and_coast(&mut coasting, &flick);
+    replay_and_coast(&mut reduced, &flick);
+
+    // Four half notches are 120 pixels; coasting carries the content further.
+    assert_eq!(reduced.container().scroll_offset(), point(0, 120));
+    assert!(coasting.container().scroll_offset().y > 120);
+}
+
+#[test]
+fn coasting_can_be_turned_off() {
+    use pushrod::input::gestures::{GestureRecording, KineticSettings};
+
+    let flick = GestureRecording::trackpad_flick(
+        point(40, 40),
+        pushrod::geometry::vector(0.0, -0.5),
+        4,
+        std::time::Duration::from_millis(16),
+    );
+    let mut f = Fixture::new(
+        Container::new(point(10, 10), size(200, 100), size(300, 600))
+            .kinetic(KineticSettings::disabled()),
+    );
+
+    assert!(!f.container().kinetic_settings().enabled);
+    replay_and_coast(&mut f, &flick);
+    assert_eq!(f.container().scroll_offset(), point(0, 120));
+}
+
+#[test]
+fn one_finger_drags_the_content_with_it() {
+    use pushrod::input::{TouchDevice, TouchPhase};
+
+    let mut f = Fixture::standard();
+    let touch = |phase, y| InputEvent::Touch {
+        finger: 1,
+        phase,
+        position: point(60, y),
+        device: TouchDevice::Direct,
+    };
+
+    f.container()
+        .set_kinetic(pushrod::input::gestures::KineticSettings::disabled());
+    f.send(touch(TouchPhase::Down, 100));
+    f.send(touch(TouchPhase::Moved, 70));
+    f.send(touch(TouchPhase::Moved, 40));
+    f.send(touch(TouchPhase::Up, 40));
+
+    assert_eq!(f.container().scroll_offset(), point(0, 60));
 }

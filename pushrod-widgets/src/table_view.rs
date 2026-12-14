@@ -38,6 +38,9 @@
 //!   a model that sorts on a server or from an index works the same as [`VecTable`].
 //! * **Resizing:** drag the right edge of a header.  The width never goes below the column's
 //!   minimum.
+//! * **Touch and trackpad:** a trackpad scrolls by fractions of a row, one finger dragged on a
+//!   touch screen scrolls rather than selects (a tap still selects), and after a flick the rows
+//!   coast and slow down ([`TableView::set_kinetic`]); never while motion is reduced.
 //!
 //! It emits `SelectionChanged { id }` and `Activated { id }` like a list, and
 //! `ViewportChanged { id, offset }` (`offset.y` is the first visible row) when it scrolls.  It
@@ -59,6 +62,7 @@ use crate::list_view::{
     DEFAULT_ROW_HEIGHT, FRAME, ModelChange, RowStyle, SelectionMode, WHEEL_ROWS,
 };
 use crate::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
+use crate::smooth_scroll::SmoothScroll;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -66,7 +70,8 @@ use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, EventPhase, EventTarget, Propagation};
 use pushrod::font::Font;
-use pushrod::geometry::{Point, Rect, point, size};
+use pushrod::geometry::{Point, Rect, Vector, point, size};
+use pushrod::input::gestures::KineticSettings;
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::pointer::PointerShape;
@@ -1040,6 +1045,8 @@ pub struct TableView {
     /// `Some((column, ascending))` while the table is sorted.
     sort: Option<(usize, bool)>,
     drag: Option<Drag>,
+    /// Fractional and kinetic scrolling, in rows.
+    smooth: SmoothScroll,
 }
 
 impl fmt::Debug for TableView {
@@ -1282,14 +1289,35 @@ impl Widget for TableView {
 
                 Propagation::Stop
             }
-            Event::Scrolled { delta, .. } => {
-                let target = self.top as i64 - i64::from(delta.y) * i64::from(WHEEL_ROWS);
+            Event::Scrolled { precise, .. } => {
+                let rows = -precise.y * WHEEL_ROWS as f32;
 
-                if self.scroll_top(target, ctx) {
-                    Propagation::Stop
-                } else {
-                    Propagation::Continue
+                if !self.can_scroll(rows) {
+                    return Propagation::Continue;
                 }
+
+                self.smooth
+                    .scrolled(Vector::new(0.0, rows * self.row_height as f32));
+                self.scroll_rows(rows, ctx);
+                self.smooth.keep_ticking(ctx);
+                Propagation::Stop
+            }
+            Event::Touch { .. } | Event::Tick { .. } => {
+                let mut propagation = Propagation::Continue;
+
+                if let Some(pixels) = self.smooth.motion(event, ctx) {
+                    let rows = pixels.y / self.row_height.max(1) as f32;
+
+                    if !self.can_scroll(rows) {
+                        self.smooth.stop();
+                    } else {
+                        self.scroll_rows(rows, ctx);
+                        propagation = Propagation::Stop;
+                    }
+                }
+
+                self.smooth.keep_ticking(ctx);
+                propagation
             }
             Event::FocusGained { .. } | Event::FocusLost { .. } => {
                 self.request_arrange_parts();
@@ -1575,10 +1603,14 @@ impl TableView {
     pub fn new(model: impl TableModel) -> Self {
         let mut core = WidgetCore::new(point(0, 0), size(300, 200));
 
+        // Touches and ticks: one finger drags the rows on a touch screen, and they coast
+        // after a flick.
         core.set_event_mask(
             EventMask::POINTER_BUTTONS
                 | EventMask::POINTER_MOTION
                 | EventMask::SCROLL
+                | EventMask::TOUCH
+                | EventMask::TIMER
                 | EventMask::KEYBOARD
                 | EventMask::FOCUS,
         );
@@ -1606,6 +1638,7 @@ impl TableView {
             model_touched: false,
             sort: None,
             drag: None,
+            smooth: SmoothScroll::default(),
         };
 
         table.set_behavior(Behavior::FOCUSABLE);
@@ -2080,8 +2113,44 @@ impl TableView {
     ///
     /// * `row` - The model row to show at the top.
     pub fn scroll_to_row(&mut self, row: usize) {
+        self.smooth.stop();
         self.top = row.min(self.max_top());
         self.request_arrange_parts();
+    }
+
+    /// Sets how the rows coast after a flick (see [`TableView::set_kinetic`]).
+    ///
+    /// # Arguments
+    ///
+    /// * `settings` - How they coast; [`KineticSettings::disabled`] turns coasting off.
+    ///
+    /// # Returns
+    ///
+    /// The table, for chaining.
+    #[must_use]
+    pub fn kinetic(mut self, settings: KineticSettings) -> Self {
+        self.set_kinetic(settings);
+        self
+    }
+
+    /// Sets how the rows coast after a flick on a trackpad or touch screen.  Coasting is on by
+    /// default, and never happens while motion is reduced
+    /// ([`Engine::set_reduced_motion`](pushrod::engine::Engine::set_reduced_motion)).
+    ///
+    /// # Arguments
+    ///
+    /// * `settings` - How they coast; [`KineticSettings::disabled`] turns coasting off.
+    pub fn set_kinetic(&mut self, settings: KineticSettings) {
+        self.smooth.set_settings(settings);
+    }
+
+    /// Returns how the rows coast after a flick.
+    ///
+    /// # Returns
+    ///
+    /// The settings.
+    pub fn kinetic_settings(&self) -> KineticSettings {
+        self.smooth.settings()
     }
 
     /// Returns the model.
@@ -2390,6 +2459,35 @@ impl TableView {
         }
 
         self.top = self.top.min(self.max_top());
+    }
+
+    /// Returns whether the rows can scroll at all in a direction: the first visible row is not
+    /// already at that end.
+    ///
+    /// # Arguments
+    ///
+    /// * `rows` - The direction and distance; positive shows rows further down.
+    ///
+    /// # Returns
+    ///
+    /// `true` if some of it can be applied.
+    fn can_scroll(&self, rows: f32) -> bool {
+        (rows > 0.0 && self.top < self.max_top()) || (rows < 0.0 && self.top > 0)
+    }
+
+    /// Scrolls by a fractional number of rows: the whole rows now, the fractions once they add
+    /// up (see [`SmoothScroll::take`]).
+    ///
+    /// # Arguments
+    ///
+    /// * `rows` - How many rows to scroll; positive shows rows further down.
+    /// * `ctx` - The context used to emit `ViewportChanged`.
+    fn scroll_rows(&mut self, rows: f32, ctx: &mut EventCtx) {
+        let whole = self.smooth.take(Vector::new(0.0, rows)).y;
+
+        if whole != 0 {
+            self.scroll_top(self.top as i64 + i64::from(whole), ctx);
+        }
     }
 
     /// Moves the first visible row from inside event handling, emitting `ViewportChanged` at

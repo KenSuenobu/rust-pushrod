@@ -132,6 +132,14 @@ pub enum Error {
         /// What is wrong with it.
         message: String,
     },
+    /// A gesture recording could not be read.  See
+    /// [`GestureRecording::parse`](crate::input::gestures::GestureRecording::parse).
+    Recording {
+        /// The line that could not be read, counting from 1.
+        line: usize,
+        /// What is wrong with it.
+        message: String,
+    },
 }
 
 /// The result of a fallible Pushrod function.
@@ -316,6 +324,23 @@ impl Error {
             message: message.into(),
         }
     }
+
+    /// Creates a [`Error::Recording`].
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line that could not be read, counting from 1.
+    /// * `message` - What is wrong with it.
+    ///
+    /// # Returns
+    ///
+    /// The error.
+    pub fn recording(line: usize, message: impl Into<String>) -> Self {
+        Error::Recording {
+            line,
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Display for Error {
@@ -353,6 +378,9 @@ impl fmt::Display for Error {
             Error::Property { name, message } => write!(f, "property \"{name}\": {message}"),
             Error::StateFile { path, message } => write!(f, "state file \"{path}\": {message}"),
             Error::Locale { tag, message } => write!(f, "locale \"{tag}\": {message}"),
+            Error::Recording { line, message } => {
+                write!(f, "gesture recording, line {line}: {message}")
+            }
         }
     }
 }

@@ -62,6 +62,7 @@ pub fn files() -> Engine<()> {
 | `max_columns(n)` | `usize` | `16` | Reserves header cells, so `add_column` can add that many columns later. |
 | `selection_mode(mode)` | `SelectionMode` | `Single` | `Single`, `Range`, or `Multiple`, the same as in a [List View](list-view.md#selection). |
 | `row_height(pixels)` | `u32` | `20` | The height of each row. Call it before `size`. |
+| `kinetic(settings)` | `KineticSettings` | on | How the rows coast after a flick; `KineticSettings::disabled()` turns coasting off. `set_kinetic` and `kinetic_settings` change and read it later. See [Gestures](../events/gestures.md#smooth-and-kinetic-scrolling). |
 | `header_height(pixels)` | `u32` | `24` | The height of the header row. Call it before `size`. |
 | `max_visible_rows(rows)` | `usize` | the height's rows | Reserve a larger pool so the table can be made taller later. |
 | `row_style(callback)` | `Fn(usize) -> RowStyle` | none | Styles each row from the model, as in a [List View](list-view.md#styling-rows). |
@@ -310,6 +311,8 @@ The header and row widgets are recycled or bound to a column: a header you resty
 | Double-click on a row | Selects the row and activates. |
 | Shift-click, Ctrl-click | Extends or toggles the selection. |
 | Wheel, one notch | Scrolls three rows. |
+| Trackpad, two fingers | Scrolls by fractions of a notch (a row moves once they add up); after a flick the rows coast and slow down, never while motion is reduced. |
+| Touch screen | A finger dragged scrolls the rows rather than selecting; a tap selects. |
 | Up / Down | Moves the cursor and the selection one row. Shift extends. |
 | Page Up / Page Down | Moves by a page less one row. |
 | Home / End | To the first or the last row. |

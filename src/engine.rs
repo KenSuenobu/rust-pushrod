@@ -377,6 +377,29 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.set_layout_direction(direction)
     }
 
+    /// Returns whether motion is reduced.  See [`Engine::reduced_motion`].
+    ///
+    /// # Returns
+    ///
+    /// `true` while motion is reduced.
+    pub fn reduced_motion(&self) -> bool {
+        self.widgets.reduced_motion()
+    }
+
+    /// Turns reduced motion on or off from a callback, such as a settings check box.  See
+    /// [`Engine::set_reduced_motion`].
+    ///
+    /// # Arguments
+    ///
+    /// * `reduced` - `true` to reduce motion.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
+        self.widgets.set_reduced_motion(reduced)
+    }
+
     /// Sets the user interface's locale from a callback, such as a language menu.  See
     /// [`Engine::set_locale`].
     ///
@@ -3498,6 +3521,46 @@ impl<S> Engine<S> {
     /// ```
     pub fn set_layout_direction(&mut self, direction: LayoutDirection) -> bool {
         self.widget_cache.set_layout_direction(direction)
+    }
+
+    /// Returns whether motion is reduced.
+    ///
+    /// # Returns
+    ///
+    /// `true` while motion is reduced; `false` until the application turns it on.
+    pub fn reduced_motion(&self) -> bool {
+        self.widget_cache.reduced_motion()
+    }
+
+    /// Turns reduced motion on or off, for people who are bothered by movement on screen.
+    ///
+    /// While it is on, `Widget`s that animate on their own jump to the end instead: a list or
+    /// container flicked on a trackpad or touch screen stops at once rather than coasting (see
+    /// the [`gestures`](crate::input::gestures) module).  `Widget`s read it with
+    /// [`EventCtx::reduced_motion`](crate::event::EventCtx::reduced_motion).
+    /// [`EngineEvent::ReducedMotionChanged`] is queued when the setting changes.
+    ///
+    /// # Arguments
+    ///
+    /// * `reduced` - `true` to reduce motion.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_reduced_motion(true));
+    /// assert!(engine.reduced_motion());
+    /// ```
+    pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
+        self.widget_cache.set_reduced_motion(reduced)
     }
 
     /// Sets the user interface's locale: how numbers and dates are written and the language of
