@@ -7,9 +7,9 @@ title: Drawing
 
 Pushrod draws everything itself through SDL2 and keeps the work on the GPU:
 
-1. Each widget has its own GPU texture.
+1. Each widget paints into a GPU texture: its own, or (for small widgets that rarely change) its parent's. Its [cache hint](layers-and-invalidation.md) decides which.
 2. When a widget is invalidated, Pushrod calls its `paint` once with a `Painter`, drawing into that texture.
-3. Each frame where something changed, Pushrod clears the screen and copies every visible widget's texture to it in tree order, then presents the frame. Copying cached textures is cheap; repainting only happens for widgets that changed.
+3. Each frame where something changed, Pushrod clears the screen and copies every visible texture to it in tree order, then presents the frame. Copying cached textures is cheap; repainting only happens for textures with a widget that changed, and a widget that only moved or was hidden is not repainted at all.
 4. If nothing changed, nothing is drawn and the previous frame stays on screen.
 
 Widgets draw only through the `Painter` trait, never an SDL type. SDL2 is the default backend; see [Backend-neutral paint API](../platforms/backend-neutral-paint-api.md).

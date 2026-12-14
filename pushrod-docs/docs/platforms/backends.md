@@ -63,8 +63,8 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `poll_events(wait)` | Returns waiting `InputEvent`s, optionally blocking for the first one. |
 | `waker()` | A function other threads call to wake the loop. |
 | `now()` | The clock. |
-| `paint_widget(id, size, paint)` | Paints one widget into its own texture, only when it was invalidated. A high-DPI backend makes the texture `size` times the scale factor. |
-| `release_widget(id)` | Destroys the texture of a widget that was [removed](../concepts/edit-the-widget-tree-at-run-time.md), before the next frame. Does nothing by default. |
+| `paint_widget(id, size, paint)` | Paints one widget into its own texture, only when it was invalidated; widgets that [paint into its texture](../concepts/layers-and-invalidation.md) are painted in the same call. A high-DPI backend makes the texture `size` times the scale factor. |
+| `release_widget(id)` | Destroys a widget's texture: when the widget was [removed](../concepts/edit-the-widget-tree-at-run-time.md), when it now paints into its parent's texture, or when the [texture budget](../concepts/layers-and-invalidation.md#texture-memory-budget) frees it. In the last two cases a later `paint_widget` creates a new one. Does nothing by default. |
 | `live_textures()` | How many GPU textures the backend holds now, for leak tests; `None` (the default) for a backend that does not count them. The SDL2 backend adds up what each texture holder reports, and the headless backend counts its pretend textures. See [Engineering: memory and safety](../contributing/memory-and-safety.md). |
 | `begin_frame(color)`, `draw_widget(id, source, dest)`, `present()` | Composes a frame by blitting cached textures; `source` and `dest` are logical and converted to physical pixels. The SDL2 backend composes into an offscreen frame texture and copies it to the window on `present`. |
 | `draw_backdrop(shade, blur)`, `fill_frame_rect(rect, color)` | Draw what lies beneath a [modal dialog](../forms/modal-dialogs.md#how-a-dialog-looks): darken and blur the frame so far (on the GPU, by scaling down and back up with linear filtering), and fill its border. Both do nothing by default. |

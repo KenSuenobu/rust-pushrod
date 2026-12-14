@@ -1,5 +1,8 @@
 //! Performance benchmarks (issue #115): event dispatch, frame time, text layout and atlas warm-up,
-//! form load time, and texture memory per widget.
+//! form load time, and texture memory per widget.  The texture figures (issue #113) are taken
+//! once the gallery has settled, so `CacheHint::Auto` has folded the unchanging widgets into
+//! their parents' textures; `gallery_textures_own` is the same gallery with every widget on
+//! `CacheHint::Own`, for comparison.
 //!
 //! Run them from the repository root with `cargo bench -p pushrod-sdl2 --bench performance`.  The
 //! benchmarks use built-in timing (no extra dependency), run headless (the engine draws through
@@ -12,6 +15,7 @@ use std::hint::black_box;
 use std::time::Instant;
 
 use pushrod::backend::headless::HeadlessBackend;
+use pushrod::cache::{AUTO_SETTLE_PASSES, CacheHint};
 use pushrod::color::{Color, FontStyle};
 use pushrod::engine::Engine;
 use pushrod::font::Font;
@@ -187,24 +191,35 @@ fn frame_times() -> (f64, f64, usize) {
     (interactive, full, count)
 }
 
-/// Measures texture memory: the pixels of every widget texture drawn in one full frame.
+/// Measures texture memory once the gallery has settled: every texture the widgets hold, at four
+/// bytes per physical pixel.
 ///
-/// Returns bytes per widget at four bytes per pixel.
-fn texture_bytes_per_widget() -> f64 {
+/// * `hint` - the cache hint every widget gets, or `None` to leave each on its default.
+///
+/// Returns the bytes per widget and the number of textures.
+fn texture_memory(hint: Option<CacheHint>) -> (f64, usize) {
     let mut engine: Engine<()> = Engine::new(size(WINDOW.0, WINDOW.1), 60);
     let mut backend = HeadlessBackend::new(size(WINDOW.0, WINDOW.1));
     let (_, count) = build_gallery(&mut engine);
 
-    engine.widgets().invalidate_all();
-    engine.widgets().draw_loop(&mut backend);
+    if let Some(hint) = hint {
+        for id in 0..engine.widgets().len() as WidgetId {
+            if let Some(widget) = engine.widgets().get_mut(id) {
+                widget.set_cache_hint(hint);
+            }
+        }
+    }
 
-    let bytes: u64 = backend
-        .draws
-        .iter()
-        .map(|(_, rect)| u64::from(rect.w) * u64::from(rect.h) * 4)
-        .sum();
+    for _ in 0..=AUTO_SETTLE_PASSES {
+        frame(&mut engine, &mut backend);
+    }
 
-    bytes as f64 / count as f64
+    let widgets = engine.widgets();
+
+    (
+        widgets.texture_memory() as f64 / count as f64,
+        widgets.texture_count(),
+    )
 }
 
 /// Times building a form with `FORM_ROWS` label and field rows, and drawing its first frame.
@@ -292,7 +307,8 @@ fn main() {
     let (interactive, full, widgets) = frame_times();
     let (atlas_warmup, layout_cached) = text_layout();
     let form = form_load();
-    let texture = texture_bytes_per_widget();
+    let (texture, textures) = texture_memory(None);
+    let (_, textures_own) = texture_memory(Some(CacheHint::Own));
     let numbers = [
         ("event_dispatch_ns", dispatch),
         ("frame_interactive_us", interactive),
@@ -301,6 +317,8 @@ fn main() {
         ("text_layout_cached_ns", layout_cached),
         ("form_load_us", form),
         ("texture_bytes_per_widget", texture),
+        ("gallery_textures", textures as f64),
+        ("gallery_textures_own", textures_own as f64),
         ("gallery_widgets", widgets as f64),
     ];
 

@@ -191,7 +191,8 @@ fn a_widget_paints_only_when_invalidated() {
     );
 }
 
-/// Widget spec, "Behavior": hiding a widget invalidates it and sets the `HIDDEN` flag.
+/// Widget spec, "Behavior": hiding a widget sets the `HIDDEN` flag and asks for layout; its
+/// texture is still good, so it is not repainted (issue #113).
 #[test]
 fn hiding_a_widget_sets_the_flag_and_invalidates() {
     let mut widget = Swatch::new();
@@ -201,7 +202,11 @@ fn hiding_a_widget_sets_the_flag_and_invalidates() {
 
     assert!(widget.is_hidden());
     assert!(widget.behavior().contains(Behavior::HIDDEN));
-    assert!(widget.is_invalidated());
+    assert!(!widget.is_invalidated());
+    assert_eq!(
+        widget.invalidation(),
+        Some(pushrod::widget::Invalidation::Layout)
+    );
 }
 
 /// Widget spec, "Parts": a composite's parts are ordinary children with their own IDs, in the

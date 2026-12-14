@@ -36,6 +36,7 @@ mod group_box;
 mod icon_widget;
 mod image_button;
 mod image_widget;
+mod layers;
 mod list_view;
 mod menu;
 mod panel;
@@ -64,6 +65,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(text::TextPage);
     registry.register(appearance::AppearancePage);
     registry.register(focus::FocusPage);
+    registry.register(layers::LayersPage);
     registry.register(dialogs::DialogsPage);
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);

@@ -46,6 +46,7 @@
 
 use crate::accessibility::{AccessInfo, Role};
 use crate::appearance::{Appearance, StateStyle};
+use crate::cache::CacheHint;
 use crate::color::Color;
 use crate::composite::Composite;
 use crate::controllers::{Controller, ControllerEvent, Controllers};
@@ -146,6 +147,43 @@ bitflags! {
     }
 }
 
+/// How much of a `Widget` must be redone before the next frame.
+///
+/// The levels are ordered from the least work to the most: each includes the ones below it.
+/// Pass one to [`Widget::invalidate`]; [`Widget::invalidation`] returns the highest pending.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::geometry::{point, size};
+/// use pushrod::root_widget::RootWidget;
+/// use pushrod::widget::{Invalidation, Widget};
+///
+/// let mut widget = RootWidget::new(size(100, 50));
+///
+/// widget.set_invalidated(false);
+/// widget.set_origin(point(10, 10));
+/// assert_eq!(widget.invalidation(), Some(Invalidation::Composite));
+///
+/// widget.invalidate(Invalidation::Paint);
+/// assert_eq!(widget.invalidation(), Some(Invalidation::Paint));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
+pub enum Invalidation {
+    /// Only the `Widget`'s position or visibility changed: its texture is still good and is
+    /// copied to the screen again, without repainting.  A `Widget` painted into an ancestor's
+    /// texture (see [`CacheHint`]) repaints that texture instead.
+    Composite,
+
+    /// The `Widget`'s appearance changed: it is repainted into its texture on the next frame.
+    Paint,
+
+    /// The `Widget`'s size, position or text layout changed: its container lays it out again,
+    /// then it is repainted.
+    Layout,
+}
+
 /// The state that every `Widget` shares.
 ///
 /// Store one `WidgetCore` in each `Widget` structure and return it from [`Widget::core`] and
@@ -176,6 +214,10 @@ pub struct WidgetCore {
     appearance: Appearance,
     event_mask: EventMask,
     invalidated: bool,
+    /// Whether the `Widget` moved, or was shown or hidden, since the last frame.
+    composite_dirty: bool,
+    /// Where the `Widget`'s painting is cached; see [`Widget::cache_hint`].
+    cache_hint: CacheHint,
     /// The tooltip text; empty for none.
     tooltip: String,
     controllers: Controllers,
@@ -221,10 +263,10 @@ impl std::fmt::Debug for LayoutSlot {
 impl WidgetCore {
     /// Applies a rectangle chosen by a layout manager.
     ///
-    /// A move alone does not invalidate the `Widget`: its texture is still good, and the cache
-    /// only copies it to the new place.  A resize invalidates it, so it is repainted at the new
-    /// size, and marks it for layout if it is a container.  The size the application asked for
-    /// is left alone.
+    /// A move alone only marks the `Widget` for compositing ([`Invalidation::Composite`]): its
+    /// texture is still good, and the cache only copies it to the new place.  A resize
+    /// invalidates it, so it is repainted at the new size, and marks it for layout if it is a
+    /// container.  The size the application asked for is left alone.
     ///
     /// # Arguments
     ///
@@ -241,6 +283,10 @@ impl WidgetCore {
 
         self.origin = origin;
         self.size = size;
+
+        if moved {
+            self.composite_dirty = true;
+        }
 
         if resized {
             self.invalidated = true;
@@ -314,6 +360,24 @@ impl WidgetCore {
         self.arrange_requested = requested;
     }
 
+    /// Returns whether the `Widget` moved, or was shown or hidden, since the last frame.
+    ///
+    /// # Returns
+    ///
+    /// `true` while an [`Invalidation::Composite`] is pending.
+    pub(crate) fn composite_dirty(&self) -> bool {
+        self.composite_dirty
+    }
+
+    /// Sets or clears the compositing-needed flag.
+    ///
+    /// # Arguments
+    ///
+    /// * `dirty` - `true` if the frame must be composed again.
+    pub(crate) fn set_composite_dirty(&mut self, dirty: bool) {
+        self.composite_dirty = dirty;
+    }
+
     /// Sets the event mask the `Widget` reports from [`Widget::event_mask`].
     ///
     /// Use it while building a `Widget`.  To change a mask after the `Widget` is in a window, use
@@ -366,6 +430,8 @@ impl WidgetCore {
             appearance: Appearance::default(),
             event_mask: EventMask::NONE,
             invalidated: true,
+            composite_dirty: false,
+            cache_hint: CacheHint::Auto,
             tooltip: String::new(),
             controllers: Controllers::default(),
             requested_size: size,
@@ -568,14 +634,15 @@ pub trait Widget: Any {
         self.core().color
     }
 
-    /// Moves the `Widget`, and invalidates it.
+    /// Moves the `Widget`.  Its texture is still good, so it is only copied to the new place
+    /// ([`Invalidation::Composite`]), not repainted.
     ///
     /// # Arguments
     ///
     /// * `point` - The new upper left-hand corner, relative to the parent `Widget`.
     fn set_origin(&mut self, point: Point) {
         self.core_mut().origin = point;
-        self.set_invalidated(true);
+        self.invalidate(Invalidation::Composite);
     }
 
     /// Resizes the `Widget`, and invalidates it.  Its texture is resized on the next repaint.
@@ -670,7 +737,9 @@ pub trait Widget: Any {
         self.core().behavior.contains(Behavior::HIDDEN)
     }
 
-    /// Hides or shows the `Widget` and all of its children, and invalidates it.
+    /// Hides or shows the `Widget` and all of its children, and marks its container for layout.
+    /// Its texture is still good, so it is not repainted: the frame is only composed again
+    /// ([`Invalidation::Composite`]).
     ///
     /// # Arguments
     ///
@@ -680,7 +749,7 @@ pub trait Widget: Any {
 
         core.behavior.set(Behavior::HIDDEN, state);
         core.layout_dirty = true;
-        self.set_invalidated(true);
+        self.invalidate(Invalidation::Composite);
     }
 
     /// Returns what the `Widget` can do.
@@ -963,6 +1032,70 @@ pub trait Widget: Any {
     /// * `state` - `true` to repaint the `Widget` on the next frame.
     fn set_invalidated(&mut self, state: bool) {
         self.core_mut().invalidated = state;
+    }
+
+    /// Marks part of the `Widget` to be redone before the next frame.
+    ///
+    /// * [`Invalidation::Composite`] - the frame is composed again, copying the `Widget`'s
+    ///   texture to its current place; nothing is repainted.
+    /// * [`Invalidation::Paint`] - the `Widget` is repainted, as [`set_invalidated(true)`](Widget::set_invalidated) does.
+    /// * [`Invalidation::Layout`] - its container lays it out again, then it is repainted.
+    ///
+    /// # Arguments
+    ///
+    /// * `level` - How much to redo.
+    fn invalidate(&mut self, level: Invalidation) {
+        match level {
+            Invalidation::Composite => self.core_mut().composite_dirty = true,
+            Invalidation::Paint => self.set_invalidated(true),
+            Invalidation::Layout => {
+                self.core_mut().layout_dirty = true;
+                self.set_invalidated(true);
+            }
+        }
+    }
+
+    /// Returns the highest level of work pending for the `Widget`.
+    ///
+    /// # Returns
+    ///
+    /// [`Invalidation::Layout`] if layout is needed, [`Invalidation::Paint`] if it must be
+    /// repainted, [`Invalidation::Composite`] if it only moved or was shown or hidden, or `None`
+    /// if nothing is pending.
+    fn invalidation(&self) -> Option<Invalidation> {
+        let core = self.core();
+
+        if core.layout_dirty {
+            Some(Invalidation::Layout)
+        } else if self.is_invalidated() {
+            Some(Invalidation::Paint)
+        } else if core.composite_dirty {
+            Some(Invalidation::Composite)
+        } else {
+            None
+        }
+    }
+
+    /// Returns where the `Widget`'s painting is cached.
+    ///
+    /// # Returns
+    ///
+    /// The [`CacheHint`]; [`CacheHint::Auto`] for a new `Widget`.
+    fn cache_hint(&self) -> CacheHint {
+        self.core().cache_hint
+    }
+
+    /// Sets where the `Widget`'s painting is cached, from the next frame on.
+    ///
+    /// # Arguments
+    ///
+    /// * `hint` - [`CacheHint::Own`] for a texture of its own, [`CacheHint::Parent`] to paint
+    ///   into an ancestor's texture, or [`CacheHint::Auto`] to let Pushrod choose.
+    fn set_cache_hint(&mut self, hint: CacheHint) {
+        let core = self.core_mut();
+
+        core.cache_hint = hint;
+        core.composite_dirty = true;
     }
 
     /// Returns the size the application asked for with [`Widget::set_size`], which a layout

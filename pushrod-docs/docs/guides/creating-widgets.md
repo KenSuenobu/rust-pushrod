@@ -19,7 +19,7 @@ A widget is a struct that stores a `WidgetCore` and implements the `Widget` trai
 | `core_mut(&mut self) -> &mut WidgetCore` | Mutable access to the same. |
 | `paint(&self, painter)` | Draws the widget through the backend-neutral [`Painter`](../platforms/backend-neutral-paint-api.md), from `(0, 0)` to `get_size()`. |
 
-Everything else (`get_id`, `get_origin`, `get_size`, `set_color`, `set_size`, `set_hidden`, `set_invalidated`, ...) has a default implementation. Interactive widgets also implement `handle_event` or `on_controller_event`.
+Everything else (`get_id`, `get_origin`, `get_size`, `set_color`, `set_size`, `set_hidden`, `set_invalidated`, `invalidate`, `set_cache_hint`, ...) has a default implementation. `invalidate` takes how much to redo (`Invalidation::Composite`, `Paint`, or `Layout`); see [Layers and invalidation](../concepts/layers-and-invalidation.md). Interactive widgets also implement `handle_event` or `on_controller_event`.
 
 ## Where the code goes
 
@@ -45,7 +45,8 @@ Everything a widget needs is in the `pushrod` core's public API, so your widgets
 
 ## Rules every widget follows
 
-- **Rendering:** all drawing goes through the `Painter` into the widget's own GPU texture, only
+- **Rendering:** all drawing goes through the `Painter` into the widget's GPU texture (its own,
+  or its parent's; see [Layers and invalidation](../concepts/layers-and-invalidation.md)), only
   when the widget is invalidated. Frames are composed by blitting cached textures. No OS-native
   menus, dialogs, or controls, and no per-frame CPU pixel work.
 - **Events:** a widget reports what happened by emitting an event (`ctx.emit` or `ctx.post`), never

@@ -7,7 +7,8 @@ platform (`linux`, `macos`, `windows`), because timings and binary sizes differ 
 
 Two kinds of number are checked:
 
-* Budgets (`texture_bytes_per_widget`, `gallery_widgets`, `gallery_binary_bytes`) are stable
+* Budgets (`texture_bytes_per_widget`, `gallery_textures`, `gallery_textures_own`,
+  `gallery_widgets`, `showcase_binary_bytes`) are stable
   from run to run, so growing past the tolerance FAILS the check.
 * Timings vary with the machine, so getting slower than the timing tolerance only WARNS
   (a GitHub `::warning::` annotation).
@@ -34,7 +35,13 @@ ROOT = Path(__file__).resolve().parent.parent
 BASELINE = ROOT / "benches" / "baseline.json"
 
 # Numbers that must not grow past the budget tolerance; the rest are timings.
-BUDGETS = ("texture_bytes_per_widget", "gallery_widgets", "showcase_binary_bytes")
+BUDGETS = (
+    "texture_bytes_per_widget",
+    "gallery_textures",
+    "gallery_textures_own",
+    "gallery_widgets",
+    "showcase_binary_bytes",
+)
 # Default tolerances: a budget may grow 10%; a timing may be 2.5x slower before it warns.
 BUDGET_TOLERANCE = 0.10
 TIMING_TOLERANCE = 1.5
@@ -46,7 +53,9 @@ LABELS = {
     "text_atlas_warmup_us": ("Text: first layout (font load and glyph atlas warm-up)", "µs"),
     "text_layout_cached_ns": ("Text: repeat layout of the same text", "ns"),
     "form_load_us": ("Form load (40 label and field rows, first frame)", "µs"),
-    "texture_bytes_per_widget": ("Texture memory per widget (gallery average)", "bytes"),
+    "texture_bytes_per_widget": ("Texture memory per widget (gallery average, settled)", "bytes"),
+    "gallery_textures": ("Gallery textures (settled, `CacheHint::Auto`)", "count"),
+    "gallery_textures_own": ("Gallery textures (every widget `CacheHint::Own`)", "count"),
     "gallery_widgets": ("Gallery widgets", "count"),
     "showcase_binary_bytes": ("Showcase binary (release)", "bytes"),
 }

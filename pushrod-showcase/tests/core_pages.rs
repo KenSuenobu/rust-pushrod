@@ -332,3 +332,52 @@ fn the_text_field_page_binds_f2_to_select_all_in_one_field_only() {
     engine.dispatch(f2, &mut state);
     assert_eq!(selected(&mut engine, fields[4]), "Press F2 to select all");
 }
+
+#[test]
+fn the_layers_page_moves_and_hides_the_box_and_shows_the_textures() {
+    use pushrod::cache::CacheHint;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Layers");
+    let children = engine.widgets().children_of(root).to_vec();
+    let tray = children[1];
+    let lines = engine.widgets().children_of(tray).to_vec();
+    let moving = *lines.last().unwrap();
+    let buttons = children_of_type::<Button>(&mut engine, root);
+    let hints: Vec<CacheHint> = lines
+        .iter()
+        .map(|id| engine.widgets().get(*id).unwrap().cache_hint())
+        .collect();
+
+    assert_eq!(
+        hints,
+        vec![
+            CacheHint::Parent,
+            CacheHint::Auto,
+            CacheHint::Own,
+            CacheHint::Own
+        ]
+    );
+    assert!(!engine.widgets().has_own_texture(lines[0]));
+    assert!(engine.widgets().has_own_texture(moving));
+
+    click_widget(&mut engine, &mut state, buttons[0]);
+    assert_eq!(
+        engine.widgets().get(moving).unwrap().get_origin(),
+        point(70, 78)
+    );
+
+    click_widget(&mut engine, &mut state, buttons[1]);
+    assert!(engine.widgets().get(moving).unwrap().is_hidden());
+
+    click_widget(&mut engine, &mut state, buttons[2]);
+
+    let readout = engine
+        .widgets()
+        .get_as::<Text>(children[5])
+        .unwrap()
+        .get_text();
+
+    assert!(readout.starts_with("Textures: "), "{readout}");
+    assert!(readout.contains("KiB"), "{readout}");
+}
