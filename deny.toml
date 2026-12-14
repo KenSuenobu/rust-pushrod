@@ -1,0 +1,49 @@
+# cargo-deny policy (issue #462). CI runs `cargo deny check` on every pull request.
+# Every exception below is commented with the reason it exists.
+
+[graph]
+# Check every platform's dependencies, not only the host's.
+all-features = false
+
+[advisories]
+# RustSec advisory database. A known vulnerability fails the check.
+version = 2
+db-urls = ["https://github.com/rustsec/advisory-db"]
+yanked = "warn"
+# Check direct and transitive crates for unmaintained advisories. In cargo-deny's version 2 format
+# this value only selects the scope; it cannot downgrade the result to a warning, so an unmaintained
+# crate fails the check. A crate we cannot replace is listed in `ignore` below, with the reason.
+unmaintained = "all"
+ignore = []
+
+[licenses]
+version = 2
+# Anything not listed here fails.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Zlib",
+    "ISC",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    # The bundled Open Sans font (assets/OFL.txt) is not a Cargo dependency; cargo-deny does not
+    # scan it. The OFL is listed so a font crate under it would pass.
+    "OFL-1.1",
+]
+confidence-threshold = 0.8
+# Allowed licenses the current tree does not use are fine: the list is the policy, not an inventory.
+unused-allowed-license = "allow"
+
+[bans]
+# Report duplicate versions of a crate; they warn and do not fail.
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+# crates.io only: no git dependencies and no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

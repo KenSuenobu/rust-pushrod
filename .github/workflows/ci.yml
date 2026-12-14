@@ -76,6 +76,17 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
+  cargo-deny:
+    # Supply chain policy from deny.toml (issue #462): RustSec advisories, licenses, duplicate
+    # versions, and sources.  Make this job a required status check in the branch protection rules.
+    name: cargo-deny (advisories, licenses, bans, sources)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories licenses bans sources
+
   bundled:
     # SDL2 built from source (`bundled`), the route the installation guides offer on macOS and
     # Windows. SDL2_ttf and SDL2_image still come from the system: the sdl2 crate doesn't build
@@ -246,6 +257,23 @@ jobs:
           SDL_VIDEODRIVER: x11
         # An explicit target keeps build scripts and proc macros out of the sanitizer.
         run: xvfb-run -a cargo +nightly test -p pushrod-sdl2 --lib --tests --target x86_64-unknown-linux-gnu
+
+  miri:
+    # Undefined behavior in the core crate (issue #460): runs the core crate's tests under Miri,
+    # which stops at an invalid memory access.  The core crate needs no SDL.  Tests that need the
+    # file system or a child process are marked `#[cfg_attr(miri, ignore = "...")]`.  See
+    # pushrod-docs/docs/contributing/memory-and-safety.md.
+    name: Miri (core crate tests, nightly)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - uses: Swatinem/rust-cache@v2
+      - name: Core crate tests under Miri
+        run: cargo +nightly miri test -p pushrod --lib --tests
 
   benchmarks:
     name: Performance benchmarks (stored baseline)

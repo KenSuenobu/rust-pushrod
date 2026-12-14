@@ -79,6 +79,7 @@ fn output_is_deterministic() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "spawns a process, which Miri cannot run")]
 fn output_is_rustfmt_clean() {
     let source = generate_ids(&sample()).unwrap();
     let child = Command::new("rustfmt")
@@ -156,6 +157,7 @@ fn the_generated_type_is_the_form_index() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn write_ids_writes_once_and_leaves_an_unchanged_file_alone() {
     let dir = temp_dir("write");
     let (form, out) = (dir.join("a.prsc"), dir.join("ids.rs"));
@@ -174,6 +176,7 @@ fn write_ids_writes_once_and_leaves_an_unchanged_file_alone() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn write_ids_reports_the_path_on_failure() {
     let dir = temp_dir("fail");
     let missing = dir.join("missing.prsc");
@@ -191,6 +194,7 @@ fn write_ids_reports_the_path_on_failure() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "spawns a process, which Miri cannot run")]
 fn the_command_writes_the_file_and_fails_on_bad_input() {
     let dir = temp_dir("cli");
     let (form, out) = (dir.join("a.prsc"), dir.join("ids.rs"));
@@ -364,6 +368,7 @@ fn a_form_cannot_take_a_resource_module_name() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "spawns a process, which Miri cannot run")]
 fn resource_output_is_rustfmt_clean() {
     let source = generate_ids(&with_resources()).unwrap();
     let Ok(mut child) = Command::new("rustfmt")

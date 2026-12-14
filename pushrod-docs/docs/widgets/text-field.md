@@ -74,7 +74,7 @@ pub fn listen() -> Engine<Form> {
 | `with_label(text)` | `String` | none | A label to the left of the edit area. |
 | `placeholder(text)` | `String` | none | Gray text shown while the field is empty. |
 | `with_text(text)` | `&str` | empty | The starting text. Skips the mask, validator and events. |
-| `max_length(n)` | `usize` | none | The most characters allowed, counted as the user sees them ([clusters](#characters-are-clusters)), so `max_length(3)` takes three emoji. Ignored with a mask. |
+| `max_length(n)` | `usize` | none | The most characters allowed, counted as the user sees them ([clusters](#characters-are-clusters)), so `max_length(3)` takes three emoji. Applies with a validator too (both must accept the text); ignored with a mask, whose length is its own. |
 | `paste_line_breaks(setting)` | `PasteLineBreaks` | `Space` | What a paste does with line breaks: `Space` turns each into a space, `FirstLine` keeps only the first line, `Remove` joins the lines. See [Paste is one edit](#paste-is-one-edit). |
 | `paste_overflow(setting)` | `PasteOverflow` | `Truncate` | What a paste longer than `max_length` does: `Truncate` keeps what fits, `Reject` changes nothing. |
 | `backspace_by(unit)` | `BackspaceUnit` | `Cluster` | What Backspace removes without a selection: `Cluster` the whole character before the caret, `CodePoint` only its last code point (such as an accent typed after its letter). See [Characters are clusters](#characters-are-clusters). |

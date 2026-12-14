@@ -247,6 +247,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "reads the bundled font file, which Miri's isolation blocks"
+    )]
     fn a_glyph_is_rasterized_once() {
         let (mut cache, font) = (GlyphCache::new(), open_sans());
         let first = cache.get(&font, 36, 16.0).cloned().expect("'A' has pixels");

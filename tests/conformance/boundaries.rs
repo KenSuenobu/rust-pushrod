@@ -92,6 +92,7 @@ fn dependencies(manifest: &Path) -> Vec<String> {
 
 /// Modules spec, "Engine": the core crate depends on no windowing library and no widget library.
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn the_core_crate_depends_on_no_backend_or_widget_library() {
     let names = dependencies(&root().join("Cargo.toml"));
 
@@ -103,6 +104,7 @@ fn the_core_crate_depends_on_no_backend_or_widget_library() {
 
 /// Modules spec, "Engine": the core source never names a backend or widget crate in code.
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn the_core_source_never_uses_a_backend_or_widget_crate() {
     let lines = code_lines(&root().join("src"));
 
@@ -121,6 +123,7 @@ fn the_core_source_never_uses_a_backend_or_widget_crate() {
 /// Modules spec, "Design layer": the engine modules never use the appearance module, so styling
 /// can change without touching the tree, events, invalidation, or backend contract.
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn the_engine_modules_do_not_use_the_design_layer() {
     let engine = [
         "engine.rs",
@@ -144,13 +147,15 @@ fn the_engine_modules_do_not_use_the_design_layer() {
 }
 
 /// Modules spec, "Design layer": the standard widgets depend on the core crate only, so they use
-/// the same public API an alternative widget library has. The `log` facade is the one other
-/// dependency allowed: libraries log through it (issue #455) and pick no logger.
+/// the same public API an alternative widget library has. The `log` facade (#455) is the one other
+/// dependency: it is not a backend or a widget library.
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn the_widget_crate_depends_on_the_core_only() {
-    let names = dependencies(&root().join("pushrod-widgets").join("Cargo.toml"));
+    let mut names = dependencies(&root().join("pushrod-widgets").join("Cargo.toml"));
+    names.sort();
 
-    assert_eq!(names, vec!["pushrod".to_string(), "log".to_string()]);
+    assert_eq!(names, vec!["log".to_string(), "pushrod".to_string()]);
 
     for (file, line) in code_lines(&root().join("pushrod-widgets").join("src")) {
         assert!(

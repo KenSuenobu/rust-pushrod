@@ -95,6 +95,7 @@
 //! ```
 
 use crate::cache::WidgetCache;
+use crate::error::Error;
 use crate::event::{Event, EventCtx};
 use crate::geometry::Rect;
 use crate::widget::{Widget, WidgetId};
@@ -366,9 +367,33 @@ impl<'a> PartsBuilder<'a> {
     ///
     /// # Panics
     ///
-    /// Panics if the composite already has a part with this name.
+    /// Panics if the composite already has a part with this name.  Use
+    /// [`try_add`](PartsBuilder::try_add) to get an error instead.
     pub fn add<W: Widget>(&mut self, name: impl Into<PartName>, widget: W) -> WidgetId {
         self.add_boxed(name, Box::new(widget))
+    }
+
+    /// Adds a part, reporting a name that is already used as an error instead of panicking.
+    /// Behaves like [`add`](PartsBuilder::add) otherwise.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The part's stable name, such as `"title"` or `"button:0"`.
+    /// * `widget` - The part.  Its origin is relative to the composite.
+    ///
+    /// # Returns
+    ///
+    /// The part's `Widget` ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Composite`] if the composite already has a part with this name.
+    pub fn try_add<W: Widget>(
+        &mut self,
+        name: impl Into<PartName>,
+        widget: W,
+    ) -> Result<WidgetId, Error> {
+        self.try_add_boxed(name, Box::new(widget))
     }
 
     /// Adds a part that is already boxed, such as a `Widget` the application handed to the
@@ -385,21 +410,46 @@ impl<'a> PartsBuilder<'a> {
     ///
     /// # Panics
     ///
-    /// Panics if the composite already has a part with this name.
+    /// Panics if the composite already has a part with this name.  Use
+    /// [`try_add_boxed`](PartsBuilder::try_add_boxed) to get an error instead.
     pub fn add_boxed(&mut self, name: impl Into<PartName>, widget: Box<dyn Widget>) -> WidgetId {
+        self.try_add_boxed(name, widget)
+            .unwrap_or_else(|error| panic!("[PartsBuilder::add] {error}"))
+    }
+
+    /// Adds a part that is already boxed, reporting a name that is already used as an error
+    /// instead of panicking.  Behaves like [`add_boxed`](PartsBuilder::add_boxed) otherwise.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The part's stable name.
+    /// * `widget` - The part.  Its origin is relative to the composite.
+    ///
+    /// # Returns
+    ///
+    /// The part's `Widget` ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Composite`] if the composite already has a part with this name.
+    pub fn try_add_boxed(
+        &mut self,
+        name: impl Into<PartName>,
+        widget: Box<dyn Widget>,
+    ) -> Result<WidgetId, Error> {
         let name = name.into();
 
         if self.parts.get(&name).is_some() {
-            panic!(
-                "[PartsBuilder::add] composite {} already has a part named \"{name}\"",
-                self.owner
-            );
+            return Err(Error::composite(
+                self.owner,
+                format!("already has a part named \"{name}\""),
+            ));
         }
 
         let id = self.cache.add_child(self.owner, widget);
 
         self.parts.insert(self.parts.len(), name, id);
-        id
+        Ok(id)
     }
 
     /// Ends the build and returns the parts created.

@@ -88,6 +88,7 @@ fn write_sample(name: &str) -> std::path::PathBuf {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn file_and_embedded_bytes_give_the_same_results() {
     let path = write_sample("same.prsc");
     let from_file = Resources::load(&path).unwrap();
@@ -202,7 +203,11 @@ fn malformed_input_is_an_error_never_a_panic() {
     for end in 0..good.len() {
         let _ = Resources::from_bytes(&good[..end]);
     }
+}
 
+#[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
+fn loading_a_missing_file_is_an_error() {
     let missing = std::env::temp_dir().join("pushrod-resources-does-not-exist.prsc");
 
     assert!(matches!(
