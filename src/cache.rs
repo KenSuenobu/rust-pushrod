@@ -36,9 +36,10 @@ use crate::backend::Backend;
 use crate::color::Color;
 use crate::error::{Error, Result};
 use crate::event::{
-    CustomEvent, EngineEvent, EngineEventKind, Event, EventCtx, EventMask, EventPhase, EventTarget,
-    MaskScope, Propagation, engine_filter_accepts,
+    CustomEvent, EngineEvent, EngineEventKind, Event, EventCtx, EventKind, EventMask, EventPhase,
+    EventTarget, MaskScope, Propagation, engine_filter_accepts,
 };
+use crate::filter::InputFilter;
 use crate::focus::{FocusRing, FocusSource};
 use crate::geometry::{Point, Rect, make_rect, point};
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
@@ -101,6 +102,9 @@ pub struct WidgetCache {
     children: Vec<Vec<WidgetId>>,
     current_widget_id: WidgetId,
     captured_widget_id: Option<WidgetId>,
+    /// Whether an event filter swallowed the press that captured the mouse, so the captured
+    /// `Widget` must not look pressed.
+    press_filtered: bool,
     /// The modifier keys last reported, for [`EventCtx::modifiers`].
     held_modifiers: crate::input::Modifiers,
     /// The composite whose `sync_parts` is running, and whether it is really hidden: its slot
@@ -192,6 +196,7 @@ impl WidgetCache {
             children: Vec::new(),
             current_widget_id: ROOT_WIDGET_ID,
             captured_widget_id: None,
+            press_filtered: false,
             held_modifiers: crate::input::Modifiers::empty(),
             syncing: None,
             needs_full_redraw: true,
@@ -1119,6 +1124,20 @@ impl WidgetCache {
                 .any(|w| w.invalidation().is_some() || w.core().arrange_requested())
     }
 
+    /// Returns whether the run loop's mask lets a kind of event through.
+    ///
+    /// # Arguments
+    ///
+    /// * `kind` - The kind of event.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the kind has no mask class, or its class is in the run loop's mask.
+    pub(crate) fn loop_accepts(&self, kind: EventKind) -> bool {
+        kind.mask_class()
+            .is_none_or(|class| self.loop_mask.intersects(class))
+    }
+
     /// Sends an event to a `Widget`.  Disabled and hidden `Widget`s, and `Widget`s whose event mask
     /// excludes the event's class, receive nothing.
     ///
@@ -1191,7 +1210,7 @@ impl WidgetCache {
     }
 
     /// Returns the ancestors of a `Widget`, nearest parent first, ending at the root.
-    fn ancestors(&self, id: WidgetId) -> Vec<WidgetId> {
+    pub(crate) fn ancestors(&self, id: WidgetId) -> Vec<WidgetId> {
         let mut path = Vec::new();
         let mut current = id;
 
@@ -1262,6 +1281,34 @@ impl WidgetCache {
         }
 
         Propagation::Continue
+    }
+
+    /// Offers a routed input event to the event filters, then delivers it through the phases
+    /// (see [`WidgetCache::propagate_with`]) unless one swallowed it.
+    ///
+    /// # Arguments
+    ///
+    /// * `target` - The `Widget` the event is for.
+    /// * `event` - The event.
+    /// * `ctx` - The context collecting generated events.
+    /// * `filter` - The event filters.
+    ///
+    /// # Returns
+    ///
+    /// [`Propagation::Stop`] if a filter or a `Widget` stopped delivery, otherwise
+    /// [`Propagation::Continue`].
+    fn propagate_filtered(
+        &mut self,
+        target: WidgetId,
+        event: &Event,
+        ctx: &mut EventCtx,
+        filter: &mut InputFilter<'_>,
+    ) -> Propagation {
+        if filter(self, target, event) == Propagation::Stop {
+            return Propagation::Stop;
+        }
+
+        self.propagate_with(target, event, ctx)
     }
 
     /// Delivers an input event, such as a key press for the focused `Widget`, through the
@@ -1380,7 +1427,27 @@ impl WidgetCache {
     ///
     /// The `Event`s the `Widget`s generated while handling the event, in the order emitted.
     pub fn handle_event(&mut self, event: InputEvent) -> Vec<Event> {
-        let events = self.route_input(event);
+        self.handle_event_filtered(event, &mut |_, _, _| Propagation::Continue)
+    }
+
+    /// Routes a raw input event as [`WidgetCache::handle_event`] does, offering each event to
+    /// the event filters before any `Widget` receives it.  See the [`filter`](crate::filter)
+    /// module.
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The input event from the backend.
+    /// * `filter` - The event filters.
+    ///
+    /// # Returns
+    ///
+    /// The `Event`s the `Widget`s generated while handling the event, in the order emitted.
+    pub(crate) fn handle_event_filtered(
+        &mut self,
+        event: InputEvent,
+        filter: &mut InputFilter<'_>,
+    ) -> Vec<Event> {
+        let events = self.route_input(event, filter);
 
         self.refresh_pointer();
         events
@@ -1391,11 +1458,12 @@ impl WidgetCache {
     /// # Arguments
     ///
     /// * `event` - The input event from the backend.
+    /// * `filter` - The event filters.
     ///
     /// # Returns
     ///
     /// The `Event`s the `Widget`s generated while handling the event, in the order emitted.
-    fn route_input(&mut self, event: InputEvent) -> Vec<Event> {
+    fn route_input(&mut self, event: InputEvent, filter: &mut InputFilter<'_>) -> Vec<Event> {
         match &event {
             InputEvent::ModifiersChanged(modifiers) => self.held_modifiers = *modifiers,
             InputEvent::KeyDown { modifiers, .. } | InputEvent::KeyUp { modifiers, .. } => {
@@ -1430,27 +1498,35 @@ impl WidgetCache {
                 self.current_widget_id = self.widget_at(x, y);
 
                 let target = self.current_widget_id;
+                let press = Event::PointerPressed {
+                    id: target,
+                    button: mouse_btn,
+                    position: point(x, y),
+                    count: clicks,
+                };
 
-                self.close_popups_for_press(target);
+                // Filters come first, so that a swallowed press changes nothing.  It still
+                // captures the mouse, unless an earlier press holds it.
+                if filter(self, target, &press) == Propagation::Stop {
+                    if self.captured_widget_id.is_none() {
+                        self.captured_widget_id = Some(target);
+                        self.press_filtered = true;
+                        self.pointer_press_filtered();
+                    }
+                } else {
+                    self.close_popups_for_press(target);
 
-                if mouse_btn == crate::input::MouseButton::Left {
-                    self.dnd_pointer_down(target, point(x, y));
+                    if mouse_btn == crate::input::MouseButton::Left {
+                        self.dnd_pointer_down(target, point(x, y));
+                    }
+
+                    self.captured_widget_id = Some(target);
+                    self.press_filtered = false;
+                    self.pointer_pressed(target, point(x, y));
+                    self.set_state_flag(target, VisualState::PRESSED, true);
+                    self.focus_for_click(target);
+                    self.propagate_with(target, &press, &mut ctx);
                 }
-
-                self.captured_widget_id = Some(target);
-                self.pointer_pressed(target, point(x, y));
-                self.set_state_flag(target, VisualState::PRESSED, true);
-                self.focus_for_click(target);
-                self.propagate_with(
-                    target,
-                    &Event::PointerPressed {
-                        id: target,
-                        button: mouse_btn,
-                        position: point(x, y),
-                        count: clicks,
-                    },
-                    &mut ctx,
-                );
             }
 
             InputEvent::MouseUp {
@@ -1469,8 +1545,9 @@ impl WidgetCache {
                     .take()
                     .unwrap_or(self.current_widget_id);
 
+                self.press_filtered = false;
                 self.set_state_flag(target, VisualState::PRESSED, false);
-                self.propagate_with(
+                self.propagate_filtered(
                     target,
                     &Event::PointerReleased {
                         id: target,
@@ -1479,6 +1556,7 @@ impl WidgetCache {
                         count: clicks,
                     },
                     &mut ctx,
+                    filter,
                 );
             }
 
@@ -1494,27 +1572,27 @@ impl WidgetCache {
                 self.current_widget_id = self.widget_at(x, y);
 
                 if self.current_widget_id != previous_widget_id {
+                    let entered_widget_id = self.current_widget_id;
+                    let exited = Event::PointerExited {
+                        id: previous_widget_id,
+                    };
+                    let entered = Event::PointerEntered {
+                        id: entered_widget_id,
+                    };
+
                     self.set_state_flag(previous_widget_id, VisualState::HOVERED, false);
-                    self.set_state_flag(self.current_widget_id, VisualState::HOVERED, true);
-                    self.send(
-                        previous_widget_id,
-                        &Event::PointerExited {
-                            id: previous_widget_id,
-                        },
-                        EventPhase::Target,
-                        &mut ctx,
-                    );
-                    self.send_input(
-                        self.current_widget_id,
-                        &Event::PointerEntered {
-                            id: self.current_widget_id,
-                        },
-                        EventPhase::Target,
-                        &mut ctx,
-                    );
+
+                    if filter(self, previous_widget_id, &exited) == Propagation::Continue {
+                        self.send(previous_widget_id, &exited, EventPhase::Target, &mut ctx);
+                    }
+
+                    if filter(self, entered_widget_id, &entered) == Propagation::Continue {
+                        self.set_state_flag(entered_widget_id, VisualState::HOVERED, true);
+                        self.send_input(entered_widget_id, &entered, EventPhase::Target, &mut ctx);
+                    }
                 }
 
-                if let Some(captured) = self.captured_widget_id {
+                if let Some(captured) = self.captured_widget_id.filter(|_| !self.press_filtered) {
                     // A held button stays pressed only while the pointer is over the widget.
                     self.set_state_flag(
                         captured,
@@ -1525,20 +1603,21 @@ impl WidgetCache {
 
                 let target = self.captured_widget_id.unwrap_or(self.current_widget_id);
 
-                self.propagate_with(
+                self.propagate_filtered(
                     target,
                     &Event::PointerMoved {
                         id: target,
                         position: point(x, y),
                     },
                     &mut ctx,
+                    filter,
                 );
             }
 
             InputEvent::Wheel { delta, precise } => {
                 let target = self.current_widget_id;
 
-                self.propagate_with(
+                self.propagate_filtered(
                     target,
                     &Event::Scrolled {
                         id: target,
@@ -1546,6 +1625,7 @@ impl WidgetCache {
                         precise,
                     },
                     &mut ctx,
+                    filter,
                 );
             }
 
@@ -1555,20 +1635,34 @@ impl WidgetCache {
                 position,
                 device,
             } => {
-                let tap = self.route_touch(finger, phase, position, device, &mut ctx);
+                let tap = self.route_touch(finger, phase, position, device, &mut ctx, filter);
                 let mut events = self.finish(ctx);
 
                 if let Some((target, at)) = tap {
-                    events.extend(self.tap(target, at));
+                    events.extend(self.tap(target, at, filter));
                 }
 
                 return events;
             }
 
+            // Escape cancels a drag-and-drop rather than reaching a `Widget`.
             InputEvent::KeyDown {
-                key: crate::input::Key::Escape,
-                ..
-            } if self.dnd_cancel() => {}
+                key: key @ crate::input::Key::Escape,
+                modifiers: keymod,
+                repeat,
+            } if self.is_dragging() => {
+                let target = self.key_target();
+                let press = Event::KeyPressed {
+                    id: target,
+                    key,
+                    modifiers: keymod,
+                    repeat,
+                };
+
+                if filter(self, target, &press) == Propagation::Continue {
+                    self.dnd_cancel();
+                }
+            }
 
             InputEvent::FilesDropped { position, paths } => {
                 self.dnd_files(position, paths, &mut ctx);
@@ -1578,7 +1672,7 @@ impl WidgetCache {
                 key,
                 modifiers: keymod,
                 repeat,
-            } => self.handle_key_down(key, keymod, repeat, &mut ctx),
+            } => self.handle_key_down(key, keymod, repeat, &mut ctx, filter),
 
             InputEvent::KeyUp {
                 key,
@@ -1586,7 +1680,7 @@ impl WidgetCache {
             } => {
                 let target = self.key_target();
 
-                self.propagate_with(
+                self.propagate_filtered(
                     target,
                     &Event::KeyReleased {
                         id: target,
@@ -1594,6 +1688,7 @@ impl WidgetCache {
                         modifiers: keymod,
                     },
                     &mut ctx,
+                    filter,
                 );
             }
 
@@ -1601,7 +1696,12 @@ impl WidgetCache {
                 self.end_composition(true);
 
                 if let Some(target) = self.focused_widget_id {
-                    self.propagate_with(target, &Event::TextEntered { id: target, text }, &mut ctx);
+                    self.propagate_filtered(
+                        target,
+                        &Event::TextEntered { id: target, text },
+                        &mut ctx,
+                        filter,
+                    );
                 }
             }
 
@@ -1616,7 +1716,7 @@ impl WidgetCache {
                     let cursor =
                         (!text.is_empty()).then(|| (start.max(0) as usize, length.max(0) as usize));
 
-                    self.propagate_with(
+                    self.propagate_filtered(
                         target,
                         &Event::TextComposing {
                             id: target,
@@ -1624,6 +1724,7 @@ impl WidgetCache {
                             cursor,
                         },
                         &mut ctx,
+                        filter,
                     );
                 }
             }

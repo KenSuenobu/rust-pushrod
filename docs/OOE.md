@@ -74,7 +74,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 | 151 | ✅ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
 | 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
-| 160 | ⬜ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
+| 160 | ✅ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
 | 161 | ⬜ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
 | 162 | ⬜ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
 | 163 | ⬜ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
@@ -402,7 +402,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 160 | ⬜ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
+| 160 | ✅ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
 | 161 | ⬜ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
 | 162 | ⬜ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
 | 163 | ⬜ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
@@ -3063,9 +3063,9 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Show on video:**
 
-- [ ] Widget, subtree, and application filters
-- [ ] Stop prevents delivery
-- [ ] Removal works
+- [x] Widget, subtree, and application filters
+- [x] Stop prevents delivery
+- [x] Removal works
 
 ### Step 161: Drawing modes: live or outline feedback while moving and resizing
 

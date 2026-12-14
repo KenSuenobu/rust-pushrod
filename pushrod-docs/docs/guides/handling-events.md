@@ -65,7 +65,8 @@ In both styles:
 
 ```mermaid
 flowchart TD
-    A[Backend input event] --> B[WidgetCache]
+    A[Backend input event] --> F["Event filters<br/>(may swallow it)"]
+    F --> B[WidgetCache]
     A -- "window focus / resize" --> W["WidgetCache::broadcast<br/>(every interested widget, draw order)"]
     W --> C
     B --> C["Widget::handle_event(&mut self, &event, ctx)"]
@@ -101,7 +102,7 @@ The pointer events a widget receives, and the most common events it emits, are b
 Every event has `event.kind()` (an `EventKind`, used by masks and the callback registry) and `event.widget()` (the widget it concerns, if any).
 
 :::note[Planned changes]
-Input events travel through capture, target, and bubble phases: see [Event propagation](../events/event-propagation.md). Keys go to the focused widget: see [Keyboard and focus](./keyboard-and-focus.md). More callbacks are on the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md). This page will change with them.
+Input events travel through capture, target, and bubble phases: see [Event propagation](../events/event-propagation.md). [Event filters](../events/event-filters.md) can watch or swallow input before that. Keys go to the focused widget: see [Keyboard and focus](./keyboard-and-focus.md). More callbacks are on the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md). This page will change with them.
 :::
 
 ## Disabled widgets

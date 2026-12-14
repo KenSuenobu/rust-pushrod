@@ -85,6 +85,7 @@ pub mod dnd;
 pub mod engine;
 pub mod error;
 pub mod event;
+pub mod filter;
 pub mod focus;
 pub mod font;
 pub mod form;
