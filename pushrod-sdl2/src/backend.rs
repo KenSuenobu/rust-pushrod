@@ -43,8 +43,10 @@ use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{BlendMode, Canvas};
 use sdl2::surface::Surface;
 use sdl2::video::Window;
-use std::cell::Cell;
+use std::any::Any;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, ThreadId};
@@ -63,6 +65,22 @@ struct LiveSlot {
     live: Cell<Option<*mut LiveFn>>,
     /// `true` while the closure runs, so it is not re-entered.
     busy: Cell<bool>,
+    /// The panic the closure raised inside the watch.  Unwinding out of the watch would cross
+    /// `SDL2`'s C frames, which aborts the process, so the watch catches the panic and
+    /// `poll_events_live` resumes it once control is back in Rust.
+    panic: RefCell<Option<Box<dyn Any + Send>>>,
+}
+
+impl LiveSlot {
+    /// Continues unwinding with the panic the live-resize watch caught, if there is one.  Call
+    /// it only from Rust frames: never from inside a watch or any other `SDL2` callback.
+    fn resume_panic(&self) {
+        let panic = self.panic.borrow_mut().take();
+
+        if let Some(payload) = panic {
+            resume_unwind(payload);
+        }
+    }
 }
 
 /// An `SDL2` event watch that redraws the window while it is being resized.  `SDL2` calls watches
@@ -84,7 +102,10 @@ impl EventWatchCallback for LiveResize {
             return;
         };
 
-        if thread::current().id() != self.thread || self.slot.busy.get() {
+        if thread::current().id() != self.thread
+            || self.slot.busy.get()
+            || self.slot.panic.borrow().is_some()
+        {
             return;
         }
 
@@ -98,8 +119,17 @@ impl EventWatchCallback for LiveResize {
         // SAFETY: both pointers were taken from live borrows by `poll_events_live`, which is
         // blocked in `SDL2` (the caller of this watch) and clears them before it returns; this
         // runs on the same thread, and `busy` prevents re-entry.
-        unsafe { (*live)(&mut *backend, events) };
+        let result = catch_unwind(AssertUnwindSafe(|| unsafe {
+            (*live)(&mut *backend, events)
+        }));
+
         self.slot.busy.set(false);
+
+        // The watch is called from C: a panic must not unwind out of it.  It is kept and resumed
+        // by `poll_events_live`.
+        if let Err(payload) = result {
+            *self.slot.panic.borrow_mut() = Some(payload);
+        }
     }
 }
 
@@ -794,6 +824,9 @@ impl Backend for Sdl2Backend {
         slot.backend.set(None);
         slot.live.set(None);
 
+        // Back in Rust: the application's panic from the live-resize watch continues unwinding.
+        slot.resume_panic();
+
         events
     }
 
@@ -1125,4 +1158,68 @@ pub fn event_loop<S>(engine: &mut Engine<S>, settings: WindowSettings) -> Result
     );
 
     Ok(engine.event_loop(Box::new(backend)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A window resize, as `SDL2` hands it to an event watch.
+    fn resize_event() -> Event {
+        Event::Window {
+            timestamp: 0,
+            window_id: 1,
+            win_event: WindowEvent::SizeChanged(10, 10),
+        }
+    }
+
+    /// A watch whose slot holds a live closure and a stand-in backend pointer; the closure
+    /// panics.  The backend pointer is never dereferenced because the closure panics first.
+    fn watch_with_panicking_closure() -> (LiveResize, Box<LiveFn>) {
+        let slot = Rc::new(LiveSlot::default());
+        let watch = LiveResize {
+            slot,
+            thread: thread::current().id(),
+        };
+        let closure: Box<LiveFn> = Box::new(|_, _| panic!("app panic"));
+
+        (watch, closure)
+    }
+
+    #[test]
+    fn the_watch_keeps_the_applications_panic_instead_of_unwinding_into_sdl() {
+        let (mut watch, mut closure) = watch_with_panicking_closure();
+        let mut backend = std::mem::MaybeUninit::<Sdl2Backend>::uninit();
+        let closure_ptr: *mut LiveFn = &mut *closure;
+
+        // SAFETY: only the lifetime bound is erased, as `poll_events_live` does; the closure
+        // outlives this test body.
+        let closure_ptr: *mut LiveFn = unsafe { std::mem::transmute(closure_ptr) };
+
+        watch.slot.backend.set(Some(backend.as_mut_ptr()));
+        watch.slot.live.set(Some(closure_ptr));
+
+        // The watch returns normally: this is the C frame, which must never see an unwind.
+        watch.callback(resize_event());
+
+        assert!(!watch.slot.busy.get(), "the watch can run again");
+        assert!(watch.slot.panic.borrow().is_some(), "the panic is kept");
+
+        // A second resize before the poll returns does not run the closure again.
+        watch.callback(resize_event());
+
+        let resumed = catch_unwind(AssertUnwindSafe(|| watch.slot.resume_panic()));
+        let payload = resumed.expect_err("the panic resumes in Rust");
+
+        assert_eq!(payload.downcast_ref::<&str>(), Some(&"app panic"));
+        assert!(
+            watch.slot.panic.borrow().is_none(),
+            "the panic resumes once"
+        );
+    }
+
+    #[test]
+    fn resuming_without_a_panic_does_nothing() {
+        LiveSlot::default().resume_panic();
+    }
 }

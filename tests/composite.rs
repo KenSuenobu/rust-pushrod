@@ -602,3 +602,68 @@ fn an_arrange_request_on_a_plain_widget_is_dropped() {
             .any(|event| matches!(event, EngineEvent::PartsArranged { .. }))
     );
 }
+
+/// A composite that adds the part name `"pad"` twice, with the `try_` methods.
+struct Twice {
+    core: WidgetCore,
+    parts: PartList,
+    /// What the second `try_add` and `try_add_boxed` returned.
+    second: std::rc::Rc<std::cell::RefCell<Vec<Result<WidgetId, Error>>>>,
+}
+
+impl Widget for Twice {
+    fn core(&self) -> &WidgetCore {
+        &self.core
+    }
+
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.core
+    }
+
+    fn paint(&self, _p: &mut dyn Painter) {}
+
+    fn as_composite(&self) -> Option<&dyn Composite> {
+        Some(self)
+    }
+
+    fn as_composite_mut(&mut self) -> Option<&mut dyn Composite> {
+        Some(self)
+    }
+}
+
+impl Composite for Twice {
+    fn build(&mut self, parts: &mut PartsBuilder) {
+        let _ = parts.try_add("pad", Pad::new());
+
+        self.second
+            .borrow_mut()
+            .push(parts.try_add("pad", Pad::new()));
+        self.second
+            .borrow_mut()
+            .push(parts.try_add_boxed("pad", Box::new(Pad::new())));
+    }
+
+    fn part_list(&self) -> &PartList {
+        &self.parts
+    }
+
+    fn part_list_mut(&mut self) -> &mut PartList {
+        &mut self.parts
+    }
+}
+
+#[test]
+fn try_add_reports_a_repeated_part_name_instead_of_panicking() {
+    let mut engine: Engine<()> = Engine::new(size(100, 100), 30);
+    let second: std::rc::Rc<std::cell::RefCell<Vec<Result<WidgetId, Error>>>> = Default::default();
+    let twice = engine.add_widget(Twice {
+        core: WidgetCore::new(point(0, 0), size(50, 50)),
+        parts: PartList::new(),
+        second: second.clone(),
+    });
+    let expected = Error::composite(twice, "already has a part named \"pad\"");
+
+    assert!(engine.widgets().part(twice, "pad").is_some());
+
+    assert_eq!(*second.borrow(), [Err(expected.clone()), Err(expected)]);
+}

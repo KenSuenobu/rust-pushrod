@@ -394,7 +394,8 @@ impl WidgetCache {
     ///
     /// # Panics
     ///
-    /// Panics if the cache is not empty and `parent` does not exist.
+    /// Panics if the cache is not empty and `parent` does not exist.  Use
+    /// [`try_add_child`](WidgetCache::try_add_child) to get an error instead.
     pub fn add_child(&mut self, parent: WidgetId, widget: Box<dyn Widget>) -> WidgetId {
         self.try_add_child(parent, widget)
             .unwrap_or_else(|error| panic!("[WidgetCache::add_child] {error}"))
