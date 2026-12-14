@@ -568,7 +568,7 @@ impl Backend for HeadlessBackend {
         scale: f32,
         paint: &mut dyn FnMut(&mut dyn Painter),
     ) -> Result<Image, Error> {
-        let mut painter = RasterPainter::new(size, scale);
+        let mut painter = RasterPainter::new(size, scale)?;
 
         paint(&mut painter);
 

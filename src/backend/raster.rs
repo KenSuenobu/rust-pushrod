@@ -30,6 +30,9 @@ use crate::error::Error;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
 use crate::paint::{CachePolicy, Painter, TextStyle};
 
+/// The most bytes a [`RasterPainter`] surface may hold (1 GiB, about 16384 x 16384 pixels).
+pub const MAX_BYTES: usize = 1 << 30;
+
 /// A [`Painter`] over an RGBA buffer, in logical coordinates scaled to physical pixels.
 #[derive(Debug)]
 pub struct RasterPainter {
@@ -56,17 +59,27 @@ impl RasterPainter {
     /// # Returns
     ///
     /// The painter, with a surface of [`to_physical_size`] pixels.
-    pub fn new(size: Size, scale: f32) -> Self {
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Backend`] when the surface would hold more than [`MAX_BYTES`] bytes, or the byte
+    /// count overflows, so a huge `scale` fails instead of aborting on allocation.
+    pub fn new(size: Size, scale: f32) -> Result<Self, Error> {
         let scale = sanitize_scale(scale);
         let physical = to_physical_size(size, scale);
+        let bytes = (physical.w as usize)
+            .checked_mul(physical.h as usize)
+            .and_then(|pixels| pixels.checked_mul(4))
+            .filter(|bytes| *bytes <= MAX_BYTES)
+            .ok_or_else(|| Error::backend("the picture is too large"))?;
 
-        Self {
+        Ok(Self {
             width: physical.w,
             height: physical.h,
             scale,
-            rgba: vec![0; physical.w as usize * physical.h as usize * 4],
+            rgba: vec![0; bytes],
             clip: None,
-        }
+        })
     }
 
     /// Consumes the painter and returns what it drew.
@@ -403,15 +416,21 @@ mod tests {
 
     #[test]
     fn a_new_surface_is_transparent_and_scaled() {
-        let p = RasterPainter::new(Size::new(3, 2), 2.0);
+        let p = RasterPainter::new(Size::new(3, 2), 2.0).unwrap();
 
         assert_eq!((p.width, p.height), (6, 4));
         assert!(p.rgba.iter().all(|b| *b == 0));
     }
 
     #[test]
+    fn an_enormous_surface_is_an_error_not_an_allocation() {
+        assert!(RasterPainter::new(Size::new(100, 100), 1.0e6).is_err());
+        assert!(RasterPainter::new(Size::new(u32::MAX, u32::MAX), 1.0).is_err());
+    }
+
+    #[test]
     fn fill_rect_covers_scaled_pixels_only() {
-        let mut p = RasterPainter::new(Size::new(4, 4), 2.0);
+        let mut p = RasterPainter::new(Size::new(4, 4), 2.0).unwrap();
 
         p.fill_rect(Rect::new(1, 1, 1, 1), Color::RGB(9, 8, 7));
 
@@ -423,7 +442,7 @@ mod tests {
 
     #[test]
     fn the_clip_limits_drawing() {
-        let mut p = RasterPainter::new(Size::new(4, 4), 1.0);
+        let mut p = RasterPainter::new(Size::new(4, 4), 1.0).unwrap();
 
         p.clip(Some(Rect::new(0, 0, 2, 2)));
         p.fill(Color::WHITE);
@@ -435,7 +454,7 @@ mod tests {
 
     #[test]
     fn rect_draws_an_outline() {
-        let mut p = RasterPainter::new(Size::new(4, 4), 1.0);
+        let mut p = RasterPainter::new(Size::new(4, 4), 1.0).unwrap();
 
         p.rect(Rect::new(0, 0, 4, 4), Color::BLACK);
 
@@ -446,7 +465,7 @@ mod tests {
 
     #[test]
     fn line_reaches_both_ends() {
-        let mut p = RasterPainter::new(Size::new(5, 5), 1.0);
+        let mut p = RasterPainter::new(Size::new(5, 5), 1.0).unwrap();
 
         p.line(Point::new(0, 0), Point::new(4, 4), Color::BLACK);
 
@@ -458,7 +477,7 @@ mod tests {
 
     #[test]
     fn dither_alternates_from_the_corner() {
-        let mut p = RasterPainter::new(Size::new(2, 2), 1.0);
+        let mut p = RasterPainter::new(Size::new(2, 2), 1.0).unwrap();
 
         p.dither(Rect::new(0, 0, 2, 2), Color::WHITE, Color::BLACK);
 
@@ -469,7 +488,7 @@ mod tests {
 
     #[test]
     fn dither_overlay_blends_over_what_is_there() {
-        let mut p = RasterPainter::new(Size::new(2, 1), 1.0);
+        let mut p = RasterPainter::new(Size::new(2, 1), 1.0).unwrap();
 
         p.fill(Color::WHITE);
         p.dither_overlay(Rect::new(0, 0, 2, 1), Color::RGBA(0, 0, 0, 128));
