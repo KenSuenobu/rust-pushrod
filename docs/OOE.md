@@ -369,7 +369,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | --- | --- | --- | --- | --- |
 | 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
 | 136 | ✅ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
-| 137 | ⬜ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
+| 137 | ✅ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
 | 138 | ✅ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
 | 139 | ✅ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
 | 140 | ✅ [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | fix 2.7 · `pushrod` | ? | Images larger than the GPU's maximum texture size |
