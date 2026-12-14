@@ -22,6 +22,10 @@ This is why widgets never draw directly to the screen and why changing a widget 
 - Use the `paint` helpers (`fill`, `border`, `text`) so widgets share one look: flat, with no gradients, bevels, shadows, or rounded corners ([design philosophy](../design-philosophy.md)).
 - Pushrod never uses operating-system menus, dialogs, or controls: everything on screen is a Pushrod widget, so applications look the same everywhere.
 
+## Slow hardware
+
+Because frames are composed from cached textures, a widget that only moves costs no repainting. Moving or resizing content still repaints it at every position, which is too slow on a slow GPU, a software renderer, or a vintage machine. There, choose the **outline** [drawing mode](../platforms/drawing-modes.md): while something is dragged only a dotted outline moves, and the content is repainted once on release. `engine.set_drawing_mode(DrawingMode::Auto)` picks live or outline by itself from the measured frame time.
+
 ## Painting to an image
 
 The same `paint` code draws into an image instead of a texture when you call `Engine::render_to_image`, with or without a window. See [Rendering widgets to images](../guides/rendering-to-images.md).

@@ -18,6 +18,7 @@
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::color::Color;
 use pushrod::composite::TypedParts;
+use pushrod::drawing_mode::DrawingMode;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, MouseButton};
@@ -504,4 +505,57 @@ fn clicks_inside_a_pane_are_not_drags() {
 
     assert_eq!(h.view().positions(), [140]);
     assert!(h.changes.is_empty());
+}
+
+#[test]
+fn the_split_view_follows_the_engine_drawing_mode() {
+    let mut h = Harness::mail();
+    let (x, y) = h.divider_center(0);
+
+    h.engine.set_drawing_mode(DrawingMode::Outline);
+    assert!(!h.view().is_outline_mode(), "no outline mode of its own");
+
+    h.press(x, y, 1);
+    h.move_to(x + 40, y);
+    assert!(!h.outline_hidden());
+    assert_eq!(h.view().positions(), [140]);
+    assert!(h.changes.is_empty());
+    h.release(x + 40, y, 1);
+    assert_eq!(h.view().positions(), [180]);
+    assert_eq!(h.changes, [h.split]);
+}
+
+#[test]
+fn a_divider_drag_finishes_in_the_mode_it_started_in() {
+    let mut h = Harness::mail();
+    let (x, y) = h.divider_center(0);
+
+    h.press(x, y, 1);
+    h.move_to(x + 20, y);
+    assert_eq!(h.view().positions(), [160]);
+
+    // Switching mid-drag changes nothing until the next drag.
+    h.engine.set_drawing_mode(DrawingMode::Outline);
+    h.move_to(x + 40, y);
+    assert_eq!(h.view().positions(), [180]);
+    assert!(h.outline_hidden());
+    h.release(x + 40, y, 1);
+
+    h.drag(0, 10, 0);
+    assert_eq!(h.view().positions(), [190]);
+}
+
+#[test]
+fn a_split_view_in_live_mode_of_its_own_ignores_the_engine() {
+    let mut h = Harness::mail();
+
+    h.engine.set_drawing_mode(DrawingMode::Outline);
+    h.view_mut().set_drawing_mode(Some(DrawingMode::Live));
+
+    let (x, y) = h.divider_center(0);
+
+    h.press(x, y, 1);
+    h.move_to(x + 20, y);
+    assert_eq!(h.view().positions(), [160], "the panes follow at once");
+    h.release(x + 20, y, 1);
 }

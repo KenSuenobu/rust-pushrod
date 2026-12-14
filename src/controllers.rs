@@ -63,10 +63,17 @@
 //! Controllers are plain state machines: they never touch the `Widget`, the clock, or SDL2, so
 //! they are tested by feeding events in.  Time comes from [`Event::Tick`] only.
 //!
+//! [`DragController`] follows the [drawing mode](crate::drawing_mode): in outline mode it reports
+//! [`ControllerEvent::DragOutline`] while the pointer moves (the engine draws a dotted outline
+//! where the `Widget` would go, see [`Widget::drag_outline`](crate::widget::Widget::drag_outline)),
+//! and a single [`ControllerEvent::DragUpdated`] on release, so a `Widget` that moves itself on
+//! `DragUpdated` gets outline dragging for free.
+//!
 //! Touch and trackpad gestures (pinch, rotate, two-finger pan, long press, swipe) are recognized
 //! by [`GestureController`](crate::input::gestures::GestureController), in the
 //! [`gestures`](crate::input::gestures) module.
 
+use crate::drawing_mode::DrawingMode;
 use crate::event::{Event, EventMask};
 use crate::geometry::{Point, Vector, point};
 use crate::input::gestures::SwipeDirection;
@@ -98,11 +105,22 @@ pub enum ControllerEvent {
         /// Where the press happened, in window coordinates.
         start: Point,
     },
-    /// [`DragController`]: the pointer moved while dragging.
+    /// [`DragController`]: the pointer moved while dragging in live mode.  In outline mode it
+    /// is reported once, on release, just before [`ControllerEvent::DragEnded`].
     DragUpdated {
         /// Where the press happened.
         start: Point,
         /// The movement since the press (`x` and `y` can be negative).
+        offset: Point,
+    },
+    /// [`DragController`]: the pointer moved while dragging in outline mode.  The default
+    /// [`Widget::feed_controllers`](crate::widget::Widget::feed_controllers) shows the drag
+    /// outline at [`Widget::drag_outline`](crate::widget::Widget::drag_outline); the `Widget`
+    /// should not move or repaint.
+    DragOutline {
+        /// Where the press happened.
+        start: Point,
+        /// The movement since the press.
         offset: Point,
     },
     /// [`DragController`]: the button was released after a drag.
@@ -221,6 +239,15 @@ pub trait Controller {
     fn wants_ticks(&self) -> bool {
         false
     }
+
+    /// Tells the controller the drawing mode in effect for its `Widget`, before each event.
+    /// A controller that follows the mode keeps the one in effect when an interaction starts
+    /// until it ends.  The default ignores it.
+    ///
+    /// # Arguments
+    ///
+    /// * `_mode` - [`DrawingMode::Live`] or [`DrawingMode::Outline`].
+    fn set_drawing_mode(&mut self, _mode: DrawingMode) {}
 }
 
 /// The list of controllers a `Widget` owns.
@@ -302,6 +329,17 @@ impl Controllers {
     /// `true` if at least one controller is timing something.
     pub fn want_ticks(&self) -> bool {
         self.list.iter().any(|controller| controller.wants_ticks())
+    }
+
+    /// Tells every controller the drawing mode in effect (see [`Controller::set_drawing_mode`]).
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - [`DrawingMode::Live`] or [`DrawingMode::Outline`].
+    pub fn set_drawing_mode(&mut self, mode: DrawingMode) {
+        for controller in &mut self.list {
+            controller.set_drawing_mode(mode);
+        }
     }
 }
 
@@ -419,12 +457,21 @@ impl Controller for ClickController {
 /// pointer first moves `threshold` pixels from the press, then an update per move, then
 /// [`ControllerEvent::DragEnded`] on release.  A press and release without crossing the threshold
 /// reports nothing, so it can still be a click.
+///
+/// In outline mode (see [`Controller::set_drawing_mode`]) each move reports
+/// [`ControllerEvent::DragOutline`] instead of `DragUpdated`, and the release reports one
+/// `DragUpdated` with the final offset before `DragEnded`.  The mode in effect at the press is
+/// kept until the release.
 #[derive(Debug)]
 pub struct DragController {
     button: MouseButton,
     threshold: u32,
     start: Option<Point>,
     dragging: bool,
+    /// The drawing mode in effect now.
+    mode: DrawingMode,
+    /// The drawing mode of the drag in progress, taken at the press.
+    drag_mode: DrawingMode,
 }
 
 impl DragController {
@@ -456,6 +503,8 @@ impl DragController {
             threshold,
             start: None,
             dragging: false,
+            mode: DrawingMode::Live,
+            drag_mode: DrawingMode::Live,
         }
     }
 
@@ -466,6 +515,15 @@ impl DragController {
     /// `true` between `DragStarted` and `DragEnded`.
     pub fn is_dragging(&self) -> bool {
         self.dragging
+    }
+
+    /// Returns the drawing mode of the drag in progress, or of the last one.
+    ///
+    /// # Returns
+    ///
+    /// [`DrawingMode::Live`] or [`DrawingMode::Outline`], as in effect at the press.
+    pub fn drag_mode(&self) -> DrawingMode {
+        self.drag_mode
     }
 }
 
@@ -498,6 +556,7 @@ impl Controller for DragController {
             } if *id == widget && *button == self.button => {
                 self.start = Some(*position);
                 self.dragging = false;
+                self.drag_mode = self.mode;
             }
 
             Event::PointerMoved { id, position } if *id == widget => {
@@ -516,7 +575,11 @@ impl Controller for DragController {
                     out.push(ControllerEvent::DragStarted { start });
                 }
 
-                out.push(ControllerEvent::DragUpdated { start, offset });
+                out.push(if self.drag_mode.is_outline() {
+                    ControllerEvent::DragOutline { start, offset }
+                } else {
+                    ControllerEvent::DragUpdated { start, offset }
+                });
             }
 
             Event::PointerReleased {
@@ -526,10 +589,14 @@ impl Controller for DragController {
                 ..
             } if *id == widget && *button == self.button => {
                 if let (Some(start), true) = (self.start, self.dragging) {
-                    out.push(ControllerEvent::DragEnded {
-                        start,
-                        offset: point(position.x - start.x, position.y - start.y),
-                    });
+                    let offset = point(position.x - start.x, position.y - start.y);
+
+                    // Outline mode: the one real move happens now.
+                    if self.drag_mode.is_outline() {
+                        out.push(ControllerEvent::DragUpdated { start, offset });
+                    }
+
+                    out.push(ControllerEvent::DragEnded { start, offset });
                 }
 
                 self.start = None;
@@ -547,6 +614,15 @@ impl Controller for DragController {
     /// The mask added to the `Widget`'s event mask.
     fn event_mask(&self) -> EventMask {
         EventMask::POINTER_BUTTONS | EventMask::POINTER_MOTION
+    }
+
+    /// Records the drawing mode in effect; a drag keeps the one in effect at its press.
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - [`DrawingMode::Live`] or [`DrawingMode::Outline`].
+    fn set_drawing_mode(&mut self, mode: DrawingMode) {
+        self.mode = mode;
     }
 }
 
@@ -998,6 +1074,88 @@ mod tests {
             ]
         );
         assert!(!c.is_dragging());
+    }
+
+    #[test]
+    fn an_outline_drag_moves_once_on_release() {
+        let mut c = DragController::with_threshold(0);
+        let start = point(10, 10);
+
+        c.set_drawing_mode(DrawingMode::Outline);
+
+        let out = run(
+            &mut c,
+            &[
+                press(start),
+                moved(point(20, 10)),
+                moved(point(30, 15)),
+                release(point(30, 15), 1),
+            ],
+        );
+
+        assert_eq!(
+            out,
+            vec![
+                ControllerEvent::DragStarted { start },
+                ControllerEvent::DragOutline {
+                    start,
+                    offset: point(10, 0)
+                },
+                ControllerEvent::DragOutline {
+                    start,
+                    offset: point(20, 5)
+                },
+                ControllerEvent::DragUpdated {
+                    start,
+                    offset: point(20, 5)
+                },
+                ControllerEvent::DragEnded {
+                    start,
+                    offset: point(20, 5)
+                },
+            ]
+        );
+        assert_eq!(c.drag_mode(), DrawingMode::Outline);
+    }
+
+    #[test]
+    fn a_drag_finishes_in_the_mode_it_started_in() {
+        let mut c = DragController::with_threshold(0);
+        let start = point(0, 0);
+
+        c.handle(ID, &press(start), &mut Vec::new());
+        // The application switches to outline mid-drag.
+        c.set_drawing_mode(DrawingMode::Outline);
+
+        let out = run(&mut c, &[moved(point(5, 0)), release(point(5, 0), 1)]);
+
+        assert!(
+            out.iter()
+                .all(|e| !matches!(e, ControllerEvent::DragOutline { .. }))
+        );
+        assert_eq!(c.drag_mode(), DrawingMode::Live);
+
+        // The next drag uses the new mode.
+        let out = run(&mut c, &[press(start), moved(point(5, 0))]);
+
+        assert!(matches!(out[1], ControllerEvent::DragOutline { .. }));
+    }
+
+    #[test]
+    fn controllers_pass_the_mode_on() {
+        let mut list = Controllers::default();
+
+        list.push(Box::new(DragController::with_threshold(0)));
+        list.push(Box::new(ClickController::new()));
+        list.set_drawing_mode(DrawingMode::Outline);
+
+        let out = list.feed(ID, &press(point(0, 0)));
+
+        assert_eq!(out, vec![ControllerEvent::ClickPressed]);
+        assert!(matches!(
+            list.feed(ID, &moved(point(3, 0)))[1],
+            ControllerEvent::DragOutline { .. }
+        ));
     }
 
     #[test]

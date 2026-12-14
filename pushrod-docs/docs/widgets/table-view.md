@@ -179,6 +179,8 @@ pub fn sorted() -> Engine<Sorted> {
 
 Press near the right edge of a header (the last five pixels) and drag. The column follows the pointer and never gets narrower than its `min_width`; the columns after it move with it. When the button goes up, the table posts `ColumnResized { id, column, width }` if the width changed. A press on the edge never sorts. Over that edge the pointer shows the [column-resize shape](../events/pointer-shapes.md).
 
+In outline [drawing mode](../platforms/drawing-modes.md) the column stays as it is while you drag: a dotted outline of the column at its new width follows the pointer, and the column is resized, and `ColumnResized` posted, once on release.
+
 ## Selection
 
 Rows are selected exactly as in a [List View](list-view.md#selection): a click selects, Shift-click extends a run in `Range` and `Multiple` modes, and Ctrl-click (Command on macOS) toggles a row in `Multiple` mode. Read the selection after `SelectionChanged`:

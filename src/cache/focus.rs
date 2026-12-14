@@ -676,7 +676,8 @@ impl WidgetCache {
                 continue;
             };
 
-            if widget.is_hidden() {
+            // A form being designed answers no mnemonic.
+            if widget.is_hidden() || self.in_design_mode(id) {
                 continue;
             }
 

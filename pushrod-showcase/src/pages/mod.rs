@@ -25,6 +25,7 @@ mod appearance;
 mod boxed_label;
 mod button;
 mod check_box;
+mod design_mode;
 mod dialogs;
 mod expander;
 mod file_chooser;
@@ -102,6 +103,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(resource_form::ResourceFormPage);
     registry.register(form_validation::FormValidationPage);
     registry.register(resources_by_id::ResourcesByIdPage);
+    registry.register(design_mode::DesignModePage);
     registry.register(text_field::TextFieldPage);
     registry.register(status_bar::StatusBarPage);
     registry.register(icon_widget::IconWidgetPage);

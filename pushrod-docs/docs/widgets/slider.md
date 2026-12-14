@@ -121,6 +121,7 @@ stateDiagram-v2
 - Pressing **on the knob** grabs it where you pressed, so it does not jump; pressing **on the track** moves the knob's center to the pointer. A drag keeps following the pointer even when it leaves the widget, and clamps to the ends.
 - While the mouse button is down the knob is drawn inverted (black).
 - `ValueChanged` is sent only when the value is different from before, so pressing where the knob already is, or pushing a key at the end of the range, emits nothing.
+- In outline [drawing mode](../platforms/drawing-modes.md) the knob still follows the pointer, but a drag sends a single `ValueChanged` on release, just before `EditingFinished`, so whatever depends on the value is updated once. Keys still change the value at once.
 - Ticks only draw marks. To snap to them, give the slider the same `step`.
 - Showing the value shortens the track to make room for the text.
 - Colors set with `set_style` override the background, the frame and track (`border_color`), and the value text (`foreground`). The focus outline and the dimmed look of a disabled slider are drawn by the core.

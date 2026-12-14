@@ -67,7 +67,7 @@ pub fn build_mail(engine: &mut Engine) -> WidgetId {
 | `at(x, y)` | `i32`, `i32` | `0, 0` | Upper left-hand corner, relative to the parent. |
 | `size(w, h)` | `u32`, `u32` | `300, 200` | Width and height in pixels, including the one-pixel border. |
 | `pane(pane)` | `Pane` | none | Adds a pane after the others. Add at least two, before the split view is added to the window. |
-| `outline_mode()` | none | live | Starts in outline mode (see below). |
+| `outline_mode()` | none | follows the engine | Starts in outline mode of its own (see below). |
 
 Each pane is described by a `Pane` (module `pushrod_widgets::split_view::sizing`):
 
@@ -89,7 +89,9 @@ Over a divider the pointer shows the [column-resize shape](../events/pointer-sha
 
 ### Outline mode
 
-In outline mode only a line follows the pointer while a divider is dragged. The panes are resized once, when the button is released. This is faster on slow machines and software renderers, since nothing but the line is redrawn while dragging. Switch it at any time with `set_outline_mode(bool)`.
+In outline mode only a line follows the pointer while a divider is dragged. The panes are resized once, when the button is released. This is faster on slow machines and software renderers, since nothing but the line is redrawn while dragging.
+
+A split view follows the engine's [drawing mode](../platforms/drawing-modes.md) (`engine.set_drawing_mode(DrawingMode::Outline)`, or `Auto`). `set_outline_mode(true)` gives one split view outline mode of its own whatever the engine does, and `set_outline_mode(false)` makes it follow the engine again. Either can be called at any time; a drag in progress finishes in the mode it started in.
 
 ![The same window halfway through a drag in outline mode: the divider is still at 140 pixels and a black line marks where it will go](/img/screenshots/split-view-outline.png)
 
@@ -131,7 +133,7 @@ pub fn restore(view: &mut SplitView, saved: &[i32]) {
 | `sizes()` | Each pane's size along the split; `0` for a collapsed pane. |
 | `is_collapsed(pane)` | Whether a pane is collapsed. |
 | `toggle_collapse(divider)` | Collapses or restores a pane as a double-click does; returns whether anything changed. Emits nothing. |
-| `set_outline_mode(bool)` / `is_outline_mode()` | Switches between outline and live dragging. |
+| `set_outline_mode(bool)` / `is_outline_mode()` | Gives the split view outline mode of its own (`true`), or makes it follow the engine's drawing mode (`false`). `is_outline_mode()` is `true` only for its own outline mode. |
 | `direction()` / `pane_count()` | How the panes are arranged, and how many there are. |
 | `typed_parts()` | The `SplitViewParts { panes, dividers }`. |
 
@@ -159,10 +161,9 @@ Resizing the split view, `set_position`, and `toggle_collapse` emit nothing. Arr
 
 - Drawn as in the design mockup: a white area with a one-pixel black border, and 6-pixel light gray dividers with three 2-pixel grip dots in the middle.
 - Widgets in a pane are placed relative to the pane. Give them [anchors](../concepts/autoresizing.md) to follow the pane's size as the divider moves.
-- The split view's own outline mode is a setting on each split view for now; it will follow the engine-wide drawing mode once that exists.
+- The split view follows the engine-wide [drawing mode](../platforms/drawing-modes.md) unless it has a mode of its own (`set_outline_mode`, or `set_drawing_mode` from the `Widget` trait).
 - The example `cargo run -p pushrod-sdl2 --example split_view` is a list-and-detail window with an **Outline mode** check box.
 
 ## Planned
 
-- Following the engine-wide drawing mode (live or outline).
 - Moving a divider from the keyboard.

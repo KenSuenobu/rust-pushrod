@@ -678,3 +678,112 @@ fn the_gestures_page_zooms_on_a_pinch_and_coasts_after_a_flick() {
     open(&mut engine, &mut state, "Form Layout");
     assert!(!engine.reduced_motion());
 }
+
+#[test]
+fn the_design_mode_page_selects_and_moves_without_clicking_and_runs_again_after() {
+    use pushrod::design::DesignChangeKind;
+    use pushrod::event::EngineEvent;
+    use pushrod_widgets::check_box::CheckBox;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Design Mode");
+    let children = engine.widgets().children_of(root).to_vec();
+    let (design, arrange, form, readout) = (children[1], children[2], children[3], children[4]);
+    let fields = engine.widgets().children_of(form).to_vec();
+    let (ok, updates, boxed) = (fields[1], fields[2], fields[3]);
+    let text = |engine: &mut Engine<ShowcaseState>| {
+        engine.widgets().get_as::<Text>(readout).unwrap().get_text()
+    };
+    let checked = |engine: &mut Engine<ShowcaseState>| {
+        engine
+            .widgets()
+            .get_as::<CheckBox>(updates)
+            .unwrap()
+            .is_checked()
+    };
+
+    // In run mode the form's check box toggles.
+    click_widget(&mut engine, &mut state, updates);
+    assert!(checked(&mut engine));
+
+    click_widget(&mut engine, &mut state, design);
+    assert_eq!(engine.design_mode().map(|mode| mode.root()), Some(form));
+
+    // In design mode a click selects instead.
+    click_widget(&mut engine, &mut state, updates);
+    assert!(checked(&mut engine));
+    assert_eq!(engine.widgets().design_selection(), &[updates]);
+    assert_eq!(text(&mut engine), format!("Selected: widget {updates}"));
+
+    // Drag OK 30 pixels to the right and down; Undo puts it back.
+    let from = center(&mut engine, ok);
+    let before = engine.widgets().get(ok).unwrap().get_origin();
+
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: from,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+
+    let to = point(from.x + 30, from.y + 30);
+
+    engine.dispatch(InputEvent::MouseMove { position: to }, &mut state);
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: to,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    settle(&mut engine);
+
+    let after = engine.widgets().get(ok).unwrap().get_origin();
+
+    assert_ne!(after, before);
+    assert_eq!(
+        pushrod_showcase::event_log::describe_engine(&EngineEvent::DesignChanged {
+            id: ok,
+            kind: DesignChangeKind::Moved,
+        })
+        .map(|described| (described.kind, described.payload)),
+        Some(("DesignChanged".to_string(), "kind: Moved".to_string()))
+    );
+    assert!(engine.undo(&mut state));
+    assert_eq!(engine.widgets().get(ok).unwrap().get_origin(), before);
+
+    // The Arrange button is outside the form, so it still works: the box gets a column.
+    let places = |engine: &mut Engine<ShowcaseState>| {
+        let widgets = engine.widgets();
+
+        widgets
+            .children_of(boxed)
+            .to_vec()
+            .into_iter()
+            .map(|child| {
+                let widget = widgets.get(child).unwrap();
+
+                (widget.get_origin(), widget.get_size())
+            })
+            .collect::<Vec<_>>()
+    };
+    let placed = places(&mut engine);
+
+    click_widget(&mut engine, &mut state, arrange);
+    settle(&mut engine);
+    assert!(engine.widgets().get(boxed).unwrap().has_layout());
+    assert_ne!(places(&mut engine), placed);
+
+    // Undo takes the column away and puts First and Second back where they were.
+    assert!(engine.undo(&mut state));
+    settle(&mut engine);
+    assert!(!engine.widgets().get(boxed).unwrap().has_layout());
+    assert_eq!(places(&mut engine), placed);
+
+    // Leaving the page goes back to run mode.
+    open(&mut engine, &mut state, "Layers");
+    assert!(engine.design_mode().is_none());
+}

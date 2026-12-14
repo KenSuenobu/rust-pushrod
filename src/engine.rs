@@ -60,7 +60,9 @@ use crate::animation::{AnimationId, Easing};
 use crate::backend::{Backend, Waker};
 use crate::cache::WidgetCache;
 use crate::color::Color;
+use crate::design::DesignMode;
 use crate::dnd::{DragPayload, DragSource, DropTarget};
+use crate::drawing_mode::DrawingMode;
 use crate::error::Result;
 use crate::event::{
     CustomEvent, EngineEvent, EngineEventKind, Event, EventKind, EventMask, EventTarget, MaskScope,
@@ -409,6 +411,29 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.set_reduced_motion(reduced)
     }
 
+    /// Returns the drawing mode setting.  See [`Engine::drawing_mode`].
+    ///
+    /// # Returns
+    ///
+    /// The setting.
+    pub fn drawing_mode(&self) -> DrawingMode {
+        self.widgets.drawing_mode()
+    }
+
+    /// Sets the drawing mode from a callback, such as a preferences check box.  See
+    /// [`Engine::set_drawing_mode`].
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - [`DrawingMode::Live`], [`DrawingMode::Outline`], or [`DrawingMode::Auto`].
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    pub fn set_drawing_mode(&mut self, mode: DrawingMode) -> bool {
+        self.widgets.set_drawing_mode(mode)
+    }
+
     /// Sets the user interface's locale from a callback, such as a language menu.  See
     /// [`Engine::set_locale`].
     ///
@@ -535,6 +560,34 @@ impl<'a, S> Ui<'a, S> {
     /// The [`Resources`]; empty until [`Engine::set_resources`] is called.
     pub fn resources(&self) -> &Resources {
         self.resources
+    }
+
+    /// Returns the design mode settings.  See the [`design`](crate::design) module.
+    ///
+    /// # Returns
+    ///
+    /// The settings, or `None` in run mode.
+    pub fn design_mode(&self) -> Option<&DesignMode> {
+        self.widgets.design_mode()
+    }
+
+    /// Turns design mode on for one form, changes its settings, or turns it off.  See
+    /// [`Engine::set_design_mode`].
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The settings, or `None` for run mode.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the mode or its settings changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if the root the settings
+    /// name does not exist.
+    pub fn set_design_mode(&mut self, mode: Option<DesignMode>) -> Result<bool> {
+        self.widgets.set_design_mode(mode)
     }
 
     /// Returns the undo and redo history.
@@ -3831,6 +3884,71 @@ impl<S> Engine<S> {
         self.widget_cache.set_reduced_motion(reduced)
     }
 
+    /// Returns the drawing mode setting.
+    ///
+    /// # Returns
+    ///
+    /// The setting; [`DrawingMode::Live`] until the application changes it.
+    pub fn drawing_mode(&self) -> DrawingMode {
+        self.widget_cache.drawing_mode()
+    }
+
+    /// Chooses how moving and resizing look: [`DrawingMode::Live`] repaints the content at every
+    /// position, [`DrawingMode::Outline`] moves only a dotted outline and repaints once on
+    /// release, and [`DrawingMode::Auto`] picks one from the measured frame time.  See the
+    /// [`drawing_mode`](crate::drawing_mode) module.
+    ///
+    /// It applies to every drag, resize, divider, column edge, and value control (whose
+    /// `ValueChanged` waits for the release in outline mode), except a `Widget` with a mode of
+    /// its own ([`Widget::set_drawing_mode`]).  Call it at startup or at any time (from a
+    /// callback, use [`Ui::set_drawing_mode`]); an interaction already in progress finishes in
+    /// the mode it started in.  [`EngineEvent::DrawingModeChanged`] is queued when the setting
+    /// changes.
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The new setting.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::drawing_mode::DrawingMode;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_drawing_mode(DrawingMode::Outline));
+    /// assert_eq!(engine.drawing_mode(), DrawingMode::Outline);
+    /// ```
+    pub fn set_drawing_mode(&mut self, mode: DrawingMode) -> bool {
+        self.widget_cache.set_drawing_mode(mode)
+    }
+
+    /// Returns the average frame time above which [`DrawingMode::Auto`] switches to outline.
+    ///
+    /// # Returns
+    ///
+    /// The threshold; 50 milliseconds unless changed.
+    pub fn drawing_mode_threshold(&self) -> Duration {
+        self.widget_cache.drawing_mode_threshold()
+    }
+
+    /// Sets the average frame time above which [`DrawingMode::Auto`] switches to outline.  It
+    /// switches back to live once frames take less than half of it.  The run loop measures the
+    /// time each frame takes to draw and present, averaged over the last eight frames.
+    ///
+    /// # Arguments
+    ///
+    /// * `threshold` - The threshold; zero is raised to one millisecond.
+    pub fn set_drawing_mode_threshold(&mut self, threshold: Duration) {
+        self.widget_cache.set_drawing_mode_threshold(threshold);
+    }
+
     /// Sets the user interface's locale: how numbers and dates are written and the language of
     /// Pushrod's own text.  The operating system's locale is no longer looked up when the run
     /// loop starts.
@@ -4220,9 +4338,14 @@ impl<S> Engine<S> {
                 Vec::new()
             }
 
-            remaining_event => self.with_filters(state.take(), |widgets, filter| {
-                widgets.handle_event_filtered(remaining_event, filter)
-            }),
+            remaining_event => {
+                let events = self.with_filters(state.take(), |widgets, filter| {
+                    widgets.handle_event_filtered(remaining_event, filter)
+                });
+
+                self.record_design_edits();
+                events
+            }
         }
     }
 
@@ -4353,6 +4476,84 @@ impl<S> Engine<S> {
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
         }
+    }
+
+    /// Returns the design mode settings.  See the [`design`](crate::design) module.
+    ///
+    /// # Returns
+    ///
+    /// The settings, or `None` in run mode.
+    pub fn design_mode(&self) -> Option<&DesignMode> {
+        self.widget_cache.design_mode()
+    }
+
+    /// Turns design mode on for one form, changes its settings, or turns it off.
+    ///
+    /// In design mode, the form's `Widget`s receive no input and do not react: a press selects
+    /// a `Widget`, a drag moves it, and a drag on a selection handle resizes it.  Every edit is
+    /// recorded on the undo stack and queues [`EngineEvent::DesignChanged`].  `Widget`s outside
+    /// the form work as usual.  Queues [`EngineEvent::DesignModeChanged`] when anything
+    /// changed.  See the [`design`](crate::design) module.
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The settings, naming the form's root; `None` goes back to run mode.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the mode or its settings changed.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if the root the settings
+    /// name does not exist.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::design::DesignMode;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::{point, size};
+    /// use pushrod::input::{InputEvent, MouseButton};
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine<()> = Engine::new(size(320, 200), 30);
+    /// let form = engine.add_widget(RootWidget::new(size(200, 150)));
+    /// let label = engine.add_child_widget(form, RootWidget::new(size(60, 20)));
+    ///
+    /// engine.set_design_mode(Some(DesignMode::new(form))).unwrap();
+    ///
+    /// // A press selects the label instead of clicking it.
+    /// engine.dispatch(
+    ///     InputEvent::MouseDown {
+    ///         position: point(10, 10),
+    ///         button: MouseButton::Left,
+    ///         clicks: 1,
+    ///     },
+    ///     &mut (),
+    /// );
+    ///
+    /// assert_eq!(engine.widgets().design_selection(), &[label]);
+    /// ```
+    pub fn set_design_mode(&mut self, mode: Option<DesignMode>) -> Result<bool> {
+        self.widget_cache.set_design_mode(mode)
+    }
+
+    /// Records the edits the pointer made in design mode on the undo stack, each as one step.
+    fn record_design_edits(&mut self) {
+        let edits = self.widget_cache.take_design_edits();
+
+        if edits.is_empty() {
+            return;
+        }
+
+        for edit in edits {
+            // Each drag is a step of its own, never merged into the one before.
+            self.undo.seal();
+            self.undo.record(Box::new(edit));
+        }
+
+        self.ui().undo_changed();
     }
 
     /// Returns the undo and redo history.
@@ -4931,8 +5132,15 @@ impl<S> Engine<S> {
 
             self.sync_backend(backend, &mut applied_mask);
 
+            let draw_start = backend.now();
+
             if self.widget_cache.draw_loop(backend) {
                 backend.present();
+
+                // `DrawingMode::Auto` judges by how long drawn frames take.
+                let drawn = backend.now().saturating_duration_since(draw_start);
+
+                self.widget_cache.record_frame_time(drawn);
             }
 
             self.sync_minimum_size(backend);

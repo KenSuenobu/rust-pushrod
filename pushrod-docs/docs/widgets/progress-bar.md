@@ -51,8 +51,8 @@ pub fn update(bar: &mut ProgressBar) {
 | `set_indeterminate()` / `is_indeterminate()` | Same as `set_value(None)`; whether the bar is busy. |
 | `max()` / `set_max(f64)` | The value at which the bar is full. |
 | `fraction()` | How full it is, from `0.0` to `1.0` (`None` when busy). |
-| `set_outline_mode(bool)` / `is_outline_mode()` | The static look, below. |
-| `is_animating()` | `true` while it is busy and not in outline mode. |
+| `set_outline_mode(bool)` / `is_outline_mode()` | Outline mode of its own (`true`), or follow the engine's drawing mode (`false`); see below. |
+| `is_animating()` | `true` while it is busy and not drawn in outline mode (its own or the engine's). |
 
 ## Starting the animation
 
@@ -87,15 +87,15 @@ stateDiagram-v2
     [*] --> Busy: value is None
     Determinate --> Busy: set_indeterminate()
     Busy --> Determinate: set_value(Some(n))
-    Busy --> Stripes: set_outline_mode(true)
-    Stripes --> Busy: set_outline_mode(false)
+    Busy --> Stripes: outline mode (its own or the engine's)
+    Stripes --> Busy: live mode
 ```
 
 ## Notes
 
 - A value below `0` or above `max` is drawn as empty or full. A value that is not a number, or a `max` that is not a positive, finite number, draws an empty bar.
 - The block takes 1.5 seconds (`SWEEP`) to cross the bar in each direction and is 40 pixels wide (narrower on a bar too small to hold it). It sits 2 pixels inside the outer edge, as the fill does.
-- In **outline mode** a busy bar is drawn as static black stripes and stops asking for ticks, so it costs nothing. A determinate bar looks the same in both modes. Today the application calls `set_outline_mode`; the drawing-mode switch of [issue 10.1](https://github.com/KenSuenobu/rust-pushrod/issues/105) will call it for every bar.
+- In **outline mode** a busy bar is drawn as static black stripes and stops asking for ticks, so it costs nothing. A determinate bar looks the same in both modes. Every bar follows the engine's [drawing mode](../platforms/drawing-modes.md) (`engine.set_drawing_mode(DrawingMode::Outline)`, or `Auto` on slow hardware); `set_outline_mode(true)` gives one bar outline mode of its own. When the engine goes back to live, a busy bar starts sweeping again by itself: it listens for the `DrawingModeChanged` [engine event](../events/engine-events.md).
 - Colors set with `set_style` override the frame (`border_color`) and the fill (`foreground`).
 
 ## Planned

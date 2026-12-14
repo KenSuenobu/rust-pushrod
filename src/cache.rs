@@ -55,8 +55,10 @@ use std::time::Duration;
 
 mod access;
 mod animate;
+mod design;
 mod direction;
 mod dnd;
+mod drawing;
 mod focus;
 mod layers;
 mod layout;
@@ -138,6 +140,10 @@ pub struct WidgetCache {
     primary_selection: bool,
     /// Whether motion is reduced, for [`EventCtx::reduced_motion`].
     reduced_motion: bool,
+    /// The drawing mode, the frame time Auto measures, and the drag outline.
+    drawing: drawing::DrawingState,
+    /// The design mode settings, the selection, and the drag in progress.
+    design: design::DesignState,
     /// The fingers on the touch screen or trackpad, and the `Widget` they go to.
     touch: touch::TouchState,
     /// The application's text editing key bindings, for [`EventCtx::key_bindings`].
@@ -220,6 +226,8 @@ impl WidgetCache {
             caps_lock: false,
             primary_selection: false,
             reduced_motion: false,
+            drawing: drawing::DrawingState::default(),
+            design: design::DesignState::default(),
             touch: touch::TouchState::default(),
             key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
@@ -266,6 +274,7 @@ impl WidgetCache {
 
         ctx.set_caps_lock(self.caps_lock);
         ctx.set_reduced_motion(self.reduced_motion);
+        ctx.set_drawing_mode_state(self.drawing.state());
         ctx.set_primary_selection(self.primary_selection);
         ctx.set_key_bindings(Rc::clone(&self.key_bindings));
         ctx
@@ -482,6 +491,10 @@ impl WidgetCache {
         widget.core_mut().rtl = self.resolve_direction(widget.as_ref(), parent);
         widget.set_invalidated(true);
         widget.request_layout();
+
+        if self.drawing.state() != crate::drawing_mode::DrawingModeState::default() {
+            widget.drawing_mode_changed(self.drawing.state());
+        }
 
         self.cache.push(widget);
         self.children.push(Vec::new());
@@ -1010,6 +1023,10 @@ impl WidgetCache {
             self.clipboard_write = Some(text);
         }
 
+        if let Some(outline) = ctx.take_drag_outline() {
+            self.set_drag_outline(outline);
+        }
+
         let focus_request = ctx.take_focus_request();
         let events = self.apply_exclusive(ctx.into_events());
 
@@ -1210,6 +1227,14 @@ impl WidgetCache {
     }
 
     /// Returns the ancestors of a `Widget`, nearest parent first, ending at the root.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget`.
+    ///
+    /// # Returns
+    ///
+    /// Its ancestors' IDs; empty for the root or an unknown ID.
     pub(crate) fn ancestors(&self, id: WidgetId) -> Vec<WidgetId> {
         let mut path = Vec::new();
         let mut current = id;
@@ -1432,7 +1457,8 @@ impl WidgetCache {
 
     /// Routes a raw input event as [`WidgetCache::handle_event`] does, offering each event to
     /// the event filters before any `Widget` receives it.  See the [`filter`](crate::filter)
-    /// module.
+    /// module.  In design mode, the design filter is asked first (see the
+    /// [`design`](crate::design) module).
     ///
     /// # Arguments
     ///
@@ -1447,7 +1473,18 @@ impl WidgetCache {
         event: InputEvent,
         filter: &mut InputFilter<'_>,
     ) -> Vec<Event> {
-        let events = self.route_input(event, filter);
+        let events = if self.design_mode().is_some() {
+            // Design mode is the first filter: it owns the designed form's input.
+            self.route_input(event, &mut |cache, target, event| {
+                if cache.design_filter(target, event) == Propagation::Stop {
+                    Propagation::Stop
+                } else {
+                    filter(cache, target, event)
+                }
+            })
+        } else {
+            self.route_input(event, filter)
+        };
 
         self.refresh_pointer();
         events
@@ -1558,6 +1595,10 @@ impl WidgetCache {
                     &mut ctx,
                     filter,
                 );
+
+                // The interaction is over: its drag outline goes, whatever the `Widget` did.
+                ctx.take_drag_outline();
+                self.set_drag_outline(None);
             }
 
             InputEvent::MouseMove {
@@ -1949,9 +1990,19 @@ impl WidgetCache {
                 self.draw_modal_backdrop(root, backend);
             }
 
-            self.draw_layer(&layer.ids, backend);
+            // The design overlay goes right over the designed form, beneath whatever is drawn
+            // after it: pop-ups, later dialogs, and the `Widget`s that follow the form.
+            match self.design_overlay_slot(&layer.ids) {
+                Some(slot) => {
+                    self.draw_layer(&layer.ids[..slot], backend);
+                    self.draw_design_overlay(backend);
+                    self.draw_layer(&layer.ids[slot..], backend);
+                }
+                None => self.draw_layer(&layer.ids, backend),
+            }
         }
 
+        self.draw_drag_outline(backend);
         self.needs_full_redraw = false;
 
         true

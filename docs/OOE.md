@@ -75,10 +75,10 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
 | 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 160 | ✅ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
-| 161 | ⬜ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
+| 161 | ✅ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
 | 162 | ✅ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
 | 163 | ⬜ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
-| 164 | ⬜ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
+| 164 | ✅ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
 | — | ⬜ [#485](https://github.com/KenSuenobu/rust-pushrod/issues/485) | 7.18 · `pushrod` | ? | API freeze review for 1.0: backend trait, form format promise, and semver checks (no step number; do it last) |
 
 **Done for 1.0**
@@ -403,10 +403,10 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 160 | ✅ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
-| 161 | ⬜ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
+| 161 | ✅ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
 | 162 | ✅ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
 | 163 | ⬜ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
-| 164 | ⬜ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
+| 164 | ✅ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
 | 165 | ⬜ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
 | 166 | ⬜ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
 | 167 | ⬜ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
@@ -3079,12 +3079,12 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Show on video:**
 
-- [ ] Live, Outline, and Auto modes for drag, resize, divider, and column-width interactions
-- [ ] Outline mode performs no content repaint until release
-- [ ] Value controls defer change events and dependent repaints in outline mode
-- [ ] Auto switches based on measured frame time
-- [ ] `ui.set_drawing_mode` switches at run time; in-progress interactions finish in their starting mode
-- [ ] Each change broadcasts `DrawingModeChanged { old, new, reason }`
+- [x] Live, Outline, and Auto modes for drag, resize, divider, and column-width interactions
+- [x] Outline mode performs no content repaint until release
+- [x] Value controls defer change events and dependent repaints in outline mode
+- [x] Auto switches based on measured frame time
+- [x] `ui.set_drawing_mode` switches at run time; in-progress interactions finish in their starting mode
+- [x] Each change broadcasts `DrawingModeChanged { old, new, reason }`
 
 ### Step 162: Flow layout (wrapping rows)
 
@@ -3127,9 +3127,9 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Show on video:**
 
-- [ ] No widget reacts in design mode
-- [ ] Select/move/resize/reparent, undoable
-- [ ] Back to run mode restores behavior
+- [x] No widget reacts in design mode
+- [x] Select/move/resize/reparent, undoable
+- [x] Back to run mode restores behavior
 
 ### Step 165: Tool palette (grid of tool buttons)
 

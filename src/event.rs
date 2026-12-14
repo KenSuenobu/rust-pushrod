@@ -90,10 +90,12 @@
 
 use crate::action::ActionId;
 use crate::animation::{AnimationId, AnimationRequest, Easing};
+use crate::design::DesignChangeKind;
 use crate::dnd::DragPayload;
+use crate::drawing_mode::{DrawingMode, DrawingModeReason, DrawingModeState};
 use crate::error::Error;
 use crate::filter::{FilterId, FilterTarget};
-use crate::geometry::{Point, Size, Vector};
+use crate::geometry::{Point, Rect, Size, Vector};
 use crate::input::{Key, Modifiers, MouseButton, TouchDevice, TouchPhase};
 use crate::pointer::{Busy, PointerShape, PointerStyle};
 use crate::text::{EditCommand, KeyBindings};
@@ -478,6 +480,14 @@ pub enum EngineEventKind {
     EventFilterRemoved,
     /// See [`EngineEvent::EventFiltered`].
     EventFiltered,
+    /// See [`EngineEvent::DrawingModeChanged`].
+    DrawingModeChanged,
+    /// See [`EngineEvent::DesignModeChanged`].
+    DesignModeChanged,
+    /// See [`EngineEvent::DesignSelectionChanged`].
+    DesignSelectionChanged,
+    /// See [`EngineEvent::DesignChanged`].
+    DesignChanged,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1035,6 +1045,45 @@ pub enum EngineEvent {
         /// The kind of event swallowed.
         kind: EventKind,
     },
+    /// The drawing mode changed: the application called
+    /// [`Engine::set_drawing_mode`](crate::engine::Engine::set_drawing_mode) (or
+    /// [`Ui::set_drawing_mode`](crate::engine::Ui::set_drawing_mode)), or
+    /// [`DrawingMode::Auto`] switched between live and outline because of the frame time.  See
+    /// the [`drawing_mode`](crate::drawing_mode) module.
+    ///
+    /// For [`DrawingModeReason::Application`], `old` and `new` are the settings (either may be
+    /// `Auto`).  For [`DrawingModeReason::Auto`], they are the modes Auto switched between
+    /// (`Live` and `Outline`).
+    DrawingModeChanged {
+        /// The mode before the change.
+        old: DrawingMode,
+        /// The mode now.
+        new: DrawingMode,
+        /// Who changed it.
+        reason: DrawingModeReason,
+    },
+    /// Design mode was turned on, moved to another form, given other settings, or turned off,
+    /// with [`Engine::set_design_mode`](crate::engine::Engine::set_design_mode).  See the
+    /// [`design`](crate::design) module.
+    DesignModeChanged {
+        /// The root of the form being designed now, or `None` back in run mode.
+        root: Option<WidgetId>,
+    },
+    /// The design mode selection changed: the user pressed a `Widget` of the designed form, or
+    /// the application called
+    /// [`WidgetCache::set_design_selection`](crate::cache::WidgetCache::set_design_selection).
+    DesignSelectionChanged {
+        /// The selected `Widget`s, in the order selected; empty when nothing is selected.
+        selection: Vec<WidgetId>,
+    },
+    /// A [`DesignEdit`](crate::design::DesignEdit) was applied to a `Widget`: by the pointer in
+    /// design mode, by the application, or by an undo or redo.
+    DesignChanged {
+        /// The `Widget` that changed.
+        id: WidgetId,
+        /// What changed.
+        kind: DesignChangeKind,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1134,6 +1183,10 @@ impl EngineEvent {
             EngineEvent::EventFilterAdded { .. } => EngineEventKind::EventFilterAdded,
             EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
             EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,
+            EngineEvent::DrawingModeChanged { .. } => EngineEventKind::DrawingModeChanged,
+            EngineEvent::DesignModeChanged { .. } => EngineEventKind::DesignModeChanged,
+            EngineEvent::DesignSelectionChanged { .. } => EngineEventKind::DesignSelectionChanged,
+            EngineEvent::DesignChanged { .. } => EngineEventKind::DesignChanged,
         }
     }
 }
@@ -1876,6 +1929,8 @@ pub struct EventCtx {
     modifiers: Modifiers,
     caps_lock: bool,
     reduced_motion: bool,
+    drawing_mode: DrawingModeState,
+    drag_outline: Option<Option<Rect>>,
     primary_selection: bool,
     key_bindings: Rc<KeyBindings>,
     history_requests: Vec<EditCommand>,
@@ -1987,6 +2042,81 @@ impl EventCtx {
     /// * `on` - Whether motion is reduced.
     pub(crate) fn set_reduced_motion(&mut self, on: bool) {
         self.reduced_motion = on;
+    }
+
+    /// Returns the drawing mode in effect for the whole window, as set with
+    /// [`Engine::set_drawing_mode`](crate::engine::Engine::set_drawing_mode), with
+    /// [`DrawingMode::Auto`] resolved by the measured frame time.  A `Widget` with a mode of its
+    /// own uses [`EventCtx::drawing_mode_for`] instead (or
+    /// [`Widget::effective_drawing_mode`](crate::widget::Widget::effective_drawing_mode)).
+    ///
+    /// # Returns
+    ///
+    /// [`DrawingMode::Live`] or [`DrawingMode::Outline`].
+    pub fn drawing_mode(&self) -> DrawingMode {
+        self.drawing_mode.effective()
+    }
+
+    /// Returns the drawing mode in effect for a `Widget` with an optional mode of its own.
+    ///
+    /// # Arguments
+    ///
+    /// * `own` - The `Widget`'s own mode, or `None` to follow the engine.
+    ///
+    /// # Returns
+    ///
+    /// [`DrawingMode::Live`] or [`DrawingMode::Outline`].
+    pub fn drawing_mode_for(&self, own: Option<DrawingMode>) -> DrawingMode {
+        self.drawing_mode.effective_for(own)
+    }
+
+    /// Returns the engine's drawing mode setting and whether frames are slow.
+    ///
+    /// # Returns
+    ///
+    /// The state.
+    pub fn drawing_mode_state(&self) -> DrawingModeState {
+        self.drawing_mode
+    }
+
+    /// Records the engine's drawing mode, for [`EventCtx::drawing_mode`].
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The setting and whether frames are slow.
+    pub(crate) fn set_drawing_mode_state(&mut self, state: DrawingModeState) {
+        self.drawing_mode = state;
+    }
+
+    /// Shows the dotted drag outline at a rectangle, while dragging in outline mode.  The engine
+    /// draws it over every layer when the frame is composed, so nothing is repainted; it is
+    /// hidden again when the mouse button is released (or with
+    /// [`EventCtx::hide_drag_outline`]).  Does nothing outside event handling.
+    ///
+    /// # Arguments
+    ///
+    /// * `bounds` - Where the content would go, in window coordinates.
+    pub fn show_drag_outline(&mut self, bounds: Rect) {
+        if self.source.is_some() {
+            self.drag_outline = Some(Some(bounds));
+        }
+    }
+
+    /// Hides the drag outline shown with [`EventCtx::show_drag_outline`].
+    pub fn hide_drag_outline(&mut self) {
+        if self.source.is_some() {
+            self.drag_outline = Some(None);
+        }
+    }
+
+    /// Takes the last drag outline request: `Some(Some(bounds))` to show it, `Some(None)` to
+    /// hide it, `None` when nothing was asked.
+    ///
+    /// # Returns
+    ///
+    /// The request.
+    pub(crate) fn take_drag_outline(&mut self) -> Option<Option<Rect>> {
+        self.drag_outline.take()
     }
 
     /// Returns whether the primary selection is in use, as set with

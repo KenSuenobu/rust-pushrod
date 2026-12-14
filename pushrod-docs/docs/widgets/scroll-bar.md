@@ -162,6 +162,7 @@ stateDiagram-v2
 
 - Pressing the thumb grabs it where you pressed, so it does not jump. A drag keeps following the pointer even when it leaves the scroll bar, and stops at the ends.
 - `ValueChanged` is sent only when the value is different from before. At either end, an arrow or a click on the track emits nothing.
+- In outline [drawing mode](../platforms/drawing-modes.md) the thumb still follows the pointer, but a thumb drag sends a single `ValueChanged` on release, so the scrolled content is moved and repainted once. Arrows and the track still change the value at once.
 - The thumb is never shorter than 8 pixels (`MIN_THUMB_LENGTH`), so it can always be grabbed. With a page size of `1.0` it fills the track and cannot be dragged.
 - The value is a fraction, so the scroll bar works with any content. To turn it into a position, multiply by the part that does not fit: `value * (total - visible)`.
 - After `set_value` or `set_page_size`, the thumb moves when the next frame is drawn. The scroll bar asks for this with `Widget::request_arrange_parts`, which any composite can use to move its own parts.
