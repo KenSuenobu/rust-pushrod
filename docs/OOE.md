@@ -70,7 +70,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| — | ⬜ [#484](https://github.com/KenSuenobu/rust-pushrod/issues/484) | 1.36 · `pushrod` | ? | Multiple windows: settle the application and window API before 1.0 (no step number; do it first) |
+| — | ✅ [#484](https://github.com/KenSuenobu/rust-pushrod/issues/484) | 1.36 · `pushrod` | ? | Multiple windows: settle the application and window API before 1.0 (no step number; do it first) |
 | 151 | ✅ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
 | 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |

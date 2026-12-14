@@ -38,6 +38,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#456] Panic boundaries: a panic in a live-resize callback no longer unwinds through SDL, and the panic policy is written [kenji]
 - [#465] Keyboard-only focus ring: `FocusRing`, `Engine::set_focus_ring`, and `FocusRingVisibilityChanged` [kenji]
 - [0] Pushrod 1.0 scope revised (2026-12-13): 1.0 ships on its own before the Chassis MVP, with steps 150 to 153 and 160 to 164 and the API freeze (#484, #485); steps 154 to 158 stay in 1.x, four widgets move to 1.1, and the installation snippets now name 0.4 [kenji]
+- [#484] Multi-window API settled in docs/specs/windows.md; `CloseDecision` is now `#[non_exhaustive]` [kenji]
 - [#467] Remembered window and layout state: `Persist`, `save_state`, `restore_state` [kenji]
 - [#468] Locale: number and date formats, and Pushrod's own text translated [kenji]
 - [#471] Right-to-left layout mirrors rows, forms, scroll bars, menus and dialogs [kenji]
