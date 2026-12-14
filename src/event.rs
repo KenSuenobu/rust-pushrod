@@ -481,6 +481,10 @@ pub enum EngineEventKind {
     EventFiltered,
     /// See [`EngineEvent::DrawingModeChanged`].
     DrawingModeChanged,
+    /// See [`EngineEvent::TooltipShown`].
+    TooltipShown,
+    /// See [`EngineEvent::TooltipHidden`].
+    TooltipHidden,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1055,6 +1059,18 @@ pub enum EngineEvent {
         /// Who changed it.
         reason: DrawingModeReason,
     },
+    /// A tooltip appeared: the pointer rested on a `Widget` with tooltip text for the tooltip
+    /// delay.  See [`Engine::set_tooltip_box`](crate::engine::Engine::set_tooltip_box).
+    TooltipShown {
+        /// The `Widget` whose tooltip text is shown.
+        id: WidgetId,
+    },
+    /// The tooltip on screen was hidden: the pointer moved, a button or key was pressed, or the
+    /// `Widget` it described changed or went away.
+    TooltipHidden {
+        /// The `Widget` whose tooltip was shown.
+        id: WidgetId,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1155,6 +1171,8 @@ impl EngineEvent {
             EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
             EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,
             EngineEvent::DrawingModeChanged { .. } => EngineEventKind::DrawingModeChanged,
+            EngineEvent::TooltipShown { .. } => EngineEventKind::TooltipShown,
+            EngineEvent::TooltipHidden { .. } => EngineEventKind::TooltipHidden,
         }
     }
 }

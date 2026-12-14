@@ -31,7 +31,7 @@ type Harness = (Engine<ShowcaseState>, ShowcaseState);
 
 /// Builds the shell headlessly, opens the named page, and settles the layout.
 /// A window tall enough to show every page button without scrolling the list.
-const TALL_H: u32 = WINDOW_H * 2;
+const TALL_H: u32 = WINDOW_H * 3;
 
 fn start(page: &str) -> Harness {
     let mut engine: Engine<ShowcaseState> = Engine::new(size(WINDOW_W, TALL_H), 30);

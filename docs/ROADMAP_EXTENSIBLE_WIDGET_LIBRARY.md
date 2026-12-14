@@ -62,7 +62,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Safety-critical hardening (done):** GPU reset recovery 1.30 (#452), grapheme editing (#453), texture lifetime safety 7.11 (#454), panic boundaries 7.13 (#456), fuzzing form files 7.16 (#461), security policy 7.17 (#462). The checks by hand for #452 (Windows) and #439 (Windows, macOS, Linux) are done before the tag.
 - **API freeze:** application lifecycle 1.11 (#26, done), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
 - **Core:** layers and invalidation 1.20 (#113, done), event filters 9.3 (#95, done), drawing modes 10.1 (#105, done), flow layout 5.10 (#121), and design-mode hooks 6.9 (#68). The design-mode hooks are in 1.0 because they change how events reach widgets, which is the change most likely to break the API once Chassis is built on it.
-- **Widgets:** tooltips 2.13 (#77).
+- **Widgets:** tooltips 2.13 (#77, done).
 - **Polish:** pointer shapes 9.9 (#101, done), keyboard-only focus ring 1.31 (#465, done), form validation 6.14 (#466), remembered window and layout state 1.32 (#467, done), locale 1.33 (#468, done).
 
 **What holds the tag:** #484, #68, #485, the checks by hand, and any open issue labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). The other open items only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1. Bugs found before the tag without the `1.0-blocker` label go to 1.0.1.
@@ -1380,6 +1380,8 @@ Choose a file or directory with a consistent look on every platform. **Widget ro
 **Dependencies.** Requires 2.6 (#32), 4.5 (#52), 6.7 (#66), 5.2 (#57).
 
 ### 2.13 (#77): Tooltips
+
+**Status:** done (#77). `pushrod_widgets::tooltip::{Tooltip, TooltipExt}`: `engine.enable_tooltips()` once, then `set_tooltip` or an action's tooltip. The core times the pointer's rest (600 ms, `set_tooltip_delay`), places the box inside the window clear of the pointer, draws it above dialogs and menus, and hides it on movement, a press, a key, or a scroll. Emits `TooltipShown { id }` and `TooltipHidden { id }`. Tests in `pushrod-widgets/tests/tooltip.rs`; an example and a showcase page. Docs: `pushrod-docs/docs/widgets/tooltip.md`.
 
 Short help text shown after the pointer rests on a widget. **Widget roadmap:** [`docs/widgets/tooltip.md`](widgets/tooltip.md) (look, behavior, events, acceptance criteria).
 

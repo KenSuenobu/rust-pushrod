@@ -66,6 +66,7 @@ mod parts;
 mod pointer;
 mod popup;
 mod scroll;
+mod tooltip;
 mod touch;
 mod tree;
 mod validation;
@@ -164,6 +165,8 @@ pub struct WidgetCache {
     /// The direction of `Widget`s that choose none and whose ancestors choose none; see
     /// [`WidgetCache::layout_direction`].
     direction: crate::layout::LayoutDirection,
+    /// The tooltip box and the pointer's rest; see [`WidgetCache::set_tooltip_box`].
+    tooltips: tooltip::TooltipState,
 }
 
 impl std::fmt::Debug for WidgetCache {
@@ -224,6 +227,7 @@ impl WidgetCache {
             primary_selection: false,
             reduced_motion: false,
             drawing: drawing::DrawingState::default(),
+            tooltips: tooltip::TooltipState::default(),
             touch: touch::TouchState::default(),
             key_bindings: Rc::new(KeyBindings::platform()),
             history_requests: Vec::new(),
@@ -814,7 +818,8 @@ impl WidgetCache {
 
     /// Finds the top-most visible `Widget` at a point in the window.
     ///
-    /// Hidden `Widget`s and their children are skipped.
+    /// Hidden `Widget`s and their children are skipped, as is the tooltip box, which never
+    /// receives input.
     ///
     /// # Arguments
     ///
@@ -826,8 +831,11 @@ impl WidgetCache {
     /// The ID of the top-most visible `Widget` containing the point, or `0` (the root `Widget`) if no
     /// other `Widget` contains it.
     pub fn widget_at(&self, x: i32, y: i32) -> WidgetId {
+        let tooltip = self.tooltip_box();
+
         for id in self.draw_order().into_iter().rev() {
-            if let Some(visible) = self.visible_rect(id)
+            if Some(id) != tooltip
+                && let Some(visible) = self.visible_rect(id)
                 && visible.contains(x, y)
             {
                 return id;
@@ -1940,6 +1948,9 @@ impl WidgetCache {
                 break;
             }
         }
+
+        // The window has its final size now, so a newly shown tooltip can be placed in it.
+        self.place_tooltip(backend);
 
         let layers = if self.cache.is_empty() {
             Vec::new()

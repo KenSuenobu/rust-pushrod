@@ -113,6 +113,10 @@ fn main() -> Result<(), pushrod::error::Error> {
 }
 ```
 
+## Tooltips
+
+Icon buttons and short labels are easier to learn with help text. Turn [tooltips](../widgets/tooltip.md) on once with `engine.enable_tooltips()`, then give each widget its text with `set_tooltip`, or let its [action](../events/actions-and-keyboard-shortcuts.md) supply it. The text appears after the pointer rests on the widget.
+
 ## Errors
 
 Pushrod never panics because a file is missing or a driver fails. Fallible functions return `pushrod::error::Result<T>`, whose error is a `pushrod::error::Error`:

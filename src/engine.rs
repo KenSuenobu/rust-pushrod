@@ -1577,7 +1577,7 @@ impl<S> Engine<S> {
     }
 
     /// Returns how long an idle loop may block waiting for input: [`IDLE_WAIT_MS`], or less when
-    /// a timer is due sooner, so timers still fire on time while the loop sleeps.
+    /// a timer or a tooltip is due sooner, so both still happen on time while the loop sleeps.
     ///
     /// # Arguments
     ///
@@ -1587,7 +1587,12 @@ impl<S> Engine<S> {
     ///
     /// The wait in milliseconds.
     fn idle_wait_ms(&self, now: Instant) -> u32 {
-        match self.timers.next_wait(now) {
+        let due = [
+            self.timers.next_wait(now),
+            self.widget_cache.tooltip_wait(now),
+        ];
+
+        match due.into_iter().flatten().min() {
             Some(wait) => (wait.as_micros().div_ceil(1000) as u32).min(IDLE_WAIT_MS),
             None => IDLE_WAIT_MS,
         }
@@ -2127,6 +2132,7 @@ impl<S> Engine<S> {
 
         self.last_tick = now;
         self.widget_cache.step_animations(now);
+        self.widget_cache.advance_tooltip(now);
 
         let generated = self.widget_cache.tick(elapsed);
 
@@ -2134,7 +2140,8 @@ impl<S> Engine<S> {
     }
 
     /// Advances the engine's clock to `now`: runs the timers that are due, moves the running
-    /// [animations](crate::animation) one frame, then delivers one
+    /// [animations](crate::animation) one frame, shows or hides the
+    /// [tooltip](Engine::set_tooltip_box), then delivers one
     /// [`Event::Tick`] to the `Widget`s that requested animation, and delivers everything they
     /// cause to the callbacks.  [`Engine::run`] calls this once per frame; call it directly to
     /// test an application's timers headless, with times of your own choosing.
@@ -3920,6 +3927,71 @@ impl<S> Engine<S> {
         self.widget_cache.set_drawing_mode_threshold(threshold);
     }
 
+    /// Sets the `Widget` that draws tooltips.  From then on, when the pointer rests on a `Widget`
+    /// with [tooltip text](crate::widget::Widget::tooltip) for the delay (600 ms), the box
+    /// appears near the pointer, inside the window and above everything in it.  Moving the
+    /// pointer, pressing a button or a key, or scrolling hides it.
+    ///
+    /// Showing it queues [`EngineEvent::TooltipShown`] and hiding it
+    /// [`EngineEvent::TooltipHidden`].  `pushrod-widgets` applications call
+    /// `enable_tooltips` (from its `TooltipExt`) instead, which passes its `Tooltip` widget here.
+    ///
+    /// The box is added to the root, hidden.  It gets the text through its `text` property and is
+    /// sized to the preferred size of its [`Widget::size_hint`].  A box set before is removed.
+    ///
+    /// # Arguments
+    ///
+    /// * `widget` - The box.
+    ///
+    /// # Returns
+    ///
+    /// The box's ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if the root
+    /// `Widget` does not exist.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    /// let tip = engine
+    ///     .set_tooltip_box(Box::new(RootWidget::new(size(100, 20))))
+    ///     .unwrap();
+    ///
+    /// assert_eq!(engine.widgets().tooltip_box(), Some(tip));
+    /// ```
+    pub fn set_tooltip_box(&mut self, widget: Box<dyn Widget>) -> Result<WidgetId> {
+        self.widget_cache.set_tooltip_box(widget)
+    }
+
+    /// Sets how long the pointer rests before a tooltip appears (600 ms unless changed).
+    ///
+    /// # Arguments
+    ///
+    /// * `delay` - The delay; zero shows the tooltip on the next frame.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use std::time::Duration;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// engine.set_tooltip_delay(Duration::from_millis(300));
+    /// assert_eq!(engine.widgets().tooltip_delay(), Duration::from_millis(300));
+    /// ```
+    pub fn set_tooltip_delay(&mut self, delay: Duration) {
+        self.widget_cache.set_tooltip_delay(delay);
+    }
+
     /// Sets the user interface's locale: how numbers and dates are written and the language of
     /// Pushrod's own text.  The operating system's locale is no longer looked up when the run
     /// loop starts.
@@ -4223,6 +4295,9 @@ impl<S> Engine<S> {
         {
             return Vec::new();
         }
+
+        // Before shortcuts and filters: a key press hides the tooltip even if one takes it.
+        self.widget_cache.tooltip_input(&event);
 
         if let InputEvent::KeyDown {
             key,
