@@ -24,7 +24,7 @@ developers know what to expect and what to propose.
 
 **Performance.** A flat widget is a fill, a border, and some text. That is cheap on any GPU and
 on SDL2's software renderer, and it stays cheap on slow and vintage hardware (the outline drawing
-mode, and the Atari ST target being researched, depend on it). Each widget paints into its own texture only
+mode, and the Atari ST target being researched, depend on it). Each widget paints into a texture (its own or its parent's) only
 when it changes, and frames are composed by blitting those textures. There is no per-frame
 shading, blurring, or blending to pay for, apart from the one modal backdrop described below.
 

@@ -71,6 +71,10 @@ flowchart TD
 | `DragEnded { source, target, dropped }` | A drag ended; `dropped` is `true` when a target accepted the payload. |
 | `FilesDropped { target, count }` | Files were dropped on the window from the OS; `target` is the accepting widget, if any. |
 | `RenderReset { device }` | The GPU lost what was drawn, and every widget was invalidated to repaint on the next frame. `device` is `false` when only the contents of textures were lost, and `true` when the GPU device was reset and every texture is gone; the backend has already rebuilt its own. See [GPU resets](../platforms/backends.md#gpu-resets). |
+| `LayersChanged { own, merged }` | A visible widget moved from one texture to another: it now paints into an ancestor's texture, or got a texture of its own back. `own` and `merged` count the visible widgets of each kind. See [Layers and invalidation](../concepts/layers-and-invalidation.md). |
+| `TextureEvicted { id, bytes }` | The texture of widget `id`, which was not drawn on that frame, was freed to keep within the texture memory budget. It is repainted when it is next shown. |
+| `Started { callbacks }` | The `on_start` callbacks ran, once, before the first frame. See [Application lifecycle](../concepts/application-lifecycle.md). |
+| `CloseVetoed` | An `on_close_request` callback answered `CloseDecision::Stay`, so the window stays open. |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
 
 More variants are added by the features that need them (windows, drawing modes, ...). `EngineEvent` is `#[non_exhaustive]`, so always include a `_` arm when you `match` on it.

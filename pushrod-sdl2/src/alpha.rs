@@ -119,13 +119,14 @@ pub(crate) fn set_premultiplied_blend(texture: &Texture) -> bool {
 ///
 /// `false` if it does not, or if no texture could be created to ask with.
 pub(crate) fn supports_premultiplied_blend(canvas: &mut Canvas<Window>) -> bool {
-    let Ok(texture) = canvas.create_texture_target(None, 1, 1) else {
+    let Ok(texture) = crate::ledger::track(canvas.create_texture_target(None, 1, 1)) else {
         return false;
     };
     let supported = set_premultiplied_blend(&texture);
 
-    // SAFETY: the renderer that created the texture is alive.
-    unsafe { texture.destroy() };
+    // SAFETY: `canvas` is borrowed, so the renderer that created the texture is alive; the
+    // texture was created just above and is freed only here.
+    unsafe { crate::ledger::destroy(texture) };
 
     supported
 }

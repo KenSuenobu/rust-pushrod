@@ -65,7 +65,7 @@ The steps below keep their numbers; the release takes them in step order, and st
 | 128 | ⬜ [#437](https://github.com/KenSuenobu/rust-pushrod/issues/437) | fix 2.6 · `pushrod` | ? | Paste is one edit: one TextChanged, one undo step, checked as a whole |
 | 129 | ⬜ [#438](https://github.com/KenSuenobu/rust-pushrod/issues/438) | fix 2.6 · `pushrod` | ? | Clipboard: read it when the user pastes, not on every pass |
 | 130 | ⬜ [#439](https://github.com/KenSuenobu/rust-pushrod/issues/439) | fix 1.19 · `pushrod` | ? | Password fields: the input method stays on, and its candidate window shows what is typed |
-| 140 | ⬜ [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | fix 2.7 · `pushrod` | ? | Images larger than the GPU's maximum texture size |
+| 140 | ✅ [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | fix 2.7 · `pushrod` | ? | Images larger than the GPU's maximum texture size |
 
 **Safety-critical hardening**
 
@@ -73,16 +73,16 @@ The steps below keep their numbers; the release takes them in step order, and st
 | --- | --- | --- | --- | --- |
 | 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
 | 136 | ✅ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
-| 138 | ⬜ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
+| 138 | ✅ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
 | 139 | ✅ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
-| 146 | ⬜ [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | 7.16 · `pushrod` | ? | Fuzz and property tests for form files, resources, masks, validators, and text editing |
-| 147 | ⬜ [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | 7.17 · `pushrod` | ? | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
+| 146 | ✅ [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | 7.16 · `pushrod` | ? | Fuzz and property tests for form files, resources, masks, validators, and text editing |
+| 147 | ✅ [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | 7.17 · `pushrod` | ? | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
 
 **What Chassis needs from the core**
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 142 | ⬜ [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | 1.20 · `pushrod` | ? | Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
+| 142 | ✅ [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | 1.20 · `pushrod` | ? | Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
 | 160 | ⬜ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
 | 161 | ⬜ [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) | 10.1 · `pushrod` | ? | Drawing modes: live or outline feedback while moving and resizing |
 | 162 | ⬜ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
@@ -112,7 +112,7 @@ The steps below keep their numbers; the release takes them in step order, and st
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 143 | ⬜ [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | 1.11 · `pushrod` | ? | Application lifecycle: startup and close-request callbacks |
+| 143 | ✅ [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | 1.11 · `pushrod` | ? | Application lifecycle: startup and close-request callbacks |
 | 31 | ⬜ [#484](https://github.com/KenSuenobu/rust-pushrod/issues/484) | 1.36 · `pushrod` | ? | Multiple windows: settle the application and window API before 1.0 |
 | 32 | ⬜ [#485](https://github.com/KenSuenobu/rust-pushrod/issues/485) | 7.18 · `pushrod` | ? | API freeze review for 1.0: backend trait, form format promise, and semver checks |
 
@@ -190,7 +190,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 132 | ⬜ [#441](https://github.com/KenSuenobu/rust-pushrod/issues/441) | 2.25 · `pushrod` | ? | Caps Lock indicator in password fields |
 | 133 | ⬜ [#442](https://github.com/KenSuenobu/rust-pushrod/issues/442) | 1.29 · `pushrod` | ? | Primary selection on X11 and Wayland: select to copy, middle-click to paste |
 | 137 | ✅ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
-| 141 | ⬜ [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | fix 12.2 · `pushrod` | ? | Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them |
+| 141 | ✅ [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | fix 12.2 · `pushrod` | ? | Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them |
 | 144 | ⬜ [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | 7.14 · `pushrod` | ? | CI: build and test every optional feature, and minimal dependency versions |
 | 145 | ⬜ [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | 7.15 · `pushrod` | ? | Run the core crate's tests under Miri |
 | 154 | ⬜ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
@@ -370,16 +370,16 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 135 | ✅ [#452](https://github.com/KenSuenobu/rust-pushrod/issues/452) | 1.30 · `pushrod` | ? | Recover from GPU render target and device resets (done; the checks by hand on Windows are pending) |
 | 136 | ✅ [#453](https://github.com/KenSuenobu/rust-pushrod/issues/453) | fix 2.6 · `pushrod` | ? | Text field: move, delete, and select by grapheme cluster, not by char |
 | 137 | ⬜ [#455](https://github.com/KenSuenobu/rust-pushrod/issues/455) | 7.12 · `pushrod` | ? | Logging through the `log` facade: no stray prints, no silently dropped errors |
-| 138 | ⬜ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
+| 138 | ✅ [#454](https://github.com/KenSuenobu/rust-pushrod/issues/454) | 7.11 · `pushrod` | ? | Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe |
 | 139 | ✅ [#456](https://github.com/KenSuenobu/rust-pushrod/issues/456) | 7.13 · `pushrod` | ? | Panic boundaries: no unwinding across FFI, and a written panic policy |
-| 140 | ⬜ [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | fix 2.7 · `pushrod` | ? | Images larger than the GPU's maximum texture size |
-| 141 | ⬜ [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | fix 12.2 · `pushrod` | ? | Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them |
-| 142 | ⬜ [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | 1.20 · `pushrod` | ? | Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
-| 143 | ⬜ [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | 1.11 · `pushrod` | ? | Application lifecycle: startup and close-request callbacks |
+| 140 | ✅ [#457](https://github.com/KenSuenobu/rust-pushrod/issues/457) | fix 2.7 · `pushrod` | ? | Images larger than the GPU's maximum texture size |
+| 141 | ✅ [#458](https://github.com/KenSuenobu/rust-pushrod/issues/458) | fix 12.2 · `pushrod` | ? | Showcase pages for the list view, tab view, and scroll bar, and a completeness test that can't miss them |
+| 142 | ✅ [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) | 1.20 · `pushrod` | ? | Layers and invalidation: cache hints, texture memory budget, incremental pipeline |
+| 143 | ✅ [#26](https://github.com/KenSuenobu/rust-pushrod/issues/26) | 1.11 · `pushrod` | ? | Application lifecycle: startup and close-request callbacks |
 | 144 | ⬜ [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | 7.14 · `pushrod` | ? | CI: build and test every optional feature, and minimal dependency versions |
 | 145 | ⬜ [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | 7.15 · `pushrod` | ? | Run the core crate's tests under Miri |
-| 146 | ⬜ [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | 7.16 · `pushrod` | ? | Fuzz and property tests for form files, resources, masks, validators, and text editing |
-| 147 | ⬜ [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | 7.17 · `pushrod` | ? | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
+| 146 | ✅ [#461](https://github.com/KenSuenobu/rust-pushrod/issues/461) | 7.16 · `pushrod` | ? | Fuzz and property tests for form files, resources, masks, validators, and text editing |
+| 147 | ✅ [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | 7.17 · `pushrod` | ? | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
 
 **148** · checkpoint · **Pushrod public release: hardened**
 
@@ -2715,11 +2715,11 @@ Hardening from a review of release 0.4.8 before Pushrod is announced to the publ
 
 **Show on video:**
 
-- [ ] The soak test passes, with the texture count back at baseline, and runs in CI.
+- [x] The soak test passes, with the texture count back at baseline, and runs in CI.
 - [ ] The AddressSanitizer job passes and is required for merging.
-- [ ] `clippy::undocumented_unsafe_blocks` is clean.
-- [ ] Both widget crates `forbid(unsafe_code)`.
-- [ ] Deliberately skipping one `destroy` makes the soak test fail, which shows the test works; revert the change afterwards.
+- [x] `clippy::undocumented_unsafe_blocks` is clean.
+- [x] Both widget crates `forbid(unsafe_code)`.
+- [x] Deliberately skipping one `destroy` makes the soak test fail, which shows the test works; revert the change afterwards.
 
 ### Step 139: Panic boundaries
 
@@ -2774,10 +2774,10 @@ Hardening from a review of release 0.4.8 before Pushrod is announced to the publ
 
 **Show on video:**
 
-- [ ] Cache hints honored; Auto measurably reduces texture count on the gallery
-- [ ] Memory budget enforced with eviction
-- [ ] Moving a widget re-composites without repainting
-- [ ] Golden images unchanged
+- [x] Cache hints honored; Auto measurably reduces texture count on the gallery
+- [x] Memory budget enforced with eviction
+- [x] Moving a widget re-composites without repainting
+- [x] Golden images unchanged
 
 ### Step 143: Application lifecycle: startup and close-request callbacks
 

@@ -59,7 +59,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 **In 1.0** (32 issues): only what the core and the key Chassis features need.
 
 - **Fixes to MVP widgets:** #431, #432, #434, #436, #437, #438, #439, #457.
-- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454), panic boundaries 7.13 (#456, done), fuzzing form files 7.16 (#461), security policy 7.17 (#462).
+- **Safety-critical hardening:** GPU reset recovery 1.30 (#452), grapheme editing (#453, done), texture lifetime safety 7.11 (#454, done), panic boundaries 7.13 (#456, done), fuzzing form files 7.16 (#461, done), security policy 7.17 (#462).
 - **API freeze:** application lifecycle 1.11 (#26), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
 - **What Chassis needs from the core:** design-mode hooks 6.9 (#68), event filters 9.3 (#95), drawing modes 10.1 (#105), layers and invalidation 1.20 (#113), flow layout 5.10 (#121).
 - **Widgets:** multi-line text area 2.18 (#87), context menus 2.19 (#88) and the text field's menu 2.26 (#443), tooltips 2.13 (#77), choice button 3.6 (#44).
@@ -498,6 +498,8 @@ SDL2 ──(types disabled at source for masked classes)──> event pump
 
 ### 1.11 (#26): Application lifecycle: startup and close-request callbacks
 
+**Status:** done (#26). `Engine::on_start` runs once before the first frame (`Engine::run`, or the first `dispatch` or `next_event_with`) and emits `EngineEvent::Started`. `Engine::on_close_request` returns a `CloseDecision` (`Close` or `Stay`); one `Stay` vetoes and emits `EngineEvent::CloseVetoed`, and `Ui::quit` bypasses it. Tests in `tests/close_and_title.rs`. Docs: `pushrod-docs/docs/concepts/application-lifecycle.md`.
+
 **Problem Statement.** There is no hook to run code before the first frame, and no way to ask 'Save changes?' before the window closes.
 
 **Solution / Scope.** `Engine::on_start(|state, ui| ..)` runs once before the first frame. `Engine::on_close_request(|state, ui| -> CloseDecision)` runs when the user closes the window; `CloseDecision::Stay` keeps the application running (for example while an alert asks to save). `ui.quit()` bypasses it.
@@ -792,6 +794,8 @@ Like every widget, it can also receive application-defined custom events in `han
 **Sources.** [Raph Levien, "Advice for the Next 100 Rust GUIs" (Linebender blog, 2026)](https://linebender.org/blog/next-100-guis/)
 
 ### 1.20 (#113): Layers and invalidation: cache hints, texture memory budget, incremental pipeline
+
+**Status:** done (#113). `pushrod::cache::CacheHint { Own, Parent, Auto }` (`Widget::cache_hint`, `set_cache_hint`); `WidgetCache::texture_count`, `texture_memory`, `texture_budget`, `set_texture_budget`, `has_own_texture`; `pushrod::widget::Invalidation { Composite, Paint, Layout }` (`Widget::invalidate`, `invalidation`); `set_origin` and `set_hidden` only re-composite; engine events `LayersChanged` and `TextureEvicted`; benchmarks `gallery_textures` and `gallery_textures_own`. Tests in `tests/layers.rs` and `pushrod-sdl2/tests/layers.rs`; a Showcase page (Layers). Docs: `pushrod-docs/docs/concepts/layers-and-invalidation.md`.
 
 **Problem Statement.** Pushrod gives every widget its own texture. Cached layers avoid re-rendering unchanged content, but they cost GPU memory, and too many small layers can be slower than drawing into a parent. A toolkit is at heart an incremental computation engine: work should be redone only at the level that changed.
 
@@ -2706,6 +2710,8 @@ CI, golden-image tests, a widget gallery, a guide for writing widgets, a changel
 
 ### 7.11 (#454): Texture lifetime safety: leak soak test, AddressSanitizer, and documented unsafe
 
+**Status.** Done. Each texture holder reports `texture_count()` and `Backend::live_textures()` adds them up; the texture ledger (`pushrod_sdl2::ledger`) counts every texture created and not yet freed; the soak test is `pushrod-sdl2/tests/soak.rs`; the CI jobs are the soak step of the golden-image job and the AddressSanitizer job. Docs: `pushrod-docs/docs/contributing/memory-and-safety.md`. Making the AddressSanitizer job required for merging is a branch-protection setting, pending.
+
 **Problem Statement.** `pushrod-sdl2` uses the `sdl2` crate's `unsafe_textures` feature: textures are not freed when dropped, and Pushrod frees them by hand (`TextureStore`, `compositor::destroy_all`, `Sdl2Painter`). That is fast, but a missed `destroy` is a GPU memory leak and an extra one is a use-after-free, and nothing tests for either. Of the 22 `unsafe` sites in `pushrod-sdl2`, only 9 have a `SAFETY` comment. `pushrod-widgets` and `pushrod-extra-widgets` have no `unsafe` at all, but nothing stops it from being added.
 
 **Solution / Scope.**
@@ -2860,6 +2866,8 @@ A change can break a feature, or a combination of features, without CI noticing.
 
 
 ### 7.16 (#461): Fuzz and property tests for form files, resources, masks, validators, and text editing
+
+**Status:** done (#461). Four `cargo-fuzz` targets in `fuzz/` (`form_load`, `form_roundtrip`, `resource_set`, `mask_and_validate`), seeded by `fuzz/examples/seed_corpus.rs` and run for ten minutes each night by `.github/workflows/fuzz.yml`, which uploads crashing inputs. Text editing property tests in `pushrod-widgets/tests/text_field_properties.rs` (256 cases each). The reader limits decoded strings and properties to `MAX_DECODED_SIZE` (64 MiB), and a validated field now keeps to `max_length`, both with regression tests. Docs: `pushrod-docs/docs/contributing/fuzzing.md`.
 
 **Problem Statement.** Pushrod reads form files and resource sets that applications ship and that Chassis writes, and its text field runs masks and validators on whatever the user types or pastes. The form format already enforces size limits (`FormError::TooLarge`), but no fuzzing or property testing shows that malformed input always produces an error rather than a panic, a hang, or a huge allocation.
 

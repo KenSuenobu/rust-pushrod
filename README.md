@@ -9,7 +9,7 @@ OpenGL for the drawing layer.
 
 The documentation site is <https://pushrod.nobudata.com>, built from [`pushrod-docs/`](pushrod-docs/) (Docusaurus). It has a five-minute quick start, guides for creating applications, handling events, and creating widgets, and a page for every widget. To preview it: `cd pushrod-docs && npm install && npm start`.
 
-The API reference is on docs.rs: [`pushrod`](https://docs.rs/pushrod), [`pushrod-widgets`](https://docs.rs/pushrod-widgets), [`pushrod-sdl2`](https://docs.rs/pushrod-sdl2). Release notes are in [`CHANGELOG.md`](CHANGELOG.md).
+The API reference is on docs.rs: [`pushrod`](https://docs.rs/pushrod), [`pushrod-widgets`](https://docs.rs/pushrod-widgets), [`pushrod-sdl2`](https://docs.rs/pushrod-sdl2). Release notes are in [`CHANGELOG.md`](CHANGELOG.md). To report a vulnerability privately, see [`SECURITY.md`](SECURITY.md).
 
 ## Summary
 
@@ -196,7 +196,9 @@ slower warns.  Numbers from an Apple-silicon laptop (macOS, release build):
 | Text: first layout (font load and glyph atlas warm-up) | 784 | µs |
 | Text: repeat layout of the same text | 4,437 | ns |
 | Form load (40 label and field rows, first frame) | 379 | µs |
-| Texture memory per widget (gallery average) | 113,103 | bytes |
+| Texture memory per widget (gallery average, settled) | 97,608 | bytes |
+| Gallery textures (settled, `CacheHint::Auto`) | 23 | count |
+| Gallery textures (every widget `CacheHint::Own`) | 149 | count |
 | Showcase binary (release) | 2,708,768 | bytes |
 
 These time Pushrod's own work (event routing, layout, painting calls, cache bookkeeping); GPU

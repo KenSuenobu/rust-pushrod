@@ -22,7 +22,7 @@
 //! Run it with `cargo run -p pushrod-sdl2 --example close_and_title`.  All sample data is
 //! fictional.
 
-use pushrod::engine::{Engine, Ui};
+use pushrod::engine::{CloseDecision, Engine, Ui};
 use pushrod::geometry::size;
 use pushrod::widget::WidgetId;
 use pushrod_sdl2::WindowSettings;
@@ -93,12 +93,11 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     });
     engine.on_close_request(|document: &mut Document, ui| {
         if !document.changed {
-            ui.shutdown();
-            return;
+            return CloseDecision::Close;
         }
 
         if ui.widgets().top_modal().is_some() {
-            return;
+            return CloseDecision::Stay;
         }
 
         ui.alert(
@@ -109,10 +108,12 @@ pub fn main() -> Result<(), pushrod::error::Error> {
             1,
             |_document, ui, choice| {
                 if choice == 0 {
-                    ui.shutdown();
+                    ui.quit();
                 }
             },
         );
+
+        CloseDecision::Stay
     });
 
     pushrod_sdl2::run(engine, settings, Document::default())?;

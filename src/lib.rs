@@ -67,6 +67,10 @@
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 // A library never writes to the console; it logs through the `log` facade instead.
 #![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
+// No `unsafe` in the core: the backends own every unsafe call (see the "Engineering: memory
+// and safety" page of the contributor docs).  An `unsafe` block needs an
+// `#[allow(unsafe_code)]` and a `// SAFETY:` comment, and is reviewed as such.
+#![deny(unsafe_code)]
 
 pub mod accessibility;
 pub mod action;

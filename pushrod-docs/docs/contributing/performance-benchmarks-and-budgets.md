@@ -25,7 +25,9 @@ of five runs), so there is no extra dependency.
 | `text_atlas_warmup_us` | The first text layout: font load and glyph atlas warm-up |
 | `text_layout_cached_ns` | A repeat layout of the same text |
 | `form_load_us` | A form of 40 label and field rows, built and drawn once |
-| `texture_bytes_per_widget` | Average texture memory per widget in a full frame, at four bytes per pixel |
+| `texture_bytes_per_widget` | Average texture memory per widget once the gallery has settled (unchanging widgets folded into their parents' textures), at four bytes per pixel |
+| `gallery_textures` | The textures the gallery's widgets hold once settled, with every widget on the default `CacheHint::Auto` |
+| `gallery_textures_own` | The same gallery with every widget on `CacheHint::Own`, for comparison: one texture per visible widget |
 | `gallery_widgets` | The widgets in the benchmark tree (keeps the per-widget figures honest) |
 | `showcase_binary_bytes` | The size of the release build of the `pushrod-showcase` binary |
 
@@ -46,12 +48,18 @@ flowchart LR
 [`benches/baseline.json`](https://github.com/KenSuenobu/rust-pushrod/blob/main/benches/baseline.json)
 stores the numbers per platform, because timings and binary sizes differ between operating systems.
 
-- **Budgets** (`texture_bytes_per_widget`, `gallery_widgets`, `showcase_binary_bytes`) are stable from
-  run to run. Growing more than 10% **fails** the check.
+- **Budgets** (`texture_bytes_per_widget`, `gallery_textures`, `gallery_textures_own`, `gallery_widgets`,
+  `showcase_binary_bytes`) are stable from run to run. Growing more than 10% **fails** the check.
 - **Timings** vary with the machine, so getting more than 2.5 times slower than the baseline only
   **warns**, as a GitHub annotation on the run.
 
 The tolerances are `budget_tolerance` and `timing_tolerance` in the baseline file.
+
+## Texture memory
+
+Texture memory is measured after the gallery has drawn `AUTO_SETTLE_PASSES` passes, so the cache
+hints have taken effect. `gallery_textures` against `gallery_textures_own` shows what
+`CacheHint::Auto` saves. See [Layers and invalidation](../concepts/layers-and-invalidation.md).
 
 ## Run them locally
 

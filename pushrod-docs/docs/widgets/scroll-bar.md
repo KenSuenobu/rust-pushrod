@@ -172,3 +172,5 @@ stateDiagram-v2
 ## Planned
 
 The [Container](container.md) uses this scroll bar for its vertical and horizontal bars. Changing the scroll bar's look by theme is the distant [theming epic](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).
+
+The Pushrod Showcase has a Scroll Bar page: `cargo run -p pushrod-showcase`, then choose **Scroll Bar** in the page list. It is registered as `pushrod.scroll_bar`, so the property panel and the Chassis palette list it.

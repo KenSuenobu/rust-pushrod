@@ -54,12 +54,21 @@
 //! version = "0.38"
 //! features = ["ttf", "image", "unsafe_textures"]
 //! ```
+//!
+//! ## Memory safety
+//!
+//! With `unsafe_textures` a texture is not freed when its handle is dropped, so this crate frees
+//! each one by hand.  The [`ledger`] counts every texture created and not yet freed, and the soak
+//! test checks it against [`Backend::live_textures`](pushrod::backend::Backend::live_textures).
+//! Every `unsafe` block carries a `// SAFETY:` comment, which `clippy::undocumented_unsafe_blocks`
+//! enforces.
 
 #![warn(
     missing_docs,
     missing_debug_implementations,
     clippy::missing_panics_doc,
-    clippy::missing_errors_doc
+    clippy::missing_errors_doc,
+    clippy::undocumented_unsafe_blocks
 )]
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used))]
 // A library never writes to the console; it logs through the `log` facade instead.
@@ -72,6 +81,7 @@ mod drawable;
 pub mod font;
 pub mod image_cache;
 mod input;
+pub mod ledger;
 pub mod painter;
 pub mod scale;
 pub mod texture;
@@ -82,6 +92,6 @@ pub mod ttf_layout;
 pub(crate) const LOG_TARGET: &str = "pushrod::sdl2";
 
 pub use backend::{Sdl2Backend, WindowSettings, event_loop, run};
-pub use image_cache::ImageCache;
+pub use image_cache::{ImageCache, ImageLimits};
 pub use painter::Sdl2Painter;
 pub use ttf_layout::TtfLayout;

@@ -1,0 +1,50 @@
+name: Fuzz
+
+# Runs every cargo-fuzz target in fuzz/ for ten minutes, once a night (issue #461).  The corpus
+# starts from the test fixtures (fuzz/examples/seed_corpus.rs) and is kept between runs in the
+# Actions cache.  A crashing input is uploaded as an artifact.  See
+# pushrod-docs/docs/contributing/fuzzing.md.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: Fuzz ${{ matrix.target }} (10 minutes, nightly Rust)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [form_load, form_roundtrip, resource_set, mask_and_validate]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      - name: Restore the corpus from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: fuzz/corpus/${{ matrix.target }}
+          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-
+      - name: Seed the corpus from the test fixtures
+        run: cargo run --manifest-path fuzz/Cargo.toml --example seed_corpus
+      - name: Fuzz for ten minutes
+        run: >
+          cargo +nightly fuzz run ${{ matrix.target }} --
+          -max_total_time=600 -max_len=65536 -rss_limit_mb=2048 -timeout=10
+      - name: Upload crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}/
+          if-no-files-found: ignore

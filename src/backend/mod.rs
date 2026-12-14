@@ -251,16 +251,34 @@ pub trait Backend {
     /// * `paint` - Draws the `Widget`, given the backend's [`Painter`].
     fn paint_widget(&mut self, id: WidgetId, size: Size, paint: &mut dyn FnMut(&mut dyn Painter));
 
-    /// Destroys a `Widget`'s cached texture, because the `Widget` was removed from the tree.
+    /// Destroys a `Widget`'s cached texture.
     /// [`WidgetCache::draw_loop`](crate::cache::WidgetCache::draw_loop) calls it once for each
-    /// removed `Widget`, before the next frame is drawn.  The ID is never used again.  The
-    /// default does nothing, for a backend that keeps no textures.
+    /// `Widget` removed from the tree, before the next frame is drawn (the ID is never used
+    /// again); for a `Widget` that now paints into an ancestor's texture (see
+    /// [`CacheHint`](crate::cache::CacheHint)); and for a texture freed to keep within the
+    /// texture budget.  In the last two cases the `Widget` may be painted again later, and
+    /// [`Backend::paint_widget`] then creates a new texture.  The default does nothing, for a
+    /// backend that keeps no textures.
     ///
     /// # Arguments
     ///
-    /// * `id` - The removed `Widget`.
+    /// * `id` - The `Widget` whose texture to destroy.
     fn release_widget(&mut self, id: WidgetId) {
         let _ = id;
+    }
+
+    /// Returns how many GPU textures the backend holds now, for leak tests.
+    ///
+    /// A backend that frees its textures by hand adds up what each of its texture holders
+    /// reports, so a test can run any number of frames, removals, resizes and GPU resets and
+    /// check that the count comes back to where it started.  The default returns `None`, for a
+    /// backend that does not count its textures.
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures, or `None` if the backend does not count them.
+    fn live_textures(&self) -> Option<usize> {
+        None
     }
 
     /// Gives `measure` a [`Painter`] that only measures text: nothing is drawn.  Layout calls it

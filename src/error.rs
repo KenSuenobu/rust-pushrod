@@ -58,6 +58,19 @@ pub enum Error {
         /// What went wrong.
         message: String,
     },
+    /// An image is larger than the limit allowed, so it was refused.  The limit is a pixel count
+    /// when the image is over the decode limit, and a side length in pixels when the image does
+    /// not fit the renderer's maximum texture size.
+    ImageTooLarge {
+        /// The path of the image file.
+        path: String,
+        /// The image's width in pixels.
+        width: u32,
+        /// The image's height in pixels.
+        height: u32,
+        /// The limit the image went over.
+        limit: u64,
+    },
     /// A texture could not be created, updated or drawn.
     Texture {
         /// What went wrong.
@@ -271,6 +284,15 @@ impl fmt::Display for Error {
             Error::Backend { message } => write!(f, "backend: {message}"),
             Error::Font { path, message } => write!(f, "font \"{path}\": {message}"),
             Error::Image { path, message } => write!(f, "image \"{path}\": {message}"),
+            Error::ImageTooLarge {
+                path,
+                width,
+                height,
+                limit,
+            } => write!(
+                f,
+                "image \"{path}\": {width} x {height} is too large (limit {limit})"
+            ),
             Error::Texture { message } => write!(f, "texture: {message}"),
             Error::UnknownWidget { id } => write!(f, "widget {id} does not exist"),
             Error::Composite { id, message } => write!(f, "composite {id}: {message}"),

@@ -559,14 +559,23 @@ impl Painter for Sdl2Painter<'_> {
     ///
     /// # Errors
     ///
-    /// Returns [`Error::Image`] if the image cannot be loaded or copied.
+    /// Returns [`Error::Image`] if the image cannot be loaded or copied, and
+    /// [`Error::ImageTooLarge`] if it is over a limit.
     fn image(&mut self, path: &str, bounds: Rect) -> Result<(), Error> {
-        let texture = crate::image_cache::load_texture(&self.canvas.texture_creator(), path)?;
+        let limits = self.images.as_deref().map(|images| images.limits());
+        let texture = crate::ledger::track(crate::image_cache::load_texture(
+            &self.canvas.texture_creator(),
+            path,
+            &limits.unwrap_or_default(),
+            crate::image_cache::canvas_max_texture(self.canvas),
+        ))?;
         let result = self
             .canvas
             .copy(&texture, None, to_sdl_rect(to_physical(bounds, self.scale)));
 
-        unsafe { texture.destroy() };
+        // SAFETY: the painter borrows the canvas whose renderer created the texture, so the
+        // renderer is alive; the texture was created just above and is freed only here.
+        unsafe { crate::ledger::destroy(texture) };
 
         result.map_err(|message| Error::image(path, message))
     }

@@ -86,6 +86,7 @@ const config: Config = {
           items: [
             {label: 'GitHub', href: 'https://github.com/KenSuenobu/rust-pushrod'},
             {label: 'Issues', href: 'https://github.com/KenSuenobu/rust-pushrod/issues'},
+            {label: 'Security policy', href: 'https://github.com/KenSuenobu/rust-pushrod/blob/main/SECURITY.md'},
             {
               label: 'Roadmap',
               href: 'https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md',

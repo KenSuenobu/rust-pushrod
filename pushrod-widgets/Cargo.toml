@@ -26,6 +26,7 @@ pushrod = { path = "..", version = "0.4.17" }
 
 [dev-dependencies]
 accesskit = "0.25"
+proptest = "1.12.0"
 
 [features]
 default = []

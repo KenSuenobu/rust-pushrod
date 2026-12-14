@@ -97,6 +97,17 @@ impl TextureStore {
         self.store.is_some()
     }
 
+    /// Returns how many GPU textures the store holds: `1` once a texture has been created, `0`
+    /// before then and after [`destroy`](TextureStore::destroy) or
+    /// [`forget`](TextureStore::forget).
+    ///
+    /// # Returns
+    ///
+    /// The number of live textures, `0` or `1`.
+    pub fn texture_count(&self) -> usize {
+        usize::from(self.store.is_some())
+    }
+
     /// Returns the size of the stored texture.
     ///
     /// # Returns
@@ -134,12 +145,18 @@ impl TextureStore {
             // With the `unsafe_textures` feature, textures are not freed when dropped, so the
             // previous texture must be destroyed explicitly while the renderer is still alive.
             if let Some(old_texture) = self.store.take() {
-                unsafe { old_texture.destroy() };
+                // SAFETY: `c` is the canvas whose renderer created the texture, so the renderer
+                // is alive, and the store gives up the handle here so it is freed only once.
+                unsafe { crate::ledger::destroy(old_texture) };
             }
 
             self.store = Some(
-                c.create_texture_target(PixelFormatEnum::ARGB8888, size.w, size.h)
-                    .map_err(|e| Error::texture(e.to_string()))?,
+                crate::ledger::track(c.create_texture_target(
+                    PixelFormatEnum::ARGB8888,
+                    size.w,
+                    size.h,
+                ))
+                .map_err(|e| Error::texture(e.to_string()))?,
             );
 
             log::debug!(
@@ -161,7 +178,9 @@ impl TextureStore {
     /// run while the renderer is still alive.
     pub fn destroy(&mut self) {
         if let Some(texture) = self.store.take() {
-            unsafe { texture.destroy() };
+            // SAFETY: the backend calls this while its canvas, and so the renderer that created
+            // the texture, is alive; the store gives up the handle here so it is freed only once.
+            unsafe { crate::ledger::destroy(texture) };
         }
 
         self.size = Size::new(0, 0);
@@ -175,7 +194,10 @@ impl TextureStore {
     pub fn forget(&mut self) {
         // With `unsafe_textures`, dropping a texture does not free it, so this only lets go of
         // the dead handle.
-        self.store = None;
+        if self.store.take().is_some() {
+            crate::ledger::forgotten(1);
+        }
+
         self.size = Size::new(0, 0);
     }
 

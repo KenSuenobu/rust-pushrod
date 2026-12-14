@@ -995,7 +995,8 @@ impl TextField {
         self
     }
 
-    /// Limits the text to `limit` characters.  Ignored with a mask, whose length is its own.
+    /// Limits the text to `limit` characters.  Applies with a validator too (an edit must satisfy
+    /// both); ignored with a mask, whose length is its own.
     ///
     /// Characters are counted as the user sees them (grapheme clusters), so `max_length(3)`
     /// takes three emoji even when each is several code points.
@@ -1741,17 +1742,22 @@ impl TextField {
         }
     }
 
-    /// Judges a candidate text; `false` means the edit must be refused.
+    /// Judges a candidate text; `false` means the edit must be refused.  A mask decides alone
+    /// (its length is its own); otherwise the validator, if any, and the maximum length must both
+    /// accept it.
     fn acceptable(&self, candidate: &[char]) -> bool {
         let text: String = candidate.iter().collect();
 
-        match (&self.mask, &self.validator) {
-            (Some(mask), _) => mask.validate(&text) != Validity::Invalid,
-            (None, Some(validator)) => validator.validate(&text) != Validity::Invalid,
-            _ => self
-                .max_length
-                .is_none_or(|limit| boundaries::cluster_count(candidate) <= limit),
+        if let Some(mask) = &self.mask {
+            return mask.validate(&text) != Validity::Invalid;
         }
+
+        self.validator
+            .as_ref()
+            .is_none_or(|validator| validator.validate(&text) != Validity::Invalid)
+            && self
+                .max_length
+                .is_none_or(|limit| boundaries::cluster_count(candidate) <= limit)
     }
 
     /// Replaces the text and caret if the edit is acceptable, and says so with `TextChanged`.

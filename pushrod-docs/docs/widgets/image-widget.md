@@ -81,6 +81,28 @@ Like every widget it can also receive application-defined custom events in `hand
 - A cached image is not reloaded if the file changes on disk while the application runs.
 - Backends implement `Painter::image_size` and `Painter::image_part` to support this widget; the test `RecordingPainter` records them and takes its image sizes from its `images` map.
 
+## Size limits
+
+A GPU has a maximum texture size, which the SDL2 backend reads from the renderer once at start-up (often 8192 or 16384 pixels per side). The backend's `ImageLimits` settings decide what happens to an image that is too big:
+
+| Setting | Default | Does |
+|---|---|---|
+| `scale_oversized` | `true` | Scales an image larger than the maximum texture size down to fit, keeping its aspect ratio with an area-averaging filter, and logs a `warn` with the original and new sizes. When `false`, the image is refused. |
+| `max_decode_pixels` | `100_000_000` | Refuses an image with more pixels (width times height) than this, judged from its file header, before it is decoded. |
+
+A refused image gives `Error::ImageTooLarge { width, height, limit }` (`limit` is the pixel count for `max_decode_pixels`, or the maximum texture side for `scale_oversized = false`). The Image widget then draws its missing-image box, and the backend reports the error once.
+
+```rust
+use pushrod_sdl2::ImageLimits;
+
+backend.set_image_limits(ImageLimits {
+    scale_oversized: false,
+    max_decode_pixels: 50_000_000,
+});
+```
+
+The limits apply to images loaded after they are set; cached images stay as they are.
+
 ## Planned
 
 Icons and image buttons build on this widget (see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)).
