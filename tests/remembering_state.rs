@@ -329,6 +329,38 @@ fn capture_and_apply_work_without_a_file() {
 }
 
 #[test]
+fn widgets_sharing_a_name_share_one_entry_and_the_last_one_wins() {
+    let mut engine: Engine = Engine::new(size(320, 200), 30);
+    let first = engine.add_widget(Zoom::named("zoom"));
+    let second = engine.add_widget(Zoom::named("zoom"));
+
+    engine.widgets().get_as_mut::<Zoom>(first).unwrap().percent = 150;
+    engine.widgets().get_as_mut::<Zoom>(second).unwrap().percent = 250;
+
+    // Both are captured, into one entry: the one later in the tree overwrites the earlier one.
+    let captured = engine.capture_state();
+
+    assert_eq!(captured.widget_count(), 1);
+    assert_eq!(
+        captured
+            .widget("zoom")
+            .and_then(|state| state.int("percent")),
+        Some(250)
+    );
+
+    // Restoring gives that one entry to both.
+    engine.widgets().get_as_mut::<Zoom>(first).unwrap().percent = 100;
+    engine.widgets().get_as_mut::<Zoom>(second).unwrap().percent = 100;
+
+    assert_eq!(engine.apply_state(&captured), 2);
+    assert_eq!(engine.widgets().get_as::<Zoom>(first).unwrap().percent, 250);
+    assert_eq!(
+        engine.widgets().get_as::<Zoom>(second).unwrap().percent,
+        250
+    );
+}
+
+#[test]
 #[cfg_attr(miri, ignore)]
 fn a_damaged_file_restores_what_it_can() {
     let path = state_path("damaged");

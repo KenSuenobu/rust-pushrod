@@ -62,7 +62,7 @@ fn build() -> Engine {
 }
 ```
 
-A widget without a name is never saved. Names should be unique in a window; two widgets with one name share an entry.
+A widget without a name is never saved. Names should be unique in a window. Two widgets with one name (for example the same ID symbol in two forms loaded together) share one entry: when saving, the one later in the widget tree overwrites the other, and when restoring, both are given that one state. Give each widget its own name, with `set_name`, to remember them apart.
 
 ## When state is saved and restored
 
