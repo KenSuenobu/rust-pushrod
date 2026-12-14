@@ -33,3 +33,5 @@ default = []
 parley = ["pushrod/parley"]
 # Convert accessibility updates to AccessKit trees.
 accesskit = ["pushrod/accesskit"]
+# Format numbers and dates for any locale with ICU4X; without it, English (US) formats are used.
+locale = ["pushrod/locale"]

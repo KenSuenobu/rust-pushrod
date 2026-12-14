@@ -4,8 +4,8 @@
 Every module in `pushrod-widgets/src/` needs `pushrod-docs/docs/widgets/<name>.md`, and every
 module in `pushrod-extra-widgets/src/` needs `pushrod-docs/docs/extra-widgets/<name>.md`
 (`custom_paint.rs` -> `custom-paint.md`), except the modules listed in `PAGE_NAMES`, whose page
-covers several widgets (`menu.rs` -> `menu-bar-and-menus.md`).  `lib.rs`, `prelude.rs`, and the
-shared helper `indicator.rs` are not widgets.  Missing pages are listed and the exit status is 1.  Run from anywhere inside the
+covers several widgets (`menu.rs` -> `menu-bar-and-menus.md`).  `lib.rs`, `prelude.rs`, the
+shared helper `indicator.rs`, and the string table `strings.rs` are not widgets.  Missing pages are listed and the exit status is 1.  Run from anywhere inside the
 repository:
 
     python3 scripts/check_widget_pages.py
@@ -23,7 +23,7 @@ CRATES = [
 ]
 
 # Modules that are not widgets, so need no page.
-NOT_WIDGETS = ("lib", "prelude", "indicator")
+NOT_WIDGETS = ("lib", "prelude", "indicator", "strings")
 
 # Modules whose page is not named after the module: the page documents several widgets.
 PAGE_NAMES = {"menu": "menu-bar-and-menus"}

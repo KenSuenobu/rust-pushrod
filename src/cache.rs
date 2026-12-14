@@ -656,6 +656,27 @@ impl WidgetCache {
         self.needs_full_redraw = true;
     }
 
+    /// Tells every `Widget` that the locale changed or one of Pushrod's own strings was
+    /// replaced ([`Widget::locale_changed`]), lays every layout out again (translated text has
+    /// another width), and repaints every `Widget`.  The engine calls it from
+    /// [`Engine::set_locale`](crate::engine::Engine::set_locale) and
+    /// [`Engine::set_string`](crate::engine::Engine::set_string).
+    ///
+    /// # Arguments
+    ///
+    /// * `old` - The locale before the change.
+    pub fn locale_changed(&mut self, old: &crate::locale::Locale) {
+        for widget in &mut self.cache {
+            widget.locale_changed(old);
+
+            if widget.has_layout() {
+                widget.request_layout();
+            }
+        }
+
+        self.repaint_all();
+    }
+
     /// Returns the origin of a `Widget` in window coordinates.
     ///
     /// # Arguments

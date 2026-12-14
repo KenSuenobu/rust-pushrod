@@ -117,6 +117,7 @@ use pushrod::paint::{self, Painter};
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 
 use crate::image_button::{GAP, ImageButton, ImagePosition, PADDING};
+use crate::strings;
 
 /// The default height of a toolbar, in pixels.
 pub const TOOLBAR_HEIGHT: u32 = 36;
@@ -454,7 +455,7 @@ impl Widget for Toolbar {
     ///
     /// A group named "Toolbar".
     fn accessibility(&self) -> AccessInfo {
-        AccessInfo::of(self, Role::Group).with_name("Toolbar")
+        AccessInfo::of(self, Role::Group).with_name(&strings::text(strings::TOOLBAR))
     }
 
     /// Draws the toolbar's background and border; the buttons draw themselves.
@@ -1286,7 +1287,7 @@ impl Widget for OverflowMenu {
     ///
     /// A group named "More tools".
     fn accessibility(&self) -> AccessInfo {
-        AccessInfo::of(self, Role::Group).with_name("More tools")
+        AccessInfo::of(self, Role::Group).with_name(&strings::text(strings::MORE_TOOLS))
     }
 
     /// Draws the pop-up's background and border; the rows draw themselves.

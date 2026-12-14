@@ -1,0 +1,13 @@
+# Pushrod's own text: German.  See en.txt for the format.
+pushrod.ok = OK
+pushrod.cancel = Abbrechen
+pushrod.open = Öffnen
+pushrod.save = Speichern
+pushrod.file_chooser.folder = Ordner:
+pushrod.file_chooser.filter = Filter:
+pushrod.file_chooser.name = Name:
+pushrod.caps_lock_on = Feststelltaste ist aktiviert
+pushrod.menu_bar = Menüleiste
+pushrod.status_bar = Statusleiste
+pushrod.toolbar = Symbolleiste
+pushrod.more_tools = Weitere Werkzeuge

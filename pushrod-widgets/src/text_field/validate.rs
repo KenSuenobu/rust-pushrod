@@ -22,8 +22,10 @@
 //!   (rejected: the edit that produced it does not happen);
 //! * a [`Mask`] is a template such as `"99/99/9999"` (`9` a digit, `A` a letter, `X` any
 //!   character, anything else a literal that is filled in for you);
-//! * [`IntegerValidator`] and [`NumberValidator`] accept numbers within a range.
+//! * [`IntegerValidator`] and [`NumberValidator`] accept numbers within a range, written with
+//!   the current [`Locale`]'s separators: `1,234.56` in `en-US`, `1.234,56` in `de-DE`.
 
+use pushrod::locale::{self, Locale};
 use std::fmt::Debug;
 
 /// How acceptable a piece of text is.
@@ -50,6 +52,40 @@ pub trait Validator: Debug {
     ///
     /// How acceptable the text is.
     fn validate(&self, text: &str) -> Validity;
+
+    /// Writes a number as the field shows it, for
+    /// [`TextField::set_number`](super::TextField::set_number).
+    ///
+    /// # Arguments
+    ///
+    /// * `value` - The number.
+    /// * `locale` - The locale whose separators to use.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` (the default) when the validator does not judge numbers.
+    fn format_number(&self, value: f64, locale: &Locale) -> Option<String> {
+        let _ = (value, locale);
+        None
+    }
+
+    /// Writes a field's text again for another locale, keeping its value, after the locale
+    /// changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text, written for `old`.
+    /// * `old` - The locale the text was written for.
+    /// * `new` - The locale to write it for.
+    ///
+    /// # Returns
+    ///
+    /// The text for `new`, or `None` (the default) to leave the text alone: the validator
+    /// does not judge numbers, or the text is not a complete number.
+    fn rewrite(&self, text: &str, old: &Locale, new: &Locale) -> Option<String> {
+        let _ = (text, old, new);
+        None
+    }
 }
 
 /// A template for the text of a field.  See the [module documentation](self).
@@ -304,12 +340,17 @@ impl Validator for IntegerValidator {
     ///
     /// # Arguments
     ///
-    /// * `text` - The text: an optional `-` (when the range has negatives) and digits.
+    /// * `text` - The text: an optional `-` (when the range has negatives) and digits, which
+    ///   may be grouped with the current locale's grouping separator (`1,234` in `en-US`).
     ///
     /// # Returns
     ///
     /// The validity; empty text and a lone `-` are `Intermediate`.
     fn validate(&self, text: &str) -> Validity {
+        let Some(plain) = locale::current().normalize_number(text) else {
+            return Validity::Invalid;
+        };
+        let text = plain.as_str();
         let digits = text.strip_prefix('-').unwrap_or(text);
         let negative = digits.len() != text.len();
 
@@ -325,6 +366,39 @@ impl Validator for IntegerValidator {
             Ok(value) => judge_range(value as f64, self.min as f64, self.max as f64),
             Err(_) => Validity::Invalid,
         }
+    }
+
+    /// Writes a whole number with the locale's grouping separator.
+    ///
+    /// # Arguments
+    ///
+    /// * `value` - The number; it is rounded.
+    /// * `locale` - The locale.
+    ///
+    /// # Returns
+    ///
+    /// The text, such as `1.234` in `de-DE`.
+    fn format_number(&self, value: f64, locale: &Locale) -> Option<String> {
+        value
+            .is_finite()
+            .then(|| locale.format_integer(value.round() as i64))
+    }
+
+    /// Writes a whole number again with the new locale's grouping separator.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text, written for `old`.
+    /// * `old` - The locale the text was written for.
+    /// * `new` - The locale to write it for.
+    ///
+    /// # Returns
+    ///
+    /// The text for `new`, or `None` when the text is not a whole number.
+    fn rewrite(&self, text: &str, old: &Locale, new: &Locale) -> Option<String> {
+        let value: i64 = old.normalize_number(text)?.parse().ok()?;
+
+        Some(new.format_integer(value))
     }
 }
 
@@ -379,12 +453,18 @@ impl Validator for NumberValidator {
     /// # Arguments
     ///
     /// * `text` - The text: an optional `-` (when the range has negatives), digits, and at most
-    ///   one `.`.
+    ///   one decimal separator, written with the current locale's separators (`1,234.5` in
+    ///   `en-US`, `1.234,5` in `de-DE`).
     ///
     /// # Returns
     ///
-    /// The validity; empty text, `-`, `.` and `-.` are `Intermediate`.
+    /// The validity; empty text, `-`, a lone decimal separator and `-` followed by one are
+    /// `Intermediate`.
     fn validate(&self, text: &str) -> Validity {
+        let Some(plain) = locale::current().normalize_number(text) else {
+            return Validity::Invalid;
+        };
+        let text = plain.as_str();
         let body = text.strip_prefix('-').unwrap_or(text);
         let negative = body.len() != text.len();
         let (whole, fraction) = match body.split_once('.') {
@@ -417,5 +497,43 @@ impl Validator for NumberValidator {
             Ok(value) => judge_range(sign * value, self.min, self.max),
             Err(_) => Validity::Invalid,
         }
+    }
+
+    /// Writes a number with the locale's separators and the validator's number of decimals.
+    ///
+    /// # Arguments
+    ///
+    /// * `value` - The number; it is rounded to the allowed decimals.
+    /// * `locale` - The locale.
+    ///
+    /// # Returns
+    ///
+    /// The text, such as `1.234,56` in `de-DE` with two decimals.
+    fn format_number(&self, value: f64, locale: &Locale) -> Option<String> {
+        value
+            .is_finite()
+            .then(|| locale.format_number(value, self.decimals))
+    }
+
+    /// Writes a number again with the new locale's separators, keeping the digits typed after
+    /// the decimal separator.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text, written for `old`.
+    /// * `old` - The locale the text was written for.
+    /// * `new` - The locale to write it for.
+    ///
+    /// # Returns
+    ///
+    /// The text for `new`, or `None` when the text is not a complete number.
+    fn rewrite(&self, text: &str, old: &Locale, new: &Locale) -> Option<String> {
+        let plain = old.normalize_number(text)?;
+        let decimals = plain
+            .split_once('.')
+            .map_or(0, |(_, fraction)| fraction.len());
+        let value = old.parse_number(text)?;
+
+        Some(new.format_number(value, decimals))
     }
 }

@@ -1,0 +1,13 @@
+# Pushrod's own text: Spanish.  See en.txt for the format.
+pushrod.ok = Aceptar
+pushrod.cancel = Cancelar
+pushrod.open = Abrir
+pushrod.save = Guardar
+pushrod.file_chooser.folder = Carpeta:
+pushrod.file_chooser.filter = Filtro:
+pushrod.file_chooser.name = Nombre:
+pushrod.caps_lock_on = Bloq Mayús activado
+pushrod.menu_bar = Barra de menús
+pushrod.status_bar = Barra de estado
+pushrod.toolbar = Barra de herramientas
+pushrod.more_tools = Más herramientas

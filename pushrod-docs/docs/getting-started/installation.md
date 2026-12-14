@@ -69,12 +69,13 @@ Your application does not depend on the `sdl2` crate; `pushrod-sdl2` does.
 
 ## Features
 
-Every optional feature is off by default. `pushrod-widgets` and `pushrod-sdl2` pass `parley` and `accesskit` on to `pushrod`, so enabling one on the crate you use is enough.
+Every optional feature is off by default. `pushrod-widgets` and `pushrod-sdl2` pass `parley`, `accesskit` and `locale` on to `pushrod`, so enabling one on the crate you use is enough.
 
 | Feature | Crates | What it does | What it costs |
 |---|---|---|---|
 | `parley` | `pushrod`, `pushrod-widgets`, `pushrod-sdl2` | Lays out text with Parley and rasterizes glyphs with swash instead of SDL2_ttf: shaping, bidirectional text, line breaking, and font fallback. docs.rs documents it. | Adds the `parley` and `swash` crates (and their dependencies), which lengthens the build |
 | `accesskit` | `pushrod`, `pushrod-widgets`, `pushrod-sdl2` | Converts accessibility updates to AccessKit trees (`AccessUpdate::to_accesskit`). | Adds the `accesskit` crate |
+| `locale` | `pushrod`, `pushrod-widgets`, `pushrod-sdl2` | Writes and reads numbers and dates in every locale's form with ICU4X (`1.234,56` and `24.11.2026` in `de-DE`). Without it, English (United States) formats are used; Pushrod's own text is translated either way. See [Localization](../guides/localization.md). | Adds the ICU4X crates `icu_decimal`, `icu_datetime`, `icu_calendar` and `icu_locale_core`, with their compiled locale data |
 | `bundled` | `pushrod-sdl2` | Compiles SDL2 from source. | CMake, a C compiler, and a longer first build |
 | `static-link` | `pushrod-sdl2` | Links SDL2 statically. | Static builds of the libraries; not with `bundled` |
 
@@ -96,6 +97,7 @@ flowchart LR
 | `bundled` | Compiles SDL2 from source instead of using the system SDL2. | CMake and a C compiler, plus SDL2_ttf and SDL2_image from the system |
 | `static-link` | Links SDL2, SDL2_ttf, and SDL2_image into your executable instead of loading them at run time. | Static builds of all three libraries on the system. Not with `bundled`: see below |
 | `parley` | Lays out text with Parley and rasterizes glyphs with swash. | Nothing extra |
+| `locale` | Number and date formats for every locale, from ICU4X. | Nothing extra |
 
 ### Building SDL2 from source: the `bundled` feature
 

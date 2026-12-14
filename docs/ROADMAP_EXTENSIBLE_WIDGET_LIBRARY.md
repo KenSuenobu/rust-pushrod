@@ -63,7 +63,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **API freeze:** application lifecycle 1.11 (#26, done), the multi-window API shape 1.36 (#484), and the API freeze review 7.18 (#485), last before the tag.
 - **Core:** layers and invalidation 1.20 (#113, done), event filters 9.3 (#95), drawing modes 10.1 (#105), flow layout 5.10 (#121), and design-mode hooks 6.9 (#68). The design-mode hooks are in 1.0 because they change how events reach widgets, which is the change most likely to break the API once Chassis is built on it.
 - **Widgets:** tooltips 2.13 (#77).
-- **Polish:** pointer shapes 9.9 (#101, done), keyboard-only focus ring 1.31 (#465, done), form validation 6.14 (#466), remembered window and layout state 1.32 (#467, done), locale 1.33 (#468).
+- **Polish:** pointer shapes 9.9 (#101, done), keyboard-only focus ring 1.31 (#465, done), form validation 6.14 (#466), remembered window and layout state 1.32 (#467, done), locale 1.33 (#468, done).
 
 **What holds the tag:** #484, #68, #485, the checks by hand, and any open issue labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). The other open items only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1. Bugs found before the tag without the `1.0-blocker` label go to 1.0.1.
 
@@ -1144,6 +1144,8 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 
 
 ### 1.33 (#468): Locale: number and date formatting, and translations of Pushrod's own text
+
+**Status:** done (#468). `pushrod::locale::Locale` formats and reads numbers and dates (ICU4X behind the `locale` feature, English formats without it); `Engine::set_locale` and `Ui::set_locale` override the system locale from `Backend::system_locale`, tell every widget (`Widget::locale_changed`), and emit `LocaleChanged`. Numeric text fields display and parse with the locale's separators; the file chooser, alerts and accessibility names use the string table in `pushrod-widgets/resources/strings/` (English, German, French, Spanish), replaceable with `Engine::set_string` or resource strings (`StringChanged`). Spin boxes and the date and time widgets (extra widgets 3.1 to 3.3) don't exist yet; they use `Locale` when built. Docs: `pushrod-docs/docs/guides/localization.md`; Showcase: Localization page.
 
 **Problem Statement.** Pushrod formats every number with a decimal point and every date month-first, and its own text (OK, Cancel, the file chooser, context menus) is English only. A German user typing `1.234,56` gets an error; a French user sees a calendar starting on Sunday and buttons in English.
 

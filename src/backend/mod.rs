@@ -244,6 +244,18 @@ pub trait Backend {
         let _ = on;
     }
 
+    /// Returns the user's locale, as the operating system reports it.  The engine asks once,
+    /// when a run loop starts, and uses the answer unless the application chose a locale with
+    /// [`Engine::set_locale`](crate::engine::Engine::set_locale).
+    ///
+    /// # Returns
+    ///
+    /// The user's preferred locale tag, such as `de-DE` or `fr_FR`; `None` by default, which
+    /// leaves the locale as it is.
+    fn system_locale(&self) -> Option<String> {
+        None
+    }
+
     /// Collects waiting input.
     ///
     /// # Arguments
