@@ -209,7 +209,7 @@ fn main() {
 Enable the feature in your `Cargo.toml`:
 
 ```toml
-pushrod = { version = "0.0.9", features = ["parley"] }
+pushrod = { version = "1.0", features = ["parley"] }
 ```
 
 Then lay out with `ParleyLayout` and draw the glyph runs. The `parley_spike` example does this end to end: Parley computes the runs, swash rasterizes each glyph once into a CPU bitmap, the bitmap is uploaded into an SDL2 atlas texture, and glyphs are drawn with `Canvas::copy` and color modulation (color glyphs such as emoji are copied unmodulated).

@@ -7,9 +7,9 @@ no gradients, no shadows, no rounded corners. See the
 
 ```toml
 [dependencies]
-pushrod = "0.1"
-pushrod-widgets = "0.1"
-pushrod-sdl2 = "0.1"
+pushrod = "1.0"
+pushrod-widgets = "1.0"
+pushrod-sdl2 = "1.0"
 ```
 
 This crate uses only the public API of the `pushrod` core. Another widget library can extend it

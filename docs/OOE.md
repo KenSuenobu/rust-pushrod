@@ -7,7 +7,7 @@ The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: *
 ## How to use this document
 
 - **Work top to bottom.** Don't skip ahead: later steps assume earlier ones are merged.
-- **For the 1.0 release,** take the steps listed in [Release plan: Pushrod 1.0, then the Chassis MVP](#release-plan-pushrod-10-then-the-chassis-mvp) in step order; the steps it defers wait until after the release.
+- **Pushrod 1.0.0 is cut** (2026-12-14). Work next from [Next steps after 1.0](#next-steps-after-10), in the order it gives: Pushrod 1.1, then the Chassis MVP, with the deferred 1.x steps alongside.
 - **One step, one pull request, one video.** Each step lists what it delivers, which earlier steps it builds on, and an on-camera checklist taken from the issue's acceptance criteria. Show each item working in the video, and the step is done.
 - **Done steps** keep their number (marked *done*), so the series numbering never shifts; their videos can be recaps.
 - **Checkpoints** are episodes of their own: a release or the end of a phase, demonstrating everything built so far.
@@ -40,6 +40,8 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 
 ## Release plan: Pushrod 1.0, then the Chassis MVP
 
+**Status (2026-12-14):** Pushrod 1.0 is cut. `pushrod`, `pushrod-widgets` and `pushrod-sdl2` are at version `1.0.0`; merging the bump to `main` runs the release workflow, which publishes the three crates to crates.io and tags `v1.0.0`. Every ticket in the **Pushrod 1.0** milestone is closed and no `1.0-blocker` issue is open. The checks by hand for #452 and #439 were not confirmed when the version was bumped: they are the first of the [next steps](#next-steps-after-10), and anything they find is fixed in 1.0.1.
+
 Revised in the 1.0 scope review of 2026-12-13, which replaces the plan of 2026-12-09 (Pushrod 1.0 released together with the Chassis MVP). **Pushrod 1.0 ships first, on its own.** It takes the open work up to step 164 (design-mode hooks), the two API freeze tickets, and the hardening fixes. The Chassis MVP follows on Pushrod 1.x: everything it still needs from the core and the standard widgets is an addition, so it ships in a 1.x minor release without breaking 1.0.
 
 The steps below keep their numbers, and the release takes them in step order. GitHub milestones: **Pushrod 1.0**, **Pushrod 1.1** (the standard widgets the Chassis MVP needs), and, for Chassis, **Chassis M3**, **Chassis M4**, **Chassis M5** and **Chassis MVP: code editor and widgets**.
@@ -60,11 +62,11 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 
 **Before the tag**
 
-- [ ] Checks by hand on Windows for GPU reset recovery (step 135, #452).
-- [ ] Checks by hand on Windows, macOS, and Linux for password fields and the input method (step 130, #439).
-- [ ] No open issue labeled `1.0-blocker`.
+- [ ] Checks by hand on Windows for GPU reset recovery (step 135, #452). *Not confirmed at the 1.0.0 bump; carried to 1.0.1.*
+- [ ] Checks by hand on Windows, macOS, and Linux for password fields and the input method (step 130, #439). *Not confirmed at the 1.0.0 bump; carried to 1.0.1.*
+- [x] No open issue labeled `1.0-blocker`.
 - [x] The API freeze review (#485) is done, after everything else in this list.
-- [ ] The three crates are at version `1.0.0`, the installation snippets say `"1.0"`, and **Unreleased** in `CHANGELOG.md` becomes **1.0.0**.
+- [x] The three crates are at version `1.0.0`, the installation snippets say `"1.0"`, and **Unreleased** in `CHANGELOG.md` becomes **1.0.0**.
 
 **Still to do**
 
@@ -103,6 +105,24 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 | 147 | ✅ [#462](https://github.com/KenSuenobu/rust-pushrod/issues/462) | 7.17 · `pushrod` | ? | Security policy and supply chain: SECURITY.md, cargo-deny, and Dependabot |
 | 149 | ✅ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
 | 150 | ✅ [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | 1.31 · `pushrod` | ? | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
+
+### Next steps after 1.0
+
+The order to work in now that 1.0.0 is cut. Every step below is an addition to the 1.0 API: anything that would break it waits for 2.0. `cargo semver-checks` runs in CI and fails a pull request that breaks 1.0.
+
+```mermaid
+flowchart LR
+    R["1.0.0 published<br/>tag v1.0.0"] --> P["1.0.1<br/>checks by hand, bug fixes"]
+    R --> W["Pushrod 1.1<br/>steps 177, 178, 179, 215"]
+    W --> C["Chassis MVP<br/>M3, code editor, M4, M5"]
+    R -.-> D["Deferred 1.x<br/>any time, as minor releases"]
+```
+
+1. **Publish 1.0.0.** Merge the version bump to `main`. The release workflow checks the release, publishes `pushrod`, `pushrod-widgets` and `pushrod-sdl2`, and tags `v1.0.0`. Check that docs.rs builds all three.
+2. **1.0.1: the checks by hand.** GPU reset recovery on Windows (#452), and password fields with the input method on Windows, macOS and Linux (#439). Anything they find, and any bug reported against 1.0.0, is fixed in a 1.0.x patch release.
+3. **Pushrod 1.1: the standard widgets the Chassis MVP needs** (milestone **Pushrod 1.1**), in step order: 177 choice button (#44), 178 context menus (#88), 179 text field context menu (#443), 215 multi-line text area (#87). 1.1 is published when the four are merged.
+4. **Chassis MVP, on Pushrod 1.1** (see [Chassis MVP](#chassis-mvp)), in step order: the extra widgets it uses (165 to 167), Chassis M3 form designer (168 to 175), the code editor (180 to 185), the drag value and property grid (186, 187), Chassis M4 inspector, events and code (188 to 197), the log view (199), and Chassis M5 build, run and release (200 to 203). The code editor steps pulled forward (314 to 316) come before 203.
+5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 131 (#440), 132 (#441), 133 (#442), 155 (#470), 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253). Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP.
 
 ### Pushrod 1.1 (milestone **Pushrod 1.1**)
 
