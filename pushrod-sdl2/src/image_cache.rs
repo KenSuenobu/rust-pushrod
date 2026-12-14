@@ -199,6 +199,7 @@ fn check_header(
     max_texture: (u32, u32),
 ) -> Result<Option<(u32, u32)>, Error> {
     let Some((width, height)) = header_size(path) else {
+        log::debug!("image \"{path}\": header unreadable, size limits not applied");
         return Ok(None);
     };
     let too_large = |limit: u64| Error::ImageTooLarge {
