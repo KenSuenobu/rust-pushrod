@@ -189,6 +189,7 @@ jobs:
     # pushrod-docs/docs/contributing/memory-and-safety.md.
     name: Miri (core crate tests, nightly)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
@@ -196,7 +197,7 @@ jobs:
           components: miri
       - uses: Swatinem/rust-cache@v2
       - name: Core crate tests under Miri
-        run: cargo +nightly miri test -p pushrod
+        run: cargo +nightly miri test -p pushrod --lib --tests
 
   benchmarks:
     name: Performance benchmarks (stored baseline)

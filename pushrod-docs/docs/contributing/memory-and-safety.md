@@ -127,11 +127,12 @@ and invalid memory accesses that ordinary tests miss:
 
 ```bash
 rustup +nightly component add miri
-cargo +nightly miri test -p pushrod
+cargo +nightly miri test -p pushrod --lib --tests
 ```
 
-Miri is slow, so while working on one test, name it: `cargo +nightly miri test -p pushrod
---test form_codegen generates_a_module`.
+CI runs the unit and integration tests only (`--lib --tests`), not doctests, which are slow
+under Miri, and stops the job after 60 minutes. Miri is slow, so while working on one test,
+name it: `cargo +nightly miri test -p pushrod --test form_codegen generates_a_module`.
 
 Miri cannot touch the file system or start a process, so a test that does either is skipped
 under Miri with a reason:

@@ -187,7 +187,6 @@ fn an_image_is_one_shared_upload_key() {
 }
 
 #[test]
-#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn malformed_input_is_an_error_never_a_panic() {
     let good = sample("Hello").to_bytes().unwrap();
 
@@ -204,7 +203,11 @@ fn malformed_input_is_an_error_never_a_panic() {
     for end in 0..good.len() {
         let _ = Resources::from_bytes(&good[..end]);
     }
+}
 
+#[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
+fn loading_a_missing_file_is_an_error() {
     let missing = std::env::temp_dir().join("pushrod-resources-does-not-exist.prsc");
 
     assert!(matches!(
