@@ -23,8 +23,12 @@
 //!   pixels inside the outer edge, which leaves a 1 pixel gap inside the frame.
 //! * With no value (`set_indeterminate()`, or `value: None`) the bar is *indeterminate*: a black
 //!   block sweeps back and forth ([`SWEEP`] each way) to show the application is busy.
-//! * In *outline* mode (`set_outline_mode(true)`, which the drawing-mode switch of a later
-//!   release will call) the indeterminate bar is a **static** striped bar and asks for no ticks.
+//! * In *outline* mode the indeterminate bar is a **static** striped bar and asks for no ticks.
+//!   The bar follows the engine's [drawing mode](pushrod::drawing_mode)
+//!   ([`Engine::set_drawing_mode`](pushrod::engine::Engine::set_drawing_mode)), unless it has one
+//!   of its own (`set_outline_mode(true)`, or
+//!   [`Widget::set_drawing_mode`]).  When the engine
+//!   switches back to live, a busy bar starts sweeping again by itself.
 //!
 //! The animation is driven by the core's animation ticks (`Event::Tick`), so it needs no timer
 //! from the application.  The widget cannot start its own animation: after adding a bar that is
@@ -37,8 +41,9 @@
 
 use pushrod::accessibility::{AccessInfo, NumericValue, Role};
 use pushrod::color::Color;
+use pushrod::drawing_mode::{DrawingMode, DrawingModeState};
 use pushrod::error::Result;
-use pushrod::event::{Event, EventCtx, EventMask, Propagation};
+use pushrod::event::{EngineEvent, Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{Rect, point, size};
 use pushrod::paint::{self, Painter};
 use pushrod::properties::{
@@ -81,7 +86,8 @@ pub struct ProgressBar {
     max: f64,
     value: Option<f64>,
     phase: Duration,
-    outline: bool,
+    /// The engine's drawing mode, as last told; see [`Widget::drawing_mode_changed`].
+    engine_mode: DrawingModeState,
 }
 
 impl Widget for ProgressBar {
@@ -224,7 +230,7 @@ impl Widget for ProgressBar {
                     p.fill_rect(Rect::new(inner.x, inner.y, width, inner.h), ink);
                 }
             }
-            None if self.outline => Self::paint_stripes(p, inner, ink),
+            None if self.draws_outline() => Self::paint_stripes(p, inner, ink),
             None => {
                 let block = BLOCK.min(inner.w);
                 let x = inner.x + ((inner.w - block) as f64 * self.sweep_position()).round() as i32;
@@ -245,14 +251,31 @@ impl Widget for ProgressBar {
     ///
     /// Always [`Propagation::Continue`]; the bar handles nothing else.
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
-        if let Event::Tick { elapsed } = event
-            && self.is_animating()
-        {
-            self.advance(*elapsed);
-            ctx.request_animation();
+        match event {
+            Event::Tick { elapsed } if self.is_animating() => {
+                self.advance(*elapsed);
+                ctx.request_animation();
+            }
+            // Back to live: a busy bar sweeps again.
+            Event::Engine(EngineEvent::DrawingModeChanged { .. }) if self.is_animating() => {
+                ctx.request_animation();
+            }
+            _ => {}
         }
 
         Propagation::Continue
+    }
+
+    /// Notes the engine's drawing mode and repaints, since the busy look depends on it.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The engine's setting and whether frames are slow.
+    fn drawing_mode_changed(&mut self, state: DrawingModeState) {
+        if self.engine_mode != state {
+            self.engine_mode = state;
+            self.set_invalidated(true);
+        }
     }
 }
 
@@ -260,7 +283,8 @@ impl ProgressBar {
     /// Creates an empty determinate bar (value `0`) with the given maximum.
     ///
     /// It is 200 by 16 pixels at the upper left-hand corner of its parent.  It has the `TIMER`
-    /// event mask so it can animate, and nothing else: it takes no pointer or keyboard input.
+    /// event mask so it can animate, and the `ENGINE` mask so it hears when the drawing mode
+    /// changes; it takes no pointer or keyboard input.
     ///
     /// # Arguments
     ///
@@ -273,14 +297,14 @@ impl ProgressBar {
     pub fn new(max: f64) -> Self {
         let mut core = WidgetCore::new(point(0, 0), size(200, 16));
 
-        core.set_event_mask(EventMask::TIMER);
+        core.set_event_mask(EventMask::TIMER | EventMask::ENGINE);
 
         Self {
             core,
             max,
             value: Some(0.0),
             phase: Duration::ZERO,
-            outline: false,
+            engine_mode: DrawingModeState::default(),
         }
     }
 
@@ -422,30 +446,49 @@ impl ProgressBar {
     /// Switches outline drawing mode.  In outline mode the indeterminate bar is drawn as static
     /// stripes and stops requesting animation ticks.  Invalidates the widget.
     ///
+    /// This is the bar's own [drawing mode](pushrod::drawing_mode): `true` sets it to
+    /// [`DrawingMode::Outline`], and `false` removes it, so the bar follows the engine's mode
+    /// again.
+    ///
     /// # Arguments
     ///
-    /// * `outline` - `true` for the static look, `false` for the animation.
+    /// * `outline` - `true` for the static look, `false` to follow the engine.
     pub fn set_outline_mode(&mut self, outline: bool) {
-        self.outline = outline;
+        self.set_drawing_mode(outline.then_some(DrawingMode::Outline));
         self.set_invalidated(true);
     }
 
-    /// Returns whether the bar is in outline drawing mode.
+    /// Returns whether the bar has outline mode of its own ([`ProgressBar::set_outline_mode`]).
+    /// It is also drawn as stripes while it follows an engine in outline mode; see
+    /// [`ProgressBar::is_animating`].
     ///
     /// # Returns
     ///
-    /// `true` for the static look.
+    /// `true` when its own drawing mode is [`DrawingMode::Outline`].
     pub fn is_outline_mode(&self) -> bool {
-        self.outline
+        self.drawing_mode() == Some(DrawingMode::Outline)
     }
 
-    /// Returns whether the bar is animating: indeterminate and not in outline mode.
+    /// Returns whether the bar is animating: indeterminate and not drawn in outline mode (its
+    /// own or the engine's).
     ///
     /// # Returns
     ///
     /// `true` while it wants ticks.
     pub fn is_animating(&self) -> bool {
-        self.is_indeterminate() && !self.outline
+        self.is_indeterminate() && !self.draws_outline()
+    }
+
+    /// Returns whether the busy bar is drawn as static stripes: the drawing mode in effect, the
+    /// bar's own or the engine's, is outline.
+    ///
+    /// # Returns
+    ///
+    /// `true` in outline mode.
+    fn draws_outline(&self) -> bool {
+        self.engine_mode
+            .effective_for(self.drawing_mode())
+            .is_outline()
     }
 
     /// Where the busy block is along its travel, from `0.0` (left) to `1.0` (right), going there

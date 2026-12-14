@@ -4,6 +4,7 @@
 use pushrod::backend::headless::{PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
+use pushrod::drawing_mode::{DrawingMode, DrawingModeState};
 use pushrod::engine::Engine;
 use pushrod::event::Event;
 use pushrod::geometry::{Rect, point, size};
@@ -568,4 +569,64 @@ fn style_colors_override_the_frame() {
         },
     );
     assert!(painted(&slider).contains(&PaintCall::Rect(slider.knob_bounds(), ink)));
+}
+
+#[test]
+fn in_outline_mode_the_knob_moves_but_the_change_waits_for_the_release() {
+    let (mut cache, id) = with_slider(unit_slider());
+
+    cache.set_drawing_mode(DrawingMode::Outline);
+    cache.handle_event(motion(15, 22));
+    assert_eq!(changes(&cache.handle_event(down(15, 22))), 0);
+
+    for x in [30, 60, 90] {
+        let moved = cache.handle_event(motion(x, 22));
+
+        assert_eq!(changes(&moved), 0, "no ValueChanged while dragging");
+        assert_eq!(get(&cache, id).get_value(), (x - 10 - 5) as f64);
+    }
+
+    let released = cache.handle_event(up(90, 22));
+
+    assert_eq!(changes(&released), 1);
+    assert_eq!(finishes(&released), 1);
+    // ValueChanged comes before EditingFinished.
+    assert!(matches!(released[0], Event::ValueChanged { .. }));
+}
+
+#[test]
+fn in_outline_mode_a_drag_that_changes_nothing_announces_nothing() {
+    let (mut cache, _) = with_slider(unit_slider());
+
+    cache.set_drawing_mode(DrawingMode::Outline);
+    cache.handle_event(motion(15, 22));
+    cache.handle_event(down(15, 22));
+    cache.handle_event(motion(15, 22));
+
+    assert_eq!(changes(&cache.handle_event(up(15, 22))), 0);
+}
+
+#[test]
+fn a_slider_drag_finishes_in_the_mode_it_started_in() {
+    let (mut cache, id) = with_slider(unit_slider());
+
+    cache.handle_event(motion(15, 22));
+    cache.handle_event(down(15, 22));
+    cache.set_drawing_mode(DrawingMode::Outline);
+
+    assert_eq!(changes(&cache.handle_event(motion(30, 22))), 1);
+    assert_eq!(changes(&cache.handle_event(up(30, 22))), 0);
+
+    // A slider of its own in live mode ignores the engine's outline mode.
+    cache
+        .get_mut(id)
+        .unwrap()
+        .set_drawing_mode(Some(DrawingMode::Live));
+    cache.handle_event(down(30, 22));
+    assert_eq!(changes(&cache.handle_event(motion(60, 22))), 1);
+    cache.handle_event(up(60, 22));
+    assert_eq!(
+        cache.drawing_mode_state(),
+        DrawingModeState::new(DrawingMode::Outline, false)
+    );
 }

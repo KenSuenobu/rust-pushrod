@@ -4,6 +4,7 @@
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::color::Color;
 use pushrod::composite::{Composite, TypedParts};
+use pushrod::drawing_mode::DrawingMode;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{InputEvent, MouseButton};
@@ -431,4 +432,39 @@ fn parts_are_restyled_through_the_normal_api() {
             .part("down")
             .is_some()
     );
+}
+
+#[test]
+fn in_outline_mode_the_thumb_moves_but_the_change_waits_for_the_release() {
+    let (mut engine, id, parts) = engine_with(ScrollBar::vertical());
+    let mut count = 0;
+
+    engine.set_drawing_mode(DrawingMode::Outline);
+    engine.dispatch(motion(18, 32), &mut count);
+    engine.dispatch(down(18, 32), &mut count);
+    engine.dispatch(motion(18, 32 + 62), &mut count);
+
+    // The thumb follows the pointer; the content does not hear about it yet.
+    assert_eq!(count, 0);
+    assert!((value_of(&mut engine, id) - 0.5).abs() < EPSILON);
+    draw(&mut engine);
+    assert_eq!(rect_of(&mut engine, parts.thumb).y, 17 + 62);
+
+    engine.dispatch(motion(18, 32 + 70), &mut count);
+    assert_eq!(count, 0);
+
+    engine.dispatch(up(18, 32 + 70), &mut count);
+    assert_eq!(count, 1, "one ValueChanged, on release");
+}
+
+#[test]
+fn in_outline_mode_the_arrows_and_track_still_change_at_once() {
+    let (mut engine, _, _) = engine_with(ScrollBar::vertical());
+    let mut count = 0;
+
+    engine.set_drawing_mode(DrawingMode::Outline);
+    // The track below the thumb pages down at once.
+    click(&mut engine, &mut count, 18, 150);
+
+    assert_eq!(count, 1);
 }

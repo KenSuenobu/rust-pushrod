@@ -3,6 +3,7 @@
 
 use pushrod::backend::headless::{PaintCall, RecordingPainter};
 use pushrod::color::Color;
+use pushrod::drawing_mode::{DrawingMode, DrawingModeState};
 use pushrod::engine::Engine;
 use pushrod::event::{Event, EventMask};
 use pushrod::geometry::{Rect, size};
@@ -52,7 +53,7 @@ fn defaults() {
     assert!(!bar.is_indeterminate());
     assert!(!bar.is_outline_mode());
     assert_eq!(bar.get_size(), size(200, 16));
-    assert_eq!(bar.event_mask(), EventMask::TIMER);
+    assert_eq!(bar.event_mask(), EventMask::TIMER | EventMask::ENGINE);
     assert!(ProgressBar::indeterminate().is_indeterminate());
     let _: Option<PreludeProgressBar> = None;
 }
@@ -332,4 +333,46 @@ fn style_colors_override_the_frame_and_fill() {
         Rect::new(2, 2, 49, 12),
         Color::RGBA(9, 8, 7, 255)
     )));
+}
+
+#[test]
+fn a_busy_bar_follows_the_engine_drawing_mode() {
+    let mut bar = ProgressBar::indeterminate();
+
+    assert!(bar.is_animating());
+
+    bar.drawing_mode_changed(DrawingModeState::new(DrawingMode::Outline, false));
+    assert!(!bar.is_animating(), "static stripes in outline mode");
+    assert!(!bar.is_outline_mode(), "no outline mode of its own");
+
+    // Auto with fast frames is live.
+    bar.drawing_mode_changed(DrawingModeState::new(DrawingMode::Auto, false));
+    assert!(bar.is_animating());
+
+    // A bar of its own in live mode keeps sweeping.
+    bar.set_drawing_mode(Some(DrawingMode::Live));
+    bar.drawing_mode_changed(DrawingModeState::new(DrawingMode::Outline, false));
+    assert!(bar.is_animating());
+}
+
+#[test]
+fn a_busy_bar_sweeps_again_when_the_engine_goes_back_to_live() {
+    let mut engine: Engine = Engine::new(size(300, 100), 30);
+    let id = engine.add_widget(ProgressBar::indeterminate());
+
+    engine.set_drawing_mode(DrawingMode::Outline);
+    engine.run_idle(&mut ());
+    assert!(
+        !engine
+            .widgets()
+            .get_as::<ProgressBar>(id)
+            .unwrap()
+            .is_animating()
+    );
+
+    engine.set_drawing_mode(DrawingMode::Live);
+    engine.run_idle(&mut ());
+
+    // The DrawingModeChanged broadcast asked for the next tick.
+    assert!(engine.widgets().animation_requested());
 }

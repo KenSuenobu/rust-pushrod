@@ -61,6 +61,7 @@ use crate::backend::{Backend, Waker};
 use crate::cache::WidgetCache;
 use crate::color::Color;
 use crate::dnd::{DragPayload, DragSource, DropTarget};
+use crate::drawing_mode::DrawingMode;
 use crate::error::Result;
 use crate::event::{
     CustomEvent, EngineEvent, EngineEventKind, Event, EventKind, EventMask, EventTarget, MaskScope,
@@ -407,6 +408,29 @@ impl<'a, S> Ui<'a, S> {
     /// `true` if the setting changed.
     pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
         self.widgets.set_reduced_motion(reduced)
+    }
+
+    /// Returns the drawing mode setting.  See [`Engine::drawing_mode`].
+    ///
+    /// # Returns
+    ///
+    /// The setting.
+    pub fn drawing_mode(&self) -> DrawingMode {
+        self.widgets.drawing_mode()
+    }
+
+    /// Sets the drawing mode from a callback, such as a preferences check box.  See
+    /// [`Engine::set_drawing_mode`].
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - [`DrawingMode::Live`], [`DrawingMode::Outline`], or [`DrawingMode::Auto`].
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    pub fn set_drawing_mode(&mut self, mode: DrawingMode) -> bool {
+        self.widgets.set_drawing_mode(mode)
     }
 
     /// Sets the user interface's locale from a callback, such as a language menu.  See
@@ -3831,6 +3855,71 @@ impl<S> Engine<S> {
         self.widget_cache.set_reduced_motion(reduced)
     }
 
+    /// Returns the drawing mode setting.
+    ///
+    /// # Returns
+    ///
+    /// The setting; [`DrawingMode::Live`] until the application changes it.
+    pub fn drawing_mode(&self) -> DrawingMode {
+        self.widget_cache.drawing_mode()
+    }
+
+    /// Chooses how moving and resizing look: [`DrawingMode::Live`] repaints the content at every
+    /// position, [`DrawingMode::Outline`] moves only a dotted outline and repaints once on
+    /// release, and [`DrawingMode::Auto`] picks one from the measured frame time.  See the
+    /// [`drawing_mode`](crate::drawing_mode) module.
+    ///
+    /// It applies to every drag, resize, divider, column edge, and value control (whose
+    /// `ValueChanged` waits for the release in outline mode), except a `Widget` with a mode of
+    /// its own ([`Widget::set_drawing_mode`]).  Call it at startup or at any time (from a
+    /// callback, use [`Ui::set_drawing_mode`]); an interaction already in progress finishes in
+    /// the mode it started in.  [`EngineEvent::DrawingModeChanged`] is queued when the setting
+    /// changes.
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The new setting.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::drawing_mode::DrawingMode;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_drawing_mode(DrawingMode::Outline));
+    /// assert_eq!(engine.drawing_mode(), DrawingMode::Outline);
+    /// ```
+    pub fn set_drawing_mode(&mut self, mode: DrawingMode) -> bool {
+        self.widget_cache.set_drawing_mode(mode)
+    }
+
+    /// Returns the average frame time above which [`DrawingMode::Auto`] switches to outline.
+    ///
+    /// # Returns
+    ///
+    /// The threshold; 50 milliseconds unless changed.
+    pub fn drawing_mode_threshold(&self) -> Duration {
+        self.widget_cache.drawing_mode_threshold()
+    }
+
+    /// Sets the average frame time above which [`DrawingMode::Auto`] switches to outline.  It
+    /// switches back to live once frames take less than half of it.  The run loop measures the
+    /// time each frame takes to draw and present, averaged over the last eight frames.
+    ///
+    /// # Arguments
+    ///
+    /// * `threshold` - The threshold; zero is raised to one millisecond.
+    pub fn set_drawing_mode_threshold(&mut self, threshold: Duration) {
+        self.widget_cache.set_drawing_mode_threshold(threshold);
+    }
+
     /// Sets the user interface's locale: how numbers and dates are written and the language of
     /// Pushrod's own text.  The operating system's locale is no longer looked up when the run
     /// loop starts.
@@ -4931,8 +5020,15 @@ impl<S> Engine<S> {
 
             self.sync_backend(backend, &mut applied_mask);
 
+            let draw_start = backend.now();
+
             if self.widget_cache.draw_loop(backend) {
                 backend.present();
+
+                // `DrawingMode::Auto` judges by how long drawn frames take.
+                let drawn = backend.now().saturating_duration_since(draw_start);
+
+                self.widget_cache.record_frame_time(drawn);
             }
 
             self.sync_minimum_size(backend);

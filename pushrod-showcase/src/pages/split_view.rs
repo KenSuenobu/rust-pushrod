@@ -12,14 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Split View page: a list and a detail pane side by side, and three stacked panes in
-//! outline mode.
+//! The Split View page: a list and a detail pane side by side, three stacked panes in outline
+//! mode, and a check box that switches the engine's drawing mode at run time.
 
 use super::{label, page_root, remember};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
+use pushrod::drawing_mode::DrawingMode;
+use pushrod::event::Event;
 use pushrod::geometry::size;
 use pushrod::widget::WidgetId;
+use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::split_view::sizing::Pane;
 use pushrod_widgets::split_view::{SplitDirection, SplitView};
 use pushrod_widgets::text::Text;
@@ -41,7 +44,7 @@ impl Page for SplitViewPage {
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
-        let root = page_root(ui, size(520, 250));
+        let root = page_root(ui, size(520, 280));
 
         label(
             ui,
@@ -98,7 +101,36 @@ impl Page for SplitViewPage {
         let stacked = ui.widgets().add_child(root, Box::new(stacked));
 
         remember(ui, stacked, "split_view.stacked");
+
+        // The engine-wide drawing mode, switched at run time: every split view, table column,
+        // slider, and scroll bar then drags in outline mode.
+        ui.widgets().add_child(
+            root,
+            Box::new(
+                CheckBox::new("Outline dragging everywhere (engine drawing mode)")
+                    .at(10, 252)
+                    .size(420, 20),
+            ),
+        );
+
         root
+    }
+
+    fn handle_event(&self, ui: &mut ShowcaseUi<'_>, root: WidgetId, event: &Event) {
+        if let Event::Toggled { id, checked } = event
+            && ui.widgets().children_of(root).contains(id)
+        {
+            ui.set_drawing_mode(if *checked {
+                DrawingMode::Outline
+            } else {
+                DrawingMode::Live
+            });
+        }
+    }
+
+    fn leave(&self, ui: &mut ShowcaseUi<'_>, _root: WidgetId) {
+        // The other pages drag as the application chose.
+        ui.set_drawing_mode(DrawingMode::Live);
     }
 
     fn source(&self) -> &'static str {

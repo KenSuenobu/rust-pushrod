@@ -50,6 +50,7 @@ use crate::cache::CacheHint;
 use crate::color::Color;
 use crate::composite::Composite;
 use crate::controllers::{Controller, ControllerEvent, Controllers};
+use crate::drawing_mode::{DrawingMode, DrawingModeState};
 use crate::error::Result;
 use crate::event::{Event, EventCtx, EventMask, Propagation};
 use crate::form::validation::ValidationError;
@@ -256,6 +257,9 @@ pub struct WidgetCore {
     /// The direction the application chose for the `Widget` and its descendants; `None`
     /// follows the parent.  See [`Widget::set_layout_direction`].
     direction: Option<LayoutDirection>,
+    /// The `Widget`'s own drawing mode; `None` follows the engine.  See
+    /// [`Widget::set_drawing_mode`].
+    drawing_mode: Option<DrawingMode>,
     /// Whether the `Widget` is right to left, as the cache last resolved it; see
     /// [`Widget::is_rtl`].
     pub(crate) rtl: bool,
@@ -467,6 +471,7 @@ impl WidgetCore {
             child_offset: Point::new(0, 0),
             child_area: None,
             direction: None,
+            drawing_mode: None,
             rtl: false,
         }
     }
@@ -553,6 +558,10 @@ pub trait Widget: Any {
     /// [`Propagation::Continue`].
     fn feed_controllers(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
         let id = self.get_id();
+        let mode = self.effective_drawing_mode(ctx);
+
+        self.core_mut().controllers.set_drawing_mode(mode);
+
         let results = self.core_mut().controllers.feed(id, event);
         let mut propagation = Propagation::Continue;
 
@@ -562,6 +571,13 @@ pub trait Widget: Any {
         }
 
         for result in &results {
+            // Outline mode: the engine draws where the `Widget` would go; nothing is repainted.
+            if let ControllerEvent::DragOutline { offset, .. } = result
+                && let Some(bounds) = self.drag_outline(*offset, ctx)
+            {
+                ctx.show_drag_outline(bounds);
+            }
+
             if self.on_controller_event(result, ctx) == Propagation::Stop {
                 propagation = Propagation::Stop;
             }
@@ -1525,6 +1541,79 @@ pub trait Widget: Any {
     /// if it is a composite.  A `Widget` that keeps positions made from its direction
     /// overrides it to make them again; the default does nothing.
     fn layout_direction_changed(&mut self) {}
+
+    /// Returns this `Widget`'s own drawing mode.  See the
+    /// [`drawing_mode`](crate::drawing_mode) module.
+    ///
+    /// # Returns
+    ///
+    /// The mode, or `None` (the default) when the `Widget` follows the engine
+    /// ([`Engine::set_drawing_mode`](crate::engine::Engine::set_drawing_mode)).
+    fn drawing_mode(&self) -> Option<DrawingMode> {
+        self.core().drawing_mode
+    }
+
+    /// Chooses this `Widget`'s own drawing mode, overriding the engine's: live or outline
+    /// feedback while it is dragged, resized, or has its value dragged.  It can change at any
+    /// time; an interaction already in progress finishes in the mode it started in.
+    ///
+    /// # Arguments
+    ///
+    /// * `mode` - The mode, or `None` to follow the engine.
+    fn set_drawing_mode(&mut self, mode: Option<DrawingMode>) {
+        self.core_mut().drawing_mode = mode;
+    }
+
+    /// Returns the drawing mode in effect for this `Widget`: its own, or the engine's, with
+    /// [`DrawingMode::Auto`] resolved by the measured frame time.  Read it when an interaction
+    /// starts (a press), and keep it until the interaction ends.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The event context, which carries the engine's mode.
+    ///
+    /// # Returns
+    ///
+    /// [`DrawingMode::Live`] or [`DrawingMode::Outline`].
+    fn effective_drawing_mode(&self, ctx: &EventCtx) -> DrawingMode {
+        ctx.drawing_mode_for(self.drawing_mode())
+    }
+
+    /// Tells the `Widget` that the engine's drawing mode, or whether frames are slow, changed.
+    /// The cache calls it on every `Widget`, and on a `Widget` added while the mode is not the
+    /// default, before [`EngineEvent::DrawingModeChanged`](crate::event::EngineEvent::DrawingModeChanged)
+    /// is delivered.  A `Widget` whose look depends on the mode, such as a progress bar that
+    /// stops animating in outline mode, overrides it; resolve its own mode with
+    /// [`DrawingModeState::effective_for`].  The default does nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `_state` - The engine's setting and whether frames are slow.
+    fn drawing_mode_changed(&mut self, _state: DrawingModeState) {}
+
+    /// Returns where the drag outline goes while a [`DragController`](crate::controllers::DragController)
+    /// drags this `Widget` in outline mode.  The default is the `Widget`'s own bounds moved by
+    /// the drag; a resize handle overrides it to return the resized bounds instead, and `None`
+    /// shows no outline.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - How far the pointer moved since the press.
+    /// * `ctx` - The event context; [`EventCtx::origin`] is the `Widget`'s window position.
+    ///
+    /// # Returns
+    ///
+    /// The outline's bounds in window coordinates, or `None`.
+    fn drag_outline(&self, offset: Point, ctx: &EventCtx) -> Option<Rect> {
+        let size = self.get_size();
+
+        Some(Rect::new(
+            ctx.origin().x + offset.x,
+            ctx.origin().y + offset.y,
+            size.w,
+            size.h,
+        ))
+    }
 
     /// Returns this `Widget` as a [`Composite`], if it is one.
     ///
