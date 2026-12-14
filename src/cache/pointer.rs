@@ -377,6 +377,8 @@ impl WidgetCache {
     ///
     /// `true` if the event must not be delivered.
     pub(super) fn pointer_input(&mut self, event: &InputEvent) -> bool {
+        let blocked = self.busy_blocks(event);
+
         match event {
             InputEvent::MouseMove { position }
             | InputEvent::MouseDown { position, .. }
@@ -386,7 +388,8 @@ impl WidgetCache {
             }
             InputEvent::Wheel { .. } => self.show_pointer(true),
             InputEvent::Text(_)
-                if self.pointer.hide_while_typing
+                if !blocked
+                    && self.pointer.hide_while_typing
                     && self
                         .focused_widget_id
                         .and_then(|id| self.get(id))
@@ -397,7 +400,7 @@ impl WidgetCache {
             _ => {}
         }
 
-        self.busy_blocks(event)
+        blocked
     }
 
     /// Returns whether a [`Busy::Wait`] state drops an input event: pointer events over a
@@ -777,6 +780,34 @@ mod tests {
         assert!(!cache.hide_pointer_while_typing());
         cache.handle_event(InputEvent::Text("b".into()));
         assert!(cache.is_pointer_visible());
+    }
+
+    #[test]
+    fn text_dropped_by_busy_wait_keeps_the_pointer_shown() {
+        let mut cache = cache();
+        let mut field = halves(Rect::new(0, 0, 100, 100), PointerShape::Text);
+
+        field.text = true;
+        field.set_behavior(Behavior::FOCUSABLE);
+
+        let id = cache.add_child(0, field);
+
+        cache.set_focus(id);
+        cache.set_busy(Busy::Wait);
+        cache.take_pending_events();
+        cache.handle_event(InputEvent::Text("a".into()));
+        assert!(
+            cache.is_pointer_visible(),
+            "text dropped while waiting does not hide the pointer"
+        );
+        assert!(!cache.take_pending_events().iter().any(|e| matches!(
+            e,
+            Event::Engine(EngineEvent::PointerVisibilityChanged { .. })
+        )));
+
+        cache.set_busy(Busy::Idle);
+        cache.handle_event(InputEvent::Text("b".into()));
+        assert!(!cache.is_pointer_visible());
     }
 
     #[test]
