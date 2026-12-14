@@ -179,3 +179,5 @@ A new view shows page 0 without reporting a change. The tabs are buttons, so the
 ## Try it
 
 `cargo run -p pushrod-widgets --example tab_view` drives a three-tab view headlessly and prints what it does.
+
+The Pushrod Showcase has a Tab View page: `cargo run -p pushrod-showcase`, then choose **Tab View** in the page list. It is registered as `pushrod.tab_view`, so the property panel and the Chassis palette list it.

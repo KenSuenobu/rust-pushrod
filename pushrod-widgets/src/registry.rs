@@ -36,6 +36,9 @@
 //! | `pushrod.text_field` | none |
 //! | `pushrod.frame` | none |
 //! | `pushrod.panel` | none |
+//! | `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
+//! | `pushrod.tab_view` | `pages` (one tab title per line) |
+//! | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
 //!
 //! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button`,
 //! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
@@ -45,7 +48,8 @@
 //! [`register_form_types`] teaches a [`FormWriter`] the same names, so saved forms load again.
 //!
 //! Widgets that need code, not data (`CustomPaint`), or that are built from other widgets
-//! (`Container`, `ScrollBar`, `Alert`) are not registered.
+//! (`Container`, `Alert`) are not registered.  [`UNREGISTERED`] lists every public widget type
+//! that is not registered, with the reason; a test fails when a widget type is in neither place.
 //!
 //! ```rust
 //! use pushrod::registry::{Properties, WidgetRegistry};
@@ -151,6 +155,118 @@ const TEXT_FIELD_EVENTS: &[EventInfo] = &[
         is_default: false,
         callback: Some("on_editing_finished"),
     },
+];
+
+/// The events of a list view.
+const LIST_VIEW_EVENTS: &[EventInfo] = &[
+    EventInfo {
+        name: "SelectionChanged",
+        description: "The selected rows changed.",
+        kind: EventKind::SelectionChanged,
+        payload: &[],
+        is_default: true,
+        callback: Some("on_selection_change"),
+    },
+    EventInfo {
+        name: "Activated",
+        description: "A row was double-clicked, or Return was pressed.",
+        kind: EventKind::Activated,
+        payload: &[],
+        is_default: false,
+        callback: Some("on_activate"),
+    },
+];
+
+/// The `Toggled` event a tab view's tab buttons emit as the shown page changes.
+const TOGGLED_TAB: EventInfo = EventInfo {
+    name: "Toggled",
+    description: "A tab's button was toggled; it follows the shown page.",
+    kind: EventKind::Toggled,
+    payload: &[PayloadField {
+        name: "checked",
+        type_name: "bool",
+    }],
+    is_default: false,
+    callback: Some("on_toggle"),
+};
+
+/// The events of a tab view: `SelectionChanged`, and the `Toggled` its tab buttons emit.
+const TAB_VIEW_EVENTS: &[EventInfo] = &[
+    EventInfo {
+        name: "SelectionChanged",
+        description: "A different page was shown.",
+        kind: EventKind::SelectionChanged,
+        payload: &[],
+        is_default: true,
+        callback: Some("on_selection_change"),
+    },
+    TOGGLED_TAB,
+];
+
+/// The events of a scroll bar.
+const SCROLL_BAR_EVENTS: &[EventInfo] = &[EventInfo {
+    name: "ValueChanged",
+    description: "The scroll position changed.",
+    kind: EventKind::ValueChanged,
+    payload: &[],
+    is_default: true,
+    callback: Some("on_value_change"),
+}];
+
+/// Every public type in `pushrod-widgets` that implements `Widget` but is not registered, with
+/// the reason.  The completeness test (`tests/registry_complete.rs`) fails when a widget type
+/// is registered by neither [`register`] nor this list, so a new widget cannot be forgotten.
+///
+/// A type that a registered widget builds for itself (rows, tabs, dividers) is listed with the
+/// widget that owns it.
+pub const UNREGISTERED: &[(&str, &str)] = &[
+    (
+        "Alert",
+        "built from other widgets and shown through the dialog API",
+    ),
+    (
+        "Container",
+        "a scrolling container the application fills with children in code",
+    ),
+    (
+        "CustomPaint",
+        "needs a paint callback, which is code, not data",
+    ),
+    (
+        "DragOutline",
+        "a part of SplitView, never created on its own",
+    ),
+    (
+        "Expander",
+        "needs a content widget, which properties cannot supply",
+    ),
+    (
+        "FileChooser",
+        "opens from code with a start folder and filters",
+    ),
+    (
+        "HeaderCell",
+        "a part of TableView, never created on its own",
+    ),
+    ("ListRow", "a part of ListView, never created on its own"),
+    ("Menu", "built from menu items in code"),
+    ("MenuBar", "built from menus in code"),
+    ("MenuItem", "a part of Menu, never created on its own"),
+    (
+        "SplitDivider",
+        "a part of SplitView, never created on its own",
+    ),
+    (
+        "SplitView",
+        "needs two content widgets, which properties cannot supply",
+    ),
+    ("StatusBar", "built from sections in code"),
+    ("TableRow", "a part of TableView, never created on its own"),
+    (
+        "TableView",
+        "needs a model and columns, which properties cannot supply",
+    ),
+    ("Toolbar", "built from tool items in code"),
 ];
 
 /// Returns a required text property.
@@ -280,6 +396,78 @@ pub fn register(registry: &mut WidgetRegistry) {
     });
     registry.register("pushrod.frame", |_| done(Frame::new()));
     registry.register("pushrod.panel", |_| done(Panel::new()));
+    registry.register_with_events("pushrod.list_view", LIST_VIEW_EVENTS, |p| {
+        let mut w = ListView::new(VecModel::new(lines(
+            p.get_text("items").unwrap_or_default(),
+        )));
+
+        match p.get_text("selection_mode") {
+            None | Some("single") => {}
+            Some("range") => w.set_selection_mode(SelectionMode::Range),
+            Some("multiple") => w.set_selection_mode(SelectionMode::Multiple),
+            Some(_) => {
+                return Err(Error::property(
+                    "selection_mode",
+                    "must be single, range, or multiple",
+                ));
+            }
+        }
+
+        if let Some(height) = p.get_int("row_height") {
+            match u32::try_from(height) {
+                Ok(pixels) if pixels > 0 => w.set_row_height(pixels),
+                _ => return Err(Error::property("row_height", "must be a positive number")),
+            }
+        }
+
+        done(w)
+    });
+    registry.register_with_events("pushrod.tab_view", TAB_VIEW_EVENTS, |p| {
+        let mut w = TabView::new();
+
+        for title in lines(p.get_text("pages").unwrap_or_default()) {
+            w = w.with_page(title);
+        }
+
+        done(w)
+    });
+    registry.register_with_events("pushrod.scroll_bar", SCROLL_BAR_EVENTS, |p| {
+        let mut w = if p.get_bool("vertical").unwrap_or(true) {
+            ScrollBar::vertical()
+        } else {
+            ScrollBar::horizontal()
+        };
+
+        if let Some(page_size) = p.get_float("page_size") {
+            w.set_page_size(page_size);
+        }
+
+        if let Some(step) = p.get_float("step") {
+            w.set_step(step);
+        }
+
+        if let Some(value) = p.get_float("value") {
+            w.set_value(value);
+        }
+
+        done(w)
+    });
+}
+
+/// Splits a multi-line property into its non-empty lines.
+///
+/// # Arguments
+///
+/// * `text` - The property's text.
+///
+/// # Returns
+///
+/// One string per non-empty line.
+fn lines(text: &str) -> Vec<String> {
+    text.lines()
+        .filter(|line| !line.is_empty())
+        .map(String::from)
+        .collect()
 }
 
 /// Tells a form writer which type name each standard widget is saved as, the same names
@@ -305,6 +493,9 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<TextField>("pushrod.text_field");
     writer.register_type::<Frame>("pushrod.frame");
     writer.register_type::<Panel>("pushrod.panel");
+    writer.register_type::<ListView>("pushrod.list_view");
+    writer.register_type::<TabView>("pushrod.tab_view");
+    writer.register_type::<ScrollBar>("pushrod.scroll_bar");
     writer.image_property("path");
     writer.image_property("image");
 }

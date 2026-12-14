@@ -48,9 +48,12 @@ Every type also accepts `x`, `y`, `width`, `height`, `hidden`, and `color`.
 | `pushrod.text_field` | none |
 | `pushrod.frame` | none |
 | `pushrod.panel` | none |
+| `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
+| `pushrod.tab_view` | `pages` (one tab title per line) |
+| `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
 
 ## Notes
 
 - A missing required property (for example `text` on a button) is an `Error::Property`, not a panic.
-- Widgets that need code, not data (`CustomPaint`), or that are built from other widgets (`Container`, `ScrollBar`, `Alert`) are not registered.
+- Widgets that need code, not data (`CustomPaint`), or that are built from other widgets (`Container`, `Alert`) are not registered. `UNREGISTERED` in `pushrod_widgets::registry` lists every other public widget type that is left out, with the reason, and a test fails when a public widget type is in neither place.
 - Calling `register` again, or registering one of these names afterward, replaces the constructor, so another library can restyle a standard widget for existing forms.

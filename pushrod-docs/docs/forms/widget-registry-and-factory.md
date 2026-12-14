@@ -77,8 +77,11 @@ These **common properties** are applied by `create` to every widget, so a constr
 | `pushrod.text_field` | none |
 | `pushrod.frame` | none |
 | `pushrod.panel` | none |
+| `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
+| `pushrod.tab_view` | `pages` (one tab title per line) |
+| `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
 
-`CustomPaint` needs code rather than data, and `Container`, `ScrollBar`, and `Alert` are built from other widgets, so they are not registered. A missing required property (such as `text` for a button) is an `Error::Property`.
+`CustomPaint` needs code rather than data, and `Container` and `Alert` are built from other widgets, so they are not registered. A missing required property (such as `text` for a button) is an `Error::Property`.
 
 ## Event metadata
 
@@ -119,6 +122,9 @@ Events every widget can receive come from the core as `SHARED_EVENTS`, so a widg
 | `pushrod.check_box`, `pushrod.radio_button` | `Toggled` (`on_toggle`) |
 | `pushrod.slider` | `ValueChanged` (`on_value_change`), `EditingFinished` (`on_editing_finished`) |
 | `pushrod.text_field` | `TextChanged` (`on_text_change`), `EditingFinished` (`on_editing_finished`) |
+| `pushrod.list_view` | `SelectionChanged` (`on_selection_change`), `Activated` (`on_activate`) |
+| `pushrod.tab_view` | `SelectionChanged` (`on_selection_change`), `Toggled` (`on_toggle`) |
+| `pushrod.scroll_bar` | `ValueChanged` (`on_value_change`) |
 | Every other standard type | none, so no default event |
 
 `pushrod.image` is display only when built from properties, so it declares no `Clicked`. A test builds every standard widget, feeds it hover, click, key, and text input, and checks that the events it emits (besides the shared ones) are exactly the ones it declares.

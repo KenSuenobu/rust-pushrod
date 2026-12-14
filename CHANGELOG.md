@@ -28,6 +28,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#455] Libraries log through the `log` facade: no stray prints, no silently dropped errors [kenji]
 - [#454] Texture leak soak test, AddressSanitizer job, and documented `unsafe` [kenji]
 - [#457] Images over the GPU's texture size are scaled or refused with `Error::ImageTooLarge` [kenji]
+- [#458] List view, tab view and scroll bar are registered and have Showcase pages; a test finds any unregistered widget [kenji]
 
 ## [0.4.17] - 2026-12-13
 
