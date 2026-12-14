@@ -447,6 +447,11 @@ impl WidgetCache {
     pub(super) fn pointer_pressed(&mut self, target: WidgetId, position: Point) {
         self.pointer.pressed_shape = Some(self.shape_in_chain(target, position));
     }
+
+    /// Forgets the shape kept by an earlier press, for a press an event filter swallowed.
+    pub(super) fn pointer_press_filtered(&mut self) {
+        self.pointer.pressed_shape = None;
+    }
 }
 
 #[cfg(test)]

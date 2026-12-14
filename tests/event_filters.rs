@@ -24,6 +24,7 @@ use pushrod::filter::{FilterId, FilterTarget};
 use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton, TouchDevice, TouchPhase};
 use pushrod::paint::Painter;
+use pushrod::pointer::PointerShape;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -396,6 +397,31 @@ fn a_swallowed_press_changes_nothing_and_keeps_the_pointer() {
     form.send(press(20, 60));
     assert_eq!(form.engine.widgets().focused(), Some(second));
     assert!(form.visual(second).contains(VisualState::PRESSED));
+}
+
+#[test]
+fn a_swallowed_press_does_not_keep_an_earlier_press_shape() {
+    let mut form = form();
+    let (first, second) = (form.first, form.second);
+
+    form.engine
+        .widgets()
+        .get_mut(first)
+        .expect("widget")
+        .set_cursor(Some(PointerShape::ColumnResize));
+    form.filter(
+        "a",
+        FilterTarget::Widget(second),
+        Some(EventKind::PointerPressed),
+    );
+
+    form.send(motion(20, 20));
+    form.send(press(20, 20));
+    form.send(release(20, 20));
+    form.send(motion(20, 60));
+    form.send(press(20, 60));
+
+    assert_eq!(form.engine.widgets().pointer_shape(), PointerShape::Arrow);
 }
 
 #[test]

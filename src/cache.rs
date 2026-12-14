@@ -1511,6 +1511,7 @@ impl WidgetCache {
                     if self.captured_widget_id.is_none() {
                         self.captured_widget_id = Some(target);
                         self.press_filtered = true;
+                        self.pointer_press_filtered();
                     }
                 } else {
                     self.close_popups_for_press(target);
