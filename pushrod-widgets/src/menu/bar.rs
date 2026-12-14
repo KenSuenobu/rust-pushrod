@@ -15,7 +15,7 @@
 
 //! The [`MenuBar`]: a row of menu titles, each opening a drop-down [`Menu`].
 
-use super::{MENU_LIST, Menu, MenuItem, TITLE_LIST};
+use super::{MENU_LIST, Menu, MenuItem, TITLE_LIST, logical_key};
 use crate::strings;
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
@@ -185,10 +185,13 @@ impl Widget for MenuBar {
     /// [`Propagation::Stop`] for the events the bar handles.
     fn handle_event(&mut self, event: &Event, _ctx: &mut EventCtx) -> Propagation {
         let request = match event {
-            Event::KeyPressed { key: Key::Left, .. } if self.open.is_some() => Request::Step(-1),
-            Event::KeyPressed {
-                key: Key::Right, ..
-            } if self.open.is_some() => Request::Step(1),
+            Event::KeyPressed { key, .. } if self.open.is_some() => {
+                match logical_key(*key, self.is_rtl()) {
+                    Key::Left => Request::Step(-1),
+                    Key::Right => Request::Step(1),
+                    _ => return Propagation::Continue,
+                }
+            }
             Event::PointerPressed { id, .. } if *id == self.get_id() => Request::Close,
             _ => return Propagation::Continue,
         };
@@ -282,7 +285,8 @@ impl Composite for MenuBar {
         }
     }
 
-    /// Places the titles in a row from the left, inside the border, each as wide as its label.
+    /// Places the titles in a row from the left, inside the border, each as wide as its label;
+    /// a right-to-left bar mirrors them, so they run from the right ([`Composite::mirrors_parts`]).
     /// Menus are placed when they open.
     ///
     /// # Returns
@@ -304,6 +308,15 @@ impl Composite for MenuBar {
                 )
             })
             .collect()
+    }
+
+    /// Mirrors the titles in a right-to-left bar.
+    ///
+    /// # Returns
+    ///
+    /// `true`.
+    fn mirrors_parts(&self) -> bool {
+        true
     }
 
     /// Follows the pointer over the titles: a press opens or closes a title's menu, entering
@@ -631,14 +644,20 @@ impl MenuBar {
 
         cache.close_popups();
 
-        // Under the title, its top border over the bar's bottom border.
-        let origin = point(
-            self.title_left(index),
-            (self.get_size().h.saturating_sub(BORDER)) as i32,
-        );
+        // Under the title, its top border over the bar's bottom border.  Right to left, the
+        // menu's right edge lines up with the title's, so it opens leftward.
+        let y = (self.get_size().h.saturating_sub(BORDER)) as i32;
 
         if let Some(menu) = cache.get_as_mut::<Menu>(id) {
-            menu.set_origin(origin);
+            let x = if self.is_rtl() {
+                let title_right = self.get_size().w as i32 - self.title_left(index);
+
+                title_right - menu.get_size().w as i32
+            } else {
+                self.title_left(index)
+            };
+
+            menu.set_origin(point(x, y));
             menu.reset();
 
             if keyboard {

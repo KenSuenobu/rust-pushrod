@@ -98,7 +98,7 @@ impl WidgetCache {
             property: property.to_string(),
         }));
 
-        if (self.animations.reduced_motion() || duration.is_zero())
+        if (self.reduced_motion || duration.is_zero())
             && let Some(running) = self.animations.remove(animation)
         {
             self.complete(running);
@@ -150,28 +150,11 @@ impl WidgetCache {
         self.animations.is_running()
     }
 
-    /// Returns whether motion is reduced: every animation finishes at once.
-    ///
-    /// # Returns
-    ///
-    /// `true` when reduced motion is on; `false` by default.
-    pub fn reduced_motion(&self) -> bool {
-        self.animations.reduced_motion()
-    }
-
-    /// Turns reduced motion on or off.  Turning it on finishes every running animation at once:
-    /// each property jumps to its target and [`EngineEvent::AnimationFinished`] is queued.
-    ///
-    /// # Arguments
-    ///
-    /// * `on` - `true` to make animations finish at once.
-    pub fn set_reduced_motion(&mut self, on: bool) {
-        self.animations.set_reduced_motion(on);
-
-        if on {
-            for running in self.animations.take_all() {
-                self.complete(running);
-            }
+    /// Finishes every running animation at once, as turning reduced motion on does: each
+    /// property jumps to its target and [`EngineEvent::AnimationFinished`] is queued.
+    pub(super) fn finish_animations(&mut self) {
+        for running in self.animations.take_all() {
+            self.complete(running);
         }
     }
 

@@ -28,6 +28,7 @@ An event is handled only if its class is in **both** masks. Everything else is d
 | `TIMER` | `Tick` |
 | `CUSTOM` | `Custom`, `Raw` |
 | `ENGINE` | `Engine` (widgets only; callbacks always receive them, see [Engine events](../events/engine-events.md)) |
+| `TOUCH` | `Touch` (see [Gestures](../events/gestures.md)) |
 
 `EventMask::NONE` and `EventMask::ALL` are the empty and full sets; combine classes with `|`, and remove one with `& !`. The events a widget *emits* for your application (`Clicked`, `Activated`, `ValueChanged`, ...), `CloseRequested`, and `Engine(..)` events are never filtered.
 

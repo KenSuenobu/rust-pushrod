@@ -359,3 +359,17 @@ fn widgets_ask_for_animations_through_the_event_context() {
 
     assert_eq!(width(&mut engine, grower), 200);
 }
+
+#[test]
+fn reduced_motion_is_one_setting_for_animations_and_gestures() {
+    let (mut engine, id) = engine();
+
+    engine
+        .animate(id, "x", 100.0, DEFAULT_DURATION, Easing::Linear)
+        .unwrap();
+
+    assert!(engine.set_reduced_motion(true));
+    assert!(!engine.set_reduced_motion(true));
+    assert!(engine.widgets().reduced_motion());
+    assert!(!engine.widgets().is_animating());
+}

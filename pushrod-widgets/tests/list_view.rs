@@ -168,9 +168,7 @@ fn scrolling_recycles_the_same_row_widgets() {
     f.send(InputEvent::MouseMove {
         position: point(30, 30),
     });
-    f.send(InputEvent::Wheel {
-        delta: point(0, -10),
-    });
+    f.send(InputEvent::wheel(point(0, -10)));
 
     assert_eq!(f.list().top_row(), 30);
     assert_eq!(f.list().typed_parts().rows, before);
@@ -709,4 +707,106 @@ fn a_zero_border_width_removes_the_frame() {
     assert_eq!(f.list().visible_rows(), 2);
     assert_eq!(part_rect(&mut f, rows[0]), Rect::new(0, 0, 200, 20));
     assert_eq!(f.list().row_origin(1), Some(point(0, 20)));
+}
+
+/// Replays a recording, then lets it coast for two seconds.
+fn replay_and_coast(f: &mut Fixture, recording: &pushrod::input::gestures::GestureRecording) {
+    let frame = Duration::from_millis(16);
+    let end = recording.replay(&mut f.engine, &mut f.log, std::time::Instant::now());
+
+    for n in 1..=125 {
+        f.engine.advance(end + frame * n, &mut f.log);
+    }
+
+    f.frame();
+}
+
+/// A touch-screen finger event.
+fn touch(phase: pushrod::input::TouchPhase, x: i32, y: i32) -> InputEvent {
+    InputEvent::Touch {
+        finger: 1,
+        phase,
+        position: point(x, y),
+        device: pushrod::input::TouchDevice::Direct,
+    }
+}
+
+#[test]
+fn trackpad_fractions_scroll_whole_rows_once_they_add_up() {
+    let mut f = Fixture::numbered(100, SelectionMode::Single);
+
+    f.send(InputEvent::MouseMove {
+        position: point(30, 30),
+    });
+
+    // A quarter notch is three quarters of a row.
+    let tops: Vec<usize> = (0..4)
+        .map(|_| {
+            f.send(InputEvent::precise_wheel(pushrod::geometry::vector(
+                0.0, -0.25,
+            )));
+            f.list().top_row()
+        })
+        .collect();
+
+    assert_eq!(tops, vec![0, 1, 2, 3]);
+}
+
+#[test]
+fn a_trackpad_flick_keeps_the_rows_moving_then_slows() {
+    use pushrod::input::gestures::GestureRecording;
+
+    let flick = GestureRecording::trackpad_flick(
+        point(30, 30),
+        pushrod::geometry::vector(0.0, -1.0),
+        5,
+        Duration::from_millis(16),
+    );
+    let mut coasting = Fixture::numbered(1_000, SelectionMode::Single);
+    let mut reduced = Fixture::numbered(1_000, SelectionMode::Single);
+
+    reduced.engine.set_reduced_motion(true);
+    replay_and_coast(&mut coasting, &flick);
+    replay_and_coast(&mut reduced, &flick);
+
+    // Five notches are fifteen rows; only the list that may move coasts on.
+    assert_eq!(reduced.list().top_row(), 15);
+    assert!(coasting.list().top_row() > 15);
+
+    // It came to rest: more frames move it no further.
+    let rest = coasting.list().top_row();
+
+    replay_and_coast(&mut coasting, &GestureRecording::new());
+    assert_eq!(coasting.list().top_row(), rest);
+}
+
+#[test]
+fn a_finger_dragged_on_the_list_scrolls_rather_than_selects() {
+    use pushrod::input::TouchPhase;
+
+    let mut f = Fixture::numbered(100, SelectionMode::Single);
+
+    f.list()
+        .set_kinetic(pushrod::input::gestures::KineticSettings::disabled());
+    f.send(touch(TouchPhase::Down, 30, 95));
+    f.send(touch(TouchPhase::Moved, 30, 75));
+    f.send(touch(TouchPhase::Moved, 30, 35));
+    f.send(touch(TouchPhase::Up, 30, 35));
+
+    // Sixty pixels are three 20-pixel rows.
+    assert_eq!(f.list().top_row(), 3);
+    assert!(f.selected().is_empty());
+}
+
+#[test]
+fn a_tap_on_a_row_selects_it() {
+    use pushrod::input::TouchPhase;
+
+    let mut f = Fixture::numbered(100, SelectionMode::Single);
+
+    f.send(touch(TouchPhase::Down, 30, 35));
+    f.send(touch(TouchPhase::Up, 31, 36));
+
+    assert_eq!(f.selected(), vec![1]);
+    assert_eq!(f.list().top_row(), 0);
 }

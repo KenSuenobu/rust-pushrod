@@ -70,7 +70,9 @@ use crate::focus::FocusRing;
 use crate::font::FontRegistry;
 use crate::form::{FormFile, FormHandle};
 use crate::geometry::{Point, Rect, Size};
+use crate::image::Image;
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
+use crate::layout::LayoutDirection;
 use crate::locale::Locale;
 use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerStyle};
 use crate::registry::{PropertyValue, WidgetRegistry};
@@ -352,6 +354,52 @@ impl<'a, S> Ui<'a, S> {
     /// The locale.
     pub fn locale(&self) -> Locale {
         crate::locale::current()
+    }
+
+    /// Returns the window's layout direction.  See [`Engine::layout_direction`].
+    ///
+    /// # Returns
+    ///
+    /// The direction.
+    pub fn layout_direction(&self) -> LayoutDirection {
+        self.widgets.layout_direction()
+    }
+
+    /// Sets the window's layout direction from a callback, such as a menu item.  See
+    /// [`Engine::set_layout_direction`].
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The new direction.
+    ///
+    /// # Returns
+    ///
+    /// `true` if any `Widget` turned around.
+    pub fn set_layout_direction(&mut self, direction: LayoutDirection) -> bool {
+        self.widgets.set_layout_direction(direction)
+    }
+
+    /// Returns whether motion is reduced.  See [`Engine::reduced_motion`].
+    ///
+    /// # Returns
+    ///
+    /// `true` while motion is reduced.
+    pub fn reduced_motion(&self) -> bool {
+        self.widgets.reduced_motion()
+    }
+
+    /// Turns reduced motion on or off from a callback, such as a settings check box.  See
+    /// [`Engine::set_reduced_motion`].
+    ///
+    /// # Arguments
+    ///
+    /// * `reduced` - `true` to reduce motion.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
+        self.widgets.set_reduced_motion(reduced)
     }
 
     /// Sets the user interface's locale from a callback, such as a language menu.  See
@@ -826,24 +874,6 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.animate(id, property, to, duration, easing)
     }
 
-    /// Turns reduced motion on or off; see [`Engine::set_reduced_motion`].
-    ///
-    /// # Arguments
-    ///
-    /// * `on` - `true` to make animations finish at once.
-    pub fn set_reduced_motion(&mut self, on: bool) {
-        self.widgets.set_reduced_motion(on);
-    }
-
-    /// Returns whether motion is reduced; see [`Engine::set_reduced_motion`].
-    ///
-    /// # Returns
-    ///
-    /// `true` when animations finish at once.
-    pub fn reduced_motion(&self) -> bool {
-        self.widgets.reduced_motion()
-    }
-
     /// Stops an animation where it is.  See [`WidgetCache::cancel_animation`].
     ///
     /// # Arguments
@@ -1118,7 +1148,8 @@ impl<'a, S> Ui<'a, S> {
 }
 
 /// Makes a locale the user interface's, and tells and repaints the `Widget`s when it changed.
-/// Queues [`EngineEvent::LocaleChanged`] then.
+/// Queues [`EngineEvent::LocaleChanged`] then, and resolves every `Widget`'s direction again,
+/// which queues [`EngineEvent::LayoutDirectionChanged`] when the window turned around.
 ///
 /// # Arguments
 ///
@@ -1141,6 +1172,11 @@ fn change_locale(widgets: &mut WidgetCache, locale: Locale) -> bool {
         old: old.tag().to_string(),
         new,
     }));
+
+    // A `FromLocale` direction turns around between, say, English and Arabic.
+    let direction = widgets.layout_direction();
+
+    widgets.set_layout_direction(direction);
 
     true
 }
@@ -1622,49 +1658,6 @@ impl<S> Engine<S> {
     /// `true` if it was running.
     pub fn cancel_animation(&mut self, animation: AnimationId) -> bool {
         self.widget_cache.cancel_animation(animation)
-    }
-
-    /// Turns reduced motion on or off.  With it on, every animation finishes at once: the
-    /// property jumps to its target, and [`EngineEvent::AnimationStarted`] and
-    /// [`EngineEvent::AnimationFinished`] are still sent.  Turning it on also finishes the
-    /// animations already running.  Off by default; offer it to people who find motion
-    /// distracting or uncomfortable.
-    ///
-    /// # Arguments
-    ///
-    /// * `on` - `true` to make animations finish at once.
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use pushrod::animation::DEFAULT_DURATION;
-    /// use pushrod::animation::Easing;
-    /// use pushrod::engine::Engine;
-    /// use pushrod::geometry::size;
-    /// use pushrod::root_widget::RootWidget;
-    ///
-    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
-    /// let panel = engine.add_widget(RootWidget::new(size(100, 50)));
-    ///
-    /// engine.set_reduced_motion(true);
-    /// engine
-    ///     .animate(panel, "x", 200.0, DEFAULT_DURATION, Easing::EaseOut)
-    ///     .unwrap();
-    ///
-    /// // No frame needed: the widget is already there.
-    /// assert_eq!(engine.widgets().get(panel).unwrap().get_origin().x, 200);
-    /// ```
-    pub fn set_reduced_motion(&mut self, on: bool) {
-        self.widget_cache.set_reduced_motion(on);
-    }
-
-    /// Returns whether motion is reduced; see [`Engine::set_reduced_motion`].
-    ///
-    /// # Returns
-    ///
-    /// `true` when animations finish at once.
-    pub fn reduced_motion(&self) -> bool {
-        self.widget_cache.reduced_motion()
     }
 
     /// Registers a callback that runs when the loop is idle: once per loop iteration in which no
@@ -2736,9 +2729,41 @@ impl<S> Engine<S> {
             name,
         )?;
 
+        // The form's stored validation may name string resources.
+        self.widget_cache.resolve_validation(&self.resources);
+
         self.restore_logged(Some(&handle.widget_ids()));
 
         Ok(handle)
+    }
+
+    /// Validates a form: from now on its fields are checked as the user edits them, invalid
+    /// fields are marked, and its default button is disabled while it shows an error.  See
+    /// [`crate::form::validation`].  Messages that are string resources are looked up in the
+    /// loaded resources, now and whenever [`set_resources`](Engine::set_resources) replaces them.
+    ///
+    /// # Arguments
+    ///
+    /// * `form` - The form's validation.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::form::validation::{FormValidation, Validator};
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(320, 200), 30);
+    /// let dialog = engine.add_widget(RootWidget::new(size(100, 100)));
+    ///
+    /// engine.set_validation(FormValidation::new(dialog).field(dialog, vec![Validator::required("Required")]));
+    ///
+    /// assert!(engine.widgets().validation(dialog).is_some());
+    /// ```
+    pub fn set_validation(&mut self, mut form: crate::form::validation::FormValidation) {
+        form.resolve(&self.resources);
+        self.widget_cache.set_validation(form);
     }
 
     /// Returns the resources the application loaded.
@@ -2767,6 +2792,7 @@ impl<S> Engine<S> {
         let sets = resources.sets();
 
         self.resources = resources;
+        self.widget_cache.resolve_validation(&self.resources);
         self.widget_cache
             .queue_event(Event::Engine(EngineEvent::ResourcesLoaded { sets }));
         self.apply_resource_strings();
@@ -3577,6 +3603,114 @@ impl<S> Engine<S> {
     /// application set one with [`Engine::set_locale`].
     pub fn locale(&self) -> Locale {
         crate::locale::current()
+    }
+
+    /// Returns the window's layout direction: the direction of every `Widget` that chooses none
+    /// and whose ancestors choose none.
+    ///
+    /// # Returns
+    ///
+    /// The direction; [`LayoutDirection::FromLocale`] (right to left for Arabic, Hebrew, and
+    /// other right-to-left locales) unless the application set another.
+    pub fn layout_direction(&self) -> LayoutDirection {
+        self.widget_cache.layout_direction()
+    }
+
+    /// Sets the window's layout direction.  Right to left mirrors rows, forms, scroll bars,
+    /// menus, and dialog buttons; see the [`direction`](crate::layout::direction) module.  A
+    /// `Widget` can still choose its own direction
+    /// ([`Widget::set_layout_direction`]).
+    ///
+    /// Every `Widget` that turned around is told
+    /// ([`Widget::layout_direction_changed`]),
+    /// laid out again, and repainted, and [`EngineEvent::LayoutDirectionChanged`] is queued.
+    ///
+    /// # Arguments
+    ///
+    /// * `direction` - The new direction.
+    ///
+    /// # Returns
+    ///
+    /// `true` if any `Widget` turned around.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::layout::LayoutDirection;
+    /// use pushrod::widget::Widget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_layout_direction(LayoutDirection::Rtl));
+    /// assert_eq!(engine.layout_direction(), LayoutDirection::Rtl);
+    /// assert!(engine.widgets().get(0).unwrap().is_rtl());
+    /// ```
+    pub fn set_layout_direction(&mut self, direction: LayoutDirection) -> bool {
+        self.widget_cache.set_layout_direction(direction)
+    }
+
+    /// Returns whether motion is reduced.
+    ///
+    /// # Returns
+    ///
+    /// `true` while motion is reduced; `false` until the application turns it on.
+    pub fn reduced_motion(&self) -> bool {
+        self.widget_cache.reduced_motion()
+    }
+
+    /// Turns reduced motion on or off, for people who are bothered by movement on screen.
+    ///
+    /// While it is on, every animation finishes at once: the property jumps to its target, and
+    /// [`EngineEvent::AnimationStarted`] and [`EngineEvent::AnimationFinished`] are still sent.
+    /// Turning it on also finishes the animations already running.  `Widget`s that animate on
+    /// their own jump to the end too: a list or
+    /// container flicked on a trackpad or touch screen stops at once rather than coasting (see
+    /// the [`gestures`](crate::input::gestures) module).  `Widget`s read it with
+    /// [`EventCtx::reduced_motion`](crate::event::EventCtx::reduced_motion).
+    /// [`EngineEvent::ReducedMotionChanged`] is queued when the setting changes.
+    ///
+    /// # Arguments
+    ///
+    /// * `reduced` - `true` to reduce motion.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the setting changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_reduced_motion(true));
+    /// assert!(engine.reduced_motion());
+    /// ```
+    ///
+    /// An animation started while it is on arrives without a frame:
+    ///
+    /// ```rust
+    /// use pushrod::animation::{DEFAULT_DURATION, Easing};
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    /// let panel = engine.add_widget(RootWidget::new(size(100, 50)));
+    ///
+    /// engine.set_reduced_motion(true);
+    /// engine
+    ///     .animate(panel, "x", 200.0, DEFAULT_DURATION, Easing::EaseOut)
+    ///     .unwrap();
+    ///
+    /// assert_eq!(engine.widgets().get(panel).unwrap().get_origin().x, 200);
+    /// ```
+    pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
+        self.widget_cache.set_reduced_motion(reduced)
     }
 
     /// Sets the user interface's locale: how numbers and dates are written and the language of
@@ -4633,6 +4767,59 @@ impl<S> Engine<S> {
         self.release_secure_input(backend);
 
         state
+    }
+
+    /// Renders a `Widget` and its descendants to an [`Image`], at a scale factor.
+    ///
+    /// The picture is what the window shows for that `Widget`: its own painting, then each visible
+    /// descendant's, state overlays included.  It is `size * scale` pixels, so a scale of `2.0`
+    /// doubles the resolution.  It works without a window (with the
+    /// [`HeadlessBackend`](crate::backend::headless::HeadlessBackend), or any backend that
+    /// implements [`Backend::render_to_image`]), and for a `Widget` that is hidden or outside the
+    /// window.  Nothing is invalidated.  The layout is rendered as it stands, so call it after the
+    /// window has been laid out (after a frame).
+    ///
+    /// Queues [`EngineEvent::WidgetRendered`].
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that draws the picture.
+    /// * `id` - The `Widget` to render.
+    /// * `scale` - Physical pixels per logical pixel; a value that is not finite and above zero
+    ///   counts as `1.0`.
+    ///
+    /// # Returns
+    ///
+    /// The rendered [`Image`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::UnknownWidget`](crate::error::Error::UnknownWidget) if `id` does not exist, [`Error::Image`](crate::error::Error::Image) if the `Widget`
+    /// has no area, or [`Error::Backend`](crate::error::Error::Backend) if the backend cannot render offscreen.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::backend::headless::HeadlessBackend;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::widget::ROOT_WIDGET_ID;
+    ///
+    /// let mut engine: Engine = Engine::new(size(40, 20), 30);
+    /// let mut backend = HeadlessBackend::new(size(40, 20));
+    /// let image = engine
+    ///     .render_to_image(&mut backend, ROOT_WIDGET_ID, 2.0)
+    ///     .unwrap();
+    ///
+    /// assert_eq!((image.width(), image.height()), (80, 40));
+    /// ```
+    pub fn render_to_image(
+        &mut self,
+        backend: &mut dyn Backend,
+        id: WidgetId,
+        scale: f32,
+    ) -> Result<Image> {
+        self.widget_cache.render_to_image(id, scale, backend)
     }
 
     /// Starts an application-driven event loop, as an alternative to [`Engine::run`] and callbacks.

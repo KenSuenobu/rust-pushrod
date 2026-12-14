@@ -52,6 +52,10 @@
 //!   scroll bars, the wheel, and (while the container has the focus) Page Up, Page Down, Home,
 //!   End, and the arrow keys pan it; so do [`scroll_to`](Container::scroll_to),
 //!   [`scroll_by`](Container::scroll_by), and [`ensure_visible`](Container::ensure_visible).
+//! * **Smooth and kinetic scrolling:** a trackpad's fractional scrolling pans by fractions of a
+//!   line (kept until they add up to a pixel), one finger dragged on a touch screen pans the
+//!   content with it, and after a flick the content coasts and slows down
+//!   ([`set_kinetic`](Container::set_kinetic)).  It never coasts while motion is reduced.
 //! * **Drawing:** the content is never drawn into one texture, so it can be larger than the
 //!   GPU's largest texture.  Each child keeps its own texture; a frame copies only the children
 //!   that intersect the viewport, cropped to it.  Panning repaints nothing.
@@ -61,13 +65,15 @@
 use crate::frame::Frame;
 use crate::panel::Panel;
 use crate::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
+use crate::smooth_scroll::SmoothScroll;
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::error::Result;
 use pushrod::event::{Event, EventCtx, EventMask, EventPhase, Propagation};
-use pushrod::geometry::{Point, Rect, Size, point, size};
+use pushrod::geometry::{Point, Rect, Size, Vector, point, size};
 use pushrod::input::Key;
+use pushrod::input::gestures::KineticSettings;
 use pushrod::paint::{self, Painter};
 use pushrod::properties::{Property, core_properties, expect_u32, set_core_property, track};
 use pushrod::registry::PropertyValue;
@@ -226,6 +232,8 @@ pub struct Container {
     reported: Option<(Point, Size)>,
     /// The focused `Widget` as of the last time the parts were arranged.
     last_focused: Option<WidgetId>,
+    /// Fractional and kinetic scrolling.
+    smooth: SmoothScroll,
 }
 
 impl Widget for Container {
@@ -305,8 +313,9 @@ impl Widget for Container {
         paint::fill(p, self.style().background.unwrap_or(self.get_color()));
     }
 
-    /// Pans for the wheel, and for Page Up, Page Down, Home, End, and the arrow keys while the
-    /// container itself has the keyboard focus.
+    /// Pans for the wheel (with fractions, for a trackpad), for one finger dragged on a touch
+    /// screen, while coasting after a flick, and for Page Up, Page Down, Home, End, and the
+    /// arrow keys while the container itself has the keyboard focus.
     ///
     /// A wheel event that cannot pan any further (the viewport is at that end, or the content
     /// fits) is passed on, so a container around this one can scroll.
@@ -322,18 +331,33 @@ impl Widget for Container {
     /// otherwise [`Propagation::Continue`].
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
         match event {
-            Event::Scrolled { delta, .. } => {
-                let step = (self.line_step as i32).saturating_mul(WHEEL_LINES);
-                let target = point(
-                    self.offset.x.saturating_add(delta.x.saturating_mul(step)),
-                    self.offset.y.saturating_sub(delta.y.saturating_mul(step)),
-                );
+            Event::Scrolled { precise, .. } => {
+                let step = self.line_step as f32 * WHEEL_LINES as f32;
+                let pixels = Vector::new(precise.x * step, -precise.y * step);
 
-                if self.pan_to(target, ctx) {
-                    Propagation::Stop
-                } else {
-                    Propagation::Continue
+                if !self.can_pan(pixels) {
+                    return Propagation::Continue;
                 }
+
+                self.smooth.scrolled(pixels);
+                self.pan_by_precise(pixels, ctx);
+                self.smooth.keep_ticking(ctx);
+                Propagation::Stop
+            }
+            Event::Touch { .. } | Event::Tick { .. } => {
+                let mut propagation = Propagation::Continue;
+
+                if let Some(pixels) = self.smooth.motion(event, ctx) {
+                    if !self.can_pan(pixels) {
+                        self.smooth.stop();
+                    } else {
+                        self.pan_by_precise(pixels, ctx);
+                        propagation = Propagation::Stop;
+                    }
+                }
+
+                self.smooth.keep_ticking(ctx);
+                propagation
             }
             Event::KeyPressed { key, .. } if ctx.phase() == EventPhase::Target => {
                 let geometry = self.geometry();
@@ -352,6 +376,7 @@ impl Widget for Container {
                     _ => return Propagation::Continue,
                 };
 
+                self.smooth.stop();
                 self.pan_to(target, ctx);
                 Propagation::Stop
             }
@@ -492,6 +517,16 @@ impl Composite for Container {
         }
     }
 
+    /// Mirrors the parts in a right-to-left container: the vertical scroll bar and the corner
+    /// move to the left edge, and the viewport beside them.
+    ///
+    /// # Returns
+    ///
+    /// `true`.
+    fn mirrors_parts(&self) -> bool {
+        true
+    }
+
     /// Places the content over the viewport, the scroll bars along the right and bottom edges,
     /// and the corner between them.
     ///
@@ -582,8 +617,11 @@ impl Container {
     pub fn new(origin: Point, viewport_size: Size, content_size: Size) -> Self {
         let mut core = WidgetCore::new(origin, viewport_size);
 
-        // Wheel events bubble up from the children; keys arrive while the container is focused.
-        core.set_event_mask(EventMask::SCROLL | EventMask::KEYBOARD);
+        // Wheel and touch events bubble up from the children; keys arrive while the container is
+        // focused; ticks drive coasting after a flick.
+        core.set_event_mask(
+            EventMask::SCROLL | EventMask::TOUCH | EventMask::TIMER | EventMask::KEYBOARD,
+        );
 
         let mut container = Self {
             core,
@@ -598,6 +636,7 @@ impl Container {
             horizontal_moved: false,
             reported: None,
             last_focused: None,
+            smooth: SmoothScroll::default(),
         };
 
         container.set_behavior(Behavior::FOCUSABLE);
@@ -679,6 +718,51 @@ impl Container {
     ///
     /// * `offset` - The content point to show at the upper left-hand corner.
     pub fn scroll_to(&mut self, offset: Point) {
+        self.smooth.stop();
+        self.move_offset(offset);
+    }
+
+    /// Sets how the content coasts after a flick (see [`Container::set_kinetic`]).
+    ///
+    /// # Arguments
+    ///
+    /// * `settings` - How it coasts; [`KineticSettings::disabled`] turns coasting off.
+    ///
+    /// # Returns
+    ///
+    /// The container, for chaining.
+    #[must_use]
+    pub fn kinetic(mut self, settings: KineticSettings) -> Self {
+        self.set_kinetic(settings);
+        self
+    }
+
+    /// Sets how the content coasts after a flick on a trackpad or touch screen.  Coasting is on
+    /// by default, and never happens while motion is reduced
+    /// ([`Engine::set_reduced_motion`](pushrod::engine::Engine::set_reduced_motion)).
+    ///
+    /// # Arguments
+    ///
+    /// * `settings` - How it coasts; [`KineticSettings::disabled`] turns coasting off.
+    pub fn set_kinetic(&mut self, settings: KineticSettings) {
+        self.smooth.set_settings(settings);
+    }
+
+    /// Returns how the content coasts after a flick.
+    ///
+    /// # Returns
+    ///
+    /// The settings.
+    pub fn kinetic_settings(&self) -> KineticSettings {
+        self.smooth.settings()
+    }
+
+    /// Moves the scroll offset, clamped to the content, without stopping a flick.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - The content point to show at the upper left-hand corner.
+    fn move_offset(&mut self, offset: Point) {
         let offset = self.geometry().clamp(offset);
 
         if offset != self.offset {
@@ -916,7 +1000,7 @@ impl Container {
     fn pan_to(&mut self, offset: Point, ctx: &mut EventCtx) -> bool {
         let before = self.offset;
 
-        self.scroll_to(offset);
+        self.move_offset(offset);
 
         if self.offset == before {
             return false;
@@ -929,6 +1013,43 @@ impl Container {
         });
 
         true
+    }
+
+    /// Returns whether the viewport can pan at all in the direction of a movement: it is not
+    /// already at that end of the content.
+    ///
+    /// # Arguments
+    ///
+    /// * `pixels` - The movement of the offset.
+    ///
+    /// # Returns
+    ///
+    /// `true` if some of it can be applied.
+    fn can_pan(&self, pixels: Vector) -> bool {
+        let max = self.geometry().max_offset();
+        let along = |d: f32, at: i32, max: i32| (d > 0.0 && at < max) || (d < 0.0 && at > 0);
+
+        along(pixels.x, self.offset.x, max.x) || along(pixels.y, self.offset.y, max.y)
+    }
+
+    /// Pans by a fractional distance: the whole pixels now, the fractions once they add up.
+    ///
+    /// # Arguments
+    ///
+    /// * `pixels` - The movement of the offset.
+    /// * `ctx` - The context used to emit `ViewportChanged`.
+    fn pan_by_precise(&mut self, pixels: Vector, ctx: &mut EventCtx) {
+        let whole = self.smooth.take(pixels);
+
+        if whole != point(0, 0) {
+            self.pan_to(
+                point(
+                    self.offset.x.saturating_add(whole.x),
+                    self.offset.y.saturating_add(whole.y),
+                ),
+                ctx,
+            );
+        }
     }
 
     /// Moves the scroll offset to match each scroll bar the user moved since the parts were

@@ -15,7 +15,7 @@
 
 //! The drop-down [`Menu`]: a column of [`MenuItem`]s shown in the overlay layer.
 
-use super::{ITEM_LIST, MenuItem, MenuItemKind, SUBMENU_LIST, choose_item};
+use super::{ITEM_LIST, MenuItem, MenuItemKind, SUBMENU_LIST, choose_item, logical_key};
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -652,6 +652,8 @@ impl Menu {
     /// [`Propagation::Continue`] for Left and Right when the menu has no use for them (so the
     /// menu bar switches menus); otherwise [`Propagation::Stop`].
     fn handle_key(&mut self, key: Key, modifiers: Modifiers) -> Propagation {
+        // Right to left, submenus open leftward, so Left opens one and Right closes it.
+        let key = logical_key(key, self.is_rtl());
         let opens_submenu = self
             .active
             .and_then(|id| self.row(id))
@@ -808,14 +810,18 @@ impl Menu {
             }
 
             if let Some((item, submenu)) = wanted {
-                // Beside the item, one pixel over the menu's border, tops level.
-                let origin = point(
-                    (self.get_size().w - BORDER) as i32,
-                    self.row_top(item) - (BORDER + V_PADDING) as i32,
-                );
+                // Beside the item, one pixel over the menu's border, tops level: to the right,
+                // or to the left in a right-to-left menu.
+                let y = self.row_top(item) - (BORDER + V_PADDING) as i32;
 
                 if let Some(menu) = cache.get_as_mut::<Menu>(submenu) {
-                    menu.set_origin(origin);
+                    let x = if self.is_rtl() {
+                        BORDER as i32 - menu.get_size().w as i32
+                    } else {
+                        (self.get_size().w - BORDER) as i32
+                    };
+
+                    menu.set_origin(point(x, y));
                     menu.reset();
                 }
 

@@ -87,12 +87,7 @@ fn main() {
     println!("selected after click and Shift-click: {selected:?}");
 
     // The wheel and the End key scroll without creating widgets.
-    engine.dispatch(
-        InputEvent::Wheel {
-            delta: point(0, -20),
-        },
-        &mut log,
-    );
+    engine.dispatch(InputEvent::wheel(point(0, -20)), &mut log);
     frame(&mut engine, &mut log);
     engine.dispatch(
         InputEvent::KeyDown {

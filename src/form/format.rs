@@ -90,6 +90,10 @@ mod tag {
     pub const LAYOUT: u16 = 2;
     /// The layout parameters of a child inside its parent's layout.
     pub const CHILD_LAYOUT: u16 = 3;
+    /// One validator of a field (see `form::validation`).
+    pub const VALIDATOR: u16 = 4;
+    /// The validation settings of a form, on its root object.
+    pub const VALIDATION_SETTINGS: u16 = 5;
 }
 
 /// The value kinds of a named property.
@@ -259,6 +263,47 @@ pub enum Property {
     Layout(LayoutSpec),
     /// This child's layout parameters.
     ChildLayout(ChildLayout),
+    /// One validator of this field (see [`crate::form::validation`]).
+    Validator(ValidatorRecord),
+    /// The validation settings of the form whose root this object is.
+    ValidationSettings(ValidationSettingsRecord),
+}
+
+/// A field's validator as stored in a form file (property tag 4).  Which parameters are used
+/// depends on `kind`; see [`Validator::to_record`](crate::form::validation::Validator::to_record).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ValidatorRecord {
+    /// The kind: `0` required, `1` length, `2` pattern, `3` range, `4` matches, `5` custom.
+    pub kind: u8,
+    /// The field's own timing code (`0` on leave, `1` on change, `2` on submit), or
+    /// [`ValidatorRecord::FORM_WHEN`] to follow the form.
+    pub when: u8,
+    /// The message: [`FormValue::Text`] or a [`FormValue::String`] resource.
+    pub message: FormValue,
+    /// The summary's own message, if any: [`FormValue::Text`] or [`FormValue::String`].
+    pub summary: Option<FormValue>,
+    /// The smallest length or value.
+    pub min: f64,
+    /// The largest length or value.
+    pub max: f64,
+    /// The pattern, or a custom check's name.
+    pub text: String,
+    /// The object number of the field a matches check compares with, or [`NO_OBJECT`].
+    pub object: u32,
+}
+
+impl ValidatorRecord {
+    /// The timing code that means "follow the form's timing".
+    pub const FORM_WHEN: u8 = 255;
+}
+
+/// A form's validation settings as stored in a form file (property tag 5, on the form's root).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ValidationSettingsRecord {
+    /// When fields are checked by default: `0` on leave, `1` on change, `2` on submit.
+    pub when: u8,
+    /// Whether the default button is disabled while the form shows an error.
+    pub disable_default_when_invalid: bool,
 }
 
 impl Property {
@@ -1203,6 +1248,28 @@ fn write_property(out: &mut Vec<u8>, p: &Property, pool: &mut StringPool) -> Res
             }
             tag::CHILD_LAYOUT
         }
+        Property::Validator(v) => {
+            body.push(v.kind);
+            body.push(v.when);
+            write_message(&mut body, &v.message, pool)?;
+            match &v.summary {
+                Some(summary) => write_message(&mut body, summary, pool)?,
+                None => {
+                    body.push(NO_MESSAGE);
+                    put_u32(&mut body, 0);
+                }
+            }
+            body.extend_from_slice(&v.min.to_le_bytes());
+            body.extend_from_slice(&v.max.to_le_bytes());
+            put_u32(&mut body, pool.add(&v.text)?);
+            put_u32(&mut body, v.object);
+            tag::VALIDATOR
+        }
+        Property::ValidationSettings(v) => {
+            body.push(v.when);
+            body.push(u8::from(v.disable_default_when_invalid));
+            tag::VALIDATION_SETTINGS
+        }
     };
     out.extend_from_slice(&tag.to_le_bytes());
     put_u32(out, to_u32(body.len(), "property")?);
@@ -1254,11 +1321,89 @@ fn read_property_block(
                     cell,
                 }))
             }
+            tag::VALIDATOR => {
+                let kind = body.u8()?;
+                let when = body.u8()?;
+                let message = read_message(&mut body, pool)?;
+                let summary = read_message(&mut body, pool)?;
+                let min = f64::from_le_bytes(body.array()?);
+                let max = f64::from_le_bytes(body.array()?);
+                let text = pool.get(body.u32()?)?;
+                let object = body.u32()?;
+                // A validator whose message kind this version does not know is skipped.
+                message.map(|message| {
+                    Property::Validator(ValidatorRecord {
+                        kind,
+                        when,
+                        message,
+                        summary,
+                        min,
+                        max,
+                        text,
+                        object,
+                    })
+                })
+            }
+            tag::VALIDATION_SETTINGS => {
+                let when = body.u8()?;
+                let disable_default_when_invalid = body.u8()? != 0;
+                Some(Property::ValidationSettings(ValidationSettingsRecord {
+                    when,
+                    disable_default_when_invalid,
+                }))
+            }
             _ => None, // An unknown tag: its length was consumed, so it is skipped.
         };
         out.extend(property);
     }
     Ok(out)
+}
+
+/// The message kind of a validator with no summary message of its own.
+const NO_MESSAGE: u8 = 255;
+
+/// Appends a validator message: a value kind ([`kind::TEXT`] or [`kind::STRING`]) and a `u32`.
+///
+/// # Errors
+///
+/// [`FormError::Invalid`] for any other kind of value, and [`FormError::TooLarge`] when the
+/// string pool is full.
+fn write_message(
+    body: &mut Vec<u8>,
+    value: &FormValue,
+    pool: &mut StringPool,
+) -> Result<(), FormError> {
+    match value {
+        FormValue::Text(text) => {
+            body.push(kind::TEXT);
+            put_u32(body, pool.add(text)?);
+        }
+        FormValue::String(id) => {
+            body.push(kind::STRING);
+            put_u32(body, *id);
+        }
+        _ => {
+            return Err(FormError::invalid(
+                "a validator message must be text or a string resource",
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Reads a validator message; `None` for [`NO_MESSAGE`] or a kind this version does not define.
+///
+/// # Errors
+///
+/// [`FormError::Truncated`] when the bytes run out, and the string pool's errors.
+fn read_message(body: &mut Reader<'_>, pool: &ReadPool) -> Result<Option<FormValue>, FormError> {
+    let kind = body.u8()?;
+    let value = body.u32()?;
+    Ok(match kind {
+        kind::TEXT => Some(FormValue::Text(pool.get(value)?)),
+        kind::STRING => Some(FormValue::String(value)),
+        _ => None,
+    })
 }
 
 /// Reads a named property; `None` when its value kind is not defined in this version.

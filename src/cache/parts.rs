@@ -41,15 +41,18 @@ impl Vacant {
     ///
     /// * `id` - The slot's ID.
     /// * `parent` - The parent recorded for the slot.
+    /// * `rtl` - Whether the slot is right to left: a composite's, while its parts are built
+    ///   or synced, so a part added meanwhile follows the composite's direction.
     ///
     /// # Returns
     ///
     /// A hidden, zero-sized placeholder.
-    pub(super) fn new(id: WidgetId, parent: WidgetId) -> Self {
+    pub(super) fn new(id: WidgetId, parent: WidgetId, rtl: bool) -> Self {
         let mut core = WidgetCore::new(Point::new(0, 0), Size::new(0, 0));
 
         core.id = id;
         core.parent = parent;
+        core.rtl = rtl;
 
         let mut vacant = Self { core };
 
@@ -101,9 +104,10 @@ impl WidgetCache {
         }
 
         let parent = self.cache[id as usize].get_parent();
+        let rtl = self.cache[id as usize].is_rtl();
         let mut widget = std::mem::replace(
             &mut self.cache[id as usize],
-            Box::new(Vacant::new(id, parent)),
+            Box::new(Vacant::new(id, parent, rtl)),
         );
         let mut builder = PartsBuilder::new(self, id);
 
@@ -367,7 +371,9 @@ impl WidgetCache {
     }
 
     /// Lays a composite's parts out again with [`Composite::layout_parts`], moving and resizing
-    /// the parts whose rectangle changed, and emits `PartsArranged`.  The cache calls it after
+    /// the parts whose rectangle changed, and emits `PartsArranged`.  A right-to-left composite
+    /// that [mirrors its parts](Composite::mirrors_parts) flips each rectangle horizontally
+    /// first.  The cache calls it after
     /// building and after each part change; call it after resizing a composite.
     ///
     /// # Arguments
@@ -387,10 +393,16 @@ impl WidgetCache {
         self.sync_composite(composite);
 
         let owner = self.composite(composite)?;
+        let mirror_width = (owner.mirrors_parts() && self.cache[composite as usize].is_rtl())
+            .then(|| self.cache[composite as usize].get_size().w);
         let placements: Vec<_> = owner
             .layout_parts()
             .into_iter()
             .filter(|(id, _)| owner.part_list().contains(*id))
+            .map(|(id, rect)| match mirror_width {
+                Some(width) => (id, crate::layout::direction::mirror(rect, width)),
+                None => (id, rect),
+            })
             .collect();
         let placed = placements.len();
 
@@ -427,9 +439,10 @@ impl WidgetCache {
     fn sync_composite(&mut self, id: WidgetId) {
         let was_hidden = self.cache[id as usize].is_hidden();
         let parent = self.cache[id as usize].get_parent();
+        let rtl = self.cache[id as usize].is_rtl();
         let mut widget = std::mem::replace(
             &mut self.cache[id as usize],
-            Box::new(Vacant::new(id, parent)),
+            Box::new(Vacant::new(id, parent, rtl)),
         );
         let mut ctx = self.event_ctx();
 
@@ -575,13 +588,14 @@ impl WidgetCache {
         for current in removed {
             let parent = self.cache[current as usize].get_parent();
 
-            self.cache[current as usize] = Box::new(Vacant::new(current, parent));
+            self.cache[current as usize] = Box::new(Vacant::new(current, parent, false));
             self.removed.insert(current);
             self.released_textures.push(current);
             self.animating.retain(|&animating| animating != current);
             self.engine_filters.remove(&current);
             self.layout_hints.remove(&current);
             self.forget_modal(current);
+            self.forget_validation(current);
             self.forget_popup(current);
 
             if self.captured_widget_id == Some(current) {

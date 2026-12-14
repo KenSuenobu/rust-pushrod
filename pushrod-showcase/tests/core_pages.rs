@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The core feature pages: appearance, focus, dialogs, form layout, and resource forms.
+//! The core feature pages: appearance, focus, dialogs, form layout, right-to-left layout, and
+//! resource forms.
 
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::composite::TypedParts;
@@ -452,6 +453,52 @@ fn the_pointer_shapes_page_shows_each_shape_and_switches_styles_and_busy_states(
 }
 
 #[test]
+fn the_form_validation_page_marks_a_left_field_and_refuses_ok_until_fixed() {
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Form Validation");
+    let form = children_of_type::<Panel>(&mut engine, root)[0];
+    let fields = children_of_type::<TextField>(&mut engine, form);
+    let (name, email) = (fields[0], fields[1]);
+    let bar = children_of_type::<Panel>(&mut engine, form)[0];
+    let ok = children_of_type::<Button>(&mut engine, bar)[0];
+    let status = *children_of_type::<Text>(&mut engine, root).last().unwrap();
+    let message = |engine: &mut Engine<ShowcaseState>, id| {
+        engine
+            .widgets()
+            .get_as::<TextField>(id)
+            .unwrap()
+            .validation_message()
+            .map(str::to_string)
+    };
+
+    // Typing marks nothing; leaving the field marks it and turns OK off.
+    click_widget(&mut engine, &mut state, email);
+    engine.dispatch(InputEvent::Text("jo@".into()), &mut state);
+    assert_eq!(message(&mut engine, email), None);
+
+    click_widget(&mut engine, &mut state, name);
+    assert_eq!(
+        message(&mut engine, email).as_deref(),
+        Some("Enter a whole address, like jo@example.com")
+    );
+    assert!(!engine.widgets().get(ok).unwrap().is_enabled());
+
+    // Fixing both turns OK on, and OK saves.
+    engine.dispatch(InputEvent::Text("Jo Example".into()), &mut state);
+    click_widget(&mut engine, &mut state, email);
+    engine.dispatch(InputEvent::Text("example.com".into()), &mut state);
+    settle(&mut engine);
+    assert_eq!(message(&mut engine, email), None);
+    assert!(engine.widgets().get(ok).unwrap().is_enabled());
+
+    click_widget(&mut engine, &mut state, ok);
+    assert_eq!(
+        engine.widgets().get_as::<Text>(status).unwrap().get_text(),
+        "Saved Jo Example <jo@example.com>"
+    );
+}
+
+#[test]
 fn the_localization_page_switches_the_application_locale() {
     use pushrod::widget::Widget;
     use pushrod_widgets::frame::Frame;
@@ -500,4 +547,106 @@ fn the_localization_page_switches_the_application_locale() {
         .unwrap();
 
     assert_eq!(summary, "de-DE: due 24.11.2026, weeks start on Montag");
+}
+
+#[test]
+fn the_right_to_left_page_mirrors_one_form_and_turns_the_window_around() {
+    use pushrod::layout::LayoutDirection;
+    use pushrod_widgets::check_box::CheckBox;
+    use pushrod_widgets::frame::Frame;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Right-to-left Layout");
+    let forms = children_of_type::<Frame>(&mut engine, root);
+
+    assert_eq!(forms.len(), 2);
+    assert!(!engine.widgets().get(forms[0]).unwrap().is_rtl());
+    assert!(engine.widgets().get(forms[1]).unwrap().is_rtl());
+    assert!(!engine.widgets().get(root).unwrap().is_rtl());
+
+    // The check box turns the whole window around; leaving the page turns it back.
+    let check = children_of_type::<CheckBox>(&mut engine, root)[0];
+
+    click_widget(&mut engine, &mut state, check);
+
+    assert_eq!(engine.layout_direction(), LayoutDirection::Rtl);
+    assert!(engine.widgets().get(0).unwrap().is_rtl());
+
+    open(&mut engine, &mut state, "Form Layout");
+
+    assert_eq!(engine.layout_direction(), LayoutDirection::FromLocale);
+    assert!(!engine.widgets().get(0).unwrap().is_rtl());
+}
+
+#[test]
+fn the_gestures_page_zooms_on_a_pinch_and_coasts_after_a_flick() {
+    use pushrod::geometry::vector;
+    use pushrod::input::gestures::GestureRecording;
+    use pushrod_widgets::check_box::CheckBox;
+    use pushrod_widgets::frame::Frame;
+    use pushrod_widgets::list_view::ListView;
+    use std::time::{Duration, Instant};
+
+    const FRAME: Duration = Duration::from_millis(16);
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "Gestures");
+    let panels = children_of_type::<Frame>(&mut engine, root);
+
+    assert_eq!(panels.len(), 3);
+
+    // Pinch the first picture from 20 to 80 pixels apart: four times larger.
+    let canvas = engine.widgets().children_of(panels[0])[0];
+    let at = center(&mut engine, canvas);
+    let pinch = GestureRecording::pinch(at, 20, 80, 6, FRAME);
+
+    pinch.replay(&mut engine, &mut state, Instant::now());
+    settle(&mut engine);
+
+    let notes: Vec<String> = children_of_type::<Text>(&mut engine, root)
+        .into_iter()
+        .map(|id| engine.widgets().get_as::<Text>(id).unwrap().get_text())
+        .collect();
+
+    assert!(
+        notes.contains(&"Pinch(scale): zoom 4.0x".to_string()),
+        "{notes:?}"
+    );
+
+    // A trackpad flick over the list scrolls five notches (fifteen rows), then coasts on.
+    let list = children_of_type::<ListView>(&mut engine, panels[2])[0];
+    let flick_over = |engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState| {
+        let at = center(engine, list);
+        let start_row = engine.widgets().get_as::<ListView>(list).unwrap().top_row();
+        let flick = GestureRecording::trackpad_flick(at, vector(0.0, -1.0), 5, FRAME);
+        let end = flick.replay(engine, state, Instant::now());
+
+        for n in 1..=125 {
+            engine.advance(end + FRAME * n, state);
+        }
+
+        engine.widgets().get_as::<ListView>(list).unwrap().top_row() - start_row
+    };
+
+    assert_eq!(
+        engine.widgets().get_as::<ListView>(list).unwrap().top_row(),
+        30
+    );
+    assert!(flick_over(&mut engine, &mut state) > 15);
+
+    // With reduced motion on, the same flick stops where the fingers did.
+    let check = children_of_type::<CheckBox>(&mut engine, root)[0];
+
+    engine
+        .widgets()
+        .get_as_mut::<ListView>(list)
+        .unwrap()
+        .scroll_to_row(0);
+    click_widget(&mut engine, &mut state, check);
+    assert!(engine.reduced_motion());
+    assert_eq!(flick_over(&mut engine, &mut state), 15);
+
+    // Leaving the page turns reduced motion off again.
+    open(&mut engine, &mut state, "Form Layout");
+    assert!(!engine.reduced_motion());
 }

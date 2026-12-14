@@ -29,12 +29,14 @@
 //! assert_eq!(p.calls, vec![PaintCall::Fill(Color::WHITE)]);
 //! ```
 
+use super::raster::RasterPainter;
 use super::{Backend, Waker};
 use crate::color::Color;
 use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
 use crate::font::FontRegistry;
 use crate::geometry::{Point, Rect, Size, sanitize_scale, to_physical_size};
+use crate::image::Image;
 use crate::input::{InputEvent, Modifiers, TextInputPurpose};
 use crate::paint::{CachePolicy, Painter, TextStyle};
 use crate::pointer::PointerRequest;
@@ -545,6 +547,35 @@ impl Backend for HeadlessBackend {
     /// One pretend texture per painted `Widget` that was not released, always `Some`.
     fn live_textures(&self) -> Option<usize> {
         Some(self.texture_sizes.len())
+    }
+
+    /// Rasterizes into memory with a [`RasterPainter`]: fills, outlines, lines, and dithers are
+    /// drawn; text and images are not.  The picture is not recorded in
+    /// [`painted`](HeadlessBackend::painted).
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - The picture's size in logical pixels.
+    /// * `scale` - Physical pixels per logical pixel.
+    /// * `paint` - Draws the picture.
+    ///
+    /// # Returns
+    ///
+    /// The picture.
+    fn render_to_image(
+        &mut self,
+        size: Size,
+        scale: f32,
+        paint: &mut dyn FnMut(&mut dyn Painter),
+    ) -> Result<Image, Error> {
+        let mut painter = RasterPainter::new(size, scale)?;
+
+        paint(&mut painter);
+
+        let (width, height, rgba) = painter.finish();
+
+        Image::new(width, height, rgba)
+            .ok_or_else(|| Error::backend("the rasterized picture has the wrong byte count"))
     }
 
     /// Records the font registry in [`HeadlessBackend::fonts`].

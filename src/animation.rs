@@ -239,12 +239,11 @@ impl Animation {
     }
 }
 
-/// The animations that are running, and whether motion is reduced.
+/// The animations that are running.
 #[derive(Debug, Default)]
 pub(crate) struct AnimationSchedule {
     next_id: u64,
     running: Vec<Animation>,
-    reduced_motion: bool,
 }
 
 impl AnimationSchedule {
@@ -353,24 +352,6 @@ impl AnimationSchedule {
     /// `true` while at least one runs.
     pub(crate) fn is_running(&self) -> bool {
         !self.running.is_empty()
-    }
-
-    /// Returns whether motion is reduced.
-    ///
-    /// # Returns
-    ///
-    /// `true` when animations finish at once.
-    pub(crate) fn reduced_motion(&self) -> bool {
-        self.reduced_motion
-    }
-
-    /// Turns reduced motion on or off.
-    ///
-    /// # Arguments
-    ///
-    /// * `on` - `true` to make animations finish at once.
-    pub(crate) fn set_reduced_motion(&mut self, on: bool) {
-        self.reduced_motion = on;
     }
 }
 
@@ -486,14 +467,5 @@ mod tests {
         let order: Vec<AnimationId> = s.take_all().into_iter().map(|x| x.id).collect();
 
         assert_eq!(order, vec![b, c]);
-    }
-
-    #[test]
-    fn reduced_motion_is_remembered() {
-        let mut s = AnimationSchedule::default();
-
-        assert!(!s.reduced_motion());
-        s.set_reduced_motion(true);
-        assert!(s.reduced_motion());
     }
 }

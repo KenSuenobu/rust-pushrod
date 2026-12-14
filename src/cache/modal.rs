@@ -468,6 +468,11 @@ impl WidgetCache {
                     .get(id)
                     .is_some_and(|w| w.behavior().contains(Behavior::DISMISSES_DIALOG))
             {
+                // A form's default button closes the dialog only when the form is valid.
+                if !self.submit_allows(id) {
+                    break;
+                }
+
                 let reported = events.iter().any(|e| {
                     matches!(e, Event::Engine(EngineEvent::DialogDismissRequested { id: d }) if *d == id)
                 });

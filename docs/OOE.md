@@ -71,7 +71,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | — | ⬜ [#484](https://github.com/KenSuenobu/rust-pushrod/issues/484) | 1.36 · `pushrod` | ? | Multiple windows: settle the application and window API before 1.0 (no step number; do it first) |
-| 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
+| 151 | ✅ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
 | 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 160 | ⬜ [#95](https://github.com/KenSuenobu/rust-pushrod/issues/95) | 9.3 · `pushrod` | ? | Event filters: observe or intercept another widget's events |
@@ -196,9 +196,9 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 145 | ✅ [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | 7.15 · `pushrod` | ? | Run the core crate's tests under Miri |
 | 154 | ✅ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
-| 156 | ⬜ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
-| 157 | ⬜ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
-| 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
+| 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
+| 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
+| 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ⬜ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
 | 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
@@ -389,14 +389,14 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | --- | --- | --- | --- | --- |
 | 149 | ✅ [#101](https://github.com/KenSuenobu/rust-pushrod/issues/101) | 9.9 · `pushrod` | ? | Pointer shapes: Pushrod's own pointer set, shapes per region, and drag feedback |
 | 150 | ✅ [#465](https://github.com/KenSuenobu/rust-pushrod/issues/465) | 1.31 · `pushrod` | ? | Keyboard-only focus ring: show the focus outline after keyboard navigation, hide it after mouse clicks |
-| 151 | ⬜ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
+| 151 | ✅ [#466](https://github.com/KenSuenobu/rust-pushrod/issues/466) | 6.14 · `pushrod` | ? | Form validation: field errors, an error summary, and OK only when the form is valid |
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
 | 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 154 | ✅ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
 | 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
-| 156 | ⬜ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
-| 157 | ⬜ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
-| 158 | ⬜ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
+| 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
+| 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
+| 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 
 **159** · checkpoint · **Pushrod polish: consistent behavior on every platform**
 
@@ -2914,13 +2914,13 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] Leaving an invalid field marks it and shows its message; typing doesn't
-- [ ] The summary lists every error; clicking one focuses its field
-- [ ] OK stays disabled until the form is valid; with the setting off, OK shows the summary and keeps the dialog open
-- [ ] All six validator kinds work, with translatable messages
-- [ ] Validators round-trip through form files
-- [ ] Screen readers hear the error message on the field
-- [ ] Golden images for each mockup frame
+- [x] Leaving an invalid field marks it and shows its message; typing doesn't
+- [x] The summary lists every error; clicking one focuses its field
+- [x] OK stays disabled until the form is valid; with the setting off, OK shows the summary and keeps the dialog open
+- [x] All six validator kinds work, with translatable messages
+- [x] Validators round-trip through form files
+- [x] Screen readers hear the error message on the field
+- [x] Golden images for each mockup frame
 
 ### Step 152: Remember window and layout state
 
@@ -3006,11 +3006,11 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] A form in RTL places labels on the right, fields to their left, and the scroll bar on the left
-- [ ] Menus and submenus open leftward; dialog buttons reverse
-- [ ] Text fields align text to the right
-- [ ] Every standard widget has an RTL golden image
-- [ ] `FromLocale` picks RTL for Arabic and Hebrew locales
+- [x] A form in RTL places labels on the right, fields to their left, and the scroll bar on the left
+- [x] Menus and submenus open leftward; dialog buttons reverse
+- [x] Text fields align text to the right
+- [x] Every standard widget has an RTL golden image
+- [x] `FromLocale` picks RTL for Arabic and Hebrew locales
 
 ### Step 157: Touch and trackpad gestures
 
@@ -3024,11 +3024,11 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] Pinching over an image viewer zooms around the pinch center
-- [ ] Two-finger trackpad scrolling is smooth (fractional), and a flick coasts and slows
-- [ ] Reduced motion stops coasting
-- [ ] Gestures work the same on Linux, macOS, and Windows with a touch screen or trackpad
-- [ ] Gesture events can be recorded and replayed in headless tests
+- [x] Pinching over an image viewer zooms around the pinch center
+- [x] Two-finger trackpad scrolling is smooth (fractional), and a flick coasts and slows
+- [x] Reduced motion stops coasting
+- [x] Gestures work the same on Linux, macOS, and Windows with a touch screen or trackpad
+- [x] Gesture events can be recorded and replayed in headless tests
 
 ### Step 158: Render a widget to an image
 
@@ -3040,10 +3040,10 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] A form renders to a PNG identical to what is on screen (compared with the golden-image harness)
-- [ ] Scale 2 doubles the resolution
-- [ ] Rendering a hidden or off-screen widget works
-- [ ] Works with the headless backend
+- [x] A form renders to a PNG identical to what is on screen (compared with the golden-image harness)
+- [x] Scale 2 doubles the resolution
+- [x] Rendering a hidden or off-screen widget works
+- [x] Works with the headless backend
 
 ### Step 159: Checkpoint: Pushrod polish: consistent behavior on every platform
 

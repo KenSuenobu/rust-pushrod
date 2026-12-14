@@ -77,6 +77,167 @@ pub fn point(x: i32, y: i32) -> Point {
     Point::new(x, y)
 }
 
+/// A fractional distance or position: precise trackpad scrolling, gesture movement, and
+/// kinetic scrolling speeds, where whole pixels are too coarse.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::geometry::{point, vector};
+///
+/// let moved = vector(1.5, -2.0) + vector(0.5, 0.5);
+///
+/// assert_eq!(moved, vector(2.0, -1.5));
+/// assert_eq!(vector(3.0, 4.0).length(), 5.0);
+/// assert_eq!(vector(2.6, -1.4).round(), point(3, -1));
+/// ```
+#[derive(Debug, Default, Copy, Clone, PartialEq)]
+pub struct Vector {
+    /// Horizontal component, positive to the right.
+    pub x: f32,
+
+    /// Vertical component, positive downward.
+    pub y: f32,
+}
+
+impl Vector {
+    /// No distance.
+    pub const ZERO: Vector = Vector { x: 0.0, y: 0.0 };
+
+    /// Creates a `Vector`.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The horizontal component.
+    /// * `y` - The vertical component.
+    ///
+    /// # Returns
+    ///
+    /// The new `Vector`.
+    pub fn new(x: f32, y: f32) -> Self {
+        Self { x, y }
+    }
+
+    /// Returns the vector's length.
+    ///
+    /// # Returns
+    ///
+    /// `sqrt(x² + y²)`.
+    pub fn length(self) -> f32 {
+        self.x.hypot(self.y)
+    }
+
+    /// Rounds each component to the nearest whole pixel.
+    ///
+    /// # Returns
+    ///
+    /// The nearest `Point`; values beyond `i32` saturate.
+    pub fn round(self) -> Point {
+        Point::new(self.x.round() as i32, self.y.round() as i32)
+    }
+
+    /// Returns whether both components are finite numbers.
+    ///
+    /// # Returns
+    ///
+    /// `false` if either component is NaN or infinite.
+    pub fn is_finite(self) -> bool {
+        self.x.is_finite() && self.y.is_finite()
+    }
+}
+
+impl From<Point> for Vector {
+    /// Converts a whole-pixel `Point` to a `Vector`.
+    ///
+    /// # Arguments
+    ///
+    /// * `p` - The point.
+    ///
+    /// # Returns
+    ///
+    /// The same position as a `Vector`.
+    fn from(p: Point) -> Self {
+        Vector::new(p.x as f32, p.y as f32)
+    }
+}
+
+impl std::ops::Add for Vector {
+    type Output = Vector;
+
+    /// Adds two vectors.
+    ///
+    /// # Arguments
+    ///
+    /// * `other` - The vector to add.
+    ///
+    /// # Returns
+    ///
+    /// The component-wise sum.
+    fn add(self, other: Vector) -> Vector {
+        Vector::new(self.x + other.x, self.y + other.y)
+    }
+}
+
+impl std::ops::AddAssign for Vector {
+    /// Adds a vector to this one.
+    ///
+    /// # Arguments
+    ///
+    /// * `other` - The vector to add.
+    fn add_assign(&mut self, other: Vector) {
+        self.x += other.x;
+        self.y += other.y;
+    }
+}
+
+impl std::ops::Sub for Vector {
+    type Output = Vector;
+
+    /// Subtracts one vector from another.
+    ///
+    /// # Arguments
+    ///
+    /// * `other` - The vector to subtract.
+    ///
+    /// # Returns
+    ///
+    /// The component-wise difference.
+    fn sub(self, other: Vector) -> Vector {
+        Vector::new(self.x - other.x, self.y - other.y)
+    }
+}
+
+impl std::ops::Mul<f32> for Vector {
+    type Output = Vector;
+
+    /// Scales a vector.
+    ///
+    /// # Arguments
+    ///
+    /// * `factor` - The factor to multiply both components by.
+    ///
+    /// # Returns
+    ///
+    /// The scaled vector.
+    fn mul(self, factor: f32) -> Vector {
+        Vector::new(self.x * factor, self.y * factor)
+    }
+}
+
+/// Creates a `Vector`; shorthand for [`Vector::new`].
+///
+/// # Arguments
+///
+/// * `x` - The horizontal component.
+/// * `y` - The vertical component.
+///
+/// # Returns
+///
+/// The new `Vector`.
+pub fn vector(x: f32, y: f32) -> Vector {
+    Vector::new(x, y)
+}
+
 /// A width and height in pixels.
 #[derive(Debug, Default, Copy, Clone, PartialEq, Eq)]
 pub struct Size {

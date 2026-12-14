@@ -89,6 +89,7 @@ pub mod registry;
 pub mod scroll_bar;
 pub mod separator;
 pub mod slider;
+mod smooth_scroll;
 pub mod split_view;
 pub mod status_bar;
 pub mod strings;
@@ -97,5 +98,6 @@ pub mod table_view;
 pub mod text;
 pub mod text_field;
 pub mod toolbar;
+pub mod validation_summary;
 
 pub use registry::{register, register_form_types};

@@ -78,7 +78,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
 - **Accessibility:** the screen-reader adapters for each platform come in 1.x. The API freeze review (#485) confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take them without changing.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469, done), system preferences 8.3 (#470), right-to-left layout 5.11 (#471), gestures 9.12 (#472), rendering a widget to an image 1.35 (#473), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469, done), system preferences 8.3 (#470), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
 
 ## Epics
 
@@ -1227,6 +1227,8 @@ Neither the engine nor `pushrod-sdl2` handles either event. `to_input_event` (`p
 
 **Documentation.** Add `pushrod-docs/docs/guides/rendering-to-images.md` ("Rendering widgets to images", in **Guides**)
 
+**Status:** done (#473). `Engine::render_to_image(backend, id, scale)` (and `WidgetCache::render_to_image`) returns a `pushrod::image::Image` (RGBA pixels, `pixels()`, `pixel(x, y)`, `save_png(path)`, `encode_png()`) of a widget and its visible descendants, state overlays included, and queues `EngineEvent::WidgetRendered { id }`. A new `Backend::render_to_image` hook draws offscreen: `pushrod-sdl2` uses a render-target texture with its own painter, and the headless backend uses the `RasterPainter` software rasterizer (fills, outlines, lines and dithers; no text or images). The dragged-item image for drag and drop (9.8) can call it. Docs: `pushrod-docs/docs/guides/rendering-to-images.md`; example: `cargo run --example render_to_image`.
+
 
 ### 1.36 (#484): Multiple windows: settle the application and window API before 1.0
 
@@ -2098,6 +2100,8 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### 5.11 (#471): Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons
 
+**Status:** done (#471). `pushrod::layout::LayoutDirection` (`Ltr`, `Rtl`, `FromLocale`, the default, from `Locale::is_rtl`) is set with `Engine::set_layout_direction` and per subtree with `Widget::set_layout_direction`, `WidgetCache::set_widget_direction` or `Widget::set_no_mirror`; the cache resolves `Widget::is_rtl` and emits `LayoutDirectionChanged`. Layout rectangles are mirrored in right-to-left containers (`Layout::mirrors`), composites opt in with `Composite::mirrors_parts` (list view, container, alert, menu bar), `Align::Leading`/`Trailing` and `TextJustify::Leading`/`Trailing` are the logical names (the old ones are aliases), and the slider, text field, menus, table view and expander mirror themselves. The tour renders every Showcase page right to left (`*-rtl.png` goldens). No tree view exists yet; it mirrors its indentation when built. Docs: `pushrod-docs/docs/concepts/right-to-left.md`; Showcase: Right-to-left Layout page.
+
 **Problem Statement.** Parley (1.18) shapes Arabic and Hebrew text correctly, but the layout around it stays left to right: labels on the left, scroll bars on the right, menus opening rightward. To a right-to-left reader the whole form reads backwards.
 
 **Solution / Scope.**
@@ -2459,6 +2463,8 @@ Names come from the resource file's symbol table (converted to `SCREAMING_SNAKE_
 **Status:** done (#156). `EventInfo` and `PayloadField` are in `src/registry.rs`; `WidgetRegistry::register_with_events` declares a widget's own events, `events`, `all_events` (own, then the core's `SHARED_EVENTS`), and `default_event` read them. `pushrod_widgets::register` declares `Clicked` (button, glyph button), `Toggled` (check box, radio button), `ValueChanged` and `EditingFinished` (slider), and `TextChanged` and `EditingFinished` (text field). Widgets with no events of their own (text, labels, group box, progress bar, separator, frame, panel) and the display-only image declare none. The test is `declared_events_match_the_events_a_widget_emits` in `pushrod-widgets/tests/registry.rs`.
 
 ### 6.14 (#466): Form validation: field errors, an error summary, and OK only when the form is valid
+
+**Status:** done (#466). `pushrod::form::validation` (`Validator`, `FormValidation`, `When`), `Engine::set_validation`, `WidgetCache::validate_form`, `pushrod_widgets::validation_summary::ValidationSummary`, the text field's error marks, `Color::ERROR`, form file property tags 4 and 5, and the `ValidationChanged` and `ValidationFailed` engine events.
 
 **Problem Statement.** Each text field can check its own input (2.6), but nothing ties a form together: there is no standard way to mark a field as wrong, explain why, list every problem, or keep OK from closing a dialog with bad data. Every application reinvents it, differently.
 
@@ -3397,6 +3403,8 @@ Like every widget, it can also receive application-defined custom events in `han
 **Sources.** [GEM AES object structure (flags, states, object tree)](https://www.seasip.info/Gem/aestruct.html)
 
 ### 9.12 (#472): Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling
+
+**Status:** done (#472). Backends deliver `InputEvent::Touch` (finger, phase, position, `TouchDevice::Direct` or `Indirect`) and wheel events with a fractional `precise` distance; the engine routes every finger of a touch to the widget under the first one as `Event::Touch` (class `EventMask::TOUCH`), turns a still single-finger tap on a touch screen into a left click, and emits `TouchRecognized` (`Tap`, `Drag`, `MultiFinger`). `pushrod::input::gestures::GestureController` reports `Pinch`, `Rotate`, `Pan`, `LongPress` and `Swipe`; `KineticScroller` and `KineticSettings` give `Container`, `ListView` and `TableView` smooth, touch-drag and kinetic scrolling, stopped by `Engine::set_reduced_motion` (`ReducedMotionChanged`) until 1.34 (#469) and 8.3 (#470) supply the system setting. `GestureRecording` records, saves and replays gestures headless. `pushrod-sdl2` converts finger events and precise wheel deltas; SDL3 follows with its backend (#135). The image viewer and canvas view (extra widgets 4.12, 4.14) don't exist yet; the Showcase's zoomable picture shows the pattern they use. Docs: `pushrod-docs/docs/events/gestures.md`; Showcase: Gestures page.
 
 **Problem Statement.** Trackpads and touch screens are how many people scroll and zoom, and Pushrod only understands mouse wheels and clicks: no pinch to zoom an image, no smooth trackpad scrolling, and scrolling that stops dead instead of coasting after a flick.
 

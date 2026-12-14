@@ -85,6 +85,15 @@ fn page_names_become_file_stems() {
 }
 
 #[test]
+fn golden_stems_name_the_direction() {
+    assert_eq!(
+        tour::golden_stem("Row and column", ""),
+        "showcase-row-and-column"
+    );
+    assert_eq!(tour::golden_stem("Slider", "-rtl"), "showcase-slider-rtl");
+}
+
+#[test]
 fn page_stems_are_unique() {
     let mut stems: Vec<String> = tour::page_names().iter().map(|n| tour::slug(n)).collect();
     let count = stems.len();
@@ -98,9 +107,14 @@ fn page_stems_are_unique() {
 
 #[test]
 fn every_page_has_a_golden_image() {
+    // Every page has a golden in each direction: left to right and right to left (#471).
     let missing: Vec<String> = tour::page_names()
         .iter()
-        .map(|name| format!("showcase-{}.png", tour::slug(name)))
+        .flat_map(|name| {
+            tour::DIRECTIONS
+                .iter()
+                .map(|(_, suffix)| format!("{}.png", tour::golden_stem(name, suffix)))
+        })
         .filter(|file| !tour::golden_dir().join(file).exists())
         .collect();
 

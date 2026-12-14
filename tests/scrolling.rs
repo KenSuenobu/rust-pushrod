@@ -299,9 +299,7 @@ fn the_wheel_scrolls_the_widget_under_the_pointer_and_bubbles() {
     cache.handle_event(InputEvent::MouseMove {
         position: point(20, 20),
     });
-    cache.handle_event(InputEvent::Wheel {
-        delta: point(0, -2),
-    });
+    cache.handle_event(InputEvent::wheel(point(0, -2)));
 
     assert_eq!(*inner_log.borrow(), vec![(inner, point(0, -2))]);
     assert_eq!(*log.borrow(), vec![(outer, point(0, -2))]);
@@ -322,7 +320,7 @@ fn a_widget_that_stops_a_scroll_keeps_it_from_its_parents() {
     cache.handle_event(InputEvent::MouseMove {
         position: point(20, 20),
     });
-    cache.handle_event(InputEvent::Wheel { delta: point(0, 1) });
+    cache.handle_event(InputEvent::wheel(point(0, 1)));
 
     assert!(log.borrow().is_empty());
 }

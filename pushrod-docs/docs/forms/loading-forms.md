@@ -86,6 +86,8 @@ For each object, in this order:
 3. **Behavior** and **state** flags replace the widget's flags when not zero (zero keeps what the constructor set).
 4. The container's **layout** and the child's **layout parameters** are applied.
 
+Once every widget is added, the form's stored **validators** are installed (`WidgetCache::set_validation`), with their messages looked up in the engine's resources. See [Form validation](../concepts/validation.md#form-files).
+
 | Layout kind | Layout | Parameters |
 | --- | --- | --- |
 | `0` | None: children keep their positions | |

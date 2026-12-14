@@ -444,7 +444,13 @@ impl FormLayout {
             }
             Resolved::Pair { label, field } => {
                 if let Some(l) = label {
-                    let slot = Rect::new(area.x, area.y, label_col, area.h);
+                    // The label centers on the field's minimum height, so a field that grows
+                    // below its edit box (to show a validation message) keeps its label beside
+                    // the box.
+                    let first_line = field.map_or(area.h, |f| {
+                        outer(f, |h| h.min).h.max(outer(l, |h| h.preferred).h)
+                    });
+                    let slot = Rect::new(area.x, area.y, label_col, first_line.min(area.h));
                     let child = aligned(l, self.label_align, Some(Align::Center));
 
                     out.insert(l.id, place_in_slot(slot, &child));

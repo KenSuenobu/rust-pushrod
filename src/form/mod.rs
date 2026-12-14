@@ -18,7 +18,8 @@
 //! binary format, so a program refers to every object by its number, as classic resource files
 //! did.  The format is specified in `docs/FORM_FORMAT.md`; the [`mod@format`] module reads and writes
 //! it using only the standard library, [`loader`] builds widgets from it, and [`writer`] saves widgets
-//! to it.  [`codegen`] turns the file's ID symbols into Rust constants.
+//! to it.  [`codegen`] turns the file's ID symbols into Rust constants.  [`validation`] checks a
+//! form's fields and is stored with the form.
 //!
 //! ```
 //! use pushrod::form::{FormFile, ObjectRecord};
@@ -35,15 +36,18 @@ pub mod codegen;
 pub mod format;
 pub mod loader;
 pub mod resources;
+pub mod validation;
 pub mod writer;
 
 pub use format::{
     ChildLayout, FORMAT_VERSION, FormEntry, FormError, FormFile, FormIndex, FormValue, ImageEntry,
     LayoutSpec, MAGIC, MAX_DECODED_SIZE, NO_OBJECT, ObjectRecord, Property, Symbol, SymbolKind,
+    ValidationSettingsRecord, ValidatorRecord,
 };
 pub use loader::FormHandle;
 pub use resources::{
     AlertKind, AlertResource, FileResource, IconResource, MAX_MENU_DEPTH, MenuItem, MenuKind,
     MenuResource, ResourceEntry, ResourceTable, Resources,
 };
+pub use validation::{FormValidation, ValidationError, Validator, When};
 pub use writer::FormWriter;

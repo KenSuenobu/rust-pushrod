@@ -104,10 +104,12 @@ use pushrod::event::{AccessorySide, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton, TextInputPurpose};
+use pushrod::layout::SizeHint;
+use pushrod::layout::direction::mirror;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::pointer::PointerShape;
 use pushrod::properties::{
-    Property, core_properties, expect_bool, expect_text, set_core_property, track,
+    Property, core_properties, expect_bool, expect_color, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
 use pushrod::text::boundaries;
@@ -145,6 +147,12 @@ const CAPS_HEIGHT: u32 = 16;
 /// The space between the Caps Lock indicator and the right side of the edit area when there is no
 /// trailing accessory, in pixels.
 const CAPS_INSET: u32 = 6;
+
+/// The room under the edit box for a validation message, in pixels.
+const MESSAGE_ROOM: u32 = 16;
+
+/// How much smaller than the field's font the validation message is, in points.
+const MESSAGE_SHRINK: u16 = 3;
 
 /// The `key_bindings` property value for a field that uses the application's bindings.
 const KEY_BINDINGS_APPLICATION: &str = "application";
@@ -242,6 +250,9 @@ struct Layout {
 #[derive(Debug, Default)]
 struct Metrics {
     label_width: u32,
+    /// How far the text was moved right so a right-to-left field's short text ends at the
+    /// right edge; `0` left to right.
+    shift: i32,
     widths: Vec<u32>,
     line_height: u32,
     /// The caret as drawn at the last paint, in the field's own coordinates.
@@ -309,6 +320,12 @@ pub struct TextField {
     key_bindings: Option<KeyBindings>,
     /// Key presses changed for this field only: a command, or `None` for no command.
     key_overrides: Vec<(Shortcut, Option<EditCommand>)>,
+    /// The validation error shown under the edit box, if any.
+    validation_message: Option<String>,
+    /// The field's height without the message, while the message is shown.
+    field_height: Option<u32>,
+    /// The color of the error outline and message.
+    error_color: Color,
 }
 
 impl Widget for TextField {
@@ -403,6 +420,7 @@ impl Widget for TextField {
             self.warns_of_caps_lock(),
         ));
         list.push(Property::text("key_bindings", self.key_bindings_name()));
+        list.push(Property::color("error_color", self.error_color));
 
         list
     }
@@ -485,6 +503,11 @@ impl Widget for TextField {
 
                 track(self, |w| w.set_key_bindings(bindings))
             }
+            "error_color" => {
+                let color = expect_color(name, value)?;
+
+                track(self, |w| w.error_color = color)
+            }
             _ => set_core_property(self, name, value),
         }
     }
@@ -547,6 +570,14 @@ impl Widget for TextField {
                 .push_str(&strings::text(strings::CAPS_LOCK_ON));
         }
 
+        if let Some(message) = &self.validation_message {
+            if !info.description.is_empty() {
+                info.description.push_str(". ");
+            }
+
+            info.description.push_str(message);
+        }
+
         info.with_name(name)
             .with_value(value)
             .with_selection(TextSelection {
@@ -591,9 +622,16 @@ impl Widget for TextField {
         .min(bounds.w);
 
         if let Some(label) = &self.label {
+            let area = Rect::new(0, 0, label_width.saturating_sub(LABEL_GAP), bounds.h);
+
             paint::text(
                 p,
-                Rect::new(0, 0, label_width.saturating_sub(LABEL_GAP), bounds.h),
+                // Right to left, the label is at the right, before the edit area.
+                if self.is_rtl() {
+                    mirror(area, bounds.w)
+                } else {
+                    area
+                },
                 font,
                 text_color,
                 label,
@@ -604,7 +642,39 @@ impl Widget for TextField {
         let layout = self.layout(label_width);
 
         p.fill_rect(layout.edit, style.background.unwrap_or(Color::WHITE));
-        p.rect(layout.edit, ink);
+
+        if let Some(message) = &self.validation_message {
+            // A two-pixel outline in the error color, and the message under the edit box.
+            let inner = Rect::new(
+                layout.edit.x + 1,
+                layout.edit.y + 1,
+                layout.edit.w.saturating_sub(2),
+                layout.edit.h.saturating_sub(2),
+            );
+            let small = font
+                .font
+                .with_size(font.font.size().saturating_sub(MESSAGE_SHRINK).max(1));
+            let small = TextStyle::new(small, self.error_color, TextJustify::Left);
+            let below = layout.edit.y + layout.edit.h as i32 + RING as i32;
+
+            p.rect(layout.edit, self.error_color);
+            p.rect(inner, self.error_color);
+            paint::text(
+                p,
+                Rect::new(
+                    layout.edit.x,
+                    below,
+                    layout.edit.w,
+                    (bounds.h as i32 - below).max(0) as u32,
+                ),
+                &small,
+                self.error_color,
+                message,
+                Truncate::End,
+            );
+        } else {
+            p.rect(layout.edit, ink);
+        }
 
         if self.state().contains(VisualState::FOCUSED) {
             let ring = Rect::new(
@@ -664,8 +734,15 @@ impl Widget for TextField {
         scroll = scroll.clamp(0, (total - room).max(0));
         self.scroll.set(scroll);
 
+        // Right to left, text shorter than the field ends at its right edge.
+        let shift = if self.is_rtl() {
+            (room - total).max(0)
+        } else {
+            0
+        };
+
         // The text, clipped so it never runs under an accessory.
-        let origin = layout.text.x - scroll;
+        let origin = layout.text.x - scroll + shift;
         let line_y = layout.edit.y + (layout.edit.h as i32 - line_height as i32) / 2;
 
         p.clip(Some(layout.text));
@@ -762,6 +839,7 @@ impl Widget for TextField {
         let mut metrics = self.metrics.borrow_mut();
 
         metrics.label_width = label_width;
+        metrics.shift = shift;
         metrics.widths = widths;
         metrics.line_height = line_height;
         metrics.caret = Some(caret_rect);
@@ -792,6 +870,65 @@ impl Widget for TextField {
             (true, MaskedInputMethod::Off, false) => TextInputPurpose::PasswordHidden,
             (true, MaskedInputMethod::Off, true) => TextInputPurpose::PasswordVisible,
         }
+    }
+
+    /// Reports the size the application asked for.  While a validation message shows, the
+    /// minimum height is the field without the message, so a form layout keeps the field's label
+    /// beside the edit box.
+    ///
+    /// # Arguments
+    ///
+    /// * `_p` - A painter used only to measure; unused.
+    ///
+    /// # Returns
+    ///
+    /// The field's [`SizeHint`].
+    fn size_hint(&self, _p: &mut dyn Painter) -> SizeHint {
+        if let Some(hint) = self.explicit_size_hint() {
+            return hint;
+        }
+
+        let asked = self.requested_size();
+
+        match self.field_height {
+            Some(height) => SizeHint {
+                min: size(asked.w, height.min(asked.h)),
+                ..SizeHint::fixed(asked)
+            },
+            None => SizeHint::fixed(asked),
+        }
+    }
+
+    /// Shows or clears a validation error: a two-pixel outline in the error color around the edit
+    /// box, and the message in small text below it.  While the message shows, the field is
+    /// 16 pixels taller (its layout is asked to make room), and its accessible
+    /// description includes the message.
+    ///
+    /// # Arguments
+    ///
+    /// * `message` - The message, or `None` to clear it.
+    fn set_validation_message(&mut self, message: Option<&str>) {
+        if self.validation_message.as_deref() == message {
+            return;
+        }
+
+        let bounds = self.get_size();
+
+        match (self.field_height, message) {
+            (None, Some(_)) => {
+                self.field_height = Some(bounds.h);
+                self.set_size(size(bounds.w, bounds.h + MESSAGE_ROOM));
+            }
+            (Some(height), None) => {
+                self.field_height = None;
+                self.set_size(size(bounds.w, height));
+            }
+            _ => {}
+        }
+
+        self.validation_message = message.map(str::to_string);
+        self.request_layout();
+        self.set_invalidated(true);
     }
 
     /// Edits the text for typed text and keys, places the caret and selects with the mouse, blinks
@@ -953,6 +1090,9 @@ impl TextField {
             caps_lock_warning: None,
             key_bindings: None,
             key_overrides: Vec::new(),
+            validation_message: None,
+            field_height: None,
+            error_color: Color::ERROR,
         };
 
         field.set_behavior(Behavior::FOCUSABLE);
@@ -1376,6 +1516,29 @@ impl TextField {
         self
     }
 
+    /// Sets the color of the validation error outline and message.
+    ///
+    /// # Arguments
+    ///
+    /// * `color` - The color; [`Color::ERROR`] (dark red) by default.
+    ///
+    /// # Returns
+    ///
+    /// The field.
+    pub fn error_color(mut self, color: Color) -> Self {
+        self.error_color = color;
+        self
+    }
+
+    /// Returns the validation error the field shows.
+    ///
+    /// # Returns
+    ///
+    /// The message, or `None` while the field shows no error.
+    pub fn validation_message(&self) -> Option<&str> {
+        self.validation_message.as_deref()
+    }
+
     /// Returns the text.
     ///
     /// # Returns
@@ -1611,12 +1774,14 @@ impl TextField {
     /// Works out where the parts are for a label of the given width.
     fn layout(&self, label_width: u32) -> Layout {
         let bounds = self.get_size();
+        // A validation message sits below the edit area, in room of its own.
+        let height = self.field_height.unwrap_or(bounds.h).min(bounds.h);
         // Inset by the focus ring, so focusing never moves the edit area.
         let edit = Rect::new(
             (label_width + RING) as i32,
             RING as i32,
             bounds.w.saturating_sub(label_width + 2 * RING),
-            bounds.h.saturating_sub(2 * RING),
+            height.saturating_sub(2 * RING),
         );
         let side = edit.h.saturating_sub(2);
         let leading = match self.leading {
@@ -1655,13 +1820,29 @@ impl TextField {
                     && area.y + area.h as i32 <= edit.y + edit.h as i32
             });
         let right = caps.map_or(trailing.x, |area| area.x) - PADDING as i32;
+        let text = Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side);
+
+        // Right to left, everything is mirrored: the edit area is left of the label, the
+        // leading accessory at the right, the trailing one and the Caps Lock indicator at the
+        // left.
+        if self.is_rtl() {
+            let flip = |rect: Rect| mirror(rect, bounds.w);
+
+            return Layout {
+                edit: flip(edit),
+                leading: flip(leading),
+                trailing: flip(trailing),
+                caps: caps.map(flip),
+                text: flip(text),
+            };
+        }
 
         Layout {
             edit,
             leading,
             trailing,
             caps,
-            text: Rect::new(left, edit.y + 1, (right - left).max(0) as u32, side),
+            text,
         }
     }
 
@@ -1674,8 +1855,8 @@ impl TextField {
     /// click never lands inside a character.
     fn index_at(&self, x: i32) -> usize {
         let layout = self.current_layout();
-        let relative = x - layout.text.x + self.scroll.get();
         let metrics = self.metrics.borrow();
+        let relative = x - layout.text.x + self.scroll.get() - metrics.shift;
         let count = self.chars.len();
         let stops = boundaries::cluster_boundaries(&self.chars);
         // Each stop's index into the widths: the stop itself, or its cluster number when masked.
