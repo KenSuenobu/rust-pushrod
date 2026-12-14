@@ -32,6 +32,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#113] Cache hints, texture memory budget, re-composite-only moves [kenji]
 - [#26] `Engine::on_start`, and `on_close_request` returns `CloseDecision` (`Ui::quit` bypasses) [kenji]
 - [#461] Nightly fuzzing, text editing property tests, and a 64 MiB form decode limit [kenji]
+- [#462] SECURITY.md, cargo-deny job with deny.toml, and weekly Dependabot updates [kenji]
 
 ## [0.4.17] - 2026-12-13
 
