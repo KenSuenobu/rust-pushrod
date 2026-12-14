@@ -117,7 +117,8 @@ def check_file(path):
                 for name in names:
                     if "# Arguments" in text and f"`{name}`" not in text:
                         problems.append(f"{where}: parameter `{name}` not described under `# Arguments`")
-                if "->" in rest and "# Returns" not in text:
+                # Only the function's own return type counts, not a closure bound in a where clause.
+                if "->" in rest.split(" where ", 1)[0] and "# Returns" not in text:
                     problems.append(f"{where}: returns a value but has no `# Returns` section")
         opens, closes = code.count("{"), code.count("}")
         if opens:
