@@ -145,6 +145,10 @@ bitflags! {
         const HOVERED = 1 << 5;
         /// A drag is currently over the `Widget`.
         const DRAG_OVER = 1 << 6;
+        /// The `Widget` has focus but its outline is hidden, because the focus came from the
+        /// pointer (see [`FocusRing`](crate::focus::FocusRing)).  Set by the engine only; the
+        /// state overlay skips the outline while it is set.
+        const FOCUS_HIDDEN = 1 << 7;
     }
 }
 
@@ -832,7 +836,7 @@ pub trait Widget: Any {
     /// Replaces the `Widget`'s visual state flags, and invalidates it only if the change can alter
     /// how it looks.
     ///
-    /// A change to `PRESSED`, `CHECKED`, `INDETERMINATE`, `DISABLED` or `FOCUSED` always repaints,
+    /// A change to `PRESSED`, `CHECKED`, `INDETERMINATE`, `DISABLED`, `FOCUSED` or `FOCUS_HIDDEN` always repaints,
     /// since built-in looks and the state overlay depend on them.  A change to `HOVERED` or
     /// `DRAG_OVER` repaints only if the effective style (see [`Widget::style`]) changed.
     ///
@@ -850,7 +854,8 @@ pub trait Widget: Any {
             | VisualState::CHECKED
             | VisualState::INDETERMINATE
             | VisualState::DISABLED
-            | VisualState::FOCUSED;
+            | VisualState::FOCUSED
+            | VisualState::FOCUS_HIDDEN;
         let appearance = &self.core().appearance;
         let changed_look = appearance.effective(old) != appearance.effective(state);
 

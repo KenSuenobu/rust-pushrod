@@ -36,6 +36,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#461] Nightly fuzzing, text editing property tests, and a 64 MiB form decode limit [kenji]
 - [#462] SECURITY.md, cargo-deny job with deny.toml, and weekly Dependabot updates [kenji]
 - [#456] Panic boundaries: a panic in a live-resize callback no longer unwinds through SDL, and the panic policy is written [kenji]
+- [#465] Keyboard-only focus ring: `FocusRing`, `Engine::set_focus_ring`, and `FocusRingVisibilityChanged` [kenji]
 
 ## [0.4.18] - 2026-12-13
 

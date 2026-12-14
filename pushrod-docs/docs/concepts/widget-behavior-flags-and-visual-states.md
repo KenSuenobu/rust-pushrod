@@ -85,7 +85,7 @@ After a widget's `paint`, Pushrod calls `paint::state_overlay`, which draws the 
 | State | Overlay |
 |---|---|
 | `DISABLED` | A 50% white dither over the whole widget. |
-| `FOCUSED` | A dotted outline, by default two pixels inside the edge (see [The focus outline](#the-focus-outline)). |
+| `FOCUSED` | A dotted outline, by default two pixels inside the edge (see [The focus outline](#the-focus-outline)). Skipped while the engine also sets `FOCUS_HIDDEN`, after a click (see [Focus](./focus.md)). |
 | `INDETERMINATE` | A dotted bar through the middle. |
 
 The other states (`PRESSED`, `CHECKED`, `HOVERED`, `DRAG_OVER`) depend on what the widget is, so the widget draws them itself by reading `self.state()` or, better, the effective `self.style()` in `paint`. Call `set_state` when one changes so the widget is repainted. Applications can restyle every state: see [Per-state appearance](./per-state-appearance.md).
