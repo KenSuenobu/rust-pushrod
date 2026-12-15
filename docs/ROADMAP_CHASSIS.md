@@ -750,13 +750,15 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Acceptance Criteria.**
 
-- Forms look exactly as at run time
-- Widgets don't react in the designer
-- Grid size and visibility adjustable
+- [x] Forms look exactly as at run time
+- [x] Widgets don't react in the designer
+- [x] Grid size and visibility adjustable
 
 **Parallelism / Dependencies.** Not parallelizable. Chassis: 1.3 ([#171](https://github.com/KenSuenobu/rust-pushrod/issues/171)), 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)); Pushrod: Pushrod 6.9 [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) Design-mode hooks for Chassis, Pushrod 6.4 [#63](https://github.com/KenSuenobu/rust-pushrod/issues/63) Form loader: build a form from a file with stable IDs; Extra widgets: extra-widgets 4.14 [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) Canvas view (zoomable surface of items)
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#178). `chassis/src/designer/surface.rs` (`DesignSurface`, `FormFrame`, `build`, `open`, `close`, `show`): the open form is built through the widget registry onto the canvas view's content, in a frame with its title strip, and put in Pushrod design mode; **View ▸ Show Grid**, **Larger Grid**, and **Smaller Grid** change the dotted grid (8 px default). Zoom is held at 100% until Pushrod can draw a widget tree scaled; layout tags and code indicators come with 3.8 and 5.5. Pushrod addition: `pushrod::form::loader::load` is public. Tests in `chassis/tests/surface.rs`; `chassis/examples/screenshot.rs --designer` renders it. Docs: `pushrod-docs/docs/chassis/designing-forms.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, new).
 

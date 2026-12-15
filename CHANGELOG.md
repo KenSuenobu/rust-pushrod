@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-14
+
+### Added
+
+- [#178] Chassis design surface: the open form on a dotted grid, in design mode [kenji]
+
 ## [1.0.3] - 2026-12-14
 
 ### Added

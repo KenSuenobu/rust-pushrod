@@ -29,6 +29,7 @@
 //! | Select All | Ctrl+A | the open form has widgets |
 //! | Toggle Inspector | F4 | always |
 //! | Switch Tab | F12 | a form is open |
+//! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
 //! | Bring to Front, Send to Back, Align | | a widget is selected |
 //! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
 //! | Rename…, Duplicate, Delete Resource…, Copy ID Constant | F2 (Rename…) | a resource is selected in the project drawer |
@@ -103,6 +104,12 @@ pub enum Command {
     ToggleInspector,
     /// Switches between the Designer and Code tabs.
     SwitchTab,
+    /// Shows or hides the design surface's grid.
+    ToggleGrid,
+    /// Makes the design surface's grid the next size up.
+    LargerGrid,
+    /// Makes the design surface's grid the next size down.
+    SmallerGrid,
     /// Brings the selection in front of the other widgets.
     BringToFront,
     /// Sends the selection behind the other widgets.
@@ -160,7 +167,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 29] = [
+    pub const ALL: [Command; 32] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -173,6 +180,9 @@ impl Command {
         Command::SelectAll,
         Command::ToggleInspector,
         Command::SwitchTab,
+        Command::ToggleGrid,
+        Command::LargerGrid,
+        Command::SmallerGrid,
         Command::BringToFront,
         Command::SendToBack,
         Command::Align,
@@ -211,6 +221,9 @@ impl Command {
             Command::SelectAll => "Select All",
             Command::ToggleInspector => "Toggle Inspector",
             Command::SwitchTab => "Switch Tab",
+            Command::ToggleGrid => "Show Grid",
+            Command::LargerGrid => "Larger Grid",
+            Command::SmallerGrid => "Smaller Grid",
             Command::BringToFront => "Bring to Front",
             Command::SendToBack => "Send to Back",
             Command::Align => "Align",
@@ -271,6 +284,9 @@ impl Command {
             | Command::DuplicateResource
             | Command::DeleteResource
             | Command::CopyIdConstant
+            | Command::ToggleGrid
+            | Command::LargerGrid
+            | Command::SmallerGrid
             | Command::BringToFront
             | Command::SendToBack
             | Command::Align
@@ -323,7 +339,11 @@ impl Command {
             | Command::CopyIdConstant => context.project_open && context.resource_selected,
             Command::Undo => context.can_undo,
             Command::Redo => context.can_redo,
-            Command::Paste | Command::SwitchTab => context.form_open,
+            Command::Paste
+            | Command::SwitchTab
+            | Command::ToggleGrid
+            | Command::LargerGrid
+            | Command::SmallerGrid => context.form_open,
             Command::SelectAll => context.form_open && context.widgets > 0,
             Command::Cut
             | Command::Copy
@@ -365,7 +385,17 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(SelectAll),
             ],
         ),
-        ("View", &[Item(ToggleInspector), Item(SwitchTab)]),
+        (
+            "View",
+            &[
+                Item(ToggleInspector),
+                Item(SwitchTab),
+                Separator,
+                Item(ToggleGrid),
+                Item(LargerGrid),
+                Item(SmallerGrid),
+            ],
+        ),
         (
             "Form",
             &[Item(BringToFront), Item(SendToBack), Separator, Item(Align)],

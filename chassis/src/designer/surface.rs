@@ -1,0 +1,652 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! # Design surface
+//!
+//! The Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a
+//! dotted grid, and its widgets do not react: a click selects a widget instead of pressing it.
+//!
+//! ```text
+//!   Designer page
+//!    └── CanvasView        gray, dotted grid every 8 px; scrolls with the wheel
+//!         └── content
+//!              ├── frame   the form's window: a black border and a title strip
+//!              └── form    built from the resource file through the widget registry,
+//!                          in Pushrod design mode
+//! ```
+//!
+//! * **Built from the resource file.**  The form's widgets are created through the widget
+//!   registry ([`app::registry`]) by Pushrod's form loader, the same way
+//!   the generated application builds them, so the form looks exactly as at run time.
+//! * **Shown on the extra-widgets canvas view.**  The canvas supplies the gray background, the
+//!   dotted grid, and scrolling: the wheel scrolls, Shift+wheel scrolls sideways, and dragging
+//!   with the middle button pans.  The form sits [`FORM_MARGIN`] pixels in from the canvas's
+//!   upper left-hand corner, in a [`FormFrame`]: the window it opens in, with a light gray
+//!   background, a black border, and a white title strip naming the form.
+//! * **In Pushrod design mode.**  Design mode takes every input event meant for the form, so
+//!   no widget reacts: a click selects instead of activating, and Pushrod's overlay draws the
+//!   selection outline, its handles, and the alignment guides over the form.
+//! * **Grid size and visibility.**  The grid starts at [`DEFAULT_GRID`] pixels.  **View ▸ Show
+//!   Grid** hides or shows it, and **View ▸ Larger Grid** and **View ▸ Smaller Grid** step through
+//!   [`GRID_SIZES`].  The status bar shows the size.
+//! * **Zoom.**  The surface is shown at 100% ([`ZOOM`]).  Pushrod cannot yet draw a widget tree
+//!   scaled, so the canvas's Ctrl+wheel zoom is held at 100% to keep the form exact.
+//!
+//! [`DesignSurface`] is the model, with no widgets, so it is tested on its own; [`build`] adds
+//! the canvas, [`open`] builds a form on it, and [`show`] makes the canvas match the model.
+//!
+//! ```mermaid
+//! flowchart LR
+//!     file[Resource file] --> loader[Form loader and widget registry]
+//!     loader --> form[The form's widgets]
+//!     form --> canvas[Canvas content]
+//!     form --> design[Pushrod design mode]
+//!     design --> select[Clicks select]
+//!     design --> overlay[Selection overlay]
+//!     view[View menu] --> grid[Grid size and visibility]
+//!     grid --> canvas
+//! ```
+
+use pushrod::cache::WidgetCache;
+use pushrod::color::Color;
+use pushrod::composite::Composite;
+use pushrod::design::DesignMode;
+use pushrod::engine::Engine;
+use pushrod::error::Result;
+use pushrod::font::Font;
+use pushrod::form::FormFile;
+use pushrod::form::loader::{self, FormHandle};
+use pushrod::geometry::{Point, Rect, Size, point, size};
+use pushrod::layout::{ChildInfo, Layout, SizeHint};
+use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
+use pushrod::widget::{Widget, WidgetCore, WidgetId};
+use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView, CanvasViewCallbacks};
+use pushrod_widgets::container::Container;
+
+use crate::app;
+use crate::workspace;
+
+/// The grid size a form starts with, in pixels.
+pub const DEFAULT_GRID: u32 = app::DEFAULT_GRID;
+
+/// The grid sizes **Larger Grid** and **Smaller Grid** step through, in pixels, smallest first.
+pub const GRID_SIZES: [u32; 5] = [4, 8, 12, 16, 24];
+
+/// How far in from the canvas's upper left-hand corner the form sits, in pixels.
+pub const FORM_MARGIN: i32 = 48;
+
+/// The smallest area the canvas covers, in pixels, so the grid fills the editor around a small
+/// form.
+pub const MIN_CONTENT: Size = Size { w: 2400, h: 1600 };
+
+/// The zoom factor the surface is shown at: 100%.
+pub const ZOOM: f32 = 1.0;
+
+/// The gray behind the form: the editor's color, as in the mockup.
+pub const CANVAS_COLOR: Color = workspace::EDITOR_COLOR;
+
+/// The height of the title strip above the form, in pixels, the line under it included.
+pub const TITLE_H: u32 = 24;
+
+/// The width of the frame's border, in pixels.
+pub const FRAME_BORDER: u32 = 1;
+
+/// The color behind the form, as in the mockup: the light gray of a dialog.
+pub const FORM_BACKGROUND: Color = Color::RGB(235, 235, 235);
+
+/// The color of the title strip, as in the mockup.
+pub const TITLE_BACKGROUND: Color = Color::WHITE;
+
+/// The frame's border, the line under the title, and the title.
+pub const FRAME_INK: Color = Color::BLACK;
+
+/// The size of the title's font, in points.
+const TITLE_SIZE: u16 = 14;
+
+/// The design surface's settings, and the form built on it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DesignSurface {
+    /// The grid's spacing, in pixels: one of [`GRID_SIZES`].
+    grid: u32,
+    /// `true` while the grid is shown.
+    grid_visible: bool,
+    /// The form built on the surface; `None` when no form is shown.
+    form: Option<FormHandle>,
+}
+
+impl Default for DesignSurface {
+    /// A surface with no form, and the grid shown at [`DEFAULT_GRID`] pixels.
+    ///
+    /// # Returns
+    ///
+    /// The surface.
+    fn default() -> Self {
+        Self {
+            grid: DEFAULT_GRID,
+            grid_visible: true,
+            form: None,
+        }
+    }
+}
+
+impl DesignSurface {
+    /// Creates a surface with no form, and the grid shown at [`DEFAULT_GRID`] pixels.
+    ///
+    /// # Returns
+    ///
+    /// The surface.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the grid's spacing.
+    ///
+    /// # Returns
+    ///
+    /// The spacing in pixels, whether or not the grid is shown.
+    pub fn grid(&self) -> u32 {
+        self.grid
+    }
+
+    /// Returns whether the grid is shown.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it is shown.
+    pub fn grid_visible(&self) -> bool {
+        self.grid_visible
+    }
+
+    /// Shows the grid if it is hidden, and hides it if it is shown, as **View ▸ Show Grid** does.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the grid is now shown.
+    pub fn toggle_grid(&mut self) -> bool {
+        self.grid_visible = !self.grid_visible;
+        self.grid_visible
+    }
+
+    /// Makes the grid the next size up in [`GRID_SIZES`], as **View ▸ Larger Grid** does.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the size changed; `false` if it was already the largest.
+    pub fn larger_grid(&mut self) -> bool {
+        match GRID_SIZES.iter().find(|&&size| size > self.grid) {
+            Some(&next) => {
+                self.grid = next;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Makes the grid the next size down in [`GRID_SIZES`], as **View ▸ Smaller Grid** does.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the size changed; `false` if it was already the smallest.
+    pub fn smaller_grid(&mut self) -> bool {
+        match GRID_SIZES.iter().rev().find(|&&size| size < self.grid) {
+            Some(&next) => {
+                self.grid = next;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Returns the grid the canvas draws.
+    ///
+    /// # Returns
+    ///
+    /// Dots every [`grid`](Self::grid) pixels, or no grid while it is hidden.
+    pub fn canvas_grid(&self) -> CanvasGrid {
+        if self.grid_visible {
+            CanvasGrid::Dots { spacing: self.grid }
+        } else {
+            CanvasGrid::None
+        }
+    }
+
+    /// Returns the form built on the surface.
+    ///
+    /// # Returns
+    ///
+    /// The form's handle, mapping its object numbers and names to widget IDs; `None` when no
+    /// form is shown.
+    pub fn form(&self) -> Option<&FormHandle> {
+        self.form.as_ref()
+    }
+}
+
+/// Returns where the form sits on the canvas: inside its frame, under the title strip.
+///
+/// # Returns
+///
+/// The form's upper left-hand corner, in canvas content coordinates.
+pub fn form_origin() -> Point {
+    let border = FRAME_BORDER as i32;
+
+    point(FORM_MARGIN + border, FORM_MARGIN + border + TITLE_H as i32)
+}
+
+/// Returns where the frame around a form sits on the canvas.
+///
+/// # Arguments
+///
+/// * `form` - The form's size.
+///
+/// # Returns
+///
+/// The frame's rectangle, in canvas content coordinates: [`FORM_MARGIN`] in from the corner,
+/// and as large as the form plus the border and the title strip.
+pub fn frame_bounds(form: Size) -> Rect {
+    Rect::new(
+        FORM_MARGIN,
+        FORM_MARGIN,
+        form.w + 2 * FRAME_BORDER,
+        form.h + 2 * FRAME_BORDER + TITLE_H,
+    )
+}
+
+/// Returns how large the canvas's content is for a form: the form in its frame with
+/// [`FORM_MARGIN`] on every side, and never smaller than [`MIN_CONTENT`].
+///
+/// # Arguments
+///
+/// * `form` - The form's size; `None` when no form is shown.
+///
+/// # Returns
+///
+/// The content size, in pixels.
+pub fn content_size(form: Option<Size>) -> Size {
+    let margin = 2 * FORM_MARGIN as u32;
+    let frame = form.map_or(size(0, 0), |form| {
+        let bounds = frame_bounds(form);
+
+        size(bounds.w, bounds.h)
+    });
+
+    size(
+        (frame.w + margin).max(MIN_CONTENT.w),
+        (frame.h + margin).max(MIN_CONTENT.h),
+    )
+}
+
+/// The window a form opens in, drawn around the form on the design surface: a light gray
+/// background behind the form, a black border, and a white title strip with the form's name.  It is
+/// not part of the form, and is hidden while no form is shown.
+#[derive(Debug)]
+pub struct FormFrame {
+    /// Position, size, flags, and state.
+    core: WidgetCore,
+    /// The title: the form's name.
+    title: String,
+}
+
+impl FormFrame {
+    /// Creates a hidden frame with no title.
+    ///
+    /// # Returns
+    ///
+    /// The frame.
+    pub fn new() -> Self {
+        let mut frame = Self {
+            core: WidgetCore::new(point(0, 0), size(0, 0)),
+            title: String::new(),
+        };
+
+        frame.set_hidden(true);
+        frame
+    }
+
+    /// Returns the title.
+    ///
+    /// # Returns
+    ///
+    /// The form's name; empty until a form is shown.
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    /// Changes the title, and repaints the frame if it changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `title` - The form's name.
+    pub fn set_title(&mut self, title: &str) {
+        if self.title != title {
+            self.title = title.to_string();
+            self.set_invalidated(true);
+        }
+    }
+}
+
+impl Default for FormFrame {
+    /// Creates a hidden frame with no title.
+    ///
+    /// # Returns
+    ///
+    /// The frame.
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Widget for FormFrame {
+    /// Returns the frame's core state.
+    ///
+    /// # Returns
+    ///
+    /// The `WidgetCore`.
+    fn core(&self) -> &WidgetCore {
+        &self.core
+    }
+
+    /// Returns the frame's core state for changing.
+    ///
+    /// # Returns
+    ///
+    /// The `WidgetCore`.
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.core
+    }
+
+    /// Draws the background, the white title strip with the title centered in it, the line
+    /// under the strip, and the border.  Flat, as Pushrod draws everything: no shadow, gradient, or rounding.
+    ///
+    /// # Arguments
+    ///
+    /// * `p` - The painter, targeting the frame.
+    fn paint(&self, p: &mut dyn Painter) {
+        let extent = self.get_size();
+        let border = FRAME_BORDER as i32;
+        let strip = TITLE_H.saturating_sub(1);
+        let style = TextStyle::new(
+            Font::default().with_size(TITLE_SIZE),
+            FRAME_INK,
+            TextJustify::Center,
+        );
+        let line = p.line_height(&style).min(strip);
+
+        paint::fill(p, FORM_BACKGROUND);
+        p.fill_rect(
+            Rect::new(0, 0, extent.w, (border as u32) + strip),
+            TITLE_BACKGROUND,
+        );
+        paint::border(p, extent, FRAME_INK, FRAME_BORDER as u8);
+        paint::text(
+            p,
+            Rect::new(
+                border,
+                border + ((strip - line) / 2) as i32,
+                extent.w.saturating_sub(2 * FRAME_BORDER),
+                line,
+            ),
+            &style,
+            FRAME_INK,
+            &self.title,
+            Truncate::End,
+        );
+        p.fill_rect(
+            Rect::new(
+                border,
+                border + strip as i32,
+                extent.w.saturating_sub(2 * FRAME_BORDER),
+                1,
+            ),
+            FRAME_INK,
+        );
+    }
+}
+
+/// The IDs of the design surface's widgets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SurfaceIds {
+    /// The canvas view filling the Designer page.
+    pub canvas: WidgetId,
+    /// The canvas's content, which the form is built into.
+    pub content: WidgetId,
+    /// The frame drawn around the form, under it.
+    pub frame: WidgetId,
+}
+
+/// The Designer page's layout: the canvas fills the page.
+#[derive(Debug)]
+pub struct SurfaceLayout;
+
+impl Layout for SurfaceLayout {
+    /// Measures the page: whatever size it is given.
+    ///
+    /// # Arguments
+    ///
+    /// * `_children` - The visible children.
+    /// * `available` - The page's size.
+    ///
+    /// # Returns
+    ///
+    /// A size hint that takes the available size.
+    fn measure(&self, _children: &[ChildInfo], available: Size) -> SizeHint {
+        SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
+    }
+
+    /// Gives every child, the canvas, the whole page.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - The canvas.
+    /// * `bounds` - The page's area.
+    ///
+    /// # Returns
+    ///
+    /// One rectangle per child.
+    fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
+        children.iter().map(|_| bounds).collect()
+    }
+}
+
+/// Adds the design surface to the Designer page: a gray canvas with the dotted grid of a new
+/// [`DesignSurface`], filling the page, and holding its zoom at [`ZOOM`].
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `page` - The Designer page.
+///
+/// # Returns
+///
+/// The surface's widget IDs.
+pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> SurfaceIds {
+    let extent = engine
+        .widgets()
+        .get(page)
+        .map_or(size(0, 0), |p| p.get_size());
+
+    if let Some(page) = engine.widgets().get_mut(page) {
+        page.set_layout(Box::new(SurfaceLayout));
+    }
+
+    let mut canvas = CanvasView::new(content_size(None))
+        .grid(DesignSurface::new().canvas_grid())
+        .zoom(ZOOM)
+        .size(extent.w, extent.h);
+
+    canvas.set_color(CANVAS_COLOR);
+
+    let canvas = engine.add_child_widget(page, canvas);
+    let content = content_of(engine.widgets(), canvas).unwrap_or(canvas);
+    // Added first, so every form built later is drawn over it.
+    let frame = engine.add_child_widget(content, FormFrame::new());
+
+    // The canvas's own overlay draws its items' handles over the whole view, and would take
+    // the presses meant for the form.  The form is not a canvas item (the canvas would take its
+    // buttons' default and cancel behaviors away, changing their look), so the overlay has
+    // nothing to draw; Pushrod's design overlay draws the form's selection instead.
+    let overlay = engine
+        .widgets()
+        .get_as::<CanvasView>(canvas)
+        .and_then(|view| view.part_list().get("overlay"));
+
+    if let Some(overlay) = overlay.and_then(|id| engine.widgets().get_mut(id)) {
+        overlay.set_hidden(true);
+    }
+
+    // Pushrod cannot draw a widget tree scaled, so Ctrl+wheel must not zoom the form's frame
+    // away from its widgets.
+    engine.on_view_change(canvas, |_state, ui, canvas, zoom, _offset| {
+        if zoom != ZOOM
+            && let Some(view) = ui.widgets().get_as_mut::<CanvasView>(canvas)
+        {
+            view.set_zoom(ZOOM);
+        }
+    });
+
+    SurfaceIds {
+        canvas,
+        content,
+        frame,
+    }
+}
+
+/// Returns the widget a canvas's content is placed in.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `canvas` - The canvas view.
+///
+/// # Returns
+///
+/// The content of the canvas's container, or `None` if the canvas has no container yet.
+fn content_of(cache: &WidgetCache, canvas: WidgetId) -> Option<WidgetId> {
+    let container = cache
+        .get_as::<CanvasView>(canvas)?
+        .part_list()
+        .get("container")?;
+
+    cache.get_as::<Container>(container).map(Container::content)
+}
+
+/// Shows a form on the surface: takes the form shown before off it, then builds the new one
+/// from the resource file through the widget registry, places it in its frame
+/// ([`form_origin`]), sizes the frame and the canvas for it, and turns Pushrod design mode on
+/// for it.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The surface's widgets.
+/// * `surface` - The surface; it remembers the form built.
+/// * `file` - The resource file; `None` when no project is open.
+/// * `form` - The form's name; `None` to show no form.
+///
+/// # Returns
+///
+/// `true` if a form is now shown; `false` if there is no file or no form to show, or the
+/// resource file does not hold the form.
+///
+/// # Errors
+///
+/// The form loader's error if the form cannot be built (a widget type that is not registered,
+/// or a property that is wrong).  The surface is then empty.
+pub fn open(
+    cache: &mut WidgetCache,
+    ids: &SurfaceIds,
+    surface: &mut DesignSurface,
+    file: Option<&FormFile>,
+    form: Option<&str>,
+) -> Result<bool> {
+    close(cache, ids, surface);
+
+    let (Some(file), Some(name)) = (file, form) else {
+        return Ok(false);
+    };
+
+    if file.form(name).is_none() {
+        return Ok(false);
+    }
+
+    let handle = loader::load(cache, &app::registry(), ids.content, file, name)?;
+    let root = handle.root();
+    let extent = cache.get(root).map(|w| w.get_size());
+
+    if let Some(widget) = cache.get_mut(root) {
+        widget.set_origin(form_origin());
+    }
+
+    if let Some(canvas) = cache.get_as_mut::<CanvasView>(ids.canvas) {
+        canvas.set_content_size(content_size(extent));
+    }
+
+    if let (Some(extent), Some(frame)) = (extent, cache.get_as_mut::<FormFrame>(ids.frame)) {
+        let bounds = frame_bounds(extent);
+
+        frame.set_title(name);
+        frame.set_origin(point(bounds.x, bounds.y));
+        frame.set_size(size(bounds.w, bounds.h));
+        frame.set_hidden(false);
+    }
+
+    cache.set_design_mode(Some(DesignMode::new(root)))?;
+    surface.form = Some(handle);
+    Ok(true)
+}
+
+/// Takes the shown form off the surface: turns design mode off, removes the form's widgets, and
+/// hides its frame.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The surface's widgets.
+/// * `surface` - The surface.
+pub fn close(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &mut DesignSurface) {
+    if let Some(frame) = cache.get_mut(ids.frame)
+        && !frame.is_hidden()
+    {
+        frame.set_hidden(true);
+    }
+
+    let Some(handle) = surface.form.take() else {
+        return;
+    };
+
+    // Turning design mode off cannot fail.
+    let _ = cache.set_design_mode(None);
+    // A form already gone is simply gone.
+    let _ = cache.remove(handle.root());
+
+    if let Some(canvas) = cache.get_as_mut::<CanvasView>(ids.canvas) {
+        canvas.set_content_size(content_size(None));
+    }
+}
+
+/// Makes the canvas match the model: draws the grid at its size, or none while it is hidden.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The surface's widgets.
+/// * `surface` - The surface.
+pub fn show(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &DesignSurface) {
+    let grid = surface.canvas_grid();
+
+    if let Some(canvas) = cache.get_as_mut::<CanvasView>(ids.canvas)
+        && canvas.get_grid() != grid
+    {
+        canvas.set_grid(grid);
+    }
+}
