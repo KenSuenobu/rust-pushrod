@@ -40,6 +40,17 @@ fn samples_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/forms/v1")
 }
 
+/// The bytes of a committed sample, built into the test binary so the tests that check them need
+/// no file system access (Miri's isolation blocks it).
+fn committed(name: &str) -> &'static [u8] {
+    match name {
+        "minimal.prsc" => include_bytes!("forms/v1/minimal.prsc"),
+        "contact_form.prsc" => include_bytes!("forms/v1/contact_form.prsc"),
+        "resources.prsc" => include_bytes!("forms/v1/resources.prsc"),
+        _ => panic!("{name} is not a committed sample"),
+    }
+}
+
 /// The smallest useful file: one form holding one empty panel.  It has no resource section, so
 /// its header is 56 bytes long.
 fn minimal() -> FormFile {
@@ -251,9 +262,7 @@ fn samples() -> Vec<(&'static str, FormFile)> {
 #[test]
 fn every_committed_version_1_sample_loads_and_keeps_its_meaning() {
     for (name, built) in samples() {
-        let path = samples_dir().join(name);
-        let bytes =
-            std::fs::read(&path).unwrap_or_else(|e| panic!("{} is committed: {e}", path.display()));
+        let bytes = committed(name);
 
         assert_eq!(&bytes[0..4], b"PRSC", "{name}: magic");
         assert_eq!(
@@ -262,13 +271,14 @@ fn every_committed_version_1_sample_loads_and_keeps_its_meaning() {
             "{name}: a version-1 file"
         );
 
-        let loaded = FormFile::from_bytes(&bytes).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let loaded = FormFile::from_bytes(bytes).unwrap_or_else(|e| panic!("{name}: {e}"));
 
         assert_eq!(loaded, built, "{name}: reads back as written");
     }
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn every_file_in_the_samples_directory_loads() {
     // A sample added later (by a 1.x release) is checked too, even before it gets its own test.
     let mut count = 0;
@@ -289,7 +299,7 @@ fn every_file_in_the_samples_directory_loads() {
 #[test]
 fn the_samples_cover_both_header_lengths() {
     let header = |name: &str| {
-        let bytes = std::fs::read(samples_dir().join(name)).unwrap();
+        let bytes = committed(name);
 
         u16::from_le_bytes([bytes[6], bytes[7]])
     };
