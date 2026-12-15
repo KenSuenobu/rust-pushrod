@@ -427,6 +427,12 @@ pub struct HeadlessBackend {
     /// The pretend operating system's locale tag, such as `de-DE`, which
     /// [`Backend::system_locale`] reports; `None` by default, so the locale is left as it is.
     pub system_locale: Option<String>,
+    /// The pretend operating system's display preferences, which
+    /// [`Backend::watch_system_preferences`] reports; `None` by default, so the engine keeps its
+    /// defaults.  Change them while running with [`HeadlessBackend::set_system_preferences`].
+    pub system_preferences: Option<crate::preferences::SystemPreferences>,
+    /// How many times the engine called [`Backend::watch_system_preferences`].
+    pub preference_watches: usize,
     /// The pointer the engine last asked for ([`Backend::set_pointer`]); `None` until it asks.
     pub pointer: Option<PointerRequest>,
     /// How many times the engine asked for a pointer.
@@ -485,6 +491,17 @@ impl HeadlessBackend {
     pub fn set_scale_factor(&mut self, scale: f32) {
         self.scale = sanitize_scale(scale);
         self.push_event(InputEvent::ScaleChanged(self.scale));
+    }
+
+    /// Changes the pretend operating system's display preferences and queues
+    /// [`InputEvent::PreferencesChanged`], as a real backend does when the user changes them.
+    ///
+    /// # Arguments
+    ///
+    /// * `preferences` - The new preferences.
+    pub fn set_system_preferences(&mut self, preferences: crate::preferences::SystemPreferences) {
+        self.system_preferences = Some(preferences);
+        self.push_event(InputEvent::PreferencesChanged(preferences));
     }
 
     /// Simulates the GPU losing the contents of its render targets, as `SDL2` reports with
@@ -633,6 +650,18 @@ impl Backend for HeadlessBackend {
     /// [`HeadlessBackend::system_locale`].
     fn system_locale(&self) -> Option<String> {
         self.system_locale.clone()
+    }
+
+    /// Returns the pretend operating system's display preferences, and counts the call in
+    /// [`HeadlessBackend::preference_watches`].  Changes arrive through
+    /// [`HeadlessBackend::set_system_preferences`].
+    ///
+    /// # Returns
+    ///
+    /// [`HeadlessBackend::system_preferences`].
+    fn watch_system_preferences(&mut self) -> Option<crate::preferences::SystemPreferences> {
+        self.preference_watches += 1;
+        self.system_preferences
     }
 
     /// Records the minimum size in [`HeadlessBackend::minimum_size`].

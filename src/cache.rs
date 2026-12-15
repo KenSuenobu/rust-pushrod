@@ -66,6 +66,7 @@ mod modal;
 mod parts;
 mod pointer;
 mod popup;
+mod preferences;
 mod scroll;
 mod tooltip;
 mod touch;
@@ -170,6 +171,9 @@ pub struct WidgetCache {
     direction: crate::layout::LayoutDirection,
     /// The tooltip box and the pointer's rest; see [`WidgetCache::set_tooltip_box`].
     tooltips: tooltip::TooltipState,
+    /// The followed system preferences, the last reading, and what is applied; see
+    /// [`WidgetCache::set_system_preferences`].
+    preferences: preferences::PreferenceState,
 }
 
 impl std::fmt::Debug for WidgetCache {
@@ -246,6 +250,7 @@ impl WidgetCache {
             pointer: pointer::PointerState::default(),
             layers: layers::LayerState::default(),
             direction: crate::layout::LayoutDirection::FromLocale,
+            preferences: preferences::PreferenceState::default(),
         }
     }
 
@@ -493,6 +498,7 @@ impl WidgetCache {
         widget.core_mut().id = id;
         widget.core_mut().parent = parent;
         widget.core_mut().rtl = self.resolve_direction(widget.as_ref(), parent);
+        widget.core_mut().high_contrast = self.high_contrast();
         widget.set_invalidated(true);
         widget.request_layout();
 

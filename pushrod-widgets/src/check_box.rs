@@ -55,6 +55,10 @@ pub const BOX_SIZE: u32 = 14;
 /// The gap between the box and the label, in pixels.
 const GAP: i32 = 6;
 
+/// How far inside the box's edge the solid square of a checked box starts in high contrast:
+/// the 2-pixel frame and a 2-pixel gap.
+const HIGH_CONTRAST_MARK_INSET: u32 = 4;
+
 /// A check box with a label and an optional indeterminate state.
 ///
 /// See the [module documentation](self) for its behavior.
@@ -199,8 +203,10 @@ impl Widget for CheckBox {
 
     /// Draws the box (white inside, black frame), its mark, and the label.
     ///
-    /// The mark is a check when checked, a dash when indeterminate, and nothing otherwise; while
-    /// pressed the box is black and the mark is white.  Colors set with [`Widget::set_style`] for the current
+    /// The mark is a check when checked (a solid square in high contrast), a dash when
+    /// indeterminate, and nothing otherwise; while pressed the box is black and the mark is
+    /// white.  The frame is the style's border width wide (one pixel by default, two in high
+    /// contrast).  Colors set with [`Widget::set_style`] for the current
     /// state override the label's color and the frame's color.
     ///
     /// # Arguments
@@ -220,10 +226,23 @@ impl Widget for CheckBox {
         let (inside, mark) = paint::pressed_colors(self.is_pressed(), Color::WHITE, Color::BLACK);
 
         p.fill_rect(square, inside);
-        p.rect(square, frame);
+        paint::border_rect(p, square, frame, style.border_width.unwrap_or(1));
 
         // The mark stays while pressed, inverted (white on black) like the box.
-        if self.indeterminate {
+        if self.is_high_contrast() && self.checked && !self.indeterminate {
+            // High contrast marks a checked box with a solid square, as the mockup shows.
+            let inset = HIGH_CONTRAST_MARK_INSET;
+
+            p.fill_rect(
+                Rect::new(
+                    square.x + inset as i32,
+                    square.y + inset as i32,
+                    square.w.saturating_sub(inset * 2),
+                    square.h.saturating_sub(inset * 2),
+                ),
+                mark,
+            );
+        } else if self.indeterminate {
             p.fill_rect(
                 Rect::new(
                     square.x + 3,

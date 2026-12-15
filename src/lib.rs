@@ -99,6 +99,7 @@ pub mod layout;
 pub mod locale;
 pub mod paint;
 pub mod pointer;
+pub mod preferences;
 pub mod prelude;
 pub mod properties;
 pub mod registry;

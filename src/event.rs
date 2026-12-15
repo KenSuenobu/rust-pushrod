@@ -492,6 +492,8 @@ pub enum EngineEventKind {
     DesignSelectionChanged,
     /// See [`EngineEvent::DesignChanged`].
     DesignChanged,
+    /// See [`EngineEvent::PreferencesChanged`].
+    PreferencesChanged,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1100,6 +1102,17 @@ pub enum EngineEvent {
         /// What changed.
         kind: DesignChangeKind,
     },
+    /// The operating system's display preferences changed (high contrast, reduced motion, text
+    /// size, or dark appearance), as the backend reported them or the application set them with
+    /// [`Engine::set_system_preferences`](crate::engine::Engine::set_system_preferences).
+    /// Sent for every change, whether or not the application follows that preference; the
+    /// followed ones are already applied.  See the [`preferences`](crate::preferences) module.
+    PreferencesChanged {
+        /// The preferences that changed.
+        changed: crate::preferences::Preferences,
+        /// The whole new reading.
+        preferences: crate::preferences::SystemPreferences,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1205,6 +1218,7 @@ impl EngineEvent {
             EngineEvent::DesignModeChanged { .. } => EngineEventKind::DesignModeChanged,
             EngineEvent::DesignSelectionChanged { .. } => EngineEventKind::DesignSelectionChanged,
             EngineEvent::DesignChanged { .. } => EngineEventKind::DesignChanged,
+            EngineEvent::PreferencesChanged { .. } => EngineEventKind::PreferencesChanged,
         }
     }
 }

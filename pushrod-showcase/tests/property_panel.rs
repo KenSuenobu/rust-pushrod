@@ -33,18 +33,13 @@ fn start(page: &str) -> Harness {
     let mut engine: Engine<ShowcaseState> = Engine::new(size(WINDOW_W, WINDOW_H), 30);
     let mut state = shell::build(&mut engine, None);
 
+    assert!(state.registry.find(page).is_some(), "no page named {page}");
+
+    // The first idle pass opens the page, as the tour does: its button may be below the end of
+    // the page list in this window.
+    state.start_page = Some(page.to_string());
     engine.run_idle(&mut state);
     settle(&mut engine);
-
-    let index = state.registry.find(page).unwrap();
-    let (button, _) = state
-        .buttons
-        .iter()
-        .copied()
-        .find(|(_, i)| *i == index)
-        .unwrap();
-
-    click(&mut engine, &mut state, button);
     (engine, state)
 }
 

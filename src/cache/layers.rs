@@ -513,23 +513,27 @@ impl WidgetCache {
 
         let cache = &self.cache;
         let widget: &dyn Widget = cache[id as usize].as_ref();
+        let adjust = self.paint_adjust();
         let image = backend.render_to_image(size, scale, &mut |p| {
-            paint::with_painting_direction(widget.is_rtl(), || {
-                widget.paint(p);
-                paint::state_overlay(p, widget);
-            });
-
-            for &(member, offset, clip) in &members {
-                let part: &dyn Widget = cache[member as usize].as_ref();
-                let mut merged = MergedPainter::new(p, offset, part.get_size(), clip);
-
-                paint::with_painting_direction(part.is_rtl(), || {
-                    part.paint(&mut merged);
-                    paint::state_overlay(&mut merged, part);
+            // High contrast and the text scale apply to the picture as to the window.
+            adjust.run(p, |p| {
+                paint::with_painting_direction(widget.is_rtl(), || {
+                    widget.paint(p);
+                    paint::state_overlay(p, widget);
                 });
-            }
 
-            p.clip(None);
+                for &(member, offset, clip) in &members {
+                    let part: &dyn Widget = cache[member as usize].as_ref();
+                    let mut merged = MergedPainter::new(p, offset, part.get_size(), clip);
+
+                    paint::with_painting_direction(part.is_rtl(), || {
+                        part.paint(&mut merged);
+                        paint::state_overlay(&mut merged, part);
+                    });
+                }
+
+                p.clip(None);
+            });
         })?;
 
         self.queue_event(Event::Engine(EngineEvent::WidgetRendered { id }));
@@ -703,33 +707,37 @@ impl WidgetCache {
 
         let cache = &self.cache;
         let widget: &dyn Widget = cache[host as usize].as_ref();
+        let adjust = self.paint_adjust();
 
         backend.paint_widget(host, size, &mut |p| {
-            paint::with_painting_direction(widget.is_rtl(), || {
-                widget.paint(p);
-                paint::state_overlay(p, widget);
-            });
-
-            for member in members {
-                let Some(clip) = member.clip else {
-                    continue;
-                };
-                let part: &dyn Widget = cache[member.id as usize].as_ref();
-                let mut merged = MergedPainter::new(p, member.offset, part.get_size(), clip);
-
-                paint::with_painting_direction(part.is_rtl(), || {
-                    part.paint(&mut merged);
-                    paint::state_overlay(&mut merged, part);
+            // High contrast and the text scale (see the `preferences` module) adjust every call.
+            adjust.run(p, |p| {
+                paint::with_painting_direction(widget.is_rtl(), || {
+                    widget.paint(p);
+                    paint::state_overlay(p, widget);
                 });
 
-                if merged.inexact {
-                    inexact.push(member.id);
-                }
-            }
+                for member in members {
+                    let Some(clip) = member.clip else {
+                        continue;
+                    };
+                    let part: &dyn Widget = cache[member.id as usize].as_ref();
+                    let mut merged = MergedPainter::new(p, member.offset, part.get_size(), clip);
 
-            if !members.is_empty() {
-                p.clip(None);
-            }
+                    paint::with_painting_direction(part.is_rtl(), || {
+                        part.paint(&mut merged);
+                        paint::state_overlay(&mut merged, part);
+                    });
+
+                    if merged.inexact {
+                        inexact.push(member.id);
+                    }
+                }
+
+                if !members.is_empty() {
+                    p.clip(None);
+                }
+            });
         });
 
         let physical = to_physical_size(size, backend.scale_factor());

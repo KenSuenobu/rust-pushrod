@@ -23,6 +23,7 @@ use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits};
 use crate::input::{InputContext, Wake, to_input_events, touch_device_type, types_to_disable};
 use crate::painter::{Sdl2Painter, to_sdl_color, to_sdl_rect};
+use crate::preferences::{PreferenceWatch, WATCH_INTERVAL, read_system_preferences};
 use crate::scale::{blit_rects, window_scale};
 use crate::texture::TextureStore;
 use pushrod::backend::{Backend, Waker};
@@ -35,6 +36,7 @@ use pushrod::image::Image;
 use pushrod::input::{InputEvent, TextInputPurpose};
 use pushrod::paint::{CachePolicy, Painter};
 use pushrod::pointer::PointerRequest;
+use pushrod::preferences::SystemPreferences;
 use pushrod::state::WindowPlacement;
 use pushrod::widget::WidgetId;
 use sdl2::EventPump;
@@ -240,6 +242,9 @@ pub struct Sdl2Backend {
     /// The scale factor set by [`Sdl2Backend::simulate_scale_factor`], used instead of the
     /// window's own until cleared.
     simulated_scale: Option<f32>,
+    /// The thread reading the system preferences again, once the engine asked for them
+    /// ([`Backend::watch_system_preferences`]).
+    preferences: Option<PreferenceWatch>,
 }
 
 impl Drop for Sdl2Backend {
@@ -544,6 +549,7 @@ impl Sdl2Backend {
             reported: HashSet::new(),
             simulated: Vec::new(),
             simulated_scale: None,
+            preferences: None,
         })
     }
 
@@ -748,6 +754,25 @@ impl Backend for Sdl2Backend {
         sdl2::locale::get_preferred_locales()
             .next()
             .map(|locale| locale.to_string())
+    }
+
+    /// Reads the system preferences with the platform's settings tool (see the
+    /// [`preferences`](crate::preferences) module), and starts a thread that reads them again
+    /// every [`WATCH_INTERVAL`](crate::preferences::WATCH_INTERVAL); [`Backend::poll_events`]
+    /// delivers each change.  A second call only reads them again.
+    fn watch_system_preferences(&mut self) -> Option<SystemPreferences> {
+        let now = read_system_preferences();
+
+        if self.preferences.is_none() {
+            self.preferences = PreferenceWatch::start(
+                now,
+                WATCH_INTERVAL,
+                read_system_preferences,
+                self.waker.clone(),
+            );
+        }
+
+        Some(now)
     }
 
     /// A failure is reported through [`Backend::take_notices`].
@@ -984,6 +1009,14 @@ impl Backend for Sdl2Backend {
         if scale != self.scale {
             self.scale = scale;
             events.push(InputEvent::ScaleChanged(scale));
+        }
+
+        if let Some(preferences) = self
+            .preferences
+            .as_ref()
+            .and_then(PreferenceWatch::take_change)
+        {
+            events.push(InputEvent::PreferencesChanged(preferences));
         }
 
         events

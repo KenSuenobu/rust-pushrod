@@ -680,6 +680,81 @@ fn the_gestures_page_zooms_on_a_pinch_and_coasts_after_a_flick() {
 }
 
 #[test]
+fn the_system_preferences_page_pretends_the_system_changed_and_can_ignore_it() {
+    use pushrod_widgets::check_box::CheckBox;
+    use pushrod_widgets::panel::Panel;
+
+    let (mut engine, mut state) = start();
+    let root = open(&mut engine, &mut state, "System Preferences");
+    let boxes = children_of_type::<CheckBox>(&mut engine, root);
+    let by_label = |engine: &mut Engine<ShowcaseState>, label: &str| {
+        boxes
+            .iter()
+            .copied()
+            .find(|id| engine.widgets().get_as::<CheckBox>(*id).unwrap().get_text() == label)
+            .unwrap_or_else(|| panic!("no check box {label}"))
+    };
+    let note = |engine: &mut Engine<ShowcaseState>| {
+        children_of_type::<Text>(engine, root)
+            .into_iter()
+            .map(|id| engine.widgets().get_as::<Text>(id).unwrap().get_text())
+            .find(|text| text.starts_with("PreferencesChanged"))
+            .unwrap()
+    };
+
+    assert_eq!(boxes.len(), 8);
+    assert!(!engine.high_contrast());
+
+    // The application stops following high contrast, then the system turns it on: the reading
+    // changes and is reported, but the window keeps its normal look.
+    let follow = by_label(&mut engine, "Its high contrast");
+    let high_contrast = by_label(&mut engine, "High contrast");
+
+    click_widget(&mut engine, &mut state, follow);
+    click_widget(&mut engine, &mut state, high_contrast);
+    assert!(!engine.high_contrast());
+    assert!(engine.system_preferences().high_contrast);
+    assert_eq!(note(&mut engine), "PreferencesChanged(high_contrast)");
+
+    // Following it again draws the window in high contrast.
+    click_widget(&mut engine, &mut state, follow);
+    assert!(engine.high_contrast());
+
+    // With reduced motion, the square jumps to the other end at once.
+    let reduced = by_label(&mut engine, "Reduced motion");
+    let slide = children_of_type::<Button>(&mut engine, root)[0];
+    let square = children_of_type::<Panel>(&mut engine, root)[0];
+
+    click_widget(&mut engine, &mut state, reduced);
+    assert!(engine.reduced_motion());
+    click_widget(&mut engine, &mut state, slide);
+    assert_eq!(
+        engine.widgets().get(square).unwrap().get_origin().x,
+        260,
+        "the square arrived without animating"
+    );
+
+    // Larger text.
+    let larger = by_label(&mut engine, "Larger text (150%)");
+
+    click_widget(&mut engine, &mut state, larger);
+    assert_eq!(engine.text_scale_percent(), 150);
+
+    // Leaving the page restores the real reading and following everything.
+    open(&mut engine, &mut state, "Form Layout");
+    assert_eq!(
+        engine.system_preferences(),
+        pushrod::preferences::SystemPreferences::new()
+    );
+    assert_eq!(
+        engine.followed_preferences(),
+        pushrod::preferences::Preferences::all()
+    );
+    assert_eq!(engine.text_scale_percent(), 100);
+    assert!(!engine.reduced_motion());
+}
+
+#[test]
 fn the_design_mode_page_selects_and_moves_without_clicking_and_runs_again_after() {
     use pushrod::design::DesignChangeKind;
     use pushrod::event::EngineEvent;

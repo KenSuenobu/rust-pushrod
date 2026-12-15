@@ -115,6 +115,10 @@ A drop target in its drag-over state:
 
 Read `self.style()` in `paint` and use the field if it is set, otherwise your default. The standard widgets do this: `Panel` (background), `Frame` (background, border color and width), `Text` (background, text color, font) and `Button` (all of them).
 
+## System preferences
+
+When the operating system asks for high contrast (and the application follows it), `style()` falls back to one more style before the built-in default: a black border 2 pixels wide (`pushrod::preferences::high_contrast_style()`). The chain becomes *state style → `normal` → high contrast → built-in default*, so a border your appearance sets still wins, and every widget that reads its border from `style()` gets the thicker one without any code. Colors are then drawn pure black or white. See [System preferences](../guides/system-preferences.md).
+
 ## Not yet
 
 - **Form files.** Appearance is plain data and comparable, so it can be stored once property introspection is built. It is not saved yet.

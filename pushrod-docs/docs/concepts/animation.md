@@ -69,7 +69,7 @@ stateDiagram-v2
 
 ## Reduced motion
 
-Some people find motion distracting or uncomfortable. `engine.set_reduced_motion(true)` (or `ui.set_reduced_motion(true)` from a callback, such as a settings check box) makes **every animation finish at once**: the property jumps to its target, and `AnimationStarted` and `AnimationFinished` are still sent, so code that waits for the end keeps working. Turning it on also finishes the animations already running. `reduced_motion()` reads the setting back. It is the same setting that stops [scrolling from coasting](../events/gestures.md#reduced-motion), and a change emits `ReducedMotionChanged`.
+Some people find motion distracting or uncomfortable. `engine.set_reduced_motion(true)` (or `ui.set_reduced_motion(true)` from a callback, such as a settings check box) makes **every animation finish at once**: the property jumps to its target, and `AnimationStarted` and `AnimationFinished` are still sent, so code that waits for the end keeps working. Turning it on also finishes the animations already running. `reduced_motion()` reads the setting back. It is the same setting that stops [scrolling from coasting](../events/gestures.md#reduced-motion), and a change emits `ReducedMotionChanged`. When the operating system asks for reduced motion, the engine turns it on for you, unless the application opts out; see [System preferences](../guides/system-preferences.md).
 
 ```rust checked title="src/main.rs"
 use pushrod::animation::{DEFAULT_DURATION, Easing};

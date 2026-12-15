@@ -263,6 +263,9 @@ pub struct WidgetCore {
     /// Whether the `Widget` is right to left, as the cache last resolved it; see
     /// [`Widget::is_rtl`].
     pub(crate) rtl: bool,
+    /// Whether high contrast is on, as the cache last applied it; see
+    /// [`Widget::is_high_contrast`].
+    pub(crate) high_contrast: bool,
 }
 
 /// Holds a container's layout manager, so `WidgetCore` can still derive `Debug`.
@@ -473,6 +476,7 @@ impl WidgetCore {
             direction: None,
             drawing_mode: None,
             rtl: false,
+            high_contrast: false,
         }
     }
 }
@@ -1035,14 +1039,35 @@ pub trait Widget: Any {
     /// Returns the effective style for the `Widget`'s current state.
     ///
     /// The style for the highest-priority active state wins, unset fields fall back to `normal`,
-    /// and fields still `None` mean "use the built-in default".  `paint` implementations read
-    /// this.
+    /// then, while high contrast is on ([`Widget::is_high_contrast`]), to
+    /// [`high_contrast_style`](crate::preferences::high_contrast_style), and fields still `None`
+    /// mean "use the built-in default".  `paint` implementations read this.
     ///
     /// # Returns
     ///
     /// The resolved [`StateStyle`].
     fn style(&self) -> StateStyle {
-        self.core().appearance.effective(self.core().state)
+        let style = self.core().appearance.effective(self.core().state);
+
+        if self.is_high_contrast() {
+            style.or(&crate::preferences::high_contrast_style())
+        } else {
+            style
+        }
+    }
+
+    /// Returns whether the `Widget` is drawn in high contrast: the system asks for it and the
+    /// application follows it (see the [`preferences`](crate::preferences) module).
+    ///
+    /// The engine already draws every color black or white, gives [`Widget::style`] a
+    /// 2-pixel black border where the appearance sets none, and draws the focus outline solid.
+    /// A `Widget` reads it for anything else, such as a bolder mark.
+    ///
+    /// # Returns
+    ///
+    /// `true` while high contrast is on; `false` until the `Widget` is added.
+    fn is_high_contrast(&self) -> bool {
+        self.core().high_contrast
     }
 
     /// Returns whether the `Widget` is enabled.

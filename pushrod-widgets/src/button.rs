@@ -345,7 +345,7 @@ impl Widget for Button {
             self.truncated.set(false);
         }
 
-        frame(p, face, border_color, self.face_border());
+        paint::border_rect(p, face, border_color, self.face_border());
 
         if ringed {
             paint::border(p, whole, border_color, DEFAULT_RING_WIDTH);
@@ -822,30 +822,5 @@ impl Button {
         if self.behavior().contains(Behavior::DISMISSES_DIALOG) {
             ctx.emit(Event::Engine(EngineEvent::DialogDismissRequested { id }));
         }
-    }
-}
-
-/// Draws a border inside the edges of a rectangle: [`paint::border`] for a part of a surface.
-///
-/// # Arguments
-///
-/// * `p` - The painter.
-/// * `bounds` - The rectangle to frame.
-/// * `color` - The border color.
-/// * `width` - The border width in pixels.
-fn frame(p: &mut dyn Painter, bounds: Rect, color: Color, width: u8) {
-    for i in 0..u32::from(width) {
-        if i * 2 >= bounds.w || i * 2 >= bounds.h {
-            break;
-        }
-
-        let inner = Rect::new(
-            bounds.x + i as i32,
-            bounds.y + i as i32,
-            bounds.w - i * 2,
-            bounds.h - i * 2,
-        );
-
-        p.rect(inner, color);
     }
 }
