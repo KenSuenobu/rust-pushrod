@@ -23,7 +23,7 @@ A change cannot merge while any job fails. The badge at the top of the
 | **Conformance** | the **Rust** job | `cargo test --workspace` includes `tests/conformance/`, which checks every guarantee in the [specifications](specs.md) |
 | **Semver checks** | Ubuntu | `cargo semver-checks` (through `obi1kenobi/cargo-semver-checks-action`) for `pushrod`, `pushrod-widgets`, and `pushrod-sdl2` against their latest release on crates.io: a breaking change fails unless the version in `Cargo.toml` allows it (see [Stability and versioning](../stability-and-versioning.md)) |
 | **Sample data** | Ubuntu | `python3 scripts/check_sample_data.py` |
-| **Release readiness** | Ubuntu | `python3 scripts/test_check_release.py`, `python3 scripts/check_release.py` (matching versions, crates.io metadata, an `Unreleased` changelog section), and `cargo publish --workspace --dry-run` (see [Changelog, Cargo metadata, and crates.io release](changelog-cargo-metadata-and-crates-io-release.md)) |
+| **Release readiness** | Ubuntu | `python3 scripts/test_check_release.py`, `python3 scripts/check_release.py` (matching versions, crates.io metadata, an `Unreleased` changelog section), on pull requests `check_release.py --base` (a change to code bumps the version), and `cargo publish --workspace --dry-run` (see [Changelog, Cargo metadata, and crates.io release](changelog-cargo-metadata-and-crates-io-release.md)) |
 
 A second workflow, [`.github/workflows/fuzz.yml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/fuzz.yml),
 runs every night and on demand, not on pull requests:

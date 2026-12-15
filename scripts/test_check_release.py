@@ -134,5 +134,37 @@ class CheckChangelogTest(unittest.TestCase):
             self.assertEqual(check_release.check_changelog(changelog.read(), "0.1.0", None), [])
 
 
+class CheckBumpTest(unittest.TestCase):
+    CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n## [1.0.2] - 2026-01-01\n"
+
+    def test_documentation_ci_and_scripts_need_no_bump(self):
+        changed = ["AGENTS.md", "docs/OOE.md", "pushrod-docs/package.json", ".github/a.yml",
+                   "scripts/a.py", "pushrod-widgets/README.md"]
+        self.assertEqual(check_release.check_bump(changed, "1.0.1", "1.0.1", self.CHANGELOG), [])
+
+    def test_code_change_without_bump_fails(self):
+        changed = ["pushrod-extra-widgets/src/lib.rs"]
+        problems = check_release.check_bump(changed, "1.0.1", "1.0.1", self.CHANGELOG)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("was not bumped", problems[0])
+
+    def test_lower_version_fails(self):
+        problems = check_release.check_bump(["src/lib.rs"], "1.0.10", "1.0.9", self.CHANGELOG)
+        self.assertEqual(len(problems), 1)
+
+    def test_bump_with_changelog_section_passes(self):
+        self.assertEqual(
+            check_release.check_bump(["src/lib.rs"], "1.0.1", "1.0.2", self.CHANGELOG), []
+        )
+
+    def test_bump_without_changelog_section_fails(self):
+        problems = check_release.check_bump(["src/lib.rs"], "1.0.2", "1.0.3", self.CHANGELOG)
+        self.assertEqual(problems, ["CHANGELOG.md has no `## [1.0.3]` section"])
+
+    def test_manifest_version_reads_the_package_section(self):
+        manifest = '[workspace.package]\nedition = "2024"\n[package]\nname = "a"\nversion = "1.2.3"\n'
+        self.assertEqual(check_release.manifest_version(manifest), "1.2.3")
+
+
 if __name__ == "__main__":
     unittest.main()

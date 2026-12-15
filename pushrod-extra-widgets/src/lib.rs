@@ -48,6 +48,7 @@
 //!
 //! | Widget | Type name | Module |
 //! |---|---|---|
+//! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
@@ -67,12 +68,14 @@
 // can never be allowed here.
 #![forbid(unsafe_code)]
 
+pub mod breadcrumb_bar;
 pub mod canvas_view;
 pub mod command_palette;
 pub mod drawer;
 pub mod popover;
 pub mod tool_palette;
 
+pub use breadcrumb_bar::BreadcrumbBar;
 pub use canvas_view::CanvasView;
 pub use command_palette::CommandPalette;
 pub use drawer::Drawer;
@@ -96,6 +99,7 @@ use tool_palette::{ToolLayout, ToolMode};
 ///
 /// | Type name | Built from | Properties |
 /// |---|---|---|
+/// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
@@ -130,6 +134,15 @@ pub fn register(registry: &mut WidgetRegistry) {
                 .zoom(p.get_float("zoom").map_or(1.0, |zoom| zoom as f32)),
         ))
     });
+    registry.register_with_events(
+        "extra.breadcrumb_bar",
+        breadcrumb_bar::BREADCRUMB_BAR_EVENTS,
+        |p| {
+            let segments = p.get_text("segments").unwrap_or_default();
+
+            Ok(Box::new(BreadcrumbBar::new(segments.lines())))
+        },
+    );
     registry.register_with_events(
         "extra.command_palette",
         command_palette::COMMAND_PALETTE_EVENTS,

@@ -13,8 +13,13 @@ script checks that:
 
 The crate data comes from `cargo metadata`, so no TOML parser is needed.
 
+With `--base <ref>`, it also checks that a pull request that changes code bumps the version: the
+version must be higher than the one at `<ref>`, and CHANGELOG.md must have its `## [X.Y.Z]`
+section. Changes only to documentation, CI, or repository scripts need no bump.
+
 Usage:
     python3 scripts/check_release.py              (CI: every pull request)
+    python3 scripts/check_release.py --base REF   (CI: every pull request)
     python3 scripts/check_release.py --tag v0.1.0 (the release workflow, before publishing)
 
 Exit status: 0 when every check passes, 1 when any fails (each problem is printed).
@@ -31,6 +36,9 @@ import sys
 PUBLISHED = ["pushrod", "pushrod-widgets", "pushrod-sdl2"]
 HOMEPAGE = "https://pushrod.nobudata.com"
 REPOSITORY = "https://github.com/KenSuenobu/rust-pushrod"
+# Changes only to these need no version bump.
+EXEMPT_DIRECTORIES = (".github/", "docs/", "pushrod-docs/", "scripts/")
+EXEMPT_SUFFIXES = (".md",)
 REQUIRED_FIELDS = ["description", "license", "repository", "homepage", "documentation", "readme"]
 
 
@@ -117,6 +125,66 @@ def check_changelog(text, version, tag):
     return problems
 
 
+def git(root, *arguments):
+    """Runs git in the repository and returns its output.
+
+    Args:
+        root: The repository root.
+        *arguments: The git command and its arguments.
+
+    Returns:
+        The command's standard output.
+    """
+    return subprocess.run(
+        ["git", *arguments], cwd=root, check=True, capture_output=True, text=True
+    ).stdout
+
+
+def manifest_version(text):
+    """Returns the `[package]` version in the text of a `Cargo.toml`.
+
+    Args:
+        text: The contents of the manifest.
+
+    Returns:
+        The version string, such as `1.0.1`.
+    """
+    package = text.split("[package]", 1)[1]
+    return re.search(r'^version\s*=\s*"([^"]+)"', package, re.MULTILINE).group(1)
+
+
+def version_key(version):
+    """Returns `(major, minor, patch)` for a release version, for comparing two versions."""
+    return tuple(int(part) for part in version.split("."))
+
+
+def check_bump(changed, base_version, version, changelog):
+    """Checks that a change to code comes with a higher version and its changelog section.
+
+    Args:
+        changed: The paths of the changed files, relative to the repository root.
+        base_version: The version of `pushrod` before the change.
+        version: The version of `pushrod` after the change.
+        changelog: The contents of CHANGELOG.md.
+
+    Returns:
+        A list of problem descriptions, empty when no bump is needed or the bump is complete.
+    """
+    code = [
+        path
+        for path in changed
+        if not path.startswith(EXEMPT_DIRECTORIES) and not path.endswith(EXEMPT_SUFFIXES)
+    ]
+    if not code:
+        return []
+    if version_key(version) <= version_key(base_version):
+        return [
+            f"code changed ({code[0]}, {len(code)} file(s) in all) but the version was not "
+            f"bumped: it is {version}, and the base has {base_version}"
+        ]
+    return check_changelog(changelog, version, f"v{version}")
+
+
 def main():
     """Runs every check and prints the problems.
 
@@ -125,13 +193,19 @@ def main():
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--tag", help="the release tag, such as v0.1.0")
+    parser.add_argument("--base", help="the commit a pull request is compared against")
     args = parser.parse_args()
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     version, problems = check_packages(load_packages(root))
     if version is not None:
         with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as changelog:
-            problems += check_changelog(changelog.read(), version, args.tag)
+            text = changelog.read()
+        problems += check_changelog(text, version, args.tag)
+        if args.base:
+            changed = git(root, "diff", "--name-only", f"{args.base}...HEAD").splitlines()
+            base_version = manifest_version(git(root, "show", f"{args.base}:Cargo.toml"))
+            problems += check_bump(changed, base_version, version, text)
 
     for problem in problems:
         print(f"release check: {problem}")
