@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Clickable segments and sibling menus
-- [ ] Overflow collapses into a menu
-- [ ] Keyboard navigation
-- [ ] Registered as `extra.breadcrumb_bar` with a page in the Pushrod Showcase (1.2)
+- [x] Clickable segments and sibling menus
+- [x] Overflow collapses into a menu
+- [x] Keyboard navigation
+- [x] Registered as `extra.breadcrumb_bar` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

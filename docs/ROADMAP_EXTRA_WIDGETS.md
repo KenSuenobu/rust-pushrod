@@ -1402,6 +1402,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/breadcrumb-bar.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#256). `pushrod-extra-widgets/src/breadcrumb_bar.rs`: `BreadcrumbBar::new(segments)` with `.siblings(level, items)`, `.at`, and `.size`; `set_segments` / `set_siblings`; part `menu` (a standard `Menu`) for the separator and "…" menus; `arrange` (leading segments collapse first); Left/Right, Return/Space, and Down on the keyboard; mirrored right to left; `SegmentActivated { id, index }` and `SiblingChosen { id, level, item }` custom events with `on_segment_activate` / `on_sibling_choose` (`BreadcrumbBarCallbacks`); registered as `extra.breadcrumb_bar` (`segments`). Showcase: the Breadcrumb Bar page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/breadcrumb_bar.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/breadcrumb-bar.md`.
+
 ### 4.10: Filter field (live filter for lists, tables, and trees)
 
 *Issue [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277)* · *Extra widgets 3: specialized views and assistants*

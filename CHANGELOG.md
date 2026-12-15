@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#256] Breadcrumb bar widget with sibling and overflow menus [kenji]
+
 ## [1.0.1] - 2026-12-14
 
 ### Added

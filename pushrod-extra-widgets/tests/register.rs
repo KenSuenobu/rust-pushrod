@@ -109,14 +109,25 @@ fn a_form_of_standard_widgets_loads_beside_the_extra_widgets() {
 }
 
 #[test]
-fn register_adds_the_command_palette_the_drawer_and_the_popover() {
+fn register_adds_every_extra_widget() {
     let mut registry = WidgetRegistry::new();
 
     pushrod_extra_widgets::register(&mut registry);
 
     assert_eq!(
         names(&registry),
-        vec!["extra.command_palette", "extra.drawer", "extra.popover"]
+        vec![
+            "extra.breadcrumb_bar",
+            "extra.command_palette",
+            "extra.drawer",
+            "extra.popover"
+        ]
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.breadcrumb_bar")
+            .map(|e| e.name),
+        Some("SegmentActivated")
     );
     assert_eq!(
         registry

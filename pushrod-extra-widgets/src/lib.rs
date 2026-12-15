@@ -48,6 +48,7 @@
 //!
 //! | Widget | Type name | Module |
 //! |---|---|---|
+//! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
@@ -65,10 +66,12 @@
 // can never be allowed here.
 #![forbid(unsafe_code)]
 
+pub mod breadcrumb_bar;
 pub mod command_palette;
 pub mod drawer;
 pub mod popover;
 
+pub use breadcrumb_bar::BreadcrumbBar;
 pub use command_palette::CommandPalette;
 pub use drawer::Drawer;
 pub use popover::Popover;
@@ -87,6 +90,7 @@ use pushrod_widgets::panel::Panel;
 ///
 /// | Type name | Built from | Properties |
 /// |---|---|---|
+/// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
@@ -96,6 +100,15 @@ use pushrod_widgets::panel::Panel;
 /// * `registry` - The registry to add the extra widgets to, usually
 ///   `engine.widget_registry()`.
 pub fn register(registry: &mut WidgetRegistry) {
+    registry.register_with_events(
+        "extra.breadcrumb_bar",
+        breadcrumb_bar::BREADCRUMB_BAR_EVENTS,
+        |p| {
+            let segments = p.get_text("segments").unwrap_or_default();
+
+            Ok(Box::new(BreadcrumbBar::new(segments.lines())))
+        },
+    );
     registry.register_with_events(
         "extra.command_palette",
         command_palette::COMMAND_PALETTE_EVENTS,

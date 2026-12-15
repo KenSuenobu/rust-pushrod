@@ -41,6 +41,7 @@ use pushrod::engine::Engine;
 use pushrod::input::{Key, Modifiers};
 use pushrod::layout::LayoutParams;
 use pushrod::widget::{Widget, WidgetId};
+use pushrod_extra_widgets::breadcrumb_bar::{SegmentActivated, SiblingChosen};
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
 };
@@ -111,6 +112,19 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("DrawerResized", resized.id, None);
 
         entry.payload = format!("width: {}", resized.width);
+        event_log::record(state, ui, entry, false);
+    });
+
+    engine.on_custom::<SegmentActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("SegmentActivated", activated.id, None);
+
+        entry.payload = format!("index: {}", activated.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {
+        let mut entry = logged("SiblingChosen", chosen.id, None);
+
+        entry.payload = format!("level: {}, item: {}", chosen.level, chosen.item);
         event_log::record(state, ui, entry, false);
     });
 
@@ -237,12 +251,12 @@ fn add_command_palette(engine: &mut Engine<ShowcaseState>) -> WidgetId {
     palette
 }
 
-/// Describes a popover, drawer, or command palette event for the event log.
+/// Describes an extra widget's event for the event log.
 ///
 /// # Arguments
 ///
 /// * `kind` - The event's name.
-/// * `id` - The popover, drawer, or command palette.
+/// * `id` - The widget.
 /// * `reason` - Why it closed, for `PopoverClosed`.
 ///
 /// # Returns
