@@ -22,6 +22,7 @@ use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
+use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
@@ -119,6 +120,7 @@ fn register_adds_every_extra_widget() {
         names(&registry),
         vec![
             "extra.breadcrumb_bar",
+            "extra.canvas_view",
             "extra.command_palette",
             "extra.drawer",
             "extra.popover",
@@ -134,6 +136,10 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         registry.default_event("extra.tool_palette").map(|e| e.name),
         Some("ToolSelectionChanged")
+    );
+    assert_eq!(
+        registry.default_event("extra.canvas_view").map(|e| e.name),
+        Some("SelectionChanged")
     );
     assert_eq!(
         registry
@@ -304,4 +310,57 @@ fn a_tool_palette_with_an_unknown_layout_or_mode_is_refused() {
     ] {
         assert!(registry.create("extra.tool_palette", &properties).is_err());
     }
+}
+
+#[test]
+fn a_registered_canvas_view_takes_its_content_size_zoom_grid_and_snap() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.canvas_view",
+            &Properties::new()
+                .with_int("content_width", 1200)
+                .with_int("content_height", 900)
+                .with_float("zoom", 2.0)
+                .with_text("grid", "lines")
+                .with_int("grid_spacing", 10)
+                .with_bool("snap", true),
+        )
+        .unwrap();
+    let canvas = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<CanvasView>()
+        .unwrap();
+
+    assert_eq!(canvas.content_size(), size(1200, 900));
+    assert_eq!(canvas.get_zoom(), 2.0);
+    assert_eq!(canvas.get_grid(), CanvasGrid::Lines { spacing: 10 });
+    assert!(canvas.snaps());
+    assert!(canvas.is_empty());
+
+    let plain = registry
+        .create("extra.canvas_view", &Properties::new())
+        .unwrap();
+    let plain = (plain.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<CanvasView>()
+        .unwrap();
+
+    assert_eq!(plain.content_size(), size(800, 600));
+    assert_eq!(plain.get_grid(), CanvasGrid::None);
+}
+
+#[test]
+fn a_canvas_view_with_an_unknown_grid_is_refused() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry.create(
+        "extra.canvas_view",
+        &Properties::new().with_text("grid", "squares"),
+    );
+
+    assert!(made.is_err());
 }

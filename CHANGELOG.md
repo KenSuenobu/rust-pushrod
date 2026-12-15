@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-14
+
+### Added
+
+- [#304] Canvas view: a zoomable surface of items to select, move, and connect [kenji]
+
 ## [1.0.2] - 2026-12-14
 
 ### Added

@@ -51,11 +51,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Pan and zoom around the pointer
-- [ ] Click, extend, and rubber-band selection; move with snapping
-- [ ] Widgets and custom-painted items; connectors between items
-- [ ] Only visible items are painted
-- [ ] Registered as `extra.canvas_view` with a page in the Pushrod Showcase (1.2)
+- [x] Pan and zoom around the pointer
+- [x] Click, extend, and rubber-band selection; move with snapping
+- [x] Widgets and custom-painted items; connectors between items
+- [x] Only visible items are painted
+- [x] Registered as `extra.canvas_view` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

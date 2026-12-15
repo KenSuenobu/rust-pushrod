@@ -49,6 +49,7 @@
 //! | Widget | Type name | Module |
 //! |---|---|---|
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
+//! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
@@ -68,20 +69,24 @@
 #![forbid(unsafe_code)]
 
 pub mod breadcrumb_bar;
+pub mod canvas_view;
 pub mod command_palette;
 pub mod drawer;
 pub mod popover;
 pub mod tool_palette;
 
 pub use breadcrumb_bar::BreadcrumbBar;
+pub use canvas_view::CanvasView;
 pub use command_palette::CommandPalette;
 pub use drawer::Drawer;
 pub use popover::Popover;
 pub use tool_palette::ToolPalette;
 
+use canvas_view::CanvasGrid;
 use drawer::DrawerSide;
 use pushrod::action::Actions;
 use pushrod::error::Error;
+use pushrod::geometry::size;
 use pushrod::registry::WidgetRegistry;
 use pushrod_widgets::panel::Panel;
 use tool_palette::{ToolLayout, ToolMode};
@@ -95,6 +100,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | Type name | Built from | Properties |
 /// |---|---|---|
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
+/// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
@@ -105,6 +111,29 @@ use tool_palette::{ToolLayout, ToolMode};
 /// * `registry` - The registry to add the extra widgets to, usually
 ///   `engine.widget_registry()`.
 pub fn register(registry: &mut WidgetRegistry) {
+    registry.register_with_events("extra.canvas_view", canvas_view::CANVAS_VIEW_EVENTS, |p| {
+        let pixels = |name: &str, default: u32| {
+            p.get_int(name)
+                .map_or(default, |v| v.clamp(1, i64::from(u16::MAX)) as u32)
+        };
+        let spacing = pixels("grid_spacing", canvas_view::DEFAULT_GRID_SPACING);
+        let grid = match p.get_text("grid") {
+            Some(name) => CanvasGrid::from_name(name, spacing)
+                .ok_or_else(|| Error::property("grid", "must be none, dots, or lines"))?,
+            None => CanvasGrid::None,
+        };
+        let content = size(
+            pixels("content_width", canvas_view::DEFAULT_CONTENT_SIZE.w),
+            pixels("content_height", canvas_view::DEFAULT_CONTENT_SIZE.h),
+        );
+
+        Ok(Box::new(
+            CanvasView::new(content)
+                .grid(grid)
+                .snap(p.get_bool("snap").unwrap_or(false))
+                .zoom(p.get_float("zoom").map_or(1.0, |zoom| zoom as f32)),
+        ))
+    });
     registry.register_with_events(
         "extra.breadcrumb_bar",
         breadcrumb_bar::BREADCRUMB_BAR_EVENTS,

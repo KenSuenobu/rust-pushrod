@@ -18,7 +18,7 @@ cargo run -p pushrod-extra-showcase
 flowchart LR
     subgraph Window["Pushrod Extra Showcase"]
         direction LR
-        List["Search field<br/>Extra widgets<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Tool Palette<br/>• Breadcrumb Bar"]
+        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Tool Palette<br/>• Breadcrumb Bar"]
         subgraph Right[" "]
             direction TB
             Page["Title, description, Source<br/>the selected page"]
@@ -32,7 +32,7 @@ flowchart LR
 ## Using it
 
 - **Pick a page** in the list on the left, or type in **Search** to filter it by name or description. The last page you opened comes back the next time; it is stored apart from the Pushrod Showcase's.
-- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, `CommandRun` with the command chosen and `PaletteClosed`, `ToolSelectionChanged`, `ToolActivated`, and `ToolDragStarted` with the item's index, and `SegmentActivated` and `SiblingChosen` from the breadcrumb bars.
+- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, `CommandRun` with the command chosen and `PaletteClosed`, `ToolSelectionChanged`, `ToolActivated`, and `ToolDragStarted` with the item's index, `ItemsMoved` with the distance and `ViewChanged` with the zoom and offset, and `SegmentActivated` and `SiblingChosen` from the breadcrumb bars.
 - **Click a widget** to show its properties in the **property panel**, and change them live.
 - **Source** shows the page's `build` function: the code that made what you see.
 
@@ -40,6 +40,7 @@ flowchart LR
 
 | Page | What to try |
 |---|---|
+| [Canvas View](canvas-view.md) | As in the mockup: **Load**, **Filter**, **Sort**, and **Save** boxes joined by right-angled connectors on a dotted grid, and a standard **Run** button as a fifth item. **Click** a box to select it (a black handle appears at each corner); **Shift-click** or **Ctrl-click** another to add it. **Drag on empty space** to draw a dotted rubber band around Filter and Sort. **Drag** a selected box: the whole selection follows, snapping to the grid, and the connectors follow it; the **arrow keys** nudge it by a grid step. Turn the **wheel** to scroll, hold **Ctrl** and turn it to zoom around the pointer, and drag with the **middle button** (or hold **Space** and drag) to pan. Click **Run**: it is selected, not pressed. Untick **Snap to grid** to move freely, tick **Line grid** for lines instead of dots, **Scroll bars** to show them, and **Outline drag** to move dotted outlines instead of the items. **Reset view** returns to actual size at the top left. The line at the bottom of the page reports the last selection, move, or view change. |
 | [Command Palette](command-palette.md) | Press **Ctrl+Shift+P** on any page: the palette opens at the top of the window listing six sample commands (and the showcase's **Toggle drawers**), with **Bring to Front** dimmed. Type **sa**: Save All, Save As…, and Select All remain, with the matched letters bold and underlined. Press **Down** and **Return** to run Save As…; run a few and reopen it to see them first. Type **@** to list sample forms instead. **Escape** closes it. The line at the bottom of the page reports the last command. |
 | [Drawer](drawer.md) | A **Project** drawer on the left (as in the mockup), an **Inspector** drawer on the right, and an **Output** drawer along the bottom. Click a drawer's **arrow** to collapse it to a strip, and the **strip** to bring it back at its width. **Drag a divider** to resize a drawer. Press **Ctrl+D** (the extra showcase's "Toggle drawers" action) to toggle all three; they slide open and closed. Check **Reduce motion** to make them open and close at once. The line at the bottom of the page reports the last drawer event. |
 | [Popover](popover.md) | Click a **▼** button to open its popover; close it with **Escape**, a **click outside**, the **▼** button again, or **Done**. Tick **Modal** and outside clicks do nothing until it closes. The lower field's taller popover opens **above** its button when the window has no room below; make the window shorter to see it flip. The line at the bottom of the page says where each popover opened and why it closed. |
@@ -55,7 +56,7 @@ flowchart TD
     Main["pushrod-extra-showcase<br/>main.rs"] --> Build["pushrod_extra_showcase::build"]
     Build --> Pages["pages::register_all<br/>(one page per extra widget)"]
     Build --> Shell["pushrod_showcase::shell::build_with"]
-    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed, ToolSelectionChanged,<br/>ToolActivated, ToolDragStarted, SegmentActivated,<br/>SiblingChosen to the event log"]
+    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed, ToolSelectionChanged,<br/>ToolActivated, ToolDragStarted, ItemsMoved,<br/>ViewChanged, SegmentActivated, SiblingChosen to the event log"]
     Build --> Action["Toggle drawers action (Ctrl+D)"]
     Build --> Palette["Command palette (Ctrl+Shift+P)<br/>sample commands, @ forms"]
     Pages --> Shell
