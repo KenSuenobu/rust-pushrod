@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-14
+
 ### Added
 
 - [#470] Follow the system's high contrast, reduced motion, text size, and dark mode [kenji]
