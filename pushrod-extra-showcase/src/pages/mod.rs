@@ -15,6 +15,7 @@
 
 //! The extra showcase's pages, one per extra widget, and the helpers they share.
 
+pub mod breadcrumb_bar;
 pub mod command_palette;
 pub mod drawer;
 pub mod popover;
@@ -37,6 +38,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(drawer::DrawerPage);
     registry.register(popover::PopoverPage);
     registry.register(tool_palette::ToolPalettePage);
+    registry.register(breadcrumb_bar::BreadcrumbBarPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

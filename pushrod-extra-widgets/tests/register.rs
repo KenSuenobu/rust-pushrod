@@ -118,11 +118,18 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         names(&registry),
         vec![
+            "extra.breadcrumb_bar",
             "extra.command_palette",
             "extra.drawer",
             "extra.popover",
             "extra.tool_palette"
         ]
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.breadcrumb_bar")
+            .map(|e| e.name),
+        Some("SegmentActivated")
     );
     assert_eq!(
         registry.default_event("extra.tool_palette").map(|e| e.name),

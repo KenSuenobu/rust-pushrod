@@ -157,7 +157,7 @@ Built on Pushrod 1.1. It contains only the key features; debugging and the other
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 165 | ✅ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
-| 166 | ⬜ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
+| 166 | ✅ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
 | 167 | ⬜ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
 
 The design surface (168) needs the canvas view, the widget palette (169) the tool palette, and the designer layouts (175) the breadcrumb bar.
@@ -465,7 +465,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 163 | ✅ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
 | 164 | ✅ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
 | 165 | ✅ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
-| 166 | ⬜ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
+| 166 | ✅ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
 | 167 | ⬜ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
 | 168 | ⬜ [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | 3.1 · `chassis` | ? | Design surface |
 | 169 | ⬜ [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) | 3.2 · `chassis` | ? | Widget palette |

@@ -22,7 +22,7 @@ pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.1" }
 clap = { version = "4", features = ["derive"] }
 pushrod = { path = "..", version = "1.0.1" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.1" }
-pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.5.0" }
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.0" }
 toml_edit = "0.25"
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"

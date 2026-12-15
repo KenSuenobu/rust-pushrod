@@ -22,6 +22,6 @@ path = "src/main.rs"
 [dependencies]
 pushrod = { path = "..", version = "1.0.1" }
 pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.1" }
-pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.5.0" }
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.0" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.1" }
 pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.0" }

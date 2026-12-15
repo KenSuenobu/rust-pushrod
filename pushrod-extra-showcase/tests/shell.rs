@@ -16,8 +16,8 @@
 //! Tests for the extra showcase, headless: every extra widget has a page, the shell opens on
 //! one, the Popover page opens, closes, and logs its popovers, and the Drawer page's drawers
 //! collapse, expand, and resize by click, drag, and the Ctrl+D action, the command palette
-//! opens with Ctrl+Shift+P, runs a command, and logs it, and the Tool Palette page selects,
-//! reflows, and drags its items.
+//! opens with Ctrl+Shift+P, runs a command, and logs it, the Tool Palette page selects,
+//! reflows, and drags its items, and the Breadcrumb Bar page follows a clicked segment.
 
 use std::time::Instant;
 
@@ -27,6 +27,7 @@ use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{ROOT_WIDGET_ID, WidgetId};
+use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::Popover;
@@ -558,6 +559,41 @@ fn escape_closes_the_palette_and_logs_it() {
         log(&state)
             .iter()
             .any(|line| line.contains("PaletteClosed"))
+    );
+}
+
+#[test]
+fn clicking_a_segment_on_the_breadcrumb_page_cuts_the_path_and_logs_it() {
+    let (mut engine, mut state) = start_on("Breadcrumb Bar");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let bar = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<BreadcrumbBar>(id).is_some())
+        .unwrap();
+    let segment = engine
+        .widgets()
+        .get_as::<BreadcrumbBar>(bar)
+        .unwrap()
+        .layout()
+        .rect_of(Crumb::Segment(1))
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(bar);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + segment.x + 8, origin.y + segment.y + 8),
+    );
+
+    let path = engine.widgets().get_as::<BreadcrumbBar>(bar).unwrap();
+
+    assert_eq!(path.get_segments(), ["ContactDialog", "Column"]);
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("SegmentActivated") && line.contains("index: 1"))
     );
 }
 
