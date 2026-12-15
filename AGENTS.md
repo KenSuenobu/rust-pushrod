@@ -5,10 +5,23 @@
 - Demo those new widgets in pushrod-showcase
 - Widget design MUST match the mockup design - do not deviate from the mockup
 
+## Versioning
+
+Every ticket, and every other change to code, bumps the version in the same pull request. Merging the bump to `main` publishes the release (`.github/workflows/release.yml`), so never leave it for "release time". This applies to new widgets, features, and fixes alike, including changes only to unpublished crates such as `pushrod-extra-widgets`. Changes only to documentation, CI, or repository scripts do not need a bump. CI checks this on every pull request.
+
+- Bump the **patch** number (for example 1.0.1 -> 1.0.2), even for new features.
+- Set the same new version on `pushrod`, `pushrod-widgets`, and `pushrod-sdl2`, and on every dependency that names them.
+- Update `PUSHROD_VERSION` in `chassis/src/project/io.rs`.
+- Bump the patch number of `chassis`, `pushrod-doc-samples`, and `pushrod-docs` (`package.json` and `package-lock.json`).
+- If the code of another crate changed (such as `pushrod-extra-widgets`), also bump its own patch number and every dependency that names it.
+- In `CHANGELOG.md`, put the entry under a new `## [X.Y.Z] - YYYY-MM-DD` heading for the new version, along with anything still waiting under `## [Unreleased]`. Keep an empty `## [Unreleased]` heading above it. Pull request CI fails without the `Unreleased` heading, and the release fails without the version heading.
+- Run `python3 scripts/check_release.py --tag vX.Y.Z` and `cargo test --workspace`; both must pass.
+
 ## When work completes
 
 - Mark the item complete in any roadmap files that reference the issue.
 - Order of Execution document must be marked.
+- The version must be bumped as described in Versioning.
 - Documentation must be written.
 - Lint must pass.
 - Docusaurus must build.
@@ -20,5 +33,5 @@
 
 ## DO NOT
 
-- Modify any files outside of the scope of the ticket.
+- Modify any files outside of the scope of the ticket. The files listed in Versioning are always in scope.
 
