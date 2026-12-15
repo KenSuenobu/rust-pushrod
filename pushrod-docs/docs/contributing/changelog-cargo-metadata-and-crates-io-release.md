@@ -18,7 +18,9 @@ at the repository root. It follows [Keep a Changelog](https://keepachangelog.com
 versions follow [Semantic Versioning](https://semver.org/). It starts with the modernized core
 (pull request #10). Releases before that, up to 0.5.0, are not recorded.
 
-Every pull request adds one line at the end of the right section under `## [Unreleased]`:
+Every pull request adds one line at the end of the right section. A pull request that changes code
+puts it under the heading for the version it releases (see [Publishing a release](#publishing-a-release));
+any other puts it under `## [Unreleased]`:
 
 ```markdown
 ## [Unreleased]
@@ -59,30 +61,33 @@ is never published.
 
 ## Checks on every pull request
 
-The **Release readiness** job in [CI](ci.md) runs three checks:
+The **Release readiness** job in [CI](ci.md) runs four checks:
 
 | Check | What it catches |
 |---|---|
 | `python3 scripts/test_check_release.py` | Mistakes in the release check itself |
 | `python3 scripts/check_release.py` | Crates with different versions, a dependency between them that asks for an old version, missing or wrong metadata, a `readme` file that doesn't exist, or no `## [Unreleased]` section in the changelog |
+| `python3 scripts/check_release.py --base <commit>` | Code that changed without a higher version, or a new version with no `## [X.Y.Z]` section. Changes only to documentation (`*.md`, `docs/`, `pushrod-docs/`), CI (`.github/`), or `scripts/` need no bump, and Dependabot's pull requests are skipped |
 | `cargo publish --workspace --dry-run` | Anything crates.io would reject. It packages each crate as it would be uploaded, then builds the package on its own, without the rest of the repository |
 
 Run them locally from the repository root:
 
 ```bash
 python3 scripts/check_release.py
+python3 scripts/check_release.py --base origin/main
 cargo publish --workspace --dry-run
 ```
 
 ## Publishing a release
 
 Publishing to crates.io is permanent. A version can be *yanked* (hidden from new projects) but
-never deleted or replaced, so a release goes through a pull request first. Merging a version bump
+never deleted or replaced, so a release goes through a pull request first. Every pull request that changes code is a release:
+it bumps the patch version. Merging a version bump
 to `main` publishes it; no one tags or runs anything by hand.
 
 ```mermaid
 flowchart TD
-  pr[Pull request: bump the version, rename Unreleased to the version] --> merge[Merge to main]
+  pr[Pull request: bump the version, add its changelog heading] --> merge[Merge to main]
   merge --> new{Is the version already on crates.io?}
   new -- yes --> skip[Nothing to do]
   new -- no --> check[check_release.py --tag vX.Y.Z]
@@ -100,8 +105,8 @@ flowchart TD
 
 1. **Open a pull request** that sets `version` in all three crates, and in every dependency
    between them, to the new version.
-2. **In the same pull request, rename** `## [Unreleased]` in `CHANGELOG.md` to
-   `## [X.Y.Z] - YYYY-MM-DD`, and add a new, empty `## [Unreleased]` above it.
+2. **In the same pull request, add** a `## [X.Y.Z] - YYYY-MM-DD` heading to `CHANGELOG.md`, below
+   an empty `## [Unreleased]`, with the new entries and any still waiting under `Unreleased`.
 3. **Merge** once CI passes.
 4. The [Release workflow](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/release.yml)
    runs on every push to `main`. It asks crates.io whether `pushrod` at the crate version exists.
