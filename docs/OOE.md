@@ -128,7 +128,7 @@ flowchart LR
 2. **1.0.1: the checks by hand.** GPU reset recovery on Windows (#452), and password fields with the input method on Windows, macOS and Linux (#439). Anything they find, and any bug reported against 1.0.0, is fixed in a 1.0.x patch release.
 3. **Pushrod 1.1: the standard widgets the Chassis MVP needs** (milestone **Pushrod 1.1**), in this order: 177 choice button (#44), 178 context menus (#88), 179 text field context menu (#443, which needs 178 and the key bindings of step 131, already done), and 215 multi-line text area (#87). 1.1 is published when the four are merged.
 4. **Chassis MVP, on Pushrod 1.1** (see [Chassis MVP](#chassis-mvp)), in this order:
-   1. The extra widgets the form designer uses: 165 tool palette, 166 breadcrumb bar, 167 canvas view.
+   1. The extra widgets the form designer uses: 165 tool palette (done), 166 breadcrumb bar, 167 canvas view.
    2. Chassis M3, the form designer: 168 to 175, then checkpoint 176.
    3. The code editor: 180 to 185, then the pulled-forward 314 (find), 315 (auto-indent and bracket matching) and 316 (documentation, example, and tests), so the editor is complete before Chassis uses it.
    4. The extra widgets the inspector uses: 186 drag value, 187 property grid.
@@ -156,7 +156,7 @@ Built on Pushrod 1.1. It contains only the key features; debugging and the other
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 165 | ⬜ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
+| 165 | ✅ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
 | 166 | ✅ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
 | 167 | ⬜ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
 
@@ -464,7 +464,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 162 | ✅ [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) | 5.10 · `pushrod` | ? | Flow layout (wrapping rows) |
 | 163 | ✅ [#77](https://github.com/KenSuenobu/rust-pushrod/issues/77) | 2.13 · `pushrod` | ? | Tooltips |
 | 164 | ✅ [#68](https://github.com/KenSuenobu/rust-pushrod/issues/68) | 6.9 · `pushrod` | ? | Design-mode hooks for Chassis |
-| 165 | ⬜ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
+| 165 | ✅ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
 | 166 | ✅ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
 | 167 | ⬜ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
 | 168 | ⬜ [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | 3.1 · `chassis` | ? | Design surface |
@@ -3200,9 +3200,9 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Show on video:**
 
-- [ ] Select, Click, and Drag modes
-- [ ] Grid and List layouts, group header rows, and tooltips
-- [ ] Grid reflows with width; keyboard navigation
+- [x] Select, Click, and Drag modes
+- [x] Grid and List layouts, group header rows, and tooltips
+- [x] Grid reflows with width; keyboard navigation
 
 ### Step 166: Breadcrumb bar (path control)
 

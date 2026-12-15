@@ -501,6 +501,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/tool-palette.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#42). `pushrod-extra-widgets/src/tool_palette.rs`: `ToolPalette::new()` with `.layout(ToolLayout::Grid { columns } | List)`, `.mode(ToolMode::Select | Click | Drag)`, `.cell_size`, `.item(ToolItem::new(name, image) | ToolItem::text(name, glyph))`, and `.group(name)` header rows; drawn by the palette (no parts), the grid reflowing to as many columns as fit; names as tooltips in a grid; arrow keys move the focus outline, Space or Return activates; `set_filter` narrows the items (and hides empty groups); `ToolSelectionChanged` / `ToolActivated` / `ToolDragStarted { id, index }` custom events plus the standard `SelectionChanged` and `Activated`; `ToolPaletteCallbacks::on_tool_selected`, `on_tool_activated`, `on_drag_start`; Drag mode registers the palette as a drag source carrying a `ToolDrag` payload, with a dotted `ToolDragImage` following the pointer; registered as `extra.tool_palette` (`layout`, `columns`, `cell_size`, `mode`). Showcase: the Tool Palette page in `pushrod-extra-showcase`, with icons in `assets/tool-palette/` (drawn by `scripts/generate_tool_icons.py`). Tests: `pushrod-extra-widgets/tests/tool_palette.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/tool-palette.md`.
+
 ### 2.7: Ruler
 
 *Issue [#270](https://github.com/KenSuenobu/rust-pushrod/issues/270)* · *Extra widgets 3: specialized views and assistants*

@@ -24,6 +24,7 @@ use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::{Popover, Side};
+use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 
 /// The prefix every extra widget's type name starts with.
 const PREFIX: &str = "extra.";
@@ -120,7 +121,8 @@ fn register_adds_every_extra_widget() {
             "extra.breadcrumb_bar",
             "extra.command_palette",
             "extra.drawer",
-            "extra.popover"
+            "extra.popover",
+            "extra.tool_palette"
         ]
     );
     assert_eq!(
@@ -128,6 +130,10 @@ fn register_adds_every_extra_widget() {
             .default_event("extra.breadcrumb_bar")
             .map(|e| e.name),
         Some("SegmentActivated")
+    );
+    assert_eq!(
+        registry.default_event("extra.tool_palette").map(|e| e.name),
+        Some("ToolSelectionChanged")
     );
     assert_eq!(
         registry
@@ -258,4 +264,44 @@ fn a_registered_command_palette_takes_its_top_and_starts_closed() {
         made.get_size().w,
         pushrod_extra_widgets::command_palette::WIDTH
     );
+}
+
+#[test]
+fn a_registered_tool_palette_takes_its_layout_mode_and_cell_size() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.tool_palette",
+            &Properties::new()
+                .with_text("layout", "grid")
+                .with_int("columns", 4)
+                .with_int("cell_size", 24)
+                .with_text("mode", "drag"),
+        )
+        .unwrap();
+    let palette = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<ToolPalette>()
+        .unwrap();
+
+    assert_eq!(palette.get_layout(), ToolLayout::Grid { columns: 4 });
+    assert_eq!(palette.get_mode(), ToolMode::Drag);
+    assert_eq!(palette.get_cell_size(), 24);
+    assert!(palette.is_empty());
+}
+
+#[test]
+fn a_tool_palette_with_an_unknown_layout_or_mode_is_refused() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    for properties in [
+        Properties::new().with_text("layout", "table"),
+        Properties::new().with_text("mode", "hover"),
+    ] {
+        assert!(registry.create("extra.tool_palette", &properties).is_err());
+    }
 }

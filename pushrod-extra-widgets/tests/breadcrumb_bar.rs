@@ -24,7 +24,7 @@ use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::layout::direction::LayoutDirection;
-use pushrod::widget::WidgetId;
+use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, BreadcrumbBarCallbacks, Crumb};
 use pushrod_widgets::menu::{Menu, MenuItem};
 
@@ -410,6 +410,48 @@ fn replacing_the_path_closes_the_menu() {
 
     assert!(!fixture.menu_open());
     assert!(fixture.log.is_empty());
+}
+
+#[test]
+fn replacing_a_levels_items_closes_its_menu() {
+    let mut fixture = Fixture::new(400);
+
+    fixture.click(Crumb::Separator(2));
+
+    // Another level's items leave the menu alone.
+    fixture.bar().set_siblings(1, ["Column"]);
+    fixture.frame();
+    assert!(fixture.menu_open());
+
+    fixture.bar().set_siblings(2, ["Footer", "Row"]);
+    fixture.frame();
+
+    assert!(!fixture.menu_open());
+    assert!(fixture.log.is_empty());
+
+    // Reopened, the menu lists the new items.
+    fixture.click(Crumb::Separator(2));
+    assert_eq!(fixture.menu_labels(), ["Footer", "Row"]);
+}
+
+#[test]
+fn a_screen_reader_is_told_where_the_keyboard_is() {
+    let mut fixture = Fixture::new(180);
+
+    fixture.focus();
+    assert_eq!(
+        fixture.bar().accessibility().value.as_deref(),
+        Some("Spacer1")
+    );
+
+    for _ in 0..4 {
+        fixture.key(Key::Left);
+    }
+
+    assert_eq!(
+        fixture.bar().accessibility().value.as_deref(),
+        Some("\u{2026}")
+    );
 }
 
 #[test]

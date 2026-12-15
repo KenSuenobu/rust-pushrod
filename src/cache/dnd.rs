@@ -118,6 +118,16 @@ impl WidgetCache {
         self.dnd.active.is_some()
     }
 
+    /// Returns the drag image of the drag in progress, which no layout places: it follows the
+    /// pointer.
+    ///
+    /// # Returns
+    ///
+    /// The image's ID, or `None` when no drag is in progress or the drag has no image.
+    pub(super) fn active_drag_image(&self) -> Option<WidgetId> {
+        self.dnd.active.as_ref().and_then(|session| session.image)
+    }
+
     /// Remembers a press that may become a drag.
     ///
     /// # Arguments

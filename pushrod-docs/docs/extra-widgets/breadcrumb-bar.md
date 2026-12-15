@@ -107,7 +107,7 @@ In a form file, `extra.breadcrumb_bar` takes the common properties and `segments
 | Method | What it does |
 |---|---|
 | `get_segments()` / `set_segments(segments)` | Reads or replaces the path. Replacing it forgets every level's siblings, closes an open menu, and moves the keyboard to the new current location. |
-| `get_siblings(level)` / `set_siblings(level, items)` | Reads or sets a level's items. A level with no items opens no menu; a level past the end of the path is ignored. |
+| `get_siblings(level)` / `set_siblings(level, items)` | Reads or sets a level's items. A level with no items opens no menu; a level past the end of the path is ignored. Setting a level's items while its menu is open closes the menu. |
 | `cursor()` | What the keyboard is on: `Crumb::Segment(index)` or `Crumb::Overflow`. |
 | `layout()` / `breadcrumb_bar::arrange(..)` | Where each segment, separator, and the … button is. |
 | `menu()` | The menu part. |
@@ -130,6 +130,8 @@ When the path doesn't fit, as few leading segments as possible move into the **�
 | Down | Opens the menu of the segment's level. In a menu, Up and Down move, Return chooses, and Escape closes. |
 
 The path and the arrow keys are mirrored in a [right-to-left](../concepts/right-to-left.md) interface.
+
+A screen reader hears a group named "Path" followed by the whole path, with the segment the keyboard is on (or "…") as its value.
 
 ## Events and callbacks
 

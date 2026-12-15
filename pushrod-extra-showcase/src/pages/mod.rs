@@ -19,6 +19,7 @@ pub mod breadcrumb_bar;
 pub mod command_palette;
 pub mod drawer;
 pub mod popover;
+pub mod tool_palette;
 
 use pushrod::geometry::Size;
 use pushrod::widget::WidgetId;
@@ -36,6 +37,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(command_palette::CommandPalettePage);
     registry.register(drawer::DrawerPage);
     registry.register(popover::PopoverPage);
+    registry.register(tool_palette::ToolPalettePage);
     registry.register(breadcrumb_bar::BreadcrumbBarPage);
 }
 

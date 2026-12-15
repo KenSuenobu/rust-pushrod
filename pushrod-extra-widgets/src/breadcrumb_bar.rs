@@ -443,7 +443,7 @@ impl BreadcrumbBar {
     }
 
     /// Changes the items listed by the separator before a level.  A level past the end of the
-    /// path is ignored.
+    /// path is ignored.  If that level's menu is open, it closes.
     ///
     /// # Arguments
     ///
@@ -463,6 +463,11 @@ impl BreadcrumbBar {
         }
 
         self.siblings[level] = items.into_iter().map(Into::into).collect();
+
+        // An open menu of this level lists the old items: its positions no longer match.
+        if self.open == Some(MenuKind::Level(level)) {
+            self.ask(Request::Close);
+        }
     }
 
     /// Returns the items listed by the separator before a level.
@@ -926,11 +931,17 @@ impl Widget for BreadcrumbBar {
     ///
     /// # Returns
     ///
-    /// A group named "Path" whose value is the whole path, collapsed segments included.
+    /// A group named "Path" followed by the whole path, collapsed segments included.  Its value
+    /// is what the keyboard is on: a segment, or "…" for the collapsed segments.
     fn accessibility(&self) -> AccessInfo {
+        let on = match self.cursor() {
+            Crumb::Segment(index) => self.segments.get(index).map_or("", String::as_str),
+            _ => OVERFLOW_LABEL,
+        };
+
         AccessInfo::of(self, Role::Group)
-            .with_name("Path")
-            .with_value(self.segments.join(" / "))
+            .with_literal_name(&format!("Path {}", self.segments.join(" / ")))
+            .with_value(on)
     }
 
     /// Draws the path flat: link and current-location labels, separator arrows, and the outlined
@@ -1321,6 +1332,7 @@ mod tests {
         bar.set_segments(["a", "b", "c"]);
         assert!(bar.get_siblings(1).is_empty());
         assert_eq!(bar.cursor(), Crumb::Segment(2));
-        assert_eq!(bar.accessibility().value.as_deref(), Some("a / b / c"));
+        assert_eq!(bar.accessibility().name, "Path a / b / c");
+        assert_eq!(bar.accessibility().value.as_deref(), Some("c"));
     }
 }
