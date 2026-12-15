@@ -56,7 +56,7 @@ fn main() {
 | Call | Meaning |
 |---|---|
 | `engine.set_drag_source(id, DragSource::new(make))` | A press on `id` (or a descendant) followed by a move of 4 pixels starts a drag. `make` is called once, at that moment, and returns the `DragPayload`. |
-| `DragSource::image(widget)` | The drag image: a `Widget`, normally added hidden as a child of the root. It is shown on top and kept 12 pixels right of and below the pointer, and hidden again when the drag ends. It is an ordinary cached widget, so moving it costs only a texture blit. |
+| `DragSource::image(widget)` | The drag image: a `Widget`, normally added hidden as a child of the root. It is shown on top and kept 12 pixels right of and below the pointer, and hidden again when the drag ends. It is an ordinary cached widget, so moving it costs only a texture blit. While the drag is in progress, its parent's layout leaves it out, as it does the tooltip box, so a root `Row` or `Column` does not reflow. |
 | `engine.set_drop_target(id, DropTarget::new().accepts::<T>())` | `id` accepts payloads holding a `T`. List several types by chaining `accepts`. |
 | `engine.on_drop(id, callback)` | Runs when a payload is dropped on `id`. Read it with `payload.get::<T>()`. |
 | `engine.widgets().is_dragging()` | `true` while a drag is in progress. |

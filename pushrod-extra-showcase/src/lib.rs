@@ -46,6 +46,7 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
+use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::{self, FLOATING, ShowcaseState};
@@ -111,6 +112,25 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("DrawerResized", resized.id, None);
 
         entry.payload = format!("width: {}", resized.width);
+        event_log::record(state, ui, entry, false);
+    });
+
+    engine.on_custom::<ToolSelectionChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("ToolSelectionChanged", changed.id, None);
+
+        entry.payload = format!("index: {}", changed.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ToolActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("ToolActivated", activated.id, None);
+
+        entry.payload = format!("index: {}", activated.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ToolDragStarted, _>(|state, ui, _source, started| {
+        let mut entry = logged("ToolDragStarted", started.id, None);
+
+        entry.payload = format!("index: {}", started.index);
         event_log::record(state, ui, entry, false);
     });
 
@@ -237,12 +257,12 @@ fn add_command_palette(engine: &mut Engine<ShowcaseState>) -> WidgetId {
     palette
 }
 
-/// Describes a popover, drawer, or command palette event for the event log.
+/// Describes a popover, drawer, command palette, or tool palette event for the event log.
 ///
 /// # Arguments
 ///
 /// * `kind` - The event's name.
-/// * `id` - The popover, drawer, or command palette.
+/// * `id` - The popover, drawer, command palette, or tool palette.
 /// * `reason` - Why it closed, for `PopoverClosed`.
 ///
 /// # Returns

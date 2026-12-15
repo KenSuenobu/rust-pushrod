@@ -18,7 +18,7 @@ cargo run -p pushrod-extra-showcase
 flowchart LR
     subgraph Window["Pushrod Extra Showcase"]
         direction LR
-        List["Search field<br/>Extra widgets<br/>• Command Palette<br/>• Drawer<br/>• Popover"]
+        List["Search field<br/>Extra widgets<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Tool Palette"]
         subgraph Right[" "]
             direction TB
             Page["Title, description, Source<br/>the selected page"]
@@ -32,7 +32,7 @@ flowchart LR
 ## Using it
 
 - **Pick a page** in the list on the left, or type in **Search** to filter it by name or description. The last page you opened comes back the next time; it is stored apart from the Pushrod Showcase's.
-- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, and `CommandRun` with the command chosen and `PaletteClosed`.
+- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, `CommandRun` with the command chosen and `PaletteClosed`, and `ToolSelectionChanged`, `ToolActivated`, and `ToolDragStarted` with the item's index.
 - **Click a widget** to show its properties in the **property panel**, and change them live.
 - **Source** shows the page's `build` function: the code that made what you see.
 
@@ -43,6 +43,7 @@ flowchart LR
 | [Command Palette](command-palette.md) | Press **Ctrl+Shift+P** on any page: the palette opens at the top of the window listing six sample commands (and the showcase's **Toggle drawers**), with **Bring to Front** dimmed. Type **sa**: Save All, Save As…, and Select All remain, with the matched letters bold and underlined. Press **Down** and **Return** to run Save As…; run a few and reopen it to see them first. Type **@** to list sample forms instead. **Escape** closes it. The line at the bottom of the page reports the last command. |
 | [Drawer](drawer.md) | A **Project** drawer on the left (as in the mockup), an **Inspector** drawer on the right, and an **Output** drawer along the bottom. Click a drawer's **arrow** to collapse it to a strip, and the **strip** to bring it back at its width. **Drag a divider** to resize a drawer. Press **Ctrl+D** (the extra showcase's "Toggle drawers" action) to toggle all three; they slide open and closed. Check **Reduce motion** to make them open and close at once. The line at the bottom of the page reports the last drawer event. |
 | [Popover](popover.md) | Click a **▼** button to open its popover; close it with **Escape**, a **click outside**, the **▼** button again, or **Done**. Tick **Modal** and outside clicks do nothing until it closes. The lower field's taller popover opens **above** its button when the window has no room below; make the window shorter to see it flip. The line at the bottom of the page says where each popover opened and why it closed. |
+| [Tool Palette](tool-palette.md) | As in the mockup: a two-column **tool box** in Select mode with the arrow selected; click a tool to select it (it turns black), rest the pointer on one to see its name as a tooltip, or click the palette and use the **arrow keys** and **Space**. Next to it, a **Shapes** grid in Click mode: each click reports the tool, nothing stays selected; type in the **field** above it (try **rect**) to narrow it, and tick **Wider** to see it reflow from two columns to four. On the right, Chassis's **widget palette**, a list in Drag mode: **drag** Button onto the **Form**, and a dotted outline with its name follows the pointer. The line at the bottom of the page reports the last selection, click, drag, or drop. |
 
 ## How it fits together
 
@@ -53,7 +54,7 @@ flowchart TD
     Main["pushrod-extra-showcase<br/>main.rs"] --> Build["pushrod_extra_showcase::build"]
     Build --> Pages["pages::register_all<br/>(one page per extra widget)"]
     Build --> Shell["pushrod_showcase::shell::build_with"]
-    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed to the event log"]
+    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed, ToolSelectionChanged,<br/>ToolActivated, ToolDragStarted to the event log"]
     Build --> Action["Toggle drawers action (Ctrl+D)"]
     Build --> Palette["Command palette (Ctrl+Shift+P)<br/>sample commands, @ forms"]
     Pages --> Shell

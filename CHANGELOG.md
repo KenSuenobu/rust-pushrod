@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#42] Tool palette: grid or list of tool buttons with select, click, and drag modes [kenji]
+
 ## [1.0.1] - 2026-12-14
 
 ### Added

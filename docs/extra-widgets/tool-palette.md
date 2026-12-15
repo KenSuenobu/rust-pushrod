@@ -51,10 +51,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Select, Click, and Drag modes
-- [ ] Grid and List layouts, group header rows, and tooltips
-- [ ] Grid reflows with width; keyboard navigation
-- [ ] Registered as `extra.tool_palette` with a page in the Pushrod Showcase (1.2)
+- [x] Select, Click, and Drag modes
+- [x] Grid and List layouts, group header rows, and tooltips
+- [x] Grid reflows with width; keyboard navigation
+- [x] Registered as `extra.tool_palette` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

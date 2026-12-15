@@ -51,6 +51,7 @@
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
+//! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
 
 #![warn(
     missing_docs,
@@ -68,16 +69,19 @@
 pub mod command_palette;
 pub mod drawer;
 pub mod popover;
+pub mod tool_palette;
 
 pub use command_palette::CommandPalette;
 pub use drawer::Drawer;
 pub use popover::Popover;
+pub use tool_palette::ToolPalette;
 
 use drawer::DrawerSide;
 use pushrod::action::Actions;
 use pushrod::error::Error;
 use pushrod::registry::WidgetRegistry;
 use pushrod_widgets::panel::Panel;
+use tool_palette::{ToolLayout, ToolMode};
 
 /// Registers every extra widget with a registry, under the `extra.` type-name prefix, so form
 /// files and Chassis can load them by type name.
@@ -90,6 +94,7 @@ use pushrod_widgets::panel::Panel;
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
+/// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 ///
 /// # Arguments
 ///
@@ -132,4 +137,37 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(popover))
     });
+    registry.register_with_events(
+        "extra.tool_palette",
+        tool_palette::TOOL_PALETTE_EVENTS,
+        |p| {
+            let columns = p
+                .get_int("columns")
+                .map_or(tool_palette::DEFAULT_COLUMNS, |c| {
+                    c.clamp(1, i64::from(u16::MAX)) as u32
+                });
+            let layout = match p.get_text("layout") {
+                Some(name) => ToolLayout::from_name(name, columns)
+                    .ok_or_else(|| Error::property("layout", "must be grid or list"))?,
+                None => ToolLayout::Grid { columns },
+            };
+            let mode = match p.get_text("mode") {
+                Some(name) => ToolMode::from_name(name)
+                    .ok_or_else(|| Error::property("mode", "must be select, click, or drag"))?,
+                None => ToolMode::Select,
+            };
+            let cell_size = p
+                .get_int("cell_size")
+                .map_or(tool_palette::DEFAULT_CELL_SIZE, |c| {
+                    c.clamp(0, i64::from(u16::MAX)) as u32
+                });
+
+            Ok(Box::new(
+                ToolPalette::new()
+                    .layout(layout)
+                    .mode(mode)
+                    .cell_size(cell_size),
+            ))
+        },
+    );
 }
