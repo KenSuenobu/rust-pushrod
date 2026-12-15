@@ -15,8 +15,9 @@
 
 //! Tests for the extra showcase, headless: every extra widget has a page, the shell opens on
 //! one, the Popover page opens, closes, and logs its popovers, and the Drawer page's drawers
-//! collapse, expand, and resize by click, drag, and the Ctrl+D action, and the command palette
-//! opens with Ctrl+Shift+P, runs a command, and logs it.
+//! collapse, expand, and resize by click, drag, and the Ctrl+D action, the command palette
+//! opens with Ctrl+Shift+P, runs a command, and logs it, and the Tool Palette page selects,
+//! reflows, and drags its items.
 
 use std::time::Instant;
 
@@ -29,12 +30,14 @@ use pushrod::widget::{ROOT_WIDGET_ID, WidgetId};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::Popover;
+use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::ShowcaseState;
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::glyph_button::GlyphButton;
+use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
 
 /// The test window's size: tall enough that both popovers open below their buttons.
@@ -554,5 +557,164 @@ fn escape_closes_the_palette_and_logs_it() {
         log(&state)
             .iter()
             .any(|line| line.contains("PaletteClosed"))
+    );
+}
+
+/// Returns the palettes on the Tool Palette page: the tool box, the "Shapes" grid, and the
+/// widget palette.
+fn tool_palettes(engine: &mut Engine<ShowcaseState>, state: &ShowcaseState) -> Vec<WidgetId> {
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+
+    children
+        .into_iter()
+        .filter(|&id| engine.widgets().get_as::<ToolPalette>(id).is_some())
+        .collect()
+}
+
+/// Returns the window position of the center of a palette's item.
+fn item_center(engine: &mut Engine<ShowcaseState>, palette: WidgetId, index: usize) -> Point {
+    let origin = engine.widgets().absolute_origin(palette);
+    let rect = engine
+        .widgets()
+        .get_as::<ToolPalette>(palette)
+        .and_then(|p| p.item_rect(index))
+        .unwrap();
+
+    point(
+        origin.x + rect.x + rect.w as i32 / 2,
+        origin.y + rect.y + rect.h as i32 / 2,
+    )
+}
+
+/// Returns the Tool Palette page's status line: its last text.
+fn tool_status(engine: &mut Engine<ShowcaseState>, state: &ShowcaseState) -> String {
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let status = children
+        .into_iter()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+
+    text(engine, status)
+}
+
+#[test]
+fn the_tool_palette_page_shows_the_three_modes() {
+    let (mut engine, state) = start_on("Tool Palette");
+    let modes: Vec<(ToolMode, ToolLayout)> = tool_palettes(&mut engine, &state)
+        .into_iter()
+        .map(|id| {
+            let palette = engine.widgets().get_as::<ToolPalette>(id).unwrap();
+
+            (palette.get_mode(), palette.get_layout())
+        })
+        .collect();
+
+    assert_eq!(
+        modes,
+        vec![
+            (ToolMode::Select, ToolLayout::Grid { columns: 2 }),
+            (ToolMode::Click, ToolLayout::Grid { columns: 2 }),
+            (ToolMode::Drag, ToolLayout::List),
+        ]
+    );
+}
+
+#[test]
+fn clicking_a_tool_selects_it_and_logs_it() {
+    let (mut engine, mut state) = start_on("Tool Palette");
+    let tools = tool_palettes(&mut engine, &state)[0];
+    let rectangle = item_center(&mut engine, tools, 3);
+
+    click_at(&mut engine, &mut state, rectangle);
+
+    let selected = engine
+        .widgets()
+        .get_as::<ToolPalette>(tools)
+        .unwrap()
+        .selected();
+
+    assert_eq!(selected, Some(3));
+    assert_eq!(tool_status(&mut engine, &state), "Selected Rectangle.");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ToolSelectionChanged") && line.contains("index: 3"))
+    );
+}
+
+#[test]
+fn the_wider_check_box_reflows_the_shapes_grid() {
+    let (mut engine, mut state) = start_on("Tool Palette");
+    let shapes = tool_palettes(&mut engine, &state)[1];
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let wider = children
+        .into_iter()
+        .find(|&id| engine.widgets().get_as::<CheckBox>(id).is_some())
+        .unwrap();
+
+    let columns = |engine: &mut Engine<ShowcaseState>| {
+        engine
+            .widgets()
+            .get_as::<ToolPalette>(shapes)
+            .unwrap()
+            .columns()
+    };
+
+    assert_eq!(columns(&mut engine), 2);
+    click(&mut engine, &mut state, wider);
+    assert_eq!(columns(&mut engine), 4);
+}
+
+#[test]
+fn dragging_a_widget_onto_the_form_drops_it() {
+    let (mut engine, mut state) = start_on("Tool Palette");
+    let widgets = tool_palettes(&mut engine, &state)[2];
+    let from = item_center(&mut engine, widgets, 1);
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let form = children
+        .into_iter()
+        .find(|&id| engine.widgets().get_as::<Panel>(id).is_some())
+        .unwrap();
+    let to = center(&mut engine, form);
+
+    engine.dispatch(InputEvent::MouseMove { position: from }, &mut state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: from,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    for position in [point(from.x + 20, from.y), to] {
+        engine.dispatch(InputEvent::MouseMove { position }, &mut state);
+        settle(&mut engine, &mut state);
+    }
+
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ToolDragStarted") && line.contains("index: 1"))
+    );
+
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: to,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+    assert_eq!(
+        tool_status(&mut engine, &state),
+        "Dropped a Button on the form."
     );
 }
