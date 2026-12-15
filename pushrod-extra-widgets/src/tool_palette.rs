@@ -851,6 +851,7 @@ impl ToolPalette {
         }
 
         self.pressed = None;
+        *self.drag.borrow_mut() = None;
         self.request_arrange_parts();
         self.set_invalidated(true);
     }
@@ -1281,6 +1282,8 @@ impl ToolPalette {
     fn press(&mut self, at: Point, ctx: &mut EventCtx) -> Propagation {
         let Some(index) = self.item_at(at) else {
             *self.drag.borrow_mut() = None;
+            // Blanks the drag image's stale name.
+            self.request_arrange_parts();
             return Propagation::Continue;
         };
 
@@ -1497,6 +1500,7 @@ impl Widget for ToolPalette {
     /// `true` if the item under the outline is drawn inverted.
     fn focus_on_dark(&self) -> bool {
         self.cursor
+            .filter(|&c| self.item_rect(c).is_some())
             .or_else(|| self.neighbor(None, Key::Right))
             .is_some_and(|c| self.is_inverted(c))
     }
@@ -1632,6 +1636,10 @@ impl Widget for ToolPalette {
                 button: MouseButton::Left,
                 ..
             } => {
+                // No item outlives its press: a drag starts before the release, and a palette
+                // disabled after a press must not drag that item out later.
+                *self.drag.borrow_mut() = None;
+
                 let Some(pressed) = self.pressed.take() else {
                     return Propagation::Continue;
                 };
@@ -2030,6 +2038,34 @@ mod tests {
         assert_eq!(ToolMode::from_name("Drag"), Some(ToolMode::Drag));
         assert_eq!(ToolMode::from_name("click"), Some(ToolMode::Click));
         assert_eq!(ToolMode::from_name("hover"), None);
+    }
+
+    #[test]
+    fn the_focus_outline_color_follows_the_item_it_is_drawn_on() {
+        let mut palette = tools();
+
+        palette.set_selected(Some(0));
+        palette.cursor = Some(0);
+        assert!(palette.focus_on_dark());
+
+        // Arrow is filtered out, so the outline moves to Rectangle, which is not inverted.
+        palette.set_filter("rect");
+        assert_eq!(palette.focus_rect(), Some(Rect::new(2, 2, 27, 27)));
+        assert!(!palette.focus_on_dark());
+    }
+
+    #[test]
+    fn leaving_drag_mode_forgets_the_dragged_item() {
+        let mut palette = tools().mode(ToolMode::Drag);
+
+        *palette.drag.borrow_mut() = Some(ToolDrag {
+            palette: 0,
+            index: 1,
+            name: "Pencil".into(),
+        });
+        palette.set_mode(ToolMode::Select);
+
+        assert!(palette.drag.borrow().is_none());
     }
 
     #[test]

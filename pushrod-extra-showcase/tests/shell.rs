@@ -39,6 +39,7 @@ use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
+use pushrod_widgets::text_field::TextField;
 
 /// The test window's size: tall enough that both popovers open below their buttons.
 const WINDOW: (u32, u32) = (1180, 1400);
@@ -667,6 +668,36 @@ fn the_wider_check_box_reflows_the_shapes_grid() {
     assert_eq!(columns(&mut engine), 2);
     click(&mut engine, &mut state, wider);
     assert_eq!(columns(&mut engine), 4);
+}
+
+#[test]
+fn text_fields_and_check_boxes_off_the_page_leave_the_shapes_grid_alone() {
+    let (mut engine, mut state) = start_on("Tool Palette");
+    let shapes = tool_palettes(&mut engine, &state)[1];
+    let field = engine.add_widget(TextField::new().at(0, 0).size(100, 24));
+    let check = engine.add_widget(CheckBox::new("Other").at(0, 30).size(100, 20));
+
+    engine.widgets().set_focus(field);
+    engine.dispatch(InputEvent::Text("zzz".into()), &mut state);
+    settle(&mut engine, &mut state);
+    click(&mut engine, &mut state, check);
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(field).unwrap().text(),
+        "zzz"
+    );
+    assert!(
+        engine
+            .widgets()
+            .get_as::<CheckBox>(check)
+            .unwrap()
+            .is_checked()
+    );
+
+    let palette = engine.widgets().get_as::<ToolPalette>(shapes).unwrap();
+
+    assert_eq!(palette.filter(), "");
+    assert_eq!(palette.columns(), 2);
 }
 
 #[test]

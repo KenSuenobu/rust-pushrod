@@ -24,7 +24,8 @@ use pushrod::dnd::DropTarget;
 use pushrod::engine::Engine;
 use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
-use pushrod::widget::{Widget, WidgetId};
+use pushrod::layout::Row;
+use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::tool_palette::{
     DEFAULT_CELL_SIZE, ToolDrag, ToolDragImage, ToolItem, ToolLayout, ToolMode, ToolPalette,
     ToolPaletteCallbacks,
@@ -123,10 +124,11 @@ impl Fixture {
     /// Returns the window position of an item's center.
     fn center(&mut self, index: usize) -> (i32, i32) {
         let rect = self.palette().item_rect(index).unwrap();
+        let origin = self.palette().get_origin();
 
         (
-            10 + rect.x + rect.w as i32 / 2,
-            10 + rect.y + rect.h as i32 / 2,
+            origin.x + rect.x + rect.w as i32 / 2,
+            origin.y + rect.y + rect.h as i32 / 2,
         )
     }
 
@@ -279,6 +281,101 @@ fn drag_mode_drags_an_item_out_to_a_drop_target() {
             "dropped Rectangle"
         ]
     );
+}
+
+#[test]
+fn a_drag_does_not_reflow_a_root_layout() {
+    let mut f = Fixture::new(ToolMode::Drag, ToolLayout::List);
+    let palette = f.palette;
+    let children = f.engine.widgets().children_of(ROOT_WIDGET_ID).to_vec();
+    let target = children
+        .into_iter()
+        .find(|&id| f.engine.widgets().get_as::<Panel>(id).is_some())
+        .unwrap();
+
+    f.engine
+        .widgets()
+        .get_mut(ROOT_WIDGET_ID)
+        .unwrap()
+        .set_layout(Box::new(Row::new()));
+    f.frame();
+
+    let origins = |f: &mut Fixture| {
+        [palette, target].map(|id| f.engine.widgets().get(id).unwrap().get_origin())
+    };
+    let before = origins(&mut f);
+    let button = f.center(3);
+
+    f.press(button);
+    f.move_to((button.0 + 20, button.1));
+    assert!(f.engine.widgets().is_dragging());
+    assert_eq!(origins(&mut f), before);
+
+    // The image follows the pointer; no layout moves it into a slot.
+    let image = f.palette().drag_image().unwrap();
+    let at = f.engine.widgets().get(image).unwrap().get_origin();
+
+    f.move_to((button.0 + 30, button.1));
+    let moved = f.engine.widgets().get(image).unwrap().get_origin();
+    assert_eq!((moved.x - at.x, moved.y - at.y), (10, 0));
+    assert_eq!(origins(&mut f), before);
+
+    f.release((button.0 + 30, button.1));
+    assert!(!f.engine.widgets().is_dragging());
+    assert_eq!(origins(&mut f), before);
+}
+
+#[test]
+fn a_drag_from_off_an_item_carries_nothing() {
+    let mut f = Fixture::new(ToolMode::Drag, ToolLayout::List);
+    let palette = f.palette;
+    let button = f.center(3);
+
+    f.click(3);
+
+    // Taller than its rows, so the bottom is empty space inside the palette.
+    if let Some(p) = f.engine.widgets().get_as_mut::<ToolPalette>(palette) {
+        let width = p.get_size().w;
+
+        p.set_size(size(width, 225));
+    }
+
+    f.frame();
+
+    let rect = f.palette().item_rect(7).unwrap();
+    let empty = (button.0, 10 + rect.y + rect.h as i32 + 5);
+
+    assert!(empty.1 < 10 + 225);
+
+    f.press(empty);
+    f.move_to((empty.0 + 20, empty.1));
+
+    let image = f.palette().drag_image().unwrap();
+    let preview = f.engine.widgets().get_as::<ToolDragImage>(image).unwrap();
+
+    assert_eq!(preview.text(), "");
+
+    f.move_to((250, 50));
+    f.release((250, 50));
+    assert!(!f.log.events.iter().any(|e| e.starts_with("dropped")));
+}
+
+#[test]
+fn leaving_drag_mode_forgets_the_dragged_item() {
+    let mut f = Fixture::new(ToolMode::Drag, ToolLayout::List);
+    let palette = f.palette;
+    let button = f.center(3);
+
+    f.press(button);
+
+    if let Some(p) = f.engine.widgets().get_as_mut::<ToolPalette>(palette) {
+        p.set_mode(ToolMode::Select);
+    }
+
+    f.move_to((button.0 + 20, button.1));
+    f.move_to((250, 50));
+    f.release((250, 50));
+    assert!(!f.log.events.iter().any(|e| e.starts_with("dropped")));
 }
 
 #[test]

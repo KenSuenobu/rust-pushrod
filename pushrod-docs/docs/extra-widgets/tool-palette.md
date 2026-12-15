@@ -181,7 +181,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 - **Tooltips:** in a grid, the palette sets its own tooltip to the name of the item under the pointer, replacing any tooltip you gave it. A list shows the names instead.
 - **Size:** a palette given no size grows as items are added. Once it is sized (by `.size`, `set_size`, or a layout), it keeps that size, the grid reflows to the width, and rows past the bottom are cut off; put a long palette in a scroll view.
-- **Drag image:** one `ToolDragImage` serves every palette in the window; the first palette in Drag mode adds it to the root, hidden.
+- **Drag image:** one `ToolDragImage` serves every palette in the window; the first palette in Drag mode adds it to the root, hidden. While a drag is in progress, the root's layout leaves it out, so a window with a root layout does not reflow.
+- **Dragging from off an item:** a drag that starts on a header, a gap, or empty space carries nothing, shows an empty outline, and drops nowhere. Each item belongs to its own press only, so a palette disabled after a press does not drag that item out later.
 - **Changing modes:** a palette that has been in a window in Drag mode stays a drag source if its mode changes; a drag from it then carries nothing and drops nowhere.
 
 ## Try it

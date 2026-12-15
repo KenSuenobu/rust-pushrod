@@ -223,7 +223,8 @@ impl Page for ToolPalettePage {
         };
 
         let message = match event {
-            Event::TextChanged { id } => {
+            // Only this page's own filter field and check box drive the "Shapes" grid.
+            Event::TextChanged { id } if children.contains(id) => {
                 let text = ui
                     .get::<TextField>(*id)
                     .map(TextField::text)
@@ -235,7 +236,9 @@ impl Page for ToolPalettePage {
 
                 return;
             }
-            Event::Toggled { id, checked } if ui.get::<CheckBox>(*id).is_some() => {
+            Event::Toggled { id, checked }
+                if children.contains(id) && ui.get::<CheckBox>(*id).is_some() =>
+            {
                 if let Some(palette) = ui.get_mut::<ToolPalette>(shapes) {
                     palette.set_size(size(if *checked { WIDE } else { NARROW }, 200));
                 }
