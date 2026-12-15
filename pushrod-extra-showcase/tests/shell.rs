@@ -16,8 +16,9 @@
 //! Tests for the extra showcase, headless: every extra widget has a page, the shell opens on
 //! one, the Popover page opens, closes, and logs its popovers, and the Drawer page's drawers
 //! collapse, expand, and resize by click, drag, and the Ctrl+D action, the command palette
-//! opens with Ctrl+Shift+P, runs a command, and logs it, and the Tool Palette page selects,
-//! reflows, and drags its items.
+//! opens with Ctrl+Shift+P, runs a command, and logs it, the Tool Palette page selects,
+//! reflows, and drags its items, and the Canvas View page selects, moves, zooms, and follows
+//! its check boxes.
 
 use std::time::Instant;
 
@@ -26,7 +27,8 @@ use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::WidgetRegistry;
-use pushrod::widget::{ROOT_WIDGET_ID, WidgetId};
+use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
+use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::Popover;
@@ -36,6 +38,7 @@ use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::ShowcaseState;
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
+use pushrod_widgets::container::ScrollBars;
 use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
@@ -236,7 +239,7 @@ fn the_shell_opens_on_the_first_page_and_the_list_opens_the_popover_page() {
     let (mut engine, state) = start();
 
     assert!(state.page_root.is_some());
-    assert_eq!(text(&mut engine, state.shell.title), "Command Palette");
+    assert_eq!(text(&mut engine, state.shell.title), "Canvas View");
 
     let (mut engine, state) = start_on("Popover");
 
@@ -502,7 +505,7 @@ fn key(
 
 #[test]
 fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
-    let (mut engine, mut state) = start();
+    let (mut engine, mut state) = start_on("Command Palette");
     let id = palette(&mut engine);
     let shift = Modifiers::CTRL | Modifiers::SHIFT;
 
@@ -748,4 +751,207 @@ fn dragging_a_widget_onto_the_form_drops_it() {
         tool_status(&mut engine, &state),
         "Dropped a Button on the form."
     );
+}
+
+/// The Canvas View page's widgets.
+struct CanvasPage {
+    /// The canvas.
+    canvas: WidgetId,
+    /// The check boxes: Snap to grid, Line grid, Scroll bars, and Outline drag.
+    options: Vec<WidgetId>,
+    /// The Reset view button.
+    reset: WidgetId,
+}
+
+/// Finds the Canvas View page's widgets.
+fn canvas_page(engine: &mut Engine<ShowcaseState>, state: &ShowcaseState) -> CanvasPage {
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let cache = engine.widgets();
+
+    CanvasPage {
+        canvas: children
+            .iter()
+            .copied()
+            .find(|&id| cache.get_as::<CanvasView>(id).is_some())
+            .unwrap(),
+        options: children
+            .iter()
+            .copied()
+            .filter(|&id| cache.get_as::<CheckBox>(id).is_some())
+            .collect(),
+        reset: children
+            .iter()
+            .copied()
+            .find(|&id| cache.get_as::<Button>(id).is_some())
+            .unwrap(),
+    }
+}
+
+/// Returns the canvas.
+fn canvas_view(engine: &mut Engine<ShowcaseState>, canvas: WidgetId) -> &CanvasView {
+    engine.widgets().get_as::<CanvasView>(canvas).unwrap()
+}
+
+/// Returns the window position of a content point of the canvas.
+fn canvas_point(engine: &mut Engine<ShowcaseState>, canvas: WidgetId, x: i32, y: i32) -> Point {
+    let origin = engine.widgets().absolute_origin(canvas);
+    let at = canvas_view(engine, canvas).to_view(point(x, y));
+
+    // The viewport starts inside the one-pixel border.
+    point(origin.x + 1 + at.x, origin.y + 1 + at.y)
+}
+
+/// Presses the left button at one window position, moves to another, and releases it.
+fn drag(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, from: Point, to: Point) {
+    engine.dispatch(InputEvent::MouseMove { position: from }, state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: from,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
+    engine.dispatch(InputEvent::MouseMove { position: to }, state);
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: to,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
+    settle(engine, state);
+}
+
+#[test]
+fn the_canvas_view_page_shows_the_mockup_s_graph() {
+    let (mut engine, state) = start_on("Canvas View");
+    let page = canvas_page(&mut engine, &state);
+    let view = canvas_view(&mut engine, page.canvas);
+
+    assert_eq!(
+        view.len(),
+        pushrod_extra_showcase::pages::canvas_view::ITEMS.len()
+    );
+    assert_eq!(view.connectors().len(), 4);
+    assert_eq!(view.get_grid(), CanvasGrid::Dots { spacing: 20 });
+    assert!(view.snaps());
+    assert_eq!(view.get_scroll_bars(), ScrollBars::Never);
+    assert_eq!(page.options.len(), 4);
+    assert_eq!(tool_status(&mut engine, &state), "Nothing selected.");
+}
+
+#[test]
+fn clicking_and_banding_items_on_the_canvas_reports_the_selection() {
+    let (mut engine, mut state) = start_on("Canvas View");
+    let page = canvas_page(&mut engine, &state);
+    let filter = canvas_point(&mut engine, page.canvas, 160, 30);
+
+    click_at(&mut engine, &mut state, filter);
+
+    assert_eq!(canvas_view(&mut engine, page.canvas).selection(), &[1]);
+    assert_eq!(tool_status(&mut engine, &state), "Selected Filter.");
+
+    // A rubber band around Filter and Sort, as in the mockup.
+    let from = canvas_point(&mut engine, page.canvas, 140, 10);
+    let to = canvas_point(&mut engine, page.canvas, 240, 130);
+
+    drag(&mut engine, &mut state, from, to);
+
+    assert_eq!(tool_status(&mut engine, &state), "Selected Filter, Sort.");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("SelectionChanged"))
+    );
+}
+
+#[test]
+fn dragging_an_item_on_the_canvas_snaps_it_and_logs_the_move() {
+    let (mut engine, mut state) = start_on("Canvas View");
+    let page = canvas_page(&mut engine, &state);
+    let from = canvas_point(&mut engine, page.canvas, 160, 30);
+    let to = point(from.x + 33, from.y + 3);
+
+    drag(&mut engine, &mut state, from, to);
+
+    let filter = canvas_view(&mut engine, page.canvas)
+        .item_bounds(1)
+        .unwrap();
+
+    assert_eq!((filter.x, filter.y), (180, 20));
+    assert_eq!(
+        tool_status(&mut engine, &state),
+        "Moved 1 item(s) by 30, 0."
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ItemsMoved") && line.contains("delta: 30, 0"))
+    );
+}
+
+#[test]
+fn the_run_button_on_the_canvas_is_selected_not_clicked() {
+    let (mut engine, mut state) = start_on("Canvas View");
+    let page = canvas_page(&mut engine, &state);
+    let run = canvas_point(&mut engine, page.canvas, 300, 140);
+
+    click_at(&mut engine, &mut state, run);
+
+    assert_eq!(tool_status(&mut engine, &state), "Selected Run.");
+    assert!(!log(&state).iter().any(|line| line.contains("Clicked")));
+}
+
+#[test]
+fn the_canvas_check_boxes_change_the_canvas() {
+    let (mut engine, mut state) = start_on("Canvas View");
+    let page = canvas_page(&mut engine, &state);
+
+    for &option in &page.options {
+        click(&mut engine, &mut state, option);
+    }
+
+    let view = canvas_view(&mut engine, page.canvas);
+
+    assert!(!view.snaps());
+    assert_eq!(view.get_grid(), CanvasGrid::Lines { spacing: 20 });
+    assert_eq!(view.get_scroll_bars(), ScrollBars::Auto);
+    assert_eq!(
+        view.drawing_mode(),
+        Some(pushrod::drawing_mode::DrawingMode::Outline)
+    );
+}
+
+#[test]
+fn ctrl_wheel_zooms_the_canvas_and_reset_view_puts_it_back() {
+    let (mut engine, mut state) = start_on("Canvas View");
+    let page = canvas_page(&mut engine, &state);
+    let over = canvas_point(&mut engine, page.canvas, 100, 50);
+
+    engine.dispatch(InputEvent::MouseMove { position: over }, &mut state);
+    engine.dispatch(InputEvent::ModifiersChanged(Modifiers::CTRL), &mut state);
+    engine.dispatch(InputEvent::wheel(point(0, 1)), &mut state);
+    engine.dispatch(InputEvent::ModifiersChanged(Modifiers::empty()), &mut state);
+    settle(&mut engine, &mut state);
+
+    assert_eq!(canvas_view(&mut engine, page.canvas).get_zoom(), 1.25);
+    assert_eq!(
+        tool_status(&mut engine, &state),
+        "Zoom 1.25, offset 25, 13."
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ViewChanged") && line.contains("zoom: 1.25"))
+    );
+
+    click(&mut engine, &mut state, page.reset);
+
+    let view = canvas_view(&mut engine, page.canvas);
+
+    assert_eq!(view.get_zoom(), 1.0);
+    assert_eq!(view.offset(), point(0, 0));
 }

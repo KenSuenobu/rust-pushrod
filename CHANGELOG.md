@@ -18,6 +18,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#42] Tool palette: grid or list of tool buttons with select, click, and drag modes [kenji]
+- [#304] Canvas view: a zoomable surface of items to select, move, and connect [kenji]
 
 ## [1.0.1] - 2026-12-14
 

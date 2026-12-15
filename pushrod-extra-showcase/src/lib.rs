@@ -41,6 +41,7 @@ use pushrod::engine::Engine;
 use pushrod::input::{Key, Modifiers};
 use pushrod::layout::LayoutParams;
 use pushrod::widget::{Widget, WidgetId};
+use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
 };
@@ -55,7 +56,7 @@ use pushrod_showcase::shell::{self, FLOATING, ShowcaseState};
 pub const TITLE: &str = "Pushrod Extra Showcase";
 
 /// Builds the extra showcase: the showcase shell listing the extra widget pages, with the extra
-/// widgets registered, their events shown in the event log, the "Toggle drawers" action
+/// widgets registered, their custom events shown in the event log, the "Toggle drawers" action
 /// (Ctrl+D), which collapses or expands every drawer on the page shown, and a command palette
 /// (Ctrl+Shift+P) listing a few sample commands on every page.
 ///
@@ -131,6 +132,22 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("ToolDragStarted", started.id, None);
 
         entry.payload = format!("index: {}", started.index);
+        event_log::record(state, ui, entry, false);
+    });
+
+    engine.on_custom::<ItemsMoved, _>(|state, ui, _source, moved| {
+        let mut entry = logged("ItemsMoved", moved.id, None);
+
+        entry.payload = format!("delta: {}, {}", moved.delta.x, moved.delta.y);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ViewChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("ViewChanged", changed.id, None);
+
+        entry.payload = format!(
+            "zoom: {:.2}, offset: {}, {}",
+            changed.zoom, changed.offset.x, changed.offset.y
+        );
         event_log::record(state, ui, entry, false);
     });
 
@@ -257,12 +274,13 @@ fn add_command_palette(engine: &mut Engine<ShowcaseState>) -> WidgetId {
     palette
 }
 
-/// Describes a popover, drawer, command palette, or tool palette event for the event log.
+/// Describes a popover, drawer, command palette, tool palette, or canvas view event for the
+/// event log.
 ///
 /// # Arguments
 ///
 /// * `kind` - The event's name.
-/// * `id` - The popover, drawer, command palette, or tool palette.
+/// * `id` - The popover, drawer, command palette, tool palette, or canvas view.
 /// * `reason` - Why it closed, for `PopoverClosed`.
 ///
 /// # Returns

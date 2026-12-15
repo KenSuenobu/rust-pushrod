@@ -91,7 +91,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Rule editor (query builder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/rule-editor.md) | Rows of "field, operator, value" with add and remove buttons, joined by All or Any. | later |
 | [Image viewer (zoom and pan)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/image-viewer.md) | An image in a scrollable view with zoom to fit, actual size, zoom by wheel, and drag to pan. | later |
 | [Log view (append-only output)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/log-view.md) | A read-only, scrolling view of lines that follows the newest line, for build output and logs. | first release |
-| [Canvas view (zoomable surface of items)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/canvas-view.md) | A scrollable, zoomable surface holding positioned items, with selection, rubber band, and moving. | first release |
+| [Canvas view (zoomable surface of items)](canvas-view.md) | A scrollable, zoomable surface holding positioned items, with selection, rubber band, and moving. Done. | first release |
 | [Rich text view (formatted, read-only)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/rich-text-view.md) | Read-only formatted text: headings, bold and italic, lists, code, and links, from Markdown or styled spans. | first release |
 
 ### Panels and navigation
