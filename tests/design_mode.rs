@@ -549,6 +549,37 @@ fn a_drag_moves_the_widget_and_undo_takes_it_back() {
 }
 
 #[test]
+fn selection_only_selects_but_never_moves_or_resizes() {
+    let mut d = designer();
+
+    d.engine
+        .set_design_mode(Some(DesignMode::new(d.form).selection_only()))
+        .expect("the form exists");
+    assert!(
+        !d.engine
+            .widgets()
+            .design_mode()
+            .is_some_and(|mode| mode.is_editable())
+    );
+
+    // A drag selects the widget but leaves it where it was.
+    d.drag(point(80, 70), point(110, 100));
+    assert_eq!(d.engine.widgets().design_selection(), &[d.ok]);
+    assert_eq!(d.engine.widgets().design_drag_outline(), None);
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 80, 24));
+
+    // Its handle resizes nothing.
+    let handle = Handle::BottomRight.rect(rect(70, 60, 80, 24));
+    let grab = point(handle.x + 2, handle.y + 2);
+
+    d.drag(grab, point(grab.x + 30, grab.y + 30));
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 80, 24));
+
+    assert!(!d.engine.undo_stack().can_undo());
+    assert!(d.changes().is_empty());
+}
+
+#[test]
 fn a_small_wobble_is_not_a_drag() {
     let mut d = designer();
 

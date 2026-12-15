@@ -20,6 +20,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#178] Chassis design surface: the open form on a dotted grid, in design mode [kenji]
+- [#178] Pushrod design mode: `DesignMode::selection_only`, which selects without moving or resizing [kenji]
 
 ## [1.0.3] - 2026-12-14
 

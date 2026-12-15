@@ -123,7 +123,8 @@ pub const MIN_DESIGN_SIZE: u32 = 4;
 /// How far the pointer must travel from a press before the press becomes a drag, in pixels.
 pub const DRAG_THRESHOLD: u32 = 3;
 
-/// The design mode settings: which form is being designed, and how moved `Widget`s snap.
+/// The design mode settings: which form is being designed, how moved `Widget`s snap, and
+/// whether the pointer may move and resize them.
 ///
 /// Create one with [`DesignMode::new`] and hand it to
 /// [`Engine::set_design_mode`](crate::engine::Engine::set_design_mode).
@@ -131,6 +132,7 @@ pub const DRAG_THRESHOLD: u32 = 3;
 pub struct DesignMode {
     root: WidgetId,
     snap_distance: u32,
+    editable: bool,
 }
 
 impl DesignMode {
@@ -142,12 +144,46 @@ impl DesignMode {
     ///
     /// # Returns
     ///
-    /// The settings, with [`DEFAULT_SNAP_DISTANCE`].
+    /// The settings, with [`DEFAULT_SNAP_DISTANCE`], and dragging allowed.
     pub fn new(root: WidgetId) -> Self {
         Self {
             root,
             snap_distance: DEFAULT_SNAP_DISTANCE,
+            editable: true,
         }
+    }
+
+    /// Makes design mode select without editing: a press still selects a `Widget` (Shift adds
+    /// or removes it), but neither dragging a `Widget` nor dragging a handle moves or resizes
+    /// anything, so no design edit is made or recorded.  For a designer that cannot yet save
+    /// what the pointer does.
+    ///
+    /// # Returns
+    ///
+    /// The settings.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pushrod::design::DesignMode;
+    ///
+    /// let mode = DesignMode::new(1).selection_only();
+    ///
+    /// assert!(!mode.is_editable());
+    /// assert!(DesignMode::new(1).is_editable());
+    /// ```
+    pub fn selection_only(mut self) -> Self {
+        self.editable = false;
+        self
+    }
+
+    /// Returns whether the pointer may move and resize the designed `Widget`s.
+    ///
+    /// # Returns
+    ///
+    /// `true` unless [`selection_only`](Self::selection_only) was called.
+    pub fn is_editable(&self) -> bool {
+        self.editable
     }
 
     /// Sets how close a moved `Widget` must come to a sibling's edge or center, or to its

@@ -143,9 +143,13 @@ pub fn starter_resources() -> FormFile {
 /// # Returns
 ///
 /// Source that loads the resource file, opens [`FIRST_FORM`] with its wiring, and runs the
-/// window until it is closed.
+/// window until it is closed.  A form whose root has no color is given the designer's
+/// [`FORM_BACKGROUND`](crate::designer::surface::FORM_BACKGROUND), so the form looks the same
+/// at run time as on the design surface.
 pub fn main_text(name: &str) -> String {
     let module = form_module(FIRST_FORM);
+    let background = crate::designer::surface::FORM_BACKGROUND;
+    let (red, green, blue) = (background.r, background.g, background.b);
 
     format!(
         r#"//! `{name}`: a Pushrod application made with Chassis.
@@ -188,6 +192,13 @@ fn main() {{
             std::process::exit(1);
         }}
     }};
+
+    // A form with no color of its own gets the light gray it is designed on in Chassis.
+    if let Some(root) = engine.widgets().get_mut(form.root())
+        && root.get_color().a == 0
+    {{
+        root.set_color(pushrod::color::Color::RGB({red}, {green}, {blue}));
+    }}
 
     generated::{module}_wiring::wire(&mut engine, &form);
 

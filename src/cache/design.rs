@@ -754,7 +754,8 @@ impl WidgetCache {
     }
 
     /// Handles a press in the designed form: a handle starts a resize; a `Widget` is selected
-    /// (Shift adds it to or removes it from the selection) and may then be dragged.
+    /// (Shift adds it to or removes it from the selection) and may then be dragged.  With
+    /// [`DesignMode::selection_only`], a press only selects: no drag or resize starts.
     ///
     /// # Arguments
     ///
@@ -763,7 +764,10 @@ impl WidgetCache {
         self.design.drag = None;
         self.design.guides.clear();
 
-        if let Some((widget, handle)) = self.design_handle_at(position.x, position.y)
+        let editable = self.design.mode.is_some_and(|mode| mode.is_editable());
+
+        if editable
+            && let Some((widget, handle)) = self.design_handle_at(position.x, position.y)
             && let Some(bounds) = self.design_bounds(widget)
         {
             self.design.drag = Some(Drag {
@@ -800,7 +804,8 @@ impl WidgetCache {
         }
 
         // The form itself stays where the designer put it; its handles resize it.
-        if self.design_root() != Some(hit)
+        if editable
+            && self.design_root() != Some(hit)
             && let Some(bounds) = self.design_bounds(hit)
         {
             self.design.drag = Some(Drag {

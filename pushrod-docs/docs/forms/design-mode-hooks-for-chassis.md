@@ -113,6 +113,14 @@ Nothing is repainted while a drag is in progress. The outline, like the selectio
 
 ![The OK button halfway through a move: a dotted outline below the button shows where it will go, a gray vertical guide runs along the shared left edge, and a gray horizontal guide runs along the shared bottom edge](/img/screenshots/design-mode-drag.png)
 
+### Selection only
+
+`DesignMode::new(form).selection_only()` keeps the selection but turns moving and resizing off: a press still selects (and Shift-press adds or removes), but dragging a widget or a handle changes nothing, records no undo step, and posts no `DesignChanged`. Use it in a designer that cannot yet save what the pointer does, so the form never drifts from its resource file. `DesignMode::is_editable()` reports the setting.
+
+```rust
+engine.set_design_mode(Some(DesignMode::new(form).selection_only()))?;
+```
+
 ### Snapping and alignment guides
 
 A moved widget snaps when its left edge, center, or right edge comes within 4 pixels of a sibling's or of its container's, and the same from top to bottom. A gray **alignment guide** shows each line it snapped to. Change the distance with `DesignMode::new(form).with_snap_distance(8)`; `0` turns snapping and the guides off. Nothing snaps inside a container that has a layout, because the layout places its children.

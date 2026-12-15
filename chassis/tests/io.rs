@@ -82,6 +82,9 @@ fn a_new_project_has_every_file_and_loads() {
     assert!(main.contains("engine.load_form(&file, \"MainWindow\")"));
     assert!(main.contains("generated::main_window_wiring::wire(&mut engine, &form);"));
     assert!(main_text("hello").contains("pub struct AppState"));
+    // A form with no color is drawn on the designer's light gray at run time too.
+    assert!(main.contains("root.get_color().a == 0"));
+    assert!(main.contains("root.set_color(pushrod::color::Color::RGB(235, 235, 235));"));
 }
 
 #[test]

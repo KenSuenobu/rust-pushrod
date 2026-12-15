@@ -19,16 +19,17 @@ use std::time::Instant;
 
 use chassis::app::{self, ChassisState, Command, OpenForm, WINDOW_H, WINDOW_W};
 use chassis::designer::surface::{
-    self, CANVAS_COLOR, DEFAULT_GRID, DesignSurface, FORM_MARGIN, FRAME_BORDER, FormFrame,
-    GRID_SIZES, MIN_CONTENT, TITLE_H, ZOOM,
+    self, CANVAS_COLOR, DEFAULT_GRID, DesignSurface, FORM_BACKGROUND, FORM_MARGIN, FRAME_BORDER,
+    FormFrame, GRID_SIZES, MIN_CONTENT, TITLE_H, ZOOM,
 };
 use pushrod::backend::headless::HeadlessBackend;
+use pushrod::backend::raster::RasterPainter;
 use pushrod::engine::Engine;
 use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Modifiers, MouseButton};
 use pushrod::widget::{Behavior, Widget, WidgetId};
-use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView, GRID_DOT};
 use pushrod_widgets::button::Button;
 
 /// The form the tests design.
@@ -124,6 +125,58 @@ fn click(engine: &mut Engine<ChassisState>, state: &mut ChassisState, id: Widget
         state,
     );
     settle(engine, state);
+}
+
+/// Presses the left button over the middle of a widget, moves the pointer by `(dx, dy)` in
+/// small steps, and releases it there.
+fn drag(
+    engine: &mut Engine<ChassisState>,
+    state: &mut ChassisState,
+    id: WidgetId,
+    (dx, dy): (i32, i32),
+) {
+    let origin = engine.widgets().absolute_origin(id);
+    let extent = engine.widgets().get(id).unwrap().get_size();
+    let start = point(
+        origin.x + extent.w as i32 / 2,
+        origin.y + extent.h as i32 / 2,
+    );
+
+    engine.dispatch(InputEvent::MouseMove { position: start }, state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: start,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
+
+    for step in 1..=4 {
+        let position = point(start.x + dx * step / 4, start.y + dy * step / 4);
+
+        engine.dispatch(InputEvent::MouseMove { position }, state);
+        settle(engine, state);
+    }
+
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: point(start.x + dx, start.y + dy),
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
+    settle(engine, state);
+}
+
+/// Returns the frame's grid.
+fn frame_grid(engine: &mut Engine<ChassisState>, state: &ChassisState) -> Option<u32> {
+    engine
+        .widgets()
+        .get_as::<FormFrame>(state.ids.surface.frame)
+        .unwrap()
+        .grid()
 }
 
 /// Returns the canvas's grid.
@@ -462,4 +515,163 @@ fn the_zoom_stays_at_100_percent() {
             .get_zoom(),
         ZOOM
     );
+}
+
+#[test]
+fn dragging_selects_without_moving_or_recording_an_edit() {
+    let (mut engine, mut state) = start();
+
+    open_contact(&mut engine, &mut state);
+
+    let ok = ok_button(&state);
+    let steps = engine.undo_stack().undo_len();
+
+    assert!(
+        !engine
+            .widgets()
+            .design_mode()
+            .is_some_and(|mode| mode.is_editable())
+    );
+
+    drag(&mut engine, &mut state, ok, (40, 24));
+
+    assert_eq!(engine.widgets().design_selection(), &[ok]);
+    assert_eq!(
+        engine.widgets().get(ok).unwrap().get_origin(),
+        point(200, 150)
+    );
+    assert_eq!(engine.undo_stack().undo_len(), steps);
+
+    // A selection handle resizes nothing either: drag the lower right-hand one.
+    let origin = engine.widgets().absolute_origin(ok);
+    let corner = point(origin.x + 90 + 3, origin.y + 28 + 3);
+
+    engine.dispatch(InputEvent::MouseMove { position: corner }, &mut state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: corner,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    engine.dispatch(
+        InputEvent::MouseMove {
+            position: point(corner.x + 30, corner.y + 30),
+        },
+        &mut state,
+    );
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: point(corner.x + 30, corner.y + 30),
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    assert_eq!(engine.widgets().get(ok).unwrap().get_size(), size(90, 28));
+    assert_eq!(engine.undo_stack().undo_len(), steps);
+}
+
+#[test]
+fn the_frame_follows_the_grid() {
+    let (mut engine, mut state) = start();
+
+    assert_eq!(frame_grid(&mut engine, &state), None);
+
+    open_contact(&mut engine, &mut state);
+    assert_eq!(frame_grid(&mut engine, &state), Some(DEFAULT_GRID));
+
+    for (command, expected) in [
+        (Command::LargerGrid, Some(12)),
+        (Command::ToggleGrid, None),
+        (Command::ToggleGrid, Some(12)),
+        (Command::SmallerGrid, Some(8)),
+    ] {
+        assert!(engine.trigger_action(state.action(command).unwrap()));
+        settle(&mut engine, &mut state);
+        assert_eq!(frame_grid(&mut engine, &state), expected, "{command:?}");
+    }
+}
+
+#[test]
+fn the_frame_draws_dots_lined_up_with_the_canvas() {
+    let extent = surface::frame_bounds(size(320, 200));
+    let pixel = |frame: &FormFrame, x: u32, y: u32| {
+        let mut painter = RasterPainter::new(size(extent.w, extent.h), 1.0).unwrap();
+
+        frame.paint(&mut painter);
+
+        let (width, _, rgba) = painter.finish();
+        let at = ((y * width + x) * 4) as usize;
+
+        (rgba[at], rgba[at + 1], rgba[at + 2])
+    };
+    let mut frame = FormFrame::new();
+
+    frame.set_origin(point(extent.x, extent.y));
+    frame.set_size(size(extent.w, extent.h));
+    frame.set_grid(Some(8));
+
+    // The frame sits at (48, 48), a multiple of 8, so the canvas's dots fall on (8n, 8n) inside
+    // it; (64, 104) is in the form's body, below the title strip.
+    let dot = (GRID_DOT.r, GRID_DOT.g, GRID_DOT.b);
+    let body = (FORM_BACKGROUND.r, FORM_BACKGROUND.g, FORM_BACKGROUND.b);
+
+    assert_eq!(pixel(&frame, 64, 104), dot);
+    assert_eq!(pixel(&frame, 65, 104), body);
+
+    frame.set_grid(None);
+    assert_eq!(pixel(&frame, 64, 104), body);
+
+    // Moved off the grid by 3 pixels, the dots move the other way to stay on the canvas's.
+    frame.set_origin(point(extent.x + 3, extent.y));
+    frame.set_grid(Some(8));
+    assert_eq!(pixel(&frame, 61, 104), dot);
+    assert_eq!(pixel(&frame, 64, 104), body);
+}
+
+#[test]
+fn ctrl_wheel_does_not_scroll_the_canvas() {
+    let (mut engine, mut state) = start();
+
+    open_contact(&mut engine, &mut state);
+
+    let canvas = state.ids.surface.canvas;
+
+    engine
+        .widgets()
+        .get_as_mut::<CanvasView>(canvas)
+        .unwrap()
+        .scroll_to(point(500, 400));
+    settle(&mut engine, &mut state);
+
+    let offset = engine
+        .widgets()
+        .get_as::<CanvasView>(canvas)
+        .unwrap()
+        .offset();
+
+    assert_eq!(offset, point(500, 400));
+
+    let origin = engine.widgets().absolute_origin(canvas);
+    let position: Point = point(origin.x + 8, origin.y + 8);
+
+    engine.dispatch(InputEvent::MouseMove { position }, &mut state);
+    engine.dispatch(InputEvent::ModifiersChanged(Modifiers::CTRL), &mut state);
+
+    for _ in 0..3 {
+        engine.dispatch(InputEvent::wheel(point(0, 1)), &mut state);
+        settle(&mut engine, &mut state);
+    }
+
+    engine.dispatch(InputEvent::ModifiersChanged(Modifiers::empty()), &mut state);
+    settle(&mut engine, &mut state);
+
+    let view = engine.widgets().get_as::<CanvasView>(canvas).unwrap();
+
+    assert_eq!(view.get_zoom(), ZOOM);
+    assert_eq!(view.offset(), offset);
 }

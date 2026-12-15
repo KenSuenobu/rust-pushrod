@@ -36,12 +36,16 @@
 //!   background, a black border, and a white title strip naming the form.
 //! * **In Pushrod design mode.**  Design mode takes every input event meant for the form, so
 //!   no widget reacts: a click selects instead of activating, and Pushrod's overlay draws the
-//!   selection outline, its handles, and the alignment guides over the form.
+//!   selection outline and its handles over the form.  It is selection only
+//!   ([`DesignMode::selection_only`]): dragging does not move or resize widgets, because nothing
+//!   writes such edits back to the resource file yet.
 //! * **Grid size and visibility.**  The grid starts at [`DEFAULT_GRID`] pixels.  **View ▸ Show
 //!   Grid** hides or shows it, and **View ▸ Larger Grid** and **View ▸ Smaller Grid** step through
-//!   [`GRID_SIZES`].  The status bar shows the size.
+//!   [`GRID_SIZES`].  The status bar shows the size.  The frame draws the same dots across the
+//!   form's body, lined up with the canvas's.
 //! * **Zoom.**  The surface is shown at 100% ([`ZOOM`]).  Pushrod cannot yet draw a widget tree
-//!   scaled, so the canvas's Ctrl+wheel zoom is held at 100% to keep the form exact.
+//!   scaled, so the canvas's Ctrl+wheel zoom is held at 100%, and the scroll offset it had
+//!   before, to keep the form exact and in place.
 //!
 //! [`DesignSurface`] is the model, with no widgets, so it is tested on its own; [`build`] adds
 //! the canvas, [`open`] builds a form on it, and [`show`] makes the canvas match the model.
@@ -71,7 +75,7 @@ use pushrod::geometry::{Point, Rect, Size, point, size};
 use pushrod::layout::{ChildInfo, Layout, SizeHint};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
-use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView, CanvasViewCallbacks};
+use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView, CanvasViewCallbacks, GRID_DOT};
 use pushrod_widgets::container::Container;
 
 use crate::app;
@@ -287,14 +291,17 @@ pub fn content_size(form: Option<Size>) -> Size {
 }
 
 /// The window a form opens in, drawn around the form on the design surface: a light gray
-/// background behind the form, a black border, and a white title strip with the form's name.  It is
-/// not part of the form, and is hidden while no form is shown.
+/// background behind the form with the surface's dotted grid across it, a black border, and a
+/// white title strip with the form's name.  It is not part of the form, and is hidden while no
+/// form is shown.
 #[derive(Debug)]
 pub struct FormFrame {
     /// Position, size, flags, and state.
     core: WidgetCore,
     /// The title: the form's name.
     title: String,
+    /// The grid's spacing in pixels, or `None` while the grid is hidden.
+    grid: Option<u32>,
 }
 
 impl FormFrame {
@@ -307,6 +314,7 @@ impl FormFrame {
         let mut frame = Self {
             core: WidgetCore::new(point(0, 0), size(0, 0)),
             title: String::new(),
+            grid: None,
         };
 
         frame.set_hidden(true);
@@ -330,6 +338,27 @@ impl FormFrame {
     pub fn set_title(&mut self, title: &str) {
         if self.title != title {
             self.title = title.to_string();
+            self.set_invalidated(true);
+        }
+    }
+
+    /// Returns the grid drawn across the form's body.
+    ///
+    /// # Returns
+    ///
+    /// The spacing in pixels, or `None` while the grid is hidden.
+    pub fn grid(&self) -> Option<u32> {
+        self.grid
+    }
+
+    /// Changes the grid drawn across the form's body, and repaints the frame if it changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `grid` - The spacing in pixels, or `None` to hide the grid.
+    pub fn set_grid(&mut self, grid: Option<u32>) {
+        if self.grid != grid {
+            self.grid = grid;
             self.set_invalidated(true);
         }
     }
@@ -365,8 +394,9 @@ impl Widget for FormFrame {
         &mut self.core
     }
 
-    /// Draws the background, the white title strip with the title centered in it, the line
-    /// under the strip, and the border.  Flat, as Pushrod draws everything: no shadow, gradient, or rounding.
+    /// Draws the background, the grid's dots across it (lined up with the canvas's, since the
+    /// frame sits on the canvas's content), the white title strip with the title centered in
+    /// it, the line under the strip, and the border.  Flat, as Pushrod draws everything: no shadow, gradient, or rounding.
     ///
     /// # Arguments
     ///
@@ -383,6 +413,20 @@ impl Widget for FormFrame {
         let line = p.line_height(&style).min(strip);
 
         paint::fill(p, FORM_BACKGROUND);
+
+        if let Some(spacing) = self.grid.filter(|&spacing| spacing > 0) {
+            let origin = self.get_origin();
+            let step = spacing as i32;
+            // The first canvas grid mark at or after the frame's edge.
+            let first = |at: i32| (step - at.rem_euclid(step)) % step;
+
+            for y in (first(origin.y)..extent.h as i32).step_by(spacing as usize) {
+                for x in (first(origin.x)..extent.w as i32).step_by(spacing as usize) {
+                    p.fill_rect(Rect::new(x, y, 1, 1), GRID_DOT);
+                }
+            }
+        }
+
         p.fill_rect(
             Rect::new(0, 0, extent.w, (border as u32) + strip),
             TITLE_BACKGROUND,
@@ -505,12 +549,16 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> SurfaceIds {
     }
 
     // Pushrod cannot draw a widget tree scaled, so Ctrl+wheel must not zoom the form's frame
-    // away from its widgets.
-    engine.on_view_change(canvas, |_state, ui, canvas, zoom, _offset| {
-        if zoom != ZOOM
-            && let Some(view) = ui.widgets().get_as_mut::<CanvasView>(canvas)
-        {
+    // away from its widgets.  Zooming moves the offset around the pointer, and zooming back
+    // moves it around the viewport's center, so the offset last seen at 100% is put back too.
+    let mut offset_at_zoom = point(0, 0);
+
+    engine.on_view_change(canvas, move |_state, ui, canvas, zoom, offset| {
+        if zoom == ZOOM {
+            offset_at_zoom = offset;
+        } else if let Some(view) = ui.widgets().get_as_mut::<CanvasView>(canvas) {
             view.set_zoom(ZOOM);
+            view.scroll_to(offset_at_zoom);
         }
     });
 
@@ -595,12 +643,14 @@ pub fn open(
         let bounds = frame_bounds(extent);
 
         frame.set_title(name);
+        frame.set_grid(frame_grid(surface));
         frame.set_origin(point(bounds.x, bounds.y));
         frame.set_size(size(bounds.w, bounds.h));
         frame.set_hidden(false);
     }
 
-    cache.set_design_mode(Some(DesignMode::new(root)))?;
+    // Selection only: nothing writes a moved or resized widget back to the resource file yet.
+    cache.set_design_mode(Some(DesignMode::new(root).selection_only()))?;
     surface.form = Some(handle);
     Ok(true)
 }
@@ -634,7 +684,8 @@ pub fn close(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &mut DesignSurf
     }
 }
 
-/// Makes the canvas match the model: draws the grid at its size, or none while it is hidden.
+/// Makes the canvas and the form's frame match the model: draws the grid at its size, or none
+/// while it is hidden.
 ///
 /// # Arguments
 ///
@@ -649,4 +700,21 @@ pub fn show(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &DesignSurface) 
     {
         canvas.set_grid(grid);
     }
+
+    if let Some(frame) = cache.get_as_mut::<FormFrame>(ids.frame) {
+        frame.set_grid(frame_grid(surface));
+    }
+}
+
+/// Returns the grid the form's frame draws across the form's body.
+///
+/// # Arguments
+///
+/// * `surface` - The surface.
+///
+/// # Returns
+///
+/// The spacing in pixels, or `None` while the grid is hidden.
+fn frame_grid(surface: &DesignSurface) -> Option<u32> {
+    surface.grid_visible.then_some(surface.grid)
 }
