@@ -588,7 +588,8 @@ impl Widget for TextField {
             .with_actions(AccessActions::FOCUS | AccessActions::CLICK | AccessActions::SET_TEXT)
     }
 
-    /// Draws the label, the edit area with its one-pixel border (and, while focused, the ring
+    /// Draws the label, the edit area with its border (one pixel, or the style's
+    /// `border_width`; two in high contrast) (and, while focused, the ring
     /// around it), the accessories, the Caps Lock indicator when it shows, and the text (or the
     /// placeholder) clipped to the room between them.  The selection is drawn inverted and the caret as a one-pixel line.
     ///
@@ -674,7 +675,7 @@ impl Widget for TextField {
                 Truncate::End,
             );
         } else {
-            p.rect(layout.edit, ink);
+            paint::border_rect(p, layout.edit, ink, style.border_width.unwrap_or(1));
         }
 
         if self.state().contains(VisualState::FOCUSED) {

@@ -166,7 +166,9 @@ impl WidgetCache {
             return;
         }
 
-        backend.measure(&mut |p| self.layout_pass(&seeds, p));
+        let adjust = self.paint_adjust();
+
+        backend.measure(&mut |p| adjust.run(p, |p| self.layout_pass(&seeds, p)));
 
         for widget in &mut self.cache {
             widget.core_mut().set_layout_dirty(false);

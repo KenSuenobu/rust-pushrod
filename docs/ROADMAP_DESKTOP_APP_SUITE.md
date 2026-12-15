@@ -161,7 +161,7 @@ Decided 2026-12-09. Each one is also recorded in the issue where the work happen
   - menu bar 2.11 (#37, done);
   - remembered window state 1.32 (#467);
   - locale 1.33 (#468);
-  - system preferences 8.3 (#470);
+  - system preferences 8.3 (#470, done);
   - multiple windows 1.16 (#82);
   - drag and drop 9.8 (#100);
   - text area 2.18 (#87).

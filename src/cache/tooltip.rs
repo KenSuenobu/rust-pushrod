@@ -417,10 +417,13 @@ impl WidgetCache {
             return;
         };
         let window = self.cache[ROOT_WIDGET_ID as usize].get_size();
+        let adjust = self.paint_adjust();
         let widget = &self.cache[tip as usize];
         let mut wanted = Size::default();
 
-        backend.measure(&mut |p| wanted = widget.size_hint(p).preferred);
+        backend.measure(&mut |p| {
+            adjust.run(p, |p| wanted = widget.size_hint(p).preferred);
+        });
 
         let fitted = size(wanted.w.min(window.w), wanted.h.min(window.h));
 

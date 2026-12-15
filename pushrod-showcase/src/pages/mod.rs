@@ -57,6 +57,7 @@ mod separator;
 mod slider;
 mod split_view;
 mod status_bar;
+mod system_preferences;
 mod tab_view;
 mod table_view;
 mod text;
@@ -78,6 +79,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(dialogs::DialogsPage);
     registry.register(localization::LocalizationPage);
     registry.register(gestures::GesturesPage);
+    registry.register(system_preferences::SystemPreferencesPage::default());
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);
     registry.register(radio_button::RadioButtonPage);

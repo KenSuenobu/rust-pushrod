@@ -135,7 +135,7 @@ flowchart LR
    5. Chassis M4, inspector, events, and code: 188 to 197, then checkpoint 198.
    6. 199 log view, which build and run needs.
    7. Chassis M5, build, run, and release: 200 to 203, then checkpoint 204, **Chassis MVP released**.
-5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 155 (#470), 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253); 131 to 133 are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 217 must land before Chassis v2 step 224 (form preview), and 220 before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
+5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253); 131 to 133 and 155 are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 217 must land before Chassis v2 step 224 (form preview), and 220 before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
 
 ### Pushrod 1.1 (milestone **Pushrod 1.1**)
 
@@ -252,7 +252,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 144 | ✅ [#459](https://github.com/KenSuenobu/rust-pushrod/issues/459) | 7.14 · `pushrod` | ? | CI: build and test every optional feature, and minimal dependency versions |
 | 145 | ✅ [#460](https://github.com/KenSuenobu/rust-pushrod/issues/460) | 7.15 · `pushrod` | ? | Run the core crate's tests under Miri |
 | 154 | ✅ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
-| 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
+| 155 | ✅ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
@@ -450,7 +450,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 152 | ✅ [#467](https://github.com/KenSuenobu/rust-pushrod/issues/467) | 1.32 · `pushrod` | ? | Remember window and layout state: size, position, split positions, column widths, and more |
 | 153 | ✅ [#468](https://github.com/KenSuenobu/rust-pushrod/issues/468) | 1.33 · `pushrod` | ? | Locale: number and date formatting, and translations of Pushrod's own text |
 | 154 | ✅ [#469](https://github.com/KenSuenobu/rust-pushrod/issues/469) | 1.34 · `pushrod` | ? | Animation: move and resize widgets smoothly over time, with easing, and turn it off for reduced motion |
-| 155 | ⬜ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
+| 155 | ✅ [#470](https://github.com/KenSuenobu/rust-pushrod/issues/470) | 8.3 · `pushrod` | ? | Follow system preferences: high contrast, reduced motion, text size, and dark mode |
 | 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
@@ -3044,12 +3044,12 @@ Features every application benefits from, all drawn and handled by Pushrod itsel
 
 **Show on video:**
 
-- [ ] Turning on high contrast in the OS redraws the application with 2-pixel borders and pure black and white
-- [ ] Reduced motion stops animations
-- [ ] A larger system text size enlarges text and forms adjust
-- [ ] Preferences are read on Linux, macOS, and Windows, and changes apply without restarting
-- [ ] An application can opt out of each preference
-- [ ] Dark mode is reported and applied once 8.1 exists
+- [x] Turning on high contrast in the OS redraws the application with 2-pixel borders and pure black and white
+- [x] Reduced motion stops animations
+- [x] A larger system text size enlarges text and forms adjust
+- [x] Preferences are read on Linux, macOS, and Windows, and changes apply without restarting
+- [x] An application can opt out of each preference
+- [x] Dark mode is reported and applied once 8.1 exists
 
 ### Step 156: Right-to-left layout
 

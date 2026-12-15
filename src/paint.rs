@@ -487,13 +487,31 @@ pub fn fill(p: &mut dyn Painter, color: Color) {
 /// * `color` - The border color.
 /// * `width` - The border width in pixels.
 pub fn border(p: &mut dyn Painter, size: Size, color: Color, width: u8) {
-    for i in 0..width as u32 {
-        if i * 2 >= size.w || i * 2 >= size.h {
+    border_rect(p, Rect::new(0, 0, size.w, size.h), color, width);
+}
+
+/// Draws a border inside the edges of a rectangle: [`border`] for a part of a surface, such as
+/// a text field's edit box.  Each pixel of width is one more rectangle, one pixel further in.
+///
+/// # Arguments
+///
+/// * `p` - The painter.
+/// * `bounds` - The rectangle to frame.
+/// * `color` - The border color.
+/// * `width` - The border width in pixels; `0` draws nothing.
+pub fn border_rect(p: &mut dyn Painter, bounds: Rect, color: Color, width: u8) {
+    for i in 0..u32::from(width) {
+        if i * 2 >= bounds.w || i * 2 >= bounds.h {
             break;
         }
 
         p.rect(
-            Rect::new(i as i32, i as i32, size.w - i * 2, size.h - i * 2),
+            Rect::new(
+                bounds.x + i as i32,
+                bounds.y + i as i32,
+                bounds.w - i * 2,
+                bounds.h - i * 2,
+            ),
             color,
         );
     }
@@ -561,7 +579,8 @@ fn dotted_rect(p: &mut dyn Painter, bounds: Rect, color: Color) {
 /// Call it after `paint` (the `WidgetCache` does this for every `Widget`):
 ///
 /// - [`VisualState::DISABLED`]: a 50% white dither washes out the `Widget`.
-/// - [`VisualState::FOCUSED`]: a dotted outline around [`Widget::focus_rect`], white when
+/// - [`VisualState::FOCUSED`]: a dotted outline around [`Widget::focus_rect`] (solid while
+///   [`Widget::is_high_contrast`]), white when
 ///   [`Widget::focus_on_dark`] says the `Widget` is drawn inverted and black otherwise.  A
 ///   `Widget` returning `None` draws its own focus look.  No outline is drawn while
 ///   [`VisualState::FOCUS_HIDDEN`] is also set (the focus came from the pointer).
@@ -601,7 +620,11 @@ pub fn state_overlay(p: &mut dyn Painter, widget: &dyn Widget) {
             Color::BLACK
         };
 
-        dotted_rect(p, bounds, color);
+        if widget.is_high_contrast() {
+            p.rect(bounds, color);
+        } else {
+            dotted_rect(p, bounds, color);
+        }
     }
 
     if state.contains(VisualState::DISABLED) {

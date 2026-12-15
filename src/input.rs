@@ -266,6 +266,13 @@ pub enum InputEvent {
     /// needed.  The engine then repaints every `Widget` on the next frame and emits
     /// [`EngineEvent::RenderReset`](crate::event::EngineEvent::RenderReset) with `device: true`.
     RenderDeviceReset,
+    /// The operating system's display preferences changed: high contrast, reduced motion, text
+    /// size, or dark appearance.  A backend that watches them
+    /// ([`Backend::watch_system_preferences`](crate::backend::Backend::watch_system_preferences))
+    /// delivers the whole new reading; the engine applies the preferences the application
+    /// follows and emits
+    /// [`EngineEvent::PreferencesChanged`](crate::event::EngineEvent::PreferencesChanged).
+    PreferencesChanged(crate::preferences::SystemPreferences),
 }
 
 /// The kind of text a text editor takes, so the backend can treat passwords differently.
@@ -357,7 +364,8 @@ impl InputEvent {
     /// # Returns
     ///
     /// The class, or `None` for events that are never filtered: close requests, exposure,
-    /// resizing, scale changes and GPU resets keep the window alive and up to date.
+    /// resizing, scale changes, preference changes and GPU resets keep the window alive and up
+    /// to date.
     pub fn class(&self) -> Option<EventMask> {
         match self {
             InputEvent::Quit
@@ -369,7 +377,8 @@ impl InputEvent {
             | InputEvent::ModifiersChanged(_)
             | InputEvent::FilesDropped { .. }
             | InputEvent::RenderTargetsReset
-            | InputEvent::RenderDeviceReset => None,
+            | InputEvent::RenderDeviceReset
+            | InputEvent::PreferencesChanged(_) => None,
             InputEvent::MouseDown { .. } | InputEvent::MouseUp { .. } => {
                 Some(EventMask::POINTER_BUTTONS)
             }
@@ -394,6 +403,11 @@ mod tests {
         assert!(InputEvent::Exposed.class().is_none());
         assert!(InputEvent::Resized(Size { w: 1, h: 1 }).class().is_none());
         assert!(InputEvent::ScaleChanged(2.0).class().is_none());
+        assert!(
+            InputEvent::PreferencesChanged(crate::preferences::SystemPreferences::new())
+                .class()
+                .is_none()
+        );
     }
 
     #[test]

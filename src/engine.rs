@@ -78,6 +78,7 @@ use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
 use crate::layout::LayoutDirection;
 use crate::locale::Locale;
 use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerStyle};
+use crate::preferences::{Preferences, SystemPreferences};
 use crate::registry::{PropertyValue, WidgetRegistry};
 use crate::resource::{FormId, ImageId, Resources};
 use crate::root_widget::RootWidget;
@@ -409,6 +410,71 @@ impl<'a, S> Ui<'a, S> {
     /// `true` if the setting changed.
     pub fn set_reduced_motion(&mut self, reduced: bool) -> bool {
         self.widgets.set_reduced_motion(reduced)
+    }
+
+    /// Returns the operating system's display preferences, as last read.  See
+    /// [`Engine::system_preferences`].
+    ///
+    /// # Returns
+    ///
+    /// The last reading.
+    pub fn system_preferences(&self) -> SystemPreferences {
+        self.widgets.system_preferences()
+    }
+
+    /// Applies a reading of the display preferences from a callback, such as a "try high
+    /// contrast" check box.  See [`Engine::set_system_preferences`].
+    ///
+    /// # Arguments
+    ///
+    /// * `preferences` - The reading.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the reading differs from the last one.
+    pub fn set_system_preferences(&mut self, preferences: SystemPreferences) -> bool {
+        self.widgets.set_system_preferences(preferences)
+    }
+
+    /// Returns the preferences the application follows.  See [`Engine::follow_preferences`].
+    ///
+    /// # Returns
+    ///
+    /// The followed preferences.
+    pub fn followed_preferences(&self) -> Preferences {
+        self.widgets.followed_preferences()
+    }
+
+    /// Chooses which display preferences the application follows from a callback, such as a
+    /// settings page.  See [`Engine::follow_preferences`].
+    ///
+    /// # Arguments
+    ///
+    /// * `follow` - The preferences to follow.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the followed set changed.
+    pub fn follow_preferences(&mut self, follow: Preferences) -> bool {
+        self.widgets.follow_preferences(follow)
+    }
+
+    /// Returns whether high contrast is applied.  See [`Engine::high_contrast`].
+    ///
+    /// # Returns
+    ///
+    /// `true` while high contrast is on.
+    pub fn high_contrast(&self) -> bool {
+        self.widgets.high_contrast()
+    }
+
+    /// Returns the text scale applied, in percent.  See [`Engine::text_scale_percent`].
+    ///
+    /// # Returns
+    ///
+    /// The text scale.
+    pub fn text_scale_percent(&self) -> u16 {
+        self.widgets.text_scale_percent()
     }
 
     /// Returns the drawing mode setting.  See [`Engine::drawing_mode`].
@@ -3891,6 +3957,141 @@ impl<S> Engine<S> {
         self.widget_cache.set_reduced_motion(reduced)
     }
 
+    /// Chooses which of the operating system's display preferences the application follows;
+    /// [`Preferences::all`] by default.  See the [`preferences`](crate::preferences) module.
+    ///
+    /// The change applies at once: a preference no longer followed goes back to Pushrod's
+    /// default (no high contrast, 100 percent text), and one followed again takes the system's
+    /// value.  Reduced motion is left as it is when it stops being followed, since
+    /// [`Engine::set_reduced_motion`] then belongs to the application.  Set
+    /// [`Preferences::empty`] before the run loop starts and the system is not read at all.
+    /// Changes are still reported with [`EngineEvent::PreferencesChanged`] while any
+    /// preference is followed.
+    ///
+    /// # Arguments
+    ///
+    /// * `follow` - The preferences to follow.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the followed set changed.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::preferences::Preferences;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert_eq!(engine.followed_preferences(), Preferences::all());
+    ///
+    /// // This application animates nothing important, but keeps its own text size.
+    /// engine.follow_preferences(Preferences::all() - Preferences::TEXT_SCALE);
+    /// ```
+    pub fn follow_preferences(&mut self, follow: Preferences) -> bool {
+        self.widget_cache.follow_preferences(follow)
+    }
+
+    /// Returns the preferences the application follows.  See [`Engine::follow_preferences`].
+    ///
+    /// # Returns
+    ///
+    /// The followed preferences.
+    pub fn followed_preferences(&self) -> Preferences {
+        self.widget_cache.followed_preferences()
+    }
+
+    /// Returns the operating system's display preferences, as last read, followed or not.
+    /// Read [`SystemPreferences::dark`] here until themes exist.
+    ///
+    /// # Returns
+    ///
+    /// The last reading; the defaults until the backend reports one.
+    pub fn system_preferences(&self) -> SystemPreferences {
+        self.widget_cache.system_preferences()
+    }
+
+    /// Applies a reading of the operating system's display preferences, as if the backend had
+    /// reported it.  The backend calls this for you (through
+    /// [`InputEvent::PreferencesChanged`]); call it to try a preference without changing the
+    /// system, or from a backend that cannot read them.
+    ///
+    /// The followed preferences are applied: high contrast repaints every `Widget` with
+    /// 2-pixel borders, pure black and white, and a solid focus outline; the text scale
+    /// multiplies every font size and lays every layout out again; reduced motion is turned on or
+    /// off (only when it changed, so an application's own [`Engine::set_reduced_motion`]
+    /// stands until the system changes).  [`EngineEvent::PreferencesChanged`] is queued with the
+    /// preferences that changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `preferences` - The reading.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the reading differs from the last one.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::preferences::SystemPreferences;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// assert!(engine.set_system_preferences(
+    ///     SystemPreferences::new()
+    ///         .with_high_contrast(true)
+    ///         .with_reduced_motion(true)
+    ///         .with_text_scale_percent(125),
+    /// ));
+    /// assert!(engine.high_contrast());
+    /// assert!(engine.reduced_motion());
+    /// assert_eq!(engine.text_scale_percent(), 125);
+    /// ```
+    pub fn set_system_preferences(&mut self, preferences: SystemPreferences) -> bool {
+        self.widget_cache.set_system_preferences(preferences)
+    }
+
+    /// Returns whether high contrast is applied: the system asks for it and the application
+    /// follows it.
+    ///
+    /// # Returns
+    ///
+    /// `true` while high contrast is on.
+    pub fn high_contrast(&self) -> bool {
+        self.widget_cache.high_contrast()
+    }
+
+    /// Returns the text scale applied to every font, in percent: the system's when the
+    /// application follows it, else 100.
+    ///
+    /// # Returns
+    ///
+    /// The text scale.
+    pub fn text_scale_percent(&self) -> u16 {
+        self.widget_cache.text_scale_percent()
+    }
+
+    /// Reads the operating system's display preferences from the backend when a run loop
+    /// starts, and has it watch for changes, unless the application follows none.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn adopt_system_preferences(&mut self, backend: &mut dyn Backend) {
+        if self.followed_preferences().is_empty() {
+            return;
+        }
+
+        if let Some(preferences) = backend.watch_system_preferences() {
+            self.widget_cache.set_system_preferences(preferences);
+        }
+    }
+
     /// Returns the drawing mode setting.
     ///
     /// # Returns
@@ -4410,6 +4611,11 @@ impl<S> Engine<S> {
 
             InputEvent::RenderDeviceReset => {
                 self.render_reset(true);
+                Vec::new()
+            }
+
+            InputEvent::PreferencesChanged(preferences) => {
+                self.widget_cache.set_system_preferences(preferences);
                 Vec::new()
             }
 
@@ -5121,6 +5327,7 @@ impl<S> Engine<S> {
         self.connect_sender(backend);
         self.adopt_backend_scale(backend);
         self.adopt_system_locale(backend);
+        self.adopt_system_preferences(backend);
 
         // Determines the amount of time to wait between frames.
         let frame_time = Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64);
@@ -5330,6 +5537,7 @@ impl<S> Engine<S> {
         self.connect_sender(backend.as_mut());
         self.adopt_backend_scale(backend.as_ref());
         self.adopt_system_locale(backend.as_ref());
+        self.adopt_system_preferences(backend.as_mut());
 
         EventLoop {
             backend,

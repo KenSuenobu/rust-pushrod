@@ -34,6 +34,7 @@ use pushrod::color::Color;
 use pushrod::event::{EngineEvent, EngineEventKind, Event};
 use pushrod::geometry::{point, size};
 use pushrod::layout::{Align, Alignment, Column, LayoutParams, Margin, Row};
+use pushrod::preferences::Preferences;
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
@@ -76,7 +77,7 @@ pub const FILTERS: [&str; 15] = [
 /// The engine events the log can show.  The rest (widget added or removed, layout, idle, ...)
 /// are caused by the log's own lines, so showing them would never end.  `RenderReset` shows a
 /// GPU reset (Win+L and unlock, full screen, sleep and resume on Windows) as it is recovered from.
-pub const ENGINE_KINDS: [EngineEventKind; 26] = [
+pub const ENGINE_KINDS: [EngineEventKind; 27] = [
     EngineEventKind::FocusChanged,
     EngineEventKind::PropertyChanged,
     EngineEventKind::ActionTriggered,
@@ -103,6 +104,7 @@ pub const ENGINE_KINDS: [EngineEventKind; 26] = [
     EngineEventKind::DesignModeChanged,
     EngineEventKind::DesignSelectionChanged,
     EngineEventKind::DesignChanged,
+    EngineEventKind::PreferencesChanged,
 ];
 
 /// The names of the properties whose value is added to a `ValueChanged`, `TextChanged`, or
@@ -326,6 +328,10 @@ pub fn describe_engine(event: &EngineEvent) -> Option<Described> {
             (selection.clone(), format!("selection: {selection:?}"))
         }
         EngineEvent::DesignChanged { id, kind } => (vec![*id], format!("kind: {kind:?}")),
+        EngineEvent::PreferencesChanged { changed, .. } => (
+            Vec::new(),
+            format!("changed: {}", preference_names(*changed)),
+        ),
         _ => return None,
     };
 
@@ -676,6 +682,23 @@ pub fn follow(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>) {
     }
 }
 
+/// Names a set of system preferences the way the design mockup writes them:
+/// `high_contrast, dark`.
+///
+/// # Arguments
+///
+/// * `set` - The preferences.
+///
+/// # Returns
+///
+/// The lowercase names, separated by commas.
+pub fn preference_names(set: Preferences) -> String {
+    set.iter_names()
+        .map(|(name, _)| name.to_ascii_lowercase())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -690,6 +713,19 @@ mod tests {
             payload: "checked: true".to_string(),
             engine,
         }
+    }
+
+    #[test]
+    fn preference_names_read_as_in_the_mockup() {
+        assert_eq!(
+            preference_names(Preferences::HIGH_CONTRAST),
+            "high_contrast"
+        );
+        assert_eq!(
+            preference_names(Preferences::REDUCED_MOTION | Preferences::DARK),
+            "reduced_motion, dark"
+        );
+        assert_eq!(preference_names(Preferences::empty()), "");
     }
 
     #[test]

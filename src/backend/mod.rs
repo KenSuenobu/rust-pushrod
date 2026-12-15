@@ -275,6 +275,20 @@ pub trait Backend {
         None
     }
 
+    /// Reads the operating system's display preferences (high contrast, reduced motion, text
+    /// size, dark appearance), and starts watching them: each later change is delivered as
+    /// [`InputEvent::PreferencesChanged`] by [`poll_events`](Backend::poll_events), waking a
+    /// waiting run loop.  The engine calls it once, when a run loop starts, unless the application
+    /// follows no preference ([`Engine::follow_preferences`](crate::engine::Engine::follow_preferences)).
+    ///
+    /// # Returns
+    ///
+    /// The preferences now, or `None` (the default) when the backend cannot read them; the
+    /// engine then keeps its defaults.
+    fn watch_system_preferences(&mut self) -> Option<crate::preferences::SystemPreferences> {
+        None
+    }
+
     /// Collects waiting input.
     ///
     /// # Arguments
