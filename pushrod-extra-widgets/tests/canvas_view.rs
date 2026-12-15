@@ -17,7 +17,7 @@
 //! `Engine::run` does: input is dispatched, the frame is drawn (which arranges the parts), and
 //! the queued events reach the callbacks.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use pushrod::backend::headless::{HeadlessBackend, PaintCall};
 use pushrod::drawing_mode::DrawingMode;
@@ -121,6 +121,18 @@ impl Fixture {
     fn frame(&mut self) {
         self.engine.widgets().draw_loop(&mut self.backend);
         self.engine.advance(Instant::now(), &mut self.log);
+        self.engine.widgets().draw_loop(&mut self.backend);
+    }
+
+    /// Draws a frame some time from now, as one turn of `Engine::run` with no input: the
+    /// widgets that asked for animation are ticked with the time that passed.
+    ///
+    /// # Arguments
+    ///
+    /// * `after` - How far past the present the frame's clock is.
+    fn frame_after(&mut self, after: Duration) {
+        self.engine.widgets().draw_loop(&mut self.backend);
+        self.engine.advance(Instant::now() + after, &mut self.log);
         self.engine.widgets().draw_loop(&mut self.backend);
     }
 
@@ -791,4 +803,190 @@ fn the_rubber_band_and_the_drag_outlines_are_dotted() {
     f.release((200, 60));
 
     assert!(dotted(f.overlay_paint()).is_empty());
+}
+
+#[test]
+fn an_item_outside_the_content_is_nudged_and_dragged_the_way_it_is_pushed() {
+    let mut f = Fixture::new();
+
+    // Shrinking the content leaves Save (at 290) outside it.
+    f.change(|canvas| canvas.set_content_size(size(280, 600)));
+    f.click((300, 66));
+    f.key(Key::Right);
+
+    assert_eq!(f.bounds(SAVE), rect(291, 56, 84, 34));
+
+    f.key(Key::Left);
+    f.drag((300, 66), (310, 86));
+
+    assert_eq!(f.bounds(SAVE), rect(300, 76, 84, 34));
+    assert_eq!(
+        f.log.events,
+        vec!["selection", "moved 1,0", "moved -1,0", "moved 10,20"]
+    );
+}
+
+#[test]
+fn widget_items_are_not_tab_stops_nor_default_or_cancel_buttons() {
+    let mut f = Fixture::new();
+    let (mut run, mut ok, mut cancel) = (0, 0, 0);
+
+    f.change(|canvas| {
+        run = canvas.add_item(rect(40, 200, 80, 26), Button::new("Run"));
+        ok = canvas.add_item(rect(140, 200, 80, 26), Button::new("OK").default_action());
+        cancel = canvas.add_item(
+            rect(240, 200, 80, 26),
+            Button::new("Cancel").cancel_action(),
+        );
+    });
+
+    for item in [run, ok, cancel] {
+        let button = f.widget(item);
+
+        f.engine.on_click(button, |log: &mut Log, _ui| {
+            log.events.push("clicked".into());
+        });
+    }
+
+    let canvas = f.canvas;
+
+    f.click((60, 210));
+
+    for key in [Key::Tab, Key::Return, Key::Tab, Key::Escape, Key::Tab] {
+        f.key(key);
+
+        assert_eq!(f.engine.widgets().focused(), Some(canvas));
+    }
+
+    // The canvas still has the focus, so the arrow keys still nudge the selection.
+    f.key(Key::Right);
+
+    assert_eq!(f.bounds(run), rect(41, 200, 80, 26));
+    assert_eq!(f.log.events, vec!["selection", "moved 1,0"]);
+}
+
+#[test]
+fn the_widgets_inside_an_item_are_not_tab_stops_either() {
+    let mut f = Fixture::new();
+    let mut group = 0;
+
+    f.change(|canvas| {
+        group = canvas.add_item(
+            rect(40, 200, 120, 60),
+            Container::new(point(0, 0), size(120, 60), size(120, 60)),
+        );
+    });
+
+    let holder = f.widget(group);
+    let content = f
+        .engine
+        .widgets()
+        .get_as::<Container>(holder)
+        .unwrap()
+        .content();
+    let button = f
+        .engine
+        .widgets()
+        .add_child(content, Box::new(Button::new("Run")));
+
+    f.engine.on_click(button, |log: &mut Log, _ui| {
+        log.events.push("clicked".into());
+    });
+
+    let canvas = f.canvas;
+
+    f.click((60, 210));
+
+    for key in [Key::Tab, Key::Return, Key::Tab, Key::Char(' ')] {
+        f.key(key);
+
+        assert_eq!(f.engine.widgets().focused(), Some(canvas));
+    }
+
+    assert_eq!(f.log.events, vec!["selection"]);
+}
+
+#[test]
+fn holding_a_scroll_bar_arrow_keeps_the_canvas_with_its_container() {
+    let mut f = Fixture::with(|canvas| canvas.set_scroll_bars(ScrollBars::Auto));
+    let canvas = f.canvas;
+    let container = f.engine.widgets().part(canvas, "container").unwrap();
+
+    // Far is below the viewport until the content scrolls.
+    let mut far = 0;
+
+    f.change(|canvas| {
+        far = canvas.add_item(rect(20, 290, 84, 34), CanvasItem::labeled("Far"));
+    });
+
+    assert!(f.placed(far).2);
+
+    // The down arrow of the vertical bar: the press scrolls one step.
+    f.press((392, 276));
+
+    let pressed = f.canvas().offset().y;
+
+    assert!(pressed > 0);
+
+    // The button stays down and the pointer does not move: the arrow repeats on ticks.
+    f.frame_after(Duration::from_millis(450));
+    f.frame_after(Duration::from_millis(600));
+    f.frame_after(Duration::from_millis(750));
+
+    let held = f.canvas().offset().y;
+    let shown = f
+        .engine
+        .widgets()
+        .get_as::<Container>(container)
+        .unwrap()
+        .viewport();
+
+    assert!(held > pressed);
+    assert_eq!(point(shown.x, shown.y), point(0, held));
+    assert!(!f.placed(far).2);
+    assert!(f.log.events.len() >= 2);
+    assert!(f.log.events.iter().all(|event| event.starts_with("view")));
+
+    // After the release the canvas stops following.
+    f.release((392, 276));
+    f.frame_after(Duration::from_millis(2000));
+
+    assert_eq!(f.canvas().offset().y, held);
+}
+
+#[test]
+fn selecting_more_from_the_selection_callback_keeps_the_press_for_the_drag() {
+    let mut f = Fixture::new();
+    let canvas = f.canvas;
+
+    // Filter and Sort are a group: pressing Filter selects both.
+    f.engine
+        .on_selection_change(canvas, move |_log: &mut Log, ui| {
+            if let Some(view) = ui.get_mut::<CanvasView>(canvas)
+                && view.selection() == [FILTER]
+            {
+                view.set_selection(&[FILTER, SORT]);
+            }
+        });
+    f.drag((160, 30), (200, 60));
+
+    assert_eq!(f.canvas().selection(), &[FILTER, SORT]);
+    assert_eq!(f.bounds(FILTER), rect(190, 50, 84, 34));
+    assert_eq!(f.bounds(SORT), rect(190, 120, 84, 34));
+    assert_eq!(f.log.events, vec!["selection", "moved 40,30"]);
+}
+
+#[test]
+fn deselecting_the_pressed_item_cancels_the_press() {
+    let mut f = Fixture::new();
+
+    f.press((160, 30));
+    f.change(|canvas| canvas.set_selection(&[SORT]));
+    f.move_to((200, 60));
+    f.release((200, 60));
+
+    assert_eq!(f.canvas().selection(), &[SORT]);
+    assert_eq!(f.bounds(FILTER), rect(150, 20, 84, 34));
+    assert_eq!(f.bounds(SORT), rect(150, 90, 84, 34));
+    assert_eq!(f.log.events, vec!["selection"]);
 }

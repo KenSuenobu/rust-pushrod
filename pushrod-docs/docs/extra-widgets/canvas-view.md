@@ -131,8 +131,8 @@ assert_eq!(add_marker(&mut canvas), 0);
 | `bring_to_front(id)` / `send_to_back(id)` | Change the z-order. |
 | `add_connector(from, to, style)` / `remove_connector(index)` / `connectors()` | Add, remove, and read the connectors. |
 | `connector_path(index)` | The points a connector is drawn through, in content coordinates. |
-| `selection()` / `is_selected(id)` / `set_selection(&[ids])` | Read or set the selected items. Setting it posts no event. |
-| `move_selection(delta)` | Moves the selected items, kept inside the content area; returns the distance they moved. Posts no event. |
+| `selection()` / `is_selected(id)` / `set_selection(&[ids])` | Read or set the selected items. Setting it posts no event. Set from `on_selection_change` while an item is pressed, the drag that follows moves the new selection, as long as the pressed item is still in it. |
+| `move_selection(delta)` | Moves the selected items, kept inside the content area (unless they already overhang it); returns the distance they moved. Posts no event. |
 | `get_zoom()` / `set_zoom(factor)` / `zoom_at(factor, anchor)` | Read or set the zoom. `zoom_at` keeps the content under `anchor` (a point in the canvas) where it is. |
 | `offset()` / `scroll_to(offset)` | Read or set the scroll offset, in zoomed pixels. |
 | `viewport_size()` / `visible_content()` | The size of the visible area, and the part of the content it shows. |
@@ -172,11 +172,11 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 ## Notes
 
-- **Items are not operated.** The canvas takes every press, so a button placed as an item is selected and moved, not clicked: the canvas is a surface for arranging things. Change an item through `item_widget(id)`.
+- **Items are not operated.** The canvas takes every press, so a button placed as an item is selected and moved, not clicked: the canvas is a surface for arranging things. The keyboard does not operate items either: the canvas clears `FOCUSABLE`, `DEFAULT_ACTION`, and `CANCEL_ACTION` (the `OPERATED` constant) on every widget of an item, so none is a Tab stop, is typed into, or answers Return or Escape. A mnemonic in an item's label (`"_Run"`) is still activated by the core, so give item widgets labels without one. Change an item through `item_widget(id)`.
 - **Zooming widgets.** Every item's rectangle is scaled by the zoom. A `CanvasItem` is told the zoom and scales its drawing (`labeled` scales its text); any other widget is resized but draws its text at its usual size.
 - **Only visible items are painted.** An item outside the visible area is hidden, so it costs nothing to paint; the grid and connectors are drawn for the visible part only. A grid finer than four pixels on screen is not drawn.
-- **Scroll bars** are off by default, since the wheel and panning reach everything; turn them on with `.scroll_bars(ScrollBars::Auto)`.
-- **Moves stay inside the content.** Items stop at the edges of the content area; make it larger with `set_content_size`.
+- **Scroll bars** are off by default, since the wheel and panning reach everything; turn them on with `.scroll_bars(ScrollBars::Auto)`. While a scroll bar is held (an arrow repeating, the thumb dragged), the grid, connectors, handles, and `ViewChanged` follow on every frame.
+- **Moves stay inside the content.** Items stop at the edges of the content area; make it larger with `set_content_size`. A selection that already overhangs an edge (placed there, or left there when the content shrank) is not held back along that axis: it moves the way it is pushed.
 
 ## Try it
 

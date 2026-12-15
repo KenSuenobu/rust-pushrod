@@ -23,7 +23,10 @@
 //! **content coordinates**: any widget, or a [`CanvasItem`], a shape drawn by a closure
 //! ([`CanvasItem::labeled`] is the gray labelled box of a node graph).  The canvas owns
 //! hit-testing, selection, moving, and z-order; what an item means is the application's.  Items
-//! are shown, selected, and moved, but not operated: a press on a button item selects it.
+//! are shown, selected, and moved, but not operated: a press on a button item selects it, and
+//! no widget of an item is a Tab stop or answers Return or Escape (see [`OPERATED`]).  The one
+//! way left to operate an item is a mnemonic in its label (`"_Run"`), which the core activates
+//! from anywhere in the window: give item widgets labels without one.
 //!
 //! - **Scrolling and zooming:** the wheel scrolls (Shift+wheel sideways), Ctrl+wheel zooms
 //!   around the pointer, and dragging with the middle button, or with the left button while
@@ -158,6 +161,13 @@ pub const ITEM_FILL: Color = Color::RGB(235, 235, 235);
 
 /// The font size of a [`CanvasItem::labeled`] box at a zoom factor of 1.
 pub const ITEM_TEXT_SIZE: u16 = 13;
+
+/// The behaviors the canvas takes away from the widgets of its items, since items are selected
+/// and moved but never operated: taking the keyboard focus (so none is a Tab stop, or is typed
+/// into), and answering Return or Escape as the window's default or cancel button.
+pub const OPERATED: Behavior = Behavior::FOCUSABLE
+    .union(Behavior::DEFAULT_ACTION)
+    .union(Behavior::CANCEL_ACTION);
 
 /// The fill of the overlay: nothing.
 const CLEAR: Color = Color::RGBA(0, 0, 0, 0);
@@ -696,7 +706,8 @@ impl CanvasView {
                 | EventMask::POINTER_MOTION
                 | EventMask::SCROLL
                 | EventMask::KEYBOARD
-                | EventMask::FOCUS,
+                | EventMask::FOCUS
+                | EventMask::TIMER,
         );
 
         let mut canvas = Self {
@@ -1144,6 +1155,12 @@ impl CanvasView {
     /// Replaces the selection, without posting an event.  IDs of items that do not exist, and
     /// repeated IDs, are left out.
     ///
+    /// A press on an item that has not yet become a drag carries on with the new selection, as
+    /// long as the pressed item is still in it: an `on_selection_change` callback can select a
+    /// whole group when one member is pressed, and the drag that follows moves the group.  Any
+    /// other gesture in progress (a drag under way, a rubber band, a press on an item the new
+    /// selection leaves out) is cancelled.
+    ///
     /// # Arguments
     ///
     /// * `ids` - The items to select; empty clears the selection.
@@ -1156,8 +1173,24 @@ impl CanvasView {
             }
         }
 
-        self.cancel_gesture();
+        // A press that is not yet a drag carries on with the new selection.
+        let keeps_press = matches!(
+            &self.gesture,
+            Gesture::Move { primary, dragging: false, .. } if selection.contains(primary)
+        );
+
+        if !keeps_press {
+            self.cancel_gesture();
+        }
+
         self.selection = selection;
+
+        let bounds = self.selected_bounds();
+
+        if let Gesture::Move { origins, .. } = &mut self.gesture {
+            *origins = bounds;
+        }
+
         self.touch();
     }
 
@@ -1380,7 +1413,8 @@ impl CanvasView {
     }
 
     /// Moves the selected items, without posting an event.  The move stops at the edges of the
-    /// content.
+    /// content, unless the selection already overhangs one: then it is not held back along that
+    /// axis.
     ///
     /// # Arguments
     ///
@@ -1511,8 +1545,9 @@ impl CanvasView {
             .collect()
     }
 
-    /// Shortens a move so the moved items stay inside the content.  Items already outside it,
-    /// or wider than it, are not held back.
+    /// Shortens a move so the moved items stay inside the content.  A selection that already
+    /// overhangs an edge of the content, or is wider than it, is not held back along that axis:
+    /// it moves the way it is pushed.
     ///
     /// # Arguments
     ///
@@ -1530,7 +1565,10 @@ impl CanvasView {
         let right = origins.iter().map(|(_, r)| r.x + r.w as i32).max();
         let bottom = origins.iter().map(|(_, r)| r.y + r.h as i32).max();
         let along = |delta: i32, low: i32, high: i32| {
-            if low <= high {
+            // Inside the content, the selection can go back to the near edge (`low`, never
+            // above zero) and on to the far one (`high`, never below zero).  Anything else is
+            // a selection that already overhangs an edge.
+            if low <= 0 && high >= 0 {
                 delta.clamp(low, high)
             } else {
                 delta
@@ -2149,7 +2187,9 @@ impl Widget for CanvasView {
     /// nudges the selection with the arrow keys.
     ///
     /// Pointer and wheel events are taken on their way down to the parts (the capture phase),
-    /// and only over the viewport, so the scroll bars still work.
+    /// and only over the viewport, so the scroll bars still work.  While a button pressed on a
+    /// scroll bar is held, the canvas asks for animation ticks and follows the container on each
+    /// one, since a held arrow repeats without any pointer event.
     ///
     /// # Arguments
     ///
@@ -2196,6 +2236,14 @@ impl Widget for CanvasView {
                 // the canvas follows it when the parts are next arranged.
                 self.bar_held = true;
                 self.request_arrange_parts();
+                ctx.request_animation();
+                Propagation::Continue
+            }
+            Event::Tick { .. } if self.bar_held => {
+                // A held scroll bar arrow repeats on ticks, without the pointer moving: the
+                // canvas follows the container on each one until the button is released.
+                self.request_arrange_parts();
+                ctx.request_animation();
                 Propagation::Continue
             }
             Event::PointerMoved { position, .. } if descending => {
@@ -2282,7 +2330,8 @@ impl Composite for CanvasView {
     }
 
     /// Brings the parts up to date: sizes the container's content for the zoom, pans it, adds
-    /// the widgets of new items and removes those of removed ones, places and sizes every item's
+    /// the widgets of new items and removes those of removed ones, takes the keyboard away from
+    /// every item's widgets (see [`OPERATED`]), places and sizes every item's
     /// widget for the zoom, hides the items outside the viewport, restacks them, gives the
     /// overlay the handles, rubber band, and outlines to draw, and posts [`ViewChanged`] if the
     /// zoom or the offset changed since it was last reported.
@@ -2349,6 +2398,10 @@ impl Composite for CanvasView {
                 let Some(widget_id) = self.items[index].widget else {
                     continue;
                 };
+
+                // Items are never operated, from the keyboard either.
+                disarm(cache, widget_id);
+
                 let placed = self.scaled_rect(self.items[index].bounds);
                 let hidden = placed.intersection(&viewport).is_none();
 
@@ -2462,6 +2515,30 @@ impl Composite for CanvasView {
             && self.parts.name_of(part) == Some("container")
         {
             self.touch();
+        }
+    }
+}
+
+/// Takes the keyboard away from an item: clears [`OPERATED`] on its widget and on every widget
+/// inside it (the parts of a composite, the children of a container), so that none is a Tab
+/// stop, takes the focus on a click, or answers Return or Escape.
+///
+/// # Arguments
+///
+/// * `cache` - The window's widgets.
+/// * `item` - The item's widget.
+fn disarm(cache: &mut WidgetCache, item: WidgetId) {
+    let mut stack = vec![item];
+
+    while let Some(id) = stack.pop() {
+        stack.extend_from_slice(cache.children_of(id));
+
+        if let Some(widget) = cache.get_mut(id) {
+            let behavior = widget.behavior();
+
+            if behavior.intersects(OPERATED) {
+                widget.set_behavior(behavior - OPERATED);
+            }
         }
     }
 }
@@ -2742,6 +2819,38 @@ mod tests {
         assert_eq!(canvas.item_bounds(3), Some(rect(270, 36, 84, 34)));
         assert_eq!(canvas.move_selection(point(5000, 0)), point(446, 0));
         assert_eq!(canvas.item_bounds(3), Some(rect(716, 36, 84, 34)));
+    }
+
+    #[test]
+    fn a_selection_that_overhangs_an_edge_is_not_held_back_on_that_axis() {
+        let mut canvas = graph();
+        let right = canvas.add_item(rect(900, 20, 84, 34), CanvasItem::labeled("Right"));
+        let left = canvas.add_item(rect(-50, 700, 84, 34), CanvasItem::labeled("Left"));
+
+        // Past the right edge: free sideways, either way; still held at the top.
+        canvas.set_selection(&[right]);
+
+        assert_eq!(canvas.move_selection(point(1, 0)), point(1, 0));
+        assert_eq!(canvas.item_bounds(right), Some(rect(901, 20, 84, 34)));
+        assert_eq!(canvas.move_selection(point(-1, -500)), point(-1, -20));
+        assert_eq!(canvas.item_bounds(right), Some(rect(900, 0, 84, 34)));
+
+        // Past the left and bottom edges: free both ways.
+        canvas.set_selection(&[left]);
+
+        assert_eq!(canvas.move_selection(point(-1, 1)), point(-1, 1));
+        assert_eq!(canvas.item_bounds(left), Some(rect(-51, 701, 84, 34)));
+
+        // Back inside, it is held at the edges again.
+        assert_eq!(canvas.move_selection(point(100, -200)), point(100, -200));
+        assert_eq!(canvas.move_selection(point(-500, 0)), point(-49, 0));
+
+        // Content that shrank leaves Save outside it.
+        canvas.set_content_size(size(280, 600));
+        canvas.set_selection(&[3]);
+
+        assert_eq!(canvas.move_selection(point(-1, 0)), point(-1, 0));
+        assert_eq!(canvas.item_bounds(3), Some(rect(289, 56, 84, 34)));
     }
 
     #[test]
