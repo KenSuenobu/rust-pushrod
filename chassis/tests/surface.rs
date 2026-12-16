@@ -18,6 +18,7 @@
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, Command, OpenForm, WINDOW_H, WINDOW_W};
+use chassis::designer::breadcrumb::STRIP_H;
 use chassis::designer::surface::{
     self, CANVAS_COLOR, DEFAULT_GRID, DesignSurface, FORM_BACKGROUND, FORM_MARGIN, FRAME_BORDER,
     FormFrame, GRID_SIZES, MIN_CONTENT, TITLE_H, ZOOM,
@@ -222,10 +223,23 @@ fn the_designer_page_holds_a_gray_dotted_canvas() {
         engine.widgets().get(canvas).unwrap().get_color(),
         CANVAS_COLOR
     );
+    // The breadcrumb strip sits across the top of the page, and the canvas fills the rest.
+    let page_size = engine.widgets().get(page).unwrap().get_size();
+    let strip = state.ids.surface.strip;
+
     assert_eq!(
         engine.widgets().get(canvas).unwrap().get_size(),
-        engine.widgets().get(page).unwrap().get_size()
+        size(page_size.w, page_size.h - STRIP_H)
     );
+    assert_eq!(
+        engine.widgets().get(canvas).unwrap().get_origin(),
+        point(0, STRIP_H as i32)
+    );
+    assert_eq!(
+        engine.widgets().get(strip).unwrap().get_size(),
+        size(page_size.w, STRIP_H)
+    );
+    assert_eq!(engine.widgets().get(strip).unwrap().get_parent(), page);
     assert_eq!(grid(&mut engine, &state), CanvasGrid::Dots { spacing: 8 });
     assert!(engine.widgets().design_mode().is_none());
 }

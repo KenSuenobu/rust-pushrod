@@ -31,11 +31,22 @@
 //! | Layout kind | Meaning | Parameters |
 //! | --- | --- | --- |
 //! | `0` | none: children keep their positions | |
-//! | `1` | [`Column`]: top to bottom | spacing, margin on every side (both optional) |
-//! | `2` | [`Row`]: left to right | spacing, margin on every side (both optional) |
+//! | `1` | [`Column`]: top to bottom | spacing, margin on every side, alignment across the column (all optional) |
+//! | `2` | [`Row`]: left to right | spacing, margin on every side, alignment across the row (all optional) |
+//! | `3` | [`FormLayout`]: aligned "Label: field" rows | row spacing, margin on every side, column spacing, label alignment, wrap width (all optional) |
 //!
-//! Alignment codes: `0` start, `1` center, `2` end, `3` fill.  A grid cell in a child layout is
-//! stored but ignored until a grid layout exists.
+//! A column's or row's third parameter, when present and not negative, aligns every child
+//! across it ([`Column::align`]); without it each child keeps its own alignment.  A Form
+//! layout's label alignment defaults to `2` (end: labels right-aligned next to their fields),
+//! and its wrap width to `0` ([`FormLayout::wrap_below`]).
+//!
+//! Alignment codes: `0` start, `1` center, `2` end, `3` fill.
+//!
+//! A **Form layout's rows** come from the container's children, in order, by the column and
+//! column span of each child's grid cell ([`form_role`]): a label (column `0`, span `1`)
+//! followed by a field (column `1`, span `1`) is a "Label: field" row; a field with no label
+//! before it is a row with its field in the field column; anything else (a label with no field
+//! after it, or a child with no cell) spans the row.  Other layouts ignore the grid cell.
 //!
 //! ## Flags and sizes
 //!
@@ -62,7 +73,9 @@ use super::validation::{FormValidation, Validator};
 use crate::error::{Error, Result};
 use crate::event::{EngineEvent, Event};
 use crate::geometry::{point, size};
-use crate::layout::{Align, Alignment, Anchors, Column, LayoutParams, Margin, Row};
+use crate::layout::{
+    Align, Alignment, Anchors, Column, FormLayout, Layout, LayoutParams, Margin, Row,
+};
 use crate::registry::{Properties, PropertyValue, WidgetRegistry};
 use crate::widget::{Behavior, VisualState, Widget, WidgetId};
 use std::collections::HashMap;
@@ -352,13 +365,7 @@ fn convert(file: &FormFile, value: &FormValue) -> Option<PropertyValue> {
 ///
 /// The alignment, or `None` for an unknown code.
 fn align(code: u8) -> Option<Align> {
-    match code {
-        0 => Some(Align::Start),
-        1 => Some(Align::Center),
-        2 => Some(Align::End),
-        3 => Some(Align::Fill),
-        _ => None,
-    }
+    Align::from_code(code)
 }
 
 /// Converts a child layout record to layout parameters.
@@ -370,7 +377,7 @@ fn align(code: u8) -> Option<Align> {
 /// # Returns
 ///
 /// The parameters, or `None` if an alignment code is unknown.
-fn child_params(child: &ChildLayout) -> Option<LayoutParams> {
+pub fn child_params(child: &ChildLayout) -> Option<LayoutParams> {
     Some(LayoutParams {
         stretch: u32::from(child.stretch),
         alignment: Alignment::new(align(child.horizontal)?, align(child.vertical)?),
@@ -383,7 +390,245 @@ fn child_params(child: &ChildLayout) -> Option<LayoutParams> {
     })
 }
 
-/// Gives a widget the layout manager a stored layout names.
+pub use crate::layout::form::{FIELD_CELL, LABEL_CELL};
+
+/// The part a child plays in a Form layout's rows, read from its child layout's grid cell.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum FormRole {
+    /// A label: column `0`, one column wide ([`LABEL_CELL`]).
+    Label,
+    /// A field: column `1`, one column wide ([`FIELD_CELL`]).
+    Field,
+    /// A child that spans the row: any other cell, or none.
+    Full,
+}
+
+/// Returns the part a stored object plays in a Form layout's rows.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `number` - The object number.
+///
+/// # Returns
+///
+/// [`FormRole::Label`] or [`FormRole::Field`] by the column and column span of the object's
+/// grid cell; [`FormRole::Full`] when it has no child layout, or another cell.
+pub fn form_role(file: &FormFile, number: u32) -> FormRole {
+    let cell = file
+        .objects
+        .get(number as usize)
+        .and_then(|record| {
+            record
+                .properties
+                .iter()
+                .find_map(|property| match property {
+                    Property::ChildLayout(child) => Some(child.cell),
+                    _ => None,
+                })
+        })
+        .unwrap_or_default();
+
+    match (cell[0], cell[2]) {
+        (0, 1) => FormRole::Label,
+        (1, 1) => FormRole::Field,
+        _ => FormRole::Full,
+    }
+}
+
+/// Returns the layout an object stores, if any.
+///
+/// # Arguments
+///
+/// * `record` - The object.
+///
+/// # Returns
+///
+/// The stored layout; `None` when the object has none.
+pub fn stored_spec(record: &ObjectRecord) -> Option<&LayoutSpec> {
+    record
+        .properties
+        .iter()
+        .find_map(|property| match property {
+            Property::Layout(spec) => Some(spec),
+            _ => None,
+        })
+}
+
+/// Reads a layout's spacing and margin, the two parameters every kind starts with.
+///
+/// # Arguments
+///
+/// * `spec` - The stored layout.
+///
+/// # Returns
+///
+/// The spacing and margin, `0` when absent; or a message when either is negative.
+fn spacing_and_margin(spec: &LayoutSpec) -> std::result::Result<(u32, u32), String> {
+    let spacing = spec.params.first().copied().unwrap_or(0);
+    let margin = spec.params.get(1).copied().unwrap_or(0);
+
+    if spacing < 0 || margin < 0 {
+        return Err("layout spacing and margin must not be negative".to_string());
+    }
+
+    Ok((spacing as u32, margin as u32))
+}
+
+/// Reads an optional alignment code parameter.
+///
+/// # Arguments
+///
+/// * `spec` - The stored layout.
+/// * `at` - The parameter's position.
+///
+/// # Returns
+///
+/// `Ok(None)` when the parameter is absent or negative, the alignment otherwise, or a message
+/// when the code is unknown.
+fn align_param(spec: &LayoutSpec, at: usize) -> std::result::Result<Option<Align>, String> {
+    match spec.params.get(at).copied() {
+        None => Ok(None),
+        Some(code) if code < 0 => Ok(None),
+        Some(code) => u8::try_from(code)
+            .ok()
+            .and_then(align)
+            .map(Some)
+            .ok_or_else(|| format!("unknown alignment code {code} in layout")),
+    }
+}
+
+/// Builds the Form layout a stored layout of kind `3` names, with no rows.
+///
+/// # Arguments
+///
+/// * `spec` - The stored layout.
+///
+/// # Returns
+///
+/// The layout, or a message when a parameter is negative or an alignment code is unknown.
+fn form_layout(spec: &LayoutSpec) -> std::result::Result<FormLayout, String> {
+    let (spacing, margin) = spacing_and_margin(spec)?;
+    let column_spacing = spec.params.get(2).copied().unwrap_or(0);
+    let wrap = spec.params.get(4).copied().unwrap_or(0);
+
+    if column_spacing < 0 || wrap < 0 {
+        return Err("form layout spacing and wrap width must not be negative".to_string());
+    }
+
+    Ok(FormLayout::new()
+        .spacing(spacing)
+        .margins(Margin::all(margin))
+        .column_spacing(column_spacing as u32)
+        .label_align(align_param(spec, 3)?.unwrap_or(Align::End))
+        .wrap_below(wrap as u32))
+}
+
+/// Builds the layout manager a stored layout names.  A Form layout has no rows: see
+/// [`object_layout`] for one with its rows.
+///
+/// # Arguments
+///
+/// * `spec` - The stored layout.
+///
+/// # Returns
+///
+/// The layout; `None` for kind `0` (none).
+///
+/// # Errors
+///
+/// A message when the kind is unknown, a parameter is negative, or an alignment code is
+/// unknown.
+pub fn stored_layout(spec: &LayoutSpec) -> std::result::Result<Option<Box<dyn Layout>>, String> {
+    let (spacing, margin) = spacing_and_margin(spec)?;
+    let margin = Margin::all(margin);
+
+    Ok(match spec.kind {
+        0 => None,
+        1 => {
+            let column = Column::new().spacing(spacing).margins(margin);
+
+            Some(match align_param(spec, 2)? {
+                Some(cross) => Box::new(column.align(cross)),
+                None => Box::new(column),
+            })
+        }
+        2 => {
+            let row = Row::new().spacing(spacing).margins(margin);
+
+            Some(match align_param(spec, 2)? {
+                Some(cross) => Box::new(row.align(cross)),
+                None => Box::new(row),
+            })
+        }
+        3 => Some(Box::new(form_layout(spec)?)),
+        other => return Err(format!("unknown layout kind {other}")),
+    })
+}
+
+/// Builds the layout manager a stored object names, with a Form layout's rows taken from the
+/// object's children (see the module documentation).  A form designer calls it to lay out a
+/// container again after its layout or its children change.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `number` - The container's object number.
+/// * `id_of` - Finds the widget built for an object number, such as [`FormHandle::id`]; a
+///   child with no widget is left out of the rows.
+///
+/// # Returns
+///
+/// The layout; `None` when the object stores none, or kind `0`.
+///
+/// # Errors
+///
+/// A message when the stored layout is not valid (see [`stored_layout`]).
+pub fn object_layout(
+    file: &FormFile,
+    number: u32,
+    id_of: &dyn Fn(u32) -> Option<WidgetId>,
+) -> std::result::Result<Option<Box<dyn Layout>>, String> {
+    let Some(spec) = file.objects.get(number as usize).and_then(stored_spec) else {
+        return Ok(None);
+    };
+
+    if spec.kind != 3 {
+        return stored_layout(spec);
+    }
+
+    let mut layout = form_layout(spec)?;
+    let children: Vec<(WidgetId, FormRole)> = file
+        .children(number)
+        .into_iter()
+        .filter_map(|child| Some((id_of(child)?, form_role(file, child))))
+        .collect();
+    let mut at = 0;
+
+    while let Some(&(id, role)) = children.get(at) {
+        let next = children.get(at + 1).copied();
+
+        match (role, next) {
+            (FormRole::Label, Some((field, FormRole::Field))) => {
+                layout.add_row(id, field);
+                at += 1;
+            }
+            (FormRole::Field, _) => {
+                layout.add_field_row(id);
+            }
+            _ => {
+                layout.add_full_row(id);
+            }
+        }
+
+        at += 1;
+    }
+
+    Ok(Some(Box::new(layout)))
+}
+
+/// Gives a widget the layout manager a stored layout names.  A Form layout gets its rows once
+/// its children are built ([`object_layout`]).
 ///
 /// # Arguments
 ///
@@ -392,25 +637,14 @@ fn child_params(child: &ChildLayout) -> Option<LayoutParams> {
 ///
 /// # Returns
 ///
-/// `Ok(())`, or a message when the kind is unknown or a parameter is negative.
+/// `Ok(())`, or a message when the kind is unknown, a parameter is negative, or an alignment
+/// code is unknown.
 pub(crate) fn apply_layout(
     widget: &mut dyn Widget,
     spec: &LayoutSpec,
 ) -> std::result::Result<(), String> {
-    let spacing = spec.params.first().copied().unwrap_or(0);
-    let margin = spec.params.get(1).copied().unwrap_or(0);
-
-    if spacing < 0 || margin < 0 {
-        return Err("layout spacing and margin must not be negative".to_string());
-    }
-
-    let (spacing, margin) = (spacing as u32, Margin::all(margin as u32));
-
-    match spec.kind {
-        0 => {}
-        1 => widget.set_layout(Box::new(Column::new().spacing(spacing).margins(margin))),
-        2 => widget.set_layout(Box::new(Row::new().spacing(spacing).margins(margin))),
-        other => return Err(format!("unknown layout kind {other}")),
+    if let Some(layout) = stored_layout(spec)? {
+        widget.set_layout(layout);
     }
 
     Ok(())
@@ -753,6 +987,19 @@ pub fn load(
         };
 
         ids.insert(number, cache.try_add_child(owner, widget)?);
+    }
+
+    // A Form layout's rows name its children, so they are set once every widget is built.
+    for &number in &order {
+        let is_form =
+            stored_spec(&file.objects[number as usize]).is_some_and(|spec| spec.kind == 3);
+
+        if is_form
+            && let Ok(Some(layout)) = object_layout(file, number, &|n| ids.get(&n).copied())
+            && let Some(widget) = cache.get_mut(ids[&number])
+        {
+            widget.set_layout(layout);
+        }
     }
 
     let mut names = HashMap::new();

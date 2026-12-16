@@ -81,6 +81,7 @@ These **common properties** are applied by `create` to every widget, so a constr
 | `pushrod.tab_view` | `pages` (one tab title per line) |
 | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
 | `pushrod.validation_summary` | `title` (optional) |
+| `pushrod.spacer` | none: an empty widget with a stretch of 1, which takes the spare space in a row or column (`Spacer::stretch()`) |
 
 `CustomPaint` needs code rather than data, and `Container` and `Alert` are built from other widgets, so they are not registered. A missing required property (such as `text` for a button) is an `Error::Property`.
 

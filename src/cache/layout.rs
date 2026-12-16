@@ -355,7 +355,8 @@ impl WidgetCache {
     }
 
     /// Collects what a container's layout needs to know about its visible children.  A child
-    /// that is itself a container with a layout reports what its layout measures.
+    /// that is itself a container with a layout reports what its layout measures, or, while it
+    /// has no visible children, its own size hint.
     ///
     /// # Arguments
     ///
@@ -379,8 +380,19 @@ impl WidgetCache {
                 continue;
             }
 
+            // An empty container keeps its own size, so an empty layout can still be seen and
+            // dropped into.
             let hint = if self.cache[id as usize].has_layout() {
-                self.measure_container(id, p)
+                let measured = self.measure_container(id, p);
+                let empty = self.children[id as usize]
+                    .iter()
+                    .all(|&child| self.cache[child as usize].is_hidden());
+
+                if empty {
+                    self.cache[id as usize].size_hint(p)
+                } else {
+                    measured
+                }
             } else {
                 self.cache[id as usize].size_hint(p)
             };

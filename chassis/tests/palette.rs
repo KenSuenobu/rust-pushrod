@@ -18,6 +18,7 @@
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState};
+use chassis::designer::layouts::LayoutKind;
 use chassis::designer::palette::{
     self, Category, PaletteEntry, SEARCH_PLACEHOLDER, STANDARD, WidgetPalette, groups, words,
 };
@@ -98,10 +99,24 @@ fn every_registered_type_is_listed_once() {
     let mut listed: Vec<String> = groups
         .iter()
         .flat_map(|g| g.entries.iter().map(|e| e.type_name.clone()))
+        // The designer's own layouts are panels, not registered types.
+        .filter(|name| LayoutKind::of_type(name).is_none())
         .collect();
 
     listed.sort();
     assert_eq!(listed, registry.names());
+
+    // The designer's layouts are listed too, each with an icon.
+    for kind in LayoutKind::PLACEABLE {
+        let entry = PaletteEntry::of(kind.type_name().unwrap());
+
+        assert_eq!(entry.name, kind.name());
+        assert_eq!(entry.category, Category::Layouts);
+        assert!(
+            std::path::Path::new(&entry.icon).exists(),
+            "{kind:?} has no icon"
+        );
+    }
 
     // Every standard type has a name, a category, and an icon of its own.
     for name in registry.names() {
@@ -123,8 +138,15 @@ fn the_standard_types_sit_in_the_mockups_sections_in_order() {
     let groups = groups(&app::registry());
     let titles: Vec<String> = groups.iter().map(|g| g.category.title()).collect();
 
-    // Layouts has no types yet, so it has no section.
-    assert_eq!(titles, ["Basic", "Values", "Containers", "Lists"]);
+    assert_eq!(
+        titles,
+        ["Basic", "Values", "Containers", "Lists", "Layouts"]
+    );
+
+    // Layouts lists the designer's layouts first, then the spacer, as in the ticket.
+    let layouts: Vec<&str> = groups[4].entries.iter().map(|e| e.name.as_str()).collect();
+
+    assert_eq!(layouts, ["Column", "Row", "Form", "Spacer"]);
 
     let basic: Vec<&str> = groups[0].entries.iter().map(|e| e.name.as_str()).collect();
 
@@ -198,7 +220,7 @@ fn the_window_shows_a_search_field_and_a_section_per_category() {
 
     assert!(field.text().is_empty());
     assert_eq!(SEARCH_PLACEHOLDER, "Search widgets");
-    assert_eq!(palette.sections.len(), 4);
+    assert_eq!(palette.sections.len(), 5);
 
     // Basic starts expanded and the others collapsed, as in the mockup.
     let states: Vec<(bool, bool)> = palette
@@ -209,7 +231,13 @@ fn the_window_shows_a_search_field_and_a_section_per_category() {
 
     assert_eq!(
         states,
-        [(true, true), (true, false), (true, false), (true, false)]
+        [
+            (true, true),
+            (true, false),
+            (true, false),
+            (true, false),
+            (true, false)
+        ]
     );
 
     // The search field sits under the caption, and the sections below it, inside the pane.
@@ -307,7 +335,13 @@ fn clearing_the_search_puts_the_sections_back() {
     // Boxed Label and Check Box in Basic, Group Box in Containers.
     assert_eq!(
         found,
-        [(true, true), (false, true), (true, true), (false, true)]
+        [
+            (true, true),
+            (false, true),
+            (true, true),
+            (false, true),
+            (false, true)
+        ]
     );
     assert!(palette.expanded_before_search.is_some());
 
@@ -318,10 +352,19 @@ fn clearing_the_search_puts_the_sections_back() {
         .map(|s| shown_and_expanded(&mut engine, s.expander))
         .collect();
 
-    assert_eq!(all, app::registry().names().len());
+    assert_eq!(
+        all,
+        app::registry().names().len() + LayoutKind::PLACEABLE.len()
+    );
     assert_eq!(
         restored,
-        [(true, true), (true, false), (true, false), (true, false)]
+        [
+            (true, true),
+            (true, false),
+            (true, false),
+            (true, false),
+            (true, false)
+        ]
     );
     assert!(palette.expanded_before_search.is_none());
     assert_eq!(palette.search, "");

@@ -30,9 +30,10 @@
 //!    └── Expander  Acme        ─┘ one per other widget library, by its type-name prefix
 //! ```
 //!
-//! * **Sections** come from the registry alone ([`groups`]).  The standard `pushrod.` types sit
-//!   in Basic, Values, Containers, Lists, and Layouts, in the order of [`STANDARD`]; a standard
-//!   type Chassis does not know yet goes to Layouts if its name holds `layout`, or else to Basic.
+//! * **Sections** come from the registry ([`groups`]), with the designer's Column, Row, and Form
+//!   layouts added to Layouts (see the [`layouts`](super::layouts) module).  The standard
+//!   `pushrod.` types sit in Basic, Values, Containers, Lists, and Layouts, in the order of
+//!   [`STANDARD`]; a standard type Chassis does not know yet goes to Layouts if its name holds `layout`, or else to Basic.
 //!   Every other prefix is a widget library, and gets a section of its own, titled from the
 //!   prefix (`acme_charts.pie` is **Pie** in **Acme Charts**).  So a library that registers its
 //!   types appears without any change to Chassis.  A category with no types has no section.
@@ -64,6 +65,7 @@ use pushrod_extra_widgets::tool_palette::{ToolItem, ToolLayout, ToolMode, ToolPa
 use pushrod_widgets::expander::{Expander, HEADER_HEIGHT};
 use pushrod_widgets::text_field::TextField;
 
+use crate::designer::layouts::LayoutKind;
 use crate::workspace::{self, DRAWER_W, PANE_COLOR};
 
 /// The type-name prefix of the standard widgets, which Chassis sorts into its own categories.
@@ -181,6 +183,7 @@ pub const STANDARD: &[StandardType] = &[
     ("panel", "Panel", Category::Containers, "panel"),
     ("tab_view", "Tab View", Category::Containers, "tab_view"),
     ("list_view", "List View", Category::Lists, "list_view"),
+    ("spacer", "Spacer", Category::Layouts, "spacer"),
 ];
 
 /// The icon of a layout Chassis does not know by name.
@@ -251,6 +254,15 @@ impl PaletteEntry {
     /// there; any other type is named from what follows its prefix, and goes to Layouts, Basic,
     /// or its library's section.
     pub fn of(type_name: &str) -> Self {
+        if let Some(kind) = LayoutKind::of_type(type_name) {
+            return Self {
+                type_name: type_name.to_string(),
+                name: kind.name().to_string(),
+                category: Category::Layouts,
+                icon: icon_path(kind.name().to_lowercase().as_str()),
+            };
+        }
+
         let (prefix, local) = type_name.split_once('.').unwrap_or(("", type_name));
         let (name, category, icon) = if prefix == STANDARD_PREFIX {
             match STANDARD.iter().find(|(known, ..)| *known == local) {
@@ -274,20 +286,31 @@ impl PaletteEntry {
         }
     }
 
-    /// Returns where the entry sorts within its section: the standard types in [`STANDARD`]
-    /// order, then the others by name.
+    /// Returns where the entry sorts within its section: the designer's layouts first
+    /// ([`LayoutKind::PLACEABLE`]), then the standard types in [`STANDARD`] order, then the
+    /// others by name.
     ///
     /// # Returns
     ///
-    /// The position in [`STANDARD`] (or its length when not there), and the display name.
+    /// The position among the layouts, or after them in [`STANDARD`] (or past its end when not
+    /// there), and the display name.
     fn order(&self) -> (usize, String) {
+        let layouts = LayoutKind::PLACEABLE.len();
+
+        if let Some(at) = LayoutKind::PLACEABLE
+            .iter()
+            .position(|kind| kind.type_name() == Some(self.type_name.as_str()))
+        {
+            return (at, self.name.clone());
+        }
+
         let known = self
             .type_name
             .strip_prefix(STANDARD_PREFIX)
             .and_then(|rest| rest.strip_prefix('.'))
             .and_then(|local| STANDARD.iter().position(|(name, ..)| *name == local));
 
-        (known.unwrap_or(STANDARD.len()), self.name.clone())
+        (layouts + known.unwrap_or(STANDARD.len()), self.name.clone())
     }
 }
 
@@ -309,10 +332,19 @@ pub struct PaletteGroup {
 /// # Returns
 ///
 /// The sections that have types: Basic, Values, Containers, Lists, and Layouts, then one per
-/// widget library in the order of its prefix.
+/// widget library in the order of its prefix.  Layouts always lists the designer's Column, Row,
+/// and Form layouts first ([`LayoutKind::PLACEABLE`]), then Spacer.
 pub fn groups(registry: &WidgetRegistry) -> Vec<PaletteGroup> {
     let mut entries: Vec<PaletteEntry> =
         registry.names().into_iter().map(PaletteEntry::of).collect();
+
+    // The designer's layouts are panels with a layout, not registered types.
+    entries.extend(
+        LayoutKind::PLACEABLE
+            .iter()
+            .filter_map(|kind| kind.type_name())
+            .map(PaletteEntry::of),
+    );
 
     entries.sort_by_key(|entry| (entry.category.clone(), entry.order()));
 

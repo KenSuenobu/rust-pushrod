@@ -119,12 +119,13 @@ impl Linear {
     ///
     /// # Returns
     ///
-    /// The kind code (`1` for a column, `2` for a row) with the spacing and margin, or `None` if
-    /// the margins are not the same on every side or a cross alignment is set.
+    /// The kind code (`1` for a column, `2` for a row) with the spacing, the margin, and the
+    /// cross alignment's code when one is set; `None` if the margins are not the same on every
+    /// side.
     fn form_spec(&self) -> Option<(u8, Vec<i32>)> {
         let m = self.margins;
 
-        if self.cross.is_some() || m.left != m.top || m.top != m.right || m.right != m.bottom {
+        if m.left != m.top || m.top != m.right || m.right != m.bottom {
             return None;
         }
 
@@ -132,14 +133,16 @@ impl Linear {
             Axis::Vertical => 1,
             Axis::Horizontal => 2,
         };
+        let mut params = vec![
+            i32::try_from(self.spacing).ok()?,
+            i32::try_from(m.left).ok()?,
+        ];
 
-        Some((
-            kind,
-            vec![
-                i32::try_from(self.spacing).ok()?,
-                i32::try_from(m.left).ok()?,
-            ],
-        ))
+        if let Some(cross) = self.cross {
+            params.push(i32::from(cross.code()));
+        }
+
+        Some((kind, params))
     }
 
     /// Creates a linear layout with no spacing, no margins, and each child's own alignment.
@@ -535,8 +538,9 @@ macro_rules! linear_builders {
             ///
             /// # Returns
             ///
-            /// The kind code (`1` column, `2` row) with spacing and margin, or `None` if the
-            /// margins differ by side or [`Self::align`] was used, which the format cannot store.
+            /// The kind code (`1` column, `2` row) with spacing, margin, and the alignment
+            /// [`Self::align`] set, if any; `None` if the margins differ by side, which the
+            /// format cannot store.
             fn form_spec(&self) -> Option<(u8, Vec<i32>)> {
                 self.0.form_spec()
             }

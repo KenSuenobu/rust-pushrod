@@ -95,10 +95,11 @@ Once every widget is added, the form's stored **validators** are installed (`Wid
 | Layout kind | Layout | Parameters |
 | --- | --- | --- |
 | `0` | None: children keep their positions | |
-| `1` | `Column` (top to bottom) | spacing, then a margin on every side (both optional) |
-| `2` | `Row` (left to right) | spacing, then a margin on every side (both optional) |
+| `1` | `Column` (top to bottom) | spacing, a margin on every side, and the alignment across (all optional) |
+| `2` | `Row` (left to right) | spacing, a margin on every side, and the alignment across (all optional) |
+| `3` | `FormLayout` (label and field rows) | spacing, a margin on every side, column spacing, label alignment (default end), and the width below which labels go above their fields (`0` never; all optional) |
 
-Alignment codes in a child layout: `0` start, `1` center, `2` end, `3` fill. The grid cell is stored in the file and not applied yet. The object's `anchors` are applied as [`Anchors`](../concepts/autoresizing.md); `0` means none, and a value with unknown bits is rejected.
+Alignment codes, in a layout or a child layout: `0` start, `1` center, `2` end, `3` fill; a negative alignment in a layout leaves the default. In a `FormLayout`, the child layout's grid cell gives each child's place: column `0` (span `1`) is a label, column `1` (span `1`) a field, and anything else a full-width row. The rows are built from the children in order: a label and the field after it are one row (`add_row`), a field alone is a row with no label (`add_field_row`), and anything else a full-width row. In other layouts the grid cell is stored and not applied yet. The object's `anchors` are applied as [`Anchors`](../concepts/autoresizing.md); `0` means none, and a value with unknown bits is rejected.
 
 ## Errors
 

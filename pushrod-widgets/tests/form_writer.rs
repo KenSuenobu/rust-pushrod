@@ -283,13 +283,47 @@ fn a_layout_the_format_cannot_store_is_an_error() {
     let mut panel = Panel::new();
 
     panel.set_size(size(50, 50));
-    panel.set_layout(Box::new(Column::new().align(Align::Fill)));
+    // A form file keeps one margin for every side.
+    panel.set_layout(Box::new(Column::new().margins(Margin {
+        left: 4,
+        ..Margin::default()
+    })));
     let panel = engine.add_widget(panel);
 
     assert!(matches!(
         writer().add_form("main", engine.widgets(), panel),
         Err(Error::FormFile { .. })
     ));
+}
+
+#[test]
+fn a_column_aligned_across_is_stored_with_its_alignment() {
+    let mut engine = engine();
+    let mut panel = Panel::new();
+
+    panel.set_size(size(50, 50));
+    panel.set_layout(Box::new(
+        Column::new()
+            .spacing(8)
+            .margins(Margin::all(12))
+            .align(Align::Fill),
+    ));
+    let panel = engine.add_widget(panel);
+    let mut writer = writer();
+
+    writer.add_form("main", engine.widgets(), panel).unwrap();
+
+    let stored = writer.file().objects[0]
+        .properties
+        .iter()
+        .find_map(|property| match property {
+            Property::Layout(spec) => Some(spec.clone()),
+            _ => None,
+        })
+        .unwrap();
+
+    // Kind 1 (a column), spacing 8, margin 12, and alignment code 3 (fill).
+    assert_eq!((stored.kind, stored.params), (1, vec![8, 12, 3]));
 }
 
 #[test]

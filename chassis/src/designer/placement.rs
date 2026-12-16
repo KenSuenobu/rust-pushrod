@@ -39,6 +39,10 @@
 //!   with dotted guides, or else its upper left-hand corner to the container's grid
 //!   ([`preview`], [`snap::snap_rect`]).  The status bar adds *Snaps to grid and to
 //!   neighbors*.  Holding Alt turns snapping off.
+//! * **Into a layout at the bar.**  Over a container with a layout, the outline follows the
+//!   pointer unsnapped and an insertion bar shows where among the layout's children the widget
+//!   goes; dropping inserts it there, with no position to set (see the
+//!   [`layouts`] module, which builds that drop).
 //! * **One undo step.**  The placement is a [`PlaceWidget`] command on the undo stack.  Undo takes
 //!   the object out of the resource file and puts its widget aside, hidden, so a redo puts the
 //!   very same widget back, and the moves and resizes recorded after it still find it.
@@ -65,7 +69,9 @@ use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EngineEventKind, Event, EventKind, Propagation};
 use pushrod::filter::FilterTarget;
 use pushrod::form::loader::load_object;
-use pushrod::form::{FormFile, FormValue, NO_OBJECT, ObjectRecord, Property, SymbolKind};
+use pushrod::form::{
+    FormFile, FormValue, LayoutSpec, NO_OBJECT, ObjectRecord, Property, SymbolKind,
+};
 use pushrod::geometry::{Point, Rect, Size, point, size};
 use pushrod::input::Key;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
@@ -77,6 +83,8 @@ use pushrod_extra_widgets::tool_palette::{
 };
 
 use crate::app::{self, ChassisState};
+use crate::designer::breadcrumb;
+use crate::designer::layouts::{self, LayoutKind};
 use crate::designer::palette::{PaletteEntry, WidgetPalette};
 use crate::designer::selection::{self, object_of};
 use crate::designer::snap;
@@ -351,7 +359,8 @@ pub fn preview(
 
     let container = drop_container(cache, position)?;
     let display = PaletteEntry::of(type_name).name;
-    let (_, extent) = starting_properties(&app::registry(), type_name, &display).ok()?;
+    let extent = layouts::new_record(type_name, &display, false)
+        .map(|(record, _)| size(record.width, record.height))?;
     let origin = cache.absolute_origin(container);
     let centered = Rect::new(
         position.x - (extent.w / 2) as i32,
@@ -442,6 +451,9 @@ pub struct PlaceWidget {
     pub bounds: Rect,
     /// The properties the type's constructor requires, by name.
     pub properties: Vec<(String, String)>,
+    /// The layout a layout from the palette's Layouts section starts with; `None` for any other
+    /// widget.
+    pub layout: Option<LayoutSpec>,
     /// The form's root widget when the placement was made; when the surface has since been
     /// rebuilt, the surface is rebuilt again from the file instead.
     form_root: WidgetId,
@@ -473,15 +485,25 @@ impl PlaceWidget {
                 .design_mode()
                 .and_then(|mode| object_of(file, form, mode.root()))
         })?;
-        let (properties, _) =
-            starting_properties(&app::registry(), &preview.type_name, &preview.display).ok()?;
+        let kind = LayoutKind::of_type(&preview.type_name);
+        let (type_name, properties) = match kind {
+            // A layout is a panel that arranges its children.
+            Some(_) => (layouts::LAYOUT_PANEL.to_string(), Vec::new()),
+            None => (
+                preview.type_name.clone(),
+                starting_properties(&app::registry(), &preview.type_name, &preview.display)
+                    .ok()?
+                    .0,
+            ),
+        };
 
         Some(Self {
-            type_name: preview.type_name.clone(),
+            type_name,
             name: unique_name(file, &preview.display),
             container,
             bounds: preview.bounds,
             properties,
+            layout: kind.map(LayoutKind::default_spec),
             form_root: form.root(),
             parking: state.ids.placement,
             object: None,
@@ -506,6 +528,7 @@ impl PlaceWidget {
             .iter()
             .map(|(name, value)| Property::named(name, FormValue::Text(value.clone())))
             .collect();
+        layouts::set_spec(&mut record, self.layout.clone());
         record
     }
 
@@ -709,7 +732,8 @@ impl Command<ChassisState> for PlaceWidget {
 
 /// Brings the window up to date after a placement or its undo: the form's widget count, the
 /// containers marked in design mode, the frame around the form, the Tab Order badges, the
-/// modified mark, and the selection's inspector and status.
+/// Form layouts' rows and the layouts' outlines, the breadcrumb, the modified mark, and the
+/// selection's inspector and status.
 ///
 /// # Arguments
 ///
@@ -728,6 +752,8 @@ pub(crate) fn finish(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     surface::fit(ui.widgets(), &state.ids.surface, &state.designer);
     structure::show_tab_order(ui.widgets(), state);
+    layouts::refresh(state, ui.widgets());
+    breadcrumb::show_path(ui.widgets(), state);
     app::set_modified(state, ui, true);
     selection::follow(state, ui);
 }
@@ -751,7 +777,8 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, content: WidgetId) -> WidgetId 
 }
 
 /// Shows where a widget would land: the dotted outline over the form and the status bar's
-/// message, or neither when the pointer is not over the form.
+/// message, and the insertion bar over a layout; or none of them when the pointer is not over
+/// the form.
 ///
 /// # Arguments
 ///
@@ -768,7 +795,32 @@ fn follow_pointer(
     verb: &str,
 ) {
     let preview = preview(ui.widgets(), state, type_name, position);
+    let drop = preview
+        .as_ref()
+        .and_then(|_| layouts::layout_drop(ui.widgets(), state, position, None));
 
+    if let (Some(preview), Some(drop)) = (preview.as_ref(), drop) {
+        // Into a layout: the outline follows the pointer, and the bar shows where it goes.
+        let extent = (preview.outline.w, preview.outline.h);
+        let outline = Rect::new(
+            position.x - (extent.0 / 2) as i32,
+            position.y - (extent.1 / 2) as i32,
+            extent.0,
+            extent.1,
+        );
+
+        ui.widgets().set_drag_outline(Some(outline));
+        ui.widgets().show_design_guides(Vec::new());
+        layouts::set_bar(state, ui.widgets(), Some(drop.bar));
+        set_message(
+            state,
+            ui,
+            layouts::drop_message(verb, &preview.display, &drop),
+        );
+        return;
+    }
+
+    layouts::set_bar(state, ui.widgets(), None);
     ui.widgets()
         .set_drag_outline(preview.as_ref().map(|p| p.outline));
     ui.widgets().show_design_guides(
@@ -798,7 +850,8 @@ fn set_message(state: &mut ChassisState, ui: &mut Ui<ChassisState>, message: Str
     }
 }
 
-/// Places a widget of a type at a point on the open form, as one undo step, and selects it.
+/// Places a widget of a type at a point on the open form, as one undo step, and selects it.  Over
+/// a layout, it is inserted at the insertion bar ([`layouts::drop_edit`]).
 ///
 /// # Arguments
 ///
@@ -817,9 +870,23 @@ pub fn place(
     type_name: &str,
     position: Point,
 ) -> bool {
-    let command = preview(ui.widgets(), state, type_name, position)
-        .and_then(|preview| PlaceWidget::new(ui.widgets(), state, &preview));
-    let Some(command) = command else {
+    let Some(preview) = preview(ui.widgets(), state, type_name, position) else {
+        return false;
+    };
+
+    if let Some(drop) = layouts::layout_drop(ui.widgets(), state, position, None) {
+        let Some(edit) =
+            layouts::drop_edit(ui.widgets(), state, type_name, &preview.display, &drop)
+        else {
+            return false;
+        };
+
+        ui.push_command(edit, state);
+        crate::resource_commands::sync_history(state, ui);
+        return true;
+    }
+
+    let Some(command) = PlaceWidget::new(ui.widgets(), state, &preview) else {
         return false;
     };
 
@@ -828,8 +895,8 @@ pub fn place(
     true
 }
 
-/// Clears what a placement shows: the outline and the status bar's message.  Leaves the
-/// palette entry selected, and the type armed.
+/// Clears what a placement shows: the outline, the insertion bar, and the status bar's message.
+/// Leaves the palette entry selected, and the type armed.
 ///
 /// # Arguments
 ///
@@ -838,6 +905,7 @@ pub fn place(
 fn clear_preview(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     ui.widgets().set_drag_outline(None);
     ui.widgets().show_design_guides(Vec::new());
+    layouts::set_bar(state, ui.widgets(), None);
     set_message(state, ui, String::new());
 }
 

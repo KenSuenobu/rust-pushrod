@@ -52,6 +52,7 @@ Every type also accepts `x`, `y`, `width`, `height`, `hidden`, and `color`.
 | `pushrod.tab_view` | `pages` (one tab title per line) |
 | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
 | `pushrod.validation_summary` | `title` (optional) |
+| `pushrod.spacer` | none: an empty widget with a stretch of 1, which takes the spare space in a row or column (`Spacer::stretch()`) |
 
 ## Notes
 
