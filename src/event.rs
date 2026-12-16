@@ -1960,6 +1960,7 @@ pub struct EventCtx {
     animations: Vec<AnimationRequest>,
     paste_requests: Vec<WidgetId>,
     primary_requests: Vec<WidgetId>,
+    clipboard_check: bool,
     clipboard_write: Option<String>,
     primary_write: Option<String>,
     modifiers: Modifiers,
@@ -2218,6 +2219,26 @@ impl EventCtx {
     /// The `Widget`s that asked to paste, one entry per request.
     pub(crate) fn take_paste_requests(&mut self) -> Vec<WidgetId> {
         std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Asks the engine to find out whether the clipboard holds text, for a `Widget` that shows a
+    /// Paste command enabled or disabled (a context menu).
+    ///
+    /// The engine asks the backend with `Backend::has_clipboard_text`, which never reads the
+    /// text, so no pasteboard privacy prompt can appear.  The answer is
+    /// [`WidgetCache::clipboard_has_text`](crate::cache::WidgetCache::clipboard_has_text), up to
+    /// date by the next time the `Widget`'s parts are synced.
+    pub fn request_clipboard_check(&mut self) {
+        self.clipboard_check = true;
+    }
+
+    /// Takes the clipboard check request.
+    ///
+    /// # Returns
+    ///
+    /// `true` if a `Widget` asked since the last call.
+    pub(crate) fn take_clipboard_check(&mut self) -> bool {
+        std::mem::take(&mut self.clipboard_check)
     }
 
     /// Asks to paste the primary selection, for the `Widget` currently handling an event (a
@@ -2616,6 +2637,17 @@ mod mask_tests {
 #[cfg(test)]
 mod clipboard_tests {
     use super::*;
+
+    #[test]
+    fn the_context_carries_a_clipboard_check_request() {
+        let mut ctx = EventCtx::default();
+
+        assert!(!ctx.take_clipboard_check());
+        ctx.request_clipboard_check();
+        ctx.request_clipboard_check();
+        assert!(ctx.take_clipboard_check());
+        assert!(!ctx.take_clipboard_check());
+    }
 
     #[test]
     fn the_context_carries_paste_requests_and_a_write_out() {

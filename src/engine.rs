@@ -2609,6 +2609,14 @@ impl<S> Engine<S> {
             backend.set_primary_selection_text(&text);
         }
 
+        // A Paste command that is shown enabled or disabled asks only whether there is text;
+        // the text itself is not read.
+        if self.widget_cache.take_clipboard_check() {
+            let has_text = backend.has_clipboard_text();
+
+            self.widget_cache.set_clipboard_has_text(has_text);
+        }
+
         self.deliver_pastes(backend);
     }
 
@@ -5281,11 +5289,40 @@ impl<S> Engine<S> {
         Some(ancestor.unwrap_or(id))
     }
 
+    /// Offers a context menu request to the `Widget` it names, so a `Widget` with a menu of its
+    /// own (a text field) can open it.  A request the application answers with
+    /// `on_context_menu` or `set_context_menu`, on the `Widget` or an ancestor, is not offered:
+    /// the application's menu replaces the `Widget`'s own.  The events the `Widget` generates
+    /// join the pending events.
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The event being delivered; only [`Event::ContextMenuRequested`] is offered.
+    fn offer_context_request(&mut self, event: &Event) {
+        let Event::ContextMenuRequested { id, position } = event else {
+            return;
+        };
+
+        let answered = std::iter::once(*id)
+            .chain(self.widget_cache.ancestors(*id))
+            .any(|widget| self.registry.contains_key(&(widget, event.kind())));
+
+        if answered {
+            return;
+        }
+
+        for generated in self.widget_cache.deliver_context_request(*id, *position) {
+            self.widget_cache.queue_event(generated);
+        }
+    }
+
     /// Delivers a generated `Event` to the callbacks.
     fn fire(&mut self, event: &Event, state: &mut S) {
         self.run_modal_callback(event, state);
         self.run_action_hooks(event);
         self.run_undo_hooks(event, state);
+
+        self.offer_context_request(event);
 
         let target = self.callback_target(event);
         let mut ui = Ui {

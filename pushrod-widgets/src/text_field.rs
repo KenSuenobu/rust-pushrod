@@ -95,10 +95,14 @@
 //! consumed, so a default button still sees it.  A clickable accessory emits
 //! `AccessoryClicked { id, which }`.
 
+use crate::choice_button::fit;
+use crate::menu::{Menu, MenuItem, command_label};
 use crate::strings;
 use pushrod::accessibility::{AccessActions, AccessInfo, Role, TextSelection};
 use pushrod::action::Shortcut;
+use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
+use pushrod::composite::{Composite, PartList, PartsBuilder};
 use pushrod::error::{Error, Result};
 use pushrod::event::{AccessorySide, Event, EventCtx, EventMask, Propagation};
 use pushrod::font::Font;
@@ -114,7 +118,7 @@ use pushrod::properties::{
 use pushrod::registry::PropertyValue;
 use pushrod::text::boundaries;
 use pushrod::text::{BackspaceUnit, EditCommand, KeyBindings};
-use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore};
+use pushrod::widget::{Behavior, ROOT_WIDGET_ID, VisualState, Widget, WidgetCore, WidgetId};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
 
@@ -155,6 +159,20 @@ const MESSAGE_ROOM: u32 = 16;
 const MESSAGE_SHRINK: u16 = 3;
 
 /// The `key_bindings` property value for a field that uses the application's bindings.
+/// The name of the context menu part.
+pub const MENU_PART: &str = "menu";
+
+/// The context menu's rows, top to bottom: the label and the command the row runs; `None` is the
+/// separator.
+const MENU_COMMANDS: [(&str, Option<EditCommand>); 6] = [
+    ("Cut", Some(EditCommand::Cut)),
+    ("Copy", Some(EditCommand::Copy)),
+    ("Paste", Some(EditCommand::Paste)),
+    ("Delete", Some(EditCommand::DeleteForward)),
+    ("", None),
+    ("Select All", Some(EditCommand::SelectAll)),
+];
+
 const KEY_BINDINGS_APPLICATION: &str = "application";
 
 /// The `key_bindings` property value for a field with [`KeyBindings::pc`].
@@ -327,6 +345,14 @@ pub struct TextField {
     field_height: Option<u32>,
     /// The color of the error outline and message.
     error_color: Color,
+    /// Whether a context menu opens (see [`TextField::context_menu`]).
+    context_menu: bool,
+    /// The field's parts: the context menu.
+    parts: PartList,
+    /// Where a context menu was asked for, in window coordinates, until it is opened.
+    menu_request: Option<Point>,
+    /// Whether the context menu was open at the last sync, so its choice is not missed.
+    menu_watched: bool,
 }
 
 impl Widget for TextField {
@@ -422,6 +448,7 @@ impl Widget for TextField {
         ));
         list.push(Property::text("key_bindings", self.key_bindings_name()));
         list.push(Property::color("error_color", self.error_color));
+        list.push(Property::bool("context_menu", self.context_menu));
 
         list
     }
@@ -508,6 +535,11 @@ impl Widget for TextField {
                 let color = expect_color(name, value)?;
 
                 track(self, |w| w.error_color = color)
+            }
+            "context_menu" => {
+                let on = expect_bool(name, value)?;
+
+                track(self, |w| w.context_menu = on)
             }
             _ => set_core_property(self, name, value),
         }
@@ -989,6 +1021,21 @@ impl Widget for TextField {
                 ctx.request_primary_paste();
                 Propagation::Stop
             }
+            Event::PointerPressed {
+                button: MouseButton::Right,
+                position,
+                ..
+            } if self.context_menu => {
+                self.place_caret_for_menu(position.x - ctx.origin().x);
+                Propagation::Continue
+            }
+            Event::ContextMenuRequested { position, .. } if self.context_menu => {
+                self.menu_request = Some(*position);
+                // Only asks whether there is text: the clipboard is not read.
+                ctx.request_clipboard_check();
+                self.request_arrange_parts();
+                Propagation::Continue
+            }
             Event::PointerMoved { position, .. } if self.dragging => {
                 let index = self.index_at(position.x - ctx.origin().x);
 
@@ -1036,9 +1083,324 @@ impl Widget for TextField {
             _ => Propagation::Continue,
         }
     }
+
+    /// Returns the field as a composite: its context menu is a part.
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_composite(&self) -> Option<&dyn Composite> {
+        Some(self)
+    }
+
+    /// Returns the field as a mutable composite.
+    ///
+    /// # Returns
+    ///
+    /// `Some(self)`.
+    fn as_composite_mut(&mut self) -> Option<&mut dyn Composite> {
+        Some(self)
+    }
+}
+
+impl Composite for TextField {
+    /// Creates the context menu: Cut, Copy, Paste, Delete, a separator, then Select All.  The
+    /// menu stays closed until it is asked for.
+    ///
+    /// # Arguments
+    ///
+    /// * `parts` - Adds the parts.
+    fn build(&mut self, parts: &mut PartsBuilder) {
+        let menu =
+            MENU_COMMANDS
+                .iter()
+                .fold(Menu::new(""), |menu, (label, command)| match command {
+                    Some(_) => menu.item(MenuItem::new(*label)),
+                    None => menu.separator(),
+                });
+
+        parts.add(MENU_PART, menu);
+    }
+
+    /// Returns the field's parts.
+    ///
+    /// # Returns
+    ///
+    /// The [`PartList`].
+    fn part_list(&self) -> &PartList {
+        &self.parts
+    }
+
+    /// Returns the field's parts for modification.
+    ///
+    /// # Returns
+    ///
+    /// The [`PartList`].
+    fn part_list_mut(&mut self) -> &mut PartList {
+        &mut self.parts
+    }
+
+    /// Opens the context menu when one was asked for, and runs the command of the item the user
+    /// chose.  While the menu is open the field keeps watching it, so a choice is seen at the
+    /// next sync.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the menu.
+    /// * `ctx` - Collects the clipboard requests and events of the command.
+    fn sync_parts(&mut self, cache: &mut WidgetCache, ctx: &mut EventCtx) {
+        let Some(menu) = self.parts.get(MENU_PART) else {
+            return;
+        };
+
+        let chosen = cache.get_as_mut::<Menu>(menu).and_then(Menu::take_chosen);
+
+        if let Some(item) = chosen
+            && let Some((_, command)) = self
+                .menu_commands(cache, menu)
+                .into_iter()
+                .find(|(id, _)| *id == item)
+        {
+            self.run_command(command, ctx);
+        }
+
+        if let Some(at) = self.menu_request.take()
+            && self.context_menu
+        {
+            self.open_menu(cache, menu, at);
+        }
+
+        // The menu's own sync records the choice, which is after this one: look once more.
+        let open = cache.is_popup_open(menu);
+
+        if open || self.menu_watched {
+            self.request_arrange_parts();
+        }
+
+        self.menu_watched = open;
+    }
+
+    /// The menu is placed when it opens, so nothing is laid out here.
+    ///
+    /// # Returns
+    ///
+    /// An empty list.
+    fn layout_parts(&self) -> Vec<(WidgetId, Rect)> {
+        Vec::new()
+    }
 }
 
 impl TextField {
+    /// Moves the caret to a right click that is outside the selection, as the other platforms do,
+    /// so the menu's Copy and Delete act on what was clicked; a click inside the selection keeps
+    /// it.
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The click, in the field's own coordinates.
+    fn place_caret_for_menu(&mut self, x: i32) {
+        let (from, to) = self.selection();
+
+        if from != to && self.selection_spans(from, to, x) {
+            return;
+        }
+
+        let index = self.index_at(x);
+
+        self.move_caret(index, false);
+    }
+
+    /// Tells whether an x coordinate is over the selected characters, as drawn.
+    ///
+    /// # Arguments
+    ///
+    /// * `from` - The selection's start, as a character index.
+    /// * `to` - The selection's end.
+    /// * `x` - The point, in the field's own coordinates.
+    ///
+    /// # Returns
+    ///
+    /// `true` if `x` is between the selection's edges; `false` if it is not, or the field has not
+    /// been painted yet.
+    fn selection_spans(&self, from: usize, to: usize, x: i32) -> bool {
+        let layout = self.current_layout();
+        let metrics = self.metrics.borrow();
+        let stops = boundaries::cluster_boundaries(&self.chars);
+        let masked = self.is_masked();
+        let drawn = if masked {
+            stops.len() - 1
+        } else {
+            self.chars.len()
+        };
+
+        if metrics.widths.len() != drawn + 1 {
+            return false;
+        }
+
+        let edge = |index: usize| {
+            let column = if masked {
+                stops.iter().position(|stop| *stop == index)
+            } else {
+                Some(index)
+            };
+
+            column.map(|column| {
+                layout.text.x + metrics.shift + metrics.widths[column] as i32 - self.scroll.get()
+            })
+        };
+
+        match (edge(from), edge(to)) {
+            (Some(left), Some(right)) => x >= left && x < right,
+            _ => false,
+        }
+    }
+
+    /// Lists the menu's items that run a command, top to bottom.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the menu.
+    /// * `menu` - The menu's ID.
+    ///
+    /// # Returns
+    ///
+    /// Each item's ID and the command it runs.
+    fn menu_commands(&self, cache: &WidgetCache, menu: WidgetId) -> Vec<(WidgetId, EditCommand)> {
+        let rows = cache
+            .get_as::<Menu>(menu)
+            .map(Menu::items)
+            .unwrap_or_default();
+
+        rows.into_iter()
+            .zip(MENU_COMMANDS.iter())
+            .filter_map(|(id, (_, command))| command.map(|command| (id, command)))
+            .collect()
+    }
+
+    /// Tells whether a menu command can run now.  Each command is judged as the key that runs the
+    /// same [`EditCommand`] is: Cut and Copy need a selection and, in a password field,
+    /// [`TextField::masked_copy`]; Delete needs a selection; Cut, Paste and Delete need the field
+    /// to be enabled; Paste needs text on the clipboard; Select All needs text.
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command.
+    /// * `clipboard_has_text` - Whether the clipboard holds text.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the item is enabled.
+    fn menu_enabled(&self, command: EditCommand, clipboard_has_text: bool) -> bool {
+        let (from, to) = self.selection();
+        let selected = from != to;
+        let editable = self.is_enabled();
+        let copyable = selected && (!self.password || self.masked_copy);
+
+        match command {
+            EditCommand::Cut => editable && copyable,
+            EditCommand::Copy => copyable,
+            EditCommand::Paste => editable && clipboard_has_text,
+            EditCommand::DeleteForward => editable && selected,
+            EditCommand::SelectAll => !self.chars.is_empty(),
+            _ => false,
+        }
+    }
+
+    /// Opens the context menu at a point: enables and labels the items, then shows the menu
+    /// there, moved to stay inside the window.  Any other open pop-up closes first.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the menu.
+    /// * `menu` - The menu's ID.
+    /// * `at` - Where the menu was asked for, in window coordinates.
+    fn open_menu(&self, cache: &mut WidgetCache, menu: WidgetId, at: Point) {
+        let bindings = self
+            .key_bindings
+            .clone()
+            .unwrap_or_else(|| cache.key_bindings().clone());
+        let has_text = cache.clipboard_has_text();
+
+        for (id, command) in self.menu_commands(cache, menu) {
+            let shortcut = match command {
+                EditCommand::DeleteForward => String::new(),
+                other => command_label(&bindings, other),
+            };
+
+            if let Some(item) = cache.get_as_mut::<MenuItem>(id) {
+                item.set_enabled(self.menu_enabled(command, has_text));
+                item.set_shortcut_text(shortcut);
+            }
+        }
+
+        cache.close_popups();
+
+        if let Some(widget) = cache.get_as_mut::<Menu>(menu) {
+            widget.reset();
+        }
+
+        // The menu exists and is closed, so opening cannot fail.
+        let _ = cache.open_popup(menu, self.get_id());
+        // Sized to its rows now, so it can be placed.
+        let _ = cache.arrange_parts(menu);
+
+        let Some(size) = cache.get(menu).map(|widget| widget.get_size()) else {
+            return;
+        };
+        let parent_at = cache.absolute_origin(self.get_parent());
+        let here = point(
+            parent_at.x + self.get_origin().x,
+            parent_at.y + self.get_origin().y,
+        );
+        let mut x = at.x - here.x;
+        let mut y = at.y - here.y;
+
+        if let Some(window) = cache.get(ROOT_WIDGET_ID).map(|root| root.get_size()) {
+            x = fit(here.x, x, size.w, window.w);
+            y = fit(here.y, y, size.h, window.h);
+        }
+
+        if let Some(widget) = cache.get_as_mut::<Menu>(menu) {
+            widget.set_origin(point(x, y));
+        }
+    }
+
+    /// Returns whether a right click, long press, the Menu key, or Shift+F10 opens the context
+    /// menu.
+    ///
+    /// # Returns
+    ///
+    /// `true` (the default) if the menu opens.
+    pub fn has_context_menu(&self) -> bool {
+        self.context_menu
+    }
+
+    /// Sets whether the field has its standard context menu: Cut, Copy, Paste, Delete, a
+    /// separator, and Select All.  With `false`, a request for a context menu opens nothing from
+    /// the field, and a right click leaves the caret where it was.
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - `true` (the default) to have the menu.
+    ///
+    /// # Returns
+    ///
+    /// The field.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod_widgets::text_field::TextField;
+    ///
+    /// let field = TextField::new().context_menu(false);
+    ///
+    /// assert!(!field.has_context_menu());
+    /// ```
+    pub fn context_menu(mut self, on: bool) -> Self {
+        self.context_menu = on;
+        self
+    }
+
     /// Creates an empty field.
     ///
     /// It is 200 by 26 pixels at the upper left-hand corner of its parent, can take keyboard
@@ -1095,6 +1457,10 @@ impl TextField {
             validation_message: None,
             field_height: None,
             error_color: Color::ERROR,
+            context_menu: true,
+            parts: PartList::new(),
+            menu_request: None,
+            menu_watched: false,
         };
 
         field.set_behavior(Behavior::FOCUSABLE);

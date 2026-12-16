@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-15
+
+### Added
+
+- [#443] Text field context menu: Cut, Copy, Paste, Delete, and Select All [kenji]
+
 ## [1.0.6] - 2026-12-15
 
 ### Added
