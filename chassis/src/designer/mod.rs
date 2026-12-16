@@ -15,6 +15,8 @@
 //! # The form designer
 //!
 //! What the Designer tab shows and how it is edited.  The [design surface](surface) holds the
-//! open form on a gray, dotted canvas, in Pushrod design mode.
+//! open form on a gray, dotted canvas, in Pushrod design mode; the [widget palette](palette)
+//! lists every registered widget type, ready to be placed on it.
 
+pub mod palette;
 pub mod surface;

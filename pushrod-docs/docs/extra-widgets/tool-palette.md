@@ -87,6 +87,8 @@ Turn tooltips on once for the window (`engine.enable_tooltips()`) to see the nam
 | `.layout(layout)` | `ToolLayout::Grid { columns }` or `ToolLayout::List`. | `Grid { columns: 2 }` |
 | `.mode(mode)` | `ToolMode::Select`, `Click`, or `Drag`. | `Select` |
 | `.cell_size(px)` | The side of a grid cell (at least 8). | 30 |
+| `.row_height(px)` | The height of a row in the list layout (at least 8). | 26 |
+| `.lines(on)` | Whether cells and list rows have one-pixel lines around them. `false` lays a list flat on its background, like a list view's rows (Chassis's widget palette); header rows keep their lines. | `true` |
 | `.item(item)` | Adds an item: `ToolItem::new(name, image_path)` or `ToolItem::text(name, glyph)`. | |
 | `.group(name)` | Starts a group: a header row, followed by the items added after it. | |
 | `.at(x, y)` | The position. | 0, 0 |
@@ -105,7 +107,8 @@ In a form file, `extra.tool_palette` takes the common properties and `layout` (t
 | `selected()` / `set_selected(Some(index))` | Reads or sets the selected item. Setting it posts no event; Click mode has no selection. |
 | `cursor()` | The item the keyboard outline is on. |
 | `set_filter(text)` / `filter()` | Shows only the items whose name contains `text`, ignoring case; an empty text shows them all. A group whose items are all hidden loses its header too. |
-| `set_layout`, `set_mode`, `set_cell_size` (and `get_…`) | Change the layout, mode, and cell size after creating it. |
+| `set_layout`, `set_mode`, `set_cell_size`, `set_row_height` (and `get_…`) | Change the layout, mode, cell size, and list row height after creating it. |
+| `set_lines(on)` / `has_lines()` | Change or read whether cells and list rows have lines around them. |
 | `columns()` | The grid columns shown at the palette's current width. |
 | `item_rect(index)` / `item_at(point)` / `slots()` | Where items and headers are, in the palette's coordinates. |
 | `content_size(width)` | The size its rows take at a width. |

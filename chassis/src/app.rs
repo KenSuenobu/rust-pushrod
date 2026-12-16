@@ -105,10 +105,12 @@ use pushrod_widgets::file_chooser::{FileChooserExt, FileChooserMode};
 use pushrod_widgets::menu::{BAR_HEIGHT, Menu, MenuBar, MenuItem, shortcut_label};
 use pushrod_widgets::status_bar::{STATUS_BAR_HEIGHT, StatusBar};
 use pushrod_widgets::text::Text;
+use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
+use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::surface::{self, DesignSurface, SurfaceIds};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::editors::files::{self, FilesEditor, FilesEditorIds};
@@ -341,6 +343,8 @@ pub struct ChassisState {
     pub editor: EditorTabs,
     /// The design surface: its grid, and the form built on it.
     pub designer: DesignSurface,
+    /// The widget palette in the drawer's Palette section: its sections and its search.
+    pub widget_palette: WidgetPalette,
     /// The last command run, from a menu, the toolbar, or a shortcut.
     pub last_command: Option<Command>,
     /// The message in the status bar's last field; empty for none.
@@ -531,6 +535,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
     let workspace = workspace::build(engine);
     let project_drawer = project_drawer::build(engine, workspace.project);
+    let widget_palette = widget_palette::build(engine, workspace.palette, &registry());
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
     let surface_ids = surface::build(engine, editor_tabs.designer);
     let strings_editor = strings::build(engine, workspace.editor);
@@ -585,6 +590,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         can_redo: false,
         editor: EditorTabs::new(),
         designer: DesignSurface::new(),
+        widget_palette,
         last_command: None,
         message: String::new(),
         project: None,
@@ -607,6 +613,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         state.ids.project_drawer.section(ResourceKind::Images),
     );
     icons::connect(engine, state.ids.icons);
+    connect_widget_palette(engine, &state.widget_palette);
     files::connect(
         engine,
         state.ids.files,
@@ -1244,7 +1251,26 @@ pub fn status_fits(cache: &WidgetCache, state: &ChassisState) -> bool {
         .is_some_and(|bar| bar.field_widths().iter().sum::<u32>() + 2 == bar.get_size().w)
 }
 
+/// Filters the widget palette as its search field changes.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `palette` - The widget palette.
+fn connect_widget_palette(engine: &mut Engine<ChassisState>, palette: &WidgetPalette) {
+    engine.on_text_change(palette.search_field, |state: &mut ChassisState, ui| {
+        let text = ui
+            .widgets()
+            .get_as::<TextField>(state.widget_palette.search_field)
+            .map(TextField::text)
+            .unwrap_or_default();
+
+        widget_palette::search(ui.widgets(), &mut state.widget_palette, &text);
+    });
+}
+
 /// Returns a widget registry with every Pushrod widget, as the command-line generator uses.
+/// The widget palette lists its types.
 ///
 /// # Returns
 ///
