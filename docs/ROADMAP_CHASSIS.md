@@ -816,14 +816,16 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Acceptance Criteria.**
 
-- All gestures work and update the inspector live
-- Multi-selection moves together
+- [x] All gestures work and update the inspector live
+- [x] Multi-selection moves together
 
 **Parallelism / Dependencies.** Not parallelizable. Chassis: 3.1 ([#178](https://github.com/KenSuenobu/rust-pushrod/issues/178)); Pushrod: Pushrod 10.1 [#105](https://github.com/KenSuenobu/rust-pushrod/issues/105) Drawing modes: live or outline feedback while moving and resizing
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
+
+**Status:** done (#180). `chassis/src/designer/selection.rs`: the surface's design mode is now editable and follows Pushrod's drawing mode; every move, resize, and nudge Pushrod reports (`DesignChanged`, from the pointer, a nudge, an undo, or a redo) is written back to the form's objects in the resource file (`write_back`), and the frame follows a resized form (`surface::fit`). Arrow keys nudge one grid step, Shift+arrow one pixel, as one undo step (`nudge_delta`, `nudge_edit`), while the surface has the keyboard. The status bar and the top of the inspector (name; type, ID, and registry type; Position and Size) follow the selection, live during a drag (`SelectionSummary`, `build_inspector`). Pushrod additions: the selection rectangle (a drag on the form's empty space; `WidgetCache::design_marquee_rect`, `design_enclosed`) and `DesignMode::follow_drawing_mode`. Tests in `chassis/tests/selection.rs` and `tests/design_mode.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md`, `keyboard-shortcuts.md`, and `forms/design-mode-hooks-for-chassis.md`.
 
 ### 3.5: Snapping and alignment
 

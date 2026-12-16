@@ -44,8 +44,10 @@ struct Drag {
     /// The pressed `Widget`'s rectangle at the press, in window coordinates.
     bounds: Rect,
     /// Where the drag would put that rectangle now; `None` until the pointer has traveled
-    /// [`DRAG_THRESHOLD`].
+    /// [`DRAG_THRESHOLD`].  For a marquee, the selection rectangle.
     current: Option<Rect>,
+    /// The press was on the form's own background: the drag draws a selection rectangle.
+    marquee: bool,
 }
 
 /// The design mode settings, the selection, and the drag in progress.
@@ -63,6 +65,12 @@ pub(super) struct DesignState {
     guides: Vec<Rect>,
     /// The edits the pointer made that nobody has taken yet.
     edits: Vec<DesignEdit>,
+    /// The selection a marquee adds to: what was selected when Shift was held at the press,
+    /// otherwise nothing.
+    marquee_base: Vec<WidgetId>,
+    /// The `Widget`s a live drag has moved or resized, with the origin and size each had at the
+    /// press; empty while nothing follows the pointer.
+    live: Vec<(WidgetId, Point, Size)>,
 }
 
 impl WidgetCache {
@@ -129,6 +137,10 @@ impl WidgetCache {
         }
 
         let moved = self.design.mode.map(|m| m.root()) != mode.map(|m| m.root());
+
+        if moved || mode.is_none() {
+            self.design_restore_live();
+        }
 
         if moved {
             self.design.drag = None;
@@ -527,7 +539,22 @@ impl WidgetCache {
     /// Where the pressed `Widget` would go if the button were released now, in window
     /// coordinates; `None` when no drag is in progress.
     pub fn design_drag_outline(&self) -> Option<Rect> {
-        self.design.drag.and_then(|drag| drag.current)
+        self.design
+            .drag
+            .filter(|drag| !drag.marquee)
+            .and_then(|drag| drag.current)
+    }
+
+    /// Returns the selection rectangle being drawn from the form's background.
+    ///
+    /// # Returns
+    ///
+    /// The rectangle, in window coordinates; `None` when no selection rectangle is being drawn.
+    pub fn design_marquee_rect(&self) -> Option<Rect> {
+        self.design
+            .drag
+            .filter(|drag| drag.marquee)
+            .and_then(|drag| drag.current)
     }
 
     /// Takes the edits the pointer made in design mode since the last call.  The edits have
@@ -681,7 +708,10 @@ impl WidgetCache {
     pub(super) fn design_forget(&mut self, id: WidgetId) {
         self.design.containers.remove(&id);
 
+        self.design.live.retain(|&(live, _, _)| live != id);
+
         if self.design.drag.is_some_and(|drag| drag.widget == id) {
+            self.design_restore_live();
             self.design.drag = None;
             self.design.guides.clear();
         }
@@ -754,13 +784,16 @@ impl WidgetCache {
     }
 
     /// Handles a press in the designed form: a handle starts a resize; a `Widget` is selected
-    /// (Shift adds it to or removes it from the selection) and may then be dragged.  With
-    /// [`DesignMode::selection_only`], a press only selects: no drag or resize starts.
+    /// (Shift adds it to or removes it from the selection) and may then be dragged.  A press on
+    /// the form's own background selects the form and may then draw a selection rectangle.
+    /// With [`DesignMode::selection_only`], a press only selects: no drag or resize starts,
+    /// though a selection rectangle still can.
     ///
     /// # Arguments
     ///
     /// * `position` - The pointer, in window coordinates.
     fn design_press(&mut self, position: Point) {
+        self.design_restore_live();
         self.design.drag = None;
         self.design.guides.clear();
 
@@ -776,6 +809,7 @@ impl WidgetCache {
                 start: position,
                 bounds,
                 current: None,
+                marquee: false,
             });
 
             return;
@@ -785,8 +819,26 @@ impl WidgetCache {
             return;
         };
         let mut selection = self.design.selection.clone();
+        let shift = self.held_modifiers.intersects(Modifiers::SHIFT);
 
-        if self.held_modifiers.intersects(Modifiers::SHIFT) {
+        // The form's own background: a drag from here draws a selection rectangle.
+        if self.design_root() == Some(hit) {
+            self.design.marquee_base = if shift {
+                selection.iter().copied().filter(|&id| id != hit).collect()
+            } else {
+                Vec::new()
+            };
+            self.design.drag = Some(Drag {
+                widget: hit,
+                handle: None,
+                start: position,
+                bounds: Rect::new(position.x, position.y, 0, 0),
+                current: None,
+                marquee: true,
+            });
+        }
+
+        if shift {
             match selection.iter().position(|&id| id == hit) {
                 Some(index) => {
                     selection.remove(index);
@@ -814,12 +866,15 @@ impl WidgetCache {
                 start: position,
                 bounds,
                 current: None,
+                marquee: false,
             });
         }
     }
 
     /// Follows the pointer during a drag: works out where the move or resize would put the
     /// `Widget`, snaps a move to its siblings, and asks for a frame so the overlay shows it.
+    /// While the drawing mode is live and the settings follow it, the `Widget`s themselves are
+    /// moved or resized there too.  A marquee selects what it encloses.
     ///
     /// # Arguments
     ///
@@ -831,6 +886,11 @@ impl WidgetCache {
         let (dx, dy) = (position.x - drag.start.x, position.y - drag.start.y);
 
         if drag.current.is_none() && dx.unsigned_abs().max(dy.unsigned_abs()) < DRAG_THRESHOLD {
+            return;
+        }
+
+        if drag.marquee {
+            self.design_marquee(drag, position);
             return;
         }
 
@@ -855,6 +915,179 @@ impl WidgetCache {
                 ..drag
             });
             self.design.guides = guides;
+            self.needs_full_redraw = true;
+        }
+
+        if self.design_live(&drag) {
+            self.design_follow(&drag, current);
+        } else {
+            self.design_restore_live();
+        }
+    }
+
+    /// Draws a selection rectangle from the press to the pointer, and selects the `Widget`s it
+    /// encloses, added to the selection kept at the press.
+    ///
+    /// # Arguments
+    ///
+    /// * `drag` - The marquee's press.
+    /// * `position` - The pointer, in window coordinates.
+    fn design_marquee(&mut self, drag: Drag, position: Point) {
+        let marquee = Rect::new(
+            drag.start.x.min(position.x),
+            drag.start.y.min(position.y),
+            drag.start.x.abs_diff(position.x),
+            drag.start.y.abs_diff(position.y),
+        );
+
+        if drag.current == Some(marquee) {
+            return;
+        }
+
+        self.design.drag = Some(Drag {
+            current: Some(marquee),
+            ..drag
+        });
+        self.needs_full_redraw = true;
+
+        let mut selection = self.design.marquee_base.clone();
+
+        for id in self.design_enclosed(marquee) {
+            if !selection.contains(&id) {
+                selection.push(id);
+            }
+        }
+
+        self.replace_design_selection(selection);
+    }
+
+    /// Returns the `Widget`s of the designed form that lie wholly inside a rectangle: the
+    /// outermost ones only, since a `Widget` inside another selected one moves with it.  The
+    /// form's root, hidden `Widget`s, and the parts of composites are left out.
+    ///
+    /// # Arguments
+    ///
+    /// * `area` - The rectangle, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s, in tree order.
+    pub fn design_enclosed(&self, area: Rect) -> Vec<WidgetId> {
+        let Some(root) = self.design_root() else {
+            return Vec::new();
+        };
+        let inside = |id: WidgetId| {
+            self.design_bounds(id).is_some_and(|b| {
+                b.x >= area.x
+                    && b.y >= area.y
+                    && b.x + b.w as i32 <= area.x + area.w as i32
+                    && b.y + b.h as i32 <= area.y + area.h as i32
+            })
+        };
+
+        self.subtree(root)
+            .into_iter()
+            .filter(|&id| id != root && !self.is_part(id) && inside(id))
+            .filter(|&id| {
+                !self
+                    .ancestors(id)
+                    .iter()
+                    .any(|&ancestor| ancestor != root && ancestor != id && inside(ancestor))
+            })
+            .collect()
+    }
+
+    /// Returns the `Widget`s a drag changes: the resized `Widget`, or every `Widget` that
+    /// moves.
+    ///
+    /// # Arguments
+    ///
+    /// * `drag` - The drag.
+    ///
+    /// # Returns
+    ///
+    /// Their IDs.
+    fn design_dragged(&self, drag: &Drag) -> Vec<WidgetId> {
+        match drag.handle {
+            Some(_) => vec![drag.widget],
+            None => self.design_movers(drag.widget),
+        }
+    }
+
+    /// Returns whether a drag shows itself by moving the `Widget`s rather than an outline: the
+    /// settings follow the drawing mode, the mode is live, and no layout places the `Widget`s.
+    ///
+    /// # Arguments
+    ///
+    /// * `drag` - The drag.
+    ///
+    /// # Returns
+    ///
+    /// `true` for a live drag.
+    fn design_live(&self, drag: &Drag) -> bool {
+        self.design
+            .mode
+            .is_some_and(|mode| mode.follows_drawing_mode())
+            && !self.drawing.state().effective().is_outline()
+            && self.design_dragged(drag).iter().all(|&id| {
+                self.get(id).is_some_and(|widget| {
+                    let parent = widget.get_parent();
+
+                    parent == id || self.get(parent).is_none_or(|p| !p.has_layout())
+                })
+            })
+    }
+
+    /// Moves or resizes the dragged `Widget`s to follow the pointer, remembering where each was
+    /// at the press so the release (or a cancelled drag) can put it back first.
+    ///
+    /// # Arguments
+    ///
+    /// * `drag` - The drag.
+    /// * `current` - Where the drag puts the pressed `Widget`, in window coordinates.
+    fn design_follow(&mut self, drag: &Drag, current: Rect) {
+        if self.design.live.is_empty() {
+            self.design.live = self
+                .design_dragged(drag)
+                .into_iter()
+                .filter_map(|id| {
+                    self.get(id)
+                        .map(|widget| (id, widget.get_origin(), widget.get_size()))
+                })
+                .collect();
+        }
+
+        let (dx, dy) = (current.x - drag.bounds.x, current.y - drag.bounds.y);
+
+        for (id, origin, extent) in self.design.live.clone() {
+            let place = match drag.handle {
+                Some(_) => {
+                    let parent = self.get(id).map_or(id, |widget| widget.get_parent());
+
+                    if parent == id {
+                        current
+                    } else {
+                        self.design_local(parent, current)
+                    }
+                }
+                None => Rect::new(origin.x + dx, origin.y + dy, extent.w, extent.h),
+            };
+
+            self.design_place(id, place);
+        }
+
+        self.needs_full_redraw = true;
+    }
+
+    /// Puts every `Widget` a live drag moved or resized back where it was at the press.
+    fn design_restore_live(&mut self) {
+        let live = std::mem::take(&mut self.design.live);
+
+        for &(id, origin, extent) in &live {
+            self.design_place(id, Rect::new(origin.x, origin.y, extent.w, extent.h));
+        }
+
+        if !live.is_empty() {
             self.needs_full_redraw = true;
         }
     }
@@ -929,8 +1162,15 @@ impl WidgetCache {
             return;
         };
 
+        // The edit is made from where the `Widget`s were at the press.
+        self.design_restore_live();
         self.design.guides.clear();
         self.needs_full_redraw = true;
+
+        if drag.marquee {
+            self.design.marquee_base.clear();
+            return;
+        }
 
         let Some(current) = drag.current else {
             return;
@@ -1219,7 +1459,7 @@ impl WidgetCache {
     pub(super) fn design_pointer_shape(&self, position: Option<Point>) -> Option<PointerShape> {
         self.design_root()?;
 
-        if let Some(drag) = self.design.drag {
+        if let Some(drag) = self.design.drag.filter(|drag| !drag.marquee) {
             return match drag.handle {
                 Some(handle) => Some(handle.pointer_shape()),
                 None => drag.current.map(|_| PointerShape::Move),
@@ -1271,6 +1511,19 @@ impl WidgetCache {
         else {
             return;
         };
+
+        if drag.marquee {
+            for dot in outline_dots(current) {
+                backend.fill_frame_rect(dot, Color::BLACK);
+            }
+
+            return;
+        }
+
+        // The `Widget`s themselves show a live drag.
+        if !self.design.live.is_empty() {
+            return;
+        }
 
         // A resize outlines the one `Widget`; a move outlines every `Widget` that moves.
         let outlines = match drag.handle {

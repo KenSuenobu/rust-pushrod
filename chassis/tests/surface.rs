@@ -127,49 +127,6 @@ fn click(engine: &mut Engine<ChassisState>, state: &mut ChassisState, id: Widget
     settle(engine, state);
 }
 
-/// Presses the left button over the middle of a widget, moves the pointer by `(dx, dy)` in
-/// small steps, and releases it there.
-fn drag(
-    engine: &mut Engine<ChassisState>,
-    state: &mut ChassisState,
-    id: WidgetId,
-    (dx, dy): (i32, i32),
-) {
-    let origin = engine.widgets().absolute_origin(id);
-    let extent = engine.widgets().get(id).unwrap().get_size();
-    let start = point(
-        origin.x + extent.w as i32 / 2,
-        origin.y + extent.h as i32 / 2,
-    );
-
-    engine.dispatch(InputEvent::MouseMove { position: start }, state);
-    engine.dispatch(
-        InputEvent::MouseDown {
-            position: start,
-            button: MouseButton::Left,
-            clicks: 1,
-        },
-        state,
-    );
-
-    for step in 1..=4 {
-        let position = point(start.x + dx * step / 4, start.y + dy * step / 4);
-
-        engine.dispatch(InputEvent::MouseMove { position }, state);
-        settle(engine, state);
-    }
-
-    engine.dispatch(
-        InputEvent::MouseUp {
-            position: point(start.x + dx, start.y + dy),
-            button: MouseButton::Left,
-            clicks: 1,
-        },
-        state,
-    );
-    settle(engine, state);
-}
-
 /// Returns the frame's grid.
 fn frame_grid(engine: &mut Engine<ChassisState>, state: &ChassisState) -> Option<u32> {
     engine
@@ -515,64 +472,6 @@ fn the_zoom_stays_at_100_percent() {
             .get_zoom(),
         ZOOM
     );
-}
-
-#[test]
-fn dragging_selects_without_moving_or_recording_an_edit() {
-    let (mut engine, mut state) = start();
-
-    open_contact(&mut engine, &mut state);
-
-    let ok = ok_button(&state);
-    let steps = engine.undo_stack().undo_len();
-
-    assert!(
-        !engine
-            .widgets()
-            .design_mode()
-            .is_some_and(|mode| mode.is_editable())
-    );
-
-    drag(&mut engine, &mut state, ok, (40, 24));
-
-    assert_eq!(engine.widgets().design_selection(), &[ok]);
-    assert_eq!(
-        engine.widgets().get(ok).unwrap().get_origin(),
-        point(200, 150)
-    );
-    assert_eq!(engine.undo_stack().undo_len(), steps);
-
-    // A selection handle resizes nothing either: drag the lower right-hand one.
-    let origin = engine.widgets().absolute_origin(ok);
-    let corner = point(origin.x + 90 + 3, origin.y + 28 + 3);
-
-    engine.dispatch(InputEvent::MouseMove { position: corner }, &mut state);
-    engine.dispatch(
-        InputEvent::MouseDown {
-            position: corner,
-            button: MouseButton::Left,
-            clicks: 1,
-        },
-        &mut state,
-    );
-    engine.dispatch(
-        InputEvent::MouseMove {
-            position: point(corner.x + 30, corner.y + 30),
-        },
-        &mut state,
-    );
-    engine.dispatch(
-        InputEvent::MouseUp {
-            position: point(corner.x + 30, corner.y + 30),
-            button: MouseButton::Left,
-            clicks: 1,
-        },
-        &mut state,
-    );
-    settle(&mut engine, &mut state);
-
-    assert_eq!(engine.widgets().get(ok).unwrap().get_size(), size(90, 28));
-    assert_eq!(engine.undo_stack().undo_len(), steps);
 }
 
 #[test]

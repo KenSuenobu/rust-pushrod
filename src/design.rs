@@ -45,6 +45,13 @@
 //!   `Widget` over another container moves it into that container; inside a container with a
 //!   layout, a drag reorders the children instead.  While dragging, a dotted outline follows the
 //!   pointer and the change is made on release, so no `Widget` is repainted during the drag.
+//!   With [`DesignMode::follow_drawing_mode`], the dragged `Widget`s follow the pointer
+//!   themselves while the [drawing mode](crate::drawing_mode) is live; the change is still made,
+//!   and recorded, once, on release.
+//! - **A drag on empty space selects a rectangle.**  Dragging from the form's own background
+//!   draws a dotted selection rectangle (a marquee); every `Widget` that lies wholly inside it
+//!   is selected, its outermost such `Widget`s only.  Shift keeps the selection there was and
+//!   adds to it.
 //! - **An overlay shows the selection.**  The selection outline, the handles, the drag outline,
 //!   and the alignment guides are drawn over the composed frame, right after the form's
 //!   `Widget`s; no `Widget` texture is repainted for them.  What is drawn after the form (a
@@ -133,6 +140,7 @@ pub struct DesignMode {
     root: WidgetId,
     snap_distance: u32,
     editable: bool,
+    live: bool,
 }
 
 impl DesignMode {
@@ -150,6 +158,7 @@ impl DesignMode {
             root,
             snap_distance: DEFAULT_SNAP_DISTANCE,
             editable: true,
+            live: false,
         }
     }
 
@@ -184,6 +193,40 @@ impl DesignMode {
     /// `true` unless [`selection_only`](Self::selection_only) was called.
     pub fn is_editable(&self) -> bool {
         self.editable
+    }
+
+    /// Makes moving and resizing follow the [drawing mode](crate::drawing_mode): while it is
+    /// [`DrawingMode::Live`](crate::drawing_mode::DrawingMode::Live), the dragged `Widget`s move
+    /// and resize with the pointer; while it is
+    /// [`DrawingMode::Outline`](crate::drawing_mode::DrawingMode::Outline), only a dotted outline
+    /// follows the pointer.  Either way the edit is made, and recorded, once, on release.
+    /// `Widget`s that a layout places are always shown with the outline.  Without this setting
+    /// the outline is always used.
+    ///
+    /// # Returns
+    ///
+    /// The settings.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pushrod::design::DesignMode;
+    ///
+    /// assert!(DesignMode::new(1).follow_drawing_mode().follows_drawing_mode());
+    /// assert!(!DesignMode::new(1).follows_drawing_mode());
+    /// ```
+    pub fn follow_drawing_mode(mut self) -> Self {
+        self.live = true;
+        self
+    }
+
+    /// Returns whether moving and resizing follow the drawing mode.
+    ///
+    /// # Returns
+    ///
+    /// `true` if [`follow_drawing_mode`](Self::follow_drawing_mode) was called.
+    pub fn follows_drawing_mode(&self) -> bool {
+        self.live
     }
 
     /// Sets how close a moved `Widget` must come to a sibling's edge or center, or to its

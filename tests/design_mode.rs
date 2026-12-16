@@ -22,6 +22,7 @@ use pushrod::composite::{Composite, PartList, PartsBuilder};
 use pushrod::design::{
     DESIGN_FILTER, DesignChangeKind, DesignEdit, DesignMode, Handle, selection_outline,
 };
+use pushrod::drawing_mode::DrawingMode;
 use pushrod::engine::Engine;
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, Event, EventCtx, EventKind, EventMask, Propagation};
@@ -1252,4 +1253,171 @@ fn a_drop_in_a_right_to_left_row_counts_from_the_right() {
     d.drag(point(180, 50), point(100, 50));
 
     assert_eq!(d.engine.widgets().children_of(form), &[cancel, ok, boxed]);
+}
+
+#[test]
+fn a_drag_on_the_forms_background_selects_what_the_rectangle_encloses() {
+    let mut d = designer();
+
+    d.design();
+    d.press(60, 50);
+    d.motion(160, 130);
+
+    // `ok` and `cancel` lie wholly inside; `boxed` only partly, so it is left out.
+    assert_eq!(
+        d.engine.widgets().design_marquee_rect(),
+        Some(rect(60, 50, 100, 80))
+    );
+    assert_eq!(d.engine.widgets().design_drag_outline(), None);
+    assert_eq!(d.engine.widgets().design_selection(), &[d.ok, d.cancel]);
+
+    d.release(160, 130);
+
+    assert_eq!(d.engine.widgets().design_marquee_rect(), None);
+    assert_eq!(d.engine.widgets().design_selection(), &[d.ok, d.cancel]);
+    assert!(!d.engine.undo_stack().can_undo());
+    assert!(d.changes().is_empty());
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 80, 24));
+}
+
+#[test]
+fn a_rectangle_drawn_backwards_selects_the_same() {
+    let mut d = designer();
+
+    d.design();
+    d.drag(point(160, 130), point(60, 50));
+
+    assert_eq!(d.engine.widgets().design_selection(), &[d.ok, d.cancel]);
+}
+
+#[test]
+fn a_rectangle_enclosing_nothing_selects_nothing() {
+    let mut d = designer();
+
+    d.design();
+    d.drag(point(80, 70), point(80, 70));
+    d.drag(point(60, 170), point(100, 185));
+
+    assert!(d.engine.widgets().design_selection().is_empty());
+}
+
+#[test]
+fn shift_adds_the_rectangle_to_the_selection() {
+    let mut d = designer();
+
+    d.design();
+    d.drag(point(200, 100), point(200, 100));
+    assert_eq!(d.engine.widgets().design_selection(), &[d.boxed]);
+
+    d.send(InputEvent::ModifiersChanged(Modifiers::SHIFT));
+    d.drag(point(60, 50), point(160, 90));
+    d.send(InputEvent::ModifiersChanged(Modifiers::empty()));
+
+    assert_eq!(d.engine.widgets().design_selection(), &[d.boxed, d.ok]);
+}
+
+#[test]
+fn selection_only_still_draws_a_selection_rectangle() {
+    let mut d = designer();
+
+    d.engine
+        .set_design_mode(Some(DesignMode::new(d.form).selection_only()))
+        .expect("the form exists");
+    d.drag(point(60, 50), point(160, 130));
+
+    assert_eq!(d.engine.widgets().design_selection(), &[d.ok, d.cancel]);
+}
+
+#[test]
+fn a_live_drag_moves_the_widget_with_the_pointer_and_records_one_edit() {
+    let mut d = designer();
+
+    d.engine
+        .set_design_mode(Some(
+            DesignMode::new(d.form)
+                .with_snap_distance(0)
+                .follow_drawing_mode(),
+        ))
+        .expect("the form exists");
+    d.press(80, 70);
+    d.motion(85, 80);
+    d.motion(90, 100);
+
+    // The widget follows the pointer, and the outline is not drawn.
+    assert_eq!(d.geometry(d.ok), rect(30, 50, 80, 24));
+    assert!(d.changes().is_empty());
+
+    d.release(90, 100);
+
+    assert_eq!(d.geometry(d.ok), rect(30, 50, 80, 24));
+    assert_eq!(d.changes(), vec![(d.ok, DesignChangeKind::Moved)]);
+    assert_eq!(d.engine.undo_stack().undo_len(), 1);
+
+    assert!(d.engine.undo(&mut d.state));
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 80, 24));
+}
+
+#[test]
+fn a_live_resize_follows_the_pointer() {
+    let mut d = designer();
+
+    d.engine
+        .set_design_mode(Some(DesignMode::new(d.form).follow_drawing_mode()))
+        .expect("the form exists");
+    d.drag(point(80, 70), point(80, 70));
+
+    let handle = Handle::BottomRight.rect(rect(70, 60, 80, 24));
+    let grab = point(handle.x + 2, handle.y + 2);
+
+    d.press(grab.x, grab.y);
+    d.motion(grab.x + 20, grab.y + 10);
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 100, 34));
+
+    d.release(grab.x + 20, grab.y + 10);
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 100, 34));
+    assert_eq!(d.engine.undo_stack().undo_len(), 1);
+}
+
+#[test]
+fn outline_drawing_mode_keeps_the_widget_still_until_the_release() {
+    let mut d = designer();
+
+    d.engine.set_drawing_mode(DrawingMode::Outline);
+    d.engine
+        .set_design_mode(Some(
+            DesignMode::new(d.form)
+                .with_snap_distance(0)
+                .follow_drawing_mode(),
+        ))
+        .expect("the form exists");
+    d.press(80, 70);
+    d.motion(90, 100);
+
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 80, 24));
+    assert_eq!(
+        d.engine.widgets().design_drag_outline(),
+        Some(rect(80, 90, 80, 24))
+    );
+
+    d.release(90, 100);
+    assert_eq!(d.geometry(d.ok), rect(30, 50, 80, 24));
+}
+
+#[test]
+fn leaving_design_mode_during_a_live_drag_puts_the_widget_back() {
+    let mut d = designer();
+
+    d.engine
+        .set_design_mode(Some(
+            DesignMode::new(d.form)
+                .with_snap_distance(0)
+                .follow_drawing_mode(),
+        ))
+        .expect("the form exists");
+    d.press(80, 70);
+    d.motion(90, 100);
+    assert_eq!(d.geometry(d.ok), rect(30, 50, 80, 24));
+
+    d.engine.set_design_mode(None).expect("run mode");
+    assert_eq!(d.geometry(d.ok), rect(20, 20, 80, 24));
 }

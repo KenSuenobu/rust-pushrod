@@ -15,6 +15,9 @@
 //! # The form designer
 //!
 //! What the Designer tab shows and how it is edited.  The [design surface](surface) holds the
-//! open form on a gray, dotted canvas, in Pushrod design mode.
+//! open form on a gray, dotted canvas, in Pushrod design mode, and the [`selection`]
+//! module selects, moves, resizes, and nudges its widgets, and writes the changes back to the
+//! resource file.
 
+pub mod selection;
 pub mod surface;
