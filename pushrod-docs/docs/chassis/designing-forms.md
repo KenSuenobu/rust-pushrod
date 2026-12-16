@@ -1,14 +1,14 @@
 ---
 sidebar_position: 1.5
 title: Designing forms
-description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid, with its widgets selected instead of operated, and how to change the grid.
+description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid, with its widgets selected instead of operated, how to change the grid, and how the widget palette lists every registered widget type.
 ---
 
 # Designing forms
 
 The **Designer** tab shows the open form on the **design surface**: a gray canvas with a dotted grid. The form looks exactly as it does when your application runs, but its widgets do not react. A click selects a widget instead of pressing it.
 
-![The Designer tab: ContactDialog in its frame on a gray canvas with a dotted grid; the frame's white title strip reads ContactDialog; the form holds Name, E-mail, and Phone labels with text fields reading Jane Doe, jane.doe@example.com, and 555-0100, a checked Send me product updates check box, a separator, and Cancel and OK buttons; the OK button is selected, with a black outline and eight square handles; the status bar reads contacts.prsc, ContactDialog · 10 widgets, OkButton (Button) x 320 y 220 90 × 28, and Grid 8 px](/img/screenshots/chassis-designer.png)
+![The Designer tab: ContactDialog in its frame on a gray canvas with a dotted grid; the frame's white title strip reads ContactDialog; the form holds Name, E-mail, and Phone labels with text fields reading Jane Doe, jane.doe@example.com, and 555-0100, a checked Send me product updates check box, a separator, and Cancel and OK buttons; the OK button is selected, with a black outline and eight square handles; the status bar reads contacts.prsc, ContactDialog · 10 widgets, OkButton (Button) x 320 y 220 90 × 28, and Grid 8 px; below the project drawer, the PALETTE section holds a Search widgets field and the Basic section, expanded, listing Label, Boxed Label, Button, Image Button, Check Box, Radio Button, Text Field, Separator, Glyph Button, Image, Icon, and Validation Summary, each with its icon, followed by the collapsed Values, Containers, and Lists sections](/img/screenshots/chassis-designer.png)
 
 ## The form, as it runs
 
@@ -61,3 +61,21 @@ The grid is a dot every 8 pixels to begin with. Change it from the **View** menu
 | **View ▸ Smaller Grid** | The next size down. |
 
 The status bar's grid field always shows the size (`Grid 8 px`). The grid commands apply while a form is open.
+
+## The widget palette
+
+The **Palette** section, below the project drawer on the left, lists every widget type you can put on a form, each with its icon and name.
+
+- **Sections** group the types: **Basic** (labels, buttons, check boxes, text fields, and the like), **Values** (slider, progress bar, scroll bar), **Containers** (group box, frame, panel, tab view), **Lists** (list view), and **Layouts**. A section with no types is left out, so **Layouts** appears once a layout is registered.
+- **Widget libraries** get a section of their own. The palette is built from the widget registry, so a library that registers its types appears without any change to Chassis: its section is titled from its type-name prefix (`acme.rating` is **Rating** in **Acme**, and `acme_charts.pie_chart` is **Pie Chart** in **Acme Charts**). See [Widget libraries](../concepts/widget-libraries.md) for writing one.
+- **Click a section's title** to expand or collapse it. **Basic** starts expanded.
+- **Type in Search widgets** to keep only the types whose name holds the text, ignoring case. Sections without a match hide and the others open; clearing the field puts every section back as it was.
+- **Press a type** to select it, and **drag** it out to carry it. Dropping it on the form to create the widget comes with drag and drop placement in a later release.
+
+```mermaid
+flowchart LR
+    registry[Widget registry] --> sections[Basic, Values, Containers, Lists, Layouts, and one section per library]
+    search[Search widgets] --> filter[Only matching types show]
+    filter --> hide[Sections without a match hide]
+    sections --> drag[Press and drag a type]
+```

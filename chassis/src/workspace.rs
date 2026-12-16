@@ -35,9 +35,9 @@
 //! * **Resizing** the window gives the extra width to the editor and the extra height to the
 //!   Palette; the drawer, the inspector, and Project keep their size.
 //!
-//! The [project drawer](crate::project_drawer) fills Project, and the [editor
-//! tabs](crate::editor_tabs) fill the editor; Palette and the inspector hold only their captions
-//! for now, until their issues fill them.
+//! The [project drawer](crate::project_drawer) fills Project, the [widget
+//! palette](crate::designer::palette) fills Palette, and the [editor tabs](crate::editor_tabs)
+//! fill the editor; the inspector holds only its caption for now, until its issue fills it.
 //!
 //! ```mermaid
 //! flowchart LR
