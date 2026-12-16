@@ -70,6 +70,8 @@ pub enum Key {
     KpEnter,
     /// The Escape key.
     Escape,
+    /// The Menu (context menu) key, found between the right Alt and Ctrl keys on many keyboards.
+    Menu,
     /// The Backspace key.
     Backspace,
     /// The Delete key.

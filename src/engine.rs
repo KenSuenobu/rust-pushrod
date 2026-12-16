@@ -2228,6 +2228,7 @@ impl<S> Engine<S> {
         self.last_tick = now;
         self.widget_cache.step_animations(now);
         self.widget_cache.advance_tooltip(now);
+        self.widget_cache.advance_long_press(now);
 
         let generated = self.widget_cache.tick(elapsed);
 
@@ -3102,6 +3103,49 @@ impl<S> Engine<S> {
             id,
             EventKind::Clicked,
             Box::new(move |s, ui, _| callback(s, ui)),
+        )
+    }
+
+    /// Registers a callback that runs when a context menu is requested over the `Widget`: a
+    /// secondary (right) click, a long press on a touch screen, or the Menu key (or Shift+F10)
+    /// while it has the keyboard.  A request over a `Widget` with no such callback goes to its
+    /// nearest ancestor that has one, so a callback on a list covers its rows.
+    ///
+    /// Most applications use `pushrod_widgets::menu::ContextMenus`, which opens a menu from this
+    /// request.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The ID of the `Widget`.
+    /// * `callback` - Called with the application state, a [`Ui`] handle, and where the menu was
+    ///   requested, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The [`CallbackId`] of the registered callback.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine<Vec<(i32, i32)>> = Engine::new(size(320, 200), 30);
+    ///
+    /// engine.on_context_request(0, |asked, _ui, at| asked.push((at.x, at.y)));
+    /// ```
+    pub fn on_context_request<F>(&mut self, id: WidgetId, mut callback: F) -> CallbackId
+    where
+        F: FnMut(&mut S, &mut Ui<S>, Point) + 'static,
+    {
+        self.register(
+            id,
+            EventKind::ContextMenuRequested,
+            Box::new(move |s, ui, event| {
+                if let Event::ContextMenuRequested { position, .. } = event {
+                    callback(s, ui, *position);
+                }
+            }),
         )
     }
 
@@ -5208,12 +5252,42 @@ impl<S> Engine<S> {
         }
     }
 
+    /// Returns the `Widget` whose registered callbacks an event runs.  That is the event's own
+    /// `Widget`, except for a context menu request over a `Widget` with no callback of its own:
+    /// it goes to the nearest ancestor that has one.
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The event being delivered.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`, or `None` for an event with none.
+    fn callback_target(&self, event: &Event) -> Option<WidgetId> {
+        let id = event.widget_id()?;
+
+        if !matches!(event, Event::ContextMenuRequested { .. })
+            || self.registry.contains_key(&(id, event.kind()))
+        {
+            return Some(id);
+        }
+
+        let ancestor = self
+            .widget_cache
+            .ancestors(id)
+            .into_iter()
+            .find(|ancestor| self.registry.contains_key(&(*ancestor, event.kind())));
+
+        Some(ancestor.unwrap_or(id))
+    }
+
     /// Delivers a generated `Event` to the callbacks.
     fn fire(&mut self, event: &Event, state: &mut S) {
         self.run_modal_callback(event, state);
         self.run_action_hooks(event);
         self.run_undo_hooks(event, state);
 
+        let target = self.callback_target(event);
         let mut ui = Ui {
             widgets: &mut self.widget_cache,
             running: &mut self.running,
@@ -5254,7 +5328,7 @@ impl<S> Engine<S> {
             }
         }
 
-        if let Some(id) = event.widget_id()
+        if let Some(id) = target
             && let Some(callbacks) = self.registry.get_mut(&(id, event.kind()))
         {
             for (_, callback) in callbacks.iter_mut() {

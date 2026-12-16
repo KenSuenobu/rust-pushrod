@@ -32,6 +32,10 @@ use crate::geometry::{Point, Vector};
 use crate::input::gestures::TAP_SLOP;
 use crate::input::{InputEvent, MouseButton, TouchDevice, TouchPhase};
 use crate::widget::WidgetId;
+use std::time::{Duration, Instant};
+
+/// How long one finger must rest on a touch screen to ask for a context menu.
+pub const LONG_PRESS_DELAY: Duration = Duration::from_millis(500);
 
 /// The fingers down, and the `Widget` they go to.
 #[derive(Debug, Default)]
@@ -46,6 +50,8 @@ pub(super) struct TouchState {
     device: TouchDevice,
     /// The touch is known to be a drag or a multi-finger gesture, so it is no tap.
     recognized: bool,
+    /// When the first finger touched down, while a long press is still possible.
+    pressed_at: Option<Instant>,
 }
 
 impl WidgetCache {
@@ -180,6 +186,7 @@ impl WidgetCache {
                 first: Some((finger, position)),
                 device,
                 recognized: false,
+                pressed_at: Some(Instant::now()),
             };
         }
 
@@ -267,6 +274,40 @@ impl WidgetCache {
         }
     }
 
+    /// Asks for a context menu when one finger has rested on a touch screen for
+    /// [`LONG_PRESS_DELAY`]: queues [`Event::ContextMenuRequested`] for the `Widget` under the
+    /// finger and [`EngineEvent::TouchRecognized`] with [`TouchGesture::LongPress`].  The touch is
+    /// then no tap, so lifting the finger clicks nothing.  The engine calls this every frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `now` - The current time.
+    pub(crate) fn advance_long_press(&mut self, now: Instant) {
+        let (Some(pressed_at), Some(target), Some((_, at))) =
+            (self.touch.pressed_at, self.touch.target, self.touch.first)
+        else {
+            return;
+        };
+
+        if self.touch.recognized
+            || self.touch.fingers.len() != 1
+            || self.touch.device != TouchDevice::Direct
+            || now.saturating_duration_since(pressed_at) < LONG_PRESS_DELAY
+        {
+            return;
+        }
+
+        self.touch.pressed_at = None;
+        self.recognize(TouchGesture::LongPress);
+
+        if self.get(target).is_some() && self.is_context_target(target) {
+            self.queue_event(Event::ContextMenuRequested {
+                id: target,
+                position: at,
+            });
+        }
+    }
+
     /// Clicks where a finger tapped: moves the pointer there, presses and releases the left
     /// button, then queues [`EngineEvent::TouchRecognized`] with [`TouchGesture::Tap`].
     ///
@@ -309,5 +350,112 @@ impl WidgetCache {
         }));
 
         events
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::{point, size};
+    use crate::root_widget::RootWidget;
+
+    fn cache() -> (WidgetCache, WidgetId) {
+        let mut cache = WidgetCache::new();
+
+        cache.add(Box::new(RootWidget::new(size(100, 100))));
+
+        let child = cache.add_child(0, Box::new(RootWidget::new(size(50, 50))));
+
+        (cache, child)
+    }
+
+    fn touch(cache: &mut WidgetCache, phase: TouchPhase, at: Point) {
+        cache.handle_event(InputEvent::Touch {
+            finger: 1,
+            phase,
+            position: at,
+            device: TouchDevice::Direct,
+        });
+    }
+
+    fn requests(cache: &mut WidgetCache) -> Vec<Event> {
+        cache
+            .take_pending_events()
+            .into_iter()
+            .filter(|event| matches!(event, Event::ContextMenuRequested { .. }))
+            .collect()
+    }
+
+    #[test]
+    fn a_finger_held_still_asks_for_a_context_menu_once() {
+        let (mut cache, child) = cache();
+        let later = Instant::now() + LONG_PRESS_DELAY * 2;
+
+        touch(&mut cache, TouchPhase::Down, point(10, 10));
+        cache.advance_long_press(later);
+        cache.advance_long_press(later);
+
+        let asked = requests(&mut cache);
+
+        assert_eq!(asked.len(), 1);
+        assert!(matches!(
+            asked[0],
+            Event::ContextMenuRequested { id, position } if id == child && position == point(10, 10)
+        ));
+    }
+
+    #[test]
+    fn a_short_touch_asks_for_nothing() {
+        let (mut cache, _) = cache();
+
+        touch(&mut cache, TouchPhase::Down, point(10, 10));
+        cache.advance_long_press(Instant::now());
+
+        assert!(requests(&mut cache).is_empty());
+    }
+
+    #[test]
+    fn a_finger_that_moved_or_lifted_asks_for_nothing() {
+        let (mut cache, _) = cache();
+        let later = Instant::now() + LONG_PRESS_DELAY * 2;
+
+        touch(&mut cache, TouchPhase::Down, point(10, 10));
+        touch(&mut cache, TouchPhase::Moved, point(40, 40));
+        cache.advance_long_press(later);
+        touch(&mut cache, TouchPhase::Up, point(40, 40));
+
+        touch(&mut cache, TouchPhase::Down, point(10, 10));
+        touch(&mut cache, TouchPhase::Up, point(10, 10));
+        cache.advance_long_press(later);
+
+        assert!(requests(&mut cache).is_empty());
+    }
+
+    #[test]
+    fn a_right_click_and_the_menu_key_ask_for_a_context_menu() {
+        let (mut cache, child) = cache();
+
+        let events = cache.handle_event(InputEvent::MouseDown {
+            position: point(10, 10),
+            button: crate::input::MouseButton::Right,
+            clicks: 1,
+        });
+
+        assert!(events.iter().any(|e| matches!(
+            e,
+            Event::ContextMenuRequested { id, position } if *id == child && *position == point(10, 10)
+        )));
+
+        let events = cache.handle_event(InputEvent::MouseDown {
+            position: point(10, 10),
+            button: crate::input::MouseButton::Left,
+            clicks: 1,
+        });
+
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, Event::ContextMenuRequested { .. }))
+        );
     }
 }

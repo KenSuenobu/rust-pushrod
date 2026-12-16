@@ -22,6 +22,6 @@ path = "src/lib.rs"
 
 # Only the public APIs of the core and the standard widgets; never a backend.
 [dependencies]
-pushrod = { path = "..", version = "1.0.5" }
+pushrod = { path = "..", version = "1.0.6" }
 log = "0.4.8"
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.5" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.6" }

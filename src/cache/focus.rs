@@ -26,8 +26,12 @@ use super::WidgetCache;
 use crate::event::{EngineEvent, Event, EventCtx, EventPhase, Propagation};
 use crate::filter::InputFilter;
 use crate::focus::{FocusRing, FocusSource};
+use crate::geometry::point;
 use crate::input::{Key, Modifiers};
 use crate::widget::{Behavior, ROOT_WIDGET_ID, VisualState, WidgetId};
+
+/// How far inside a `Widget`'s upper left-hand corner a keyboard-requested context menu opens.
+const CONTEXT_KEY_OFFSET: i32 = 4;
 
 /// The modifier keys that stop a Tab or arrow key from moving focus (Shift is allowed).
 const COMMAND_MODS: Modifiers = Modifiers::CTRL.union(Modifiers::ALT).union(Modifiers::GUI);
@@ -631,6 +635,17 @@ impl WidgetCache {
         let shift = modifiers.intersects(Modifiers::SHIFT);
 
         match key {
+            // The Menu key, or Shift+F10, asks for a context menu at the focused `Widget`.
+            Key::Menu | Key::F(10) if !repeat && (key == Key::Menu || (shift && !command)) => {
+                if self.is_context_target(target) {
+                    let at = self.absolute_origin(target);
+
+                    ctx.emit(Event::ContextMenuRequested {
+                        id: target,
+                        position: point(at.x + CONTEXT_KEY_OFFSET, at.y + CONTEXT_KEY_OFFSET),
+                    });
+                }
+            }
             Key::Tab if !command => {
                 self.focus_next(shift);
             }
