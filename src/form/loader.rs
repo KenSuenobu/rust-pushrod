@@ -151,6 +151,74 @@ impl FormHandle {
         self.actions.get(name).copied()
     }
 
+    /// Records a widget added to the form after it was loaded, such as one a form designer
+    /// placed with [`load_object`].  A widget already recorded for the number is replaced.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::cache::WidgetCache;
+    /// use pushrod::form::{FormFile, ObjectRecord};
+    /// use pushrod::form::loader::{load, load_object};
+    /// use pushrod::geometry::size;
+    /// use pushrod::registry::WidgetRegistry;
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut registry = WidgetRegistry::new();
+    ///
+    /// registry.register("demo.box", |_| Ok(Box::new(RootWidget::new(size(40, 20)))));
+    ///
+    /// let mut file = FormFile::new();
+    /// let root = file.add_object(None, ObjectRecord::new("demo.box"));
+    ///
+    /// file.add_form("Main", root);
+    ///
+    /// let mut cache = WidgetCache::new();
+    /// let window = cache.add(Box::new(RootWidget::new(size(320, 200))));
+    /// let mut handle = load(&mut cache, &registry, window, &file, "Main").unwrap();
+    ///
+    /// // A designer adds an object, builds its widget, and records it.
+    /// let label = file.add_object(Some(root), ObjectRecord::new("demo.box"));
+    /// let id = load_object(&mut cache, &registry, handle.root(), &file, "Main", label).unwrap();
+    ///
+    /// handle.insert(label, id, Some("LABEL"));
+    /// assert_eq!(handle.id(label), Some(id));
+    /// assert_eq!(handle.named("LABEL"), Some(id));
+    ///
+    /// assert_eq!(handle.remove(label), Some(id));
+    /// assert_eq!(handle.id(label), None);
+    /// assert_eq!(handle.named("LABEL"), None);
+    /// ```
+    ///
+    /// # Arguments
+    ///
+    /// * `number` - The object's number in the form file.
+    /// * `id` - The widget made from it.
+    /// * `name` - Its ID symbol's name, such as `OK_BUTTON`, for [`named`](FormHandle::named);
+    ///   `None` if it has none.
+    pub fn insert(&mut self, number: u32, id: WidgetId, name: Option<&str>) {
+        self.ids.insert(number, id);
+
+        if let Some(name) = name {
+            self.names.insert(name.to_string(), number);
+        }
+    }
+
+    /// Forgets a widget of the form, such as one a form designer took back off it.  The widget
+    /// itself is not touched.
+    ///
+    /// # Arguments
+    ///
+    /// * `number` - The object's number in the form file.
+    ///
+    /// # Returns
+    ///
+    /// The widget that was recorded for it, or `None` if there was none.  Its names go too.
+    pub fn remove(&mut self, number: u32) -> Option<WidgetId> {
+        self.names.retain(|_, named| *named != number);
+        self.ids.remove(&number)
+    }
+
     /// Returns how many widgets the form created.
     ///
     /// # Returns
@@ -546,6 +614,48 @@ fn stored_validation(
     }
 
     Ok(found.then_some(validation))
+}
+
+/// Builds one object of a form file through the widget registry, as [`load`] builds each, and
+/// adds its widget to the tree.  Its children are not built.  A form designer uses it to put a
+/// newly placed object on a form that is already loaded, then records it with
+/// [`FormHandle::insert`].
+///
+/// # Arguments
+///
+/// * `cache` - The widget tree to add to.
+/// * `registry` - The widget registry that creates the object.
+/// * `parent` - The widget the new widget becomes the last child of.
+/// * `file` - The form file.
+/// * `form` - The form's name, for errors.
+/// * `number` - The object's number.
+///
+/// # Returns
+///
+/// The new widget's ID, with its properties, geometry, flags, and layout applied.
+///
+/// # Errors
+///
+/// Returns an error if the object does not exist, its type is unknown, a property is missing or
+/// invalid, or `parent` does not exist.  The tree is unchanged on error.
+pub fn load_object(
+    cache: &mut crate::cache::WidgetCache,
+    registry: &WidgetRegistry,
+    parent: WidgetId,
+    file: &FormFile,
+    form: &str,
+    number: u32,
+) -> Result<WidgetId> {
+    if number as usize >= file.objects.len() {
+        return Err(Error::form_file(
+            form,
+            format!("object {number} is not in the file"),
+        ));
+    }
+
+    let widget = build(registry, file, form, number)?;
+
+    cache.try_add_child(parent, widget)
 }
 
 /// Loads a form into the widget tree.

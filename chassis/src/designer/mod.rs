@@ -16,10 +16,12 @@
 //!
 //! What the Designer tab shows and how it is edited.  The [design surface](surface) holds the
 //! open form on a gray, dotted canvas, in Pushrod design mode; the [widget palette](palette)
-//! lists every registered widget type, ready to be placed on it; and the [`selection`] module
-//! selects, moves, resizes, and nudges its widgets, and writes the changes back to the resource
-//! file.
+//! lists every registered widget type, ready to be placed on it; the [`placement`] module
+//! places them, by drag and drop or a click on the palette and then on the form; and the
+//! [`selection`] module selects, moves, resizes, and nudges its widgets, and writes the changes
+//! back to the resource file.
 
 pub mod palette;
+pub mod placement;
 pub mod selection;
 pub mod surface;

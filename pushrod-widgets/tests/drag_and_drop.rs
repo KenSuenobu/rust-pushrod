@@ -142,6 +142,28 @@ fn dragging_from_one_list_to_another_delivers_the_payload() {
 }
 
 #[test]
+fn every_move_during_a_drag_reports_the_pointer_and_the_target() {
+    let mut f = fixture();
+    let mut app = App::default();
+
+    press(&mut f, &mut app, 50, 50);
+    move_to(&mut f, &mut app, 100, 50);
+    move_to(&mut f, &mut app, 200, 50);
+
+    assert!(app.log.contains(&EngineEvent::DragMoved {
+        source: f.from,
+        position: point(100, 50),
+        target: None,
+    }));
+    assert!(app.log.contains(&EngineEvent::DragMoved {
+        source: f.from,
+        position: point(200, 50),
+        target: Some(f.to),
+    }));
+    release(&mut f, &mut app, 200, 50);
+}
+
+#[test]
 fn the_target_highlights_while_the_payload_is_over_it() {
     let mut f = fixture();
     let mut app = App::default();

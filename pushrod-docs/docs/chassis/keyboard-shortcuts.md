@@ -40,6 +40,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Command palette | | | **Ctrl+Shift+P** | **Ctrl+Shift+P** | always |
 | Nudge the selection one grid step | | | **Arrow keys** | **Arrow keys** | widgets are selected on the design surface, and it has the keyboard |
 | Nudge the selection one pixel | | | **Shift+arrow keys** | **Shift+arrow keys** | widgets are selected on the design surface, and it has the keyboard |
+| Cancel placing a widget | | | **Escape** | **Escape** | a palette type is being dragged, or was clicked and not yet placed ([Placing widgets](./designing-forms.md#placing-widgets)) |
 
 A command that does not apply is dimmed in its menu, on the toolbar, and in the command palette, and its shortcut does nothing. As soon as you open a project, open a form, or select a widget, the commands that need it come on.
 
