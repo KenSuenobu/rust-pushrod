@@ -30,7 +30,9 @@
 //! | Toggle Inspector | F4 | always |
 //! | Switch Tab | F12 | a form is open |
 //! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
-//! | Bring to Front, Send to Back, Align | | a widget is selected |
+//! | Bring to Front, Send to Back | | a widget is selected |
+//! | Align Left, Right, Top, Bottom, Centers, Middles; Make Same Width, Height | | two or more widgets are selected ([`snap::arrangeable`](crate::designer::snap::arrangeable)) |
+//! | Distribute Horizontally, Vertically | | three or more widgets are selected |
 //! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
 //! | Rename…, Duplicate, Delete Resource…, Copy ID Constant | F2 (Rename…) | a resource is selected in the project drawer |
 //! | Generate Code, Check Project, Run | F5 (Run) | a project is open |
@@ -59,6 +61,7 @@ use pushrod::cache::WidgetCache;
 use pushrod::engine::{Engine, Ui};
 use pushrod::input::{Key, Modifiers};
 
+use crate::designer::snap::Arrange;
 use crate::workspace;
 
 /// The key that switches between the Designer and Code tabs, as in Delphi.
@@ -114,8 +117,26 @@ pub enum Command {
     BringToFront,
     /// Sends the selection behind the other widgets.
     SendToBack,
-    /// Aligns the selected widgets.
-    Align,
+    /// Lines the selected widgets' left edges up.
+    AlignLeft,
+    /// Lines the selected widgets' right edges up.
+    AlignRight,
+    /// Lines the selected widgets' top edges up.
+    AlignTop,
+    /// Lines the selected widgets' bottom edges up.
+    AlignBottom,
+    /// Lines the selected widgets' centers up on one vertical line.
+    AlignCenters,
+    /// Lines the selected widgets' centers up on one horizontal line.
+    AlignMiddles,
+    /// Gives the selected widgets the width of the first selected.
+    SameWidth,
+    /// Gives the selected widgets the height of the first selected.
+    SameHeight,
+    /// Spaces the selected widgets evenly from left to right.
+    DistributeHorizontally,
+    /// Spaces the selected widgets evenly from top to bottom.
+    DistributeVertically,
     /// Adds a form, asking for its name.
     AddForm,
     /// Adds a menu, asking for its name.
@@ -157,6 +178,9 @@ pub struct CommandContext {
     pub widgets: usize,
     /// A widget is selected.
     pub selected: bool,
+    /// How many selected widgets the align and distribute commands would arrange (see
+    /// [`snap::arrangeable`](crate::designer::snap::arrangeable)).
+    pub arrangeable: usize,
     /// There is a change to undo.
     pub can_undo: bool,
     /// There is an undone change to redo.
@@ -167,7 +191,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 32] = [
+    pub const ALL: [Command; 41] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -185,7 +209,16 @@ impl Command {
         Command::SmallerGrid,
         Command::BringToFront,
         Command::SendToBack,
-        Command::Align,
+        Command::AlignLeft,
+        Command::AlignRight,
+        Command::AlignTop,
+        Command::AlignBottom,
+        Command::AlignCenters,
+        Command::AlignMiddles,
+        Command::SameWidth,
+        Command::SameHeight,
+        Command::DistributeHorizontally,
+        Command::DistributeVertically,
         Command::AddForm,
         Command::AddMenu,
         Command::AddString,
@@ -226,7 +259,16 @@ impl Command {
             Command::SmallerGrid => "Smaller Grid",
             Command::BringToFront => "Bring to Front",
             Command::SendToBack => "Send to Back",
-            Command::Align => "Align",
+            Command::AlignLeft => "Align Left",
+            Command::AlignRight => "Align Right",
+            Command::AlignTop => "Align Top",
+            Command::AlignBottom => "Align Bottom",
+            Command::AlignCenters => "Align Centers",
+            Command::AlignMiddles => "Align Middles",
+            Command::SameWidth => "Make Same Width",
+            Command::SameHeight => "Make Same Height",
+            Command::DistributeHorizontally => "Distribute Horizontally",
+            Command::DistributeVertically => "Distribute Vertically",
             Command::AddForm => "Add Form…",
             Command::AddMenu => "Add Menu…",
             Command::AddString => "Add String…",
@@ -289,7 +331,16 @@ impl Command {
             | Command::SmallerGrid
             | Command::BringToFront
             | Command::SendToBack
-            | Command::Align
+            | Command::AlignLeft
+            | Command::AlignRight
+            | Command::AlignTop
+            | Command::AlignBottom
+            | Command::AlignCenters
+            | Command::AlignMiddles
+            | Command::SameWidth
+            | Command::SameHeight
+            | Command::DistributeHorizontally
+            | Command::DistributeVertically
             | Command::GenerateCode
             | Command::CheckProject
             | Command::About => return None,
@@ -311,6 +362,28 @@ impl Command {
             .map_or("", |(title, _)| title)
     }
 
+    /// Returns how the command arranges the selection, for the **Form** menu's align, size, and
+    /// distribute commands.
+    ///
+    /// # Returns
+    ///
+    /// The arrangement; `None` for every other command.
+    pub fn arrange(self) -> Option<Arrange> {
+        match self {
+            Command::AlignLeft => Some(Arrange::AlignLeft),
+            Command::AlignRight => Some(Arrange::AlignRight),
+            Command::AlignTop => Some(Arrange::AlignTop),
+            Command::AlignBottom => Some(Arrange::AlignBottom),
+            Command::AlignCenters => Some(Arrange::AlignCenters),
+            Command::AlignMiddles => Some(Arrange::AlignMiddles),
+            Command::SameWidth => Some(Arrange::SameWidth),
+            Command::SameHeight => Some(Arrange::SameHeight),
+            Command::DistributeHorizontally => Some(Arrange::DistributeHorizontally),
+            Command::DistributeVertically => Some(Arrange::DistributeVertically),
+            _ => None,
+        }
+    }
+
     /// Returns whether the command applies, so its action should be enabled.
     ///
     /// # Arguments
@@ -321,6 +394,10 @@ impl Command {
     ///
     /// `true` if the command can run now.
     pub fn applies(self, context: &CommandContext) -> bool {
+        if let Some(arrange) = self.arrange() {
+            return context.selected && context.arrangeable >= arrange.minimum();
+        }
+
         match self {
             Command::New | Command::Open | Command::ToggleInspector | Command::About => true,
             Command::Save
@@ -349,8 +426,18 @@ impl Command {
             | Command::Copy
             | Command::Delete
             | Command::BringToFront
-            | Command::SendToBack
-            | Command::Align => context.selected,
+            | Command::SendToBack => context.selected,
+            Command::AlignLeft
+            | Command::AlignRight
+            | Command::AlignTop
+            | Command::AlignBottom
+            | Command::AlignCenters
+            | Command::AlignMiddles
+            | Command::SameWidth
+            | Command::SameHeight
+            | Command::DistributeHorizontally
+            // Decided above, from how many widgets would be arranged.
+            | Command::DistributeVertically => false,
         }
     }
 }
@@ -398,7 +485,23 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
         ),
         (
             "Form",
-            &[Item(BringToFront), Item(SendToBack), Separator, Item(Align)],
+            &[
+                Item(BringToFront),
+                Item(SendToBack),
+                Separator,
+                Item(AlignLeft),
+                Item(AlignRight),
+                Item(AlignTop),
+                Item(AlignBottom),
+                Item(AlignCenters),
+                Item(AlignMiddles),
+                Separator,
+                Item(SameWidth),
+                Item(SameHeight),
+                Separator,
+                Item(DistributeHorizontally),
+                Item(DistributeVertically),
+            ],
         ),
         (
             "Project",

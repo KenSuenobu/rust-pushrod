@@ -132,7 +132,26 @@ engine.set_design_mode(Some(DesignMode::new(form).selection_only()))?;
 
 ### Snapping and alignment guides
 
-A moved widget snaps when its left edge, center, or right edge comes within 4 pixels of a sibling's or of its container's, and the same from top to bottom. A gray **alignment guide** shows each line it snapped to. Change the distance with `DesignMode::new(form).with_snap_distance(8)`; `0` turns snapping and the guides off. Nothing snaps inside a container that has a layout, because the layout places its children.
+A moved widget snaps when its left edge, center, or right edge comes within 4 pixels of a sibling's or of its container's, and the same from top to bottom. A gray, dotted **alignment guide** shows each line it snapped to. Change the distance with `DesignMode::new(form).with_snap_distance(8)`; `0` turns snapping to neighbors and the guides off. Nothing snaps inside a container that has a layout, because the layout places its children.
+
+Add a grid with `with_grid`: along an axis where no edge or center is near enough, the moved widget's upper left-hand corner snaps to the nearest grid point of its container. Neighbors win over the grid. `pushrod::design::snap_to_grid(value, grid)` does the rounding.
+
+```rust
+engine.set_design_mode(Some(DesignMode::new(form).with_grid(8)))?;
+```
+
+**Holding Alt while dragging turns all snapping off**, grid included; the widget follows the pointer pixel for pixel until Alt is let go. `WidgetCache::held_modifiers()` tells a designer which modifier keys are held, so it can do the same for its own drags.
+
+A designer that drags something Pushrod does not (a new widget from its palette, say) can show its own guides on the same overlay with `WidgetCache::show_design_guides(guides)`, and clear them with an empty list. `pushrod::design::snap_axis` finds the alignment, and `pushrod::design::guide_dots` gives the dots a guide is drawn with.
+
+```mermaid
+flowchart LR
+    move[Pointer moves a widget] --> alt{Alt held?}
+    alt -->|yes| raw[Where the pointer puts it]
+    alt -->|no| near{Edge or center within the snap distance?}
+    near -->|yes| neighbor[Snap to it, dotted guide]
+    near -->|no| grid[Snap the corner to the grid]
+```
 
 ### Containers
 
@@ -157,6 +176,7 @@ A designer with a widget tree or a rubber band sets the selection directly:
 | `WidgetCache::design_marquee_rect()` | The selection rectangle being drawn from the form's empty space, if any. |
 | `WidgetCache::design_enclosed(rect)` | The widgets of the form wholly inside a rectangle, as the selection rectangle selects them. |
 | `WidgetCache::design_guides()` | The alignment guides shown, as one-pixel-wide rectangles. |
+| `WidgetCache::show_design_guides(guides)` | Shows the designer's own alignment guides while no move or resize is in progress. |
 
 ## Edits and undo
 
@@ -272,7 +292,7 @@ The tree and undo events of the underlying actions are emitted as well: `WidgetR
 ## Try it
 
 - **Run `cargo run -p pushrod-sdl2 --example design_mode`**, a minimal designer in one file. **Tick Design mode**, **click OK** to select it, **drag it**, **drag a handle**, **drop it on the white box**, then **press Ctrl+Z** to take each step back.
-- In the [Showcase](../guides/showcase.md), **open the Design Mode page** (under Forms and resources).
+- In the [Showcase](../guides/showcase.md), **open the Design Mode page** (under Forms and resources). Its form snaps to an 8-pixel grid: **drag a widget** slowly and watch it jump to the grid, or line up with another widget's edge behind a dotted guide; **hold Alt** while dragging and it follows the pointer pixel for pixel.
 
 ## Limits
 

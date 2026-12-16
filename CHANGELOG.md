@@ -15,6 +15,13 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.12] - 2026-12-16
+
+### Added
+
+- [#182] Chassis designer: snap to grid and neighbors with dotted guides; align and distribute [kenji]
+- [#182] Design mode: `DesignMode::with_grid`, Alt disables snapping, `show_design_guides` [kenji]
+
 ## [1.0.11] - 2026-12-15
 
 ### Added

@@ -18,7 +18,7 @@
 //!
 //! | Gesture | What it does |
 //! |---|---|
-//! | Drag a palette entry over the form | A dotted outline of the new widget, at its default size and snapped to the grid, follows the pointer; the status bar shows its type and position |
+//! | Drag a palette entry over the form | A dotted outline of the new widget, at its default size and snapped to the grid or to its neighbors (with dotted guides), follows the pointer; the status bar shows its type and position |
 //! | Release over the form | Places the widget there, in the container under the pointer, and selects it |
 //! | Click a palette entry, then click the form | The same, without dragging: the outline follows the pointer until the click |
 //! | Escape | Cancels the drag, or the click-then-click placement |
@@ -34,8 +34,11 @@
 //! * **Into the container under the pointer.**  The form, or the innermost container of it
 //!   under the pointer ([`drop_container`]): a widget with children or a layout, as Pushrod's
 //!   design mode tells containers apart.
-//! * **Snapped.**  The outline is centered on the pointer, then its upper left-hand corner is
-//!   snapped to the grid of the container ([`placed_bounds`]).
+//! * **Snapped.**  The outline is centered on the pointer, then snapped to the edges and
+//!   centers of the container's widgets and of the container itself within 4 pixels, shown
+//!   with dotted guides, or else its upper left-hand corner to the container's grid
+//!   ([`preview`], [`snap::snap_rect`]).  The status bar adds *Snaps to grid and to
+//!   neighbors*.  Holding Alt turns snapping off.
 //! * **One undo step.**  The placement is a [`PlaceWidget`] command on the undo stack.  Undo takes
 //!   the object out of the resource file and puts its widget aside, hidden, so a redo puts the
 //!   very same widget back, and the moves and resizes recorded after it still find it.
@@ -55,7 +58,7 @@
 //! ```
 
 use pushrod::cache::WidgetCache;
-use pushrod::design::DESIGN_FILTER;
+use pushrod::design::{DESIGN_FILTER, snap_to_grid};
 use pushrod::dnd::{DragPayload, DropTarget};
 use pushrod::engine::{Engine, Ui};
 use pushrod::error::Error;
@@ -76,6 +79,7 @@ use pushrod_extra_widgets::tool_palette::{
 use crate::app::{self, ChassisState};
 use crate::designer::palette::{PaletteEntry, WidgetPalette};
 use crate::designer::selection::{self, object_of};
+use crate::designer::snap;
 use crate::designer::surface;
 
 /// The smallest width or height a placed widget starts with, in pixels, so a type whose
@@ -109,6 +113,11 @@ pub struct Preview {
     pub bounds: Rect,
     /// The same rectangle in window coordinates, where the outline is drawn.
     pub outline: Rect,
+    /// The dotted alignment guides to show, in window coordinates; empty when the outline
+    /// snapped to the grid only, or snapping is off.
+    pub guides: Vec<Rect>,
+    /// `true` when the outline snapped (Alt was not held).
+    pub snapped: bool,
 }
 
 impl Preview {
@@ -126,6 +135,24 @@ impl Preview {
             "{verb} {}  x {}  y {}",
             self.display, self.bounds.x, self.bounds.y
         )
+    }
+
+    /// Returns the status bar's message while the outline is shown: the [`status`](Self::status)
+    /// and, while snapping is on, that it [snaps to the grid and to neighbors](snap::SNAP_HINT).
+    ///
+    /// # Arguments
+    ///
+    /// * `verb` - `Dragging` or `Placing`.
+    ///
+    /// # Returns
+    ///
+    /// Such as `Dragging Text Field  x 96  y 192  ·  Snaps to grid and to neighbors`.
+    pub fn message(&self, verb: &str) -> String {
+        if self.snapped {
+            format!("{}  ·  {}", self.status(verb), snap::SNAP_HINT)
+        } else {
+            self.status(verb)
+        }
     }
 }
 
@@ -244,15 +271,9 @@ pub fn starting_properties(
 ///
 /// # Returns
 ///
-/// The nearest multiple of `grid`.
+/// The nearest multiple of `grid`, as [`snap_to_grid`] rounds it.
 pub fn snap(value: i32, grid: u32) -> i32 {
-    if grid <= 1 {
-        return value;
-    }
-
-    let grid = grid as i32;
-
-    (value + grid / 2).div_euclid(grid) * grid
+    snap_to_grid(value, grid)
 }
 
 /// Returns where a widget lands for a pointer position: centered on the pointer, its upper
@@ -304,7 +325,9 @@ pub fn drop_container(cache: &WidgetCache, position: Point) -> Option<WidgetId> 
     Some(at)
 }
 
-/// Works out where a widget of a type would land at a point on the open form.
+/// Works out where a widget of a type would land at a point on the open form: centered on the
+/// pointer, then snapped to the container's other widgets and to its edges and center, or to
+/// the grid where nothing is near ([`snap::snap_rect`]).  While Alt is held, nothing snaps.
 ///
 /// # Arguments
 ///
@@ -329,13 +352,44 @@ pub fn preview(
     let display = PaletteEntry::of(type_name).name;
     let (_, extent) = starting_properties(&app::registry(), type_name, &display).ok()?;
     let origin = cache.absolute_origin(container);
-    let bounds = placed_bounds(position, origin, extent, state.designer.grid());
+    let centered = Rect::new(
+        position.x - (extent.w / 2) as i32,
+        position.y - (extent.h / 2) as i32,
+        extent.w,
+        extent.h,
+    );
+    let snapped = snap::snapping(cache.held_modifiers());
+    let snap::Snapped { rect, guides } = if snapped {
+        snap::snap_rect(
+            centered,
+            origin,
+            &snap::neighbors(cache, container),
+            state.designer.grid(),
+            snap::SNAP_DISTANCE,
+        )
+    } else {
+        snap::Snapped {
+            rect: centered,
+            guides: Vec::new(),
+        }
+    };
+    // Never left of or above the container.
+    let bounds = Rect::new(
+        (rect.x - origin.x).max(0),
+        (rect.y - origin.y).max(0),
+        extent.w,
+        extent.h,
+    );
+    let outline = Rect::new(origin.x + bounds.x, origin.y + bounds.y, bounds.w, bounds.h);
 
     Some(Preview {
         type_name: type_name.to_string(),
         display,
         container,
-        outline: Rect::new(origin.x + bounds.x, origin.y + bounds.y, bounds.w, bounds.h),
+        // A guide that no longer meets the outline (it was pushed back inside) is dropped.
+        guides: if outline == rect { guides } else { Vec::new() },
+        snapped,
+        outline,
         bounds,
     })
 }
@@ -710,10 +764,16 @@ fn follow_pointer(
 
     ui.widgets()
         .set_drag_outline(preview.as_ref().map(|p| p.outline));
+    ui.widgets().show_design_guides(
+        preview
+            .as_ref()
+            .map(|p| p.guides.clone())
+            .unwrap_or_default(),
+    );
     set_message(
         state,
         ui,
-        preview.map(|p| p.status(verb)).unwrap_or_default(),
+        preview.map(|p| p.message(verb)).unwrap_or_default(),
     );
 }
 
@@ -770,6 +830,7 @@ pub fn place(
 /// * `ui` - The window.
 fn clear_preview(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     ui.widgets().set_drag_outline(None);
+    ui.widgets().show_design_guides(Vec::new());
     set_message(state, ui, String::new());
 }
 

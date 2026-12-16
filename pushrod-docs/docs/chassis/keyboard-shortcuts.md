@@ -29,7 +29,9 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Show Grid, Larger Grid, Smaller Grid | View | | | | a form is open |
 | Bring to Front | Form | | | | a widget is selected |
 | Send to Back | Form | | | | a widget is selected |
-| Align | Form | | | | a widget is selected |
+| Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles | Form | | | | two or more widgets are selected ([Snapping and alignment](./designing-forms.md#snapping-and-alignment)) |
+| Make Same Width, Make Same Height | Form | | | | two or more widgets are selected |
+| Distribute Horizontally, Distribute Vertically | Form | | | | three or more widgets are selected |
 | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | Project | | | | a project is open |
 | Rename… | Project | | **F2** | **F2** | a resource is selected in the project drawer |
 | Duplicate, Delete Resource…, Copy ID Constant | Project | | | | a resource is selected in the project drawer |
@@ -40,6 +42,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Command palette | | | **Ctrl+Shift+P** | **Ctrl+Shift+P** | always |
 | Nudge the selection one grid step | | | **Arrow keys** | **Arrow keys** | widgets are selected on the design surface, and it has the keyboard |
 | Nudge the selection one pixel | | | **Shift+arrow keys** | **Shift+arrow keys** | widgets are selected on the design surface, and it has the keyboard |
+| Turn snapping off while dragging | | | hold **Alt** | hold **Option** | a widget or palette type is being dragged over the form |
 | Cancel placing a widget | | | **Escape** | **Escape** | a palette type is being dragged, or was clicked and not yet placed ([Placing widgets](./designing-forms.md#placing-widgets)) |
 
 A command that does not apply is dimmed in its menu, on the toolbar, and in the command palette, and its shortcut does nothing. As soon as you open a project, open a form, or select a widget, the commands that need it come on.

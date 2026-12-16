@@ -19,9 +19,11 @@
 //! lists every registered widget type, ready to be placed on it; the [`placement`] module
 //! places them, by drag and drop or a click on the palette and then on the form; and the
 //! [`selection`] module selects, moves, resizes, and nudges its widgets, and writes the changes
-//! back to the resource file.
+//! back to the resource file; and the [`snap`] module snaps them to the grid and to each other,
+//! and aligns and distributes the selection.
 
 pub mod palette;
 pub mod placement;
 pub mod selection;
+pub mod snap;
 pub mod surface;

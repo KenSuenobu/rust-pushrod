@@ -852,6 +852,8 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
 
+**Status:** done (#182). `chassis/src/designer/snap.rs`: a dragged widget, and a palette type being placed, snap to their neighbors' and container's edges and centers within 4 px with dotted guides, and otherwise to the grid; holding Alt turns snapping off. The **Form** menu gains Align Left, Right, Top, Bottom, Centers, and Middles; Make Same Width and Height; and Distribute Horizontally and Vertically, each one undo step written back to the resource file, enabled for two (three to distribute) arrangeable widgets (`Arrange`, `arranged`, `arrange_edit`). Pushrod additions: `DesignMode::with_grid`, Alt bypass, dotted guides (`design::guide_dots`), `design::snap_to_grid`, `WidgetCache::show_design_guides`, and `WidgetCache::held_modifiers`. Tests in `chassis/tests/snap.rs` and `tests/design_mode.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md`, `keyboard-shortcuts.md`, `overview.md`, and `forms/design-mode-hooks-for-chassis.md`.
+
 ### 3.6: Containers, z-order, and tab order
 
 *Issue [#184](https://github.com/KenSuenobu/rust-pushrod/issues/184) · Chassis M3: form designer*

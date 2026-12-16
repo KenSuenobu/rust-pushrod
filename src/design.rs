@@ -48,6 +48,10 @@
 //!   With [`DesignMode::follow_drawing_mode`], the dragged `Widget`s follow the pointer
 //!   themselves while the [drawing mode](crate::drawing_mode) is live; the change is still made,
 //!   and recorded, once, on release.
+//! - **A move snaps.**  A moved `Widget` snaps to its siblings' and its container's edges and
+//!   centers within the [snap distance](DesignMode::with_snap_distance), shown with dotted
+//!   alignment guides, and otherwise to the container's grid
+//!   ([`DesignMode::with_grid`]).  Holding Alt while dragging turns snapping off.
 //! - **A drag on empty space selects a rectangle.**  Dragging from the form's own background
 //!   draws a dotted selection rectangle (a marquee); every `Widget` that lies wholly inside it
 //!   is selected, its outermost such `Widget`s only.  Shift keeps the selection there was and
@@ -139,6 +143,7 @@ pub const DRAG_THRESHOLD: u32 = 3;
 pub struct DesignMode {
     root: WidgetId,
     snap_distance: u32,
+    grid: u32,
     editable: bool,
     live: bool,
 }
@@ -152,11 +157,12 @@ impl DesignMode {
     ///
     /// # Returns
     ///
-    /// The settings, with [`DEFAULT_SNAP_DISTANCE`], and dragging allowed.
+    /// The settings, with [`DEFAULT_SNAP_DISTANCE`], no grid, and dragging allowed.
     pub fn new(root: WidgetId) -> Self {
         Self {
             root,
             snap_distance: DEFAULT_SNAP_DISTANCE,
+            grid: 0,
             editable: true,
             live: false,
         }
@@ -242,6 +248,41 @@ impl DesignMode {
     pub fn with_snap_distance(mut self, distance: u32) -> Self {
         self.snap_distance = distance;
         self
+    }
+
+    /// Sets the grid a moved `Widget` snaps to.  Along each axis where no sibling's or
+    /// container's edge or center is within the [snap distance](Self::with_snap_distance), the
+    /// moved `Widget`'s upper left-hand corner snaps to the nearest grid line of its container.
+    /// Holding Alt while dragging turns all snapping off.
+    ///
+    /// # Arguments
+    ///
+    /// * `spacing` - The grid's spacing in pixels; `0` or `1` turns grid snapping off.
+    ///
+    /// # Returns
+    ///
+    /// The settings.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use pushrod::design::DesignMode;
+    ///
+    /// assert_eq!(DesignMode::new(1).with_grid(8).grid(), 8);
+    /// assert_eq!(DesignMode::new(1).grid(), 0);
+    /// ```
+    pub fn with_grid(mut self, spacing: u32) -> Self {
+        self.grid = spacing;
+        self
+    }
+
+    /// Returns the grid a moved `Widget` snaps to.
+    ///
+    /// # Returns
+    ///
+    /// The spacing in pixels; `0` when there is no grid.
+    pub fn grid(&self) -> u32 {
+        self.grid
     }
 
     /// Returns the root of the designed form.
@@ -519,6 +560,74 @@ pub fn snap_axis(moving: (i32, u32), others: &[(i32, u32)], distance: u32) -> Op
     }
 
     best
+}
+
+/// Rounds a coordinate to the nearest grid line.
+///
+/// # Arguments
+///
+/// * `value` - The coordinate, relative to the grid's origin.
+/// * `grid` - The grid's spacing; `0` or `1` leaves the value as it is.
+///
+/// # Returns
+///
+/// The nearest multiple of `grid`; halfway rounds up.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::design::snap_to_grid;
+///
+/// assert_eq!(snap_to_grid(13, 8), 16);
+/// assert_eq!(snap_to_grid(11, 8), 8);
+/// assert_eq!(snap_to_grid(-3, 8), 0);
+/// assert_eq!(snap_to_grid(13, 0), 13);
+/// ```
+pub fn snap_to_grid(value: i32, grid: u32) -> i32 {
+    if grid <= 1 {
+        return value;
+    }
+
+    let grid = grid.min(i32::MAX as u32) as i32;
+
+    value.saturating_add(grid / 2).div_euclid(grid) * grid
+}
+
+/// Returns the dots of a dotted alignment guide: every other pixel of a one-pixel line.
+///
+/// # Arguments
+///
+/// * `guide` - The guide, a one-pixel-wide or one-pixel-high rectangle in window coordinates.
+///
+/// # Returns
+///
+/// One-pixel rectangles, one per dot; empty when `guide` is empty.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::design::guide_dots;
+/// use pushrod::geometry::Rect;
+///
+/// let dots = guide_dots(Rect::new(10, 0, 1, 5));
+///
+/// assert_eq!(dots, vec![Rect::new(10, 0, 1, 1), Rect::new(10, 2, 1, 1), Rect::new(10, 4, 1, 1)]);
+/// assert!(guide_dots(Rect::new(0, 0, 0, 5)).is_empty());
+/// ```
+pub fn guide_dots(guide: Rect) -> Vec<Rect> {
+    if guide.w == 0 || guide.h == 0 {
+        return Vec::new();
+    }
+
+    let mut dots = Vec::new();
+
+    for dy in (0..guide.h).step_by(2) {
+        for dx in (0..guide.w).step_by(2) {
+            dots.push(Rect::new(guide.x + dx as i32, guide.y + dy as i32, 1, 1));
+        }
+    }
+
+    dots
 }
 
 /// Where a `Widget` sits in the tree: its parent, its place among its siblings, its origin, and

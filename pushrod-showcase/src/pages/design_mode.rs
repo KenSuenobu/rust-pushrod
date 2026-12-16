@@ -14,6 +14,8 @@
 
 //! The Design Mode page: a small form that a check box switches between run mode and design
 //! mode, where its widgets are selected, moved, resized, and dropped into a box without reacting.
+//! A moved widget snaps to its neighbors, with dotted guides, and otherwise to an 8-pixel grid;
+//! holding Alt turns snapping off.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -43,6 +45,9 @@ pub const READOUT: usize = 4;
 
 /// The index of the box among the form's children.
 pub const BOX: usize = 3;
+
+/// The grid a moved widget snaps to, in pixels.
+pub const GRID: u32 = 8;
 
 /// The layout the Arrange button gives the box: a column with spacing 4 and margin 6.
 const COLUMN: (u8, [i32; 2]) = (1, [4, 6]);
@@ -148,7 +153,7 @@ impl Page for DesignModePage {
 
         match event {
             Event::Toggled { id, checked } if children.get(DESIGN) == Some(id) => {
-                let mode = checked.then(|| DesignMode::new(form));
+                let mode = checked.then(|| DesignMode::new(form).with_grid(GRID));
 
                 // The form was built by this page, so it exists.
                 let _ = ui.set_design_mode(mode);

@@ -20,7 +20,8 @@ use super::WidgetCache;
 use crate::backend::Backend;
 use crate::color::Color;
 use crate::design::{
-    DESIGN_FILTER, DRAG_THRESHOLD, DesignEdit, DesignMode, Handle, selection_outline, snap_axis,
+    DESIGN_FILTER, DRAG_THRESHOLD, DesignEdit, DesignMode, Handle, guide_dots, selection_outline,
+    snap_axis, snap_to_grid,
 };
 use crate::drawing_mode::outline_dots;
 use crate::error::{Error, Result};
@@ -530,6 +531,53 @@ impl WidgetCache {
     /// Each guide as a one-pixel-wide line, in window coordinates; empty when nothing lines up.
     pub fn design_guides(&self) -> &[Rect] {
         &self.design.guides
+    }
+
+    /// Shows alignment guides over the designed form while no move or resize is in progress,
+    /// such as while a designer drags a new `Widget` from its palette and snaps it to the
+    /// form's `Widget`s.  The guides are drawn dotted, as a move's are, and stay until replaced,
+    /// cleared with an empty list, or a press in the form starts a drag.
+    ///
+    /// # Arguments
+    ///
+    /// * `guides` - Each guide as a one-pixel-wide or one-pixel-high line, in window
+    ///   coordinates.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the guides were shown; `false` in run mode or while a move or resize is in
+    /// progress, whose own guides are kept.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::cache::WidgetCache;
+    /// use pushrod::design::DesignMode;
+    /// use pushrod::geometry::{Rect, size};
+    /// use pushrod::root_widget::RootWidget;
+    ///
+    /// let mut cache = WidgetCache::new();
+    /// cache.add(Box::new(RootWidget::new(size(200, 100))));
+    /// let form = cache.add(Box::new(RootWidget::new(size(100, 50))));
+    ///
+    /// assert!(!cache.show_design_guides(vec![Rect::new(10, 0, 1, 50)]));
+    ///
+    /// cache.set_design_mode(Some(DesignMode::new(form))).unwrap();
+    ///
+    /// assert!(cache.show_design_guides(vec![Rect::new(10, 0, 1, 50)]));
+    /// assert_eq!(cache.design_guides(), &[Rect::new(10, 0, 1, 50)]);
+    /// ```
+    pub fn show_design_guides(&mut self, guides: Vec<Rect>) -> bool {
+        if self.design_root().is_none() || self.design.drag.is_some_and(|d| d.current.is_some()) {
+            return false;
+        }
+
+        if self.design.guides != guides {
+            self.design.guides = guides;
+            self.needs_full_redraw = true;
+        }
+
+        true
     }
 
     /// Returns the outline of the move or resize in progress.
@@ -1093,8 +1141,10 @@ impl WidgetCache {
     }
 
     /// Snaps a moved rectangle to the edges and centers of the `Widget`'s siblings and of its
-    /// container, and reports the guides to draw.  Nothing snaps inside a container with a
-    /// layout, where the layout places the children.
+    /// container, and reports the guides to draw.  Along an axis where nothing is near enough,
+    /// the rectangle's corner snaps to the container's grid instead, when the settings have one
+    /// ([`DesignMode::with_grid`]).  Nothing snaps inside a container with a layout, where the
+    /// layout places the children, or while Alt is held.
     ///
     /// # Arguments
     ///
@@ -1107,11 +1157,15 @@ impl WidgetCache {
     /// The rectangle, shifted to line up where something is near enough.
     fn design_snap(&self, id: WidgetId, moved: Rect, guides: &mut Vec<Rect>) -> Rect {
         let distance = self.design.mode.map_or(0, |mode| mode.snap_distance());
+        let grid = self.design.mode.map_or(0, |mode| mode.grid());
         let Some(parent) = self.get(id).map(|widget| widget.get_parent()) else {
             return moved;
         };
 
-        if distance == 0 || self.get(parent).is_none_or(|p| p.has_layout()) {
+        if self.held_modifiers.intersects(Modifiers::ALT)
+            || (distance == 0 && grid <= 1)
+            || self.get(parent).is_none_or(|p| p.has_layout())
+        {
             return moved;
         }
 
@@ -1128,9 +1182,12 @@ impl WidgetCache {
         let rows: Vec<(i32, u32)> = others.iter().map(|r| (r.y, r.h)).collect();
         let across = snap_axis((moved.x, moved.w), &columns, distance);
         let down = snap_axis((moved.y, moved.h), &rows, distance);
+        // Where nothing lines up, the corner snaps to the container's grid.
+        let local = self.design_local(parent, moved);
+        let to_grid = |value: i32| snap_to_grid(value, grid) - value;
         let snapped = Rect::new(
-            moved.x + across.map_or(0, |snap| snap.delta),
-            moved.y + down.map_or(0, |snap| snap.delta),
+            moved.x + across.map_or_else(|| to_grid(local.x), |snap| snap.delta),
+            moved.y + down.map_or_else(|| to_grid(local.y), |snap| snap.delta),
             moved.w,
             moved.h,
         );
@@ -1500,8 +1557,13 @@ impl WidgetCache {
             }
         }
 
-        for &guide in &self.design.guides {
-            backend.fill_frame_rect(guide, Color::GRAY);
+        for dot in self
+            .design
+            .guides
+            .iter()
+            .flat_map(|&guide| guide_dots(guide))
+        {
+            backend.fill_frame_rect(dot, Color::GRAY);
         }
 
         let Some((drag, current)) = self

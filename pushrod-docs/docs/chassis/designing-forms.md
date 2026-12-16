@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1.5
 title: Designing forms
-description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid; how to select, move, resize, and nudge its widgets; how to change the grid; how the widget palette lists every registered widget type; and how to place widgets from it by drag and drop or click-then-click.
+description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid; how to select, move, resize, and nudge its widgets; how they snap to the grid and to each other, and how to align and distribute them; how to change the grid; how the widget palette lists every registered widget type; and how to place widgets from it by drag and drop or click-then-click.
 ---
 
 # Designing forms
@@ -61,6 +61,47 @@ flowchart LR
     design --> follow[Inspector and status bar]
 ```
 
+## Snapping and alignment
+
+Widgets line up without pixel-hunting. While you drag a widget (or a palette type, see [Placing widgets](#placing-widgets)), it snaps:
+
+- **To its neighbors.** When one of its edges or its center comes within **4 pixels** of an edge or the center of another widget in the same container, or of the container itself, it jumps into line, and a **dotted guide** runs from it to the widget it lines up with. Left, right, and center line up across; top, bottom, and middle line up down.
+- **To the grid**, along an axis where nothing is near: its upper left-hand corner goes to the nearest grid point of its container. A larger or smaller grid (see [The grid](#the-grid)) changes where it snaps.
+- **Not at all while you hold Alt** (**Option** on macOS). The widget then follows the pointer pixel for pixel; let go of Alt and it snaps again at the next move.
+
+Nothing snaps inside a container with a layout, where the layout places the widgets, and resizing with a handle does not snap.
+
+![Dragging a Text Field from the palette (the design mockup): a dotted guide runs down from the fields above along the outline's left edge, and the status bar reads Snaps to grid and to neighbors](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/610ac4d35b3372da0f4ef306ecbf3021655017d3/docs/mockups/chassis-2.png)
+
+The **Form** menu lines up and spaces the selected widgets:
+
+| Command | What it does | Needs |
+|---|---|---|
+| **Form ▸ Align Left** | Moves each widget's left edge to the leftmost one's | 2 widgets |
+| **Form ▸ Align Right** | Moves each widget's right edge to the rightmost one's | 2 widgets |
+| **Form ▸ Align Top** | Moves each widget's top edge to the topmost one's | 2 widgets |
+| **Form ▸ Align Bottom** | Moves each widget's bottom edge to the bottommost one's | 2 widgets |
+| **Form ▸ Align Centers** | Lines the widgets' centers up on one vertical line, through the center of the rectangle around them | 2 widgets |
+| **Form ▸ Align Middles** | Lines the widgets' centers up on one horizontal line, through the middle of the rectangle around them | 2 widgets |
+| **Form ▸ Make Same Width** | Gives every widget the width of the one you selected first | 2 widgets |
+| **Form ▸ Make Same Height** | Gives every widget the height of the one you selected first | 2 widgets |
+| **Form ▸ Distribute Horizontally** | Leaves the leftmost and rightmost widgets where they are and spaces the others so the gaps between them are equal | 3 widgets |
+| **Form ▸ Distribute Vertically** | The same, top to bottom | 3 widgets |
+
+- **The commands are dimmed** until enough widgets are selected. They count only widgets they can move: not the form itself, not a widget inside a container you also selected (it moves with the container), and not a widget a layout places.
+- **Each command is one undo step**, however many widgets it moves, and is written to the resource file at once, like a drag.
+- **Widgets in different containers** line up by where they appear on the form.
+
+```mermaid
+flowchart LR
+    drag[Drag a widget or palette type] --> near{An edge or center within 4 px?}
+    near -->|yes| neighbor[Snap to it, with a dotted guide]
+    near -->|no| grid[Snap to the grid]
+    alt[Hold Alt] -.->|no snapping| drag
+    menu[Form ▸ Align, Make Same, Distribute] --> edit[One undo step]
+    edit --> file[The form in the resource file]
+```
+
 ## The inspector and the status bar follow the selection
 
 The selection shows in the status bar and at the top of the inspector, and both change as you drag:
@@ -93,7 +134,7 @@ The grid is a dot every 8 pixels to begin with. Change it from the **View** menu
 | **View ▸ Larger Grid** | The next size up: 4, 8, 12, 16, then 24 pixels. |
 | **View ▸ Smaller Grid** | The next size down. |
 
-The status bar's grid field always shows the size (`Grid 8 px`). The grid commands apply while a form is open.
+Dragged and placed widgets snap to the grid's size, whether or not the grid is shown. The status bar's grid field always shows the size (`Grid 8 px`). The grid commands apply while a form is open.
 
 ## The widget palette
 
@@ -121,13 +162,13 @@ Put a widget on the form by dragging its type from the palette, or by clicking t
 
 | Gesture | What it does |
 |---|---|
-| **Drag** a type from the palette over the form | A dotted outline of the new widget, at its default size, follows the pointer and snaps to the grid. The status bar says `Dragging Text Field  x 96  y 192` |
+| **Drag** a type from the palette over the form | A dotted outline of the new widget, at its default size, follows the pointer and snaps to the grid or to its neighbors. The status bar says `Dragging Text Field  x 96  y 192  ·  Snaps to grid and to neighbors` |
 | **Release** over the form | Places the widget where the outline was, and selects it |
 | **Click** a type, then **click** the form | The same, without dragging. The outline follows the pointer over the form until you click; it says `Placing` instead of `Dragging` |
 | **Escape** | Cancels the drag, or the type clicked in the palette |
 | **Edit ▸ Undo** | Takes the placed widget off the form again, in one step. **Redo** puts it back |
 
-- **The outline is centered on the pointer**, and its upper left-hand corner snaps to the grid of the container it lands in (8 pixels on the default grid). Snapping to neighboring widgets comes in a later release.
+- **The outline is centered on the pointer**, then snaps as a dragged widget does (see [Snapping and alignment](#snapping-and-alignment)): to the edges and centers of the widgets already in the container it lands in, and of the container, within 4 pixels, with a dotted guide; otherwise its upper left-hand corner to the grid (8 pixels on the default grid). Hold **Alt** to place it exactly at the pointer; the status bar then leaves out `Snaps to grid and to neighbors`.
 - **The widget goes into the container under the pointer**: the form itself, or a container widget on it that already holds widgets or has a layout. Off the form, the outline hides and a drop places nothing.
 - **The widget starts as its type builds it**: at its default size, and with the text its type needs set to the type's name (a new button reads `Button`, a new label `Label`). It is built through the widget registry, so it looks exactly as it will at run time.
 - **Each new widget gets a unique name**: its type's name and the first free number, such as `TextField1`, then `TextField2`. The name is its ID constant in the resource file.
