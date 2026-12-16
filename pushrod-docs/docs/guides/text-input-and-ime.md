@@ -65,6 +65,10 @@ A cancelled composition is reported when the next event arrives: platforms clear
 text just before they send the committed text, so the engine waits for what follows before it says
 whether the composition was committed.
 
+## The context menu
+
+A text field has a context menu with Cut, Copy, Paste, Delete and Select All (see [Text Field](../widgets/text-field.md#context-menu)). It uses the clipboard the same careful way a key does: a widget that shows a Paste command asks the engine with `ctx.request_clipboard_check()`, which calls `Backend::has_clipboard_text` and never reads the text; `WidgetCache::clipboard_has_text()` holds the answer. Choosing Paste then calls `ctx.request_paste()` as the key does, so the paste is one edit.
+
 ## Watching a composition
 
 ```rust checked title="src/lib.rs"

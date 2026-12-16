@@ -82,6 +82,7 @@ pub fn listen() -> Engine<Form> {
 | `masked_input_method(setting)` | `MaskedInputMethod` | `Off` | Whether a password field keeps the input method: `Off` turns it off, `On` keeps it on as in a normal field (the field still hides the composition). No effect on other fields. Also the `masked_input_method` property (`"off"` or `"on"`). |
 | `masked_word_stops(stops)` | `bool` | `false` | `true` lets the word keys and double click stop between words while a password is hidden. |
 | `masked_copy(allowed)` | `bool` | `false` | `true` lets Copy and Cut work in a password field, hidden or revealed. |
+| `context_menu(on)` | `bool` | `true` | `false` gives the field no [context menu](#context-menu): a right click, long press, Menu key or Shift+F10 opens nothing from the field. Also the `context_menu` property; `has_context_menu()` reads it. |
 | `caps_lock_warning(on)` | `bool` | `true` with `password()`, otherwise `false` | Shows the [Caps Lock indicator](#caps-lock-warning) while the field has the focus and Caps Lock is on. Any field may turn it on. |
 | `with_mask(template)` | `&str` | none | Restricts the text to a mask. Replaces any validator. |
 | `with_validator(v)` | `impl Validator` | none | Restricts the text with your own rules. Replaces any mask. |
@@ -140,6 +141,7 @@ Besides the [core properties](../forms/property-introspection.md), the field lis
 | `key_bindings` | text | `application` | `application`, `pc` or `mac`. |
 | `caps_lock_warning` | bool | `true` with `password()`, otherwise `false` | Whether the [Caps Lock indicator](#caps-lock-warning) can show. |
 | `error_color` | color | `RGB(176, 0, 0)` | The color of the [validation error](#validation-errors) outline and message. |
+| `context_menu` | bool | `true` | Whether the field has its [context menu](#context-menu). |
 
 ## Validation errors
 
@@ -192,6 +194,7 @@ The other editing keys depend on the platform; they are in the table under [Key 
 | Drag | Selects from the press to the pointer. |
 | Double click | Selects a word (in a hidden password, everything). |
 | Triple click | Selects everything. |
+| Right click | Moves the caret if outside the selection, then opens the [context menu](#context-menu). |
 
 The pointer is an I-beam over the edit area and an arrow over a shown accessory, such as the clear button. Typing hides it until the mouse moves; see [Pointer shapes](../events/pointer-shapes.md).
 
@@ -236,6 +239,45 @@ Two settings relax these rules. Both are off by default, and both are properties
 A password field also offers nothing as the primary selection (see [Primary selection](#primary-selection)) unless `masked_copy(true)` is set.
 
 A [mask](#masks-and-validators) template combined with `password()` still steps over the template's literals as you type. The application defines the template, not the secret, so this shows nothing about it. A mask's rule that only the end of the text can be deleted still applies.
+
+## Context menu
+
+A right click, a long press on a touch screen, the Menu key, or Shift+F10 opens the field's menu where the pointer is (for a key, at the field's corner). It is a [context menu](context-menu.md), so it stays inside the window and closes on a press elsewhere, on Escape, or when an item is chosen.
+
+```mermaid
+flowchart LR
+    A[Right click, long press, Menu key, Shift+F10] --> B[ContextMenuRequested]
+    B --> C{context_menu on?}
+    C -->|no| D[Nothing opens]
+    C -->|yes| E[Caret moves if the click is outside the selection]
+    E --> F[Items enabled from the selection, the field and the clipboard]
+    F --> G[Menu opens at the pointer]
+    G --> H[Item runs its EditCommand]
+```
+
+The items run the same [`EditCommand`](#key-bindings) as their keys, so Paste is [one edit](#paste-is-one-edit). The shortcut column reads the active key bindings: `Cmd+C` with the Mac bindings, `Ctrl+C` with the PC ones.
+
+| Item | Runs | Enabled when |
+|---|---|---|
+| Cut | `Cut` | There is a selection and the field is enabled; in a password field also `masked_copy(true)`. |
+| Copy | `Copy` | There is a selection; in a password field also `masked_copy(true)`. |
+| Paste | `Paste` | The field is enabled and the clipboard holds text. |
+| Delete | `DeleteForward` | There is a selection and the field is enabled. |
+| Select All | `SelectAll` | The field has text. |
+
+- A right click outside the selection first moves the caret to the click and drops the selection; one inside it keeps it.
+- Opening the menu only asks the system whether the clipboard holds text (`Backend::has_clipboard_text`); it never reads the text, so no pasteboard privacy prompt appears. The text is read only when the user chooses Paste.
+- The menu is the field's `menu` part (`MENU_PART`); an item is a [`MenuItem`](menu-bar-and-menus.md).
+- An application that sets its own menu on the field with `Engine::set_context_menu` or `on_context_menu` replaces this one: the field offers its menu only when nothing else answers the request.
+
+```rust
+use pushrod_widgets::text_field::TextField;
+
+// A field with no context menu of its own.
+let code = TextField::new().context_menu(false);
+
+assert!(!code.has_context_menu());
+```
 
 ## Primary selection
 

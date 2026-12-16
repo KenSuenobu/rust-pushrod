@@ -134,6 +134,10 @@ pub struct WidgetCache {
     animations: AnimationSchedule,
     paste_requests: Vec<WidgetId>,
     primary_requests: Vec<WidgetId>,
+    /// Whether a `Widget` asked the engine to check the clipboard for text.
+    clipboard_check: bool,
+    /// Whether the clipboard held text when the engine last checked.
+    clipboard_has_text: bool,
     clipboard_write: Option<String>,
     primary_write: Option<String>,
     /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
@@ -227,6 +231,8 @@ impl WidgetCache {
             animating: Vec::new(),
             animations: AnimationSchedule::default(),
             paste_requests: Vec::new(),
+            clipboard_check: false,
+            clipboard_has_text: false,
             primary_requests: Vec::new(),
             clipboard_write: None,
             primary_write: None,
@@ -338,6 +344,61 @@ impl WidgetCache {
     /// The `Widget`s that asked to paste, in order, one entry per request.
     pub fn take_paste_requests(&mut self) -> Vec<WidgetId> {
         std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Takes the request `Widget`s made with
+    /// [`EventCtx::request_clipboard_check`](crate::event::EventCtx::request_clipboard_check)
+    /// since the last call.  The engine answers with [`WidgetCache::set_clipboard_has_text`].
+    ///
+    /// # Returns
+    ///
+    /// `true` if a `Widget` asked.
+    pub fn take_clipboard_check(&mut self) -> bool {
+        std::mem::take(&mut self.clipboard_check)
+    }
+
+    /// Records whether the clipboard holds text, as the backend said without reading it.
+    ///
+    /// # Arguments
+    ///
+    /// * `has_text` - `true` if the clipboard holds text.
+    pub fn set_clipboard_has_text(&mut self, has_text: bool) {
+        self.clipboard_has_text = has_text;
+    }
+
+    /// Returns whether the clipboard held text when the engine last checked, which it does only
+    /// when a `Widget` asked with
+    /// [`EventCtx::request_clipboard_check`](crate::event::EventCtx::request_clipboard_check).
+    ///
+    /// # Returns
+    ///
+    /// `true` if it did; `false` until the first check.
+    pub fn clipboard_has_text(&self) -> bool {
+        self.clipboard_has_text
+    }
+
+    /// Sends [`Event::ContextMenuRequested`] to the `Widget` it names, so a `Widget` that has a
+    /// context menu of its own can open it.  A `Widget` that is hidden, disabled, or made inert
+    /// by a modal dialog receives nothing.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` the menu was requested over.
+    /// * `position` - Where it was requested, in window coordinates.
+    ///
+    /// # Returns
+    ///
+    /// The events the `Widget` generated, in the order emitted.
+    pub fn deliver_context_request(&mut self, id: WidgetId, position: Point) -> Vec<Event> {
+        let mut ctx = self.event_ctx();
+
+        ctx.set_modifiers(self.held_modifiers);
+
+        let event = Event::ContextMenuRequested { id, position };
+
+        self.send_input(id, &event, EventPhase::Target, &mut ctx);
+
+        self.finish(ctx)
     }
 
     /// Takes the primary selection paste requests `Widget`s made with
@@ -1026,6 +1087,7 @@ impl WidgetCache {
         self.start_requested_animations(ctx.take_animation_starts());
 
         self.paste_requests.extend(ctx.take_paste_requests());
+        self.clipboard_check |= ctx.take_clipboard_check();
         self.primary_requests.extend(ctx.take_primary_requests());
 
         if let Some(text) = ctx.take_primary_write() {

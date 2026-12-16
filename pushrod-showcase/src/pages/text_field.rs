@@ -24,7 +24,10 @@
 //! primary selection pastes there, and the password field never offers its text.  The Clusters
 //! field holds characters made of several code points (an accent written as a combining mark, a
 //! family emoji, a flag, a Hangul syllable written as jamo): the caret steps over each whole,
-//! Backspace and Delete remove each whole, and `max_length(12)` counts them as one each.
+//! Backspace and Delete remove each whole, and `max_length(12)` counts them as one each.  Right-click
+//! a field (or press the Menu key, or Shift+F10) for its context menu: Cut, Copy, Paste, Delete and
+//! Select All, with the shortcuts of the key bindings.  In the password, Cut and Copy are off while
+//! it is hidden; the `context_menu` setting in the property panel turns the menu off.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
@@ -53,7 +56,7 @@ impl Page for TextFieldPage {
     }
 
     fn description(&self) -> &'static str {
-        "A single-line field for typing text. A paste is one edit: one TextChanged, one undo step. On X11 and Wayland, select to copy and middle-click to paste."
+        "A single-line field for typing text. Right-click for Cut, Copy, Paste, Delete and Select All. A paste is one edit: one TextChanged, one undo step. On X11 and Wayland, select to copy and middle-click to paste."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
@@ -65,7 +68,7 @@ impl Page for TextFieldPage {
             10,
             10,
             480,
-            "Click a field and type; try Caps Lock in the password",
+            "Type, or right-click a field for its menu; try Caps Lock in the password",
         );
 
         let cache = ui.widgets();
