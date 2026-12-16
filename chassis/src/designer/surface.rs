@@ -42,7 +42,8 @@
 //! * **Grid size and visibility.**  The grid starts at [`DEFAULT_GRID`] pixels.  **View ▸ Show
 //!   Grid** hides or shows it, and **View ▸ Larger Grid** and **View ▸ Smaller Grid** step through
 //!   [`GRID_SIZES`].  The status bar shows the size.  The frame draws the same dots across the
-//!   form's body, lined up with the canvas's.
+//!   form's body, lined up with the canvas's.  A dragged widget snaps to the grid's size, shown
+//!   or not, and to its neighbors ([`design_mode`], and the [snap](super::snap) module).
 //! * **Zoom.**  The surface is shown at 100% ([`ZOOM`]).  Pushrod cannot yet draw a widget tree
 //!   scaled, so the canvas's Ctrl+wheel zoom is held at 100%, and the scroll offset it had
 //!   before, to keep the form exact and in place.
@@ -659,9 +660,27 @@ pub fn open(
         frame.set_hidden(false);
     }
 
-    // Moving and resizing follow Pushrod's drawing mode: live, or an outline.
-    cache.set_design_mode(Some(DesignMode::new(root).follow_drawing_mode()))?;
+    cache.set_design_mode(Some(design_mode(root, surface)))?;
     Ok(true)
+}
+
+/// Returns the design mode settings for a form on the surface: moving and resizing follow
+/// Pushrod's drawing mode (live, or an outline), and a moved widget snaps to its neighbors
+/// and to the surface's grid (see the [`snap`](super::snap) module).
+///
+/// # Arguments
+///
+/// * `root` - The form's root widget.
+/// * `surface` - The surface, for its grid.
+///
+/// # Returns
+///
+/// The settings.
+pub fn design_mode(root: WidgetId, surface: &DesignSurface) -> DesignMode {
+    DesignMode::new(root)
+        .follow_drawing_mode()
+        .with_snap_distance(super::snap::SNAP_DISTANCE)
+        .with_grid(surface.grid)
 }
 
 /// Fits the frame and the canvas to the form's size, after the form is built or resized.
@@ -748,6 +767,13 @@ pub fn show(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &DesignSurface) 
 
     if let Some(frame) = cache.get_as_mut::<FormFrame>(ids.frame) {
         frame.set_grid(frame_grid(surface));
+    }
+
+    // A moved widget snaps to the grid's new size; the selection is kept.
+    if let Some(root) = surface.form.as_ref().map(|form| form.root())
+        && cache.design_mode().is_some_and(|mode| mode.root() == root)
+    {
+        let _ = cache.set_design_mode(Some(design_mode(root, surface)));
     }
 }
 

@@ -361,22 +361,22 @@ fn a_drag_moves_the_widget_and_writes_it_back_to_the_file() {
 
     press(&mut engine, &mut state, from);
     motion(&mut engine, &mut state, point(from.x - 15, from.y - 10));
-    motion(&mut engine, &mut state, point(from.x - 30, from.y - 20));
+    motion(&mut engine, &mut state, point(from.x - 32, from.y - 22));
 
     // Live drawing mode, the default: the button follows the pointer, and the inspector with it.
-    assert_eq!(origin(&mut engine, ok), point(170, 130));
-    assert_eq!(inspector(&mut engine, &state)[2], "170, 130");
+    assert_eq!(origin(&mut engine, ok), point(168, 128));
+    assert_eq!(inspector(&mut engine, &state)[2], "168, 128");
     assert_eq!((record(&state, 1).x, record(&state, 1).y), (200, 150));
 
-    release(&mut engine, &mut state, point(from.x - 30, from.y - 20));
+    release(&mut engine, &mut state, point(from.x - 32, from.y - 22));
 
-    assert_eq!(origin(&mut engine, ok), point(170, 130));
-    assert_eq!((record(&state, 1).x, record(&state, 1).y), (170, 130));
+    assert_eq!(origin(&mut engine, ok), point(168, 128));
+    assert_eq!((record(&state, 1).x, record(&state, 1).y), (168, 128));
     assert!(state.can_undo);
     assert_eq!(engine.undo_stack().undo_len(), steps + 1);
     assert_eq!(
         status_selection(&mut engine, &state),
-        "OK_BUTTON (Button)  x 170  y 130  90 × 28"
+        "OK_BUTTON (Button)  x 168  y 128  90 × 28"
     );
 
     // Undo puts the button, and the file, back.
@@ -399,15 +399,15 @@ fn in_outline_mode_only_the_numbers_follow_until_the_release() {
 
     press(&mut engine, &mut state, from);
     motion(&mut engine, &mut state, point(from.x - 15, from.y - 10));
-    motion(&mut engine, &mut state, point(from.x - 30, from.y - 20));
+    motion(&mut engine, &mut state, point(from.x - 32, from.y - 22));
 
     assert_eq!(origin(&mut engine, ok), point(200, 150));
-    assert_eq!(inspector(&mut engine, &state)[2], "170, 130");
+    assert_eq!(inspector(&mut engine, &state)[2], "168, 128");
 
-    release(&mut engine, &mut state, point(from.x - 30, from.y - 20));
+    release(&mut engine, &mut state, point(from.x - 32, from.y - 22));
 
-    assert_eq!(origin(&mut engine, ok), point(170, 130));
-    assert_eq!((record(&state, 1).x, record(&state, 1).y), (170, 130));
+    assert_eq!(origin(&mut engine, ok), point(168, 128));
+    assert_eq!((record(&state, 1).x, record(&state, 1).y), (168, 128));
 }
 
 #[test]
@@ -424,13 +424,13 @@ fn a_multiple_selection_moves_together() {
         &mut engine,
         &mut state,
         from,
-        point(from.x - 30, from.y - 20),
+        point(from.x - 32, from.y - 22),
     );
 
-    assert_eq!(origin(&mut engine, ok), point(170, 130));
-    assert_eq!(origin(&mut engine, cancel), point(70, 130));
-    assert_eq!((record(&state, 1).x, record(&state, 1).y), (170, 130));
-    assert_eq!((record(&state, 2).x, record(&state, 2).y), (70, 130));
+    assert_eq!(origin(&mut engine, ok), point(168, 128));
+    assert_eq!(origin(&mut engine, cancel), point(68, 128));
+    assert_eq!((record(&state, 1).x, record(&state, 1).y), (168, 128));
+    assert_eq!((record(&state, 2).x, record(&state, 2).y), (68, 128));
 
     // One undo step takes both back.
     engine.undo(&mut state);

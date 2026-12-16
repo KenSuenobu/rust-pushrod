@@ -270,6 +270,24 @@ impl WidgetCache {
         self.caps_lock = on;
     }
 
+    /// Returns the modifier keys held, as the last key or modifier event reported them.  A
+    /// designer reads it during a drag, such as to stop snapping while Alt is held.
+    ///
+    /// # Returns
+    ///
+    /// The modifiers held.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::cache::WidgetCache;
+    ///
+    /// assert!(WidgetCache::new().held_modifiers().is_empty());
+    /// ```
+    pub fn held_modifiers(&self) -> crate::input::Modifiers {
+        self.held_modifiers
+    }
+
     /// Records whether the primary selection is in use, for [`EventCtx::primary_selection`].
     ///
     /// # Arguments

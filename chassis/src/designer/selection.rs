@@ -692,7 +692,8 @@ pub fn current(cache: &WidgetCache, state: &ChassisState) -> Option<SelectionSum
     Some(summary)
 }
 
-/// Makes the status bar and the inspector show the selection on the surface.
+/// Makes the status bar and the inspector show the selection on the surface, and enables the
+/// **Form** menu's align and distribute commands for as many widgets as they would arrange.
 ///
 /// # Arguments
 ///
@@ -704,9 +705,15 @@ pub fn follow(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     show_inspector(ui.widgets(), &state.ids.inspector, summary.as_ref());
 
     let selection = summary.as_ref().map(SelectionSummary::status);
+    let arrangeable = crate::designer::snap::arrangeable(ui.widgets());
+    let recount = state.arrangeable != arrangeable;
+
+    state.arrangeable = arrangeable;
 
     if state.status.selection != selection {
         app::set_selection(state, ui, selection);
+    } else if recount {
+        app::refresh(ui, state);
     }
 }
 

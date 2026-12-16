@@ -798,6 +798,132 @@ fn snapping_can_be_turned_off() {
 }
 
 #[test]
+fn a_moved_widget_snaps_to_the_grid_where_nothing_lines_up() {
+    let mut d = designer();
+    let form = d.form;
+
+    d.engine
+        .set_design_mode(Some(
+            DesignMode::new(form).with_snap_distance(0).with_grid(8),
+        ))
+        .unwrap();
+
+    // 5 across and 3 down puts `ok` at 25, 23 in the form: the nearest grid point is 24, 24.
+    d.press(80, 70);
+    d.motion(85, 73);
+
+    assert_eq!(
+        d.engine.widgets().design_drag_outline(),
+        Some(rect(74, 64, 80, 24))
+    );
+    assert!(d.engine.widgets().design_guides().is_empty());
+
+    d.release(85, 73);
+    assert_eq!(d.geometry(d.ok), rect(24, 24, 80, 24));
+}
+
+#[test]
+fn a_neighbor_wins_over_the_grid() {
+    let mut d = designer();
+    let form = d.form;
+
+    d.engine
+        .set_design_mode(Some(DesignMode::new(form).with_grid(8)))
+        .unwrap();
+
+    // As in the sibling test: the left edge lines up with `cancel`, and the bottom meets its
+    // top at 36, which is off the grid.
+    d.press(80, 70);
+    d.motion(82, 85);
+
+    assert_eq!(
+        d.engine.widgets().design_drag_outline(),
+        Some(rect(70, 76, 80, 24))
+    );
+    assert_eq!(d.engine.widgets().design_guides().len(), 2);
+}
+
+#[test]
+fn holding_alt_turns_snapping_off_while_dragging() {
+    let mut d = designer();
+    let form = d.form;
+
+    d.engine
+        .set_design_mode(Some(DesignMode::new(form).with_grid(8)))
+        .unwrap();
+    d.press(80, 70);
+    d.send(InputEvent::ModifiersChanged(Modifiers::ALT));
+    d.motion(82, 85);
+
+    assert_eq!(
+        d.engine.widgets().design_drag_outline(),
+        Some(rect(72, 75, 80, 24))
+    );
+    assert!(d.engine.widgets().design_guides().is_empty());
+
+    // Letting go of Alt snaps again at the next motion.
+    d.send(InputEvent::ModifiersChanged(Modifiers::empty()));
+    d.motion(82, 86);
+
+    assert_eq!(
+        d.engine.widgets().design_drag_outline(),
+        Some(rect(70, 76, 80, 24))
+    );
+}
+
+#[test]
+fn the_guides_are_drawn_dotted() {
+    let mut d = designer();
+
+    d.design();
+    d.press(80, 70);
+    d.motion(82, 85);
+    d.backend.frame_fills.clear();
+    d.draw();
+
+    // The vertical guide at x 70 from y 76: every other pixel.
+    assert!(
+        d.backend
+            .frame_fills
+            .contains(&(rect(70, 76, 1, 1), Color::GRAY))
+    );
+    assert!(
+        d.backend
+            .frame_fills
+            .contains(&(rect(70, 78, 1, 1), Color::GRAY))
+    );
+    assert!(
+        !d.backend
+            .frame_fills
+            .contains(&(rect(70, 77, 1, 1), Color::GRAY))
+    );
+    assert!(
+        !d.backend
+            .frame_fills
+            .contains(&(rect(70, 76, 1, 48), Color::GRAY))
+    );
+}
+
+#[test]
+fn the_designer_shows_its_own_guides_between_drags() {
+    let mut d = designer();
+    let guide = rect(70, 40, 1, 150);
+
+    // Not in run mode.
+    assert!(!d.engine.widgets().show_design_guides(vec![guide]));
+
+    d.design();
+    assert!(d.engine.widgets().show_design_guides(vec![guide]));
+    assert_eq!(d.engine.widgets().design_guides(), &[guide]);
+
+    // A drag in progress keeps its own guides.
+    d.press(80, 70);
+    d.motion(82, 85);
+    assert!(!d.engine.widgets().show_design_guides(Vec::new()));
+    assert_eq!(d.engine.widgets().design_guides().len(), 2);
+}
+
+#[test]
 fn the_overlay_draws_the_outline_and_handles_over_the_frame() {
     let mut d = designer();
 

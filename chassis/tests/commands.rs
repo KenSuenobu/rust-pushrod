@@ -173,7 +173,9 @@ fn the_shortcuts_are_the_familiar_keys() {
     for command in [
         Command::BringToFront,
         Command::SendToBack,
-        Command::Align,
+        Command::AlignLeft,
+        Command::AlignCenters,
+        Command::DistributeVertically,
         Command::GenerateCode,
         Command::CheckProject,
         Command::About,
@@ -228,7 +230,8 @@ fn categories_are_the_menu_titles() {
     assert_eq!(Command::New.category(), "File");
     assert_eq!(Command::Paste.category(), "Edit");
     assert_eq!(Command::SwitchTab.category(), "View");
-    assert_eq!(Command::Align.category(), "Form");
+    assert_eq!(Command::AlignLeft.category(), "Form");
+    assert_eq!(Command::DistributeHorizontally.category(), "Form");
     assert_eq!(Command::CheckProject.category(), "Project");
     assert_eq!(Command::Run.category(), "Run");
     assert_eq!(Command::About.category(), "Help");
@@ -285,10 +288,30 @@ fn applies_follows_the_context() {
         Command::Delete,
         Command::BringToFront,
         Command::SendToBack,
-        Command::Align,
     ] {
         assert!(!command.applies(&project), "{command:?}");
         assert!(command.applies(&selected), "{command:?}");
+    }
+
+    // Aligning and sizing take two widgets; distributing takes three.
+    let two = CommandContext {
+        arrangeable: 2,
+        ..selected
+    };
+    let three = CommandContext {
+        arrangeable: 3,
+        ..selected
+    };
+
+    for command in Command::ALL.into_iter().filter(|c| c.arrange().is_some()) {
+        let distributes = matches!(
+            command,
+            Command::DistributeHorizontally | Command::DistributeVertically
+        );
+
+        assert!(!command.applies(&selected), "{command:?}");
+        assert_eq!(command.applies(&two), !distributes, "{command:?}");
+        assert!(command.applies(&three), "{command:?}");
     }
 
     assert!(Command::Undo.applies(&CommandContext {
@@ -349,7 +372,6 @@ fn commands_enable_and_disable_with_the_selection() {
         Command::Delete,
         Command::BringToFront,
         Command::SendToBack,
-        Command::Align,
     ];
 
     app::set_resource_file(&mut state, &mut engine, Some("contacts.prsc"));

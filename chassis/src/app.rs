@@ -113,6 +113,7 @@ pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::placement::{self, PlacementState};
 use crate::designer::selection::{self, InspectorIds};
+use crate::designer::snap;
 use crate::designer::surface::{self, DesignSurface, SurfaceIds};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::editors::files::{self, FilesEditor, FilesEditorIds};
@@ -382,6 +383,9 @@ pub struct ChassisState {
     pub icons: IconsEditor,
     /// The file editor: whether it is open.
     pub files: FilesEditor,
+    /// How many selected widgets the **Form** menu's align and distribute commands would
+    /// arrange (see [`snap::arrangeable`]).
+    pub arrangeable: usize,
 }
 
 impl ChassisState {
@@ -412,6 +416,7 @@ impl ChassisState {
             form_open: self.status.form.is_some(),
             widgets: self.status.form.as_ref().map_or(0, |form| form.widgets),
             selected: self.status.selection.is_some(),
+            arrangeable: self.arrangeable,
             resource_selected: self.drawer_selection.is_some(),
             can_undo: self.can_undo,
             can_redo: self.can_redo,
@@ -613,6 +618,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         resources: None,
         folder: std::env::current_dir().unwrap_or_default(),
         confirming: false,
+        arrangeable: 0,
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -675,6 +681,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 state.last_command = Some(command);
                 ui.redo(state);
                 resource_commands::sync_history(state, ui);
+            }
+            command if command.arrange().is_some() => {
+                state.last_command = Some(command);
+
+                if let Some(arrange) = command.arrange() {
+                    arrange_selection(state, ui, arrange);
+                }
             }
             command if resource_commands::handles(command) => {
                 resource_commands::run(state, ui, command);
@@ -1012,6 +1025,33 @@ pub fn change_grid(state: &mut ChassisState, cache: &mut WidgetCache, command: C
         "Grid hidden".to_string()
     };
     set_grid(state, cache, state.designer.grid());
+}
+
+/// Runs one of the **Form** menu's align, size, and distribute commands on the selection, as
+/// one undo step.  Each move and resize is written back to the resource file as Pushrod
+/// reports it.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `arrange` - How to arrange the selection.
+///
+/// # Returns
+///
+/// `true` if anything moved or changed size.
+pub fn arrange_selection(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    arrange: snap::Arrange,
+) -> bool {
+    let Some(edit) = snap::arrange_edit(ui.widgets(), arrange) else {
+        return false;
+    };
+
+    ui.push_command(edit, state);
+    resource_commands::sync_history(state, ui);
+    true
 }
 
 /// Opens a resource in its editor, as a double-click in the project drawer does.  A form opens

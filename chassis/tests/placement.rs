@@ -282,7 +282,7 @@ fn every_palette_type_can_be_placed() {
 #[test]
 fn dragging_over_the_form_shows_a_snapped_outline_and_dropping_places_and_selects() {
     let (mut engine, mut state) = start();
-    let target = on_form(&mut engine, &state, 70, 52);
+    let target = on_form(&mut engine, &state, 70, 30);
 
     drag_entry_to(&mut engine, &mut state, BUTTON, target);
     assert!(engine.widgets().is_dragging());
@@ -292,9 +292,12 @@ fn dragging_over_the_form_shows_a_snapped_outline_and_dropping_places_and_select
 
     assert_eq!(
         engine.widgets().drag_outline(),
-        Some(Rect::new(origin.x + 24, origin.y + 40, 100, 24))
+        Some(Rect::new(origin.x + 24, origin.y + 16, 100, 24))
     );
-    assert_eq!(state.message, "Dragging Button  x 24  y 40");
+    assert_eq!(
+        state.message,
+        "Dragging Button  x 24  y 16  ·  Snaps to grid and to neighbors"
+    );
 
     release(&mut engine, &mut state, target);
     assert!(!engine.widgets().is_dragging());
@@ -310,7 +313,7 @@ fn dragging_over_the_form_shows_a_snapped_outline_and_dropping_places_and_select
     assert_eq!(record.parent, 0);
     assert_eq!(
         (record.x, record.y, record.width, record.height),
-        (24, 40, 100, 24)
+        (24, 16, 100, 24)
     );
     assert_eq!(
         record.properties,
@@ -359,8 +362,9 @@ fn a_drop_over_a_container_puts_the_widget_in_it() {
     let record = &state.resources.as_ref().unwrap().objects[number as usize];
 
     assert_eq!(record.parent, 1);
-    // 60 - 50 = 10 snaps to 8; 40 - 12 = 28 snaps to 32.
-    assert_eq!((record.x, record.y), (8, 32));
+    // Centered on the pointer at 10, 28, the button's center is the panel's center (60, 40),
+    // so it snaps there rather than to the grid.
+    assert_eq!((record.x, record.y), (10, 28));
 }
 
 #[test]
@@ -449,11 +453,14 @@ fn click_then_click_places_the_armed_type() {
     assert_eq!(state.placement.armed.as_deref(), Some("pushrod.button"));
 
     // Over the form, the outline follows the pointer.
-    let target = on_form(&mut engine, &state, 70, 52);
+    let target = on_form(&mut engine, &state, 70, 30);
 
     motion(&mut engine, &mut state, target);
     assert!(engine.widgets().drag_outline().is_some());
-    assert_eq!(state.message, "Placing Button  x 24  y 40");
+    assert_eq!(
+        state.message,
+        "Placing Button  x 24  y 16  ·  Snaps to grid and to neighbors"
+    );
 
     press(&mut engine, &mut state, target);
     release(&mut engine, &mut state, target);

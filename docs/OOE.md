@@ -170,7 +170,7 @@ The design surface (168) needs the canvas view, the widget palette (169) the too
 | 169 | ✅ [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) | 3.2 · `chassis` | ? | Widget palette |
 | 170 | ✅ [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) | 3.4 · `chassis` | ? | Selection, move, and resize |
 | 171 | ✅ [#181](https://github.com/KenSuenobu/rust-pushrod/issues/181) | 3.3 · `chassis` | ? | Drag and drop placement |
-| 172 | ⬜ [#182](https://github.com/KenSuenobu/rust-pushrod/issues/182) | 3.5 · `chassis` | ? | Snapping and alignment |
+| 172 | ✅ [#182](https://github.com/KenSuenobu/rust-pushrod/issues/182) | 3.5 · `chassis` | ? | Snapping and alignment |
 | 173 | ⬜ [#183](https://github.com/KenSuenobu/rust-pushrod/issues/183) | 3.7 · `chassis` | ? | Clipboard and undo |
 | 174 | ⬜ [#184](https://github.com/KenSuenobu/rust-pushrod/issues/184) | 3.6 · `chassis` | ? | Containers, z-order, and tab order |
 | 175 | ⬜ [#185](https://github.com/KenSuenobu/rust-pushrod/issues/185) | 3.8 · `chassis` | ? | Layout managers in the designer |
@@ -471,7 +471,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 169 | ✅ [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) | 3.2 · `chassis` | ? | Widget palette |
 | 170 | ✅ [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) | 3.4 · `chassis` | ? | Selection, move, and resize |
 | 171 | ✅ [#181](https://github.com/KenSuenobu/rust-pushrod/issues/181) | 3.3 · `chassis` | ? | Drag and drop placement |
-| 172 | ⬜ [#182](https://github.com/KenSuenobu/rust-pushrod/issues/182) | 3.5 · `chassis` | ? | Snapping and alignment |
+| 172 | ✅ [#182](https://github.com/KenSuenobu/rust-pushrod/issues/182) | 3.5 · `chassis` | ? | Snapping and alignment |
 | 173 | ⬜ [#183](https://github.com/KenSuenobu/rust-pushrod/issues/183) | 3.7 · `chassis` | ? | Clipboard and undo |
 | 174 | ⬜ [#184](https://github.com/KenSuenobu/rust-pushrod/issues/184) | 3.6 · `chassis` | ? | Containers, z-order, and tab order |
 | 175 | ⬜ [#185](https://github.com/KenSuenobu/rust-pushrod/issues/185) | 3.8 · `chassis` | ? | Layout managers in the designer |

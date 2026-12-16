@@ -166,6 +166,8 @@ fn everything_applies(engine: &mut Engine<ChassisState>, state: &mut ChassisStat
             widgets: 9,
         }),
     );
+    // Enough widgets that aligning and distributing apply too.
+    state.arrangeable = 3;
     app::set_selection(state, engine, Some(ok_button()));
     app::set_history(state, engine, true, true);
     settle(engine, state);
