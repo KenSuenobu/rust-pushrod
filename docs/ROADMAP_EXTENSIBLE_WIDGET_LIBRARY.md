@@ -67,7 +67,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 
 **What holds the tag:** #484, #68, #485, the checks by hand, and any open issue labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). The other open items only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1. Bugs found before the tag without the `1.0-blocker` label go to 1.0.1.
 
-**In 1.1** (milestone **Pushrod 1.1**): the standard widgets the Chassis MVP needs, each an addition to 1.0: choice button 3.6 (#44), multi-line text area 2.18 (#87), context menus 2.19 (#88), and the text field's menu 2.26 (#443).
+**In 1.1** (milestone **Pushrod 1.1**): the standard widgets the Chassis MVP needs, each an addition to 1.0: choice button 3.6 (#44, done), multi-line text area 2.18 (#87), context menus 2.19 (#88), and the text field's menu 2.26 (#443).
 
 **Decisions.**
 
@@ -1662,6 +1662,8 @@ A frame with a title in its top border, grouping related controls. **Widget road
 **Dependencies.** Requires PR #10.
 
 ### 3.6 (#44): Choice button: pop-up list and click-to-cycle modes
+
+**Status:** done (#44). `pushrod_widgets::choice_button::{ChoiceButton, ChoiceMode, ChoiceButtonParts}`: a `Composite` whose `"list"` part is a `Menu` with one `MenuItem` row per option, so every option can be retrieved and restyled (`items()`, `add_item`, `insert_item`, `remove_item`, `set_item_text`). `ChoiceMode::Popup` opens the list with the selected row centered on the button (under the pointer), kept inside the window; press-drag-release or click-then-click chooses, the keyboard opens it with Space, Up, or Down. `ChoiceMode::Cycle` advances on each click and goes back on Shift-click (Space, the arrow keys too). Emits `SelectionChanged { id }`. Tests in `pushrod-widgets/tests/choice_button.rs`; a showcase page. Docs: `pushrod-docs/docs/widgets/choice-button.md`.
 
 Pick one of several options compactly, as a pop-up list or a click-to-cycle button. **Widget roadmap:** [`docs/widgets/choice-button.md`](widgets/choice-button.md) (look, behavior, events, acceptance criteria).
 

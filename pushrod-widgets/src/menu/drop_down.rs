@@ -137,6 +137,11 @@ pub struct Menu {
     /// The width of the items, inside the border.
     width: u32,
     is_submenu: bool,
+    /// The least width of the items, inside the border, set by the widget that opens the menu
+    /// (a choice button makes its list as wide as itself).
+    min_width: u32,
+    /// The item chosen last, until the owner of the menu takes it with [`Menu::take_chosen`].
+    chosen: Option<WidgetId>,
 }
 
 impl Widget for Menu {
@@ -404,6 +409,8 @@ impl Menu {
             rows: Vec::new(),
             width: MIN_WIDTH,
             is_submenu: false,
+            min_width: MIN_WIDTH,
+            chosen: None,
         };
 
         menu.set_color(Color::WHITE);
@@ -630,6 +637,36 @@ impl Menu {
         self.request_arrange_parts();
     }
 
+    /// Asks the menu to highlight an item once it is open, as if the pointer were on it.
+    ///
+    /// # Arguments
+    ///
+    /// * `item` - The item's ID; one that cannot be chosen is not highlighted.
+    pub(crate) fn highlight(&mut self, item: WidgetId) {
+        self.requests.push(Request::Hover(item));
+        self.request_arrange_parts();
+    }
+
+    /// Sets the least width of the items, inside the border; the menu still grows to fit its
+    /// widest item, and is never narrower than the default least width.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - The width in pixels.
+    pub(crate) fn set_min_width(&mut self, width: u32) {
+        self.min_width = width.max(MIN_WIDTH);
+    }
+
+    /// Takes the item chosen last (with the mouse or the keyboard), so the owner of the menu
+    /// can follow the choice.  Each choice is returned once.
+    ///
+    /// # Returns
+    ///
+    /// The chosen item's ID, or `None` if no item was chosen since the last call.
+    pub(crate) fn take_chosen(&mut self) -> Option<WidgetId> {
+        self.chosen.take()
+    }
+
     /// Tells the menu the left mouse button was released at a point: the item there is chosen,
     /// or the point is passed on to the open submenu.
     ///
@@ -682,7 +719,7 @@ impl Menu {
     ///
     /// * `cache` - The cache holding the items.
     fn refresh_rows(&mut self, cache: &WidgetCache) {
-        let mut width = MIN_WIDTH;
+        let mut width = self.min_width;
         let mut height = 2 * (BORDER + V_PADDING);
         let mut rows = Vec::new();
 
@@ -735,7 +772,7 @@ impl Menu {
     /// # Returns
     ///
     /// The item's top edge, relative to the menu.
-    fn row_top(&self, id: WidgetId) -> i32 {
+    pub(crate) fn row_top(&self, id: WidgetId) -> i32 {
         let above: u32 = self
             .rows
             .iter()
@@ -887,8 +924,8 @@ impl Menu {
 
         if row.submenu.is_some() {
             self.show_submenu(cache, Some(row.id), keyboard);
-        } else {
-            choose_item(cache, ctx, row.id);
+        } else if choose_item(cache, ctx, row.id) {
+            self.chosen = Some(row.id);
         }
     }
 

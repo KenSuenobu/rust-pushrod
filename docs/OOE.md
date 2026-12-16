@@ -143,7 +143,7 @@ The standard widgets the Chassis MVP needs. Each is an addition to 1.0.
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 177 | ⬜ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
+| 177 | ✅ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
 | 178 | ⬜ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
 | 179 | ⬜ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
 | 215 | ⬜ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area (*pulled forward*) |
@@ -480,7 +480,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 177 | ⬜ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
+| 177 | ✅ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
 | 178 | ⬜ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
 | 179 | ⬜ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
 | 180 | ⬜ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |

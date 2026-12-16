@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-15
+
+### Added
+
+- [#44] Choice button: pick one option from a pop-up list or by click-to-cycle [kenji]
+
 ## [1.0.4] - 2026-12-14
 
 ### Added

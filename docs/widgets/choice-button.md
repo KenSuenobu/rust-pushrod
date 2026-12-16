@@ -56,9 +56,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Popup opens over the current item; selects by mouse/keyboard
-- [ ] Cycle mode advances and reverses
-- [ ] Parts are retrievable and modifiable as described
+- [x] Popup opens over the current item; selects by mouse/keyboard
+- [x] Cycle mode advances and reverses
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 

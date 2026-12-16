@@ -25,6 +25,7 @@ pub use crate::alert::{Alert, AlertExt, AlertHandle, AlertKind, AlertParts};
 pub use crate::boxed_label::BoxedLabel;
 pub use crate::button::Button;
 pub use crate::check_box::CheckBox;
+pub use crate::choice_button::{ChoiceButton, ChoiceButtonParts, ChoiceMode};
 pub use crate::container::{Container, ContainerParts, ContentSize, ScrollBars};
 pub use crate::custom_paint::CustomPaint;
 pub use crate::expander::Expander;
