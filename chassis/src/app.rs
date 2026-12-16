@@ -111,6 +111,7 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
+use crate::designer::placement::{self, PlacementState};
 use crate::designer::selection::{self, InspectorIds};
 use crate::designer::surface::{self, DesignSurface, SurfaceIds};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
@@ -312,6 +313,8 @@ pub struct WindowIds {
     pub editor_tabs: EditorTabIds,
     /// The design surface on the Designer page, which shows the open form.
     pub surface: SurfaceIds,
+    /// The hidden widget on the design surface that placed widgets wait in after an undo.
+    pub placement: WidgetId,
     /// The top of the inspector, which follows the designer's selection.
     pub inspector: InspectorIds,
     /// The string table editor, shown in the editor pane in place of the tabs while open.
@@ -351,6 +354,8 @@ pub struct ChassisState {
     pub designer: DesignSurface,
     /// The widget palette in the drawer's Palette section: its sections and its search.
     pub widget_palette: WidgetPalette,
+    /// The palette type being dragged onto the form, or armed for a click on it.
+    pub placement: PlacementState,
     /// The last command run, from a menu, the toolbar, or a shortcut.
     pub last_command: Option<Command>,
     /// The message in the status bar's last field; empty for none.
@@ -544,6 +549,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let widget_palette = widget_palette::build(engine, workspace.palette, &registry());
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
     let surface_ids = surface::build(engine, editor_tabs.designer);
+    let placement_parking = placement::build(engine, surface_ids.content);
     let inspector = selection::build_inspector(engine, workspace.inspector);
     let strings_editor = strings::build(engine, workspace.editor);
     let images_editor = images::build(engine, workspace.editor);
@@ -582,6 +588,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             project_drawer,
             editor_tabs,
             surface: surface_ids,
+            placement: placement_parking,
             inspector,
             strings: strings_editor,
             images: images_editor,
@@ -599,6 +606,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         editor: EditorTabs::new(),
         designer: DesignSurface::new(),
         widget_palette,
+        placement: PlacementState::default(),
         last_command: None,
         message: String::new(),
         project: None,
@@ -616,6 +624,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     refresh(engine, &state);
     selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
     selection::connect(engine);
+    placement::connect(engine, state.ids.surface.canvas);
     strings::connect(engine, state.ids.strings);
     images::connect(
         engine,

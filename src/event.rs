@@ -494,6 +494,9 @@ pub enum EngineEventKind {
     DesignChanged,
     /// See [`EngineEvent::PreferencesChanged`].
     PreferencesChanged,
+    /// See [`EngineEvent::DragMoved`].
+    // Kept last so the variants published before it keep their discriminants.
+    DragMoved,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -855,6 +858,17 @@ pub enum EngineEvent {
         /// The `Widget` registered as the drag source.
         source: WidgetId,
     },
+    /// The pointer moved during a drag.  The other `Widget`s receive no pointer events while a
+    /// drag lasts, so an application that draws where the payload would land (a form designer's
+    /// outline) follows the pointer with this.
+    DragMoved {
+        /// The `Widget` registered as the drag source.
+        source: WidgetId,
+        /// The pointer, in window coordinates.
+        position: Point,
+        /// The accepting target under the pointer, if any.
+        target: Option<WidgetId>,
+    },
     /// A drag ended, by a drop, a release elsewhere, or Escape.
     DragEnded {
         /// The `Widget` registered as the drag source.
@@ -1188,6 +1202,7 @@ impl EngineEvent {
             EngineEvent::ActionChanged { .. } => EngineEventKind::ActionChanged,
             EngineEvent::ActionInvoked { .. } => EngineEventKind::ActionInvoked,
             EngineEvent::DragStarted { .. } => EngineEventKind::DragStarted,
+            EngineEvent::DragMoved { .. } => EngineEventKind::DragMoved,
             EngineEvent::DragEnded { .. } => EngineEventKind::DragEnded,
             EngineEvent::FilesDropped { .. } => EngineEventKind::FilesDropped,
             EngineEvent::UndoStackChanged { .. } => EngineEventKind::UndoStackChanged,

@@ -39,7 +39,8 @@
 //! [`Move`](crate::pointer::PointerShape::Move), for a source made with
 //! [`DragSource::moves`]) over a target that accepts the payload, and
 //! [`NoDrop`](crate::pointer::PointerShape::NoDrop) everywhere else.  Every step emits an [`EngineEvent`](crate::event::EngineEvent):
-//! `DragStarted`, `DragEnded { dropped }` and `FilesDropped`.
+//! `DragStarted`, `DragMoved { position, target }` (each time the pointer moves),
+//! `DragEnded { dropped }` and `FilesDropped`.
 //!
 //! # Examples
 //!

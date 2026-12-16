@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1.5
 title: Designing forms
-description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid; how to select, move, resize, and nudge its widgets; how to change the grid; and how the widget palette lists every registered widget type.
+description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid; how to select, move, resize, and nudge its widgets; how to change the grid; how the widget palette lists every registered widget type; and how to place widgets from it by drag and drop or click-then-click.
 ---
 
 # Designing forms
@@ -103,7 +103,7 @@ The **Palette** section, below the project drawer on the left, lists every widge
 - **Widget libraries** get a section of their own. The palette is built from the widget registry, so a library that registers its types appears without any change to Chassis: its section is titled from its type-name prefix (`acme.rating` is **Rating** in **Acme**, and `acme_charts.pie_chart` is **Pie Chart** in **Acme Charts**). See [Widget libraries](../concepts/widget-libraries.md) for writing one.
 - **Click a section's title** to expand or collapse it. **Basic** starts expanded.
 - **Type in Search widgets** to keep only the types whose name holds the text, ignoring case. Sections without a match hide and the others open; clearing the field puts every section back as it was.
-- **Press a type** to select it, and **drag** it out to carry it. Dropping it on the form to create the widget comes with drag and drop placement in a later release.
+- **Press a type** to select it, and **drag** it out to carry it onto the form. See [Placing widgets](#placing-widgets).
 
 ```mermaid
 flowchart LR
@@ -111,4 +111,35 @@ flowchart LR
     search[Search widgets] --> filter[Only matching types show]
     filter --> hide[Sections without a match hide]
     sections --> drag[Press and drag a type]
+```
+
+## Placing widgets
+
+Put a widget on the form by dragging its type from the palette, or by clicking the type and then clicking the form.
+
+![Dragging a Text Field from the palette (the design mockup): its entry is selected, and a dotted outline of a text field sits below the check box, at the pointer; the status bar reads Dragging Text Field x 100 y 194](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/610ac4d35b3372da0f4ef306ecbf3021655017d3/docs/mockups/chassis-2.png)
+
+| Gesture | What it does |
+|---|---|
+| **Drag** a type from the palette over the form | A dotted outline of the new widget, at its default size, follows the pointer and snaps to the grid. The status bar says `Dragging Text Field  x 96  y 192` |
+| **Release** over the form | Places the widget where the outline was, and selects it |
+| **Click** a type, then **click** the form | The same, without dragging. The outline follows the pointer over the form until you click; it says `Placing` instead of `Dragging` |
+| **Escape** | Cancels the drag, or the type clicked in the palette |
+| **Edit ▸ Undo** | Takes the placed widget off the form again, in one step. **Redo** puts it back |
+
+- **The outline is centered on the pointer**, and its upper left-hand corner snaps to the grid of the container it lands in (8 pixels on the default grid). Snapping to neighboring widgets comes in a later release.
+- **The widget goes into the container under the pointer**: the form itself, or a container widget on it that already holds widgets or has a layout. Off the form, the outline hides and a drop places nothing.
+- **The widget starts as its type builds it**: at its default size, and with the text its type needs set to the type's name (a new button reads `Button`, a new label `Label`). It is built through the widget registry, so it looks exactly as it will at run time.
+- **Each new widget gets a unique name**: its type's name and the first free number, such as `TextField1`, then `TextField2`. The name is its ID constant in the resource file.
+- **Placing is written to the resource file at once**, like a move, so **File ▸ Save** saves it, the window title shows `*`, and the status bar counts the new widget.
+
+```mermaid
+flowchart LR
+    drag[Drag a type] --> outline[Snapped outline follows the pointer]
+    click[Click a type] --> outline
+    outline -->|release or click on the form| place[Widget built through the registry]
+    outline -->|Escape| cancel[Nothing placed]
+    place --> file[Object and ID constant in the resource file]
+    place --> select[New widget selected]
+    file --> undo[One undo step]
 ```

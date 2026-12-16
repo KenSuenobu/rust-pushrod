@@ -223,13 +223,20 @@ impl WidgetCache {
         let _ = self.set_stacking_index(image, top);
     }
 
-    /// Moves the drag image and the `DRAG_OVER` highlight to the pointer.
+    /// Moves the drag image and the `DRAG_OVER` highlight to the pointer, and queues
+    /// [`EngineEvent::DragMoved`].
     fn dnd_update(&mut self, position: Point) {
         let Some(session) = self.dnd.active.as_ref() else {
             return;
         };
-        let (image, old) = (session.image, session.over);
+        let (source, image, old) = (session.source, session.image, session.over);
         let found = self.find_drop_target(position, image, &session.payload);
+
+        self.queue_event(Event::Engine(EngineEvent::DragMoved {
+            source,
+            position,
+            target: found,
+        }));
 
         if let Some(image) = image
             && let Some(widget) = self.get_mut(image)

@@ -234,6 +234,16 @@ impl DesignSurface {
     pub fn form(&self) -> Option<&FormHandle> {
         self.form.as_ref()
     }
+
+    /// Returns the form built on the surface, for recording a widget placed on it or taken off
+    /// it (see the [placement](super::placement) module).
+    ///
+    /// # Returns
+    ///
+    /// The form's handle; `None` when no form is shown.
+    pub fn form_mut(&mut self) -> Option<&mut FormHandle> {
+        self.form.as_mut()
+    }
 }
 
 /// Returns where the form sits on the canvas: inside its frame, under the title strip.

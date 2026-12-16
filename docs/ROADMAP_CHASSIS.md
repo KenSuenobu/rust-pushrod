@@ -806,6 +806,8 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
 
+**Status:** done (#181). `chassis/src/designer/placement.rs`: dragging a palette type over the form shows a dotted outline at the type's default size, centered on the pointer and snapped to the container's grid, with `Dragging <type>  x  y` in the status bar; dropping adds the object (with the properties its constructor requires and a unique ID symbol such as `TextField1`) to the container under the pointer, builds its widget through the registry, and selects it, as one undo step (`PlaceWidget`). Clicking a type and then the form places it too; Escape cancels either. Grid snapping only: snapping to neighbors is 3.5, and the insertion bar over a layout is 3.8. Pushrod additions: `EngineEvent::DragMoved`, `form::loader::load_object`, and `FormHandle::insert` and `remove`. Tests in `chassis/tests/placement.rs` and `pushrod-widgets/tests/drag_and_drop.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md`, `events/drag-and-drop-within-the-application.md`, `events/engine-events.md`, and `forms/loading-forms.md`.
+
 ### 3.4: Selection, move, and resize
 
 *Issue [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) · Chassis M3: form designer*

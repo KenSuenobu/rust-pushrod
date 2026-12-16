@@ -79,6 +79,8 @@ The runnable version is `pushrod-widgets/examples/form.rs`: `cargo run -p pushro
 
 Inside a callback, where you hold the widget tree but not the engine, call the loader directly with a registry of your own: `pushrod::form::loader::load(ui.widgets(), &registry, parent, &file, name)`. It builds the form the same way and returns the same handle. Chassis builds the form it designs this way.
 
+A form designer that adds an object to a form already loaded builds just that object with `pushrod::form::loader::load_object(ui.widgets(), &registry, parent, &file, name, number)`, which applies the object's properties, geometry, and flags as `load` does (but not its children), and records the new widget with `handle.insert(number, id, Some("TextField1"))`. `handle.remove(number)` forgets it again. Chassis places widgets from its palette this way.
+
 ## What the loader applies
 
 For each object, in this order:

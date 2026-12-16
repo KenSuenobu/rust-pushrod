@@ -15,6 +15,13 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.11] - 2026-12-15
+
+### Added
+
+- [#181] Chassis designer: drag or click palette types onto the form, snapped and undoable [kenji]
+- [#181] Drag and drop: `EngineEvent::DragMoved`; form loader: `load_object` and `FormHandle::insert` [kenji]
+
 ## [1.0.10] - 2026-12-16
 
 ### Added

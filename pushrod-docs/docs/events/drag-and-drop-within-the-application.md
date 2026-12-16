@@ -17,6 +17,7 @@ sequenceDiagram
     U->>S: press, then move 4 px
     S-->>A: EngineEvent::DragStarted
     U->>T: pointer enters an accepting target
+    S-->>A: EngineEvent::DragMoved { position, target } (every move)
     T-->>T: DRAG_OVER state set (highlight)
     alt release over the target
         U->>T: release
@@ -93,6 +94,7 @@ If no widget accepts `Vec<PathBuf>` there, the files are ignored and `FilesDropp
 | Event | When |
 |---|---|
 | `DragStarted { source }` | The pointer moved past the threshold from a press on a drag source. |
+| `DragMoved { source, position, target }` | The pointer moved during the drag; `position` is in window coordinates and `target` is the accepting target under it, if any. The other widgets get no pointer events during a drag, so follow the pointer with this, as a form designer does to draw where the payload would land. |
 | `DragEnded { source, target, dropped }` | The drag ended. `dropped` is `true` and `target` is set only for a drop on an accepting target. |
 | `FilesDropped { target, count }` | Files were dropped on the window from the OS. `target` is the accepting widget, if any. |
 
