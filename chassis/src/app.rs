@@ -22,7 +22,8 @@
 //!    ├── Toolbar     [New][Open][Save] | [Undo][Redo] | [Run ▶]
 //!    ├── SplitView   the workspace: the project drawer, the editor, and the inspector
 //!    │               (the drawer lists the resource file: see [`project_drawer`]; the editor
-//!    │               holds the Designer and Code tabs: see [`editor_tabs`])
+//!    │               holds the Designer and Code tabs: see [`editor_tabs`]; the Designer
+//!    │               shows the open form on the design surface: see [`surface`])
 //!    └── StatusBar   contacts.prsc | ContactDialog · 9 widgets | OkButton (Button) … | Grid 8 px
 //! ```
 //!
@@ -108,6 +109,7 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
+use crate::designer::surface::{self, DesignSurface, SurfaceIds};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::editors::files::{self, FilesEditor, FilesEditorIds};
 use crate::editors::icons::{self, IconsEditor, IconsEditorIds};
@@ -302,6 +304,8 @@ pub struct WindowIds {
     pub project_drawer: ProjectDrawerIds,
     /// The Designer and Code tabs above the editor.
     pub editor_tabs: EditorTabIds,
+    /// The design surface on the Designer page, which shows the open form.
+    pub surface: SurfaceIds,
     /// The string table editor, shown in the editor pane in place of the tabs while open.
     pub strings: StringsEditorIds,
     /// The image editor, shown in the editor pane in place of the tabs while open.
@@ -335,6 +339,8 @@ pub struct ChassisState {
     pub can_redo: bool,
     /// The editor's tabs: the active one, and each form's place in both.
     pub editor: EditorTabs,
+    /// The design surface: its grid, and the form built on it.
+    pub designer: DesignSurface,
     /// The last command run, from a menu, the toolbar, or a shortcut.
     pub last_command: Option<Command>,
     /// The message in the status bar's last field; empty for none.
@@ -526,6 +532,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let workspace = workspace::build(engine);
     let project_drawer = project_drawer::build(engine, workspace.project);
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
+    let surface_ids = surface::build(engine, editor_tabs.designer);
     let strings_editor = strings::build(engine, workspace.editor);
     let images_editor = images::build(engine, workspace.editor);
     let icons_editor = icons::build(engine, workspace.editor);
@@ -562,6 +569,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             workspace,
             project_drawer,
             editor_tabs,
+            surface: surface_ids,
             strings: strings_editor,
             images: images_editor,
             icons: icons_editor,
@@ -576,6 +584,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         can_undo: false,
         can_redo: false,
         editor: EditorTabs::new(),
+        designer: DesignSurface::new(),
         last_command: None,
         message: String::new(),
         project: None,
@@ -614,6 +623,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 state.last_command = Some(command);
                 state.editor.switch();
                 editor_tabs::show(ui.widgets(), &state.ids.editor_tabs, &state.editor);
+            }
+            Command::ToggleGrid | Command::LargerGrid | Command::SmallerGrid => {
+                state.last_command = Some(command);
+                change_grid(state, ui.widgets(), command);
             }
             Command::New => {
                 state.last_command = Some(command);
@@ -918,7 +931,61 @@ pub fn set_open_form(
         .as_ref()
         .map(|form| (ResourceKind::Forms, form.name.clone()));
     state.status.form = form;
+    show_designed_form(state, host);
     refresh(host, state);
+}
+
+/// Builds the open form on the design surface, in design mode, or empties the surface when no
+/// form is open.  A form that cannot be built leaves the surface empty, and the status bar says
+/// why.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
+    let name = state.status.form.as_ref().map(|form| form.name.clone());
+
+    if let Err(error) = surface::open(
+        host.widgets(),
+        &state.ids.surface,
+        &mut state.designer,
+        state.resources.as_ref(),
+        name.as_deref(),
+    ) {
+        state.message = format!("{}: {error}", name.unwrap_or_default());
+    }
+}
+
+/// Runs **Show Grid**, **Larger Grid**, or **Smaller Grid**: changes the design surface's grid,
+/// redraws it, and shows the new size, or that the grid is hidden, in the status bar.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `cache` - The widget cache.
+/// * `command` - The grid command.
+pub fn change_grid(state: &mut ChassisState, cache: &mut WidgetCache, command: Command) {
+    match command {
+        Command::ToggleGrid => {
+            state.designer.toggle_grid();
+        }
+        Command::LargerGrid => {
+            state.designer.larger_grid();
+        }
+        Command::SmallerGrid => {
+            state.designer.smaller_grid();
+        }
+        _ => return,
+    }
+
+    surface::show(cache, &state.ids.surface, &state.designer);
+    state.message = if state.designer.grid_visible() {
+        String::new()
+    } else {
+        "Grid hidden".to_string()
+    };
+    set_grid(state, cache, state.designer.grid());
 }
 
 /// Opens a resource in its editor, as a double-click in the project drawer does.  A form opens

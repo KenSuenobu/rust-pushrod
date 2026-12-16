@@ -66,7 +66,7 @@ flowchart LR
 
 ![The Chassis window with the inspector hidden: the editor reaches the right-hand edge of the window](/img/screenshots/chassis-no-inspector.png)
 
-The panes are empty for now apart from their captions and the editor's tabs; the project tree, the widget palette, the design surface, the code editor, and the inspector's properties arrive in later releases.
+The Designer tab shows the open form on the design surface (see [Designing forms](./designing-forms.md)). The widget palette, the code editor, and the inspector's properties arrive in later releases.
 
 ## Designer and Code tabs
 
@@ -109,7 +109,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 |---|---|
 | **File** | New, Open, Save |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Select All |
-| **View** | Toggle Inspector, Switch Tab |
+| **View** | Toggle Inspector, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
 | **Form** | Bring to Front, Send to Back, Align |
 | **Project** | Generate Code, Check Project |
 | **Run** | Run |

@@ -166,7 +166,7 @@ The design surface (168) needs the canvas view, the widget palette (169) the too
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 168 | ⬜ [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | 3.1 · `chassis` | ? | Design surface |
+| 168 | ✅ [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | 3.1 · `chassis` | ? | Design surface |
 | 169 | ⬜ [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) | 3.2 · `chassis` | ? | Widget palette |
 | 170 | ⬜ [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) | 3.4 · `chassis` | ? | Selection, move, and resize |
 | 171 | ⬜ [#181](https://github.com/KenSuenobu/rust-pushrod/issues/181) | 3.3 · `chassis` | ? | Drag and drop placement |
@@ -467,7 +467,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 165 | ✅ [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) | 2.6 · `extra-widgets` | ? | Tool palette (grid of tool buttons) |
 | 166 | ✅ [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256) | 4.9 · `extra-widgets` | ? | Breadcrumb bar (path control) |
 | 167 | ✅ [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304) | 4.14 · `extra-widgets` | ? | Canvas view (zoomable surface of items) |
-| 168 | ⬜ [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | 3.1 · `chassis` | ? | Design surface |
+| 168 | ✅ [#178](https://github.com/KenSuenobu/rust-pushrod/issues/178) | 3.1 · `chassis` | ? | Design surface |
 | 169 | ⬜ [#179](https://github.com/KenSuenobu/rust-pushrod/issues/179) | 3.2 · `chassis` | ? | Widget palette |
 | 170 | ⬜ [#180](https://github.com/KenSuenobu/rust-pushrod/issues/180) | 3.4 · `chassis` | ? | Selection, move, and resize |
 | 171 | ⬜ [#181](https://github.com/KenSuenobu/rust-pushrod/issues/181) | 3.3 · `chassis` | ? | Drag and drop placement |
@@ -3249,9 +3249,9 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Show on video:**
 
-- [ ] Forms look exactly as at run time
-- [ ] Widgets don't react in the designer
-- [ ] Grid size and visibility adjustable
+- [x] Forms look exactly as at run time
+- [x] Widgets don't react in the designer
+- [x] Grid size and visibility adjustable
 
 ### Step 169: Widget palette
 

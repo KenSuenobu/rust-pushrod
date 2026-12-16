@@ -77,6 +77,8 @@ The runnable version is `pushrod-widgets/examples/form.rs`: `cargo run -p pushro
 
 `Engine::load_form_into(parent, &file, name)` loads the form as a child of another widget (a tab page, a container) instead of the window's root.
 
+Inside a callback, where you hold the widget tree but not the engine, call the loader directly with a registry of your own: `pushrod::form::loader::load(ui.widgets(), &registry, parent, &file, name)`. It builds the form the same way and returns the same handle. Chassis builds the form it designs this way.
+
 ## What the loader applies
 
 For each object, in this order:

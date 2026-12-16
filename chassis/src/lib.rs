@@ -23,6 +23,7 @@ pub mod app;
 pub mod cli;
 pub mod codegen;
 pub mod commands;
+pub mod designer;
 pub mod editor_tabs;
 pub mod editors;
 pub mod name_prompt;

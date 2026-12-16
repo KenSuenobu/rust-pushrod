@@ -24,6 +24,7 @@
 //! shows the image editor previewing an image at 1x and 2x, and `--icons` the icon editor
 //! showing an icon with a selected image; both add the repository's sample PNG files to the
 //! project first.  `--files` shows the file editor previewing a fictional license.
+//! `--designer` selects the OK button on the design surface, as a click on it does.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -40,6 +41,7 @@
 //! cargo run -p chassis --example screenshot -- chassis-images-editor.png --images
 //! cargo run -p chassis --example screenshot -- chassis-icons-editor.png --icons
 //! cargo run -p chassis --example screenshot -- chassis-files-editor.png --files
+//! cargo run -p chassis --example screenshot -- chassis-designer.png --designer
 //! ```
 
 use std::process::ExitCode;
@@ -53,12 +55,12 @@ use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
-use pushrod::form::FormFile;
 use pushrod::form::format::ObjectRecord;
 use pushrod::form::resources::{AlertKind, AlertResource, IconResource, MenuKind, MenuResource};
+use pushrod::form::{FormFile, FormValue, Property};
 use pushrod::geometry::point;
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
-use pushrod::widget::WidgetId;
+use pushrod::widget::{Behavior, WidgetId};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::expander::Expander;
@@ -163,8 +165,39 @@ const SAMPLE_STRINGS: [(&str, &str); 12] = [
     ("ABOUT_TEXT", "Contacts 1.0, a sample application"),
 ];
 
+/// The widgets on the sample `ContactDialog`, as in the mockup: type, text, and rectangle
+/// (x, y, width, height) on the form.  The text fields hold fictional sample data.
+const SAMPLE_DIALOG: [(&str, &str, [i32; 4]); 10] = [
+    ("pushrod.text", "Name:", [22, 48, 70, 20]),
+    ("pushrod.text_field", "Jane Doe", [96, 46, 290, 22]),
+    ("pushrod.text", "E-mail:", [22, 82, 70, 20]),
+    (
+        "pushrod.text_field",
+        "jane.doe@example.com",
+        [96, 80, 290, 22],
+    ),
+    ("pushrod.text", "Phone:", [22, 117, 70, 20]),
+    ("pushrod.text_field", "555-0100", [96, 115, 290, 22]),
+    (
+        "pushrod.check_box",
+        "Send me product updates",
+        [96, 154, 220, 20],
+    ),
+    ("pushrod.separator", "", [15, 192, 395, 1]),
+    ("pushrod.button", "Cancel", [221, 220, 86, 28]),
+    ("pushrod.button", "OK", [320, 220, 90, 28]),
+];
+
+/// The size of the sample `ContactDialog`, in pixels.
+const SAMPLE_DIALOG_SIZE: (u32, u32) = (424, 288);
+
+/// The object number of the sample `ContactDialog`'s OK button: the last of its widgets, after
+/// `MainForm` and the dialog itself.
+const SAMPLE_OK_BUTTON: u32 = SAMPLE_DIALOG.len() as u32 + 1;
+
 /// Builds the mockup's fictional resource file, `contacts.prsc`: the forms `MainForm` and
-/// `ContactDialog` (nine widgets), a menu, twelve strings, `logo.png`, and four icons.
+/// `ContactDialog` (the mockup's dialog, [`SAMPLE_DIALOG`]), a menu, twelve strings, `logo.png`,
+/// and four icons.
 ///
 /// # Returns
 ///
@@ -175,10 +208,35 @@ fn sample_resources() -> FormFile {
 
     file.add_form("MainForm", main);
 
-    let dialog = file.add_object(None, ObjectRecord::new("pushrod.panel"));
+    let mut dialog = ObjectRecord::new("pushrod.panel");
 
-    for _ in 0..9 {
-        file.add_object(Some(dialog), ObjectRecord::new("pushrod.button"));
+    (dialog.width, dialog.height) = SAMPLE_DIALOG_SIZE;
+
+    let dialog = file.add_object(None, dialog);
+
+    for (type_name, text, [x, y, width, height]) in SAMPLE_DIALOG {
+        let mut widget = ObjectRecord::new(type_name);
+
+        (widget.x, widget.y) = (x, y);
+        (widget.width, widget.height) = (width as u32, height as u32);
+
+        if !text.is_empty() {
+            widget
+                .properties
+                .push(Property::named("text", FormValue::Text(text.to_string())));
+        }
+
+        if type_name == "pushrod.check_box" {
+            widget
+                .properties
+                .push(Property::named("checked", FormValue::Bool(true)));
+        }
+
+        if text == "OK" {
+            widget.behavior = u32::from(Behavior::DEFAULT_ACTION.bits());
+        }
+
+        file.add_object(Some(dialog), widget);
     }
 
     file.add_form("ContactDialog", dialog);
@@ -246,6 +304,8 @@ struct Extras {
     icons: bool,
     /// Open the file editor on the sample `LICENSE`.
     files: bool,
+    /// Select the OK button on the design surface.
+    designer: bool,
 }
 
 /// Renders the window and saves it.
@@ -258,7 +318,8 @@ fn main() -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
-             [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files]"
+             [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
+             [--designer]"
         );
         return ExitCode::FAILURE;
     };
@@ -281,6 +342,7 @@ fn main() -> ExitCode {
         images: args.iter().any(|a| a == "--images"),
         icons: args.iter().any(|a| a == "--icons"),
         files: args.iter().any(|a| a == "--files"),
+        designer: args.iter().any(|a| a == "--designer"),
     };
 
     match render(path, extras) {
@@ -321,6 +383,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         images: show_images,
         icons: show_icons,
         files: show_files,
+        designer,
     } = extras;
 
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
@@ -380,7 +443,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         &mut engine,
         Some(OpenForm {
             name: "ContactDialog".to_string(),
-            widgets: 9,
+            widgets: SAMPLE_DIALOG.len(),
         }),
     );
     app::set_selection(
@@ -390,11 +453,20 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
             name: "OkButton".to_string(),
             type_name: "Button".to_string(),
             x: 320,
-            y: 230,
+            y: 220,
             width: 90,
             height: 28,
         }),
     );
+
+    if designer
+        && let Some(ok) = state
+            .designer
+            .form()
+            .and_then(|form| form.id(SAMPLE_OK_BUTTON))
+    {
+        engine.widgets().set_design_selection(&[ok]);
+    }
 
     engine.run_idle(&mut state);
 

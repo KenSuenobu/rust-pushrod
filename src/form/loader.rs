@@ -550,6 +550,36 @@ fn stored_validation(
 
 /// Loads a form into the widget tree.
 ///
+/// [`Engine::load_form_into`](crate::engine::Engine::load_form_into) calls this with the engine's
+/// own registry.  A form designer that builds forms from inside a callback, where it holds only
+/// the widget tree, calls it directly with a registry of its own.
+///
+/// # Examples
+///
+/// ```rust
+/// use pushrod::cache::WidgetCache;
+/// use pushrod::form::{FormFile, ObjectRecord};
+/// use pushrod::form::loader::load;
+/// use pushrod::geometry::size;
+/// use pushrod::registry::WidgetRegistry;
+/// use pushrod::root_widget::RootWidget;
+///
+/// let mut registry = WidgetRegistry::new();
+///
+/// registry.register("demo.box", |_| Ok(Box::new(RootWidget::new(size(40, 20)))));
+///
+/// let mut file = FormFile::new();
+/// let root = file.add_object(None, ObjectRecord::new("demo.box"));
+///
+/// file.add_form("Main", root);
+///
+/// let mut cache = WidgetCache::new();
+/// let window = cache.add(Box::new(RootWidget::new(size(320, 200))));
+/// let handle = load(&mut cache, &registry, window, &file, "Main").unwrap();
+///
+/// assert!(cache.get(handle.root()).is_some());
+/// ```
+///
 /// # Arguments
 ///
 /// * `cache` - The widget tree to add to.
@@ -567,7 +597,7 @@ fn stored_validation(
 ///
 /// Returns an error if the file is inconsistent, the form or a widget type is unknown, a property
 /// is missing or invalid, or `parent` does not exist.  The tree is unchanged on error.
-pub(crate) fn load(
+pub fn load(
     cache: &mut crate::cache::WidgetCache,
     registry: &WidgetRegistry,
     parent: WidgetId,
