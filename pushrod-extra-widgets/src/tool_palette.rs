@@ -34,6 +34,9 @@
 //!   with the item's name ([`ToolDragImage`]) follows the pointer.
 //! - **Keyboard:** the palette takes the focus; the arrow keys move a dotted outline from item
 //!   to item, and Space or Return activates the item under it.
+//! - **Look:** [`ToolPalette::lines`]`(false)` leaves out the lines around cells and rows, so
+//!   a list lies flat like a list view's rows, and [`ToolPalette::row_height`] sets how tall a
+//!   list row is ([`ROW_HEIGHT`] by default).  Chassis's widget palette uses both.
 //! - **Filter:** [`ToolPalette::set_filter`] narrows the items to those whose name contains a
 //!   text (pair it with a text field); a group whose items are all hidden loses its header too.
 //!
@@ -520,6 +523,10 @@ pub struct ToolPalette {
     mode: ToolMode,
     /// The side of a grid cell.
     cell_size: u32,
+    /// The height of a row in the list layout, lines not included.
+    row_height: u32,
+    /// `true` to draw the one-pixel lines around cells and list rows.
+    lines: bool,
     /// The text the names must contain; empty shows every item.
     filter: String,
     /// The selected item (Select and Drag modes).
@@ -578,6 +585,8 @@ impl ToolPalette {
             layout: ToolLayout::default(),
             mode: ToolMode::default(),
             cell_size: DEFAULT_CELL_SIZE,
+            row_height: ROW_HEIGHT,
+            lines: true,
             filter: String::new(),
             selected: None,
             cursor: None,
@@ -636,6 +645,37 @@ impl ToolPalette {
     #[must_use]
     pub fn cell_size(mut self, cell_size: u32) -> Self {
         self.set_cell_size(cell_size);
+        self
+    }
+
+    /// Sets the height of a row in the list layout.
+    ///
+    /// # Arguments
+    ///
+    /// * `row_height` - The height, in pixels; at least 8.  [`ROW_HEIGHT`] by default.
+    ///
+    /// # Returns
+    ///
+    /// The palette, for chaining.
+    #[must_use]
+    pub fn row_height(mut self, row_height: u32) -> Self {
+        self.set_row_height(row_height);
+        self
+    }
+
+    /// Sets whether the cells and list rows have one-pixel lines around them.  Without them, a
+    /// list lies flat on its background, like a list view's rows; header rows keep their lines.
+    ///
+    /// # Arguments
+    ///
+    /// * `lines` - `false` to leave the lines out.  `true` by default.
+    ///
+    /// # Returns
+    ///
+    /// The palette, for chaining.
+    #[must_use]
+    pub fn lines(mut self, lines: bool) -> Self {
+        self.set_lines(lines);
         self
     }
 
@@ -872,6 +912,44 @@ impl ToolPalette {
     /// * `cell_size` - The side, in pixels; at least 8.
     pub fn set_cell_size(&mut self, cell_size: u32) {
         self.cell_size = cell_size.max(8);
+        self.changed();
+    }
+
+    /// Returns the height of a row in the list layout.
+    ///
+    /// # Returns
+    ///
+    /// The height, in pixels, lines not included.
+    pub fn get_row_height(&self) -> u32 {
+        self.row_height
+    }
+
+    /// Sets the height of a row in the list layout.
+    ///
+    /// # Arguments
+    ///
+    /// * `row_height` - The height, in pixels; at least 8.
+    pub fn set_row_height(&mut self, row_height: u32) {
+        self.row_height = row_height.max(8);
+        self.changed();
+    }
+
+    /// Returns whether the cells and list rows have one-pixel lines around them.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the lines are drawn.
+    pub fn has_lines(&self) -> bool {
+        self.lines
+    }
+
+    /// Sets whether the cells and list rows have one-pixel lines around them.
+    ///
+    /// # Arguments
+    ///
+    /// * `lines` - `false` to leave the lines out.
+    pub fn set_lines(&mut self, lines: bool) {
+        self.lines = lines;
         self.changed();
     }
 
@@ -1154,9 +1232,11 @@ impl ToolPalette {
                                 rect
                             }
                             ToolLayout::List => {
-                                let rect = Rect::new(0, y, full, ROW_HEIGHT + 1);
+                                // Rows without lines do not share one, so they do not overlap.
+                                let line = u32::from(self.lines);
+                                let rect = Rect::new(0, y, full, self.row_height + line);
 
-                                y += ROW_HEIGHT as i32;
+                                y += self.row_height as i32;
                                 rect
                             }
                         };
@@ -1551,10 +1631,13 @@ impl Widget for ToolPalette {
                     } else {
                         (BACKGROUND, INK)
                     };
-                    let face = inner(rect);
+                    let face = if self.lines { inner(rect) } else { rect };
 
                     p.fill_rect(face, fill);
-                    p.rect(rect, INK);
+
+                    if self.lines {
+                        p.rect(rect, INK);
+                    }
 
                     match self.layout {
                         ToolLayout::Grid { .. } => {
@@ -1989,6 +2072,36 @@ mod tests {
             Some(Rect::new(0, 20 + 26, DEFAULT_LIST_WIDTH, ROW_HEIGHT + 1))
         );
         assert_eq!(palette.get_size().w, DEFAULT_LIST_WIDTH);
+    }
+
+    #[test]
+    fn a_list_without_lines_has_rows_of_its_own_height() {
+        let palette = ToolPalette::new()
+            .layout(ToolLayout::List)
+            .lines(false)
+            .row_height(20)
+            .item(ToolItem::text("Label", "A"))
+            .item(ToolItem::text("Button", "B"));
+
+        assert!(!palette.has_lines());
+        assert_eq!(palette.get_row_height(), 20);
+        assert_eq!(
+            palette.item_rect(1),
+            Some(Rect::new(0, 20, DEFAULT_LIST_WIDTH, 20))
+        );
+        assert_eq!(palette.content_size(DEFAULT_LIST_WIDTH).h, 40);
+        assert_eq!(palette.get_size().h, 40);
+    }
+
+    #[test]
+    fn rows_are_at_least_eight_pixels_tall() {
+        let mut palette = ToolPalette::new().layout(ToolLayout::List);
+
+        assert!(palette.has_lines());
+        assert_eq!(palette.get_row_height(), ROW_HEIGHT);
+
+        palette.set_row_height(2);
+        assert_eq!(palette.get_row_height(), 8);
     }
 
     #[test]

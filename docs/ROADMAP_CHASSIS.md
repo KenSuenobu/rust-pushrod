@@ -774,12 +774,14 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Acceptance Criteria.**
 
-- All registered types listed and searchable
-- A widget library added to the project appears in the palette
+- [x] All registered types listed and searchable
+- [x] A widget library added to the project appears in the palette
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 1.2 ([#169](https://github.com/KenSuenobu/rust-pushrod/issues/169)); Pushrod: Pushrod 6.1 [#60](https://github.com/KenSuenobu/rust-pushrod/issues/60) Widget registry and factory, Pushrod 1.22 [#131](https://github.com/KenSuenobu/rust-pushrod/issues/131) Widget libraries: extend or replace pushrod-widgets; Extra widgets: extra-widgets 2.6 [#42](https://github.com/KenSuenobu/rust-pushrod/issues/42) Tool palette (grid of tool buttons)
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#179). `chassis/src/designer/palette.rs` (`WidgetPalette`, `PaletteEntry`, `Category`, `groups`, `build`, `search`): the Palette section holds a **Search widgets** field and one expander per category with types (Basic, Values, Containers, Lists, Layouts, then one per widget library, titled from its type-name prefix), each a tool palette in its List layout and Drag mode with 16 px icons from `chassis/assets/palette`. Searching hides the sections without a match and opens the others; clearing it restores them. Extra-widgets addition: `ToolPalette::lines` and `ToolPalette::row_height`, for the mockup's flat rows. Tests in `chassis/tests/palette.rs` (with the example `acme` library); `chassis/examples/screenshot.rs --designer` renders it. Docs: `pushrod-docs/docs/chassis/designing-forms.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
 
