@@ -255,6 +255,10 @@ pub const UNREGISTERED: &[(&str, &str)] = &[
         "TableView",
         "needs a model and columns, which properties cannot supply",
     ),
+    (
+        "TextArea",
+        "a multi-line editor created in code; forms do not save it yet",
+    ),
     ("Toolbar", "built from tool items in code"),
 ];
 

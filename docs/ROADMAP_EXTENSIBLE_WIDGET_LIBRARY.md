@@ -67,7 +67,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 
 **What holds the tag:** #484, #68, #485, the checks by hand, and any open issue labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). The other open items only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1. Bugs found before the tag without the `1.0-blocker` label go to 1.0.1.
 
-**In 1.1** (milestone **Pushrod 1.1**): the standard widgets the Chassis MVP needs, each an addition to 1.0: choice button 3.6 (#44, done), multi-line text area 2.18 (#87), context menus 2.19 (#88, done), and the text field's menu 2.26 (#443, done).
+**In 1.1** (milestone **Pushrod 1.1**): the standard widgets the Chassis MVP needs, each an addition to 1.0: choice button 3.6 (#44, done), multi-line text area 2.18 (#87, done), context menus 2.19 (#88, done), and the text field's menu 2.26 (#443, done).
 
 **Decisions.**
 
@@ -763,7 +763,7 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### 1.19 (#112): Input method (IME) support: composition text and candidate window
 
-**Status:** done (#112) for `TextField`; the text area gets it when it exists (#87). `InputEvent::Composition` and `Event::TextComposing` carry the composition to the focused widget, which draws it underlined and keeps it out of its text; `CompositionStarted/Updated/Ended` engine events report it; `Widget::text_input_rect` and `Backend::set_text_input_rect` place the platform candidate window at the caret. Headless tests cover the logic; a Japanese and Chinese IME check on real platforms is still to be done by hand with the gallery.
+**Status:** done (#112) for `TextField`, and for `TextArea` (#87). `InputEvent::Composition` and `Event::TextComposing` carry the composition to the focused widget, which draws it underlined and keeps it out of its text; `CompositionStarted/Updated/Ended` engine events report it; `Widget::text_input_rect` and `Backend::set_text_input_rect` place the platform candidate window at the caret. Headless tests cover the logic; a Japanese and Chinese IME check on real platforms is still to be done by hand with the gallery.
 
 **Problem Statement.** Chinese, Japanese, and Korean users type through an input method: keystrokes produce composition (pre-edit) text that is shown underlined until committed, and the platform shows a candidate list near the caret. Without this, text fields are unusable for a large share of users.
 
@@ -1418,6 +1418,8 @@ A sliding on/off switch for settings that take effect immediately. **Widget road
 **Dependencies.** Requires 1.1 (#19), 1.6 (#22).
 
 ### 2.18 (#87): Multi-line text area
+
+**Status:** done (#87). `pushrod_widgets::text_area::{TextArea, TextPosition}`: the text is a list of lines, each wrapped into rows after spaces (`text_area::wrap`); a line is wrapped again only when it changes (or the width or font does), and only the rows in view are drawn, so 10,000 lines scroll smoothly. Caret and selection across lines, the key bindings' editing commands plus Return, Up/Down (keeping the column), Page Up/Down and the text's ends; clipboard and primary selection; undo through the engine's stack and the `text` property; input-method composition drawn at the caret; `read_only` mode and `append` for logs (the view follows the end while it shows). The area scrolls itself with a scroll bar drawn at its right edge. Emits `TextChanged`, `EditingFinished` (focus loss), and `ViewportChanged`. Tests in `pushrod-widgets/tests/text_area.rs`; a showcase page. Docs: `pushrod-docs/docs/widgets/text-area.md`.
 
 Multi-line plain-text editing with scrolling, selection, clipboard, and undo. **Widget roadmap:** [`docs/widgets/text-area.md`](widgets/text-area.md) (look, behavior, events, acceptance criteria).
 

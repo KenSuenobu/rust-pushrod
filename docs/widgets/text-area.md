@@ -53,8 +53,8 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Editing, selection, clipboard, undo
-- [ ] Smooth with 10,000 lines
+- [x] Editing, selection, clipboard, undo
+- [x] Smooth with 10,000 lines
 
 ## Depends on
 

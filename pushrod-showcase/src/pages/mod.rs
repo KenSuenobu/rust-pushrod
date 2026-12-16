@@ -63,6 +63,7 @@ mod system_preferences;
 mod tab_view;
 mod table_view;
 mod text;
+mod text_area;
 mod text_field;
 mod toolbar;
 mod tooltip;
@@ -112,6 +113,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(resources_by_id::ResourcesByIdPage);
     registry.register(design_mode::DesignModePage);
     registry.register(text_field::TextFieldPage);
+    registry.register(text_area::TextAreaPage);
     registry.register(status_bar::StatusBarPage);
     registry.register(icon_widget::IconWidgetPage);
     registry.register(file_chooser::FileChooserPage);
