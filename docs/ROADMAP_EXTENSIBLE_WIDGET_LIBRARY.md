@@ -67,7 +67,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 
 **What holds the tag:** #484, #68, #485, the checks by hand, and any open issue labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). The other open items only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1. Bugs found before the tag without the `1.0-blocker` label go to 1.0.1.
 
-**In 1.1** (milestone **Pushrod 1.1**): the standard widgets the Chassis MVP needs, each an addition to 1.0: choice button 3.6 (#44, done), multi-line text area 2.18 (#87, done), context menus 2.19 (#88), and the text field's menu 2.26 (#443).
+**In 1.1** (milestone **Pushrod 1.1**): the standard widgets the Chassis MVP needs, each an addition to 1.0: choice button 3.6 (#44, done), multi-line text area 2.18 (#87, done), context menus 2.19 (#88, done), and the text field's menu 2.26 (#443, done).
 
 **Decisions.**
 
@@ -1427,6 +1427,8 @@ Multi-line plain-text editing with scrolling, selection, clipboard, and undo. **
 
 ### 2.19 (#88): Context menus
 
+**Status:** done (#88). `pushrod_widgets::menu::{ContextMenus, open_context_menu}`: `Engine::set_context_menu(id, menu)` and `Engine::on_context_menu(id, |state, ui, at| -> Option<Menu>)` open a `Menu` at the pointer in the overlay layer. The core emits `ContextMenuRequested { id, position }` on a secondary click, on a long press on a touch screen (`TouchGesture::LongPress`, half a second), and on the new `Key::Menu` (or Shift+F10); `Engine::on_context_request` runs a callback for it, and a request over a widget with none goes to its nearest ancestor that has one. A context menu moves itself to stay inside the window. Tests in `pushrod-widgets/tests/context_menu.rs` and `src/cache/touch.rs`; a showcase page. Docs: `pushrod-docs/docs/widgets/context-menu.md`.
+
 Right-click (or long-press) pop-up menus for a widget. **Widget roadmap:** [`docs/widgets/context-menu.md`](widgets/context-menu.md) (look, behavior, events, acceptance criteria).
 
 **Dependencies.** Requires 2.11 (#37), 9.4 (#96).
@@ -1587,6 +1589,7 @@ It is hidden when focus leaves.
 
 **Documentation.** Update `pushrod-docs/docs/widgets/text-field.md` (and `pushrod-docs/docs/guides/text-input-and-ime.md` where it applies) for the behavior that changed, including every new setting and its default.
 
+**Status:** done (#443). `TextField` is a composite whose `menu` part is a `Menu` (Cut, Copy, Paste, Delete, separator, Select All); `TextField::context_menu(bool)` and the `context_menu` property turn it off. The field receives `ContextMenuRequested` (the engine offers it unless the application answers it with `set_context_menu` or `on_context_menu`), and `EventCtx::request_clipboard_check` makes the engine call `Backend::has_clipboard_text` (never a read). Tests in `pushrod-widgets/tests/text_field_context_menu.rs`. Docs: `pushrod-docs/docs/widgets/text-field.md`.
 
 ### 2.27 (#488): File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else
 

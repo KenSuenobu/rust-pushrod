@@ -144,8 +144,8 @@ The standard widgets the Chassis MVP needs. Each is an addition to 1.0.
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 177 | ✅ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
-| 178 | ⬜ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
-| 179 | ⬜ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
+| 178 | ✅ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
+| 179 | ✅ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
 | 215 | ✅ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area (*pulled forward*) |
 
 ### Chassis MVP
@@ -481,8 +481,8 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 177 | ✅ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
-| 178 | ⬜ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
-| 179 | ⬜ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
+| 178 | ✅ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
+| 179 | ✅ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
 | 180 | ⬜ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
 | 181 | ⬜ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
 | 182 | ⬜ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
@@ -3407,12 +3407,12 @@ Property inspector, events menu and indicators, handler creation, and the code v
 
 **Show on video:**
 
-- [ ] Right-clicking a selection in a normal field opens the menu at the pointer; Copy puts the selection on the system clipboard.
-- [ ] In a masked field, Cut and Copy are disabled; Paste and Select All work.
-- [ ] Paste is disabled when the clipboard holds no text, and opening the menu reads no clipboard contents (checked with the headless backend's read counter).
-- [ ] Shortcuts show Cmd on macOS and Ctrl elsewhere.
-- [ ] `context_menu(false)` opens nothing.
-- [ ] Goldens for both menus in the mockup.
+- [x] Right-clicking a selection in a normal field opens the menu at the pointer; Copy puts the selection on the system clipboard.
+- [x] In a masked field, Cut and Copy are disabled; Paste and Select All work.
+- [x] Paste is disabled when the clipboard holds no text, and opening the menu reads no clipboard contents (checked with the headless backend's read counter).
+- [x] Shortcuts show Cmd on macOS and Ctrl elsewhere.
+- [x] `context_menu(false)` opens nothing.
+- [x] Goldens for both menus in the mockup.
 
 ### Step 180: Chassis: Code editor crate and editing core
 

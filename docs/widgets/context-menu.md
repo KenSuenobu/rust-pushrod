@@ -52,8 +52,8 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Opens on secondary click, long-press, and Menu key
-- [ ] Dynamic menus via callback
+- [x] Opens on secondary click, long-press, and Menu key
+- [x] Dynamic menus via callback
 
 ## Depends on
 

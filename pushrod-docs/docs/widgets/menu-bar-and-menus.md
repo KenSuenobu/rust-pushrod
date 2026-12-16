@@ -245,7 +245,10 @@ While a menu is open it receives every key; the keyboard focus does not move, an
 
 - Menus that would open past the edge of the window are not moved back inside it yet.
 - Icons on items arrive with the icon widget.
-- Context menus (a `Menu` opened at the pointer) are a separate widget, built on the same `Menu`.
+
+## See also
+
+- [Context menus](context-menu.md) open a `Menu` at the pointer on a right click, a long press, or the Menu key.
 
 ## Try it
 

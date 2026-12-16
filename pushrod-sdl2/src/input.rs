@@ -47,6 +47,7 @@ pub(crate) fn to_key(code: Keycode) -> Key {
         Keycode::Return => Key::Return,
         Keycode::KpEnter => Key::KpEnter,
         Keycode::Escape => Key::Escape,
+        Keycode::Application => Key::Menu,
         Keycode::Backspace => Key::Backspace,
         Keycode::Delete => Key::Delete,
         Keycode::Insert => Key::Insert,

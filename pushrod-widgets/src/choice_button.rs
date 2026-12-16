@@ -1415,7 +1415,7 @@ fn plain(text: &str) -> String {
 /// # Returns
 ///
 /// The offset to use, relative to the button.
-fn fit(parent_at: i32, offset: i32, length: u32, window: u32) -> i32 {
+pub(crate) fn fit(parent_at: i32, offset: i32, length: u32, window: u32) -> i32 {
     let far = window as i32 - length as i32 - parent_at;
     let near = -parent_at;
 

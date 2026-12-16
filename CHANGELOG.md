@@ -15,11 +15,23 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.6] - 2026-12-15
+## [1.0.8] - 2026-12-15
 
 ### Added
 
 - [#87] Text area: multi-line text with wrapping, selection, clipboard, undo, and logs [kenji]
+
+## [1.0.7] - 2026-12-15
+
+### Added
+
+- [#443] Text field context menu: Cut, Copy, Paste, Delete, and Select All [kenji]
+
+## [1.0.6] - 2026-12-15
+
+### Added
+
+- [#88] Context menus: open a `Menu` on right click, long press, or the Menu key, static or built by a callback [kenji]
 
 ## [1.0.5] - 2026-12-15
 
