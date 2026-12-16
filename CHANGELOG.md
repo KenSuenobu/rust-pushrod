@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-15
+
+### Added
+
+- [#87] Text area: multi-line text with wrapping, selection, clipboard, undo, and logs [kenji]
+
 ## [1.0.5] - 2026-12-15
 
 ### Added

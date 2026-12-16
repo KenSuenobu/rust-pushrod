@@ -56,6 +56,7 @@ pub use crate::table_view::{
     ColumnResized, SortChanged, TableColumn, TableModel, TableView, TableViewParts, VecTable,
 };
 pub use crate::text::Text;
+pub use crate::text_area::{TextArea, TextPosition};
 pub use crate::text_field::validate::{Mask, Validator, Validity};
 pub use crate::text_field::{Accessory, IntegerField, NumberField, TextField};
 pub use crate::toolbar::{ToolButtonStyle, Toolbar, ToolbarParts};
