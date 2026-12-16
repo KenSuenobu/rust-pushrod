@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1.5
 title: Designing forms
-description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid; how to select, move, resize, and nudge its widgets; how they snap to the grid and to each other, and how to align and distribute them; how to change the grid; how the widget palette lists every registered widget type; and how to place widgets from it by drag and drop or click-then-click.
+description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid; how to select, move, resize, and nudge its widgets; how they snap to the grid and to each other, and how to align and distribute them; how to change the grid; how the widget palette lists every registered widget type; and how to place widgets from it by drag and drop or click-then-click; and how to nest widgets in group boxes, bring them to the front or send them to the back, and set the Tab order.
 ---
 
 # Designing forms
@@ -169,7 +169,7 @@ Put a widget on the form by dragging its type from the palette, or by clicking t
 | **Edit ▸ Undo** | Takes the placed widget off the form again, in one step. **Redo** puts it back |
 
 - **The outline is centered on the pointer**, then snaps as a dragged widget does (see [Snapping and alignment](#snapping-and-alignment)): to the edges and centers of the widgets already in the container it lands in, and of the container, within 4 pixels, with a dotted guide; otherwise its upper left-hand corner to the grid (8 pixels on the default grid). Hold **Alt** to place it exactly at the pointer; the status bar then leaves out `Snaps to grid and to neighbors`.
-- **The widget goes into the container under the pointer**: the form itself, or a container widget on it that already holds widgets or has a layout. Off the form, the outline hides and a drop places nothing.
+- **The widget goes into the container under the pointer**: the form itself, a group box, frame, or panel (even an empty one), or another widget on it that already holds widgets or has a layout. Off the form, the outline hides and a drop places nothing. See [Containers, z-order, and tab order](#containers-z-order-and-tab-order).
 - **The widget starts as its type builds it**: at its default size, and with the text its type needs set to the type's name (a new button reads `Button`, a new label `Label`). It is built through the widget registry, so it looks exactly as it will at run time.
 - **Each new widget gets a unique name**: its type's name and the first free number, such as `TextField1`, then `TextField2`. The name is its ID constant in the resource file.
 - **Placing is written to the resource file at once**, like a move, so **File ▸ Save** saves it, the window title shows `*`, and the status bar counts the new widget.
@@ -183,6 +183,52 @@ flowchart LR
     place --> file[Object and ID constant in the resource file]
     place --> select[New widget selected]
     file --> undo[One undo step]
+```
+
+## Containers, z-order, and tab order
+
+### Group boxes and other containers
+
+**Group boxes, frames, and panels** hold other widgets. Drop a widget onto one, from the palette or by dragging a widget already on the form, and it goes inside: it becomes the container's child, and its position becomes relative to the container's upper left-hand corner. This works for an empty container too.
+
+- **Moving a container moves the widgets inside it.** Their positions inside it, in the resource file and in the inspector, do not change.
+- **Dragging a widget out** of a container, onto the form or into another container, makes it a child of the one it lands in.
+- **Moving a widget into another container is one undo step**, written to the resource file at once.
+
+### Bring to Front and Send to Back
+
+Widgets that overlap are drawn in order: a widget later among its container's children is drawn over the earlier ones.
+
+| Command | What it does |
+|---|---|
+| **Form ▸ Bring to Front** | Draws the selected widgets over the other widgets in their containers |
+| **Form ▸ Send to Back** | Draws the selected widgets under the other widgets in their containers |
+
+- **The commands apply while a widget is selected.** Several selected widgets keep their order among themselves. A widget a layout places is left out, as for the align commands, and a widget inside a container you also selected moves with the container.
+- **Each command is one undo step**, written to the resource file at once.
+- **They change the Tab order too.** The resource file keeps one order of each container's widgets, for drawing and for Tab: a widget brought to the front is also the last of its container's widgets that Tab visits.
+
+### Tab order
+
+**Form ▸ Tab Order** sets the order the **Tab** key moves the keyboard through the form's widgets when your application runs.
+
+1. **Choose Form ▸ Tab Order.** Every widget that can take the keyboard (text fields, check boxes, radio buttons, lists, and the like) shows its number in Tab order in a white badge on its upper left-hand corner. The status bar reads `Tab order: click the widgets in order; Escape to finish`.
+2. **Click the widgets in the order Tab should visit them.** Each one you click becomes the next in its container, and its badge turns black. The badges renumber as you go, and the status bar says the widget's new number, such as `Tab order: EMAIL_FIELD is 1`.
+3. **Press Escape**, or choose **Form ▸ Tab Order** again, to finish. Clicks select widgets again.
+
+- **Tab visits the form one container at a time.** It goes through the form's widgets in order, and through every widget inside a group box when it reaches the group box. So a click orders a widget among the widgets of its own container: click the widgets of each container in sequence.
+- **Clicks set the order; they do not select or move.** A click on a widget that does not take the keyboard (a label, a button, or a group box) does nothing, and so does a second click on a widget already clicked. When you have clicked every widget, the next click starts the order again at 1.
+- **Each click is one undo step**, written to the resource file at once, so **File ▸ Save** saves the order and the window title shows `*`.
+- **The order is the order of the container's widgets in the resource file.** Pushrod builds a form's widgets in that order, and Tab follows the order they were built in. Setting the Tab order moves a widget among its siblings only as far as needed, which can change which of two overlapping widgets is drawn on top.
+
+```mermaid
+flowchart LR
+    drop[Drop onto a group box, frame, or panel] --> child[The widget becomes its child]
+    front[Form ▸ Bring to Front, Send to Back] --> order[The container's order of widgets]
+    tab[Form ▸ Tab Order, then click in sequence] --> order
+    child --> file[The resource file]
+    order --> file
+    file --> run[At run time: drawn in that order, and Tab visits in that order]
 ```
 
 ## Clipboard and undo

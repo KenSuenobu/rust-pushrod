@@ -80,6 +80,7 @@ use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView, CanvasViewCallb
 use pushrod_widgets::container::Container;
 
 use crate::app;
+use crate::designer::structure::{self, TabOrderLayer};
 use crate::workspace;
 
 /// The grid size a form starts with, in pixels.
@@ -477,6 +478,9 @@ pub struct SurfaceIds {
     pub content: WidgetId,
     /// The frame drawn around the form, under it.
     pub frame: WidgetId,
+    /// The layer Tab Order mode draws its numbers on, over the form; hidden while the mode is
+    /// off (see the [`structure`] module).
+    pub tab_order: WidgetId,
 }
 
 /// The Designer page's layout: the canvas fills the page.
@@ -545,6 +549,8 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> SurfaceIds {
     let content = content_of(engine.widgets(), canvas).unwrap_or(canvas);
     // Added first, so every form built later is drawn over it.
     let frame = engine.add_child_widget(content, FormFrame::new());
+    // Hidden until Tab Order mode raises it over the form.
+    let tab_order = engine.add_child_widget(content, TabOrderLayer::new());
 
     // The canvas's own overlay draws its items' handles over the whole view, and would take
     // the presses meant for the form.  The form is not a canvas item (the canvas would take its
@@ -577,6 +583,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> SurfaceIds {
         canvas,
         content,
         frame,
+        tab_order,
     }
 }
 
@@ -601,8 +608,9 @@ fn content_of(cache: &WidgetCache, canvas: WidgetId) -> Option<WidgetId> {
 
 /// Shows a form on the surface: takes the form shown before off it, then builds the new one
 /// from the resource file through the widget registry, places it in its frame
-/// ([`form_origin`]), sizes the frame and the canvas for it, and turns Pushrod design mode on
-/// for it.
+/// ([`form_origin`]), marks its group boxes, frames, and panels as containers
+/// ([`structure::mark_containers`]), sizes the frame and the canvas for it, and turns Pushrod
+/// design mode on for it.
 ///
 /// # Arguments
 ///
@@ -651,6 +659,7 @@ pub fn open(
         frame.set_grid(frame_grid(surface));
     }
 
+    structure::mark_containers(cache, file, &handle);
     surface.form = Some(handle);
     fit(cache, ids, surface);
 
@@ -720,7 +729,7 @@ pub fn fit(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &DesignSurface) {
 }
 
 /// Takes the shown form off the surface: turns design mode off, removes the form's widgets, and
-/// hides its frame.
+/// hides its frame and the Tab Order layer, which ends Tab Order mode.
 ///
 /// # Arguments
 ///
@@ -732,6 +741,12 @@ pub fn close(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &mut DesignSurf
         && !frame.is_hidden()
     {
         frame.set_hidden(true);
+    }
+
+    if let Some(layer) = cache.get_mut(ids.tab_order)
+        && !layer.is_hidden()
+    {
+        layer.set_hidden(true);
     }
 
     let Some(handle) = surface.form.take() else {

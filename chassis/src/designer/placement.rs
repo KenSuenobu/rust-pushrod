@@ -80,6 +80,7 @@ use crate::app::{self, ChassisState};
 use crate::designer::palette::{PaletteEntry, WidgetPalette};
 use crate::designer::selection::{self, object_of};
 use crate::designer::snap;
+use crate::designer::structure;
 use crate::designer::surface;
 
 /// The smallest width or height a placed widget starts with, in pixels, so a type whose
@@ -707,7 +708,8 @@ impl Command<ChassisState> for PlaceWidget {
 }
 
 /// Brings the window up to date after a placement or its undo: the form's widget count, the
-/// frame around the form, the modified mark, and the selection's inspector and status.
+/// containers marked in design mode, the frame around the form, the Tab Order badges, the
+/// modified mark, and the selection's inspector and status.
 ///
 /// # Arguments
 ///
@@ -720,7 +722,12 @@ pub(crate) fn finish(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         open.widgets = app::count_widgets(file, entry.root);
     }
 
+    if let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) {
+        structure::mark_containers(ui.widgets(), file, form);
+    }
+
     surface::fit(ui.widgets(), &state.ids.surface, &state.designer);
+    structure::show_tab_order(ui.widgets(), state);
     app::set_modified(state, ui, true);
     selection::follow(state, ui);
 }

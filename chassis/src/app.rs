@@ -115,6 +115,7 @@ use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::placement::{self, PlacementState};
 use crate::designer::selection::{self, InspectorIds};
 use crate::designer::snap;
+use crate::designer::structure::{self, TabOrderState};
 use crate::designer::surface::{self, DesignSurface, SurfaceIds};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::editors::files::{self, FilesEditor, FilesEditorIds};
@@ -389,6 +390,8 @@ pub struct ChassisState {
     pub arrangeable: usize,
     /// The widgets Copy or Cut last put on the clipboard, which Paste adds; `None` until then.
     pub clipboard: Option<Clipboard>,
+    /// What Tab Order mode remembers between clicks.
+    pub tab_order: TabOrderState,
 }
 
 impl ChassisState {
@@ -623,6 +626,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         confirming: false,
         arrangeable: 0,
         clipboard: None,
+        tab_order: TabOrderState::default(),
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -634,6 +638,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     refresh(engine, &state);
     selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
     selection::connect(engine);
+    structure::connect(engine);
     placement::connect(engine, state.ids.surface.canvas);
     strings::connect(engine, state.ids.strings);
     images::connect(
@@ -695,6 +700,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             }
             command if history::handles(command) => {
                 history::run(state, ui, command);
+            }
+            command if structure::handles(command) => {
+                structure::run(state, ui, command);
             }
             command if resource_commands::handles(command) => {
                 resource_commands::run(state, ui, command);
