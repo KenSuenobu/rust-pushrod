@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.14] - 2026-12-16
+
+### Added
+
+- [#184] Chassis designer: group box nesting, Bring to Front/Send to Back, Tab Order [kenji]
+
 ## [1.0.13] - 2026-12-16
 
 ### Added

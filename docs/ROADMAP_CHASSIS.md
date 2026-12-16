@@ -873,6 +873,8 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
 
+**Status:** done (#184). `chassis/src/designer/structure.rs`: group boxes, frames, and panels are marked as design containers even while empty (`mark_containers`), so a widget dropped onto one, from the palette or moved on the form, becomes its child with a relative origin, and moving a group box moves its children. **Form ▸ Bring to Front** and **Send to Back** restack the selection among its siblings as one undo step (`stacking_edit`). **Form ▸ Tab Order** (new) covers the form with a `TabOrderLayer` that numbers every widget that takes the keyboard; clicking them in sequence restacks each within its container (`tab_order_edit`), one undo step per click, and Escape finishes. Pushrod's Tab order is the order the form loader builds the widgets (each container's children in order, depth first), so the order is stored as the sibling order in the resource file, which z-order shares. Tests in `chassis/tests/structure.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md`, `keyboard-shortcuts.md`, and `overview.md`.
+
 ### 3.7: Clipboard and undo
 
 *Issue [#183](https://github.com/KenSuenobu/rust-pushrod/issues/183) · Chassis M3: form designer*

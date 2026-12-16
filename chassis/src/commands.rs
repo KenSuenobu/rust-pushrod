@@ -32,6 +32,7 @@
 //! | Switch Tab | F12 | a form is open |
 //! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
 //! | Bring to Front, Send to Back | | a widget is selected |
+//! | Tab Order | | a form is open |
 //! | Align Left, Right, Top, Bottom, Centers, Middles; Make Same Width, Height | | two or more widgets are selected ([`snap::arrangeable`](crate::designer::snap::arrangeable)) |
 //! | Distribute Horizontally, Vertically | | three or more widgets are selected |
 //! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
@@ -124,6 +125,9 @@ pub enum Command {
     BringToFront,
     /// Sends the selection behind the other widgets.
     SendToBack,
+    /// Turns Tab Order mode on or off: numbers on the widgets that take the keyboard, which
+    /// clicks put in order.
+    TabOrder,
     /// Lines the selected widgets' left edges up.
     AlignLeft,
     /// Lines the selected widgets' right edges up.
@@ -198,7 +202,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 42] = [
+    pub const ALL: [Command; 43] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -217,6 +221,7 @@ impl Command {
         Command::SmallerGrid,
         Command::BringToFront,
         Command::SendToBack,
+        Command::TabOrder,
         Command::AlignLeft,
         Command::AlignRight,
         Command::AlignTop,
@@ -268,6 +273,7 @@ impl Command {
             Command::SmallerGrid => "Smaller Grid",
             Command::BringToFront => "Bring to Front",
             Command::SendToBack => "Send to Back",
+            Command::TabOrder => "Tab Order",
             Command::AlignLeft => "Align Left",
             Command::AlignRight => "Align Right",
             Command::AlignTop => "Align Top",
@@ -349,6 +355,7 @@ impl Command {
             | Command::SmallerGrid
             | Command::BringToFront
             | Command::SendToBack
+            | Command::TabOrder
             | Command::AlignLeft
             | Command::AlignRight
             | Command::AlignTop
@@ -438,7 +445,8 @@ impl Command {
             | Command::SwitchTab
             | Command::ToggleGrid
             | Command::LargerGrid
-            | Command::SmallerGrid => context.form_open,
+            | Command::SmallerGrid
+            | Command::TabOrder => context.form_open,
             Command::SelectAll => context.form_open && context.widgets > 0,
             Command::Cut
             | Command::Copy
@@ -508,6 +516,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
             &[
                 Item(BringToFront),
                 Item(SendToBack),
+                Item(TabOrder),
                 Separator,
                 Item(AlignLeft),
                 Item(AlignRight),
