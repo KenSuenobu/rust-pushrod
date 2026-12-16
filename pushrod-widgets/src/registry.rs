@@ -212,6 +212,7 @@ pub const UNREGISTERED: &[(&str, &str)] = &[
         "Tooltip",
         "drawn by the engine near the pointer, turned on with `enable_tooltips`",
     ),
+    ("ChoiceButton", "built from options in code"),
     (
         "Container",
         "a scrolling container the application fills with children in code",

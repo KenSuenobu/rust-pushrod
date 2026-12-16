@@ -25,6 +25,7 @@ mod appearance;
 mod boxed_label;
 mod button;
 mod check_box;
+mod choice_button;
 mod design_mode;
 mod dialogs;
 mod expander;
@@ -82,6 +83,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(system_preferences::SystemPreferencesPage::default());
     registry.register(button::ButtonPage);
     registry.register(check_box::CheckBoxPage);
+    registry.register(choice_button::ChoiceButtonPage);
     registry.register(radio_button::RadioButtonPage);
     registry.register(progress_bar::ProgressBarPage);
     registry.register(separator::SeparatorPage);

@@ -28,9 +28,12 @@ use pushrod_showcase::source_view::Code;
 use pushrod_widgets::custom_paint::CustomPaint;
 use pushrod_widgets::text::Text;
 
+/// A window tall enough to show every page button without scrolling the list.
+const TALL_H: u32 = 1600;
+
 /// Builds the shell headlessly and runs the first idle pass.
 fn start(settings_path: Option<std::path::PathBuf>) -> (Engine<ShowcaseState>, ShowcaseState) {
-    let mut engine: Engine<ShowcaseState> = Engine::new(size(900, 1400), 30);
+    let mut engine: Engine<ShowcaseState> = Engine::new(size(900, TALL_H), 30);
     let mut state = shell::build(&mut engine, settings_path);
 
     engine.run_idle(&mut state);
@@ -40,7 +43,7 @@ fn start(settings_path: Option<std::path::PathBuf>) -> (Engine<ShowcaseState>, S
 
 /// Draws frames until the layout settles, so widgets have their places.
 fn settle(engine: &mut Engine<ShowcaseState>) {
-    let mut backend = HeadlessBackend::new(size(900, 1400));
+    let mut backend = HeadlessBackend::new(size(900, TALL_H));
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);

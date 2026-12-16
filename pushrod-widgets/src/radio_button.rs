@@ -500,7 +500,15 @@ impl RadioButton {
     }
 
     /// Fills a disc one row at a time (the painter has no circle primitive).
-    fn fill_disc(p: &mut dyn Painter, cx: i32, cy: i32, radius: i32, color: Color) {
+    ///
+    /// # Arguments
+    ///
+    /// * `p` - The painter.
+    /// * `cx` - The disc's center, horizontally.
+    /// * `cy` - The disc's center, vertically.
+    /// * `radius` - The disc's radius in pixels.
+    /// * `color` - The color to fill it with.
+    pub(crate) fn fill_disc(p: &mut dyn Painter, cx: i32, cy: i32, radius: i32, color: Color) {
         for dy in -radius..=radius {
             let half = (f64::from(radius * radius - dy * dy) + radius as f64)
                 .sqrt()
