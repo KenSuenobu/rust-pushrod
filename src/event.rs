@@ -1125,6 +1125,9 @@ pub enum TouchGesture {
     Drag,
     /// A second finger touched down: a pinch, rotation, or two-finger pan.
     MultiFinger,
+    /// One finger was held still for the long-press delay: also a request for a context menu
+    /// ([`Event::ContextMenuRequested`]).
+    LongPress,
 }
 
 impl EngineEvent {
@@ -1730,6 +1733,7 @@ impl Event {
             | Event::UndoStepEnded { id }
             | Event::AccessoryClicked { id, .. }
             | Event::Dropped { id, .. }
+            | Event::ContextMenuRequested { id, .. }
             | Event::ViewportChanged { id, .. } => Some(*id),
             _ => None,
         }

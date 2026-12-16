@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-15
+
+### Added
+
+- [#88] Context menus: open a `Menu` on right click, long press, or the Menu key, static or built by a callback [kenji]
+
 ## [1.0.5] - 2026-12-15
 
 ### Added

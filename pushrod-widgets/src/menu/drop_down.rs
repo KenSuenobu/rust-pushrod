@@ -25,7 +25,7 @@ use pushrod::event::{Event, EventCtx, EventMask, Propagation};
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter};
-use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
+use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 
 /// The width of the menu's border.
 const BORDER: u32 = 1;
@@ -142,6 +142,8 @@ pub struct Menu {
     min_width: u32,
     /// The item chosen last, until the owner of the menu takes it with [`Menu::take_chosen`].
     chosen: Option<WidgetId>,
+    /// Whether the menu moves itself to lie inside the window while open (a context menu).
+    fit_window: bool,
 }
 
 impl Widget for Menu {
@@ -297,6 +299,8 @@ impl Composite for Menu {
 
         if !open {
             self.active = None;
+        } else if self.fit_window {
+            self.fit_inside_window(cache);
         }
 
         // The cache hides a closed menu, but not while the menu is out of its slot being
@@ -411,6 +415,7 @@ impl Menu {
             is_submenu: false,
             min_width: MIN_WIDTH,
             chosen: None,
+            fit_window: false,
         };
 
         menu.set_color(Color::WHITE);
@@ -622,6 +627,30 @@ impl Menu {
         cache
             .get_as::<Menu>(menu)
             .ok_or_else(|| Error::composite(menu, "is not a Menu"))
+    }
+
+    /// Makes the menu move itself to lie inside the window whenever it is open, so a context
+    /// menu opened near an edge is not cut off.
+    pub(crate) fn fit_inside_window_when_open(&mut self) {
+        self.fit_window = true;
+    }
+
+    /// Moves the menu so that all of it lies inside the window, if it is large enough to.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the window's root.
+    fn fit_inside_window(&mut self, cache: &WidgetCache) {
+        let Some(window) = cache.get(ROOT_WIDGET_ID).map(|root| root.get_size()) else {
+            return;
+        };
+        let (menu, origin) = (self.get_size(), self.get_origin());
+        let x = origin.x.min(window.w as i32 - menu.w as i32).max(0);
+        let y = origin.y.min(window.h as i32 - menu.h as i32).max(0);
+
+        if (x, y) != (origin.x, origin.y) {
+            self.set_origin(point(x, y));
+        }
     }
 
     /// Forgets the highlight and anything not yet applied, before the menu opens.

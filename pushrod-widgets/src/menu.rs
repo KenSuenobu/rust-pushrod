@@ -101,10 +101,12 @@
 //! ```
 
 mod bar;
+mod context;
 mod drop_down;
 mod item;
 
 pub use bar::{BAR_HEIGHT, MenuBar, MenuBarParts};
+pub use context::{ContextMenus, open_context_menu};
 pub use drop_down::{Menu, MenuParts};
 pub use item::{ITEM_HEIGHT, MenuItem, MenuItemKind, SEPARATOR_HEIGHT};
 

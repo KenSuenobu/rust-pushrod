@@ -1577,6 +1577,15 @@ impl WidgetCache {
                     self.set_state_flag(target, VisualState::PRESSED, true);
                     self.focus_for_click(target);
                     self.propagate_with(target, &press, &mut ctx);
+
+                    if mouse_btn == crate::input::MouseButton::Right
+                        && self.is_context_target(target)
+                    {
+                        ctx.emit(Event::ContextMenuRequested {
+                            id: target,
+                            position: point(x, y),
+                        });
+                    }
                 }
             }
 

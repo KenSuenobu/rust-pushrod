@@ -322,6 +322,29 @@ impl WidgetCache {
         }
     }
 
+    /// Returns whether a context menu can be requested over a `Widget`: it exists, is not
+    /// blocked by a modal pop-up (see [`WidgetCache::is_inert`]), and is not inside an open
+    /// pop-up (a menu has no context menu of its own).
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` under the pointer or holding the keyboard.
+    ///
+    /// # Returns
+    ///
+    /// `true` if [`Event::ContextMenuRequested`] may be emitted for it.
+    pub(super) fn is_context_target(&self, id: WidgetId) -> bool {
+        if self.get(id).is_none() || self.is_inert(id) {
+            return false;
+        }
+
+        let mut path = vec![id];
+
+        path.extend(self.ancestors(id));
+
+        !self.popups.iter().any(|frame| path.contains(&frame.popup))
+    }
+
     /// Closes each pop-up whose owner, or one of the owner's ancestors, is hidden: a pop-up
     /// never outlives the control it belongs to.  The cache calls this at the start of every
     /// frame; with no pop-up open it does nothing.
