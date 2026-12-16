@@ -5,6 +5,9 @@
 Pushrod is a library that uses the SDL2 library to interact with the operating system, and uses
 OpenGL for the drawing layer.
 
+Pushrod is a fun personal project.  Use it if it's useful for you.  I put a lot of time and
+effort into this library, so hopefully you'll find some use for it!
+
 ## Documentation
 
 The documentation site is <https://pushrod.nobudata.com>, built from [`pushrod-docs/`](pushrod-docs/) (Docusaurus). It has a five-minute quick start, guides for creating applications, handling events, and creating widgets, and a page for every widget. To preview it: `cd pushrod-docs && npm install && npm start`.
