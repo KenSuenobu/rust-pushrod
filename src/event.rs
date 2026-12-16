@@ -430,8 +430,6 @@ pub enum EngineEventKind {
     ActionInvoked,
     /// See [`EngineEvent::DragStarted`].
     DragStarted,
-    /// See [`EngineEvent::DragMoved`].
-    DragMoved,
     /// See [`EngineEvent::DragEnded`].
     DragEnded,
     /// See [`EngineEvent::FilesDropped`].
@@ -496,6 +494,9 @@ pub enum EngineEventKind {
     DesignChanged,
     /// See [`EngineEvent::PreferencesChanged`].
     PreferencesChanged,
+    /// See [`EngineEvent::DragMoved`].
+    // Kept last so the variants published before it keep their discriminants.
+    DragMoved,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
