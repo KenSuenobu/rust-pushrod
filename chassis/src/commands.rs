@@ -26,6 +26,7 @@
 //! | Undo, Redo | Ctrl+Z, Ctrl+Y | there is something to undo or redo |
 //! | Cut, Copy, Delete | Ctrl+X, Ctrl+C, Del | a widget is selected |
 //! | Paste | Ctrl+V | a form is open |
+//! | Duplicate | Ctrl+D | a widget is selected |
 //! | Select All | Ctrl+A | the open form has widgets |
 //! | Toggle Inspector | F4 | always |
 //! | Switch Tab | F12 | a form is open |
@@ -76,6 +77,10 @@ pub const DELETE_KEY: Key = Key::Delete;
 /// The key that renames the resource selected in the project drawer.
 pub const RENAME_KEY: Key = Key::F(2);
 
+/// The key that, with the command modifier (Ctrl, or Cmd on macOS), duplicates the selected
+/// widgets.
+pub const DUPLICATE_KEY: Key = Key::Char('d');
+
 /// Every command in Chassis's menus and toolbar.
 ///
 /// Each one is a Pushrod action.  New, Open, and Save work on projects ([`crate::app`]); most
@@ -101,6 +106,8 @@ pub enum Command {
     Paste,
     /// Deletes the selection.
     Delete,
+    /// Copies the selected widgets and pastes the copy at once.
+    Duplicate,
     /// Selects every widget on the form.
     SelectAll,
     /// Shows or hides the inspector.
@@ -191,7 +198,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 41] = [
+    pub const ALL: [Command; 42] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -201,6 +208,7 @@ impl Command {
         Command::Copy,
         Command::Paste,
         Command::Delete,
+        Command::Duplicate,
         Command::SelectAll,
         Command::ToggleInspector,
         Command::SwitchTab,
@@ -251,6 +259,7 @@ impl Command {
             Command::Copy => "Copy",
             Command::Paste => "Paste",
             Command::Delete => "Delete",
+            Command::Duplicate => "Duplicate",
             Command::SelectAll => "Select All",
             Command::ToggleInspector => "Toggle Inspector",
             Command::SwitchTab => "Switch Tab",
@@ -304,6 +313,15 @@ impl Command {
             Command::Paste => StandardShortcut::Paste,
             Command::SelectAll => StandardShortcut::SelectAll,
             Command::Delete => return Some(Shortcut::new(DELETE_KEY, Modifiers::empty())),
+            Command::Duplicate => {
+                let command = if cfg!(target_os = "macos") {
+                    Modifiers::GUI
+                } else {
+                    Modifiers::CTRL
+                };
+
+                return Some(Shortcut::new(DUPLICATE_KEY, command));
+            }
             Command::ToggleInspector => {
                 return Some(Shortcut::new(
                     workspace::INSPECTOR_KEY,
@@ -425,6 +443,7 @@ impl Command {
             Command::Cut
             | Command::Copy
             | Command::Delete
+            | Command::Duplicate
             | Command::BringToFront
             | Command::SendToBack => context.selected,
             Command::AlignLeft
@@ -468,6 +487,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(Copy),
                 Item(Paste),
                 Item(Delete),
+                Item(Duplicate),
                 Separator,
                 Item(SelectAll),
             ],

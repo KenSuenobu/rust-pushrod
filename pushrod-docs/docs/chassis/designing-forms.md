@@ -51,7 +51,7 @@ The selection shows a black outline with eight square handles, drawn over the fo
 - **Moving follows Pushrod's drawing mode.** While it is live (the default), the widgets follow the pointer; in outline mode a dotted outline follows it, and the widgets jump there when you let go. See [Drawing modes](../platforms/drawing-modes.md).
 - **Several widgets move together**, by the same distance, whether you drag them or nudge them. A widget inside a container you also selected moves with the container.
 - **The arrow keys belong to the design surface** after you click the form. While another part of the window has the keyboard (the project drawer, say), the arrow keys work there instead. A widget that a layout places is not nudged.
-- **Every move, resize, and nudge is one undo step**, and is written to the form in the resource file at once, so **File ▸ Save** saves it and the window title shows `*`.
+- **Every move and resize is one undo step, and so is a run of nudges** (see [Clipboard and undo](#clipboard-and-undo)), and each is written to the form in the resource file at once, so **File ▸ Save** saves it and the window title shows `*`.
 
 ```mermaid
 flowchart LR
@@ -183,4 +183,42 @@ flowchart LR
     place --> file[Object and ID constant in the resource file]
     place --> select[New widget selected]
     file --> undo[One undo step]
+```
+
+## Clipboard and undo
+
+Every change you make to the form can be undone with **Edit ▸ Undo** (**Ctrl+Z**, **Cmd+Z** on macOS) and made again with **Edit ▸ Redo**. Each undo brings the form and the resource file back exactly as they were.
+
+| Command | Shortcut | What it does |
+|---|---|---|
+| **Edit ▸ Cut** | **Ctrl+X** | Copies the selected widgets, then deletes them, as one undo step |
+| **Edit ▸ Copy** | **Ctrl+C** | Copies the selected widgets, with their properties and the widgets inside them |
+| **Edit ▸ Paste** | **Ctrl+V** | Adds a copy of what you copied, one grid step down and to the right, and selects it |
+| **Edit ▸ Delete** | **Del** | Deletes the selected widgets, and the widgets inside them |
+| **Edit ▸ Duplicate** | **Ctrl+D** | Copies the selected widgets and pastes them at once. What you copied before stays on the clipboard |
+
+- **Every change is one undo step**: placing, deleting, cutting, pasting, duplicating, moving, resizing, nudging, aligning, distributing, and moving a widget into another container or among its siblings.
+- **A run of nudges is one step.** Pressing an arrow key several times in a row to move the same widgets is undone in one go. Any other change, or a nudge of other widgets, starts a new step.
+- **Undo brings back the very widgets you deleted**, in the same place among their siblings, with their names. A deleted widget's object stays in the resource file's object table, unused, so no other widget's ID changes.
+- **Pasted widgets get unique names**: the copied name without its trailing number, then the first free number. A copy of `TextField1` is `TextField2`; a copy of `OK_BUTTON` is `OK_BUTTON1`. A widget inside a copied container is renamed the same way. A widget with no name is copied without one.
+- **Each paste lands one grid step further along**, so pasting several times doesn't stack the copies on top of each other.
+- **A pasted widget goes back into the container it was copied from** when that container is on the open form. Otherwise, as when you paste into another form, it goes onto the form itself.
+- **Handlers are not copied.** A handler is code named after its widget, so the copy, under its new name, has none until you write one.
+- **The form itself is never cut, copied, or deleted.** Selecting it and pressing **Del** does nothing.
+- **Typing comes first.** While a text field outside the form (such as the palette's search field) has the keyboard, these commands leave the form alone. Click the form to give the keyboard back to the designer.
+
+```mermaid
+flowchart LR
+    copy[Copy] --> clip[Clipboard]
+    cut[Cut] --> clip
+    cut --> remove[Widgets taken off the form]
+    del[Delete] --> remove
+    clip --> paste[Paste]
+    paste --> add[Copies with unique names]
+    dup[Duplicate] --> add
+    nudge[Arrow keys, again and again] --> merged[One nudge step]
+    remove --> undo[One undo step]
+    add --> undo
+    merged --> undo
+    undo --> file[Form and resource file restored exactly]
 ```

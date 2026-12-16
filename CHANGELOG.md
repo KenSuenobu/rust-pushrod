@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.13] - 2026-12-16
+
+### Added
+
+- [#183] Chassis designer: cut, copy, paste, duplicate, delete; nudges merge on undo [kenji]
+
 ## [1.0.12] - 2026-12-16
 
 ### Added

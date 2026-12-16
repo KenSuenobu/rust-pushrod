@@ -35,7 +35,8 @@
 //! * **The arrow keys nudge.**  While the Designer page is showing, a widget is selected, and
 //!   no other widget has the keyboard (a click on the form takes it from them), the arrow keys
 //!   move the selection by [`nudge_delta`]: one grid step, or one pixel with Shift.  A nudge is
-//!   one undo step ([`nudge_edit`]).
+//!   one undo step ([`nudge_edit`]), and a run of nudges of the same widgets merges into one
+//!   ([`NudgeEdit`]).
 //! * **Every change goes back to the resource file.**  Each move or resize Pushrod reports
 //!   (`EngineEvent::DesignChanged`), from the pointer, a nudge, an undo, or a redo, is written to
 //!   the form's object in the resource file ([`write_back`]), which is then marked modified.
@@ -72,6 +73,7 @@ use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::text::Text;
 
 use crate::app::{self, ChassisState, Selection};
+use crate::designer::history::NudgeEdit;
 use crate::designer::surface;
 use crate::editors::references::widget_name;
 use crate::resource_commands;
@@ -820,7 +822,10 @@ pub fn connect(engine: &mut Engine<ChassisState>) {
             }
 
             if let Some(edit) = nudge_edit(ui.widgets(), delta) {
-                ui.push_command(edit, state);
+                let widgets = nudged(ui.widgets());
+
+                // A run of nudges of the same widgets is one undo step.
+                ui.push_command(NudgeEdit::new(widgets, edit), state);
             }
 
             Propagation::Stop

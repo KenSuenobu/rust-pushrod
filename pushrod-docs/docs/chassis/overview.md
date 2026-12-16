@@ -108,7 +108,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | Menu | Items |
 |---|---|
 | **File** | New, Open, Save |
-| **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Select All |
+| **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All |
 | **View** | Toggle Inspector, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
 | **Form** | Bring to Front, Send to Back, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically |
 | **Project** | Generate Code, Check Project |

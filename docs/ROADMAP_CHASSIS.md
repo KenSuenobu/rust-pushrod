@@ -892,6 +892,8 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
 
+**Status:** done (#183). `chassis/src/designer/history.rs`: Cut (Ctrl+X), Copy (Ctrl+C), Paste (Ctrl+V), Duplicate (Ctrl+D, new in the Edit menu), and Delete (Del) work on the selected widgets and the widgets inside them. Delete, Cut, Paste, and Duplicate are each one undo step (`FormEdit`) that keeps the resource file before and after and puts deleted widgets aside, so undo brings back the very same widgets in place; pasted widgets get unique names (`copy_name`: `TextField1` → `TextField2`, `OK_BUTTON` → `OK_BUTTON1`) and land one grid step down and right; handlers are not copied. Consecutive arrow-key nudges of the same widgets merge into one undo step (`NudgeEdit`). Add, move, resize, reparent, reorder, align, and distribute were already undo commands (3.3 to 3.5); property, layout, and handler edits become undo commands with the inspector and the layout and code tickets (3.8, 4.x). Tests in `chassis/tests/history.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md` and `keyboard-shortcuts.md`.
+
 ### 3.8: Layout managers in the designer
 
 *Issue [#185](https://github.com/KenSuenobu/rust-pushrod/issues/185) · Chassis M3: form designer*

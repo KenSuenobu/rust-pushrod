@@ -521,11 +521,12 @@ fn arrow_keys_nudge_the_selection_one_grid_step_or_one_pixel() {
     key(&mut engine, &mut state, Key::Left, Modifiers::empty());
     assert_eq!(origin(&mut engine, ok), point(196, 149));
 
-    // Each nudge is one undo step.
+    // Consecutive nudges of the same widget merge into one undo step.
     engine.undo(&mut state);
     settle(&mut engine, &mut state);
-    assert_eq!(origin(&mut engine, ok), point(208, 149));
-    assert_eq!(record(&state, 1).x, 208);
+    assert_eq!(origin(&mut engine, ok), point(200, 150));
+    assert_eq!(record(&state, 1).x, 200);
+    assert!(!engine.undo_stack().can_undo());
 }
 
 #[test]
