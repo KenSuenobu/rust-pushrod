@@ -38,6 +38,8 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Run | Run | Run ▶ | **F5** | **F5** | a project is open |
 | About Chassis | Help | | | | always |
 | Command palette | | | **Ctrl+Shift+P** | **Ctrl+Shift+P** | always |
+| Nudge the selection one grid step | | | **Arrow keys** | **Arrow keys** | widgets are selected on the design surface, and it has the keyboard |
+| Nudge the selection one pixel | | | **Shift+arrow keys** | **Shift+arrow keys** | widgets are selected on the design surface, and it has the keyboard |
 
 A command that does not apply is dimmed in its menu, on the toolbar, and in the command palette, and its shortcut does nothing. As soon as you open a project, open a form, or select a widget, the commands that need it come on.
 

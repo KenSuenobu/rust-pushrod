@@ -111,6 +111,7 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
+use crate::designer::selection::{self, InspectorIds};
 use crate::designer::surface::{self, DesignSurface, SurfaceIds};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::editors::files::{self, FilesEditor, FilesEditorIds};
@@ -178,12 +179,12 @@ pub struct OpenForm {
     pub widgets: usize,
 }
 
-/// The selected widget.
+/// The selected widget, or, for several, the rectangle around them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Selection {
-    /// The widget's name, such as `OkButton`.
+    /// The widget's name, such as `OkButton`; for several widgets, `3 widgets`.
     pub name: String,
-    /// The widget's type, such as `Button`.
+    /// The widget's type, such as `Button`; empty for several widgets.
     pub type_name: String,
     /// Its horizontal position on the form, in pixels.
     pub x: i32,
@@ -204,7 +205,7 @@ pub struct StatusInfo {
     pub modified: bool,
     /// The open form; `None` when no form is open.
     pub form: Option<OpenForm>,
-    /// The selected widget; `None` when nothing is selected.
+    /// The selected widget, or the rectangle around several; `None` when nothing is selected.
     pub selection: Option<Selection>,
     /// The grid size, in pixels.
     pub grid: u32,
@@ -254,10 +255,13 @@ impl StatusInfo {
         let selection = self.selection.as_ref().map_or_else(
             || "No selection".to_string(),
             |s| {
-                format!(
-                    "{} ({})  x {}  y {}  {} × {}",
-                    s.name, s.type_name, s.x, s.y, s.width, s.height
-                )
+                let name = if s.type_name.is_empty() {
+                    s.name.clone()
+                } else {
+                    format!("{} ({})", s.name, s.type_name)
+                };
+
+                format!("{name}  x {}  y {}  {} × {}", s.x, s.y, s.width, s.height)
             },
         );
 
@@ -308,6 +312,8 @@ pub struct WindowIds {
     pub editor_tabs: EditorTabIds,
     /// The design surface on the Designer page, which shows the open form.
     pub surface: SurfaceIds,
+    /// The top of the inspector, which follows the designer's selection.
+    pub inspector: InspectorIds,
     /// The string table editor, shown in the editor pane in place of the tabs while open.
     pub strings: StringsEditorIds,
     /// The image editor, shown in the editor pane in place of the tabs while open.
@@ -538,6 +544,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let widget_palette = widget_palette::build(engine, workspace.palette, &registry());
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
     let surface_ids = surface::build(engine, editor_tabs.designer);
+    let inspector = selection::build_inspector(engine, workspace.inspector);
     let strings_editor = strings::build(engine, workspace.editor);
     let images_editor = images::build(engine, workspace.editor);
     let icons_editor = icons::build(engine, workspace.editor);
@@ -575,6 +582,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             project_drawer,
             editor_tabs,
             surface: surface_ids,
+            inspector,
             strings: strings_editor,
             images: images_editor,
             icons: icons_editor,
@@ -606,6 +614,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     };
 
     refresh(engine, &state);
+    selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
+    selection::connect(engine);
     strings::connect(engine, state.ids.strings);
     images::connect(
         engine,

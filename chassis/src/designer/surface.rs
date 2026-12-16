@@ -36,9 +36,9 @@
 //!   background, a black border, and a white title strip naming the form.
 //! * **In Pushrod design mode.**  Design mode takes every input event meant for the form, so
 //!   no widget reacts: a click selects instead of activating, and Pushrod's overlay draws the
-//!   selection outline and its handles over the form.  It is selection only
-//!   ([`DesignMode::selection_only`]): dragging does not move or resize widgets, because nothing
-//!   writes such edits back to the resource file yet.
+//!   selection outline and its handles over the form.  Dragging moves and resizes widgets,
+//!   following Pushrod's drawing mode ([`DesignMode::follow_drawing_mode`]); the
+//!   [selection](super::selection) module writes each change back to the resource file.
 //! * **Grid size and visibility.**  The grid starts at [`DEFAULT_GRID`] pixels.  **View ▸ Show
 //!   Grid** hides or shows it, and **View ▸ Larger Grid** and **View ▸ Smaller Grid** step through
 //!   [`GRID_SIZES`].  The status bar shows the size.  The frame draws the same dots across the
@@ -635,24 +635,59 @@ pub fn open(
         widget.set_origin(form_origin());
     }
 
-    if let Some(canvas) = cache.get_as_mut::<CanvasView>(ids.canvas) {
-        canvas.set_content_size(content_size(extent));
-    }
-
-    if let (Some(extent), Some(frame)) = (extent, cache.get_as_mut::<FormFrame>(ids.frame)) {
-        let bounds = frame_bounds(extent);
-
+    if let Some(frame) = cache.get_as_mut::<FormFrame>(ids.frame) {
         frame.set_title(name);
         frame.set_grid(frame_grid(surface));
-        frame.set_origin(point(bounds.x, bounds.y));
-        frame.set_size(size(bounds.w, bounds.h));
+    }
+
+    surface.form = Some(handle);
+    fit(cache, ids, surface);
+
+    if extent.is_some()
+        && let Some(frame) = cache.get_mut(ids.frame)
+    {
         frame.set_hidden(false);
     }
 
-    // Selection only: nothing writes a moved or resized widget back to the resource file yet.
-    cache.set_design_mode(Some(DesignMode::new(root).selection_only()))?;
-    surface.form = Some(handle);
+    // Moving and resizing follow Pushrod's drawing mode: live, or an outline.
+    cache.set_design_mode(Some(DesignMode::new(root).follow_drawing_mode()))?;
     Ok(true)
+}
+
+/// Fits the frame and the canvas to the form's size, after the form is built or resized.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The surface's widgets.
+/// * `surface` - The surface; nothing changes when it shows no form.
+pub fn fit(cache: &mut WidgetCache, ids: &SurfaceIds, surface: &DesignSurface) {
+    let Some(extent) = surface
+        .form
+        .as_ref()
+        .and_then(|form| cache.get(form.root()))
+        .map(|root| root.get_size())
+    else {
+        return;
+    };
+
+    if let Some(canvas) = cache.get_as_mut::<CanvasView>(ids.canvas)
+        && canvas.content_size() != content_size(Some(extent))
+    {
+        canvas.set_content_size(content_size(Some(extent)));
+    }
+
+    if let Some(frame) = cache.get_as_mut::<FormFrame>(ids.frame) {
+        let bounds = frame_bounds(extent);
+
+        if frame.get_origin() != point(bounds.x, bounds.y) {
+            frame.set_origin(point(bounds.x, bounds.y));
+        }
+
+        if frame.get_size() != size(bounds.w, bounds.h) {
+            frame.set_size(size(bounds.w, bounds.h));
+        }
+    }
 }
 
 /// Takes the shown form off the surface: turns design mode off, removes the form's widgets, and

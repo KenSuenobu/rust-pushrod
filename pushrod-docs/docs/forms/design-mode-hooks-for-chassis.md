@@ -104,12 +104,21 @@ While a form is designed:
 | **Shift-presses a widget** | It is added to the selection, or taken out if it was selected. |
 | **Drags a selected widget** | The selection moves. A dotted outline follows the pointer; the widgets move on release. A selected widget inside another selected widget moves with it. Of several selected widgets, those a row or column places stay where the layout put them. |
 | **Drags one of the eight handles** | The widget is resized from that edge or corner, never smaller than 4 by 4 pixels. |
+| **Drags on the form's empty space** | A dotted selection rectangle follows the pointer, and every widget wholly inside it is selected (the outermost ones: a widget inside another one that is enclosed moves with it). With Shift held at the press, they are added to the selection there was. The rectangle never moves or resizes anything, so it works in selection-only mode too. |
 | **Drops one widget over another container** | The widget moves into that container (it is reparented). |
 | **Drags a child of a row or column** | The child changes place among its siblings; the layout arranges them again. A row in a right-to-left container counts from the right. |
 
 The form's root can be selected and resized by its handles, but dragging it does not move it: the designer decides where the form sits.
 
 Nothing is repainted while a drag is in progress. The outline, like the selection, is drawn over the finished frame, and the change is made once, on release.
+
+### Following the drawing mode
+
+`DesignMode::new(form).follow_drawing_mode()` makes moving and resizing follow the [drawing mode](../platforms/drawing-modes.md). While the mode is **live** (the default), the dragged widgets themselves follow the pointer and no outline is drawn; while it is **outline**, the dotted outline does, as above. Either way the change is still made, and recorded as one undo step, on release; a drag cut short (design mode turned off mid-drag) puts the widgets back. Widgets that a layout places always show the outline. `DesignMode::follows_drawing_mode()` reports the setting. Chassis turns it on.
+
+```rust
+engine.set_design_mode(Some(DesignMode::new(form).follow_drawing_mode()))?;
+```
 
 ![The OK button halfway through a move: a dotted outline below the button shows where it will go, a gray vertical guide runs along the shared left edge, and a gray horizontal guide runs along the shared bottom edge](/img/screenshots/design-mode-drag.png)
 
@@ -145,6 +154,8 @@ A designer with a widget tree or a rubber band sets the selection directly:
 | `WidgetCache::set_design_selection(&[ids])` | Replaces the selection. Widgets outside the form and composite parts are left out. |
 | `WidgetCache::design_handle_at(x, y)` | The selected widget and the `Handle` at a point, if any. A handle that a menu, a pop-up, a dialog, or a widget after the form covers is not found. |
 | `WidgetCache::design_drag_outline()` | Where a drag in progress would put the pressed widget. |
+| `WidgetCache::design_marquee_rect()` | The selection rectangle being drawn from the form's empty space, if any. |
+| `WidgetCache::design_enclosed(rect)` | The widgets of the form wholly inside a rectangle, as the selection rectangle selects them. |
 | `WidgetCache::design_guides()` | The alignment guides shown, as one-pixel-wide rectangles. |
 
 ## Edits and undo
@@ -243,7 +254,7 @@ Edits work in run mode too, so an undo after leaving design mode still takes the
 
 ## The overlay
 
-The selection outline (2 pixels, 3 pixels outside the widget), the eight 6-pixel handles, the dotted drag outline, and the alignment guides are drawn **over the composed frame, right after the form's widgets**. Whatever is drawn after the form covers them: an open menu or pop-up, a modal dialog, and a widget that follows the form, such as a palette beside it. A press on a covered handle goes to what covers it, and the pointer keeps that widget's shape. No widget's texture is repainted for them, so selecting and dragging cost a frame composed from cached textures and nothing more (see [Drawing](../concepts/drawing.md)).
+The selection outline (2 pixels, 3 pixels outside the widget), the eight 6-pixel handles, the dotted drag outline, the dotted selection rectangle, and the alignment guides are drawn **over the composed frame, right after the form's widgets**. Whatever is drawn after the form covers them: an open menu or pop-up, a modal dialog, and a widget that follows the form, such as a palette beside it. A press on a covered handle goes to what covers it, and the pointer keeps that widget's shape. No widget's texture is repainted for them, so selecting and dragging cost a frame composed from cached textures and nothing more (see [Drawing](../concepts/drawing.md)).
 
 Over a handle, and during a resize, the pointer shows the resize shape for that direction; during a move it shows the move shape (see [Pointer shapes](../events/pointer-shapes.md)).
 

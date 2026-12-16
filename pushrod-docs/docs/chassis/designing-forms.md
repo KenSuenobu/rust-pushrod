@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1.5
 title: Designing forms
-description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid, with its widgets selected instead of operated, how to change the grid, and how the widget palette lists every registered widget type.
+description: How the Designer tab shows the open form exactly as it looks at run time, on a gray canvas with a dotted grid; how to select, move, resize, and nudge its widgets; how to change the grid; and how the widget palette lists every registered widget type.
 ---
 
 # Designing forms
 
-The **Designer** tab shows the open form on the **design surface**: a gray canvas with a dotted grid. The form looks exactly as it does when your application runs, but its widgets do not react. A click selects a widget instead of pressing it.
+The **Designer** tab shows the open form on the **design surface**: a gray canvas with a dotted grid. The form looks exactly as it does when your application runs, but its widgets do not react. A click selects a widget instead of pressing it, and dragging moves and resizes it.
 
 ![The Designer tab: ContactDialog in its frame on a gray canvas with a dotted grid; the frame's white title strip reads ContactDialog; the form holds Name, E-mail, and Phone labels with text fields reading Jane Doe, jane.doe@example.com, and 555-0100, a checked Send me product updates check box, a separator, and Cancel and OK buttons; the OK button is selected, with a black outline and eight square handles; the status bar reads contacts.prsc, ContactDialog · 10 widgets, OkButton (Button) x 320 y 220 90 × 28, and Grid 8 px; below the project drawer, the PALETTE section holds a Search widgets field and the Basic section, expanded, listing Label, Boxed Label, Button, Image Button, Check Box, Radio Button, Text Field, Separator, Glyph Button, Image, Icon, and Validation Summary, each with its icon, followed by the collapsed Values, Containers, and Lists sections](/img/screenshots/chassis-designer.png)
 
@@ -23,14 +23,7 @@ A form whose root has no color of its own is drawn on the same light gray when t
 
 ## Widgets don't react
 
-The form is in Pushrod's **design mode** (see [Design mode hooks for Chassis](../forms/design-mode-hooks-for-chassis.md)). Design mode takes every click, key, and wheel turn meant for the form, so:
-
-- **Click a widget** to select it. It is not pressed, toggled, or typed into, and no handler runs.
-- **Shift+click** adds a widget to the selection or takes it out.
-- The selection shows a black outline with eight square handles, drawn over the form.
-- **Dragging** a widget or a handle does nothing yet: the form is designed in selection-only mode, so it never drifts from the resource file and leaves the undo history alone.
-
-Moving, resizing, and the inspector follow in later releases.
+The form is in Pushrod's **design mode** (see [Design mode hooks for Chassis](../forms/design-mode-hooks-for-chassis.md)). Design mode takes every click, key, and wheel turn meant for the form, so a widget is never pressed, toggled, or typed into, and no handler runs. Clicks and drags select, move, and resize instead.
 
 ```mermaid
 flowchart LR
@@ -39,6 +32,46 @@ flowchart LR
     design -.->|never| widget[The widget reacts]
     click2[Click or wheel on the gray canvas] --> canvas[The canvas scrolls]
 ```
+
+## Selecting, moving, and resizing
+
+The selection shows a black outline with eight square handles, drawn over the form.
+
+| Gesture | What it does |
+|---|---|
+| **Click** a widget | Selects it alone |
+| **Shift+click** a widget | Adds it to the selection, or takes it out |
+| **Drag** on the form's empty space | Draws a dotted selection rectangle; every widget wholly inside it is selected. Hold **Shift** to add them to the selection |
+| **Drag** a selected widget | Moves the whole selection together |
+| **Drag** one of the eight handles | Resizes that widget, from that side or corner |
+| **Arrow keys** | Nudge the selection one grid step (8 pixels on the default grid) |
+| **Shift+arrow keys** | Nudge the selection one pixel |
+
+- **Clicking the form's empty space** selects the form itself; its handles resize it, and its frame grows or shrinks with it. The form stays where the surface puts it.
+- **Moving follows Pushrod's drawing mode.** While it is live (the default), the widgets follow the pointer; in outline mode a dotted outline follows it, and the widgets jump there when you let go. See [Drawing modes](../platforms/drawing-modes.md).
+- **Several widgets move together**, by the same distance, whether you drag them or nudge them. A widget inside a container you also selected moves with the container.
+- **The arrow keys belong to the design surface** after you click the form. While another part of the window has the keyboard (the project drawer, say), the arrow keys work there instead. A widget that a layout places is not nudged.
+- **Every move, resize, and nudge is one undo step**, and is written to the form in the resource file at once, so **File ▸ Save** saves it and the window title shows `*`.
+
+```mermaid
+flowchart LR
+    gesture[Click, drag, handle, or arrow key] --> design[Pushrod design mode]
+    design --> undo[One undo step]
+    design --> file[The form in the resource file]
+    design --> follow[Inspector and status bar]
+```
+
+## The inspector and the status bar follow the selection
+
+The selection shows in the status bar and at the top of the inspector, and both change as you drag:
+
+| Selection | Status bar | Inspector |
+|---|---|---|
+| One widget | `OK_BUTTON (Button)  x 200  y 150  90 × 28` | The name, then `Button · ID 1 · pushrod.button`; under **LAYOUT**, its **Position** and **Size** |
+| Several widgets | `2 widgets  x 100  y 150  190 × 28`, the rectangle around them | `2 widgets`, `Multiple selection`, and the rectangle's position and size |
+| Nothing | `No selection` | `Nothing selected` |
+
+A widget's name is its ID constant in the resource file, or its object number when it has none. Its position is relative to the container it is in. The full inspector, with its Properties and Events tabs, comes in a later release.
 
 ## Scrolling
 
