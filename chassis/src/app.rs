@@ -110,6 +110,7 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
+use crate::designer::history::{self, Clipboard};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::placement::{self, PlacementState};
 use crate::designer::selection::{self, InspectorIds};
@@ -386,6 +387,8 @@ pub struct ChassisState {
     /// How many selected widgets the **Form** menu's align and distribute commands would
     /// arrange (see [`snap::arrangeable`]).
     pub arrangeable: usize,
+    /// The widgets Copy or Cut last put on the clipboard, which Paste adds; `None` until then.
+    pub clipboard: Option<Clipboard>,
 }
 
 impl ChassisState {
@@ -619,6 +622,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         folder: std::env::current_dir().unwrap_or_default(),
         confirming: false,
         arrangeable: 0,
+        clipboard: None,
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -688,6 +692,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 if let Some(arrange) = command.arrange() {
                     arrange_selection(state, ui, arrange);
                 }
+            }
+            command if history::handles(command) => {
+                history::run(state, ui, command);
             }
             command if resource_commands::handles(command) => {
                 resource_commands::run(state, ui, command);

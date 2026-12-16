@@ -23,6 +23,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Copy | Edit | | **Ctrl+C** | **Cmd+C** | a widget is selected |
 | Paste | Edit | | **Ctrl+V** | **Cmd+V** | a form is open |
 | Delete | Edit | | **Del** | **Del** | a widget is selected |
+| Duplicate | Edit | | **Ctrl+D** | **Cmd+D** | a widget is selected ([Clipboard and undo](./designing-forms.md#clipboard-and-undo)) |
 | Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets |
 | Toggle Inspector | View | | **F4** | **F4** | always |
 | Switch Tab | View | | **F12** | **F12** | a form is open |

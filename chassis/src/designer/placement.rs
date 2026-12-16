@@ -400,7 +400,7 @@ pub fn preview(
 ///
 /// * `file` - The resource file.
 /// * `number` - The object.
-fn unlink(file: &mut FormFile, number: u32) {
+pub(crate) fn unlink(file: &mut FormFile, number: u32) {
     let Some(parent) = file.objects.get(number as usize).map(|o| o.parent) else {
         return;
     };
@@ -713,7 +713,7 @@ impl Command<ChassisState> for PlaceWidget {
 ///
 /// * `state` - The application state.
 /// * `ui` - The window.
-fn finish(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+pub(crate) fn finish(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     if let (Some(open), Some(file)) = (state.status.form.as_mut(), state.resources.as_ref())
         && let Some(entry) = file.form(&open.name)
     {

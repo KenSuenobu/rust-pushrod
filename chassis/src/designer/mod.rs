@@ -20,8 +20,10 @@
 //! places them, by drag and drop or a click on the palette and then on the form; and the
 //! [`selection`] module selects, moves, resizes, and nudges its widgets, and writes the changes
 //! back to the resource file; and the [`snap`] module snaps them to the grid and to each other,
-//! and aligns and distributes the selection.
+//! and aligns and distributes the selection; and the [`history`] module cuts, copies, pastes,
+//! duplicates, and deletes widgets, each as one undo step, and merges consecutive nudges.
 
+pub mod history;
 pub mod palette;
 pub mod placement;
 pub mod selection;
