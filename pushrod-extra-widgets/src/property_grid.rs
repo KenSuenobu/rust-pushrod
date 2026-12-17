@@ -1123,7 +1123,8 @@ impl PropertyGrid {
     }
 
     /// Replaces the source.  Its properties are listed the next time the grid is drawn; an edit
-    /// in progress is dropped.  Collapsed categories stay collapsed.
+    /// in progress is dropped, and so is the invalid mark ([`PropertyGrid::invalid`]), which
+    /// named a property of the old source.  Collapsed categories stay collapsed.
     ///
     /// # Arguments
     ///
@@ -1132,6 +1133,7 @@ impl PropertyGrid {
         self.source = Box::new(source);
         self.scroll = 0;
         self.selected = None;
+        self.invalid = None;
 
         if self.editing.take().is_some() {
             self.ask(Request::Cancel);
@@ -1909,6 +1911,14 @@ impl PropertyGrid {
             .is_some_and(|n| self.property(n).is_none())
         {
             self.selected = None;
+        }
+
+        if self
+            .invalid
+            .as_deref()
+            .is_some_and(|n| self.property(n).is_none())
+        {
+            self.invalid = None;
         }
 
         self.clamp_scroll();

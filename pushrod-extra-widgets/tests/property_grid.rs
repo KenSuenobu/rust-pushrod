@@ -759,3 +759,34 @@ fn invalid_text_left_by_a_click_elsewhere_is_marked_and_closed() {
     assert_eq!(fixture.grid().invalid(), Some("Tab order"));
     assert_eq!(fixture.grid().editing(), Some("Text"));
 }
+
+#[test]
+fn a_new_source_clears_the_invalid_mark() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Tab order");
+    fixture.set_editor_text("many");
+    fixture.click_value("Text");
+    assert_eq!(fixture.grid().invalid(), Some("Tab order"));
+
+    // Another object with a row of the same name was not typed into.
+    fixture.grid().set_source(mockup());
+    fixture.frame();
+
+    assert_eq!(fixture.grid().invalid(), None);
+}
+
+#[test]
+fn a_refresh_keeps_the_invalid_mark_on_a_row_still_listed() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Tab order");
+    fixture.set_editor_text("many");
+    fixture.key(Key::Return);
+    assert_eq!(fixture.grid().invalid(), Some("Tab order"));
+
+    // Listing the same source again keeps the mark on a row still there.
+    fixture.grid().refresh();
+    fixture.frame();
+    assert_eq!(fixture.grid().invalid(), Some("Tab order"));
+}

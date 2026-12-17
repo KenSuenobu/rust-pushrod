@@ -22,9 +22,7 @@ use chassis::app::{self, ChassisState, OpenForm, WINDOW_H, WINDOW_W};
 use chassis::commands::Command;
 use chassis::editors::icons::{self, IconPart};
 use chassis::editors::images;
-use chassis::inspector::editors::{
-    self, FLAGS, FONT_SIZES, Reference, ResourceNames, TEXT_EDITOR,
-};
+use chassis::inspector::editors::{self, FLAGS, FONT_SIZES, Reference, ResourceNames, TEXT_EDITOR};
 use chassis::inspector::grid::{self, BEHAVIOR};
 use chassis::project::resources::{self, ResourceKind};
 use pushrod::backend::headless::HeadlessBackend;
@@ -242,8 +240,14 @@ fn each_kind_of_property_has_its_editor() {
             max: i64::from(i32::MAX)
         }
     );
-    assert_eq!(row(&mut engine, &state, "color").editor, PropertyEditor::Color);
-    assert_eq!(row(&mut engine, &state, "hidden").editor, PropertyEditor::Bool);
+    assert_eq!(
+        row(&mut engine, &state, "color").editor,
+        PropertyEditor::Color
+    );
+    assert_eq!(
+        row(&mut engine, &state, "hidden").editor,
+        PropertyEditor::Bool
+    );
     assert_eq!(
         row(&mut engine, &state, "cursor").editor,
         PropertyEditor::Choice(editors::cursor_choices())
@@ -293,7 +297,12 @@ fn a_flag_check_box_sets_the_flag_and_undoes() {
         PropertyValue::Bool(false)
     );
 
-    edit(&mut engine, &mut state, "Default", PropertyValue::Bool(true));
+    edit(
+        &mut engine,
+        &mut state,
+        "Default",
+        PropertyValue::Bool(true),
+    );
 
     let on = |engine: &mut Engine<ChassisState>| {
         engine
@@ -346,7 +355,10 @@ fn text_refers_to_a_string_by_id_and_undoes() {
     );
 
     // The file stores the string's ID, the surface shows its text, the grid the reference.
-    assert_eq!(named(&state, OK, "text"), Some(FormValue::String(id(ResourceKind::Strings, "OK_TEXT"))));
+    assert_eq!(
+        named(&state, OK, "text"),
+        Some(FormValue::String(id(ResourceKind::Strings, "OK_TEXT")))
+    );
     assert_eq!(
         engine.widgets().get_as::<Button>(ok).unwrap().get_text(),
         "Okay"
@@ -374,7 +386,10 @@ fn text_refers_to_a_string_by_id_and_undoes() {
 
     run(&mut engine, &mut state, Command::Undo);
 
-    assert_eq!(named(&state, OK, "text"), Some(FormValue::String(id(ResourceKind::Strings, "OK_TEXT"))));
+    assert_eq!(
+        named(&state, OK, "text"),
+        Some(FormValue::String(id(ResourceKind::Strings, "OK_TEXT")))
+    );
     assert_eq!(
         engine.widgets().get_as::<Button>(ok).unwrap().get_text(),
         "Okay"
@@ -604,7 +619,10 @@ fn references_parse_and_resolve() {
         Some(PropertyValue::Text(_))
     ));
     assert_eq!(
-        editors::reference_label(&file, &FormValue::ImageResource(id(ResourceKind::Images, "LOGO"))),
+        editors::reference_label(
+            &file,
+            &FormValue::ImageResource(id(ResourceKind::Images, "LOGO"))
+        ),
         Some("@images.LOGO".into())
     );
     assert!(editors::parse_text("@strings.NOPE", &names).is_none());
@@ -628,10 +646,14 @@ fn edit_record_writes_flags_and_references() {
         &PropertyValue::Text("@strings.OK_TEXT".into()),
     )
     .unwrap();
-    assert!(file.objects[OK as usize].properties.contains(&Property::named(
-        "tooltip",
-        FormValue::String(id(ResourceKind::Strings, "OK_TEXT"))
-    )));
+    assert!(
+        file.objects[OK as usize]
+            .properties
+            .contains(&Property::named(
+                "tooltip",
+                FormValue::String(id(ResourceKind::Strings, "OK_TEXT"))
+            ))
+    );
 
     assert!(
         grid::edit_record(
@@ -643,7 +665,5 @@ fn edit_record_writes_flags_and_references() {
         )
         .is_err()
     );
-    assert!(
-        grid::edit_record(&mut file, OK, None, "Toggle", &PropertyValue::Int(1)).is_err()
-    );
+    assert!(grid::edit_record(&mut file, OK, None, "Toggle", &PropertyValue::Int(1)).is_err());
 }
