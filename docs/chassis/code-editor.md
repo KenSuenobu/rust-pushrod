@@ -375,9 +375,9 @@ A **Chassis** group on the documentation site with the Code editor overview (fea
 
 ### Acceptance criteria
 
-- [ ] Docs pages published with screenshots from the example
-- [ ] Golden images for each mockup state
-- [ ] Benchmarks in CI
+- [x] Docs pages published with screenshots from the example
+- [x] Golden images for each mockup state
+- [x] Benchmarks in CI
 
 ### Depends on
 

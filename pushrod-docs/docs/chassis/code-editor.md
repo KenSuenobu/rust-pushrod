@@ -196,6 +196,10 @@ cargo run -p chassis-code-editor --example large_file --release
 
 The example opens a 100,000-line file, then makes 20,000 edits in the middle of it. It prints how long each step took. The test `chassis-code-editor/tests/large_file.rs` checks the same work against a time limit on every CI run.
 
+### Benchmarks
+
+`chassis-code-editor/benches/editor.rs` measures the widget itself, headless: opening a 100,000-line file and drawing its first frame, scrolling it one line at a time, and jumping from the top to the end and back. Run it with `cargo bench -p chassis-code-editor --bench editor`. CI runs it with the other [performance benchmarks](../contributing/performance-benchmarks-and-budgets.md) and compares the numbers (`editor_open_100k_us`, `editor_scroll_line_100k_us`, `editor_jump_100k_us`) with `benches/baseline.json`. A timing that gets much slower warns.
+
 ## The CodeEditor widget
 
 `CodeEditor` shows a document with line numbers, the current line, and a blinking caret, and scrolls through files of any length.
@@ -382,7 +386,7 @@ The wheel scrolls 3 lines per notch, and a trackpad's fractions of a line add up
 cargo run -p chassis-code-editor --example editor
 ```
 
-The example opens a 5,000-line file, highlighted as Rust. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`. Add `--top` to show the top of the file, and `--plain` to leave the text unhighlighted: that is how the before and after pictures in [Syntax highlighting](#syntax-highlighting) were taken.
+The example opens a 5,000-line file, highlighted as Rust. To open, edit, and save a real file, run `cargo run -p chassis-code-editor --example editor -- --file notes.rs`, edit it, and press **Ctrl+S** (**Cmd+S** on macOS): the text is written back to the same path, and the label above the editor reports the number of bytes saved. Without `--file` the example edits its generated sample and saves it to `editor-example.rs` in the temporary directory. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`. Add `--top` to show the top of the file, and `--plain` to leave the text unhighlighted: that is how the before and after pictures in [Syntax highlighting](#syntax-highlighting) were taken.
 
 The editor is built by default. To depend on the editing core alone, without Pushrod, turn off the `view` feature: `chassis-code-editor = { version = "0.1", default-features = false }`.
 
@@ -549,3 +553,27 @@ fn main() {
 `register_language` returns `HighlightError::Query` when the query does not compile against the grammar (for example, it names a node the grammar does not have), and `HighlightError::Grammar` when the grammar was built for an incompatible tree-sitter. Registering a name again replaces it; editors already using it keep the old version until their language is set again. The builder `language(name)` logs an unknown name and leaves the text plain; `set_language` returns the error. The built-in Rust query is `chassis_code_editor::highlight::RUST_HIGHLIGHTS`.
 
 Highlighting adds no events: it follows the edits the editor already reports.
+
+## Tests and golden images
+
+Every mockup state of the editor has a golden image in `chassis-code-editor/tests/golden/`. The test `tests/golden.rs` draws each state through the SDL2 backend and compares it with its golden, allowing a small tolerance for antialiasing. Plain `cargo test` skips the comparison, because text antialiasing differs between platforms; the `golden` CI job runs it.
+
+```sh
+PUSHROD_GOLDEN=1 cargo test -p chassis-code-editor --test golden   # compare
+UPDATE_GOLDEN=1 cargo test -p chassis-code-editor --test golden    # rewrite the goldens
+```
+
+A mismatch writes `<name>.actual.png`, `<name>.expected.png`, and `<name>.diff.png` to `target/golden-diff` (or `$PUSHROD_GOLDEN_DIFF_DIR`), which CI uploads. The states:
+
+| Golden | State |
+|---|---|
+| `editor-plain` | A handler file, unhighlighted |
+| `editor-highlighted` | The same file highlighted as Rust, caret on line 3 |
+| `editor-large-file-scrolled` | A 5,000-line file scrolled to line 4,096, caret on line 4,100 |
+| `editor-selection` | A selected expression, drawn inverted |
+| `editor-find` | The [find bar](#find) open with four matches |
+| `editor-guarded` | Generated lines protected from edits (see the [Code editor API](./code-editor-api.md)) |
+
+![The editor with name.is_empty() selected, drawn white on black](/img/screenshots/chassis-code-editor-selection.png)
+
+![The editor with its first two lines, the generated code, protected from edits](/img/screenshots/chassis-code-editor-guarded.png)

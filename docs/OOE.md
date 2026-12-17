@@ -189,7 +189,7 @@ Then checkpoint **176**: Chassis M3, form designer complete.
 | 185 | ✅ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
 | 314 | ✅ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find (*pulled forward*) |
 | 315 | ⬜ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | Chassis: Code editor auto-indent and bracket matching (*pulled forward*) |
-| 316 | ⬜ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests (*pulled forward*) |
+| 316 | ✅ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests (*pulled forward*) |
 
 The pulled-forward steps 314 to 316 finish the editor before Chassis uses it: 314 and 315 need 182 and 184, and 316 needs both of them.
 
@@ -643,7 +643,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 313 | ⬜ [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) | 1.9 · `pushrod` | ? | Dirty-rectangle redraw |
 | 314 | ✅ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find |
 | 315 | ⬜ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | Chassis: Code editor auto-indent and bracket matching |
-| 316 | ⬜ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests |
+| 316 | ✅ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests |
 | 317 | ⬜ [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | 10.7 · `pushrod` | ? | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
 | 318 | ⬜ [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) | 10.8 · `pushrod` | ? | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't |
 | 319 | ⬜ [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | 8.1 · `pushrod` | ? | Theme for colors and metrics (future) |
@@ -5480,9 +5480,9 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] Docs pages published with screenshots from the example
-- [ ] Golden images for each mockup state
-- [ ] Benchmarks in CI
+- [x] Docs pages published with screenshots from the example
+- [x] Golden images for each mockup state
+- [x] Benchmarks in CI
 
 ### Step 317: Tray icon
 
