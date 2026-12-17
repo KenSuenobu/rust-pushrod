@@ -1,6 +1,9 @@
 //! Opens a 5,000-line file in a `CodeEditor`: line numbers, the visible lines, the current line,
-//! and a blinking caret.  Scroll with the wheel or the scroll bars; type to insert text.  The
-//! label above the editor shows the first visible line, from `ViewportChanged`.
+//! and a blinking caret.  Scroll with the wheel or the scroll bars; type, select with the keys or
+//! the mouse (double-click a word, triple-click a line, drag), indent with Tab, and use the
+//! clipboard.  The labels above the editor show the first visible line, from `ViewportChanged`,
+//! and the range of the last edit or selection, from `EditorTextChanged` and
+//! `EditorSelectionChanged`.
 //!
 //! ```sh
 //! cargo run -p chassis-code-editor --example editor
@@ -9,7 +12,9 @@
 //! With `--screenshot <file.png>` it draws one frame without a window instead, scrolled to line
 //! 4,096 with the caret on line 4,100, and saves it: the picture on the documentation site.
 
-use chassis_code_editor::{CodeEditor, Selection, register_monospace};
+use chassis_code_editor::{
+    CodeEditor, EditorSelectionChanged, EditorTextChanged, Selection, register_monospace,
+};
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
@@ -79,10 +84,12 @@ fn viewport_label(first: usize) -> String {
 fn build(engine: &mut Engine) -> WidgetId {
     register_monospace(engine.fonts());
 
-    let label = engine.add_widget(
-        Text::new(viewport_label(0))
-            .at(20, 16)
-            .size(WINDOW_W - 40, 20),
+    let half = (WINDOW_W - 40) / 2;
+    let label = engine.add_widget(Text::new(viewport_label(0)).at(20, 16).size(half, 20));
+    let change = engine.add_widget(
+        Text::new("Click, type, or select")
+            .at(20 + half as i32, 16)
+            .size(half, 20),
     );
     let editor = engine.add_widget(
         CodeEditor::from_text(&sample_text())
@@ -94,6 +101,16 @@ fn build(engine: &mut Engine) -> WidgetId {
     engine.on_viewport_change(editor, move |_, ui, offset| {
         if let Some(text) = ui.widgets().get_as_mut::<Text>(label) {
             text.set_text(viewport_label(offset.y.max(0) as usize));
+        }
+    });
+    engine.on_custom::<EditorTextChanged, _>(move |_, ui, _, edit| {
+        if let Some(text) = ui.widgets().get_as_mut::<Text>(change) {
+            text.set_text(format!("Edited {:?} (was {:?})", edit.range, edit.replaced));
+        }
+    });
+    engine.on_custom::<EditorSelectionChanged, _>(move |_, ui, _, selection| {
+        if let Some(text) = ui.widgets().get_as_mut::<Text>(change) {
+            text.set_text(format!("Selected {:?}", selection.range));
         }
     });
     engine.widgets().set_focus(editor);

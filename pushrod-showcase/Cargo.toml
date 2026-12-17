@@ -19,9 +19,9 @@ path = "src/main.rs"
 
 [dependencies]
 # The Localization page shows real number and date formats, which need ICU4X.
-pushrod = { path = "..", version = "1.0.17", features = ["locale"] }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.17" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.17" }
+pushrod = { path = "..", version = "1.0.18", features = ["locale"] }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.18" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.18" }
 # Installs a logger so `RUST_LOG=pushrod=debug` shows what Pushrod is doing.
 env_logger = { version = "0.11", default-features = false }
 # Logs a window state file that cannot be read or written.

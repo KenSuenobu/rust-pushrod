@@ -34,6 +34,9 @@ pub enum Movement {
     LineStart,
     /// To the end of the caret's line, before its line ending.
     LineEnd,
+    /// To the first character of the caret's line that is not a space or a tab; from there,
+    /// to the start of the line. Pressed again, Home toggles between the two.
+    Home,
     /// A page of lines up (see [`EditorState::page_lines`]), at the preferred column.
     PageUp,
     /// A page of lines down (see [`EditorState::page_lines`]), at the preferred column.
@@ -75,6 +78,20 @@ pub enum Command {
     Select(Movement),
     /// Selects the whole document.
     SelectAll,
+    /// Deletes the selection, or the text from the caret to where the movement takes it (such
+    /// as a word back with Ctrl+Backspace).
+    DeleteTo(Movement),
+    /// Indents: when the selection spans more than one line, puts the text at the start of
+    /// every line it touches and keeps it selected; otherwise replaces the selection with the
+    /// text (Tab).
+    Indent(String),
+    /// Outdents every line the selection touches by up to this many columns of leading spaces,
+    /// or one leading tab (Shift+Tab).
+    Outdent(usize),
+    /// Selects the word (or run of spaces or punctuation) at a byte offset (a double-click).
+    SelectWordAt(usize),
+    /// Selects the line at a byte offset, with its line ending (a triple-click).
+    SelectLineAt(usize),
 }
 
 /// An edit made to an [`EditorState`]: what changed, how to undo it, and the selections around
@@ -267,7 +284,165 @@ impl EditorState {
                 self.selection = Selection::new(0, self.document.len());
                 None
             }
+            Command::DeleteTo(movement) => {
+                let range = if self.selection.is_empty() {
+                    let caret = self.selection.caret();
+                    let target = self.target(movement, true);
+                    caret.min(target)..caret.max(target)
+                } else {
+                    self.selection.range()
+                };
+                self.delete(range)
+            }
+            Command::Indent(unit) => self.indent(unit),
+            Command::Outdent(columns) => self.outdent(columns),
+            Command::SelectWordAt(offset) => {
+                let range = self.word_at(offset);
+                self.selection = Selection::new(range.start, range.end);
+                None
+            }
+            Command::SelectLineAt(offset) => {
+                let line = self.document.line_of(offset.min(self.document.len()));
+                let end = if line + 1 < self.document.line_count() {
+                    self.document.line_start(line + 1)
+                } else {
+                    self.document.len()
+                };
+                self.selection = Selection::new(self.document.line_start(line), end);
+                None
+            }
         }
+    }
+
+    /// Returns the word (or run of spaces or punctuation) at an offset, as a double-click
+    /// selects it.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - A byte offset; past the end it counts as the end.
+    ///
+    /// # Returns
+    ///
+    /// The byte range of the run of graphemes of one kind that holds the grapheme at `offset`
+    /// (the one before it at the end of a line). Empty on an empty line.
+    pub fn word_at(&self, offset: usize) -> std::ops::Range<usize> {
+        let document = &self.document;
+        let offset = document.snap(offset.min(document.len()));
+        let line = document.line_of(offset);
+        let start = document.line_start(line);
+        let text = document.line(line);
+        let column = (offset - start).min(text.len());
+        let graphemes: Vec<(usize, &str)> = text.grapheme_indices(true).collect();
+        let Some(index) = graphemes
+            .iter()
+            .position(|(at, g)| column < at + g.len())
+            .or_else(|| graphemes.len().checked_sub(1))
+        else {
+            return offset..offset;
+        };
+        let kind = class(graphemes[index].1);
+        let first = graphemes[..index]
+            .iter()
+            .rposition(|(_, g)| class(g) != kind)
+            .map_or(0, |i| i + 1);
+        let last = graphemes[index..]
+            .iter()
+            .position(|(_, g)| class(g) != kind)
+            .map_or(graphemes.len(), |i| index + i);
+        let from = graphemes[first].0;
+        let to = graphemes.get(last).map_or(text.len(), |(at, _)| *at);
+        start + from..start + to
+    }
+
+    /// Returns the lines the selection touches, for indenting and outdenting: a selection that
+    /// ends at the very start of a line does not touch that line.
+    ///
+    /// # Returns
+    ///
+    /// The first and last line, from zero.
+    fn selected_lines(&self) -> (usize, usize) {
+        let document = &self.document;
+        let first = document.line_of(self.selection.start());
+        let mut last = document.line_of(self.selection.end());
+        if last > first && self.selection.end() == document.line_start(last) {
+            last -= 1;
+        }
+        (first, last)
+    }
+
+    /// Runs [`Command::Indent`].
+    ///
+    /// # Arguments
+    ///
+    /// * `unit` - The text one level of indentation is.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, or `None` for an empty unit.
+    fn indent(&mut self, unit: String) -> Option<AppliedEdit> {
+        if unit.is_empty() {
+            return None;
+        }
+        let document = &self.document;
+        if document.line_of(self.selection.start()) == document.line_of(self.selection.end()) {
+            return self.edit(Transaction::new().replace(self.selection.range(), unit));
+        }
+        let (first, last) = self.selected_lines();
+        let transaction = (first..=last)
+            .filter(|&line| document.line_start(line) < document.line_end(line))
+            .fold(Transaction::new(), |t, line| {
+                t.insert(document.line_start(line), unit.clone())
+            });
+        self.apply_keeping_selection(transaction)
+    }
+
+    /// Runs [`Command::Outdent`].
+    ///
+    /// # Arguments
+    ///
+    /// * `columns` - The most leading spaces to remove from each line.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, or `None` when no line touched is indented.
+    fn outdent(&mut self, columns: usize) -> Option<AppliedEdit> {
+        let document = &self.document;
+        let (first, last) = self.selected_lines();
+        let transaction = (first..=last).fold(Transaction::new(), |t, line| {
+            let text = document.line(line);
+            let remove = if text.starts_with('\t') {
+                1
+            } else {
+                text.bytes()
+                    .take(columns.max(1))
+                    .take_while(|&b| b == b' ')
+                    .count()
+            };
+            let start = document.line_start(line);
+            if remove == 0 {
+                t
+            } else {
+                t.delete(start..start + remove)
+            }
+        });
+        self.apply_keeping_selection(transaction)
+    }
+
+    /// Applies a transaction built from the current selection, keeping the selection on the
+    /// text it covered (mapped through the transaction).
+    ///
+    /// # Arguments
+    ///
+    /// * `transaction` - The transaction; an empty one does nothing.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, or `None` for an empty transaction.
+    fn apply_keeping_selection(&mut self, transaction: Transaction) -> Option<AppliedEdit> {
+        if transaction.is_empty() {
+            return None;
+        }
+        self.apply(transaction).ok()
     }
 
     /// Applies a transaction made elsewhere, such as code Chassis generates, and moves the
@@ -372,6 +547,20 @@ impl EditorState {
             Movement::PageDown => self.vertical(self.page_lines as isize),
             Movement::LineStart => document.line_start(document.line_of(caret)),
             Movement::LineEnd => document.line_end(document.line_of(caret)),
+            Movement::Home => {
+                let line = document.line_of(caret);
+                let start = document.line_start(line);
+                let indent = document
+                    .line(line)
+                    .bytes()
+                    .take_while(|&b| b == b' ' || b == b'\t')
+                    .count();
+                if caret == start + indent {
+                    start
+                } else {
+                    start + indent
+                }
+            }
             Movement::DocumentStart => 0,
             Movement::DocumentEnd => document.len(),
         }

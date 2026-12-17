@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.18] - 2026-12-16
+
+### Added
+
+- [#144] CodeEditor input: keys, mouse selection, clipboard, IME, ranged events [kenji]
+
 ## [1.0.17] - 2026-12-16
 
 ### Added

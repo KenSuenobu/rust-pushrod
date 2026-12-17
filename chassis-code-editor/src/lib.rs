@@ -16,8 +16,10 @@
 //! The **view** (the `view` feature, on by default) is the [`CodeEditor`] widget built on the
 //! core: a [`Gutter`] of line numbers, the visible lines, the current line, and a blinking caret.
 //! It lays out and draws only the visible lines, each in a texture of its own, so typing
-//! repaints one line and scrolling a 5,000-line file stays smooth. Build with
-//! `default-features = false` for the core alone.
+//! repaints one line and scrolling a 5,000-line file stays smooth. It takes the keyboard, the
+//! mouse, the clipboard, and input methods as a code editor should (see the [`input`] module),
+//! and reports every edit and selection with its range. Build with `default-features = false`
+//! for the core alone.
 //!
 //! ```
 //! use chassis_code_editor::{Command, EditorState, Movement};
@@ -38,6 +40,8 @@ pub mod buffer;
 pub mod command;
 #[cfg(feature = "view")]
 pub mod gutter;
+#[cfg(feature = "view")]
+pub mod input;
 pub mod selection;
 #[cfg(feature = "view")]
 pub mod style;
@@ -49,6 +53,8 @@ pub use buffer::{Document, EditError, Position};
 pub use command::{AppliedEdit, Command, DEFAULT_PAGE_LINES, EditorState, Movement};
 #[cfg(feature = "view")]
 pub use gutter::Gutter;
+#[cfg(feature = "view")]
+pub use input::{EditorSelectionChanged, EditorTextChanged};
 pub use selection::Selection;
 #[cfg(feature = "view")]
 pub use style::{MONOSPACE_FAMILY, code_font, register_monospace};
