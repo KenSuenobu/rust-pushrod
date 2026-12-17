@@ -89,10 +89,10 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### Acceptance criteria
 
-- [ ] Smooth scrolling through a 5,000-line file
-- [ ] Typing repaints only the edited line
-- [ ] Sharp at 1x and 2x ([1.10](https://github.com/KenSuenobu/rust-pushrod/issues/25))
-- [ ] Line numbers and current-line band as in the mockup
+- [x] Smooth scrolling through a 5,000-line file
+- [x] Typing repaints only the edited line
+- [x] Sharp at 1x and 2x ([1.10](https://github.com/KenSuenobu/rust-pushrod/issues/25))
+- [x] Line numbers and current-line band as in the mockup
 
 ### Depends on
 
@@ -102,6 +102,8 @@ Requires [11.1](https://github.com/KenSuenobu/rust-pushrod/issues/142), [1.7](ht
 
 - **Modules:** `chassis-code-editor/src/view.rs (new)`, `chassis-code-editor/src/gutter.rs (new)`
 - **Stack:** Rust
+
+**Status:** done (#143). `chassis-code-editor/src/view.rs` (`CodeEditor`, `EditorLine`, `CodeEditorParts`), `gutter.rs` (`Gutter`, `gutter_width`), and `style.rs` (sizes, colors, `register_monospace`, `expand_tabs`), behind the default `view` feature so the core still builds alone. A pool of line widgets, each with its own texture, bound to line `n` in slot `n % pool`, so typing repaints one line and scrolling moves cached lines; `ViewportChanged { id, offset }` with `offset.y` the first visible line. Tests in `chassis-code-editor/tests/view.rs`; example `examples/editor.rs` (with `--screenshot`). Docs: `pushrod-docs/docs/chassis/code-editor.md`.
 
 ## 11.3: Code editor input: keyboard, mouse selection, clipboard, input methods
 

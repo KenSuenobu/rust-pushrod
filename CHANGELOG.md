@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.17] - 2026-12-16
+
+### Added
+
+- [#143] CodeEditor view: gutter, visible-line rendering, current line, caret [kenji]
+
 ## [1.0.16] - 2026-12-16
 
 ### Added

@@ -3725,6 +3725,8 @@ The `CodeEditor` widget: draws line numbers, the visible lines, the current line
 
 **Dependencies.** Requires 11.1 (#142), 1.7 (#3), 1.18 (#111), 1.20 (#113), 5.3 (#58), 1.10 (#25), 1.24 (#137).
 
+**Status:** done (#143). The `CodeEditor` widget in `chassis-code-editor` (`view` feature, on by default): a `Gutter` of line numbers and a pool of `EditorLine` widgets, each with its own texture, so only visible lines are drawn and typing repaints one line; current-line band, blinking 2 px caret, scroll bars, and `ViewportChanged`.
+
 ### 11.3 (#144): Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods
 
 Editing with the keyboard and mouse the way users expect from a code editor. **Specification:** [`docs/chassis/code-editor.md`](chassis/code-editor.md).

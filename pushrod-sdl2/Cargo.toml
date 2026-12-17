@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-sdl2"
-version = "1.0.16"
+version = "1.0.17"
 authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "SDL2 backend for the Pushrod UI library: window, input, GPU textures, and text"
 readme = "README.md"
@@ -18,7 +18,7 @@ name = "pushrod_sdl2"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod = { path = "..", version = "1.0.16" }
+pushrod = { path = "..", version = "1.0.17" }
 log = "0.4.8"
 imagesize = "0.15.0"
 
@@ -28,7 +28,7 @@ version = "0.38"
 features = ["ttf", "image", "unsafe_textures"]
 
 [dev-dependencies]
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.16" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.17" }
 # The soak test opens popovers.  Path only: the crate is not published yet, and a path-only
 # dev-dependency is left out of the published package.
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets" }

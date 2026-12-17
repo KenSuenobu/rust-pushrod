@@ -1,8 +1,8 @@
 //! The code editor of Chassis, the visual form designer for Pushrod.
 //!
-//! This crate is the editing core: the text, the selection, and the commands that change
-//! them. It has no drawing code and no dependency on Pushrod's engine or a backend, so it is
-//! tested on its own; the `CodeEditor` widget built on it draws the text with Parley.
+//! The crate has two layers. The **editing core** is the text, the selection, and the commands
+//! that change them. It has no drawing code and no dependency on Pushrod's engine or a backend,
+//! so it is tested on its own:
 //!
 //! - [`Document`] holds the text in a rope with a line index, so a 100,000-line file opens
 //!   and edits without delay.
@@ -12,6 +12,12 @@
 //!   changes, for typing, paste, undo, and the code Chassis generates.
 //! - [`EditorState`] runs [`Command`]s (insert, delete, move, and select by character, word,
 //!   line, page, and document) and reports each change as an [`AppliedEdit`].
+//!
+//! The **view** (the `view` feature, on by default) is the [`CodeEditor`] widget built on the
+//! core: a [`Gutter`] of line numbers, the visible lines, the current line, and a blinking caret.
+//! It lays out and draws only the visible lines, each in a texture of its own, so typing
+//! repaints one line and scrolling a 5,000-line file stays smooth. Build with
+//! `default-features = false` for the core alone.
 //!
 //! ```
 //! use chassis_code_editor::{Command, EditorState, Movement};
@@ -30,10 +36,22 @@
 
 pub mod buffer;
 pub mod command;
+#[cfg(feature = "view")]
+pub mod gutter;
 pub mod selection;
+#[cfg(feature = "view")]
+pub mod style;
 pub mod transaction;
+#[cfg(feature = "view")]
+pub mod view;
 
 pub use buffer::{Document, EditError, Position};
 pub use command::{AppliedEdit, Command, DEFAULT_PAGE_LINES, EditorState, Movement};
+#[cfg(feature = "view")]
+pub use gutter::Gutter;
 pub use selection::Selection;
+#[cfg(feature = "view")]
+pub use style::{MONOSPACE_FAMILY, code_font, register_monospace};
 pub use transaction::{Change, Transaction};
+#[cfg(feature = "view")]
+pub use view::{CodeEditor, CodeEditorParts, EditorLine};
