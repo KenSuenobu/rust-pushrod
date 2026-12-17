@@ -12,11 +12,13 @@
 //! With `--screenshot <file.png>` it draws one frame without a window instead, scrolled to line
 //! 4,096 with the caret on line 4,100, and saves it: the picture on the documentation site. Add
 //! `--top` to show the top of the file instead, and `--plain` to leave the text unhighlighted
-//! (the before and after pictures of highlighting).
+//! (the before and after pictures of highlighting). `--brackets` puts the caret after the `{` of
+//! line 4, so it and its closing `}` are boxed (the auto-indent and bracket matching picture).
+//! Return after a `{` indents one level, and `}` typed on a blank line outdents it.
 
 use chassis_code_editor::{
-    CodeEditor, EditorSelectionChanged, EditorTextChanged, FindChanged, RUST, Selection,
-    register_monospace,
+    CodeEditor, EditorSelectionChanged, EditorTextChanged, FindChanged, IndentUnit, RUST,
+    Selection, register_monospace,
 };
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
@@ -96,6 +98,8 @@ fn build(engine: &mut Engine, highlight: bool) -> WidgetId {
     );
     let mut editor = CodeEditor::from_text(&sample_text())
         .tab_width(4)
+        // The sample is indented with tabs, so Return keeps to them.
+        .indent_unit(IndentUnit::Tab)
         .at(20, 44)
         .size(WINDOW_W - 40, WINDOW_H - 64);
 
@@ -137,11 +141,18 @@ fn build(engine: &mut Engine, highlight: bool) -> WidgetId {
 /// * `path` - Where to save the PNG.
 /// * `top` - Show the top of the file, with the caret on line 3.
 /// * `highlight` - Highlight the text as Rust.
+/// * `brackets` - Put the caret after the `{` on line 4, at the top of the file, so the bracket
+///   pair is boxed.
 ///
 /// # Errors
 ///
 /// Returns an error when SDL2 cannot start or the file cannot be written.
-fn screenshot(path: &str, top: bool, highlight: bool) -> Result<(), pushrod::error::Error> {
+fn screenshot(
+    path: &str,
+    top: bool,
+    highlight: bool,
+    brackets: bool,
+) -> Result<(), pushrod::error::Error> {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
         if std::env::var_os("SDL_VIDEODRIVER").is_none() {
@@ -162,8 +173,17 @@ fn screenshot(path: &str, top: bool, highlight: bool) -> Result<(), pushrod::err
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut ());
 
     if let Some(widget) = engine.widgets().get_as_mut::<CodeEditor>(editor) {
-        let (line, first) = if top { (2, 0) } else { (4_099, 4_095) };
-        let caret = widget.editor().document().line_start(line) + 4;
+        let (line, first) = if top || brackets {
+            (if brackets { 3 } else { 2 }, 0)
+        } else {
+            (4_099, 4_095)
+        };
+        let document = widget.editor().document();
+        let caret = if brackets {
+            document.line_end(line)
+        } else {
+            document.line_start(line) + 4
+        };
 
         widget.set_selection(Selection::caret_at(caret));
         widget.scroll_to_line(first);
@@ -180,7 +200,7 @@ fn screenshot(path: &str, top: bool, highlight: bool) -> Result<(), pushrod::err
 }
 
 /// Opens the editor window, or saves a screenshot with `--screenshot <file.png>` (and
-/// optionally `--top` and `--plain`).
+/// optionally `--top`, `--plain`, and `--brackets`).
 ///
 /// # Errors
 ///
@@ -193,7 +213,7 @@ pub fn main() -> Result<(), pushrod::error::Error> {
 
         let flag = |name: &str| args.iter().any(|a| a == name);
 
-        return screenshot(path, flag("--top"), !flag("--plain"));
+        return screenshot(path, flag("--top"), !flag("--plain"), flag("--brackets"));
     }
 
     let mut engine: Engine = Engine::new(size(WINDOW_W, WINDOW_H), 60);

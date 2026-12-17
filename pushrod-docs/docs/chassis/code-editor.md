@@ -79,6 +79,8 @@ A transaction is refused, with an `EditError`, when a range ends past the end of
 | `DeleteTo(movement)` | Deletes the selection, or else the text from the caret to where `movement` takes it (**Ctrl+Backspace** deletes a word back with `DeleteTo(WordLeft)`). |
 | `Indent(unit)` | When the selection spans more than one line, puts `unit` at the start of every line it touches (blank lines are skipped) and keeps the text selected. Otherwise replaces the selection with `unit` (**Tab**). |
 | `Outdent(columns)` | Removes up to `columns` leading spaces, or one leading tab, from every line the selection touches (**Shift+Tab**). |
+| `NewLine` | Return: replaces the selection with a line ending and the [indentation](#auto-indent-and-bracket-matching) of the line, one level deeper after an opening bracket. |
+| `Type(text)` | Typing: the same as `Insert`, except that a closing bracket typed on a line of only indentation outdents the line by one level. |
 | `SelectWordAt(offset)` | Selects the word, run of punctuation, or run of spaces at a byte offset (a **double-click**). At the end of a line it takes the word before. |
 | `SelectLineAt(offset)` | Selects the line at a byte offset, with its line ending (a **triple-click**). |
 
@@ -304,8 +306,8 @@ While the editor has the focus, it takes every standard editing key and mouse ge
 | **Page Up**, **Page Down** | One page of lines. The view scrolls with the caret. |
 | **Ctrl+Home**, **Ctrl+End** | The start or end of the document (also **Cmd+Up** and **Cmd+Down** on macOS). |
 | **Shift** with any of the above | Extends the selection. |
-| **Tab**, **Shift+Tab** | Indents or outdents the selected lines. With no selection across lines, **Tab** inserts one indent (tab width spaces). |
-| **Return** | Starts a new line. |
+| **Tab**, **Shift+Tab** | Indents or outdents the selected lines. With no selection across lines, **Tab** inserts one indent (the [indent unit](#auto-indent-and-bracket-matching): tab width spaces by default). |
+| **Return** | Starts a new line, [indented](#auto-indent-and-bracket-matching) like the one before it. |
 | **Backspace**, **Delete** | Deletes the selection, or one character. |
 | **Ctrl+Backspace**, **Ctrl+Delete** | Deletes a word. |
 | **Ctrl+A** | Selects everything. |
@@ -446,6 +448,34 @@ fn main() {
 ```
 
 `FindState` and `find_all` do the same search without a widget, on a `Document`. The bar's parts are in `CodeEditorParts` (`find_panel`, `find_field`, `find_previous`, `find_next`, `find_close`); the example editor shows the match count in its second label.
+
+## Auto-indent and bracket matching
+
+Return keeps the indentation of the line it is pressed on, and adds one level after an opening bracket (`(`, `[`, or `{`). Between a bracket and its partner, as in `{|}`, the closing bracket moves to a line of its own and the caret waits between them. A closing bracket typed on a line that holds only indentation outdents the line by one level, so `}` lines up with the line that opened the block.
+
+One level is the document's **indent unit**: spaces (four by default) or a tab. `EditorState::set_indent_unit` sets it for a document, and `CodeEditor::set_indent_unit` for the widget. The widget's unit follows `set_tab_width` as spaces until the unit is set to a tab, and the same unit is what **Tab** inserts. Text already in the document is never changed.
+
+When the caret is next to a bracket (just after it, or just before it), the bracket and its partner are outlined with a 1 px black box. Only brackets of the same kind are paired, nested ones are stepped over, and a bracket whose partner is more than 64 KiB away is left alone. With a [language](#syntax-highlighting) set, brackets in strings, character literals, and comments are ignored, both when pairing and when Return decides whether to indent: the parse tree tells which text is code (`Highlighter::is_code`). Without a language, every bracket counts.
+
+![The example editor at the top of its file: on line 4, the caret is after the opening brace of the if statement, and that brace and the closing brace on line 7 each have a thin black box around them](/img/screenshots/chassis-code-editor-brackets.png)
+
+```rust
+use chassis_code_editor::{Command, EditorState, IndentUnit, Movement};
+
+let mut editor = EditorState::from_text("fn main() {");
+
+editor.set_indent_unit(IndentUnit::Spaces(2));
+editor.execute(Command::Move(Movement::DocumentEnd));
+editor.execute(Command::NewLine);
+assert_eq!(editor.document().text(), "fn main() {\n  ");
+
+editor.execute(Command::Type("}".into()));
+assert_eq!(editor.document().text(), "fn main() {\n}");
+```
+
+`Command::NewLine` and `Command::Type` treat every bracket as code. `EditorState::try_execute_in` takes a function that says which offsets are code, as the widget does with its highlighter. `CodeEditor::matching_brackets` returns the two boxed offsets. The rules themselves are plain functions in the `indent` module: `new_line`, `close_bracket`, and `match_bracket`. Return and typing are undone like any edit, in one step.
+
+In the example editor, put the caret after the `{` on line 4 to see the box, press **Return** to indent, and type `}` on the blank line to outdent. Run it with `-- --screenshot code-editor-brackets.png --brackets` to save the picture above.
 
 ## Syntax highlighting
 

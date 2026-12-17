@@ -58,6 +58,7 @@ pub mod find;
 pub mod gutter;
 pub mod highlight;
 pub mod history;
+pub mod indent;
 #[cfg(feature = "view")]
 pub mod input;
 pub mod selection;
@@ -80,6 +81,7 @@ pub use highlight::{
     register_language, registered_languages,
 };
 pub use history::{EditKind, History};
+pub use indent::{DEFAULT_INDENT_WIDTH, IndentUnit, MAX_BRACKET_SCAN};
 #[cfg(feature = "view")]
 pub use input::{EditorSelectionChanged, EditorTextChanged, FindChanged, GuardedEditBlocked};
 pub use selection::Selection;

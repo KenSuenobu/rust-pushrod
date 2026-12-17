@@ -242,7 +242,7 @@ fn the_keys_map_to_the_editor_commands() {
     );
     assert_eq!(action(Key::Tab, none), run(Command::Indent("    ".into())));
     assert_eq!(action(Key::Tab, shift), run(Command::Outdent(4)));
-    assert_eq!(action(Key::Return, none), run(Command::Insert("\n".into())));
+    assert_eq!(action(Key::Return, none), run(Command::NewLine));
     assert_eq!(action(Key::Char('a'), ctrl), run(Command::SelectAll));
     assert_eq!(action(Key::Char('c'), ctrl), Some(EditorAction::Copy));
     assert_eq!(action(Key::Char('x'), ctrl), Some(EditorAction::Cut));

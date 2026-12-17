@@ -19,7 +19,7 @@
 //! | Ctrl+Home / Ctrl+End | Start / end of the document (also Cmd+Up / Cmd+Down on macOS) |
 //! | Shift + any of the above | Extends the selection |
 //! | Tab / Shift+Tab | Indents / outdents the selected lines (Tab alone inserts an indent) |
-//! | Return | New line |
+//! | Return | New line, indented like the current one (one level deeper after an opening bracket) |
 //! | Backspace / Delete | Deletes the selection, or a character |
 //! | Ctrl+Backspace / Ctrl+Delete | Deletes a word |
 //! | Ctrl+A | Selects all |
@@ -142,7 +142,7 @@ pub fn key_action(
         Key::PageDown if !other => EditorAction::Page(go(Movement::PageDown), 1),
         Key::Tab if !other && shift => EditorAction::Run(Command::Outdent(tab_width)),
         Key::Tab if !other => EditorAction::Run(Command::Indent(indent.to_string())),
-        Key::Return | Key::KpEnter if !other => EditorAction::Run(Command::Insert("\n".into())),
+        Key::Return | Key::KpEnter if !other => EditorAction::Run(Command::NewLine),
         _ => return None,
     };
 
