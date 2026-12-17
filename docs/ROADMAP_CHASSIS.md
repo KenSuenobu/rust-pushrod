@@ -1054,6 +1054,8 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Documentation.** `pushrod-docs/docs/chassis/inspector.md` ("The inspector", Chassis group, update).
 
+**Status:** done (#187). `chassis/src/inspector/grid.rs`: the Properties tab is the extra-widgets property grid over `DesignedProperties`, which lists any widget's introspected properties under Identity, Layout, Behavior, Appearance, then the type's own header, plus a selected layout's own settings and an "In Row/Column/Form" section; each edit applies at once and is one `InspectorEdit` undo step written to the resource file. Tests: `chassis/tests/property_grid.rs`. Docs: `pushrod-docs/docs/chassis/inspector.md`.
+
 ### 4.3: Typed property editors
 
 *Issue [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) · Chassis M4: inspector, events, and code*

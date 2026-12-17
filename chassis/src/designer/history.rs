@@ -151,6 +151,11 @@ pub fn designer_has_keyboard(cache: &WidgetCache, state: &ChassisState) -> bool 
         return true;
     };
 
+    // The inspector's property grid keeps its keys, such as Delete, which resets a value.
+    if within(cache, focused, state.ids.inspector.grid) {
+        return false;
+    }
+
     if !cache
         .get(focused)
         .is_some_and(|widget| widget.accepts_text_input())
@@ -159,10 +164,25 @@ pub fn designer_has_keyboard(cache: &WidgetCache, state: &ChassisState) -> bool 
     }
 
     // A text field on the form itself is a widget being designed.
-    let mut at = Some(focused);
+    within(cache, focused, canvas)
+}
+
+/// Returns whether a widget is another, or inside it.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `id` - The widget.
+/// * `ancestor` - The other widget.
+///
+/// # Returns
+///
+/// `true` if `id` is `ancestor` or one of its descendants.
+fn within(cache: &WidgetCache, id: WidgetId, ancestor: WidgetId) -> bool {
+    let mut at = Some(id);
 
     while let Some(id) = at {
-        if id == canvas {
+        if id == ancestor {
             return true;
         }
 

@@ -28,7 +28,9 @@ use pushrod::engine::Engine;
 use pushrod::form::{FormFile, FormValue, ObjectRecord, Property, SymbolKind};
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::registry::PropertyValue;
 use pushrod::widget::{Widget, WidgetId};
+use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_widgets::status_bar::StatusBar;
 use pushrod_widgets::text::Text;
 
@@ -212,12 +214,28 @@ fn status_selection(engine: &mut Engine<ChassisState>, state: &ChassisState) -> 
     engine.widgets().get_as::<Text>(field).unwrap().get_text()
 }
 
-/// Returns the inspector's name, details, position, and size lines.
+/// Returns the inspector's name and details lines, and the position and size its property
+/// grid shows (empty when it shows none).
 fn inspector(engine: &mut Engine<ChassisState>, state: &ChassisState) -> [String; 4] {
     let ids = state.ids.inspector;
+    let text = |id| engine.widgets().get_as::<Text>(id).unwrap().get_text();
+    let [name, details] = [ids.name, ids.details].map(text);
+    let grid = engine.widgets().get_as::<PropertyGrid>(ids.grid).unwrap();
+    let int = |name: &str| match grid.value(name) {
+        Some(PropertyValue::Int(n)) => Some(*n),
+        _ => None,
+    };
+    let pair = |a: &str, b: &str, sep: &str| match (int(a), int(b)) {
+        (Some(a), Some(b)) => format!("{a}{sep}{b}"),
+        _ => String::new(),
+    };
 
-    [ids.name, ids.details, ids.position, ids.size]
-        .map(|id| engine.widgets().get_as::<Text>(id).unwrap().get_text())
+    [
+        name,
+        details,
+        pair("x", "y", ", "),
+        pair("width", "height", " × "),
+    ]
 }
 
 #[test]

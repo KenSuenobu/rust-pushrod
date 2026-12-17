@@ -24,7 +24,7 @@
 //!    ├── OkButton                     the name
 //!    ├── Button · ID 7 · pushrod.button   the type, object ID, and registry type name
 //!    └── TabView   [Properties] [Events]
-//!         ├── Properties page         LAYOUT: Position, Size
+//!         ├── Properties page         the property grid (see the grid module)
 //!         └── Events page             the handler the selection or the caret is in
 //! ```
 //!
@@ -43,6 +43,8 @@
 //!     target --> show[show: name, details, pages]
 //!     close[F4 or the close button] --> collapse[Collapse or restore the pane]
 //! ```
+
+pub mod grid;
 
 use pushrod::appearance::StateStyle;
 use pushrod::cache::WidgetCache;
@@ -248,7 +250,17 @@ pub fn target(state: &ChassisState, selection: Option<SelectionSummary>) -> Insp
 /// * `target` - What to show.
 pub fn show(cache: &mut WidgetCache, ids: &InspectorIds, target: &InspectorTarget) {
     selection::show_lines(cache, ids, target.lines());
+    show_events(cache, ids, target);
+}
 
+/// Writes the Events page's text for a target.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The inspector's widgets.
+/// * `target` - What to show.
+fn show_events(cache: &mut WidgetCache, ids: &InspectorIds, target: &InspectorTarget) {
     let events = target.events_text();
 
     if let Some(text) = cache.get_as_mut::<Text>(ids.events)
@@ -258,7 +270,8 @@ pub fn show(cache: &mut WidgetCache, ids: &InspectorIds, target: &InspectorTarge
     }
 }
 
-/// Shows the inspector for the current selection and caret.
+/// Shows the inspector for the current selection and caret: its lines, its Events page, and
+/// its property grid.
 ///
 /// # Arguments
 ///
@@ -266,7 +279,10 @@ pub fn show(cache: &mut WidgetCache, ids: &InspectorIds, target: &InspectorTarge
 /// * `state` - The application state.
 /// * `summary` - The Designer's selection; `None` when nothing is selected.
 pub fn refresh(cache: &mut WidgetCache, state: &ChassisState, summary: Option<SelectionSummary>) {
-    show(cache, &state.ids.inspector, &target(state, summary));
+    let target = target(state, summary);
+
+    show(cache, &state.ids.inspector, &target);
+    grid::show(cache, state, &target);
 }
 
 /// The inspector pane's layout: the caption, name, and details at the top, the tab view filling
