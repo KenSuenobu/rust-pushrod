@@ -273,7 +273,7 @@ fn a_click_shows_the_widget_in_the_status_bar_and_the_inspector() {
     let (mut engine, mut state) = start();
     let ok = widget(&state, 1);
 
-    assert_eq!(inspector(&mut engine, &state)[1], "Nothing selected");
+    assert_eq!(inspector(&mut engine, &state)[1], "Form properties");
 
     click(&mut engine, &mut state, ok);
 

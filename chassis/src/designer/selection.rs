@@ -471,6 +471,12 @@ pub struct InspectorIds {
     pub position: WidgetId,
     /// The **Size** line's value, such as `90 × 28`.
     pub size: WidgetId,
+    /// The tab view holding the Properties and Events pages.
+    pub tabs: WidgetId,
+    /// The Events page's text.
+    pub events: WidgetId,
+    /// The close button, which collapses the inspector.
+    pub close: WidgetId,
 }
 
 /// Adds one line of text to the inspector.
@@ -545,7 +551,9 @@ pub fn build_inspector<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> In
         CAPTION_COLOR,
         "",
     );
-    y += LINE_H as i32 + 12;
+    let panel = crate::inspector::build_panel(engine, pane);
+    let pane = panel.properties;
+    let mut y = CAPTION_INSET.1;
 
     add_line(
         engine,
@@ -607,6 +615,9 @@ pub fn build_inspector<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> In
         details,
         position,
         size,
+        tabs: panel.tabs,
+        events: panel.events,
+        close: panel.close,
     }
 }
 
@@ -649,8 +660,17 @@ pub fn show_inspector(
     ids: &InspectorIds,
     summary: Option<&SelectionSummary>,
 ) {
-    let lines = inspector_lines(summary);
+    show_lines(cache, ids, inspector_lines(summary));
+}
 
+/// Writes the inspector's four lines.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The inspector's lines.
+/// * `lines` - The name, the details, the position, and the size.
+pub fn show_lines(cache: &mut WidgetCache, ids: &InspectorIds, lines: [String; 4]) {
     for (id, line) in [ids.name, ids.details, ids.position, ids.size]
         .into_iter()
         .zip(lines)
@@ -704,7 +724,7 @@ pub fn current(cache: &WidgetCache, state: &ChassisState) -> Option<SelectionSum
 pub fn follow(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     let summary = current(ui.widgets(), state);
 
-    show_inspector(ui.widgets(), &state.ids.inspector, summary.as_ref());
+    crate::inspector::refresh(ui.widgets(), state, summary.clone());
 
     let selection = summary.as_ref().map(SelectionSummary::status);
     let arrangeable = crate::designer::snap::arrangeable(ui.widgets());

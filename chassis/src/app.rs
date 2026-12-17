@@ -125,6 +125,7 @@ use crate::editors::icons::{self, IconsEditor, IconsEditorIds};
 use crate::editors::images::{self, ImagesEditor, ImagesEditorIds};
 use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
 use crate::editors::table;
+use crate::inspector;
 use crate::name_prompt::{self, NamePromptIds};
 use crate::project::{Project, ProjectError, new_project, open_project, save_project};
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
@@ -642,6 +643,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
     refresh(engine, &state);
     selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
+    inspector::connect(engine, state.ids.inspector.close);
     selection::connect(engine);
     structure::connect(engine);
     // After the selection's, so a change is in the resource file before the layouts read it.
@@ -672,6 +674,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 state.last_command = Some(command);
                 state.editor.switch();
                 editor_tabs::show(ui.widgets(), &state.ids.editor_tabs, &state.editor);
+                let summary = selection::current(ui.widgets(), state);
+
+                inspector::refresh(ui.widgets(), state, summary);
             }
             Command::ToggleGrid | Command::LargerGrid | Command::SmallerGrid => {
                 state.last_command = Some(command);
@@ -997,6 +1002,7 @@ pub fn set_open_form(
         .map(|form| (ResourceKind::Forms, form.name.clone()));
     state.status.form = form;
     show_designed_form(state, host);
+    inspector::refresh(host.widgets(), state, None);
     refresh(host, state);
 }
 
