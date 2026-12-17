@@ -9,6 +9,11 @@
 //! cargo run -p chassis-code-editor --example editor
 //! ```
 //!
+//! Open a file with `--file <path>` (without it the example edits a generated sample); edit it, and
+//! press Ctrl+S (Cmd+S on macOS) to save it back to the same path, or to `editor-example.rs` in
+//! the temporary directory when the sample is being edited.  The status label reports the save.
+//! Saving is an action with the standard Save shortcut, so the engine emits `ActionTriggered`.
+//!
 //! With `--screenshot <file.png>` it draws one frame without a window instead, scrolled to line
 //! 4,096 with the caret on line 4,100, and saves it: the picture on the documentation site. Add
 //! `--top` to show the top of the file instead, and `--plain` to leave the text unhighlighted
@@ -20,6 +25,7 @@ use chassis_code_editor::{
     CodeEditor, EditorSelectionChanged, EditorTextChanged, FindChanged, IndentUnit, RUST,
     Selection, register_monospace,
 };
+use pushrod::action::{Action, StandardShortcut};
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
@@ -27,6 +33,7 @@ use pushrod::input::InputEvent;
 use pushrod::widget::WidgetId;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::text::Text;
+use std::path::PathBuf;
 
 /// The window's width, in pixels.
 const WINDOW_W: u32 = 620;
@@ -77,16 +84,28 @@ fn viewport_label(first: usize) -> String {
     format!("First visible line: {} of {LINES}", first + 1)
 }
 
+/// Where Ctrl+S saves when the example was not given a file.
+///
+/// # Returns
+///
+/// `editor-example.rs` in the temporary directory.
+fn default_save_path() -> PathBuf {
+    std::env::temp_dir().join("editor-example.rs")
+}
+
 /// Adds the label and the editor to the engine.
 ///
 /// # Arguments
 ///
 /// * `engine` - The engine.
+/// * `highlight` - Highlight the text as Rust.
+/// * `text` - The text to edit.
+/// * `save_path` - Where Ctrl+S (Cmd+S on macOS) saves the text.
 ///
 /// # Returns
 ///
 /// The editor's ID.
-fn build(engine: &mut Engine, highlight: bool) -> WidgetId {
+fn build(engine: &mut Engine, highlight: bool, text: &str, save_path: PathBuf) -> WidgetId {
     register_monospace(engine.fonts());
 
     let half = (WINDOW_W - 40) / 2;
@@ -96,7 +115,7 @@ fn build(engine: &mut Engine, highlight: bool) -> WidgetId {
             .at(20 + half as i32, 16)
             .size(half, 20),
     );
-    let mut editor = CodeEditor::from_text(&sample_text())
+    let mut editor = CodeEditor::from_text(text)
         .tab_width(4)
         // The sample is indented with tabs, so Return keeps to them.
         .indent_unit(IndentUnit::Tab)
@@ -127,6 +146,26 @@ fn build(engine: &mut Engine, highlight: bool) -> WidgetId {
     engine.on_custom::<FindChanged, _>(move |_, ui, _, found| {
         if let Some(text) = ui.widgets().get_as_mut::<Text>(change) {
             text.set_text(format!("Find: {} matches", found.matches));
+        }
+    });
+    // Save is an action with the standard shortcut, so the engine emits `ActionTriggered`.
+    let save = engine.add_action(Action::new("Save").standard_shortcut(StandardShortcut::Save));
+
+    engine.on_action(save, move |_, ui| {
+        let Some(text) = ui
+            .widgets()
+            .get_as_mut::<CodeEditor>(editor)
+            .map(|editor| editor.text())
+        else {
+            return;
+        };
+        let message = match std::fs::write(&save_path, &text) {
+            Ok(()) => format!("Saved {} bytes to {}", text.len(), save_path.display()),
+            Err(error) => format!("Could not save {}: {error}", save_path.display()),
+        };
+
+        if let Some(label) = ui.widgets().get_as_mut::<Text>(change) {
+            label.set_text(message);
         }
     });
     engine.widgets().set_focus(editor);
@@ -166,7 +205,7 @@ fn screenshot(
 
     let window = size(WINDOW_W, WINDOW_H);
     let mut engine: Engine = Engine::new(window, 30);
-    let editor = build(&mut engine, highlight);
+    let editor = build(&mut engine, highlight, &sample_text(), default_save_path());
     let mut backend = Sdl2Backend::new(&WindowSettings::new("Code editor", window))?;
 
     backend.set_fonts(engine.fonts().clone());
@@ -199,8 +238,8 @@ fn screenshot(
     backend.save_screenshot(path)
 }
 
-/// Opens the editor window, or saves a screenshot with `--screenshot <file.png>` (and
-/// optionally `--top`, `--plain`, and `--brackets`).
+/// Opens the editor window (on `--file <path>` if given), or saves a screenshot with
+/// `--screenshot <file.png>` (and optionally `--top`, `--plain`, and `--brackets`).
 ///
 /// # Errors
 ///
@@ -218,7 +257,19 @@ pub fn main() -> Result<(), pushrod::error::Error> {
 
     let mut engine: Engine = Engine::new(size(WINDOW_W, WINDOW_H), 60);
 
-    build(&mut engine, true);
+    let (text, path) = match args.iter().position(|a| a == "--file") {
+        Some(at) => {
+            let path = PathBuf::from(args.get(at + 1).expect("--file needs a path"));
+            let text = std::fs::read_to_string(&path).unwrap_or_else(|error| {
+                panic!("cannot read {}: {error}", path.display());
+            });
+
+            (text, path)
+        }
+        None => (sample_text(), default_save_path()),
+    };
+
+    build(&mut engine, true, &text, path);
     pushrod_sdl2::run(
         engine,
         WindowSettings::new("Chassis code editor", size(WINDOW_W, WINDOW_H)),

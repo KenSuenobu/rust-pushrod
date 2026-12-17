@@ -15,11 +15,17 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.23] - 2026-12-16
+## [1.0.24] - 2026-12-17
 
 ### Added
 
 - [#148] CodeEditor auto-indent, closing-bracket outdent, bracket matching [kenji]
+
+## [1.0.23] - 2026-12-16
+
+### Added
+
+- [#150] Code editor: example open/save, goldens, 100k-line benchmarks [kenji]
 
 ## [1.0.22] - 2026-12-16
 

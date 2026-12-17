@@ -35,6 +35,10 @@
 //! Build with `default-features = false`
 //! for the core alone.
 //!
+//! `examples/editor.rs` opens, edits, and saves a file; `tests/golden.rs` compares each mockup
+//! state with a golden image (`PUSHROD_GOLDEN=1`); `benches/editor.rs` times opening and
+//! scrolling a 100,000-line file.
+//!
 //! ```
 //! use chassis_code_editor::{Command, EditorState, Movement};
 //!
