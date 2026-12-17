@@ -122,6 +122,7 @@ fn register_adds_every_extra_widget() {
             "extra.breadcrumb_bar",
             "extra.canvas_view",
             "extra.command_palette",
+            "extra.drag_value",
             "extra.drawer",
             "extra.popover",
             "extra.tool_palette"
@@ -154,6 +155,10 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         registry.default_event("extra.drawer").map(|e| e.name),
         Some("DrawerCollapsed")
+    );
+    assert_eq!(
+        registry.default_event("extra.drag_value").map(|e| e.name),
+        Some("ValueChanged")
     );
 }
 

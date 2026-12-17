@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.25] - 2026-12-17
+
+### Added
+
+- [#302] Drag value (numeric scrubber) widget, extra.drag_value [kenji]
+
 ## [1.0.24] - 2026-12-17
 
 ### Added

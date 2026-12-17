@@ -602,6 +602,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/drag-value.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#302). `pushrod-extra-widgets/src/drag_value.rs`: `DragValue::new(value)` with `.range`, `.speed`, `.decimals`, `.prefix`, `.suffix`, `.at`, and `.size`; drag (Shift fine, Ctrl coarse), click or Return to type with arithmetic (`evaluate`), Escape cancels, arrow keys step; horizontal-resize pointer; `ValueChanged` deferred to release in outline mode; emits the core's `ValueChanged` and `EditingFinished`; registered as `extra.drag_value` (`value`, `min`, `max`, `speed`, `decimals`, `prefix`, `suffix`). Showcase: the Drag Value page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/drag_value.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/drag-value.md`.
+
 ### 2.10: Range slider (two thumbs)
 
 *Issue [#306](https://github.com/KenSuenobu/rust-pushrod/issues/306)* · *Extra widgets 2: everyday controls and pickers*
