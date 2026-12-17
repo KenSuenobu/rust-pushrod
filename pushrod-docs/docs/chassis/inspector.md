@@ -47,7 +47,7 @@ The **Properties** tab lists every property of the selected widget, label on the
 |---|---|
 | **Identity** | The widget's `name` (read-only) and its `text`, `title`, or `label` |
 | **Layout** | `x`, `y`, `width`, `height` |
-| **Behavior** | `hidden`, `enabled`, `tooltip`, `cursor`, `behavior`, `state`, and the type's true-or-false values |
+| **Behavior** | `hidden`, `enabled`, `tooltip`, `cursor`, `state`, the behavior flags as check boxes, and the type's true-or-false values |
 | **Appearance** | `color`, fonts, and the type's other colors |
 | The type's name, such as **Button** or **Rating** | The type's own properties that fit no header above |
 | **Row Layout**, **Column Layout**, **Form Layout** | A selected layout's own settings (see below) |
@@ -64,6 +64,44 @@ Some rows can't be edited:
 - `name`, because renaming a widget renames its handlers too.
 - `x` and `y` of the form itself, which the designer places.
 - `x`, `y`, `width`, and `height` of a widget inside a layout, which the layout sets.
+
+### Typed editors
+
+Each kind of property has its own editor, and only a valid value can be applied. A value that isn't valid is **marked**: a red bar at the left of its row and its name in red. It is not applied, nothing changes on the form, and no undo step is added. After **Return** the field stays open so you can correct it; **Escape** gives up.
+
+| Kind | Editor | What it accepts |
+|---|---|---|
+| Text (`text`, `tooltip`, ...) | A text field | Any text, or `@strings.NAME` to use one of the project's strings |
+| Position and size (`x`, `y`, `width`, `height`) | A drag value | Drag the number sideways (Shift for fine steps, Ctrl for coarse), or click and type a number or arithmetic such as `12*4+2`. Sizes can't go below `0` |
+| Other whole numbers | A number field | Whole numbers; values outside the range are clamped into it |
+| Behavior flags | Check boxes, grouped under **Behavior** | **Default**, **Cancel**, **Toggle**, **Focusable**, **Dismisses dialog**, **Activate on press**, **Exclusive** |
+| Other true-or-false values (`hidden`, `enabled`, ...) | A check box | On or off |
+| Enumerations (`cursor`, alignments) | A choice button | One of the listed names |
+| Colors | A swatch and a hex field | `#RRGGBB`, or `#RRGGBBAA` when not opaque |
+| Fonts (`font`) | A choice button | A registered font at a listed size, such as `Open Sans 14` |
+| Images and icons (`image`, `icon`, `path`, `selected_image`, ...) | A choice button | `@images.NAME` or `@icons.NAME`: the project's images, then its icons |
+
+The behavior flags are the widget's `behavior` property, one check box per flag: **Default** is activated by Return, **Cancel** by Escape, **Toggle** stays pressed after a click, and so on.
+
+#### Referring to resources
+
+Text and images can refer to a project resource instead of holding a value:
+
+- Type `@strings.OK_TEXT` in a text value to use the string `OK_TEXT`. The form shows the string's text, and follows it when the string changes in the **Strings** editor. A name that isn't one of the project's strings is marked and not applied. Type plain text to stop using the string.
+- Choose `@images.LOGO` or `@icons.SAVE` for an image value to use that image or icon's picture.
+
+The resource file stores the resource's ID, so renaming the resource keeps the reference. The grid shows the reference (`@strings.OK_TEXT`), and the form shows what it refers to.
+
+```mermaid
+flowchart LR
+    typed[Typed or chosen value] --> valid{Valid for its editor?}
+    valid -->|no| marked[Marked, not applied]
+    valid -->|yes| ref{A reference?}
+    ref -->|"@strings / @images / @icons"| id[Stored as the resource's ID]
+    ref -->|plain value| value[Stored as the value]
+    id --> surface[The form shows the string or picture]
+    value --> surface
+```
 
 ### Layout sections
 
@@ -105,4 +143,6 @@ Press **F4**, choose **View ▸ Toggle Inspector**, or click the **×** at the t
 
 The drawer lives in `chassis::inspector`: `InspectorTarget` says what is shown, `target` works it out from the application state, and `refresh` updates the widgets. `chassis::code::view::function_at_caret` finds the function the caret is in.
 
-The property grid lives in `chassis::inspector::grid`, built on the extra-widgets `PropertyGrid`. `DesignedProperties` is its `PropertySource`: it lists the introspected properties under the headers `category_of` chooses, plus `layout_rows` and `in_layout_rows`. Each committed edit becomes an `InspectorEdit` on the undo stack, which writes the value to the object in the resource file (`record_change`) and to the widget on the surface.
+The property grid lives in `chassis::inspector::grid`, built on the extra-widgets `PropertyGrid`. `DesignedProperties` is its `PropertySource`: it lists the introspected properties under the headers `category_of` chooses, plus `layout_rows` and `in_layout_rows`. Each committed edit becomes an `InspectorEdit` on the undo stack, which writes the value to the object in the resource file (`edit_record`, which uses `record_change` for plain values) and to the widget on the surface.
+
+The typed editors live in `chassis::inspector::editors`. `editor_of` chooses each row's `PropertyEditor` from the property and the resource file's names (`ResourceNames`); `flag_rows` lists the behavior flags (`FLAGS`); `Reference` reads, checks, and stores `@strings.`, `@images.`, and `@icons.` references; and `ResourceTextEditor` is the text editor registered on the grid as `TEXT_EDITOR`. The grid itself marks values that aren't valid (`PropertyGrid::invalid`) and provides the drag value editor (`PropertyEditor::Drag`).

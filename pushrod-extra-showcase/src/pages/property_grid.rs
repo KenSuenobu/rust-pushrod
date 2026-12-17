@@ -144,7 +144,7 @@ impl Page for PropertyGridPage {
             10,
             10,
             540,
-            "Click a value to edit it; drag the divider; click a header to collapse it.",
+            "Click a value to edit it; drag Width sideways; drag the divider; click a header.",
         );
 
         let mockup = PropertyList::new([
@@ -161,6 +161,9 @@ impl Page for PropertyGridPage {
             GridProperty::new("Appearance", "Opacity", PropertyValue::Float(1.0))
                 .editor(PropertyEditor::Custom("percent".into()))
                 .default_value(PropertyValue::Float(1.0)),
+            GridProperty::new("Appearance", "Width", PropertyValue::Int(100))
+                .editor(PropertyEditor::Drag { min: 0, max: 400 })
+                .default_value(PropertyValue::Int(100)),
             GridProperty::new("Behavior", "Default", PropertyValue::Bool(true))
                 .default_value(PropertyValue::Bool(false)),
             GridProperty::new("Behavior", "Disabled", PropertyValue::Bool(false)),

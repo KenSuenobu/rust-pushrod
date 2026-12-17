@@ -110,6 +110,8 @@ use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::menu::{Menu, MenuItem};
 use pushrod_widgets::text_field::TextField;
 
+use crate::drag_value;
+
 /// The name of the in-place text editor part.
 pub const EDITOR_PART: &str = "editor";
 
@@ -139,6 +141,13 @@ pub const INK: Color = Color::BLACK;
 
 /// The text color of a read-only value.
 pub const READ_ONLY_COLOR: Color = Color::RGBA(120, 120, 120, 255);
+
+/// The mark of a value that was typed but not applied: a bar at the left of its row, and its
+/// name in this color.
+pub const INVALID_COLOR: Color = Color::RGBA(200, 0, 0, 255);
+
+/// The width of the bar that marks a value not applied, in pixels.
+const INVALID_BAR: u32 = 4;
 
 /// The category given to a [`WidgetProperties`] property it has no other category for.
 pub const OTHER_CATEGORY: &str = "Appearance";
@@ -215,6 +224,16 @@ pub enum PropertyEditor {
     Text,
     /// A whole number, edited in a text field; values outside the range are clamped into it.
     Integer {
+        /// The smallest value allowed.
+        min: i64,
+        /// The largest value allowed.
+        max: i64,
+    },
+    /// A whole number shown as a drag value (as the extra-widgets
+    /// [`DragValue`](crate::drag_value::DragValue)): drag the value sideways to change it by one
+    /// per pixel (Shift for a tenth, Ctrl for ten), or click it to type a number or arithmetic
+    /// such as `12*4+2`.  Values outside the range are clamped into it.
+    Drag {
         /// The smallest value allowed.
         min: i64,
         /// The largest value allowed.
@@ -839,6 +858,21 @@ pub fn format_value(value: &PropertyValue) -> String {
     }
 }
 
+/// Rounds a number to a whole number within a range.
+///
+/// # Arguments
+///
+/// * `value` - The number.
+/// * `min` - The smallest value allowed.
+/// * `max` - The largest value allowed.
+///
+/// # Returns
+///
+/// The whole number, clamped into the range.
+fn clamp_whole(value: f64, min: i64, max: i64) -> i64 {
+    (value.round() as i64).clamp(min, max.max(min))
+}
+
 /// Reads `#RRGGBB` or `#RRGGBBAA` (the `#` may be left out; either case).
 ///
 /// # Arguments
@@ -887,6 +921,9 @@ enum Request {
     Choose(String),
     /// Commit what the text editor holds to a property, and close it.
     Commit(String),
+    /// Return was pressed in the text editor: commit, or keep it open when the text is not a
+    /// valid value.
+    Submit(String),
     /// The text editor lost the focus: commit unless the edit is already over.
     Finish,
     /// Close the text editor without committing.
@@ -928,6 +965,30 @@ pub struct PropertyGrid {
     requests: Vec<Request>,
     /// The font of names and values.
     font: Font,
+    /// The property whose typed value was not applied, by name; marked until it is edited again.
+    invalid: Option<String>,
+    /// A drag value being pressed or dragged.
+    scrub: Option<Scrub>,
+}
+
+/// A press on a [`PropertyEditor::Drag`] value: a drag in progress, or a click if the pointer
+/// does not move.
+#[derive(Debug, Clone, PartialEq)]
+struct Scrub {
+    /// The property, by name.
+    name: String,
+    /// Where the press was, relative to the grid.
+    start_x: i32,
+    /// Where the pointer was at the last step.
+    last_x: i32,
+    /// Whether the pointer has moved past the drag threshold, so this is a drag.
+    moved: bool,
+    /// The value so far, unrounded.
+    value: f64,
+    /// The smallest value allowed.
+    min: i64,
+    /// The largest value allowed.
+    max: i64,
 }
 
 impl PropertyGrid {
@@ -969,6 +1030,8 @@ impl PropertyGrid {
             choosing: None,
             requests: vec![Request::Load],
             font: Font::default().with_size(FONT_SIZE),
+            invalid: None,
+            scrub: None,
         };
 
         grid.set_behavior(Behavior::FOCUSABLE);
@@ -1060,7 +1123,8 @@ impl PropertyGrid {
     }
 
     /// Replaces the source.  Its properties are listed the next time the grid is drawn; an edit
-    /// in progress is dropped.  Collapsed categories stay collapsed.
+    /// in progress is dropped, and so is the invalid mark ([`PropertyGrid::invalid`]), which
+    /// named a property of the old source.  Collapsed categories stay collapsed.
     ///
     /// # Arguments
     ///
@@ -1069,6 +1133,7 @@ impl PropertyGrid {
         self.source = Box::new(source);
         self.scroll = 0;
         self.selected = None;
+        self.invalid = None;
 
         if self.editing.take().is_some() {
             self.ask(Request::Cancel);
@@ -1427,6 +1492,9 @@ impl PropertyGrid {
                 .parse::<i64>()
                 .ok()
                 .map(|n| PropertyValue::Int(n.clamp(*min, (*max).max(*min)))),
+            PropertyEditor::Drag { min, max } => drag_value::evaluate(text)
+                .filter(|f| f.is_finite())
+                .map(|f| PropertyValue::Int(clamp_whole(f, *min, *max))),
             PropertyEditor::Float => text
                 .trim()
                 .parse::<f64>()
@@ -1440,6 +1508,33 @@ impl PropertyGrid {
                 .and_then(|editor| editor.parse(text, &property.value)),
             PropertyEditor::Bool | PropertyEditor::Choice(_) => None,
         }
+    }
+
+    /// Returns the property whose typed value was not applied: the text was not a valid value,
+    /// or the source refused it.  It is marked in the grid until it is edited again.
+    ///
+    /// # Returns
+    ///
+    /// The property's name, or `None`.
+    pub fn invalid(&self) -> Option<&str> {
+        self.invalid.as_deref()
+    }
+
+    /// Returns the drag value being dragged, and the value it shows.
+    ///
+    /// # Returns
+    ///
+    /// The property's name and the value, or `None` when nothing is dragged.
+    pub fn scrubbing(&self) -> Option<(&str, i64)> {
+        self.scrub
+            .as_ref()
+            .filter(|scrub| scrub.moved)
+            .map(|scrub| {
+                (
+                    scrub.name.as_str(),
+                    clamp_whole(scrub.value, scrub.min, scrub.max),
+                )
+            })
     }
 
     /// Returns the text editor part.
@@ -1526,6 +1621,93 @@ impl PropertyGrid {
         }
     }
 
+    /// Handles a press on a property's value: a drag value waits to see whether it is dragged or
+    /// clicked; anything else starts editing at once.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property's name.
+    /// * `x` - Where the press was, relative to the grid.
+    fn press_value(&mut self, name: String, x: i32) {
+        let drag = self
+            .property(&name)
+            .and_then(|p| match (&p.editor, &p.value) {
+                (&PropertyEditor::Drag { min, max }, PropertyValue::Int(n)) if !p.read_only => {
+                    Some((min, max, *n))
+                }
+                _ => None,
+            });
+
+        match drag {
+            Some((min, max, n)) => {
+                self.scrub = Some(Scrub {
+                    name,
+                    start_x: x,
+                    last_x: x,
+                    moved: false,
+                    value: n as f64,
+                    min,
+                    max,
+                });
+            }
+            None => self.activate(&name),
+        }
+    }
+
+    /// Follows the pointer while a drag value is pressed: past the drag threshold it becomes a
+    /// drag, and each pixel changes the value by one (a tenth with Shift, ten with Ctrl).
+    ///
+    /// # Arguments
+    ///
+    /// * `x` - The pointer's position, relative to the grid.
+    /// * `modifiers` - The modifier keys held.
+    fn follow(&mut self, x: i32, modifiers: Modifiers) {
+        let Some(scrub) = self.scrub.as_mut() else {
+            return;
+        };
+        let mut steps = x - scrub.last_x;
+
+        if !scrub.moved {
+            if (x - scrub.start_x).abs() < drag_value::DRAG_THRESHOLD {
+                return;
+            }
+
+            scrub.moved = true;
+            steps = x - scrub.start_x;
+        }
+
+        let factor = if modifiers.contains(Modifiers::SHIFT) {
+            drag_value::FINE_FACTOR
+        } else if modifiers.contains(Modifiers::CTRL) {
+            drag_value::COARSE_FACTOR
+        } else {
+            1.0
+        };
+
+        scrub.last_x = x;
+        scrub.value = (scrub.value + f64::from(steps) * drag_value::DEFAULT_SPEED * factor)
+            .clamp(scrub.min as f64, scrub.max as f64);
+        self.set_invalidated(true);
+    }
+
+    /// Ends a press on a drag value: a drag applies the value it reached, as one change; a click
+    /// opens the text editor.
+    fn release_scrub(&mut self) {
+        let Some(scrub) = self.scrub.take() else {
+            return;
+        };
+
+        if scrub.moved {
+            let value = clamp_whole(scrub.value, scrub.min, scrub.max);
+
+            self.ask(Request::Set(scrub.name, PropertyValue::Int(value)));
+        } else {
+            self.activate(&scrub.name);
+        }
+
+        self.set_invalidated(true);
+    }
+
     /// Starts editing a property's value as its editor says: toggles a check box, opens an
     /// enumeration's list, or opens the text editor.  A read-only property is only selected.
     ///
@@ -1603,7 +1785,7 @@ impl PropertyGrid {
                 self.set_invalidated(true);
 
                 if at.x > self.divider as i32 && self.editing.is_none() {
-                    self.activate(&name);
+                    self.press_value(name, at.x);
                 }
             }
             None => self.commit_editing(),
@@ -1657,10 +1839,11 @@ impl PropertyGrid {
             match key {
                 Key::Return | Key::KpEnter => {
                     self.editing = None;
-                    self.ask(Request::Commit(editing));
+                    self.ask(Request::Submit(editing));
                 }
                 Key::Escape => {
                     self.editing = None;
+                    self.invalid = None;
                     self.ask(Request::Cancel);
                 }
                 _ => return Propagation::Continue,
@@ -1730,6 +1913,14 @@ impl PropertyGrid {
             self.selected = None;
         }
 
+        if self
+            .invalid
+            .as_deref()
+            .is_some_and(|n| self.property(n).is_none())
+        {
+            self.invalid = None;
+        }
+
         self.clamp_scroll();
         self.set_invalidated(true);
     }
@@ -1764,7 +1955,12 @@ impl PropertyGrid {
 
         if let Err(error) = self.source.set_property(cache, name, &value) {
             log::warn!("property grid {id}: cannot set {name}: {error}");
+            self.invalid = Some(name.to_string());
             return;
+        }
+
+        if self.invalid.as_deref() == Some(name) {
+            self.invalid = None;
         }
 
         self.load(cache);
@@ -1824,7 +2020,8 @@ impl PropertyGrid {
     }
 
     /// Commits what the text editor holds to a property and hides the editor.  Text that is
-    /// not a valid value is dropped.
+    /// not a valid value is not applied: the property is marked ([`PropertyGrid::invalid`]), and
+    /// with `keep_open` the editor stays open on the text so it can be corrected.
     ///
     /// # Arguments
     ///
@@ -1832,25 +2029,43 @@ impl PropertyGrid {
     /// * `ctx` - Posts [`PropertyChanged`].
     /// * `editor` - The text editor part.
     /// * `name` - The property's name.
+    /// * `keep_open` - `true` when Return was pressed, so the editor stays open on invalid text;
+    ///   it does only if no other edit has started meanwhile.
     fn commit_text(
         &mut self,
         cache: &mut WidgetCache,
         ctx: &mut EventCtx,
         editor: WidgetId,
         name: &str,
+        keep_open: bool,
     ) {
         let text = cache
             .get_as::<TextField>(editor)
             .map(TextField::text)
             .unwrap_or_default();
-
-        self.close_editor(cache, editor);
-
         let parsed = self.property(name).and_then(|p| self.parse_text(p, &text));
 
         match parsed {
-            Some(value) => self.apply(cache, ctx, name, value),
-            None => log::debug!("property grid: {text:?} is not a value for {name}"),
+            Some(value) => {
+                self.close_editor(cache, editor);
+
+                if self.invalid.as_deref() == Some(name) {
+                    self.invalid = None;
+                }
+
+                self.apply(cache, ctx, name, value);
+            }
+            None => {
+                log::debug!("property grid: {text:?} is not a value for {name}");
+                self.invalid = Some(name.to_string());
+
+                if keep_open && self.editing.is_none() {
+                    self.editing = Some(name.to_string());
+                    cache.set_focus(editor);
+                } else {
+                    self.close_editor(cache, editor);
+                }
+            }
         }
     }
 
@@ -1937,6 +2152,22 @@ impl PropertyGrid {
                 cell.h,
             )
         };
+
+        if let Some((name, value)) = self.scrubbing()
+            && name == property.name
+        {
+            // Inverted while dragged, as a drag value is.
+            p.fill_rect(cell, INK);
+            paint::text(
+                p,
+                text_in(left, 0),
+                &style,
+                Color::WHITE,
+                &value.to_string(),
+                Truncate::End,
+            );
+            return;
+        }
 
         match (&property.editor, &property.value) {
             (PropertyEditor::Bool, PropertyValue::Bool(on)) => {
@@ -2224,6 +2455,11 @@ impl Widget for PropertyGrid {
                         ink = Color::WHITE;
                     }
 
+                    if self.invalid.as_deref() == Some(property.name.as_str()) {
+                        p.fill_rect(Rect::new(1, y, INVALID_BAR, ROW_HEIGHT), INVALID_COLOR);
+                        ink = INVALID_COLOR;
+                    }
+
                     paint::text(
                         p,
                         Rect::new(
@@ -2304,7 +2540,19 @@ impl Widget for PropertyGrid {
     fn pointer_shape(&self, at: Point) -> Option<PointerShape> {
         let near = self.row_at(at).is_some() && (at.x - self.divider as i32).abs() <= DIVIDER_GRIP;
 
-        (near || self.dragging).then_some(PointerShape::ColumnResize)
+        if near || self.dragging {
+            return Some(PointerShape::ColumnResize);
+        }
+
+        let over_drag = at.x > self.divider as i32
+            && match self.row_at(at) {
+                Some(GridRow::Property(index)) => self.properties.get(index).is_some_and(|p| {
+                    !p.read_only && matches!(p.editor, PropertyEditor::Drag { .. })
+                }),
+                _ => false,
+            };
+
+        (over_drag || self.scrubbing().is_some()).then_some(PointerShape::ResizeEW)
     }
 
     /// Handles clicks, divider drags, the wheel, the text editor losing the focus, and, while
@@ -2344,6 +2592,17 @@ impl Widget for PropertyGrid {
             } if self.dragging => {
                 self.dragging = false;
                 self.set_invalidated(true);
+                Propagation::Stop
+            }
+            Event::PointerMoved { position, .. } if self.scrub.is_some() => {
+                self.follow(local(position).x, ctx.modifiers());
+                Propagation::Stop
+            }
+            Event::PointerReleased {
+                button: MouseButton::Left,
+                ..
+            } if self.scrub.is_some() => {
+                self.release_scrub();
                 Propagation::Stop
             }
             Event::Scrolled { delta, .. } => {
@@ -2502,14 +2761,15 @@ impl Composite for PropertyGrid {
                         self.choosing = None;
                     }
                 }
-                Request::Commit(name) => self.commit_text(cache, ctx, editor, &name),
+                Request::Commit(name) => self.commit_text(cache, ctx, editor, &name, false),
+                Request::Submit(name) => self.commit_text(cache, ctx, editor, &name, true),
                 Request::Finish => {
                     // A finish reported after the editor moved on to another value is stale: the
                     // editor has the focus again.
                     if cache.focused() != Some(editor)
                         && let Some(name) = self.editing.take()
                     {
-                        self.commit_text(cache, ctx, editor, &name);
+                        self.commit_text(cache, ctx, editor, &name, false);
                     }
                 }
                 Request::Cancel => self.close_editor(cache, editor),

@@ -45,6 +45,10 @@
 //! * **Edits apply at once and undo.**  A committed value changes the widget on the surface
 //!   immediately; Chassis then pushes an [`InspectorEdit`], which writes it to the object in the
 //!   resource file ([`record_change`]) and is one step for **Undo** and **Redo**.
+//! * **Typed editors.**  Each row's editor accepts only valid values ([`editors`]): drag values
+//!   for the position and size, the behavior flags as grouped check boxes, choice buttons for
+//!   enumerations, fonts, images, and icons, and text that may refer to a string resource
+//!   (`@strings.NAME`).  A value that is not valid is marked and not applied.
 //! * **Position and size inside a layout are read-only**, as the layout sets them; so is the
 //!   form's own position, which the design surface sets.  The name is read-only: renaming a
 //!   widget renames its handlers too.
@@ -80,8 +84,7 @@ use pushrod::registry::{Properties, PropertyValue};
 use pushrod::undo::Command as UndoCommand;
 use pushrod::widget::WidgetId;
 use pushrod_extra_widgets::property_grid::{
-    GridProperty, PropertyEditor, PropertyGrid, PropertyGridCallbacks, PropertySource,
-    category_for, editor_for,
+    GridProperty, PropertyEditor, PropertyGrid, PropertyGridCallbacks, PropertySource, category_for,
 };
 
 use crate::app::{self, ChassisState};
@@ -91,6 +94,9 @@ use crate::designer::placement;
 use crate::designer::selection::object_of;
 use crate::editors::references::widget_name;
 use crate::inspector::InspectorTarget;
+use crate::inspector::editors::{
+    self, BEHAVIOR_PROPERTY, Reference, ResourceNames, ResourceTextEditor, TEXT_EDITOR,
+};
 use crate::resource_commands;
 
 /// The header of the name and the widget's text.
@@ -195,6 +201,11 @@ pub struct Snapshot {
     /// The position and size to show, when they differ from the widget's: while it is dragged
     /// with an outline, where the outline is.
     pub bounds: Option<Rect>,
+    /// Its properties that refer to resources, by name, as the grid shows them, such as
+    /// `@strings.OK_TEXT`.
+    pub references: BTreeMap<String, String>,
+    /// The names of the resource file's strings, images, and icons.
+    pub names: ResourceNames,
 }
 
 /// The application's handle on what the property grid shows.
@@ -202,6 +213,8 @@ pub struct Snapshot {
 pub struct PropertyTarget {
     /// The snapshot the grid's source reads.
     shared: Rc<RefCell<Snapshot>>,
+    /// The registered font families, for the font choices.
+    fonts: Rc<RefCell<Vec<String>>>,
 }
 
 impl PropertyTarget {
@@ -222,7 +235,27 @@ impl PropertyTarget {
     pub fn source(&self) -> DesignedProperties {
         DesignedProperties {
             shared: Rc::clone(&self.shared),
+            fonts: Rc::clone(&self.fonts),
         }
+    }
+
+    /// Sets the font families a font property can choose from.
+    ///
+    /// # Arguments
+    ///
+    /// * `families` - The registered families, such as the engine's `fonts().families()`.
+    pub fn set_fonts(&self, families: Vec<String>) {
+        *self.fonts.borrow_mut() = families;
+    }
+
+    /// Returns the grid's text editor, which checks string references against this target's
+    /// resource names.
+    ///
+    /// # Returns
+    ///
+    /// The editor, to register as [`TEXT_EDITOR`].
+    pub fn text_editor(&self) -> ResourceTextEditor {
+        ResourceTextEditor::new(Rc::clone(&self.shared))
     }
 }
 
@@ -232,6 +265,8 @@ impl PropertyTarget {
 pub struct DesignedProperties {
     /// The snapshot, shared with [`PropertyTarget`].
     shared: Rc<RefCell<Snapshot>>,
+    /// The registered font families, shared with [`PropertyTarget`].
+    fonts: Rc<RefCell<Vec<String>>>,
 }
 
 impl DesignedProperties {
@@ -247,6 +282,7 @@ impl DesignedProperties {
     pub fn new(snapshot: Snapshot) -> Self {
         Self {
             shared: Rc::new(RefCell::new(snapshot)),
+            fonts: Rc::default(),
         }
     }
 }
@@ -713,6 +749,67 @@ pub fn record_change(
     Ok(())
 }
 
+/// Writes one edited row to an object in the resource file, as [`record_change`] does, and
+/// also a behavior flag row to the object's flags and a resource reference
+/// (`@strings.NAME`, `@images.NAME`, `@icons.NAME`) as the resource's ID.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `object` - The object's number.
+/// * `parent` - The kind of layout its parent has; `None` outside a layout.
+/// * `name` - The row.
+/// * `value` - The new value.
+///
+/// # Returns
+///
+/// `Ok(())` once written.
+///
+/// # Errors
+///
+/// [`Error::Property`] for no such object, a reference to a resource that does not exist, or
+/// what [`record_change`] refuses.
+pub fn edit_record(
+    file: &mut FormFile,
+    object: u32,
+    parent: Option<LayoutKind>,
+    name: &str,
+    value: &PropertyValue,
+) -> Result<()> {
+    let stored = match value {
+        PropertyValue::Text(text) if editors::looks_like_reference(text) => Some(
+            Reference::parse(text)
+                .and_then(|reference| reference.stored(file))
+                .ok_or_else(|| Error::property(name, "no such resource"))?,
+        ),
+        _ => None,
+    };
+    let record = file
+        .objects
+        .get_mut(object as usize)
+        .ok_or_else(|| Error::property(name, "no such object"))?;
+
+    if let Some(flag) = editors::flag_of(name) {
+        let PropertyValue::Bool(on) = value else {
+            return Err(Error::property(name, "must be true or false"));
+        };
+
+        record.behavior = editors::with_flag(record.behavior, flag, *on);
+        return Ok(());
+    }
+
+    match stored {
+        Some(stored) => {
+            record
+                .properties
+                .retain(|p| !matches!(p, Stored::Named { name: n, .. } if n == name));
+            record.properties.push(Stored::named(name, stored));
+            Ok(())
+        }
+        None => record_change(record, parent, name, value),
+    }
+}
+
 impl PropertySource for DesignedProperties {
     /// Lists the inspected widget's rows: its name, its introspected properties under their
     /// headers (the layout parameters only in the **In** section), its own layout's settings,
@@ -727,6 +824,7 @@ impl PropertySource for DesignedProperties {
     /// The rows, by header; none when nothing is inspected or the widget is gone.
     fn properties(&self, cache: &WidgetCache) -> Vec<GridProperty> {
         let snap = self.shared.borrow();
+        let fonts = self.fonts.borrow();
         let Some(widget) = snap.widget.and_then(|id| cache.get(id)) else {
             return Vec::new();
         };
@@ -748,6 +846,16 @@ impl PropertySource for DesignedProperties {
                 continue;
             }
 
+            if name == BEHAVIOR_PROPERTY {
+                let default = snap.defaults.get(name).and_then(editors::bits_of);
+
+                if let Some(bits) = editors::bits_of(&property.value) {
+                    rows.extend(editors::flag_rows(bits, default));
+                }
+
+                continue;
+            }
+
             let category = category_of(&property, core.iter().any(|c| c == name), &title);
             let locked = match name {
                 "x" | "y" => placed,
@@ -759,10 +867,13 @@ impl PropertySource for DesignedProperties {
                 ("y", Some(r)) => PropertyValue::Int(i64::from(r.y)),
                 ("width", Some(r)) => PropertyValue::Int(i64::from(r.w)),
                 ("height", Some(r)) => PropertyValue::Int(i64::from(r.h)),
-                _ => property.value.clone(),
+                _ => snap.references.get(name).map_or_else(
+                    || property.value.clone(),
+                    |label| PropertyValue::Text(label.clone()),
+                ),
             };
             let mut row = GridProperty::new(category, name, value)
-                .editor(editor_for(&property))
+                .editor(editors::editor_of(&property, &snap.names, &fonts))
                 .read_only(locked);
 
             if let Some(default) = snap.defaults.get(name) {
@@ -837,7 +948,37 @@ impl PropertySource for DesignedProperties {
             return set_layout_setting(spec, *kind, name, value);
         }
 
-        cache.set_property(id, name, value).map(|_| ())
+        if let Some(flag) = editors::flag_of(name) {
+            let PropertyValue::Bool(on) = value else {
+                return Err(Error::property(name, "must be true or false"));
+            };
+            let bits = cache
+                .get(id)
+                .map(|w| u32::from(w.behavior().bits()))
+                .ok_or(Error::UnknownWidget { id })?;
+            let bits = editors::with_flag(bits, flag, *on);
+
+            return cache
+                .set_property(id, BEHAVIOR_PROPERTY, &PropertyValue::Int(i64::from(bits)))
+                .map(|_| ());
+        }
+
+        if let PropertyValue::Text(text) = value
+            && editors::looks_like_reference(text)
+        {
+            // The widget is given what the reference names when the edit is applied.
+            if !Reference::parse(text).is_some_and(|r| r.exists(&snap.names)) {
+                return Err(Error::property(name, "no such resource"));
+            }
+
+            snap.references
+                .insert(name.to_string(), text.trim().to_string());
+            return Ok(());
+        }
+
+        cache.set_property(id, name, value)?;
+        snap.references.remove(name);
+        Ok(())
     }
 }
 
@@ -941,6 +1082,8 @@ pub fn snapshot_for(
         own,
         defaults,
         bounds,
+        references: editors::references_of(file, record),
+        names: ResourceNames::of(file),
     }
 }
 
@@ -1023,9 +1166,7 @@ impl InspectorEdit {
         let snap = state.properties.snapshot();
         let widget = snap.widget?;
         let mut after = before.clone();
-        let record = after.objects.get_mut(snap.object as usize)?;
-
-        record_change(record, snap.parent, name, new).ok()?;
+        edit_record(&mut after, snap.object, snap.parent, name, new).ok()?;
 
         Some(Self {
             description: format!("{name} on {}", snap.name),
@@ -1071,9 +1212,11 @@ impl InspectorEdit {
                 layouts::apply_layout(cache, file, form, record.parent);
             } else if is_layout_row(&self.name) {
                 layouts::apply_layout(cache, file, form, self.object);
-            } else {
+            } else if let Some((property, value)) =
+                editors::widget_value(file, &file.objects[self.object as usize], &self.name, value)
+            {
                 // The grid only offers values the widget accepted when they were committed.
-                let _ = cache.set_property(self.widget, &self.name, value);
+                let _ = cache.set_property(self.widget, &property, &value);
             }
         }
 
@@ -1166,7 +1309,11 @@ pub fn build<S: 'static>(
         page.set_layout(Box::new(FillLayout));
     }
 
-    engine.add_child_widget(page, PropertyGrid::new(target.source()))
+    target.set_fonts(engine.fonts().families());
+    engine.add_child_widget(
+        page,
+        PropertyGrid::new(target.source()).with_editor(TEXT_EDITOR, target.text_editor()),
+    )
 }
 
 /// Makes every edit committed in the grid one undo step that writes it to the resource file.
