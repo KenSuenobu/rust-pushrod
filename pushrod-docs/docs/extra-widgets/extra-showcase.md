@@ -18,7 +18,7 @@ cargo run -p pushrod-extra-showcase
 flowchart LR
     subgraph Window["Pushrod Extra Showcase"]
         direction LR
-        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Tool Palette<br/>• Breadcrumb Bar"]
+        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Tool Palette<br/>• Breadcrumb Bar<br/>• Drag Value"]
         subgraph Right[" "]
             direction TB
             Page["Title, description, Source<br/>the selected page"]
@@ -46,6 +46,7 @@ flowchart LR
 | [Popover](popover.md) | Click a **▼** button to open its popover; close it with **Escape**, a **click outside**, the **▼** button again, or **Done**. Tick **Modal** and outside clicks do nothing until it closes. The lower field's taller popover opens **above** its button when the window has no room below; make the window shorter to see it flip. The line at the bottom of the page says where each popover opened and why it closed. |
 | [Tool Palette](tool-palette.md) | As in the mockup: a two-column **tool box** in Select mode with the arrow selected; click a tool to select it (it turns black), rest the pointer on one to see its name as a tooltip, or click the palette and use the **arrow keys** and **Space**. Next to it, a **Shapes** grid in Click mode: each click reports the tool, nothing stays selected; type in the **field** above it (try **rect**) to narrow it, and tick **Wider** to see it reflow from two columns to four. On the right, Chassis's **widget palette**, a list in Drag mode: **drag** Button onto the **Form**, and a dotted outline with its name follows the pointer. The line at the bottom of the page reports the last selection, click, drag, or drop. |
 | [Breadcrumb Bar](breadcrumb-bar.md) | The path to a widget in a form, in a wide bar and in a narrow one that collapses its leading segments into **…**. Click a **segment** to cut the path there, a **separator** to pick another item at that level, or **Tab** to a bar and use **Left**, **Right**, **Return**, and **Down**. **Reset** restores both paths, and the line at the bottom of the page reports the last choice. |
+| [Drag Value](drag-value.md) | Four number boxes: **X** and **Y** positions, an **Opacity** from 0 to 100 shown as `50 %`, and an **Angle** with one decimal shown as `90.0°`. **Drag a number sideways** to change it; hold **Shift** for fine steps and **Ctrl** for coarse ones. **Click without dragging** (or Tab to a box and press **Return**) to type: try `12*4+2`, then **Return** to commit or **Escape** to cancel. The arrow keys step the value. The line at the bottom of the page reports the last change. |
 
 ## How it fits together
 

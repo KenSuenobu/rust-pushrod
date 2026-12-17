@@ -56,7 +56,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Tool palette (grid of tool buttons)](tool-palette.md) | A grid of icon buttons with one-of-many selection and optional drag out, for tools, swatches, or components. Done. | first release |
 | [Ruler](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/ruler.md) | A horizontal or vertical scale in pixels, points, or units, with markers that can be dragged. | later |
 | [Shortcut field (key combination recorder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcut-field.md) | A field that records the key combination pressed while it has focus. | later |
-| [Drag value (numeric scrubber)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/drag-value.md) | A compact number that changes as you drag it sideways, and becomes a text field when clicked. | first release |
+| [Drag value](drag-value.md) | A compact number that changes as you drag it sideways, and becomes a text field when clicked. Done. | first release |
 | [Range slider (two thumbs)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/range-slider.md) | A slider with two thumbs selecting a lower and an upper value. | first release |
 
 ### Pickers and special fields

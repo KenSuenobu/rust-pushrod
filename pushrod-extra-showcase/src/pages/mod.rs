@@ -18,6 +18,7 @@
 pub mod breadcrumb_bar;
 pub mod canvas_view;
 pub mod command_palette;
+pub mod drag_value;
 pub mod drawer;
 pub mod popover;
 pub mod tool_palette;
@@ -37,6 +38,7 @@ use pushrod_widgets::text::Text;
 pub fn register_all(registry: &mut Registry) {
     registry.register(canvas_view::CanvasViewPage);
     registry.register(command_palette::CommandPalettePage);
+    registry.register(drag_value::DragValuePage);
     registry.register(drawer::DrawerPage);
     registry.register(popover::PopoverPage);
     registry.register(tool_palette::ToolPalettePage);

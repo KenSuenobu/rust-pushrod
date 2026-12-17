@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Drag changes the value with fine and coarse modifiers
-- [ ] Click to type; Escape cancels
-- [ ] Range, decimals, prefix, and suffix
-- [ ] Registered as `extra.drag_value` with a page in the Pushrod Showcase (1.2)
+- [x] Drag changes the value with fine and coarse modifiers
+- [x] Click to type; Escape cancels
+- [x] Range, decimals, prefix, and suffix
+- [x] Registered as `extra.drag_value` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
