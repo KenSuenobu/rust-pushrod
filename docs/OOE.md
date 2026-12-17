@@ -197,7 +197,7 @@ The pulled-forward steps 314 to 316 finish the editor before Chassis uses it: 31
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 186 | ⬜ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
+| 186 | ✅ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
 | 187 | ✅ [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | 4.5 · `extra-widgets` | ? | Property grid (name and value inspector) |
 
 The property grid (187) needs the choice button (177) from Pushrod 1.1.
@@ -489,7 +489,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 183 | ✅ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
 | 184 | ✅ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
 | 185 | ✅ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
-| 186 | ⬜ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
+| 186 | ✅ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
 | 187 | ✅ [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | 4.5 · `extra-widgets` | ? | Property grid (name and value inspector) |
 | 188 | ⬜ [#186](https://github.com/KenSuenobu/rust-pushrod/issues/186) | 4.1 · `chassis` | ? | Inspector drawer |
 | 189 | ⬜ [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | 4.2 · `chassis` | ? | Property grid |

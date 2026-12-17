@@ -51,6 +51,7 @@
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
+//! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
@@ -72,6 +73,7 @@
 pub mod breadcrumb_bar;
 pub mod canvas_view;
 pub mod command_palette;
+pub mod drag_value;
 pub mod drawer;
 pub mod popover;
 pub mod property_grid;
@@ -80,6 +82,7 @@ pub mod tool_palette;
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use canvas_view::CanvasView;
 pub use command_palette::CommandPalette;
+pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use popover::Popover;
 pub use property_grid::PropertyGrid;
@@ -105,6 +108,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
+/// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
@@ -158,6 +162,22 @@ pub fn register(registry: &mut WidgetRegistry) {
             Ok(Box::new(CommandPalette::new(&Actions::default()).top(top)))
         },
     );
+    registry.register_with_events("extra.drag_value", drag_value::DRAG_VALUE_EVENTS, |p| {
+        let decimals = p
+            .get_int("decimals")
+            .map_or(0, |d| d.clamp(0, i64::from(drag_value::MAX_DECIMALS)) as u8);
+        let drag_value = DragValue::new(p.get_float("value").unwrap_or(0.0))
+            .range(
+                p.get_float("min").unwrap_or(drag_value::DEFAULT_MIN),
+                p.get_float("max").unwrap_or(drag_value::DEFAULT_MAX),
+            )
+            .speed(p.get_float("speed").unwrap_or(drag_value::DEFAULT_SPEED))
+            .decimals(decimals)
+            .prefix(p.get_text("prefix").unwrap_or_default())
+            .suffix(p.get_text("suffix").unwrap_or_default());
+
+        Ok(Box::new(drag_value))
+    });
     registry.register_with_events("extra.drawer", drawer::DRAWER_EVENTS, |p| {
         let side = match p.get_text("side") {
             Some(name) => DrawerSide::from_name(name)

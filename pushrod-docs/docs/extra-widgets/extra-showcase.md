@@ -18,7 +18,7 @@ cargo run -p pushrod-extra-showcase
 flowchart LR
     subgraph Window["Pushrod Extra Showcase"]
         direction LR
-        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Property Grid<br/>• Tool Palette<br/>• Breadcrumb Bar"]
+        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Property Grid<br/>• Tool Palette<br/>• Breadcrumb Bar<br/>• Drag Value"]
         subgraph Right[" "]
             direction TB
             Page["Title, description, Source<br/>the selected page"]
@@ -47,6 +47,7 @@ flowchart LR
 | [Property Grid](property-grid.md) | On the left, the mockup's **SaveButton** properties under **Identity**, **Appearance**, and **Behavior**, with **Text** and **Default** in bold because they differ from their defaults. **Click** the Text value, type, and press **Return** to commit (or **Escape** to cancel); click the **Background** value and type a hex color such as **#FF8000**; click **Align** to choose from its list; click a **check box** to toggle it; type **50** into **Opacity** (a custom percentage editor). **Click a header** to collapse it, **drag the divider** to resize the columns, and select a row and press **Delete** to reset it to its default. On the right, a grid inspecting the **Save** button below it through property introspection: change its **width** or **enabled** and the button follows. The line at the bottom of the page reports the last change, with the old and new values. |
 | [Tool Palette](tool-palette.md) | As in the mockup: a two-column **tool box** in Select mode with the arrow selected; click a tool to select it (it turns black), rest the pointer on one to see its name as a tooltip, or click the palette and use the **arrow keys** and **Space**. Next to it, a **Shapes** grid in Click mode: each click reports the tool, nothing stays selected; type in the **field** above it (try **rect**) to narrow it, and tick **Wider** to see it reflow from two columns to four. On the right, Chassis's **widget palette**, a list in Drag mode: **drag** Button onto the **Form**, and a dotted outline with its name follows the pointer. The line at the bottom of the page reports the last selection, click, drag, or drop. |
 | [Breadcrumb Bar](breadcrumb-bar.md) | The path to a widget in a form, in a wide bar and in a narrow one that collapses its leading segments into **…**. Click a **segment** to cut the path there, a **separator** to pick another item at that level, or **Tab** to a bar and use **Left**, **Right**, **Return**, and **Down**. **Reset** restores both paths, and the line at the bottom of the page reports the last choice. |
+| [Drag Value](drag-value.md) | Four number boxes: **X** and **Y** positions, an **Opacity** from 0 to 100 shown as `50 %`, and an **Angle** with one decimal shown as `90.0°`. **Drag a number sideways** to change it; hold **Shift** for fine steps and **Ctrl** for coarse ones. **Click without dragging** (or Tab to a box and press **Return**) to type: try `12*4+2`, then **Return** to commit or **Escape** to cancel. The arrow keys step the value. The line at the bottom of the page reports the last change. |
 
 ## How it fits together
 

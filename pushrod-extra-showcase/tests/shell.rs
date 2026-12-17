@@ -32,6 +32,7 @@ use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::command_palette::CommandPalette;
+use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
@@ -1031,4 +1032,55 @@ fn toggling_a_check_box_on_the_property_grid_page_logs_the_change() {
             .iter()
             .any(|line| line.contains("PropertyChanged") && line.contains("name: Disabled"))
     );
+}
+
+#[test]
+fn dragging_a_number_on_the_drag_value_page_changes_it_and_logs_it() {
+    let (mut engine, mut state) = start_on("Drag Value");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let x = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<DragValue>(id).is_some())
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(x);
+    let start = point(origin.x + 40, origin.y + 12);
+
+    engine.dispatch(InputEvent::MouseMove { position: start }, &mut state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: start,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+
+    let end = point(start.x + 17, start.y);
+
+    engine.dispatch(InputEvent::MouseMove { position: end }, &mut state);
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: end,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    assert_eq!(
+        engine.widgets().get_as::<DragValue>(x).unwrap().get_value(),
+        137.0
+    );
+
+    let status = children
+        .into_iter()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+
+    assert_eq!(text(&mut engine, status), "Finished at 137");
+    assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
 }
