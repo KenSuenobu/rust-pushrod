@@ -128,6 +128,14 @@ pub enum Command {
     /// Turns Tab Order mode on or off: numbers on the widgets that take the keyboard, which
     /// clicks put in order.
     TabOrder,
+    /// Takes the layout away from the selected container, or the form.
+    LayoutNone,
+    /// Gives the selected container, or the form, a Column layout.
+    LayoutColumn,
+    /// Gives the selected container, or the form, a Row layout.
+    LayoutRow,
+    /// Gives the selected container, or the form, a Form layout.
+    LayoutForm,
     /// Lines the selected widgets' left edges up.
     AlignLeft,
     /// Lines the selected widgets' right edges up.
@@ -202,7 +210,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 43] = [
+    pub const ALL: [Command; 47] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -222,6 +230,10 @@ impl Command {
         Command::BringToFront,
         Command::SendToBack,
         Command::TabOrder,
+        Command::LayoutNone,
+        Command::LayoutColumn,
+        Command::LayoutRow,
+        Command::LayoutForm,
         Command::AlignLeft,
         Command::AlignRight,
         Command::AlignTop,
@@ -274,6 +286,10 @@ impl Command {
             Command::BringToFront => "Bring to Front",
             Command::SendToBack => "Send to Back",
             Command::TabOrder => "Tab Order",
+            Command::LayoutNone => "No Layout",
+            Command::LayoutColumn => "Column Layout",
+            Command::LayoutRow => "Row Layout",
+            Command::LayoutForm => "Form Layout",
             Command::AlignLeft => "Align Left",
             Command::AlignRight => "Align Right",
             Command::AlignTop => "Align Top",
@@ -356,6 +372,10 @@ impl Command {
             | Command::BringToFront
             | Command::SendToBack
             | Command::TabOrder
+            | Command::LayoutNone
+            | Command::LayoutColumn
+            | Command::LayoutRow
+            | Command::LayoutForm
             | Command::AlignLeft
             | Command::AlignRight
             | Command::AlignTop
@@ -446,7 +466,11 @@ impl Command {
             | Command::ToggleGrid
             | Command::LargerGrid
             | Command::SmallerGrid
-            | Command::TabOrder => context.form_open,
+            | Command::TabOrder
+            | Command::LayoutNone
+            | Command::LayoutColumn
+            | Command::LayoutRow
+            | Command::LayoutForm => context.form_open,
             Command::SelectAll => context.form_open && context.widgets > 0,
             Command::Cut
             | Command::Copy
@@ -517,6 +541,11 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(BringToFront),
                 Item(SendToBack),
                 Item(TabOrder),
+                Separator,
+                Item(LayoutColumn),
+                Item(LayoutRow),
+                Item(LayoutForm),
+                Item(LayoutNone),
                 Separator,
                 Item(AlignLeft),
                 Item(AlignRight),

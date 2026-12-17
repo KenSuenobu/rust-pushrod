@@ -23,9 +23,14 @@
 //! and aligns and distributes the selection; and the [`history`] module cuts, copies, pastes,
 //! duplicates, and deletes widgets, each as one undo step, and merges consecutive nudges; and
 //! the [`structure`] module nests widgets in group boxes, frames, and panels, brings them to
-//! the front or sends them to the back, and sets the order the Tab key visits them in.
+//! the front or sends them to the back, and sets the order the Tab key visits them in; and the
+//! [`layouts`] module gives the form and its containers layout managers, places widgets into
+//! them at an insertion bar, and shows them; and the [`breadcrumb`] module shows the path to
+//! the selection above the surface, and selects the parent on Escape.
 
+pub mod breadcrumb;
 pub mod history;
+pub mod layouts;
 pub mod palette;
 pub mod placement;
 pub mod selection;

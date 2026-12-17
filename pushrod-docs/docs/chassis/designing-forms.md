@@ -140,7 +140,7 @@ Dragged and placed widgets snap to the grid's size, whether or not the grid is s
 
 The **Palette** section, below the project drawer on the left, lists every widget type you can put on a form, each with its icon and name.
 
-- **Sections** group the types: **Basic** (labels, buttons, check boxes, text fields, and the like), **Values** (slider, progress bar, scroll bar), **Containers** (group box, frame, panel, tab view), **Lists** (list view), and **Layouts**. A section with no types is left out, so **Layouts** appears once a layout is registered.
+- **Sections** group the types: **Basic** (labels, buttons, check boxes, text fields, and the like), **Values** (slider, progress bar, scroll bar), **Containers** (group box, frame, panel, tab view), **Lists** (list view), and **Layouts** (Column, Row, Form, and Spacer; see [Layout managers](#layout-managers)). A section with no types is left out.
 - **Widget libraries** get a section of their own. The palette is built from the widget registry, so a library that registers its types appears without any change to Chassis: its section is titled from its type-name prefix (`acme.rating` is **Rating** in **Acme**, and `acme_charts.pie_chart` is **Pie Chart** in **Acme Charts**). See [Widget libraries](../concepts/widget-libraries.md) for writing one.
 - **Click a section's title** to expand or collapse it. **Basic** starts expanded.
 - **Type in Search widgets** to keep only the types whose name holds the text, ignoring case. Sections without a match hide and the others open; clearing the field puts every section back as it was.
@@ -229,6 +229,69 @@ flowchart LR
     child --> file[The resource file]
     order --> file
     file --> run[At run time: drawn in that order, and Tab visits in that order]
+```
+
+## Layout managers
+
+A layout places a container's widgets for you: one under another, side by side, or as labels and fields. Widgets in a layout have no x and y of their own. They follow the layout when the form is resized, in the designer just as in your running application.
+
+![A form built with layouts (the design mockup): a column holds a heading, a Form layout of labels and fields, and a row whose spring pushes Cancel and OK to the right. Each layout has a dotted outline and a name tag, and the breadcrumb above the surface reads ContactDialog ▶ Column ▶ Row ▶ Spacer1](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/2e07516bb1dd6a2861af9d7f5cf418fabc1488d2/docs/mockups/chassis-layout-1.png)
+
+### The layouts
+
+| Layout | What it does | Starts with |
+|---|---|---|
+| **Column** | Stacks its widgets top to bottom | spacing 8, margins 12, widgets stretched across |
+| **Row** | Puts its widgets side by side, left to right | spacing 8, no margins, widgets centered down |
+| **Form** | Two columns: a label on the left and its field on the right, one row each. When it is narrower than 280 pixels, each label goes above its field | spacing 8, column spacing 8, labels aligned right |
+| **Spacer** | Not a layout, but a spring: in a row or column it takes the space left over, so the widgets after it are pushed to the far end | stretch 1, centered |
+
+Grid, Stack, and Flow layouts are planned for a later release.
+
+### Giving a container a layout
+
+There are two ways:
+
+- **Drag Column, Row, or Form** from the **Layouts** section of the palette onto the form. It is a panel with that layout, named `Column1`, `Row1`, or `Form1`, and you can drop widgets into it at once, even while it is empty.
+- **Choose Form ▸ Column Layout, Row Layout, or Form Layout** to give a layout to the selected group box, frame, or panel, or to the form itself when nothing is selected. **Form ▸ No Layout** takes the layout away and leaves every widget exactly where the layout put it.
+
+Each change is one undo step, written to the resource file at once.
+
+### What the designer shows
+
+- **Each layout has a dotted outline and a name tag** (`Column`, `Row`, `Form`) on its upper left-hand corner. The tag is black while the layout is selected, and white with a gray border otherwise.
+- **A spacer is drawn as a spring** across the space it takes.
+- **Resizing the form re-runs its layouts as you drag** its edge, so fields stretch, labels move above their fields in a narrow Form layout, and a spring keeps buttons at the right.
+
+### Dropping and reordering
+
+![Dragging a Text Field into the Form layout (the design mockup): a thick black insertion bar with end caps shows where the new row goes](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/2e07516bb1dd6a2861af9d7f5cf418fabc1488d2/docs/mockups/chassis-layout-3.png)
+
+- **Drag a widget over a layout** and a thick black **insertion bar** shows where it goes: between two widgets, or after the last. The status bar says `Dragging Text Field into Form: drops insert at the bar; no x/y to set`. **Release** and the widget is put in at the bar.
+- **Dropping into a Form layout adds a row.** A text field, slider, list, or other field gets a new label, `Label3` reading `Label:`, on its left, so one drop adds `Label3` and `TextField3`. A check box or radio button goes in the field column on its own, and a heading, button, separator, or container spans the whole row. One **Undo** takes the whole row away.
+- **Drag a widget that is already in a layout** to move it to another place in the same layout, or into another layout. The bar shows where it goes, and the move is one undo step.
+
+### What is stored
+
+The layout and its settings are stored on the container, and each widget's settings in its layout (its stretch, alignment, and its column in a Form layout) on the widget, in the resource file. See the [form file format](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/FORM_FORMAT.md).
+
+### The breadcrumb
+
+The strip above the design surface shows where the selected widget is: the form, then each container and layout it is in, such as `ContactDialog ▶ Column ▶ Row ▶ Spacer1`. A layout shows its kind (`Column`) rather than its name.
+
+- **Click a segment** to select that container or layout.
+- **Press Escape** to select the parent of the selected widget, one level at a time, up to the form. The form's own layout counts as a level, so from a widget in it Escape selects `Column`, and then `ContactDialog`. The strip reminds you at its right: `Esc selects the parent`.
+
+```mermaid
+flowchart LR
+    palette[Layouts in the palette] --> panel[A panel with a layout]
+    menu[Form ▸ Column, Row, Form Layout] --> layout[A container with a layout]
+    panel --> layout
+    drop[Drag over a layout] --> bar[Insertion bar]
+    bar -->|release| insert[Widget put in at the bar]
+    insert --> file[Resource file: order, layout, and child settings]
+    resize[Drag the form's edge] --> rerun[Layouts run again, as at run time]
+    escape[Escape or a breadcrumb segment] --> parent[The parent is selected]
 ```
 
 ## Clipboard and undo

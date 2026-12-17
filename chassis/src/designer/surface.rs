@@ -19,9 +19,11 @@
 //!
 //! ```text
 //!   Designer page
+//!    ├── PathStrip         the breadcrumb of the selection, and "Esc selects the parent"
 //!    └── CanvasView        gray, dotted grid every 8 px; scrolls with the wheel
 //!         └── content
 //!              ├── frame   the form's window: a black border and a title strip
+//!              ├── layouts the layouts' outlines and tags, the springs, the insertion bar
 //!              └── form    built from the resource file through the widget registry,
 //!                          in Pushrod design mode
 //! ```
@@ -80,6 +82,8 @@ use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView, CanvasViewCallb
 use pushrod_widgets::container::Container;
 
 use crate::app;
+use crate::designer::breadcrumb::{self, STRIP_H};
+use crate::designer::layouts::LayoutLayer;
 use crate::designer::structure::{self, TabOrderLayer};
 use crate::workspace;
 
@@ -481,9 +485,18 @@ pub struct SurfaceIds {
     /// The layer Tab Order mode draws its numbers on, over the form; hidden while the mode is
     /// off (see the [`structure`] module).
     pub tab_order: WidgetId,
+    /// The layer beneath the form that shows its layouts (see the
+    /// [`layouts`](super::layouts) module).
+    pub layouts: WidgetId,
+    /// The strip above the canvas that holds the breadcrumb (see the
+    /// [`breadcrumb`] module).
+    pub strip: WidgetId,
+    /// The breadcrumb bar of the selection.
+    pub breadcrumb: WidgetId,
 }
 
-/// The Designer page's layout: the canvas fills the page.
+/// The Designer page's layout: the breadcrumb strip across the top, [`STRIP_H`] pixels high,
+/// and the canvas filling the rest.
 #[derive(Debug)]
 pub struct SurfaceLayout;
 
@@ -502,23 +515,38 @@ impl Layout for SurfaceLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Gives every child, the canvas, the whole page.
+    /// Gives the canvas, the first child, the page below the strip, and the strip, the second,
+    /// the top of the page.
     ///
     /// # Arguments
     ///
-    /// * `children` - The canvas.
+    /// * `children` - The canvas, then the strip.
     /// * `bounds` - The page's area.
     ///
     /// # Returns
     ///
     /// One rectangle per child.
     fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
-        children.iter().map(|_| bounds).collect()
+        let strip = STRIP_H.min(bounds.h);
+        let below = Rect::new(
+            bounds.x,
+            bounds.y + strip as i32,
+            bounds.w,
+            bounds.h - strip,
+        );
+        let top = Rect::new(bounds.x, bounds.y, bounds.w, strip);
+
+        children
+            .iter()
+            .enumerate()
+            .map(|(at, _)| if at == 0 { below } else { top })
+            .collect()
     }
 }
 
-/// Adds the design surface to the Designer page: a gray canvas with the dotted grid of a new
-/// [`DesignSurface`], filling the page, and holding its zoom at [`ZOOM`].
+/// Adds the design surface to the Designer page: the breadcrumb strip across the top, and a
+/// gray canvas with the dotted grid of a new [`DesignSurface`] filling the rest, holding its
+/// zoom at [`ZOOM`].
 ///
 /// # Arguments
 ///
@@ -546,9 +574,12 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> SurfaceIds {
     canvas.set_color(CANVAS_COLOR);
 
     let canvas = engine.add_child_widget(page, canvas);
+    let (strip, breadcrumb) = breadcrumb::build(engine, page);
     let content = content_of(engine.widgets(), canvas).unwrap_or(canvas);
     // Added first, so every form built later is drawn over it.
     let frame = engine.add_child_widget(content, FormFrame::new());
+    // Over the frame and beneath the form, which shows it through its empty space.
+    let layouts = engine.add_child_widget(content, LayoutLayer::new());
     // Hidden until Tab Order mode raises it over the form.
     let tab_order = engine.add_child_widget(content, TabOrderLayer::new());
 
@@ -584,6 +615,9 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> SurfaceIds {
         content,
         frame,
         tab_order,
+        layouts,
+        strip,
+        breadcrumb,
     }
 }
 

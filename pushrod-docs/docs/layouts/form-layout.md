@@ -21,8 +21,10 @@ Labels and fields are ordinary children of the container. Build the layout, add 
 | `.column_spacing(px)` | Pixels between the label column and the fields. |
 | `.margins(Margin)` | Space kept inside the container's edges, such as `Margin::all(12)`. |
 | `.label_align(Align)` | `Align::End` (the default) right-aligns labels next to their fields, the Mac style; `Align::Start` left-aligns them. |
+| `.wrap_below(px)` | Puts every label above its field while the width inside the margins is below `px`, even if the wide form would fit. `0` (the default) leaves it to the fields' minimum widths. |
 | `form.add_row(label, field)` | A row with a label in the label column and a field that fills the rest. |
 | `form.add_full_row(id)` | A row that spans both columns, such as a check box or a group box. |
+| `form.add_field_row(id)` | A row with no label: the field sits in the field column, lined up with the other fields, such as a check box under them. |
 | `form.field_for(label)` | The field a label names. |
 
 `add_row` and `add_full_row` take `&mut self` and can be chained, so rows can be added in a loop.
@@ -41,7 +43,7 @@ flowchart TD
 
 - **Labels align to the widest label.** Each label is placed in the label column by `label_align`, and centered on its field's height.
 - **Fields stretch.** A field fills the width after the label column, up to its maximum, and is never narrower than its minimum. A field's own vertical alignment is kept.
-- **Narrow forms stack.** When the container is too narrow for the label column and the widest field's minimum, every label moves above its field and both fill the form's width from the left.
+- **Narrow forms stack.** When the container is too narrow for the label column and the widest field's minimum, or narrower than `wrap_below`, every label moves above its field and both fill the form's width from the left.
 - **Full-width rows** fill the width up to their maximum.
 - **Hidden children** are skipped: a row whose label is hidden keeps its field in the field column, and a row with both hidden takes no space.
 - **Children in no row** are placed after the rows as full-width rows, in child order. A child added to more than one row is placed by its first row.

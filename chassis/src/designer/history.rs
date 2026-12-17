@@ -364,6 +364,29 @@ pub struct Subtree {
 }
 
 impl Subtree {
+    /// Describes a widget a change puts on the form: one not built yet, with the widgets inside
+    /// it.
+    ///
+    /// # Arguments
+    ///
+    /// * `container` - The object number of its container.
+    /// * `index` - Its place among the container's widgets; `None` for the end.
+    /// * `objects` - Its object and those of the widgets inside it, each with its ID symbol's
+    ///   name, the widget first, each before its children.
+    ///
+    /// # Returns
+    ///
+    /// The subtree.
+    pub fn new(container: u32, index: Option<usize>, objects: Vec<(u32, Option<String>)>) -> Self {
+        Self {
+            container,
+            index,
+            objects,
+            widgets: Vec::new(),
+            hidden: false,
+        }
+    }
+
     /// Describes a widget on the form, ready to be taken off.
     ///
     /// # Arguments
@@ -719,6 +742,40 @@ impl FormEdit {
 
         Some(Self {
             description: describe(verb, &names),
+            before,
+            after,
+            removed: Vec::new(),
+            added,
+            form_root: form.root(),
+            parking: state.ids.placement,
+        })
+    }
+
+    /// Describes a change already made to a copy of the resource file that puts new widgets on
+    /// the open form, without making it, such as a widget dropped into a layout.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state: the resource file before, the open form, and the
+    ///   parking.
+    /// * `description` - What the change is, for the Edit menu, such as `Add TextField3`.
+    /// * `after` - The resource file after the change.
+    /// * `added` - The widgets it puts on the form, in the order they go on.
+    ///
+    /// # Returns
+    ///
+    /// The command to push; `None` when no form is open or no project is.
+    pub fn insert(
+        state: &ChassisState,
+        description: String,
+        after: FormFile,
+        added: Vec<Subtree>,
+    ) -> Option<Self> {
+        let before = state.resources.clone()?;
+        let form = state.designer.form()?;
+
+        Some(Self {
+            description,
             before,
             after,
             removed: Vec::new(),

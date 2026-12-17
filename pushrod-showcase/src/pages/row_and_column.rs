@@ -12,19 +12,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! The Row and Column page: panels that lay out their children.
+//! The Row and Column page: panels that lay out their children, and a spacer that pushes them
+//! apart.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
 use crate::shell::ShowcaseUi;
 use pushrod::color::Color;
 use pushrod::geometry::size;
-use pushrod::layout::{Column, Margin, Row};
+use pushrod::layout::{Column, Margin, Row, Spacer};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::panel::Panel;
 
-/// Row and Column: the same three buttons placed both ways.
+/// Row and Column: the same three buttons placed both ways, with a spacer in the row.
 pub struct RowAndColumnPage;
 
 impl Page for RowAndColumnPage {
@@ -32,20 +33,24 @@ impl Page for RowAndColumnPage {
         "Row and Column"
     }
 
+    fn widget_types(&self) -> &'static [&'static str] {
+        &["pushrod.spacer"]
+    }
+
     fn group(&self) -> Group {
         Group::Layouts
     }
 
     fn description(&self) -> &'static str {
-        "Layouts place children left to right, or top to bottom."
+        "Layouts place children left to right, or top to bottom; a spacer pushes them apart."
     }
 
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 240));
 
-        label(ui, root, 10, 10, 480, "Row");
+        label(ui, root, 10, 10, 480, "Row, with a spacer before Three");
 
-        let mut row = Panel::new().at(10, 34).size(340, 44);
+        let mut row = Panel::new().at(10, 34).size(480, 44);
 
         row.set_color(Color::RGBA(225, 225, 225, 255));
         row.set_layout(Box::new(Row::new().spacing(8).margins(Margin::all(8))));
@@ -63,6 +68,11 @@ impl Page for RowAndColumnPage {
 
         for parent in [row, column] {
             for text in ["One", "Two", "Three"] {
+                if parent == row && text == "Three" {
+                    // The spacer takes the row's spare width, so Three sits at the right.
+                    ui.widgets().add_child(row, Box::new(Spacer::stretch()));
+                }
+
                 ui.widgets()
                     .add_child(parent, Box::new(Button::new(text).size(90, 24)));
             }

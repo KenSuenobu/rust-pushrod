@@ -110,7 +110,9 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
+use crate::designer::breadcrumb;
 use crate::designer::history::{self, Clipboard};
+use crate::designer::layouts::{self, LayoutState};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::placement::{self, PlacementState};
 use crate::designer::selection::{self, InspectorIds};
@@ -392,6 +394,8 @@ pub struct ChassisState {
     pub clipboard: Option<Clipboard>,
     /// What Tab Order mode remembers between clicks.
     pub tab_order: TabOrderState,
+    /// The insertion bar shown over a layout, and whether the form's own layout is selected.
+    pub layouts: LayoutState,
 }
 
 impl ChassisState {
@@ -627,6 +631,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         arrangeable: 0,
         clipboard: None,
         tab_order: TabOrderState::default(),
+        layouts: LayoutState::default(),
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -639,6 +644,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
     selection::connect(engine);
     structure::connect(engine);
+    // After the selection's, so a change is in the resource file before the layouts read it.
+    layouts::connect(engine);
+    breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
     strings::connect(engine, state.ids.strings);
     images::connect(
@@ -703,6 +711,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             }
             command if structure::handles(command) => {
                 structure::run(state, ui, command);
+            }
+            command if layouts::handles(command) => {
+                layouts::run(state, ui, command);
             }
             command if resource_commands::handles(command) => {
                 resource_commands::run(state, ui, command);
@@ -990,8 +1001,8 @@ pub fn set_open_form(
 }
 
 /// Builds the open form on the design surface, in design mode, or empties the surface when no
-/// form is open.  A form that cannot be built leaves the surface empty, and the status bar says
-/// why.
+/// form is open, and shows its layouts and the breadcrumb.  A form that cannot be built leaves
+/// the surface empty, and the status bar says why.
 ///
 /// # Arguments
 ///
@@ -1009,6 +1020,10 @@ fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
     ) {
         state.message = format!("{}: {error}", name.unwrap_or_default());
     }
+
+    state.layouts = LayoutState::default();
+    layouts::show_marks(host.widgets(), state);
+    breadcrumb::show_path(host.widgets(), state);
 }
 
 /// Runs **Show Grid**, **Larger Grid**, or **Smaller Grid**: changes the design surface's grid,

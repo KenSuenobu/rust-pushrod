@@ -19,8 +19,10 @@
 //! its left edge; the fields fill the rest of the width.  A full-width row (a check box, a group
 //! box) spans both columns.
 //!
-//! When the container is too narrow for the label column and the fields' minimum width, every
-//! label moves above its field.
+//! When the container is too narrow for the label column and the fields' minimum width, or
+//! narrower than the width set with [`FormLayout::wrap_below`], every label moves above its
+//! field.  A row may also have a field and no label ([`FormLayout::add_field_row`]): the field
+//! lines up with the other fields, such as a check box under the text fields.
 //!
 //! Clicking a label focuses its field: the cache asks the layout through
 //! [`Layout::focus_target`].
@@ -62,6 +64,14 @@ use crate::geometry::{Rect, Size};
 use crate::widget::WidgetId;
 use std::collections::{HashMap, HashSet};
 
+/// The grid cell a form file stores for a label in a Form layout: column `0`, row `0`, one
+/// column and one row (see `docs/FORM_FORMAT.md`).
+pub const LABEL_CELL: [u16; 4] = [0, 0, 1, 1];
+
+/// The grid cell a form file stores for a field in a Form layout: column `1`, row `0`, one
+/// column and one row.
+pub const FIELD_CELL: [u16; 4] = [1, 0, 1, 1];
+
 /// One row of a [`FormLayout`], as the application added it.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 enum FormRow {
@@ -74,6 +84,8 @@ enum FormRow {
     },
     /// A child that spans the whole row.
     Full(WidgetId),
+    /// A field in the field column, with no label.
+    Field(WidgetId),
 }
 
 /// A row with its visible children found.
@@ -108,6 +120,8 @@ pub struct FormLayout {
     margins: Margin,
     /// Where labels sit in the label column.
     label_align: Align,
+    /// The width inside the margins below which labels go above their fields; `0` for none.
+    wrap_below: u32,
 }
 
 impl FormLayout {
@@ -123,6 +137,7 @@ impl FormLayout {
             column_spacing: 0,
             margins: Margin::default(),
             label_align: Align::End,
+            wrap_below: 0,
         }
     }
 
@@ -185,6 +200,22 @@ impl FormLayout {
         self
     }
 
+    /// Puts every label above its field while the width inside the margins is less than a
+    /// width, even when the label column and the fields would fit side by side.
+    ///
+    /// # Arguments
+    ///
+    /// * `width` - The width in pixels; `0` (the default) wraps only when the labels and fields
+    ///   do not fit.
+    ///
+    /// # Returns
+    ///
+    /// The layout.
+    pub fn wrap_below(mut self, width: u32) -> Self {
+        self.wrap_below = width;
+        self
+    }
+
     /// Adds a row with a label and the field it names.
     ///
     /// # Arguments
@@ -217,6 +248,46 @@ impl FormLayout {
     pub fn add_full_row(&mut self, id: WidgetId) -> &mut Self {
         self.rows.push(FormRow::Full(id));
         self
+    }
+
+    /// Adds a row with a field and no label, such as a check box that carries its own text: the
+    /// field sits in the field column, lined up with the fields of the other rows, and moves to
+    /// the left edge when labels go above their fields.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The field, a child of the container.
+    ///
+    /// # Returns
+    ///
+    /// The layout, so rows can be chained.
+    pub fn add_field_row(&mut self, id: WidgetId) -> &mut Self {
+        self.rows.push(FormRow::Field(id));
+        self
+    }
+
+    /// Returns the form file parameters of the layout (see `docs/FORM_FORMAT.md`, layout kind
+    /// `3`), without its rows, which a form file takes from the container's children.
+    ///
+    /// # Returns
+    ///
+    /// The row spacing, the margin, the column spacing, the label alignment's code, and the
+    /// wrap width; `None` if the margins are not the same on every side or a value is too
+    /// large to store.
+    fn file_params(&self) -> Option<Vec<i32>> {
+        let m = self.margins;
+
+        if m.left != m.top || m.top != m.right || m.right != m.bottom {
+            return None;
+        }
+
+        Some(vec![
+            i32::try_from(self.spacing).ok()?,
+            i32::try_from(m.left).ok()?,
+            i32::try_from(self.column_spacing).ok()?,
+            i32::from(self.label_align.code()),
+            i32::try_from(self.wrap_below).ok()?,
+        ])
     }
 
     /// Returns the field a label names.
@@ -271,6 +342,14 @@ impl FormLayout {
                         rows.push(Resolved::Full(child));
                     }
                 }
+                FormRow::Field(id) => {
+                    if let Some(field) = take(id) {
+                        rows.push(Resolved::Pair {
+                            label: None,
+                            field: Some(field),
+                        });
+                    }
+                }
             }
         }
 
@@ -323,7 +402,8 @@ impl FormLayout {
     }
 
     /// Returns whether labels go above their fields: the width inside the margins is less than
-    /// the label column, the column spacing, and the widest field minimum.
+    /// the label column, the column spacing, and the widest field minimum, or less than the
+    /// wrap width.
     ///
     /// # Arguments
     ///
@@ -337,10 +417,11 @@ impl FormLayout {
         let label_col = Self::label_column(rows);
 
         label_col > 0
-            && inner_w
-                < label_col
-                    .saturating_add(self.column_spacing)
-                    .saturating_add(Self::field_min(rows))
+            && (inner_w < self.wrap_below
+                || inner_w
+                    < label_col
+                        .saturating_add(self.column_spacing)
+                        .saturating_add(Self::field_min(rows)))
     }
 
     /// Returns the height of one row.
@@ -583,6 +664,37 @@ impl Layout for FormLayout {
     /// The field, if `child` is a label.
     fn focus_target(&self, child: WidgetId) -> Option<WidgetId> {
         self.field_for(child)
+    }
+
+    /// Describes the layout for a form file: kind `3`, with the row spacing, the margin, the
+    /// column spacing, the label alignment, and the wrap width.  The rows are not stored here:
+    /// the form loader takes them from the container's children (see `docs/FORM_FORMAT.md`).
+    ///
+    /// # Returns
+    ///
+    /// The kind and parameters; `None` if the margins differ by side.
+    fn form_spec(&self) -> Option<(u8, Vec<i32>)> {
+        Some((3, self.file_params()?))
+    }
+
+    /// Describes a child's part in the rows for a form file: [`LABEL_CELL`] for a label,
+    /// [`FIELD_CELL`] for a field; a row-spanning child keeps no cell.
+    ///
+    /// # Arguments
+    ///
+    /// * `child` - The child.
+    ///
+    /// # Returns
+    ///
+    /// The cell, or `None` for a child that spans its row or is in no row.
+    fn form_cell(&self, child: WidgetId) -> Option<[u16; 4]> {
+        self.rows.iter().find_map(|row| match *row {
+            FormRow::Pair { label, .. } if label == child => Some(LABEL_CELL),
+            FormRow::Pair { field, .. } | FormRow::Field(field) if field == child => {
+                Some(FIELD_CELL)
+            }
+            _ => None,
+        })
     }
 }
 

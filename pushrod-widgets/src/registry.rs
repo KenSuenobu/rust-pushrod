@@ -36,6 +36,7 @@
 //! | `pushrod.text_field` | none |
 //! | `pushrod.frame` | none |
 //! | `pushrod.panel` | none |
+//! | `pushrod.spacer` | none: an invisible [`Spacer`] that takes the extra space in a row or column (stretch `1`); its `width` and `height` are its minimum size |
 //! | `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
 //! | `pushrod.tab_view` | `pages` (one tab title per line) |
 //! | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
@@ -70,6 +71,7 @@ use crate::prelude::*;
 use pushrod::error::{Error, Result};
 use pushrod::event::EventKind;
 use pushrod::form::FormWriter;
+use pushrod::layout::Spacer;
 use pushrod::registry::{EventInfo, PayloadField, Properties, WidgetRegistry};
 use pushrod::widget::Widget;
 
@@ -398,6 +400,7 @@ pub fn register(registry: &mut WidgetRegistry) {
         done(w)
     });
     registry.register("pushrod.panel", |_| done(Panel::new()));
+    registry.register("pushrod.spacer", |_| done(Spacer::stretch()));
     registry.register_with_events("pushrod.list_view", LIST_VIEW_EVENTS, |p| {
         let mut w = ListView::new(VecModel::new(lines(
             p.get_text("items").unwrap_or_default(),
@@ -495,6 +498,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<TextField>("pushrod.text_field");
     writer.register_type::<Frame>("pushrod.frame");
     writer.register_type::<Panel>("pushrod.panel");
+    writer.register_type::<Spacer>("pushrod.spacer");
     writer.register_type::<ListView>("pushrod.list_view");
     writer.register_type::<TabView>("pushrod.tab_view");
     writer.register_type::<ScrollBar>("pushrod.scroll_bar");

@@ -36,7 +36,9 @@
 //!   what its layout placed.  See the [`direction`] module.
 //!
 //! Give any container a layout with [`Widget::set_layout`](crate::widget::Widget::set_layout).
-//! Without one, a container keeps absolute positioning.  Layout runs once per frame, before
+//! Without one, a container keeps absolute positioning.  Inside another layout, a container
+//! with a layout asks for the size its layout measures, or, while it has no visible children,
+//! its own size, so an empty one stays visible.  Layout runs once per frame, before
 //! painting, and only for containers that changed; see [`WidgetCache::draw_loop`](crate::cache::WidgetCache::draw_loop).
 //!
 //! # Examples
@@ -203,6 +205,39 @@ impl Align {
     /// At the trailing edge of the slot: the right, or the left in a right-to-left container.
     /// Another name for [`Align::End`].
     pub const Trailing: Align = Align::End;
+
+    /// Returns the alignment's code in a form file (see `docs/FORM_FORMAT.md`).
+    ///
+    /// # Returns
+    ///
+    /// `0` start, `1` center, `2` end, or `3` fill.
+    pub fn code(self) -> u8 {
+        match self {
+            Align::Start => 0,
+            Align::Center => 1,
+            Align::End => 2,
+            Align::Fill => 3,
+        }
+    }
+
+    /// Returns the alignment a form file's code names.
+    ///
+    /// # Arguments
+    ///
+    /// * `code` - `0` start, `1` center, `2` end, or `3` fill.
+    ///
+    /// # Returns
+    ///
+    /// The alignment, or `None` for any other code.
+    pub fn from_code(code: u8) -> Option<Align> {
+        match code {
+            0 => Some(Align::Start),
+            1 => Some(Align::Center),
+            2 => Some(Align::End),
+            3 => Some(Align::Fill),
+            _ => None,
+        }
+    }
 }
 
 /// How a `Widget` sits in its slot, horizontally and vertically.
@@ -359,6 +394,23 @@ pub trait Layout {
     /// cannot store this layout.  [`Column`] and [`Row`] return `Some` when their settings fit
     /// the format: spacing and one margin for all four sides.
     fn form_spec(&self) -> Option<(u8, Vec<i32>)> {
+        None
+    }
+
+    /// Describes a child's place in the layout for a form file: the grid cell (column, row,
+    /// column span, row span) stored in its child layout.  [`FormLayout`] answers for the labels
+    /// and fields of its rows, so a saved form loads with the same rows.
+    ///
+    /// # Arguments
+    ///
+    /// * `child` - The child.
+    ///
+    /// # Returns
+    ///
+    /// The cell, or `None` (the default) when the layout keeps no cell for the child.
+    fn form_cell(&self, child: WidgetId) -> Option<[u16; 4]> {
+        let _ = child;
+
         None
     }
 

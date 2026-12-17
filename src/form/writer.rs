@@ -29,7 +29,8 @@
 //!   record already holds (`x`, `y`, `width`, `height`, `hidden`, `enabled`, `behavior`,
 //!   `state`, and the layout parameters) are not repeated as named properties.
 //! * Every other property from [`Widget::properties`], so what the widget lists comes back.
-//! * A container's layout, and a child's layout parameters when they are not the defaults.
+//! * A container's layout, and a child's layout parameters when they are not the defaults,
+//!   with the grid cell of each label and field of a Form layout.
 //! * The validation of the forms the widgets belong to (`WidgetCache::set_validation`): each
 //!   field's validators, and a form's settings on its root.
 //! * **Not** the parts of a composite: they are rebuilt when the composite is created.
@@ -406,11 +407,17 @@ impl FormWriter {
         }
 
         let params = widget.layout_params();
+        // A Form layout keeps which children are labels and which are fields as grid cells.
+        let cell = cache
+            .get(widget.get_parent())
+            .and_then(|parent| parent.core().layout_ref())
+            .and_then(|layout| layout.form_cell(id));
 
-        if !is_root && params != LayoutParams::default() {
-            record
-                .properties
-                .push(Property::ChildLayout(child_layout(&params)));
+        if !is_root && (params != LayoutParams::default() || cell.is_some()) {
+            let mut child = child_layout(&params);
+
+            child.cell = cell.unwrap_or_default();
+            record.properties.push(Property::ChildLayout(child));
         }
 
         Ok(record)

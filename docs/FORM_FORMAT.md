@@ -145,6 +145,25 @@ Named property value kinds (an unknown kind is skipped like an unknown tag):
 
 The layout kind and alignment codes are stored as written and interpreted by the loader.
 
+Layout kinds (tag 2) and their parameters, in order; a missing parameter takes its default:
+
+| Kind | Layout | Parameters |
+| --- | --- | --- |
+| 0 | None | none |
+| 1 | Column | spacing, margin (all four sides), cross alignment |
+| 2 | Row | spacing, margin (all four sides), cross alignment |
+| 3 | Form | spacing, margin (all four sides), column spacing, label alignment (default end), wrap width (labels go above their fields when the inside is narrower; `0` never) |
+
+An alignment is `0` start, `1` center, `2` end, or `3` fill; a negative or missing one leaves the
+default (a column or row keeps each child's own alignment). Another code, or a negative spacing,
+margin, or width, is an error.
+
+In a Form layout, the child layout's grid cell (tag 3) gives each child's place in its row:
+column `0` with a span of `1` is a label, column `1` with a span of `1` is a field, and anything
+else (or no tag 3) spans the whole row. The loader builds the rows from the children in order: a
+label followed by a field is one row, a field alone is a row with no label, and any other child
+is a full-width row.
+
 ## Image pool
 
 `count: u32`, then per image: `name: u32` (string index), `length: u32`, and `length` bytes of

@@ -68,14 +68,14 @@ A widget does not know its registry name, so tell the writer which Rust type is 
 | --- | --- |
 | Origin, size, behavior, and state | In the object record. |
 | Properties | Everything `Widget::properties()` lists, except the ones the record already holds (`x`, `y`, `width`, `height`, `hidden`, `enabled`, `behavior`, `state`, and the layout parameters). |
-| A container's layout | `Column` and `Row` (spacing and one margin for all sides). A layout the format cannot store, such as `Column::align` or different margins per side, is an `Error::FormFile`. |
-| A child's layout parameters | Only when they differ from the defaults. |
+| A container's layout | `Column` and `Row` (spacing, one margin for all sides, and the alignment across), and `FormLayout` (spacing, one margin, column spacing, label alignment, and `wrap_below` width). A layout the format cannot store, such as different margins per side, is an `Error::FormFile`. |
+| A child's layout parameters | Only when they differ from the defaults, or when the child is in a `FormLayout`: then its grid cell says whether it is a label or a field (`Layout::form_cell`). |
 | Validation | Each written field's validators, and the settings of a validated form whose root is written (see [Form validation](../concepts/validation.md#form-files)). A default button that validation disabled is stored enabled. |
 | **Composite parts** | **Not written.** A composite is saved as its own type and rebuilt when it is created. |
 | Strings | Once each, by the file's string pool. |
 | Images | Once each, in the image pool. |
 
-Two limits of the loader apply to a saved file: a behavior or state of zero keeps what the widget's constructor set, and a layout's grid cell that the loader does not apply yet is stored but ignored. Anchors are stored and restored (see [Autoresizing](../concepts/autoresizing.md)).
+Two limits of the loader apply to a saved file: a behavior or state of zero keeps what the widget's constructor set, and a grid cell outside a `FormLayout`, which the loader does not apply yet, is stored but ignored. Anchors are stored and restored (see [Autoresizing](../concepts/autoresizing.md)).
 
 ## Images
 
