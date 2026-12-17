@@ -17,14 +17,14 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | New | File | New | **Ctrl+N** | **Cmd+N** | always |
 | Open | File | Open | **Ctrl+O** | **Cmd+O** | always |
 | Save | File | Save | **Ctrl+S** | **Cmd+S** | a project is open |
-| Undo | Edit | Undo | **Ctrl+Z** | **Cmd+Z** | there is a change to undo |
-| Redo | Edit | Redo | **Ctrl+Y** | **Shift+Cmd+Z** | there is an undone change to redo |
-| Cut | Edit | | **Ctrl+X** | **Cmd+X** | a widget is selected |
-| Copy | Edit | | **Ctrl+C** | **Cmd+C** | a widget is selected |
-| Paste | Edit | | **Ctrl+V** | **Cmd+V** | a form is open |
-| Delete | Edit | | **Del** | **Del** | a widget is selected |
-| Duplicate | Edit | | **Ctrl+D** | **Cmd+D** | a widget is selected ([Clipboard and undo](./designing-forms.md#clipboard-and-undo)) |
-| Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets |
+| Undo | Edit | Undo | **Ctrl+Z** | **Cmd+Z** | there is a change to undo (in the Code tab, a change to the code) |
+| Redo | Edit | Redo | **Ctrl+Y** | **Shift+Cmd+Z** | there is an undone change to redo (in the Code tab, in the code) |
+| Cut | Edit | | **Ctrl+X** | **Cmd+X** | a widget is selected, in the Designer |
+| Copy | Edit | | **Ctrl+C** | **Cmd+C** | a widget is selected, in the Designer |
+| Paste | Edit | | **Ctrl+V** | **Cmd+V** | a form is open, in the Designer |
+| Delete | Edit | | **Del** | **Del** | a widget is selected, in the Designer |
+| Duplicate | Edit | | **Ctrl+D** | **Cmd+D** | a widget is selected, in the Designer ([Clipboard and undo](./designing-forms.md#clipboard-and-undo)) |
+| Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets, in the Designer |
 | Toggle Inspector | View | | **F4** | **F4** | always |
 | Switch Tab | View | | **F12** | **F12** | a form is open |
 | Show Grid, Larger Grid, Smaller Grid | View | | | | a form is open |
@@ -48,6 +48,8 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Cancel placing a widget | | | **Escape** | **Escape** | a palette type is being dragged, or was clicked and not yet placed ([Placing widgets](./designing-forms.md#placing-widgets)) |
 | Select the parent | | | **Escape** | **Escape** | a widget is selected on the design surface, and nothing is being placed or dragged ([The breadcrumb](./designing-forms.md#the-breadcrumb)) |
 | Column Layout, Row Layout, Form Layout, No Layout | Form | | | | a form is open ([Layout managers](./designing-forms.md#layout-managers)) |
+
+In the **Code** tab, the keys for Cut, Copy, Paste, Delete, and Select All work on the code instead (see [Events and code](./events-and-code.md#undo-and-the-clipboard)).
 
 A command that does not apply is dimmed in its menu, on the toolbar, and in the command palette, and its shortcut does nothing. As soon as you open a project, open a form, or select a widget, the commands that need it come on.
 
@@ -82,7 +84,7 @@ The commands live in `chassis::commands`:
 | `Command::label()` | The name the menu, the toolbar, and the palette show. |
 | `Command::shortcut()` | The command's `Shortcut` for the platform, or `None`. |
 | `Command::category()` | The title of the command's menu, shown in the palette. |
-| `Command::applies(&context)` | Whether the command can run, from a `CommandContext` (project open, form open, widget count, selection, undo and redo). |
+| `Command::applies(&context)` | Whether the command can run, from a `CommandContext` (project open, form open, widget count, selection, undo and redo, whether the Code tab is active). |
 | `update_enabled(host, actions, &context)` | Enables the actions of the commands that apply and disables the rest. |
 | `MENUS`, `TOOLBAR` | The menu bar's menus and the toolbar's groups. |
 

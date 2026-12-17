@@ -17,6 +17,7 @@
 //! Handler files are the developer's.  Chassis reads them with tree-sitter and reports the
 //! functions it finds, so the model always reflects the code as it is, never a cached copy.
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use tree_sitter::Parser;
@@ -38,6 +39,63 @@ pub struct Handler {
     pub line: usize,
 }
 
+/// One top-level function of Rust source, with where its parts are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FunctionSource {
+    /// The function's name.
+    pub name: String,
+    /// The signature as written, from `pub` or `fn` to just before the body.
+    pub signature: String,
+    /// The line the function starts on, counting from 1.
+    pub line: usize,
+    /// The bytes of the whole function, from `pub` or `fn` to the closing brace.
+    pub range: Range<usize>,
+    /// The bytes of its body, braces included; `None` for a function without one.
+    pub body: Option<Range<usize>>,
+}
+
+/// Finds the top-level functions of Rust source, also in source that does not parse cleanly, as
+/// while it is being typed.
+///
+/// # Arguments
+///
+/// * `source` - The Rust source text.
+///
+/// # Returns
+///
+/// The functions found, in source order, and whether the source parses cleanly; `None` if the
+/// parser cannot be set up.
+pub fn scan_functions(source: &str) -> Option<(Vec<FunctionSource>, bool)> {
+    let mut parser = Parser::new();
+
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .ok()?;
+
+    let tree = parser.parse(source, None)?;
+    let root = tree.root_node();
+    let mut cursor = root.walk();
+    let functions = root
+        .children(&mut cursor)
+        .filter(|node| node.kind() == "function_item")
+        .filter_map(|node| {
+            let name = node.child_by_field_name("name")?;
+            let body = node.child_by_field_name("body").map(|b| b.byte_range());
+            let end = body.as_ref().map_or(node.end_byte(), |b| b.start);
+
+            Some(FunctionSource {
+                name: source.get(name.byte_range())?.to_string(),
+                signature: source.get(node.start_byte()..end)?.trim().to_string(),
+                line: node.start_position().row + 1,
+                range: node.byte_range(),
+                body,
+            })
+        })
+        .collect();
+
+    Some((functions, !root.has_error()))
+}
+
 /// Lists the top-level functions of Rust source.
 ///
 /// # Arguments
@@ -57,52 +115,21 @@ pub fn parse_functions(
     source: &str,
     file: &Path,
 ) -> Result<Vec<(String, String, usize)>, ProjectError> {
-    let fail = |message: String| ProjectError::Handlers {
+    let fail = |message: &str| ProjectError::Handlers {
         path: file.to_path_buf(),
-        message,
+        message: message.to_string(),
     };
-    let mut parser = Parser::new();
+    let (functions, clean) =
+        scan_functions(source).ok_or_else(|| fail("the parser gave no result"))?;
 
-    parser
-        .set_language(&tree_sitter_rust::LANGUAGE.into())
-        .map_err(|e| fail(e.to_string()))?;
-
-    let tree = parser
-        .parse(source, None)
-        .ok_or_else(|| fail("the parser gave no result".to_string()))?;
-    let root = tree.root_node();
-
-    if root.has_error() {
-        return Err(fail("the file has syntax errors".to_string()));
+    if !clean {
+        return Err(fail("the file has syntax errors"));
     }
 
-    let bytes = source.as_bytes();
-    let mut cursor = root.walk();
-    let mut found = Vec::new();
-
-    for node in root.children(&mut cursor) {
-        if node.kind() != "function_item" {
-            continue;
-        }
-
-        let Some(name) = node.child_by_field_name("name") else {
-            continue;
-        };
-        let end = node
-            .child_by_field_name("body")
-            .map_or(node.end_byte(), |b| b.start_byte());
-        let signature = String::from_utf8_lossy(&bytes[node.start_byte()..end])
-            .trim()
-            .to_string();
-
-        found.push((
-            String::from_utf8_lossy(&bytes[name.byte_range()]).into_owned(),
-            signature,
-            node.start_position().row + 1,
-        ));
-    }
-
-    Ok(found)
+    Ok(functions
+        .into_iter()
+        .map(|f| (f.name, f.signature, f.line))
+        .collect())
 }
 
 /// Finds the name of one top-level function, so a rename can replace only those bytes.
@@ -126,7 +153,7 @@ pub fn function_name_range(
     source: &str,
     file: &Path,
     name: &str,
-) -> Result<Option<std::ops::Range<usize>>, ProjectError> {
+) -> Result<Option<Range<usize>>, ProjectError> {
     let fail = |message: String| ProjectError::Handlers {
         path: file.to_path_buf(),
         message,

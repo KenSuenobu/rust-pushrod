@@ -32,7 +32,7 @@ cd tip-calculator
 cargo run
 ```
 
-After this, `src/main.rs` and `src/forms/` are yours: Chassis never changes them again, except to add handler stubs (see [Projects and resources](./projects-and-resources.md)).
+After this, `src/main.rs` and `src/forms/` are yours: Chassis never changes them again, except to add handler stubs and to save what you type in the [Code tab](./events-and-code.md) (see [Projects and resources](./projects-and-resources.md)).
 
 ## Open a project
 
@@ -43,7 +43,7 @@ The window title and the status bar show the project's resource file, such as `C
 
 ## Save
 
-Choose **File ▸ Save** (**Ctrl+S**), or click **Save** on the toolbar. Chassis writes the resource file and regenerates everything in `src/generated/`. The status bar says `Saved <name>.prsc`. Opening the project again after saving gives back every resource exactly as it was saved: forms, strings, images, icons, files, menus, and alerts.
+Choose **File ▸ Save** (**Ctrl+S**), or click **Save** on the toolbar. Chassis writes the resource file and the handler files you edited in the [Code tab](./events-and-code.md), and regenerates everything in `src/generated/`. The status bar says `Saved <name>.prsc`. Opening the project again after saving gives back every resource exactly as it was saved: forms, strings, images, icons, files, menus, and alerts.
 
 ## Unsaved changes
 

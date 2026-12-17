@@ -16,13 +16,12 @@
 //! and how it collapses and restores, driven headless.
 
 use std::fs;
-use std::path::PathBuf;
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, OpenForm, WINDOW_H, WINDOW_W};
 use chassis::editor_tabs::EditorTab;
-use chassis::inspector::{self, InspectorTab, InspectorTarget, handler_at};
-use chassis::project::{Handler, Project};
+use chassis::inspector::{self, InspectorTab, InspectorTarget};
+use chassis::project::Project;
 use chassis::workspace;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
@@ -50,28 +49,6 @@ fn settle(engine: &mut Engine<ChassisState>, state: &mut ChassisState) {
         engine.widgets().draw_loop(&mut backend);
         engine.advance(Instant::now(), state);
     }
-}
-
-/// Builds a handler at a line.
-fn handler(name: &str, line: usize) -> Handler {
-    Handler {
-        form: Some("ContactDialog".into()),
-        name: name.into(),
-        signature: format!("pub fn {name}()"),
-        file: PathBuf::from("src/forms/contact_dialog.rs"),
-        line,
-    }
-}
-
-#[test]
-fn the_caret_selects_the_handler_it_is_in() {
-    let handlers = [handler("on_ok", 3), handler("on_cancel", 12)];
-
-    assert!(handler_at(&handlers, 2).is_none());
-    assert_eq!(handler_at(&handlers, 3).unwrap().name, "on_ok");
-    assert_eq!(handler_at(&handlers, 11).unwrap().name, "on_ok");
-    assert_eq!(handler_at(&handlers, 40).unwrap().name, "on_cancel");
-    assert!(handler_at(&[], 5).is_none());
 }
 
 #[test]

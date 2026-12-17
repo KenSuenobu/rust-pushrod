@@ -68,7 +68,8 @@
 //! * **New** asks for a folder name with the file chooser (in Save mode) and creates the project
 //!   there ([`new_project`]).
 //! * **Open** asks for a project's `Cargo.toml` with the file chooser ([`open_project`]).
-//! * **Save** writes the resource file and regenerates `src/generated/` ([`save_project`]).
+//! * **Save** writes the resource file and regenerates `src/generated/` ([`save_project_with_code`]),
+//!   and writes the handler code edited in the [Code tab](code_view).
 //!
 //! A change to the resource file ([`set_modified`]) shows as `*` after the file's name in the
 //! window title (`Chassis — hello.prsc *`) and in the status bar.  Before New, Open, or closing
@@ -108,6 +109,7 @@ use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
+use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::designer::breadcrumb;
@@ -127,7 +129,7 @@ use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
 use crate::editors::table;
 use crate::inspector;
 use crate::name_prompt::{self, NamePromptIds};
-use crate::project::{Project, ProjectError, new_project, open_project, save_project};
+use crate::project::{Project, ProjectError, new_project, open_project, save_project_with_code};
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::resource_commands::{self, NameRequest};
 use crate::workspace::{self, WorkspaceIds};
@@ -317,6 +319,8 @@ pub struct WindowIds {
     pub project_drawer: ProjectDrawerIds,
     /// The Designer and Code tabs above the editor.
     pub editor_tabs: EditorTabIds,
+    /// The code editor on the Code page, which shows the open form's handler file.
+    pub code: WidgetId,
     /// The design surface on the Designer page, which shows the open form.
     pub surface: SurfaceIds,
     /// The hidden widget on the design surface that placed widgets wait in after an undo.
@@ -356,6 +360,8 @@ pub struct ChassisState {
     pub can_redo: bool,
     /// The editor's tabs: the active one, and each form's place in both.
     pub editor: EditorTabs,
+    /// The Code tab: each form's handler code, with its unsaved edits.
+    pub code: CodeState,
     /// The design surface: its grid, and the form built on it.
     pub designer: DesignSurface,
     /// The widget palette in the drawer's Palette section: its sections and its search.
@@ -424,15 +430,23 @@ impl ChassisState {
     ///
     /// The context [`Command::applies`] decides from.
     pub fn context(&self) -> CommandContext {
+        let code = code_view::is_active(self);
+        let (can_undo, can_redo) = if code {
+            self.code.history()
+        } else {
+            (self.can_undo, self.can_redo)
+        };
+
         CommandContext {
+            code,
             project_open: self.status.resource_file.is_some(),
             form_open: self.status.form.is_some(),
             widgets: self.status.form.as_ref().map_or(0, |form| form.widgets),
             selected: self.status.selection.is_some(),
             arrangeable: self.arrangeable,
             resource_selected: self.drawer_selection.is_some(),
-            can_undo: self.can_undo,
-            can_redo: self.can_redo,
+            can_undo,
+            can_redo,
         }
     }
 }
@@ -566,6 +580,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let project_drawer = project_drawer::build(engine, workspace.project);
     let widget_palette = widget_palette::build(engine, workspace.palette, &registry());
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
+    let code = code_view::build(engine, editor_tabs.code);
     let surface_ids = surface::build(engine, editor_tabs.designer);
     let placement_parking = placement::build(engine, surface_ids.content);
     let properties = inspector::grid::PropertyTarget::default();
@@ -606,6 +621,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             workspace,
             project_drawer,
             editor_tabs,
+            code,
             surface: surface_ids,
             placement: placement_parking,
             inspector,
@@ -623,6 +639,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         can_undo: false,
         can_redo: false,
         editor: EditorTabs::new(),
+        code: CodeState::default(),
         designer: DesignSurface::new(),
         widget_palette,
         placement: PlacementState::default(),
@@ -653,6 +670,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     structure::connect(engine);
     // After the selection's, so a change is in the resource file before the layouts read it.
     layouts::connect(engine);
+    code_view::connect(engine, state.ids.code);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
     strings::connect(engine, state.ids.strings);
@@ -678,10 +696,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::SwitchTab => {
                 state.last_command = Some(command);
                 state.editor.switch();
-                editor_tabs::show(ui.widgets(), &state.ids.editor_tabs, &state.editor);
-                let summary = selection::current(ui.widgets(), state);
-
-                inspector::refresh(ui.widgets(), state, summary);
+                code_view::switched(state, ui);
             }
             Command::ToggleGrid | Command::LargerGrid | Command::SmallerGrid => {
                 state.last_command = Some(command);
@@ -701,13 +716,19 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             }
             Command::Undo => {
                 state.last_command = Some(command);
-                ui.undo(state);
-                resource_commands::sync_history(state, ui);
+
+                if !code_view::undo(state, ui, command) {
+                    ui.undo(state);
+                    resource_commands::sync_history(state, ui);
+                }
             }
             Command::Redo => {
                 state.last_command = Some(command);
-                ui.redo(state);
-                resource_commands::sync_history(state, ui);
+
+                if !code_view::undo(state, ui, command) {
+                    ui.redo(state);
+                    resource_commands::sync_history(state, ui);
+                }
             }
             command if command.arrange().is_some() => {
                 state.last_command = Some(command);
@@ -778,8 +799,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     engine.on_selection_change(
         state.ids.editor_tabs.tabs,
         |state: &mut ChassisState, ui| {
-            if let Some(tab) = editor_tabs::shown_tab(ui.widgets(), &state.ids.editor_tabs) {
-                state.editor.select(tab);
+            if let Some(tab) = editor_tabs::shown_tab(ui.widgets(), &state.ids.editor_tabs)
+                && state.editor.select(tab)
+            {
+                code_view::switched(state, ui);
             }
         },
     );
@@ -1007,6 +1030,7 @@ pub fn set_open_form(
         .map(|form| (ResourceKind::Forms, form.name.clone()));
     state.status.form = form;
     show_designed_form(state, host);
+    code_view::load(state, host);
     inspector::refresh(host.widgets(), state, None);
     refresh(host, state);
 }
@@ -1292,7 +1316,8 @@ pub fn field_width(text: &str) -> u32 {
 
 /// Writes the state's status into the status bar: each field's text and width, then the
 /// message in a last field that takes the rest of the bar, so the fields sit on the left as in
-/// the mockup.
+/// the mockup.  While the Code tab is active, they describe the code
+/// ([`code_view::status_fields`]).
 ///
 /// # Arguments
 ///
@@ -1303,7 +1328,13 @@ pub fn refresh_status(cache: &mut WidgetCache, state: &ChassisState) {
     let Some(bar_width) = cache.get(bar).map(|b| b.get_size().w) else {
         return;
     };
-    let fields = state.status.fields();
+    let code = code_view::status_fields(state);
+    let message = if code.is_some() && state.message.is_empty() {
+        code_view::READ_ONLY_HINT
+    } else {
+        &state.message
+    };
+    let fields = code.unwrap_or_else(|| state.status.fields());
     let mut used = 0;
 
     for (index, text) in fields.iter().enumerate() {
@@ -1318,7 +1349,7 @@ pub fn refresh_status(cache: &mut WidgetCache, state: &ChassisState) {
     let rest = bar_width.saturating_sub(used + 2);
 
     let _ = StatusBar::set_field_width(cache, bar, STATUS_FIELDS, rest);
-    let _ = StatusBar::set_field_text(cache, bar, STATUS_FIELDS, &state.message);
+    let _ = StatusBar::set_field_text(cache, bar, STATUS_FIELDS, message);
 
     let parts = cache
         .get_as::<StatusBar>(bar)
@@ -1419,6 +1450,7 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
     state.status.modified = false;
     state.status.selection = None;
     close_resource_editors(state);
+    code_view::clear(state);
     set_open_form(state, host, form);
 
     // The undo history belonged to the project that was open before.
@@ -1456,7 +1488,8 @@ pub fn set_modified(state: &mut ChassisState, host: &mut impl CommandHost, modif
     refresh(host, state);
 }
 
-/// Saves the open project: writes the resource file and regenerates `src/generated/`.  Success
+/// Saves the open project: writes the resource file and the handler code edited in the Code tab,
+/// and regenerates `src/generated/`.  Success
 /// clears the unsaved mark; a failure is shown in an alert and the mark stays.
 ///
 /// # Arguments
@@ -1474,8 +1507,9 @@ pub fn save(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> bool {
         return false;
     };
 
-    match save_project(project, file, &registry()) {
+    match save_project_with_code(project, file, &code_view::edits(&state.code), &registry()) {
         Ok(_) => {
+            code_view::saved(state, ui);
             state.message = format!(
                 "Saved {}",
                 state.status.resource_file.clone().unwrap_or_default()

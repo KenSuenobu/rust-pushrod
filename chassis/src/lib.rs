@@ -21,6 +21,7 @@
 
 pub mod app;
 pub mod cli;
+pub mod code;
 pub mod codegen;
 pub mod commands;
 pub mod designer;

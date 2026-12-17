@@ -89,6 +89,48 @@ fn fail(project: &Project, form: &str, message: String) -> ProjectError {
     ProjectError::Handlers { path, message }
 }
 
+/// Lists every handler name a resource file's widgets can have: one per widget with an ID symbol
+/// and event of its type.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `registry` - The widget registry that knows each widget type's events.
+///
+/// # Returns
+///
+/// `(object number, handler name, wiring)` for each, such as `on_ok_button_clicked` for the
+/// `Clicked` event of `OK_BUTTON`.  The wiring's own `handler` is empty until a function matches.
+pub fn handler_names(file: &FormFile, registry: &WidgetRegistry) -> Vec<(u32, String, Wiring)> {
+    let mut names = Vec::new();
+
+    for symbol in file.symbols.iter().filter(|s| s.kind == SymbolKind::Id) {
+        let Some(events) = file
+            .objects
+            .get(symbol.id as usize)
+            .and_then(|object| registry.all_events(&object.type_name))
+        else {
+            continue;
+        };
+        let widget = form_module(&symbol.name);
+
+        for event in events {
+            names.push((
+                symbol.id,
+                format!("on_{widget}_{}", form_module(event.name)),
+                Wiring {
+                    handler: String::new(),
+                    widget: widget.to_ascii_uppercase(),
+                    event: event.name.to_string(),
+                    callback: event.callback.unwrap_or_default().to_string(),
+                },
+            ));
+        }
+    }
+
+    names
+}
+
 /// Matches a form's handlers to its widgets' events.
 ///
 /// # Arguments
@@ -127,31 +169,10 @@ pub fn match_handlers(
         ));
     }
 
-    // Candidates: (handler name, widget constant, event name, callback), over this form's ID
-    // symbols and each widget type's events.
-    let mut candidates: Vec<(String, Wiring)> = Vec::new();
-
-    for symbol in file.symbols.iter().filter(|s| s.kind == SymbolKind::Id) {
-        let Some(object) = file.objects.get(symbol.id as usize) else {
-            continue;
-        };
-        let Some(events) = registry.all_events(&object.type_name) else {
-            continue;
-        };
-        let widget = form_module(&symbol.name);
-
-        for event in events {
-            candidates.push((
-                format!("on_{widget}_{}", form_module(event.name)),
-                Wiring {
-                    handler: String::new(),
-                    widget: widget.to_ascii_uppercase(),
-                    event: event.name.to_string(),
-                    callback: event.callback.unwrap_or_default().to_string(),
-                },
-            ));
-        }
-    }
+    let mut candidates: Vec<(String, Wiring)> = handler_names(file, registry)
+        .into_iter()
+        .map(|(_, name, wiring)| (name, wiring))
+        .collect();
 
     candidates.sort();
     candidates.dedup();

@@ -15,8 +15,9 @@
 //! Renders the Chassis window to a PNG, with the mockup's sample project in the project drawer
 //! and the status bar, for the documentation site.  Pass `--menu <index>` to show a menu open (0 is File),
 //! `--no-inspector` to hide the inspector, as F4 does, `--code` to show the Code tab, as F12
-//! does, and `--palette` to show the command palette open, as Ctrl+Shift+P does.  `--new` shows
-//! New's file chooser naming a new project, and `--unsaved` shows the alert that asks to save
+//! does, with the caret in a handler of the OK button, and `--palette` to show the command
+//! palette open, as Ctrl+Shift+P does.  `--new` shows New's file chooser naming a new project,
+//! and `--unsaved` shows the alert that asks to save
 //! when the window is closed with unsaved changes (the title and status bar show `*`).
 //! `--rename` shows the name prompt renaming `ContactDialog` to `PersonDialog`.  `--strings`
 //! shows the string table editor editing `SAVE_FAILED`'s text in place, and `--string-in-use`
@@ -44,20 +45,23 @@
 //! cargo run -p chassis --example screenshot -- chassis-designer.png --designer
 //! ```
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
-use chassis::editor_tabs;
 use chassis::editors::{files, images, strings};
+use chassis::project::io::manifest_text;
+use chassis::project::{HANDLERS_DIR, Project};
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
 use chassis::workspace;
+use chassis_code_editor::CodeEditor;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::form::format::ObjectRecord;
 use pushrod::form::resources::{AlertKind, AlertResource, IconResource, MenuKind, MenuResource};
-use pushrod::form::{FormFile, FormValue, Property};
+use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
 use pushrod::geometry::point;
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::widget::{Behavior, WidgetId};
@@ -194,6 +198,51 @@ const SAMPLE_DIALOG_SIZE: (u32, u32) = (424, 288);
 /// The object number of the sample `ContactDialog`'s OK button: the last of its widgets, after
 /// `MainForm` and the dialog itself.
 const SAMPLE_OK_BUTTON: u32 = SAMPLE_DIALOG.len() as u32 + 1;
+
+/// The sample handler file of `ContactDialog`, after the mockup: two handlers of the OK button.
+const SAMPLE_CODE: &str = "\
+// ContactDialog event handlers. Chassis generates the signatures;
+// write code inside the function bodies.
+pub fn on_ok_button_clicked(state: &mut AppState, ui: &mut Ui) {
+    state.save(ui.text(ids::NAME_FIELD));
+    ui.close_form();
+}
+
+pub fn on_ok_button_focus_gained(state: &mut AppState, ui: &mut Ui) {
+    \n}
+";
+
+/// Writes the sample project to a folder, with [`SAMPLE_CODE`] as the handler file of
+/// `ContactDialog`, and loads it.
+///
+/// # Arguments
+///
+/// * `dir` - An empty folder.
+/// * `resources` - The sample resource file.
+///
+/// # Returns
+///
+/// The project.
+///
+/// # Errors
+///
+/// A message if a file cannot be written or the project does not load.
+fn sample_project(dir: &Path, resources: &FormFile) -> Result<Project, String> {
+    let forms = dir.join(HANDLERS_DIR);
+    let bytes = resources.to_bytes().map_err(|e| e.to_string())?;
+
+    std::fs::create_dir_all(&forms).map_err(|e| e.to_string())?;
+
+    for (path, contents) in [
+        (dir.join("Cargo.toml"), manifest_text("contacts").as_bytes()),
+        (dir.join("contacts.prsc"), bytes.as_slice()),
+        (forms.join("contact_dialog.rs"), SAMPLE_CODE.as_bytes()),
+    ] {
+        std::fs::write(path, contents).map_err(|e| e.to_string())?;
+    }
+
+    Project::load(dir).map_err(|e| e.to_string())
+}
 
 /// Builds the mockup's fictional resource file, `contacts.prsc`: the forms `MainForm` and
 /// `ContactDialog` (the mockup's dialog, [`SAMPLE_DIALOG`]), a menu, twelve strings, `logo.png`,
@@ -403,6 +452,8 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     let mut backend =
         Sdl2Backend::new(&WindowSettings::new(app::TITLE, window)).map_err(|e| e.to_string())?;
 
+    // `Engine::run` does this; the code editor's font is registered with the engine.
+    backend.set_fonts(engine.fonts().clone());
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut state);
 
     // The mockup's sample project (fictional), with Forms and Images expanded in the drawer.
@@ -417,6 +468,14 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
             files::import_bytes(&mut resources, name, mime, contents.as_bytes().to_vec())
                 .map_err(|e| e.to_string())?;
         }
+    }
+
+    // The Code tab reads the handler file from a project on disk.
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+
+    if code {
+        resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
+        state.project = Some(sample_project(folder.path(), &resources)?);
     }
 
     project_drawer::show(
@@ -479,9 +538,23 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     }
 
     if code {
-        state.editor.switch();
-        editor_tabs::show(engine.widgets(), &state.ids.editor_tabs, &state.editor);
+        if let Some(action) = state.action(Command::SwitchTab) {
+            engine.trigger_action(action);
+        }
+
         engine.run_idle(&mut state);
+
+        // In the empty body of the second handler, as in the mockup.
+        if let Some(editor) = engine.widgets().get_as_mut::<CodeEditor>(state.ids.code) {
+            let body = editor.text().rfind("    \n").unwrap_or_default() + 4;
+
+            editor.set_caret(body);
+        }
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+            engine.run_idle(&mut state);
+        }
     }
 
     for _ in 0..3 {

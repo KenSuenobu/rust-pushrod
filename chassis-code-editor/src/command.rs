@@ -347,7 +347,7 @@ impl EditorState {
     ///
     /// `true` when it is refused; [`EditorState::try_execute`] then reports the guard.
     fn refuses(&mut self, transaction: &Transaction) -> bool {
-        self.refused = self.annotations.blocking(transaction);
+        self.refused = self.annotations.blocking(transaction, &self.document);
         self.refused.is_some()
     }
 

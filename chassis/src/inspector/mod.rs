@@ -30,7 +30,8 @@
 //!
 //! * **It follows what you are looking at** ([`InspectorTarget`]).  In the Designer it shows the
 //!   selected widget; with nothing selected, the form's own properties.  In the Code tab it
-//!   follows the caret: the handler the caret is in ([`handler_at`]).
+//!   follows the caret: the widget whose handler the caret is in, or the function itself when it
+//!   is no widget's ([`function_at_caret`]).
 //! * **F4 or the close button collapses it**, and F4 or **View ▸ Toggle Inspector** restores it
 //!   ([`crate::workspace::toggle_inspector`]).  The pane keeps its place in the workspace's
 //!   split view, so the editor takes the width while it is collapsed and gives it back.
@@ -38,7 +39,7 @@
 //! ```mermaid
 //! flowchart LR
 //!     select[Designer selection] --> target[InspectorTarget]
-//!     caret[Code caret] --> handler[handler_at] --> target
+//!     caret[Code caret] --> handler[function_at_caret] --> target
 //!     none[Nothing selected] --> form[The form's own properties] --> target
 //!     target --> show[show: name, details, pages]
 //!     close[F4 or the close button] --> collapse[Collapse or restore the pane]
@@ -61,9 +62,9 @@ use pushrod_widgets::tab_view::TabView;
 use pushrod_widgets::text::Text;
 
 use crate::app::ChassisState;
+use crate::code::view::function_at_caret;
 use crate::designer::selection::{self, InspectorIds, SelectionSummary};
 use crate::editor_tabs::EditorTab;
-use crate::project::Handler;
 use crate::workspace::{self, CAPTION_COLOR, CAPTION_H, CAPTION_INSET, CAPTION_SIZE, PANE_COLOR};
 
 /// The glyph on the close button.
@@ -138,7 +139,14 @@ pub enum InspectorTarget {
     Widget(SelectionSummary),
     /// The open form's own properties: nothing is selected.
     Form(String),
-    /// The handler the Code tab's caret is in.
+    /// The widget whose handler the Code tab's caret is in.
+    HandlerWidget {
+        /// The widget, which is selected.
+        widget: SelectionSummary,
+        /// The handler's name.
+        handler: String,
+    },
+    /// The function the Code tab's caret is in, when it is no selected widget's handler.
     Handler {
         /// The handler's name.
         name: String,
@@ -158,7 +166,10 @@ impl InspectorTarget {
     /// The lines; the position and size are empty unless a widget is selected.
     pub fn lines(&self) -> [String; 4] {
         match self {
-            InspectorTarget::Widget(summary) => selection::inspector_lines(Some(summary)),
+            InspectorTarget::Widget(summary)
+            | InspectorTarget::HandlerWidget {
+                widget: summary, ..
+            } => selection::inspector_lines(Some(summary)),
             InspectorTarget::Form(name) => [
                 name.clone(),
                 "Form properties".to_string(),
@@ -182,32 +193,13 @@ impl InspectorTarget {
     /// The text of the Events page.
     pub fn events_text(&self) -> String {
         match self {
-            InspectorTarget::Handler { name, .. } => format!("Handler: {name}"),
+            InspectorTarget::Handler { name, .. }
+            | InspectorTarget::HandlerWidget { handler: name, .. } => format!("Handler: {name}"),
             InspectorTarget::Widget(_) => "No handlers wired".to_string(),
             InspectorTarget::Form(_) => "The form's handlers are in the Code tab".to_string(),
             InspectorTarget::Nothing => String::new(),
         }
     }
-}
-
-/// Finds the handler a caret is in: the last handler that starts on or before the caret's line.
-///
-/// # Arguments
-///
-/// * `handlers` - A form's handlers, in source order.
-/// * `line` - The caret's line, from 1.
-///
-/// # Returns
-///
-/// The handler; `None` if the caret is above the first one.
-pub fn handler_at<'a>(
-    handlers: impl IntoIterator<Item = &'a Handler>,
-    line: usize,
-) -> Option<&'a Handler> {
-    handlers
-        .into_iter()
-        .filter(|handler| handler.line <= line)
-        .max_by_key(|handler| handler.line)
 }
 
 /// Works out what the inspector shows now.
@@ -219,20 +211,27 @@ pub fn handler_at<'a>(
 ///
 /// # Returns
 ///
-/// In the Code tab, the handler at the caret when there is one; otherwise the selected widget,
-/// the form's own properties when nothing is selected, or nothing when no form is open.
+/// In the Code tab, the widget whose handler the caret is in, or the function at the caret when
+/// it is not the selected widget's; otherwise the selected widget, the form's own properties when nothing is selected, or nothing when no form is open.
 pub fn target(state: &ChassisState, selection: Option<SelectionSummary>) -> InspectorTarget {
     let Some(form) = state.editor.form() else {
         return selection.map_or(InspectorTarget::Nothing, InspectorTarget::Widget);
     };
 
     if state.editor.active() == EditorTab::Code
-        && let (Some(project), Some(views)) = (state.project.as_ref(), state.editor.views())
-        && let Some(handler) = handler_at(project.handlers_for(form), views.code.caret.line)
+        && let Some(function) = function_at_caret(state)
     {
-        return InspectorTarget::Handler {
-            name: handler.name.clone(),
-            line: handler.line,
+        return match selection {
+            Some(widget) if widget.object.is_some() && widget.object == function.object => {
+                InspectorTarget::HandlerWidget {
+                    widget,
+                    handler: function.name.clone(),
+                }
+            }
+            _ => InspectorTarget::Handler {
+                name: function.name.clone(),
+                line: function.line,
+            },
         };
     }
 

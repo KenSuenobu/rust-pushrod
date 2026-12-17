@@ -2069,6 +2069,23 @@ impl CodeEditor {
         id
     }
 
+    /// Makes whole lines read-only, so nothing can be typed on them, at their edges either; see
+    /// [`EditorState::add_guarded_lines`].  Refused edits post a [`GuardedEditBlocked`].
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range; it is clamped into the document.
+    ///
+    /// # Returns
+    ///
+    /// The guard's ID.
+    pub fn add_guarded_lines(&mut self, range: Range<usize>) -> GuardId {
+        let id = self.state.add_guarded_lines(range);
+
+        self.request_arrange_parts();
+        id
+    }
+
     /// Removes a guarded range.
     ///
     /// # Arguments

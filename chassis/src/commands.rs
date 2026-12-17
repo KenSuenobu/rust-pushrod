@@ -24,7 +24,7 @@
 //! | New, Open | Ctrl+N, Ctrl+O | always |
 //! | Save | Ctrl+S | a project is open |
 //! | Undo, Redo | Ctrl+Z, Ctrl+Y | there is something to undo or redo |
-//! | Cut, Copy, Delete | Ctrl+X, Ctrl+C, Del | a widget is selected |
+//! | Cut, Copy, Delete | Ctrl+X, Ctrl+C, Del | a widget is selected, in the Designer |
 //! | Paste | Ctrl+V | a form is open |
 //! | Duplicate | Ctrl+D | a widget is selected |
 //! | Select All | Ctrl+A | the open form has widgets |
@@ -39,6 +39,9 @@
 //! | Rename…, Duplicate, Delete Resource…, Copy ID Constant | F2 (Rename…) | a resource is selected in the project drawer |
 //! | Generate Code, Check Project, Run | F5 (Run) | a project is open |
 //! | About Chassis | | always |
+//!
+//! In the Code tab, Undo and Redo work on the code, and the form's Cut, Copy, Paste, Delete,
+//! Duplicate, and Select All do not apply, so their keys reach the code editor, which has its own.
 //!
 //! The command modifier follows the platform ([`StandardShortcut`]): Ctrl on Windows and Linux,
 //! Cmd on macOS, where Redo is Cmd+Shift+Z.
@@ -193,6 +196,8 @@ pub struct CommandContext {
     pub project_open: bool,
     /// A form is open in the editor.
     pub form_open: bool,
+    /// The Code tab is active, so the keyboard edits code, not the form.
+    pub code: bool,
     /// How many widgets the open form has.
     pub widgets: usize,
     /// A widget is selected.
@@ -441,6 +446,21 @@ impl Command {
     pub fn applies(self, context: &CommandContext) -> bool {
         if let Some(arrange) = self.arrange() {
             return context.selected && context.arrangeable >= arrange.minimum();
+        }
+
+        // Their shortcuts would otherwise be taken from the code editor.
+        if context.code
+            && matches!(
+                self,
+                Command::Cut
+                    | Command::Copy
+                    | Command::Paste
+                    | Command::Delete
+                    | Command::Duplicate
+                    | Command::SelectAll
+            )
+        {
+            return false;
         }
 
         match self {

@@ -66,13 +66,13 @@ flowchart LR
 
 ![The Chassis window with the inspector hidden: the editor reaches the right-hand edge of the window](/img/screenshots/chassis-no-inspector.png)
 
-The Designer tab shows the open form on the design surface (see [Designing forms](./designing-forms.md)). The widget palette, the code editor, and the inspector's properties arrive in later releases.
+The Designer tab shows the open form on the design surface (see [Designing forms](./designing-forms.md)). The Code tab shows its handler file (see [Events and code](./events-and-code.md)).
 
 ## Designer and Code tabs
 
 Each form has a visual side and a code side. A strip of tabs above the editor shows them: **Designer** (the form as it looks) and **Code** (its handler file). On the right of the strip are the open form's name and the reminder **F12 switches**.
 
-![The Code tab shown: the Code tab is white and raised, the Designer tab gray beside it, ContactDialog F12 switches on the right of the strip, and the white Code page below](/img/screenshots/chassis-code-tab.png)
+![The Code tab shown: the Code tab is white and raised, the Designer tab gray beside it, ContactDialog F12 switches on the right of the strip, and below them the handler file with its generated lines shaded](/img/screenshots/chassis-code-tab.png)
 
 - **Click a tab**, **press F12** (as in Delphi), or choose **View ▸ Switch Tab** to switch between Designer and Code. F12 and the menu need an open form.
 - **Each tab keeps its place.** The Designer keeps its selection and scroll position, and the Code tab its caret and scroll position, so switching back and forth never loses your place.
@@ -129,6 +129,8 @@ The status bar reads from left to right:
 | Open form and its widget count | `ContactDialog · 9 widgets` | `No form open` |
 | Selected widget: name, type, position, and size | `OkButton (Button)  x 320  y 230  90 × 28` | `No selection` |
 | Grid size | `Grid 8 px` | — |
+
+In the Code tab, the fields after the resource file are the handler file, the caret's line and column, and the language (see [Events and code](./events-and-code.md#the-status-bar)).
 
 The last part of the bar shows messages from commands. The fields update as soon as the selection changes, moves, or is resized.
 

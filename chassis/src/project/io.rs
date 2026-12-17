@@ -41,12 +41,13 @@ use std::path::{Path, PathBuf};
 use pushrod::form::{FormFile, ObjectRecord};
 use pushrod::registry::WidgetRegistry;
 
+use super::code_files::CodeEdit;
 use super::form_files::{form_changes, stale_wiring};
 use super::{HANDLERS_DIR, Project, ProjectError, form_module};
 use crate::codegen::create_main;
 
 /// The Pushrod release a new project depends on: the one Chassis is built with.
-pub const PUSHROD_VERSION: &str = "1.0.29";
+pub const PUSHROD_VERSION: &str = "1.0.30";
 
 /// The name of the form a new project starts with.
 pub const FIRST_FORM: &str = "MainWindow";
@@ -361,10 +362,7 @@ pub fn open_project(path: impl AsRef<Path>) -> Result<Project, ProjectError> {
     Project::load(project_dir(path.as_ref()))
 }
 
-/// Saves a project: writes the resource file and regenerates `src/generated/`.  Forms renamed
-/// or deleted since the last save bring their files along first (see
-/// [`form_files`](super::form_files)): a renamed form's handler file, its `mod` line, and its
-/// references in `src/main.rs` follow the new name, and wiring no longer generated is removed.
+/// Saves a project with no handler code to write; see [`save_project_with_code`].
 ///
 /// # Arguments
 ///
@@ -378,10 +376,40 @@ pub fn open_project(path: impl AsRef<Path>) -> Result<Project, ProjectError> {
 ///
 /// # Errors
 ///
-/// The errors of [`Project::save_resources`] and [`crate::cli::generate`].
+/// The errors of [`save_project_with_code`].
 pub fn save_project(
     project: &mut Project,
     file: FormFile,
+    registry: &WidgetRegistry,
+) -> Result<Vec<PathBuf>, ProjectError> {
+    save_project_with_code(project, file, &[], registry)
+}
+
+/// Saves a project: writes the handler code edited in the Code tab and the resource file, and
+/// regenerates `src/generated/`.  Nothing is written if any of it cannot be saved as it is.  Forms renamed
+/// or deleted since the last save bring their files along first (see
+/// [`form_files`](super::form_files)): a renamed form's handler file, its `mod` line, and its
+/// references in `src/main.rs` follow the new name, and wiring no longer generated is removed.
+///
+/// # Arguments
+///
+/// * `project` - The project.
+/// * `file` - The resource file's new contents.
+/// * `code` - The handler files the developer edited.
+/// * `registry` - The widget registry, to generate the wiring.
+///
+/// # Returns
+///
+/// The generated files written, relative to the project.
+///
+/// # Errors
+///
+/// The errors of [`Project::check_code`], [`Project::save_resources`], and
+/// [`crate::cli::generate`].
+pub fn save_project_with_code(
+    project: &mut Project,
+    file: FormFile,
+    code: &[CodeEdit],
     registry: &WidgetRegistry,
 ) -> Result<Vec<PathBuf>, ProjectError> {
     let changes = project
@@ -399,8 +427,28 @@ pub fn save_project(
         message: e.to_string(),
     })?;
 
+    // A form's files move first, so its code goes to the new name.
+    let targets: Vec<(&CodeEdit, String)> = code
+        .iter()
+        .filter_map(|edit| {
+            let form = file
+                .form_by_id(edit.form)
+                .or_else(|| project.resource_file()?.form_by_id(edit.form))?;
+
+            Some((edit, form.name.clone()))
+        })
+        .collect();
+
+    for (edit, form) in &targets {
+        project.check_code(edit, form)?;
+    }
+
     for (old, new) in &changes.renamed {
         project.rename_form_files(old, new)?;
+    }
+
+    for (edit, form) in targets {
+        project.write_code(&form, &edit.text)?;
     }
 
     project.save_resources(file)?;

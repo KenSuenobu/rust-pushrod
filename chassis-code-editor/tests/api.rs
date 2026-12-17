@@ -292,6 +292,60 @@ fn guarded_ranges_are_clamped_into_the_document() {
     assert_eq!(editor.guarded_ranges()[0].1, 1..6);
 }
 
+/// Whether an insertion at an offset is refused by a guard; the text is put back if not.
+fn refuses(editor: &mut EditorState, offset: usize, text: &str) -> bool {
+    editor.set_caret(offset);
+
+    match editor.try_execute(Command::Insert(text.into())) {
+        Err(EditError::Guarded { .. }) => true,
+        _ => {
+            editor.undo();
+            false
+        }
+    }
+}
+
+#[test]
+fn guarded_lines_refuse_text_on_their_edges() {
+    let source = "// top\nfn f() {\n    a();\n}";
+    let mut editor = EditorState::from_text(source);
+    let brace = source.len() - 1;
+
+    editor.add_guarded_lines(0..16);
+    editor.add_guarded_lines(brace..brace + 1);
+
+    for offset in [0, 3, 7, 15, brace, brace + 1] {
+        assert!(refuses(&mut editor, offset, "x"), "offset {offset}");
+    }
+
+    // New lines above and below, and the body, stay open.
+    for (offset, text) in [(0, "x\n"), (16, "x"), (brace, "x\n"), (brace + 1, "\nx")] {
+        assert!(!refuses(&mut editor, offset, text), "offset {offset}");
+    }
+
+    // The body's last line cannot be joined to the brace, from either side.
+    editor.set_caret(brace);
+    assert!(editor.try_execute(Command::DeleteBackward).is_err());
+    editor.set_caret(brace - 1);
+    assert!(editor.try_execute(Command::DeleteForward).is_err());
+    assert_eq!(editor.document().text(), source);
+}
+
+#[test]
+fn guarded_lines_leave_the_middle_of_a_line_open() {
+    let mut editor = EditorState::from_text("fn f() {}\n");
+    let head = editor.add_guarded_lines(0..8);
+
+    editor.add_guarded_lines(8..10);
+    assert!(!refuses(&mut editor, 8, "a();"));
+    assert!(refuses(&mut editor, 0, "x"));
+    assert!(refuses(&mut editor, 9, "x"));
+
+    // Without its guard, the line is open again.
+    assert!(editor.remove_guarded_range(head));
+    assert!(!refuses(&mut editor, 0, "x"));
+}
+
 #[test]
 fn decorations_move_with_the_text_and_can_be_removed() {
     let mut editor = EditorState::from_text(SOURCE);

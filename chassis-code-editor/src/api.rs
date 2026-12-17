@@ -66,7 +66,7 @@ use crate::buffer::{Document, EditError, shift};
 use crate::command::{AppliedEdit, EditorState};
 use crate::highlight::{Highlighter, RUST};
 use crate::selection::Selection;
-use crate::transaction::Transaction;
+use crate::transaction::{Change, Transaction};
 
 /// Identifies a guarded range of an editor. IDs are never reused by the same editor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -117,6 +117,9 @@ pub enum Anchor {
 pub(crate) struct Annotations {
     /// The guarded ranges, in the order added.
     guards: Vec<(GuardId, Range<usize>)>,
+    /// The guards that also keep their lines to themselves (see
+    /// [`EditorState::add_guarded_lines`]).
+    whole_lines: Vec<GuardId>,
     /// The decorations, in the order added.
     decorations: Vec<Decoration>,
     /// The next ID to hand out, for guards and decorations alike.
@@ -137,27 +140,35 @@ impl Annotations {
     /// Returns the guard that refuses a transaction, if any.
     ///
     /// A change refused is one that replaces text overlapping a guard, or inserts strictly
-    /// inside one. Inserting at either edge of a guard is allowed.
+    /// inside one. Inserting at either edge of a guard is allowed, unless the guard keeps its
+    /// lines to itself and the change would put other text on them.
     ///
     /// # Arguments
     ///
     /// * `transaction` - The transaction about to be applied.
+    /// * `document` - The text it would be applied to.
     ///
     /// # Returns
     ///
     /// [`EditError::Guarded`] for the first guard a change touches, or `None`.
-    pub(crate) fn blocking(&self, transaction: &Transaction) -> Option<EditError> {
+    pub(crate) fn blocking(
+        &self,
+        transaction: &Transaction,
+        document: &Document,
+    ) -> Option<EditError> {
         transaction.changes().iter().find_map(|change| {
             let Range { start, end } = change.range;
 
             self.guards
                 .iter()
-                .find(|(_, guard)| {
-                    if start == end {
+                .find(|(id, guard)| {
+                    let inside = if start == end {
                         guard.start < start && start < guard.end
                     } else {
                         start < guard.end && end > guard.start
-                    }
+                    };
+
+                    inside || (self.whole_lines.contains(id) && joins_line(document, guard, change))
                 })
                 .map(|(id, range)| EditError::Guarded {
                     guard: *id,
@@ -181,6 +192,11 @@ impl Annotations {
             *range = map_range(range, transaction);
             range.start < range.end
         });
+
+        let guards = &self.guards;
+
+        self.whole_lines
+            .retain(|id| guards.iter().any(|(guard, _)| guard == id));
         self.decorations.retain_mut(|decoration| {
             let was_empty = decoration.range.is_empty();
 
@@ -188,6 +204,53 @@ impl Annotations {
             was_empty || !decoration.range.is_empty()
         });
     }
+}
+
+/// Says whether a change next to a guard would put other text on the guard's first or last line.
+/// An edge of the guard that is not at the edge of its line (the `{` of `fn f() {}`) shares its
+/// line already, so text may be added there.
+///
+/// # Arguments
+///
+/// * `document` - The text before the change.
+/// * `guard` - The guarded range.
+/// * `change` - The change.
+///
+/// # Returns
+///
+/// `true` if the guard started (or ended) its line and would no longer.
+fn joins_line(document: &Document, guard: &Range<usize>, change: &Change) -> bool {
+    let before = |offset: usize| {
+        offset
+            .checked_sub(1)
+            .and_then(|at| document.chunk_at(at).first().copied())
+    };
+    let after = |offset: usize| document.chunk_at(offset).first().copied();
+    let starts_line = |previous: Option<u8>| matches!(previous, None | Some(b'\n'));
+    let ends_line = |next: Option<u8>| matches!(next, None | Some(b'\n' | b'\r'));
+
+    let at_start = change.range.end == guard.start
+        && starts_line(before(guard.start))
+        && !starts_line(
+            change
+                .text
+                .bytes()
+                .last()
+                .or_else(|| before(change.range.start)),
+        );
+    // A guard that ends with its newline ends its line whatever follows.
+    let at_end = change.range.start == guard.end
+        && before(guard.end) != Some(b'\n')
+        && ends_line(after(guard.end))
+        && !ends_line(
+            change
+                .text
+                .bytes()
+                .next()
+                .or_else(|| after(change.range.end)),
+        );
+
+    at_start || at_end
 }
 
 /// Returns where a range ends up once a transaction is applied.
@@ -501,6 +564,38 @@ impl EditorState {
         id
     }
 
+    /// Makes whole lines read-only: like [`EditorState::add_guarded_range`], and commands that
+    /// would put other text on the range's first or last line are refused too, such as typing
+    /// just before a guarded signature or joining the line above to it. A new line can still be
+    /// added above or below. Where the range starts or ends in the middle of a line (`fn f() {`
+    /// in `fn f() {}`), that edge stays open.
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range; it is clamped into the document. Include the last line's
+    ///   newline.
+    ///
+    /// # Returns
+    ///
+    /// The guard's ID, to remove it with.
+    ///
+    /// ```
+    /// use chassis_code_editor::{Command, EditorState};
+    ///
+    /// let mut editor = EditorState::from_text("fn f() {\n    \n}\n");
+    ///
+    /// editor.add_guarded_lines(0..9);
+    /// editor.set_caret(0);
+    /// assert!(editor.try_execute(Command::Insert("x".into())).is_err());
+    /// assert!(editor.try_execute(Command::Insert("\n".into())).is_ok());
+    /// ```
+    pub fn add_guarded_lines(&mut self, range: Range<usize>) -> GuardId {
+        let id = self.add_guarded_range(range);
+
+        self.annotations_mut().whole_lines.push(id);
+        id
+    }
+
     /// Removes a guarded range.
     ///
     /// # Arguments
@@ -511,7 +606,11 @@ impl EditorState {
     ///
     /// `true` if it was there.
     pub fn remove_guarded_range(&mut self, id: GuardId) -> bool {
-        let guards = &mut self.annotations_mut().guards;
+        let annotations = self.annotations_mut();
+
+        annotations.whole_lines.retain(|guard| *guard != id);
+
+        let guards = &mut annotations.guards;
         let before = guards.len();
 
         guards.retain(|(guard, _)| *guard != id);
@@ -624,27 +723,42 @@ mod tests {
         annotations.guards.push((GuardId(1), 2..6));
         assert!(
             annotations
-                .blocking(&Transaction::new().insert(2, "x"))
+                .blocking(
+                    &Transaction::new().insert(2, "x"),
+                    &Document::from_text("0123456789")
+                )
                 .is_none()
         );
         assert!(
             annotations
-                .blocking(&Transaction::new().insert(6, "x"))
+                .blocking(
+                    &Transaction::new().insert(6, "x"),
+                    &Document::from_text("0123456789")
+                )
                 .is_none()
         );
         assert!(
             annotations
-                .blocking(&Transaction::new().insert(3, "x"))
+                .blocking(
+                    &Transaction::new().insert(3, "x"),
+                    &Document::from_text("0123456789")
+                )
                 .is_some()
         );
         assert!(
             annotations
-                .blocking(&Transaction::new().delete(5..7))
+                .blocking(
+                    &Transaction::new().delete(5..7),
+                    &Document::from_text("0123456789")
+                )
                 .is_some()
         );
         assert!(
             annotations
-                .blocking(&Transaction::new().delete(6..7))
+                .blocking(
+                    &Transaction::new().delete(6..7),
+                    &Document::from_text("0123456789")
+                )
                 .is_none()
         );
     }

@@ -103,6 +103,7 @@ The `CodeEditor` uses its highlighter's parse tree when a language is set, so no
 
 - **Edits inside a guard are refused.** Typing, deleting, pasting, cutting, and indenting are refused when they would change guarded text. Nothing changes, and the editor posts `GuardedEditBlocked`. On the editing core, `try_execute` returns `EditError::Guarded` instead, and `execute` returns `None`.
 - **The edges are open.** Typing just before a guard or just after it is allowed. So is typing at the start of the body when the guard ends after the signature's newline. Include the newline in the guard to keep the body from being joined to the signature with **Backspace**.
+- **`add_guarded_lines(range)` closes the edges too.** It also refuses text typed on the guard's own first and last lines, and joining another line to them, so a generated line can never be changed. A new line can still be added above or below. An edge in the middle of a line, such as the `{` of `fn f() {}`, stays open. Chassis's [Code tab](./events-and-code.md) uses it.
 - **Guards move with the text.** Text inserted before a guard moves it, and an edit inside it (made through the API) grows or shrinks it. Undo and redo move it too. When all of a guard's text is deleted, the guard is removed.
 - `remove_guarded_range(id)` removes a guard. `guarded_ranges()` lists the guards and their current ranges, and `guard_at(offset)` finds the guard over an offset.
 
