@@ -82,7 +82,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Column browser](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/column-browser.md) | Columns of lists where selecting an item in one column fills the next, as in NeXTSTEP and the Mac Finder. | later |
 | [Icon grid view](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/icon-grid.md) | A scrolling grid of icons with captions, rubber-band selection, and drag and drop. | later |
 | [Data grid (editable table)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/data-grid.md) | A table whose cells edit in place with typed editors, with row add and delete. | later |
-| [Property grid (name and value inspector)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/property-grid.md) | Categorized name/value rows with an editor per value type. | first release |
+| [Property grid](property-grid.md) | Categorized name/value rows with an editor per value type. Done. | first release |
 | [Check list](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/check-list.md) | A list with a check box on every row, separate from the selection. | first release |
 | [Editable list (add, remove, reorder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/editable-list.md) | A list with + and - buttons underneath, in-place editing, and reordering. | first release |
 | [Dual list (list builder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/dual-list.md) | Available and chosen lists side by side, with buttons to move items between them and order the chosen list. | later |

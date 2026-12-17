@@ -25,6 +25,7 @@ use pushrod::widget::Widget;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::{Popover, Side};
+use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 
 /// The prefix every extra widget's type name starts with.
@@ -125,8 +126,15 @@ fn register_adds_every_extra_widget() {
             "extra.drag_value",
             "extra.drawer",
             "extra.popover",
+            "extra.property_grid",
             "extra.tool_palette"
         ]
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.property_grid")
+            .map(|e| e.name),
+        Some("PropertyChanged")
     );
     assert_eq!(
         registry
@@ -368,4 +376,24 @@ fn a_canvas_view_with_an_unknown_grid_is_refused() {
     );
 
     assert!(made.is_err());
+}
+
+#[test]
+fn a_registered_property_grid_takes_its_divider_and_starts_empty() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.property_grid",
+            &Properties::new().with_int("divider", 90),
+        )
+        .unwrap();
+    let grid = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<PropertyGrid>()
+        .unwrap();
+
+    assert_eq!(grid.get_divider(), 90);
+    assert!(grid.properties().is_empty());
 }

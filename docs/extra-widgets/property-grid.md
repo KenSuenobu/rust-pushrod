@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Categories, divider, and changed-from-default marking
-- [ ] Typed editors and custom editors by kind
-- [ ] Works from Pushrod property introspection and from any source
-- [ ] Registered as `extra.property_grid` with a page in the Pushrod Showcase (1.2)
+- [x] Categories, divider, and changed-from-default marking
+- [x] Typed editors and custom editors by kind
+- [x] Works from Pushrod property introspection and from any source
+- [x] Registered as `extra.property_grid` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

@@ -48,6 +48,7 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
+use pushrod_extra_widgets::property_grid::{PropertyChanged, format_value};
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -133,6 +134,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("ToolDragStarted", started.id, None);
 
         entry.payload = format!("index: {}", started.index);
+        event_log::record(state, ui, entry, false);
+    });
+
+    engine.on_custom::<PropertyChanged, _>(|state, ui, _source, change| {
+        let mut entry = logged("PropertyChanged", change.id, None);
+
+        entry.payload = format!(
+            "name: {}, old: {}, new: {}",
+            change.name,
+            format_value(&change.old),
+            format_value(&change.new)
+        );
         event_log::record(state, ui, entry, false);
     });
 

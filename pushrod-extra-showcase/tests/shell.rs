@@ -18,7 +18,8 @@
 //! collapse, expand, and resize by click, drag, and the Ctrl+D action, the command palette
 //! opens with Ctrl+Shift+P, runs a command, and logs it, the Tool Palette page selects,
 //! reflows, and drags its items, the Breadcrumb Bar page follows a clicked segment, and the
-//! Canvas View page selects, moves, zooms, and follows its check boxes.
+//! Canvas View page selects, moves, zooms, and follows its check boxes, and the Property Grid
+//! page toggles a check box and logs the change.
 
 use std::time::Instant;
 
@@ -34,6 +35,7 @@ use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::popover::Popover;
+use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -991,6 +993,45 @@ fn ctrl_wheel_zooms_the_canvas_and_reset_view_puts_it_back() {
 
     assert_eq!(view.get_zoom(), 1.0);
     assert_eq!(view.offset(), point(0, 0));
+}
+
+#[test]
+fn toggling_a_check_box_on_the_property_grid_page_logs_the_change() {
+    let (mut engine, mut state) = start_on("Property Grid");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let grid = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<PropertyGrid>(id).is_some())
+        .unwrap();
+    let cell = engine
+        .widgets()
+        .get_as::<PropertyGrid>(grid)
+        .unwrap()
+        .value_rect("Disabled")
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(grid);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + cell.x + 10, origin.y + cell.y + 10),
+    );
+
+    let value = engine
+        .widgets()
+        .get_as::<PropertyGrid>(grid)
+        .unwrap()
+        .value("Disabled")
+        .cloned();
+
+    assert_eq!(value, Some(pushrod::registry::PropertyValue::Bool(true)));
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("PropertyChanged") && line.contains("name: Disabled"))
+    );
 }
 
 #[test]
