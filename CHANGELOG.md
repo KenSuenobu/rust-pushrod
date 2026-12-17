@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.16] - 2026-12-16
+
+### Added
+
+- [#142] chassis-code-editor crate: rope Document, Selection, Transaction, commands [kenji]
+
 ## [1.0.15] - 2026-12-16
 
 ### Added

@@ -1,6 +1,6 @@
 [package]
 name = "chassis"
-version = "0.1.35"
+version = "0.1.36"
 description = "Chassis, the visual form designer for Pushrod"
 edition.workspace = true
 rust-version.workspace = true
@@ -18,10 +18,10 @@ name = "chassis"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.15" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.16" }
 clap = { version = "4", features = ["derive"] }
-pushrod = { path = "..", version = "1.0.15" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.15" }
+pushrod = { path = "..", version = "1.0.16" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.16" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.2" }
 toml_edit = "0.25"
 tree-sitter = "0.27"

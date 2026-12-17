@@ -3717,6 +3717,8 @@ Create `chassis-code-editor` with its text buffer, cursor and selection model, a
 
 **Dependencies.** Requires 1.21 (#130), 1.22 (#131).
 
+**Status:** done (#142). The `chassis-code-editor` crate with its editing core on `ropey`: `Document`, `Selection`, `Transaction`, and `EditorState` commands; no drawing code.
+
 ### 11.2 (#143): Chassis: Code editor view: gutter, visible-line rendering, caret
 
 The `CodeEditor` widget: draws line numbers, the visible lines, the current line, and the caret, and scrolls through files of any length. **Specification:** [`docs/chassis/code-editor.md`](chassis/code-editor.md).

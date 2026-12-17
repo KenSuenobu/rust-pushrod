@@ -181,7 +181,7 @@ Then checkpoint **176**: Chassis M3, form designer complete.
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 180 | ⬜ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
+| 180 | ✅ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
 | 181 | ⬜ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
 | 182 | ⬜ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
 | 183 | ⬜ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
@@ -483,7 +483,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 177 | ✅ [#44](https://github.com/KenSuenobu/rust-pushrod/issues/44) | 3.6 · `pushrod` | ? | Choice button: pop-up list and click-to-cycle modes |
 | 178 | ✅ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
 | 179 | ✅ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
-| 180 | ⬜ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
+| 180 | ✅ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
 | 181 | ⬜ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
 | 182 | ⬜ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
 | 183 | ⬜ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
@@ -3424,9 +3424,9 @@ Property inspector, events menu and indicators, handler creation, and the code v
 
 **Show on video:**
 
-- [ ] Edits, moves, and selections covered by unit tests, including multi-byte characters
-- [ ] A 100,000-line file opens and edits without noticeable delay
-- [ ] Core has no dependency on drawing or the backend
+- [x] Edits, moves, and selections covered by unit tests, including multi-byte characters
+- [x] A 100,000-line file opens and edits without noticeable delay
+- [x] Core has no dependency on drawing or the backend
 
 ### Step 181: Chassis: Code editor view: gutter, visible-line rendering, caret
 

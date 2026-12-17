@@ -1,0 +1,25 @@
+[package]
+name = "chassis-code-editor"
+version = "0.1.0"
+authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
+description = "The code editor of Chassis, the visual form designer for Pushrod: editing core"
+documentation = "https://docs.rs/chassis-code-editor"
+keywords = ["pushrod", "chassis", "editor", "text"]
+categories = ["gui", "text-editors"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+# Built, tested, and documented in the workspace only until the code editor epic (#141) ships.
+publish = false
+
+[lib]
+name = "chassis_code_editor"
+path = "src/lib.rs"
+
+# The editing core has no dependency on drawing or on a backend: only the rope and Unicode
+# segmentation (for grapheme and word boundaries).
+[dependencies]
+ropey = { version = "1.6", default-features = false, features = ["simd"] }
+unicode-segmentation = "1"
