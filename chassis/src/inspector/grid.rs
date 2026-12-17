@@ -898,9 +898,10 @@ pub fn snapshot_for(
         return Snapshot::default();
     };
     let (object, bounds) = match target {
-        InspectorTarget::Widget(summary) if summary.count == 1 => {
-            (summary.object, Some(summary.bounds))
-        }
+        InspectorTarget::Widget(summary)
+        | InspectorTarget::HandlerWidget {
+            widget: summary, ..
+        } if summary.count == 1 => (summary.object, Some(summary.bounds)),
         InspectorTarget::Form(_) => (object_of(file, form, form.root()), None),
         _ => (None, None),
     };

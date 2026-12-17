@@ -21,7 +21,7 @@
 //! |---|---|---|
 //! | `Cargo.toml` | the developer | read |
 //! | `*.prsc` (the resource file) | Chassis | read and write, through Pushrod |
-//! | `src/forms/<form>.rs` (handlers) | the developer | create once, as a stub; never overwrite |
+//! | `src/forms/<form>.rs` (handlers) | the developer | create once, as a stub; afterwards write only what the developer typed in the Code tab (see [`code_files`]) |
 //! | `src/generated/**` | Chassis | write freely; it is regenerated |
 //! | everything else | the developer | read |
 //!
@@ -33,6 +33,7 @@
 //! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
 //! [`save_project`]).
 
+pub mod code_files;
 mod error;
 pub mod form_files;
 pub(crate) mod handlers;
@@ -44,9 +45,10 @@ use std::path::{Component, Path, PathBuf};
 
 use pushrod::form::FormFile;
 
+pub use code_files::CodeEdit;
 pub use error::ProjectError;
 pub use handlers::Handler;
-pub use io::{new_project, open_project, save_project};
+pub use io::{new_project, open_project, save_project, save_project_with_code};
 pub use manifest::Package;
 
 /// The folder of handler files, relative to the project.

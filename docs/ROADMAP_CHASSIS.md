@@ -1243,6 +1243,8 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Documentation.** `pushrod-docs/docs/chassis/events-and-code.md` ("Events and code", Chassis group, update).
 
+**Status:** done (#189). `chassis/src/code/view.rs`: the Code tab hosts the code editor with the open form's handler file; the header comment and each widget handler's signature and closing brace are guarded with the editor's new `add_guarded_lines`; the caret selects the handler's widget, the inspector shows Events, and Save writes the edited files (`chassis/src/project/code_files.rs`), refusing syntax errors and files changed elsewhere. Tests: `chassis/tests/code_view.rs`. Docs: `pushrod-docs/docs/chassis/events-and-code.md`.
+
 ### 5.5: Code indicator on the design surface
 
 *Issue [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) · Chassis M4: inspector, events, and code*

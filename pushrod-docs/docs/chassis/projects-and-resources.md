@@ -25,7 +25,7 @@ flowchart LR
 |---|---|---|
 | `Cargo.toml` | You | Read it. |
 | `*.prsc` (the resource file) | Chassis | Read and write it, through Pushrod's form reader and writer. |
-| `src/forms/<form>.rs` | You | Create a starter stub once, when the file does not exist. Never overwrite it. |
+| `src/forms/<form>.rs` | You | Create a starter stub once, when the file does not exist. Write what you type in the [Code tab](./events-and-code.md) when you save; never overwrite a change made elsewhere. |
 | `src/generated/**` | Chassis | Write and replace freely; it is regenerated. |
 | Everything else | You | Read it. |
 

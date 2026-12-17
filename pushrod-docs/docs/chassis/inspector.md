@@ -16,7 +16,7 @@ From the top:
 
 1. The widget's **name**, such as `OkButton`.
 2. Its **type**, **ID**, and **registry type name**, such as `Button · ID 7 · pushrod.button`.
-3. Two tabs, **Properties** and **Events**. Properties holds the property grid (below); Events names the handler.
+3. Two tabs, **Properties** and **Events**. Properties holds the property grid (below); Events names the handler the Code tab's caret is in.
 
 ## What it follows
 
@@ -24,19 +24,22 @@ From the top:
 |---|---|
 | The Designer, a widget selected | That widget |
 | The Designer, nothing selected | The form's own properties |
-| The Code tab, the caret inside a handler | That handler |
+| The Code tab, the caret inside a widget's handler | That widget, which is also selected, on the Events tab |
+| The Code tab, the caret inside another function | That function |
+
+The inspector switches to **Events** while the Code tab is active, and back to the tab it had when you return to the Designer. See [Events and code](./events-and-code.md).
 
 ```mermaid
 flowchart LR
     select[Designer selection] --> target[Inspector target]
-    caret[Code caret] --> handler[Handler at the caret] --> target
+    caret[Code caret] --> handler[Handler at the caret, and its widget] --> target
     none[Nothing selected] --> form[The form] --> target
     target --> show[Name, details, tabs]
 ```
 
 ## The property grid
 
-The **Properties** tab lists every property of the selected widget, label on the left and value on the right, grouped under headers you can collapse. Nothing is selected? It shows the form's own properties. Several widgets selected, or the Code tab's caret in a handler? It is empty.
+The **Properties** tab lists every property of the selected widget, label on the left and value on the right, grouped under headers you can collapse. Nothing is selected? It shows the form's own properties. Several widgets selected, or the Code tab's caret in a function that is no widget's handler? It is empty.
 
 ![The property grid for a selected OK button](/img/screenshots/chassis-property-grid.png)
 
@@ -100,6 +103,6 @@ Press **F4**, choose **View ▸ Toggle Inspector**, or click the **×** at the t
 
 ## For developers
 
-The drawer lives in `chassis::inspector`: `InspectorTarget` says what is shown, `target` works it out from the application state, `handler_at` finds the handler a caret is in, and `refresh` updates the widgets.
+The drawer lives in `chassis::inspector`: `InspectorTarget` says what is shown, `target` works it out from the application state, and `refresh` updates the widgets. `chassis::code::view::function_at_caret` finds the function the caret is in.
 
 The property grid lives in `chassis::inspector::grid`, built on the extra-widgets `PropertyGrid`. `DesignedProperties` is its `PropertySource`: it lists the introspected properties under the headers `category_of` chooses, plus `layout_rows` and `in_layout_rows`. Each committed edit becomes an `InspectorEdit` on the undo stack, which writes the value to the object in the resource file (`record_change`) and to the widget on the surface.
