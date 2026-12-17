@@ -49,6 +49,19 @@ pub const NUMBER_COLOR: Color = Color::RGB(150, 150, 150);
 /// The band behind the current line.
 pub const CURRENT_LINE_COLOR: Color = Color::RGB(244, 244, 244);
 
+/// The band behind guarded (read-only) text, as in the mockup of the designer API
+/// (`docs/mockups/11.8-1.png`). The current line's band is drawn over it.
+pub const GUARDED_COLOR: Color = Color::RGB(226, 226, 226);
+
+/// The band behind a highlight decoration's text: a pale, flat yellow.
+pub const HIGHLIGHT_COLOR: Color = Color::RGB(255, 241, 168);
+
+/// The color of a gutter marker decoration.
+pub const MARKER_COLOR: Color = Color::RGB(90, 90, 90);
+
+/// The width of a gutter marker, in pixels: a bar at the gutter's left edge.
+pub const MARKER_WIDTH: u32 = 3;
+
 /// The selection's background: selected text is drawn inverted, white on black, as in the
 /// mockup (`docs/mockups/11.3-1.png`).
 pub const SELECTION_COLOR: Color = Color::BLACK;

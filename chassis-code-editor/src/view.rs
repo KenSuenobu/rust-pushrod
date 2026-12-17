@@ -36,6 +36,14 @@
 //! caret or the selection it emits `SelectionChanged { id }` and posts an
 //! [`EditorSelectionChanged`].
 //!
+//! * **Tools such as the Chassis designer** use the [`api`](crate::api) through the editor:
+//!   [`CodeEditor::insert_function`], [`CodeEditor::find_function`], [`CodeEditor::reveal_range`],
+//!   [`CodeEditor::set_caret`], [`CodeEditor::focus`], guarded ranges (drawn on a light gray band;
+//!   the user's edits inside them are refused with a [`GuardedEditBlocked`]), and decorations
+//!   (a pale band behind highlighted text, and markers in the gutter). Each of their edits emits
+//!   `TextChanged { id }` and posts an [`EditorTextChanged`], and each selection change
+//!   `SelectionChanged { id }` and an [`EditorSelectionChanged`], before the next frame.
+//!
 //! ```mermaid
 //! flowchart LR
 //!   S[EditorState] -- visible lines only --> E[CodeEditor]
@@ -45,19 +53,21 @@
 //!   E -- ViewportChanged --> A[application callbacks]
 //! ```
 
+use crate::api::{Anchor, Decoration, DecorationId, DecorationKind, GuardId};
 use crate::buffer::EditError;
 use crate::command::{AppliedEdit, Command, EditorState};
 use crate::gutter::{Gutter, gutter_width};
 use crate::highlight::{HighlightError, HighlightTheme, Highlighter};
 use crate::input::{
-    Composition, EditorAction, EditorSelectionChanged, EditorTextChanged, key_action,
-    normalize_paste, offset_in_line,
+    Composition, EditorAction, EditorSelectionChanged, EditorTextChanged, GuardedEditBlocked,
+    key_action, normalize_paste, offset_in_line,
 };
 use crate::selection::Selection;
 use crate::style::{
     CARET_WIDTH, CHAR_WIDTH_EM, COMPOSITION_UNDERLINE, CURRENT_LINE_COLOR, DEFAULT_LINE_HEIGHT,
-    DEFAULT_TAB_WIDTH, INSET, NUMBER_FONT_SIZE, SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING,
-    TOP_PADDING, code_font, display_columns, expand_tabs,
+    DEFAULT_TAB_WIDTH, GUARDED_COLOR, HIGHLIGHT_COLOR, INSET, NUMBER_FONT_SIZE,
+    SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING, TOP_PADDING, code_font, display_columns,
+    expand_tabs,
 };
 use crate::transaction::Transaction;
 use pushrod::cache::{CacheHint, WidgetCache};
@@ -131,6 +141,10 @@ pub struct EditorLine {
     /// The syntax colors: byte columns of the text and their color; the rest is drawn in the
     /// foreground color.
     colors: Vec<(Range<usize>, Color)>,
+    /// The guarded byte columns, and whether the band fills the line's whole width.
+    guarded: Vec<(Range<usize>, bool)>,
+    /// The highlighted byte columns.
+    highlighted: Vec<Range<usize>>,
 }
 
 impl EditorLine {
@@ -161,6 +175,8 @@ impl EditorLine {
             composition: None,
             advance,
             colors: Vec::new(),
+            guarded: Vec::new(),
+            highlighted: Vec::new(),
         };
 
         // Each line keeps a texture of its own, so changing one line never repaints another.
@@ -186,7 +202,9 @@ impl EditorLine {
             || self.font != look.font
             || self.selection != look.selection
             || self.composition != look.composition
-            || self.colors != look.colors;
+            || self.colors != look.colors
+            || self.guarded != look.guarded
+            || self.highlighted != look.highlighted;
 
         self.index = Some(index);
         self.text = text;
@@ -198,6 +216,8 @@ impl EditorLine {
         self.selection = look.selection;
         self.composition = look.composition;
         self.colors = look.colors;
+        self.guarded = look.guarded;
+        self.highlighted = look.highlighted;
 
         if changed {
             self.set_invalidated(true);
@@ -213,6 +233,8 @@ impl EditorLine {
             self.selection = None;
             self.composition = None;
             self.colors.clear();
+            self.guarded.clear();
+            self.highlighted.clear();
             self.set_invalidated(true);
         }
     }
@@ -282,6 +304,25 @@ impl EditorLine {
     pub fn syntax_colors(&self) -> &[(Range<usize>, Color)] {
         &self.colors
     }
+
+    /// Returns the guarded (read-only) parts of the line, drawn on a light gray band.
+    ///
+    /// # Returns
+    ///
+    /// The guarded byte columns, each with whether the band fills the line's whole width (the
+    /// guard covers the whole line). Empty when nothing on the line is guarded.
+    pub fn guarded_columns(&self) -> &[(Range<usize>, bool)] {
+        &self.guarded
+    }
+
+    /// Returns the parts of the line under a highlight decoration.
+    ///
+    /// # Returns
+    ///
+    /// The highlighted byte columns, in the order the decorations were added.
+    pub fn highlighted_columns(&self) -> &[Range<usize>] {
+        &self.highlighted
+    }
 }
 
 /// How a bound line is drawn, apart from its text.
@@ -303,6 +344,10 @@ struct LineLook {
     composition: Option<(usize, Composition)>,
     /// The syntax colors of the line's text.
     colors: Vec<(Range<usize>, Color)>,
+    /// The guarded byte columns, and whether each band fills the whole width.
+    guarded: Vec<(Range<usize>, bool)>,
+    /// The highlighted byte columns.
+    highlighted: Vec<Range<usize>>,
 }
 
 impl Widget for EditorLine {
@@ -324,7 +369,9 @@ impl Widget for EditorLine {
         &mut self.core
     }
 
-    /// Draws the line: a white background (the light band on the current line), the text in
+    /// Draws the line: a white background (the light band on the current line), the light gray
+    /// band behind guarded text (not on the current line, whose band is drawn over it, as in the
+    /// mockup), the pale band behind highlighted text, the text in
     /// its syntax colors (black where it is plain) with its tabs expanded, the selection inverted (white on black), the input method's
     /// composition underlined at the caret, and the two-pixel caret. The text is never wrapped;
     /// what does not fit is cropped at the line's edges.
@@ -366,6 +413,25 @@ impl Widget for EditorLine {
 
             left + p.text_width(&text_style, &prefix) as i32
         };
+        let band = |p: &mut dyn Painter, bytes: &Range<usize>, full: bool, color: Color| {
+            let (x0, x1) = if full {
+                (0, bounds.w as i32)
+            } else {
+                (x_at(p, columns(bytes.start)), x_at(p, columns(bytes.end)))
+            };
+
+            p.fill_rect(Rect::new(x0, 0, (x1 - x0).max(0) as u32, bounds.h), color);
+        };
+
+        if !self.current {
+            for (bytes, full) in &self.guarded {
+                band(p, bytes, *full, GUARDED_COLOR);
+            }
+        }
+
+        for bytes in &self.highlighted {
+            band(p, bytes, false, HIGHLIGHT_COLOR);
+        }
 
         let colors = match &self.composition {
             Some((column, composition)) => {
@@ -542,6 +608,21 @@ pub struct CodeEditor {
     highlighter: Highlighter,
     /// The colors of the highlight kinds.
     theme: HighlightTheme,
+    /// The edits and selection changes made through the API, reported at the next arrangement.
+    pending: Vec<Pending>,
+    /// A range to scroll into view at the next arrangement, after the caret.
+    reveal_target: Option<Range<usize>>,
+    /// Ask for the keyboard focus at the next arrangement.
+    focus_requested: bool,
+}
+
+/// A change made through the API, reported with engine events at the next arrangement.
+#[derive(Debug, Clone)]
+enum Pending {
+    /// An edit: `TextChanged` and an [`EditorTextChanged`].
+    Text(AppliedEdit),
+    /// A selection change: `SelectionChanged` and an [`EditorSelectionChanged`].
+    Selection,
 }
 
 impl Default for CodeEditor {
@@ -634,6 +715,9 @@ impl CodeEditor {
             key_bindings: None,
             highlighter,
             theme: HighlightTheme::STANDARD,
+            pending: Vec::new(),
+            reveal_target: None,
+            focus_requested: false,
         };
 
         editor.set_behavior(Behavior::FOCUSABLE);
@@ -783,7 +867,8 @@ impl CodeEditor {
         self.state.document().text()
     }
 
-    /// Replaces the whole text, puts the caret at its start, and scrolls to the top.
+    /// Replaces the whole text, puts the caret at its start, and scrolls to the top.  Guarded
+    /// ranges, decorations, and the undo history are cleared.
     ///
     /// # Arguments
     ///
@@ -1295,19 +1380,46 @@ impl CodeEditor {
     /// Scrolls so the caret is within the visible lines and, as far as the estimated character
     /// width tells, within the text area's width.
     fn reveal_caret(&mut self) {
-        let line = self.current_line();
+        let caret = self.state.selection().caret();
+
+        self.reveal_lines(caret..caret);
+        self.reveal_column(caret);
+    }
+
+    /// Scrolls the fewest lines that bring a range's lines into view; when they do not all
+    /// fit, its first line goes to the top.
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range; it is clamped into the document.
+    fn reveal_lines(&mut self, range: Range<usize>) {
+        let document = self.state.document();
+        let len = document.len();
+        let first = document.line_of(range.start.min(len));
+        let last = document.line_of(range.end.min(len)).max(first);
         let visible = self.visible_lines();
 
-        if line < self.top {
-            self.top = line;
-        } else if line >= self.top + visible {
-            self.top = line + 1 - visible;
+        if last - first >= visible || first < self.top {
+            self.top = first;
+        } else if last >= self.top + visible {
+            self.top = last + 1 - visible;
         }
 
+        self.top = self.top.min(self.max_top());
+    }
+
+    /// Scrolls sideways so an offset is within the text area's width, as far as the estimated
+    /// character width tells.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - The byte offset; it is clamped into the document.
+    fn reveal_column(&mut self, offset: usize) {
         let document = self.state.document();
-        let caret = self.state.selection().caret();
+        let offset = offset.min(document.len());
+        let line = document.line_of(offset);
         let prefix = document
-            .slice(document.line_start(line)..caret)
+            .slice(document.line_start(line)..offset)
             .unwrap_or_default();
         let x = display_columns(&prefix, self.tab_width) as u32 * self.char_width();
         let room = self
@@ -1440,6 +1552,369 @@ impl CodeEditor {
     }
 }
 
+/// The API for tools such as the Chassis designer: edits that report themselves, finding
+/// functions, navigation, guarded ranges, and decorations.  See the [`api`](crate::api) module.
+impl CodeEditor {
+    /// Applies an edit made through the API: the highlighter and the view follow it, and it is
+    /// reported with `TextChanged` and an [`EditorTextChanged`] at the next arrangement.
+    ///
+    /// # Arguments
+    ///
+    /// * `edit` - The edit just applied to the state.
+    fn api_edit(&mut self, edit: &AppliedEdit) {
+        self.follow_edits(std::iter::once(edit));
+        self.after_change();
+        self.pending.push(Pending::Text(edit.clone()));
+    }
+
+    /// Reports the edits and selection changes made through the API since the last
+    /// arrangement.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - Queues the events.
+    fn flush_pending(&mut self, ctx: &mut EventCtx) {
+        let id = self.get_id();
+
+        for pending in std::mem::take(&mut self.pending) {
+            match pending {
+                Pending::Text(edit) => {
+                    ctx.emit(Event::TextChanged { id });
+
+                    if let Some(change) = EditorTextChanged::new(id, &edit) {
+                        ctx.post(EventTarget::ApplicationOnly, change);
+                    }
+                }
+                Pending::Selection => {
+                    ctx.emit(Event::SelectionChanged { id });
+                    ctx.post(
+                        EventTarget::ApplicationOnly,
+                        EditorSelectionChanged::new(id, self.state.selection()),
+                    );
+                }
+            }
+        }
+    }
+
+    /// Inserts text at an offset, as one undo step; see [`EditorState::insert_text`].  Guarded
+    /// ranges do not refuse it.  `TextChanged` and an [`EditorTextChanged`] are emitted before
+    /// the next frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - The byte offset to insert at.
+    /// * `text` - The text.
+    ///
+    /// # Returns
+    ///
+    /// The edit made.
+    ///
+    /// # Errors
+    ///
+    /// An [`EditError`] for an offset past the end or inside a character; nothing changes.
+    pub fn insert_text(&mut self, offset: usize, text: &str) -> Result<AppliedEdit, EditError> {
+        let edit = self.state.insert_text(offset, text)?;
+
+        self.api_edit(&edit);
+        Ok(edit)
+    }
+
+    /// Replaces the text in a range, as one undo step, such as renaming a handler; see
+    /// [`EditorState::replace_range`].  Guarded ranges do not refuse it.  `TextChanged` and an
+    /// [`EditorTextChanged`] are emitted before the next frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range to replace.
+    /// * `text` - The new text.
+    ///
+    /// # Returns
+    ///
+    /// The edit made.
+    ///
+    /// # Errors
+    ///
+    /// An [`EditError`] for a range that is not valid; nothing changes.
+    pub fn replace_range(
+        &mut self,
+        range: Range<usize>,
+        text: &str,
+    ) -> Result<AppliedEdit, EditError> {
+        let edit = self.state.replace_range(range, text)?;
+
+        self.api_edit(&edit);
+        Ok(edit)
+    }
+
+    /// Inserts a function at an anchor, as one undo step, on lines of its own with a blank line
+    /// around it; see [`EditorState::insert_function`].  `TextChanged` and an
+    /// [`EditorTextChanged`] are emitted before the next frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `after` - Where to put it.
+    /// * `text` - The function's text.
+    ///
+    /// # Returns
+    ///
+    /// The byte range of the function's text after the edit.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::NoSuchFunction`] when the anchor names a function the text does not have;
+    /// nothing changes.
+    pub fn insert_function(
+        &mut self,
+        after: Anchor,
+        text: &str,
+    ) -> Result<Range<usize>, EditError> {
+        let offset = match &after {
+            Anchor::AfterFunction(name) => {
+                let range = self
+                    .find_function(name)
+                    .ok_or_else(|| EditError::NoSuchFunction { name: name.clone() })?;
+                let document = self.state.document();
+
+                document.line_end(document.line_of(range.end))
+            }
+            anchor => self.state.anchor_offset(anchor)?,
+        };
+        let (range, edit) = self.state.insert_function_at(offset, text)?;
+
+        self.widest = self.widest.max(widest_line(text, self.tab_width));
+        self.api_edit(&edit);
+        Ok(range)
+    }
+
+    /// Finds a function by name in the parse tree: the highlighter's, when a language is set
+    /// (so nothing is parsed again), and otherwise the text parsed as Rust.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The function's name, such as `on_save_clicked`.
+    ///
+    /// # Returns
+    ///
+    /// The function's byte range, or `None` when there is none.
+    pub fn find_function(&mut self, name: &str) -> Option<Range<usize>> {
+        if self.highlighter.language().is_some() {
+            self.highlighter.find_function(name)
+        } else {
+            self.state.find_function(name)
+        }
+    }
+
+    /// Scrolls the fewest lines that bring a range into view (its first line to the top when
+    /// it does not fit), at the next arrangement and after the caret is revealed, so it wins
+    /// over a caret placed outside it.  `ViewportChanged` is emitted if the editor scrolls.
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range; it is clamped into the document.
+    pub fn reveal_range(&mut self, range: Range<usize>) {
+        self.reveal_target = Some(range);
+        self.request_arrange_parts();
+    }
+
+    /// Selects a range and scrolls the caret (its end) into view.  `SelectionChanged` and an
+    /// [`EditorSelectionChanged`] are emitted before the next frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range; it is clamped into the document.
+    pub fn select_range(&mut self, range: Range<usize>) {
+        self.state.select_range(range);
+        self.after_change();
+        self.pending.push(Pending::Selection);
+    }
+
+    /// Puts the caret at an offset and scrolls it into view.  `SelectionChanged` and an
+    /// [`EditorSelectionChanged`] are emitted before the next frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - The byte offset; it is clamped into the document.
+    pub fn set_caret(&mut self, offset: usize) {
+        self.state.set_caret(offset);
+        self.after_change();
+        self.pending.push(Pending::Selection);
+    }
+
+    /// Asks for the keyboard focus, as a designer does after a double-click opens a handler.
+    /// The engine moves the focus at the next arrangement and sends `FocusGained`.
+    pub fn focus(&mut self) {
+        self.focus_requested = true;
+        self.request_arrange_parts();
+    }
+
+    /// Makes a range read-only, drawn on a light gray band; see
+    /// [`EditorState::add_guarded_range`].  The user's edits inside it are refused and post a
+    /// [`GuardedEditBlocked`].
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range; it is clamped into the document.
+    ///
+    /// # Returns
+    ///
+    /// The guard's ID.
+    pub fn add_guarded_range(&mut self, range: Range<usize>) -> GuardId {
+        let id = self.state.add_guarded_range(range);
+
+        self.request_arrange_parts();
+        id
+    }
+
+    /// Removes a guarded range.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The guard.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it was there.
+    pub fn remove_guarded_range(&mut self, id: GuardId) -> bool {
+        self.request_arrange_parts();
+        self.state.remove_guarded_range(id)
+    }
+
+    /// Returns the guarded ranges.
+    ///
+    /// # Returns
+    ///
+    /// Each guard and its byte range in the current text.
+    pub fn guarded_ranges(&self) -> &[(GuardId, Range<usize>)] {
+        self.state.guarded_ranges()
+    }
+
+    /// Adds a decoration: a pale band behind a range's text, or a marker in the gutter beside
+    /// the line it starts on; see [`EditorState::add_decoration`].
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The byte range; it is clamped into the document.
+    /// * `kind` - How it is shown.
+    ///
+    /// # Returns
+    ///
+    /// The decoration's ID.
+    pub fn add_decoration(&mut self, range: Range<usize>, kind: DecorationKind) -> DecorationId {
+        let id = self.state.add_decoration(range, kind);
+
+        self.request_arrange_parts();
+        id
+    }
+
+    /// Removes a decoration.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The decoration.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it was there.
+    pub fn remove_decoration(&mut self, id: DecorationId) -> bool {
+        self.request_arrange_parts();
+        self.state.remove_decoration(id)
+    }
+
+    /// Removes every decoration.
+    pub fn clear_decorations(&mut self) {
+        self.state.clear_decorations();
+        self.request_arrange_parts();
+    }
+
+    /// Returns the decorations.
+    ///
+    /// # Returns
+    ///
+    /// The decorations, with their ranges in the current text.
+    pub fn decorations(&self) -> &[Decoration] {
+        self.state.decorations()
+    }
+
+    /// Returns the guarded parts of a line, as its widget draws them.
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line, from zero.
+    ///
+    /// # Returns
+    ///
+    /// The guarded byte columns of the line's text, each with whether the guard covers the
+    /// whole line (the band then fills the line's width).
+    fn line_guards(&self, line: usize) -> Vec<(Range<usize>, bool)> {
+        let document = self.state.document();
+        let start = document.line_start(line);
+        let end = document.line_end(line);
+
+        self.state
+            .guarded_ranges()
+            .iter()
+            .filter_map(|(_, guard)| {
+                let full = guard.start <= start && guard.end >= end && guard.end > start;
+                let columns = guard.start.max(start) - start..guard.end.min(end).max(start) - start;
+
+                (full || columns.start < columns.end).then_some((columns, full))
+            })
+            .collect()
+    }
+
+    /// Returns the highlighted parts of a line.
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line, from zero.
+    ///
+    /// # Returns
+    ///
+    /// The byte columns of the line's text under a highlight decoration.
+    fn line_highlights(&self, line: usize) -> Vec<Range<usize>> {
+        let document = self.state.document();
+        let start = document.line_start(line);
+        let end = document.line_end(line);
+
+        self.state
+            .decorations()
+            .iter()
+            .filter(|decoration| decoration.kind == DecorationKind::Highlight)
+            .map(|decoration| {
+                let range = &decoration.range;
+
+                range.start.max(start) - start..range.end.min(end).max(start) - start
+            })
+            .filter(|columns| columns.start < columns.end)
+            .collect()
+    }
+
+    /// Returns the lines with a gutter marker among some lines.
+    ///
+    /// # Arguments
+    ///
+    /// * `lines` - The lines, from zero.
+    ///
+    /// # Returns
+    ///
+    /// The marked lines, in order, each once.
+    fn markers(&self, lines: Range<usize>) -> Vec<usize> {
+        let document = self.state.document();
+        let mut marked: Vec<usize> = self
+            .state
+            .decorations()
+            .iter()
+            .filter(|decoration| decoration.kind == DecorationKind::GutterMarker)
+            .map(|decoration| document.line_of(decoration.range.start.min(document.len())))
+            .filter(|line| lines.contains(line))
+            .collect();
+
+        marked.sort_unstable();
+        marked.dedup();
+        marked
+    }
+}
+
 /// Input: keys, the mouse, the clipboard, and the input method.  See the [`input`](crate::input)
 /// module.
 impl CodeEditor {
@@ -1535,9 +2010,26 @@ impl CodeEditor {
     /// * `ctx` - Queues the events.
     fn user_command(&mut self, command: Command, ctx: &mut EventCtx) {
         let before = self.state.selection();
-        let edit = self.execute(command);
 
-        self.report(before, edit.as_ref(), ctx);
+        match self.state.try_execute(command) {
+            Ok(edit) => {
+                self.follow_edits(edit.iter());
+                self.after_change();
+                self.report(before, edit.as_ref(), ctx);
+            }
+            Err(EditError::Guarded { guard, range }) => {
+                ctx.post(
+                    EventTarget::ApplicationOnly,
+                    GuardedEditBlocked {
+                        id: self.get_id(),
+                        guard,
+                        range,
+                    },
+                );
+            }
+            // A command's transaction comes from the selection, which is always valid.
+            Err(_) => {}
+        }
     }
 
     /// Undoes or redoes as the user asked and reports it: `TextChanged` and one
@@ -2148,6 +2640,12 @@ impl Composite for CodeEditor {
     /// * `cache` - The cache holding the parts.
     /// * `ctx` - Queues the events.
     fn sync_parts(&mut self, cache: &mut WidgetCache, ctx: &mut EventCtx) {
+        self.flush_pending(ctx);
+
+        if std::mem::take(&mut self.focus_requested) {
+            ctx.request_focus(self.get_id());
+        }
+
         if self.parts.is_empty() {
             return;
         }
@@ -2165,6 +2663,11 @@ impl Composite for CodeEditor {
 
         if std::mem::take(&mut self.reveal) {
             self.reveal_caret();
+        }
+
+        if let Some(range) = self.reveal_target.take() {
+            self.reveal_lines(range.clone());
+            self.reveal_column(range.start);
         }
 
         self.top = self.top.min(self.max_top());
@@ -2217,6 +2720,8 @@ impl Composite for CodeEditor {
                                 .flatten()
                                 .map(|span| (span.range.clone(), self.theme.color(span.kind)))
                                 .collect(),
+                            guarded: self.line_guards(line),
+                            highlighted: self.line_highlights(line),
                         },
                     );
                 }
@@ -2235,6 +2740,8 @@ impl Composite for CodeEditor {
 
         let shown = self.line_count().saturating_sub(self.top).min(visible);
 
+        let markers = self.markers(self.top..self.top + shown);
+
         if let Some(gutter) = cache.get_as_mut::<Gutter>(parts.gutter) {
             gutter.bind(
                 self.top,
@@ -2242,6 +2749,7 @@ impl Composite for CodeEditor {
                 Some(current),
                 self.line_height,
                 self.font.with_size(NUMBER_FONT_SIZE),
+                markers,
             );
         }
 

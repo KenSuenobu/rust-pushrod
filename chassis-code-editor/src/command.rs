@@ -7,6 +7,7 @@
 
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::api::Annotations;
 use crate::buffer::{Document, EditError};
 use crate::history::{EditKind, History};
 use crate::selection::Selection;
@@ -134,6 +135,10 @@ pub struct EditorState {
     page_lines: usize,
     /// The undo and redo stacks.
     history: History,
+    /// The guarded ranges and decorations, moved with every edit.
+    annotations: Annotations,
+    /// Why the command being run was refused, while [`EditorState::try_execute`] runs it.
+    refused: Option<EditError>,
 }
 
 impl Default for EditorState {
@@ -163,6 +168,8 @@ impl EditorState {
             selection: Selection::default(),
             page_lines: DEFAULT_PAGE_LINES,
             history: History::new(),
+            annotations: Annotations::default(),
+            refused: None,
         }
     }
 
@@ -244,9 +251,81 @@ impl EditorState {
     ///
     /// # Returns
     ///
-    /// The edit made, or `None` when the command only moved the selection or had nothing to
-    /// do (such as Backspace at the start of the document).
+    /// The edit made, or `None` when the command only moved the selection, had nothing to do
+    /// (such as Backspace at the start of the document), or would have changed text inside a
+    /// guarded range (use [`EditorState::try_execute`] to learn which).
     pub fn execute(&mut self, command: Command) -> Option<AppliedEdit> {
+        self.try_execute(command).ok().flatten()
+    }
+
+    /// Runs `command` unless it would change guarded text (see
+    /// [`EditorState::add_guarded_range`]).
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command to run.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, or `None` when the command only moved the selection or had nothing to do.
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Guarded`] when the command would change text inside a guarded range; the
+    /// text and the selection are then unchanged.
+    pub fn try_execute(&mut self, command: Command) -> Result<Option<AppliedEdit>, EditError> {
+        self.refused = None;
+
+        let edit = self.run(command);
+
+        match self.refused.take() {
+            Some(error) => Err(error),
+            None => Ok(edit),
+        }
+    }
+
+    /// Returns the guarded ranges and decorations.
+    ///
+    /// # Returns
+    ///
+    /// The annotations.
+    pub(crate) fn annotations(&self) -> &Annotations {
+        &self.annotations
+    }
+
+    /// Returns the guarded ranges and decorations, to change them.
+    ///
+    /// # Returns
+    ///
+    /// The annotations.
+    pub(crate) fn annotations_mut(&mut self) -> &mut Annotations {
+        &mut self.annotations
+    }
+
+    /// Says whether a guarded range refuses a command's transaction, and notes why.
+    ///
+    /// # Arguments
+    ///
+    /// * `transaction` - The transaction a command is about to apply.
+    ///
+    /// # Returns
+    ///
+    /// `true` when it is refused; [`EditorState::try_execute`] then reports the guard.
+    fn refuses(&mut self, transaction: &Transaction) -> bool {
+        self.refused = self.annotations.blocking(transaction);
+        self.refused.is_some()
+    }
+
+    /// Runs `command`; the body of [`EditorState::try_execute`].
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command to run.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, or `None`.
+    fn run(&mut self, command: Command) -> Option<AppliedEdit> {
         match command {
             Command::Insert(text) => {
                 let range = self.selection.range();
@@ -458,7 +537,7 @@ impl EditorState {
     ///
     /// The edit made, or `None` for an empty transaction.
     fn apply_keeping_selection(&mut self, transaction: Transaction) -> Option<AppliedEdit> {
-        if transaction.is_empty() {
+        if transaction.is_empty() || self.refuses(&transaction) {
             return None;
         }
         self.apply(transaction).ok()
@@ -494,6 +573,7 @@ impl EditorState {
         let selection_before = self.selection;
         let inverse = self.document.apply(&transaction)?;
         self.selection = selection_before.map(&transaction);
+        self.annotations.map(&transaction);
         Ok(AppliedEdit {
             transaction,
             inverse,
@@ -543,6 +623,9 @@ impl EditorState {
     ///
     /// The edit made, with the caret collapsed at the end of the change.
     fn edit_as(&mut self, transaction: Transaction, kind: EditKind) -> Option<AppliedEdit> {
+        if self.refuses(&transaction) {
+            return None;
+        }
         let mut edit = self.apply_unrecorded(transaction).ok()?;
         self.selection = Selection::caret_at(self.selection.caret().max(self.selection.anchor()));
         edit.selection_after = self.selection;

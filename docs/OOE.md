@@ -186,7 +186,7 @@ Then checkpoint **176**: Chassis M3, form designer complete.
 | 182 | ✅ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
 | 183 | ✅ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
 | 184 | ✅ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
-| 185 | ⬜ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
+| 185 | ✅ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
 | 314 | ⬜ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find (*pulled forward*) |
 | 315 | ⬜ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | Chassis: Code editor auto-indent and bracket matching (*pulled forward*) |
 | 316 | ⬜ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests (*pulled forward*) |
@@ -488,7 +488,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 182 | ✅ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
 | 183 | ✅ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
 | 184 | ✅ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
-| 185 | ⬜ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
+| 185 | ✅ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
 | 186 | ⬜ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
 | 187 | ⬜ [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | 4.5 · `extra-widgets` | ? | Property grid (name and value inspector) |
 | 188 | ⬜ [#186](https://github.com/KenSuenobu/rust-pushrod/issues/186) | 4.1 · `chassis` | ? | Inspector drawer |
@@ -3503,9 +3503,9 @@ Property inspector, events menu and indicators, handler creation, and the code v
 
 **Show on video:**
 
-- [ ] Double-click flow from the mockup works end to end in an example
-- [ ] Guarded ranges refuse edits and track surrounding edits
-- [ ] Generated insertions undo as one step
+- [x] Double-click flow from the mockup works end to end in an example
+- [x] Guarded ranges refuse edits and track surrounding edits
+- [x] Generated insertions undo as one step
 
 ### Step 186: Drag value (numeric scrubber)
 

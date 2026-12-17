@@ -8,7 +8,7 @@ description: The chassis-code-editor crate, which Chassis uses to edit code — 
 
 Chassis's **Code** tab edits each form's handler file in an embedded code editor. The editor is its own crate, `chassis-code-editor`, so any Pushrod application can use it, not only Chassis.
 
-The crate is built in layers. The first layer is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. The second layer is the **`CodeEditor` widget** (see [The CodeEditor widget](#the-codeeditor-widget) below), which draws the line numbers, the visible lines, the current line, and the caret, with [syntax highlighting](#syntax-highlighting). Later releases add find and the API Chassis uses for generated code.
+The crate is built in layers. The first layer is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. The second layer is the **`CodeEditor` widget** (see [The CodeEditor widget](#the-codeeditor-widget) below), which draws the line numbers, the visible lines, the current line, and the caret, with [syntax highlighting](#syntax-highlighting). The [Code editor API](./code-editor-api.md) lets Chassis insert, find, and protect generated code. A later release adds find and replace for the user.
 
 ```mermaid
 flowchart LR
@@ -350,7 +350,7 @@ flowchart LR
 | `EditorTextChanged { id, range, replaced }` | Posted with every `TextChanged`. `range` is the byte range of the new text after the edit, and `replaced` is the range it replaced before. | `on_custom::<EditorTextChanged, _>(..)` |
 | `EditorSelectionChanged { id, range, caret }` | Posted with every `SelectionChanged`. `range` is the selected byte range, and `caret` is the end that moved. | `on_custom::<EditorSelectionChanged, _>(..)` |
 
-Pushrod's own `TextChanged` and `SelectionChanged` events carry only the widget's ID, so the editor also posts the two custom events, which carry the range. They go to the application only. Changes made by calling the editor's methods emit none of these.
+Pushrod's own `TextChanged` and `SelectionChanged` events carry only the widget's ID, so the editor also posts the two custom events, which carry the range. They go to the application only. Changes made by calling `execute`, `apply`, or `set_selection` emit none of these. The [Code editor API](./code-editor-api.md#how-it-responds) methods report their changes.
 
 ```rust checked title="src/main.rs"
 use chassis_code_editor::{CodeEditor, EditorSelectionChanged, EditorTextChanged};

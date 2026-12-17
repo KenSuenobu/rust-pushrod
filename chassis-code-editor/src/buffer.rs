@@ -15,6 +15,7 @@ use std::ops::Range;
 use ropey::Rope;
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::api::GuardId;
 use crate::transaction::Transaction;
 
 /// A place in a document as a line and a column.
@@ -76,6 +77,19 @@ pub enum EditError {
         /// The later change's range, which starts before `first` ends.
         second: Range<usize>,
     },
+    /// An edit would change text inside a guarded (read-only) range; see
+    /// [`EditorState::add_guarded_range`](crate::EditorState::add_guarded_range).
+    Guarded {
+        /// The guard that refused the edit.
+        guard: GuardId,
+        /// The guarded byte range, in the document as it is.
+        range: Range<usize>,
+    },
+    /// An [`Anchor`](crate::Anchor) names a function the document does not have.
+    NoSuchFunction {
+        /// The function's name.
+        name: String,
+    },
 }
 
 impl fmt::Display for EditError {
@@ -111,6 +125,12 @@ impl fmt::Display for EditError {
                 "changes {}..{} and {}..{} overlap",
                 first.start, first.end, second.start, second.end
             ),
+            Self::Guarded { guard, range } => write!(
+                f,
+                "range {}..{} is read-only (guard {})",
+                range.start, range.end, guard.0
+            ),
+            Self::NoSuchFunction { name } => write!(f, "there is no function named {name}"),
         }
     }
 }

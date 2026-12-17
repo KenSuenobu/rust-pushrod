@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.21] - 2026-12-16
+
+### Added
+
+- [#149] CodeEditor API: insert/find functions, guards, decorations [kenji]
+
 ## [1.0.20] - 2026-12-16
 
 ### Added
