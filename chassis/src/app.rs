@@ -397,6 +397,8 @@ pub struct ChassisState {
     pub tab_order: TabOrderState,
     /// The insertion bar shown over a layout, and whether the form's own layout is selected.
     pub layouts: LayoutState,
+    /// What the inspector's property grid shows.
+    pub properties: inspector::grid::PropertyTarget,
 }
 
 impl ChassisState {
@@ -566,7 +568,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let editor_tabs = editor_tabs::build(engine, workspace.editor);
     let surface_ids = surface::build(engine, editor_tabs.designer);
     let placement_parking = placement::build(engine, surface_ids.content);
-    let inspector = selection::build_inspector(engine, workspace.inspector);
+    let properties = inspector::grid::PropertyTarget::default();
+    let inspector = selection::build_inspector(engine, workspace.inspector, &properties);
     let strings_editor = strings::build(engine, workspace.editor);
     let images_editor = images::build(engine, workspace.editor);
     let icons_editor = icons::build(engine, workspace.editor);
@@ -633,6 +636,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         clipboard: None,
         tab_order: TabOrderState::default(),
         layouts: LayoutState::default(),
+        properties,
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -644,6 +648,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     refresh(engine, &state);
     selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
     inspector::connect(engine, state.ids.inspector.close);
+    inspector::grid::connect(engine, state.ids.inspector.grid);
     selection::connect(engine);
     structure::connect(engine);
     // After the selection's, so a change is in the resource file before the layouts read it.

@@ -207,7 +207,7 @@ The property grid (187) needs the choice button (177) from Pushrod 1.1.
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 188 | ✅ [#186](https://github.com/KenSuenobu/rust-pushrod/issues/186) | 4.1 · `chassis` | ? | Inspector drawer |
-| 189 | ⬜ [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | 4.2 · `chassis` | ? | Property grid |
+| 189 | ✅ [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | 4.2 · `chassis` | ? | Property grid |
 | 190 | ⬜ [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) | 4.3 · `chassis` | ? | Typed property editors |
 | 191 | ⬜ [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) | 5.4 · `chassis` | ? | Code view |
 | 192 | ⬜ [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | 5.3 · `chassis` | ? | Create and open handlers |
@@ -492,7 +492,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 186 | ✅ [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302) | 2.9 · `extra-widgets` | ? | Drag value (numeric scrubber) |
 | 187 | ✅ [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) | 4.5 · `extra-widgets` | ? | Property grid (name and value inspector) |
 | 188 | ✅ [#186](https://github.com/KenSuenobu/rust-pushrod/issues/186) | 4.1 · `chassis` | ? | Inspector drawer |
-| 189 | ⬜ [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | 4.2 · `chassis` | ? | Property grid |
+| 189 | ✅ [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | 4.2 · `chassis` | ? | Property grid |
 | 190 | ⬜ [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) | 4.3 · `chassis` | ? | Typed property editors |
 | 191 | ⬜ [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) | 5.4 · `chassis` | ? | Code view |
 | 192 | ⬜ [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | 5.3 · `chassis` | ? | Create and open handlers |

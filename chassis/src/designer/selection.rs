@@ -77,7 +77,7 @@ use crate::designer::history::NudgeEdit;
 use crate::designer::surface;
 use crate::editors::references::widget_name;
 use crate::resource_commands;
-use crate::workspace::{CAPTION_COLOR, CAPTION_H, CAPTION_INSET, CAPTION_SIZE, PANE_COLOR};
+use crate::workspace::{CAPTION_COLOR, CAPTION_H, CAPTION_INSET, PANE_COLOR};
 
 /// The point size of the selected widget's name at the top of the inspector.
 pub const INSPECTOR_NAME_SIZE: u16 = 20;
@@ -467,10 +467,8 @@ pub struct InspectorIds {
     pub name: WidgetId,
     /// Its type, object ID, and registry type, such as `Button · ID 7 · pushrod.button`.
     pub details: WidgetId,
-    /// The **Position** line's value, such as `320, 230`.
-    pub position: WidgetId,
-    /// The **Size** line's value, such as `90 × 28`.
-    pub size: WidgetId,
+    /// The property grid on the Properties page.
+    pub grid: WidgetId,
     /// The tab view holding the Properties and Events pages.
     pub tabs: WidgetId,
     /// The Events page's text.
@@ -514,21 +512,25 @@ fn add_line<S: 'static>(
 }
 
 /// Adds the top of the inspector, as in the mockup: the selected widget's name, its type, ID,
-/// and registry type, then a **LAYOUT** heading with its **Position** and **Size**.  All are
+/// and registry type, then the tabs, with the property grid on the Properties page.  All are
 /// empty until something is selected.
 ///
 /// # Arguments
 ///
 /// * `engine` - The engine.
 /// * `pane` - The inspector's pane, under its `INSPECTOR` caption.
+/// * `target` - What the property grid shows.
 ///
 /// # Returns
 ///
 /// The IDs of the lines that follow the selection.
-pub fn build_inspector<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> InspectorIds {
+pub fn build_inspector<S: 'static>(
+    engine: &mut Engine<S>,
+    pane: WidgetId,
+    target: &crate::inspector::grid::PropertyTarget,
+) -> InspectorIds {
     let x = CAPTION_INSET.0;
     let small = Font::default().with_size(INSPECTOR_TEXT_SIZE);
-    let caption = Font::default().with_size(CAPTION_SIZE);
     let mut y = CAPTION_INSET.1 + CAPTION_H as i32 + 6;
 
     let name = add_line(
@@ -547,74 +549,17 @@ pub fn build_inspector<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> In
         pane,
         (x, y),
         (LINE_W, LINE_H),
-        small.clone(),
+        small,
         CAPTION_COLOR,
         "",
     );
     let panel = crate::inspector::build_panel(engine, pane);
-    let pane = panel.properties;
-    let mut y = CAPTION_INSET.1;
-
-    add_line(
-        engine,
-        pane,
-        (x, y),
-        (LINE_W, LINE_H),
-        caption,
-        CAPTION_COLOR,
-        "LAYOUT",
-    );
-    y += LINE_H as i32 + 4;
-
-    let label_w = (INSPECTOR_VALUE_X - x) as u32;
-    let value_w = LINE_W - label_w;
-
-    add_line(
-        engine,
-        pane,
-        (x, y),
-        (label_w, LINE_H),
-        small.clone(),
-        CAPTION_COLOR,
-        "Position",
-    );
-
-    let position = add_line(
-        engine,
-        pane,
-        (INSPECTOR_VALUE_X, y),
-        (value_w, LINE_H),
-        small.clone(),
-        INSPECTOR_INK,
-        "",
-    );
-    y += LINE_H as i32 + 4;
-
-    add_line(
-        engine,
-        pane,
-        (x, y),
-        (label_w, LINE_H),
-        small.clone(),
-        CAPTION_COLOR,
-        "Size",
-    );
-
-    let size = add_line(
-        engine,
-        pane,
-        (INSPECTOR_VALUE_X, y),
-        (value_w, LINE_H),
-        small,
-        INSPECTOR_INK,
-        "",
-    );
+    let grid = crate::inspector::grid::build(engine, panel.properties, target);
 
     InspectorIds {
         name,
         details,
-        position,
-        size,
+        grid,
         tabs: panel.tabs,
         events: panel.events,
         close: panel.close,
@@ -663,7 +608,8 @@ pub fn show_inspector(
     show_lines(cache, ids, inspector_lines(summary));
 }
 
-/// Writes the inspector's four lines.
+/// Writes the inspector's name and details lines; the property grid shows the position and
+/// size.
 ///
 /// # Arguments
 ///
@@ -671,10 +617,7 @@ pub fn show_inspector(
 /// * `ids` - The inspector's lines.
 /// * `lines` - The name, the details, the position, and the size.
 pub fn show_lines(cache: &mut WidgetCache, ids: &InspectorIds, lines: [String; 4]) {
-    for (id, line) in [ids.name, ids.details, ids.position, ids.size]
-        .into_iter()
-        .zip(lines)
-    {
+    for (id, line) in [ids.name, ids.details].into_iter().zip(lines) {
         if let Some(text) = cache.get_as_mut::<Text>(id)
             && text.get_text() != line
         {
