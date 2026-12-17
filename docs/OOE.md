@@ -210,7 +210,7 @@ The property grid (187) needs the choice button (177) from Pushrod 1.1.
 | 189 | ✅ [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | 4.2 · `chassis` | ? | Property grid |
 | 190 | ✅ [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) | 4.3 · `chassis` | ? | Typed property editors |
 | 191 | ✅ [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) | 5.4 · `chassis` | ? | Code view |
-| 192 | ⬜ [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | 5.3 · `chassis` | ? | Create and open handlers |
+| 192 | ✅ [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | 5.3 · `chassis` | ? | Create and open handlers |
 | 193 | ⬜ [#191](https://github.com/KenSuenobu/rust-pushrod/issues/191) | 4.4 · `chassis` | ? | Names and IDs |
 | 194 | ⬜ [#192](https://github.com/KenSuenobu/rust-pushrod/issues/192) | 5.1 · `chassis` | ? | Events context menu |
 | 195 | ⬜ [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | 5.2 · `chassis` | ? | Inspector Events tab |
@@ -495,7 +495,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 189 | ✅ [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) | 4.2 · `chassis` | ? | Property grid |
 | 190 | ✅ [#188](https://github.com/KenSuenobu/rust-pushrod/issues/188) | 4.3 · `chassis` | ? | Typed property editors |
 | 191 | ✅ [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) | 5.4 · `chassis` | ? | Code view |
-| 192 | ⬜ [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | 5.3 · `chassis` | ? | Create and open handlers |
+| 192 | ✅ [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) | 5.3 · `chassis` | ? | Create and open handlers |
 | 193 | ⬜ [#191](https://github.com/KenSuenobu/rust-pushrod/issues/191) | 4.4 · `chassis` | ? | Names and IDs |
 | 194 | ⬜ [#192](https://github.com/KenSuenobu/rust-pushrod/issues/192) | 5.1 · `chassis` | ? | Events context menu |
 | 195 | ⬜ [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | 5.2 · `chassis` | ? | Inspector Events tab |

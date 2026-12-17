@@ -1224,6 +1224,8 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Documentation.** `pushrod-docs/docs/chassis/events-and-code.md` ("Events and code", Chassis group, update).
 
+**Status:** done (#190). `chassis/src/code/handlers.rs`: `open` shows the handler of a widget's event in the Code tab with the caret in its body, adding a `pub fn` stub after the widget's other handlers when there is none; `open_default` does it for the default event on a double-click, through Pushrod's new `DesignActivated` engine event. The stub takes the parameters its `Engine` registration method passes, and `chassis/src/code/imports.rs` adds the `use` lines it needs. The stub and its `use` lines are one undo step; Save generates the wiring from the handlers in the file. Events that share a registration method (`FocusGained` and `FocusLost`) share one handler, and events without one are refused. Tests: `chassis/tests/handlers.rs`, which compiles the stubs with their wiring. Docs: `pushrod-docs/docs/chassis/events-and-code.md`.
+
 ### 5.4: Code view
 
 *Issue [#189](https://github.com/KenSuenobu/rust-pushrod/issues/189) · Chassis M4: inspector, events, and code*

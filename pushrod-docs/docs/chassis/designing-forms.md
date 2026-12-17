@@ -40,6 +40,7 @@ The selection shows a black outline with eight square handles, drawn over the fo
 | Gesture | What it does |
 |---|---|
 | **Click** a widget | Selects it alone |
+| **Double-click** a widget | Opens the handler of its default event in the Code tab, adding it if needed (see [Events and code](./events-and-code.md#create-or-open-a-handler)) |
 | **Shift+click** a widget | Adds it to the selection, or takes it out |
 | **Drag** on the form's empty space | Draws a dotted selection rectangle; every widget wholly inside it is selected. Hold **Shift** to add them to the selection |
 | **Drag** a selected widget | Moves the whole selection together |

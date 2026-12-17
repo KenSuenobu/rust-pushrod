@@ -49,6 +49,9 @@ struct Drag {
     current: Option<Rect>,
     /// The press was on the form's own background: the drag draws a selection rectangle.
     marquee: bool,
+    /// The press was the second of a double-click on the `Widget`, which activates it unless it
+    /// becomes a drag.
+    activates: bool,
 }
 
 /// The design mode settings, the selection, and the drag in progress.
@@ -812,8 +815,9 @@ impl WidgetCache {
             Event::PointerPressed {
                 button: MouseButton::Left,
                 position,
+                count,
                 ..
-            } => self.design_press(position),
+            } => self.design_press(position, count),
             Event::PointerMoved { position, .. } => self.design_motion(position),
             Event::PointerReleased {
                 button: MouseButton::Left,
@@ -840,7 +844,8 @@ impl WidgetCache {
     /// # Arguments
     ///
     /// * `position` - The pointer, in window coordinates.
-    fn design_press(&mut self, position: Point) {
+    /// * `count` - The click count (1 single, 2 double).
+    fn design_press(&mut self, position: Point, count: u8) {
         self.design_restore_live();
         self.design.drag = None;
         self.design.guides.clear();
@@ -858,6 +863,7 @@ impl WidgetCache {
                 bounds,
                 current: None,
                 marquee: false,
+                activates: false,
             });
 
             return;
@@ -883,6 +889,7 @@ impl WidgetCache {
                 bounds: Rect::new(position.x, position.y, 0, 0),
                 current: None,
                 marquee: true,
+                activates: count == 2 && !shift,
             });
         }
 
@@ -915,7 +922,11 @@ impl WidgetCache {
                 bounds,
                 current: None,
                 marquee: false,
+                activates: count == 2,
             });
+        } else if count == 2 && self.design_root() != Some(hit) {
+            // Nothing can be dragged, so there is no release to wait for.
+            self.queue_event(Event::Engine(EngineEvent::DesignActivated { id: hit }));
         }
     }
 
@@ -1213,7 +1224,8 @@ impl WidgetCache {
     }
 
     /// Ends a drag: makes the move, resize, reorder, or move to another container, and keeps
-    /// the edit for the undo stack.  A press that never became a drag changes nothing.
+    /// the edit for the undo stack.  A press that never became a drag changes nothing; the
+    /// second press of a double-click then queues [`EngineEvent::DesignActivated`].
     fn design_release(&mut self) {
         let Some(drag) = self.design.drag.take() else {
             return;
@@ -1223,6 +1235,12 @@ impl WidgetCache {
         self.design_restore_live();
         self.design.guides.clear();
         self.needs_full_redraw = true;
+
+        if drag.activates && drag.current.is_none() {
+            self.queue_event(Event::Engine(EngineEvent::DesignActivated {
+                id: drag.widget,
+            }));
+        }
 
         if drag.marquee {
             self.design.marquee_base.clear();

@@ -1,16 +1,70 @@
 ---
 sidebar_position: 7
 title: Events and code
-description: The Chassis Code tab, which edits a form's event handlers, keeps the generated lines read-only, and selects the widget whose handler the caret is in.
+description: Double-click a widget in Chassis to create or open its event handler; and the Code tab, which edits a form's event handlers, keeps the generated lines read-only, and selects the widget whose handler the caret is in.
 ---
 
 # Events and code
 
 A form's event handlers live in its **handler file**, `src/forms/<form>.rs`: `ContactDialog` is `src/forms/contact_dialog.rs`. The **Code** tab edits that file inside Chassis. **Press F12** or **click Code** to open it.
 
-![The Code tab with contact_dialog.rs: the header comment and the first and last line of each handler are shaded, the caret is on line 9 in on_ok_button_focus_gained, the inspector shows OkButton with its Events tab, and the status bar reads contacts.prsc, contact_dialog.rs, Ln 9, Col 5, Rust, Generated lines are read-only](/img/screenshots/chassis-code-tab.png)
+![The Code tab with contact_dialog.rs: the header comment and the first and last line of each handler are shaded, the caret is on line 12 in the empty body of the new on_ok_button_focus_gained, the inspector shows OkButton with its Events tab, and the status bar reads contacts.prsc with an asterisk, contact_dialog.rs, Ln 12, Col 5, Rust, Generated lines are read-only](/img/screenshots/chassis-code-tab.png)
 
 The code is highlighted as Rust, with line numbers. Editing works as in any code editor; see [The code editor](./code-editor.md) for its keys, find and replace, and indenting.
+
+## Create or open a handler
+
+**Double-click a widget** in the Designer. Chassis switches to the Code tab with the caret in the handler of the widget's **default event**: `Clicked` for a button, `Toggled` for a check box, `TextChanged` for a text field, `ValueChanged` for a slider, `SelectionChanged` for a list.
+
+- **The handler exists:** it opens, with the caret at the first code in its body. It is never added twice.
+- **It does not exist:** Chassis adds it after the widget's other handlers, or at the end of the file, with the caret in its empty body.
+
+```rust
+use crate::AppState;
+use pushrod::engine::Ui;
+
+pub fn on_ok_button_clicked(state: &mut AppState, ui: &mut Ui<'_, AppState>) {
+    // write your code here
+}
+```
+
+The new handler compiles as it is. Chassis adds the `use` lines it needs, and uses yours if the file has them already. The next **Save** wires it to the widget.
+
+**Undo** (**Ctrl+Z**) right after takes away the handler and its `use` lines in one step. The next save then leaves it out of the wiring too.
+
+### Parameters
+
+Every handler gets `state`, your application's state, and `ui`, which changes the window. Some get more:
+
+| Event | Also gets |
+|---|---|
+| `Toggled` | `checked: bool` |
+| `KeyPressed` | `key: Key, modifiers: Modifiers` |
+| `FocusGained`, `FocusLost` | `focused: bool` |
+| `PointerEntered`, `PointerExited` | `hovered: bool` |
+
+`FocusGained` and `FocusLost` share **one handler**, which runs for both: `focused` says which. Whichever you choose first names it, and choosing the other opens the same handler. `PointerEntered` and `PointerExited` work the same way, with `hovered`.
+
+### When no handler is added
+
+The status bar says why:
+
+| Status bar | What to do |
+|---|---|
+| `pushrod.panel has no default event` | The widget (here, the form itself) has no default event to open. |
+| `Name the widget first: its handlers are named after it` | Give the widget a name. |
+| `KeyReleased has no handler of its own: use Engine::on_event` | Handle the event with `Engine::on_event` in `src/main.rs`. |
+| `Fix the syntax errors in main_window.rs, then add ...` | Correct the code, then try again. |
+| `... would be the handler of two widgets: rename one` | Rename one of the two widgets. |
+
+```mermaid
+flowchart TD
+    double[Double-click a widget] --> exists{Does its handler exist?}
+    exists -->|yes| caret[Code tab, caret in the body]
+    exists -->|no| can{Can it be added?}
+    can -->|yes| add[Add it and its use lines, one undo step] --> caret
+    can -->|no| why[The status bar says why]
+```
 
 ## Generated lines are read-only
 
@@ -24,7 +78,7 @@ Chassis matches a handler to its widget by its name and signature, so it protect
 | The body of a handler | No, write your code here |
 | Your own functions, `use` lines, and anything else | No |
 
-A widget's handler is a function named `on_<widget>_<event>` for a widget of the form. One you type yourself is protected from the next save on.
+A widget's handler is a function named `on_<widget>_<event>` for a widget of the form. One you type yourself is protected from the next save on, or as soon as Chassis adds a handler to the file.
 
 ## The caret selects the widget
 
@@ -46,7 +100,7 @@ flowchart LR
 |---|---|
 | Resource file | `contacts.prsc` |
 | Handler file | `contact_dialog.rs` |
-| Caret | `Ln 9, Col 5` |
+| Caret | `Ln 12, Col 5` |
 | Language | `Rust` |
 | Hint, or the latest message | `Generated lines are read-only` |
 
@@ -75,6 +129,17 @@ flowchart LR
 ```
 
 ## For developers
+
+Creating and opening handlers lives in `chassis::code::handlers`:
+
+| Item | Does |
+|---|---|
+| `open` | Opens the handler of a widget's event, adding it first if needed. Returns `Opened::Existing` or `Opened::Created`, or `None` when the status bar says why not. |
+| `open_default` | The same for the widget's default event, as a double-click does. |
+| `stub` | Writes a handler with an empty body, and says which types it needs imported. |
+| `callback_params` | The parameters an engine registration method passes a handler. |
+
+The Designer's double-click is Pushrod's `DesignActivated` engine event; see [Design-mode hooks for Chassis](../forms/design-mode-hooks-for-chassis.md#engine-events).
 
 The Code tab lives in `chassis::code::view`:
 
