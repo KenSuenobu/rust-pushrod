@@ -1,14 +1,14 @@
 ---
 sidebar_position: 3
 title: Code editor
-description: The chassis-code-editor crate, which Chassis uses to edit code, and its editing core — the Document that holds the text, the Selection, Transactions as the single way the text changes, and the commands that insert, delete, move, and select.
+description: The chassis-code-editor crate, which Chassis uses to edit code — its editing core (the Document that holds the text, the Selection, Transactions, and the commands that insert, delete, move, and select) and the CodeEditor widget that draws the gutter, the visible lines, the current line, and the caret.
 ---
 
 # Code editor
 
 Chassis's **Code** tab edits each form's handler file in an embedded code editor. The editor is its own crate, `chassis-code-editor`, so any Pushrod application can use it, not only Chassis.
 
-The crate is built in layers. The first layer, described on this page, is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. Later releases add the `CodeEditor` widget on top of it: drawing, keyboard and mouse input, undo, syntax highlighting, find, and the API Chassis uses for generated code.
+The crate is built in layers. The first layer is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. The second layer is the **`CodeEditor` widget** (see [The CodeEditor widget](#the-codeeditor-widget) below), which draws the line numbers, the visible lines, the current line, and the caret. Later releases add keyboard and mouse input, undo, syntax highlighting, find, and the API Chassis uses for generated code.
 
 ```mermaid
 flowchart LR
@@ -150,3 +150,113 @@ cargo run -p chassis-code-editor --example large_file --release
 ```
 
 The example opens a 100,000-line file, then makes 20,000 edits in the middle of it. It prints how long each step took. The test `chassis-code-editor/tests/large_file.rs` checks the same work against a time limit on every CI run.
+
+## The CodeEditor widget
+
+`CodeEditor` shows a document with line numbers, the current line, and a blinking caret, and scrolls through files of any length.
+
+![The example editor scrolled to line 4,096 of a 5,000-line file: a light gray gutter on the left with gray line numbers 4096 to 4114, the number 4100 in black; each line reads let row_n = table.row(n); line 4100 has a light gray band and the caret before let; a two-pixel black frame around the editor, which has the focus; a vertical scroll bar on the right with its thumb near the bottom; above the editor, the label First visible line: 4096 of 5000](/img/screenshots/chassis-code-editor.png)
+
+### How it looks
+
+- **The gutter** runs down the left edge on a light gray background. It shows the line numbers of the visible lines, right-aligned, with a gray line between them and the text. The current line's number is black; the others are gray. The gutter is wide enough for the last line's number (at least 34 pixels), so it does not change width as you scroll.
+- **The text** is drawn in black in a monospace font. Tabs advance to the next tab stop: every 4 columns by default.
+- **The current line**, the line holding the caret, has a light gray band across the text area.
+- **The caret** is a 2-pixel black bar. It blinks (500 ms on, 500 ms off) while the editor has the keyboard focus and is hidden otherwise. In outline [drawing mode](../platforms/drawing-modes.md) it does not blink.
+- **The frame** is 1 pixel wide, or 2 pixels while the editor has the focus.
+- **Scroll bars** appear only when needed: the vertical one when there are more lines than fit, and the horizontal one when the widest line does not fit.
+
+### Drawing only what is visible
+
+Laying out and drawing every line of a large file would be slow. Redrawing the whole editor on every keystroke would be wasteful. So the editor lays out and draws only the visible lines, and repaints only what changed:
+
+- It keeps a small pool of line widgets: one for each line that fits, whatever the length of the file. Each line widget shows one line of the document and has a texture of its own.
+- Typing repaints only the edited line. Moving the caret to another line repaints just two lines: the one it leaves and the one it enters. A caret blink repaints only the caret's line.
+- Line `n` always goes to pool slot `n % pool`. When the editor scrolls, the lines still in view keep their textures and only move. Only the lines that scroll into view are drawn.
+- The gutter has its own texture. It is repainted only when you scroll, the current line changes, or the number of lines changes.
+
+```mermaid
+flowchart LR
+    S["EditorState<br/>(document + selection)"] -- "visible lines only" --> E["CodeEditor"]
+    E -- "line n to slot n % pool" --> L["EditorLine textures"]
+    E -- "first line, current line" --> G["Gutter"]
+    W["wheel, scroll bars"] --> E
+    E -- "ViewportChanged" --> A["your callback"]
+```
+
+The editor's parts are ordinary widgets, like those of every [composite](../guides/composite-widgets.md). You can get them by name, or through these methods:
+
+| Method | Part | Name |
+|---|---|---|
+| `gutter()` | The `Gutter` with the line numbers | `"gutter"` |
+| `text_area()` | The pool of `EditorLine` widgets, one per visible line | `"line:0"`, `"line:1"`, … |
+| `scroll_bars()` | The vertical and horizontal `ScrollBar`s | `"vertical"`, `"horizontal"` |
+
+### Using it
+
+The editor's default font is the family `MONOSPACE_FAMILY`. Before the first frame, call `register_monospace(engine.fonts())` to register a monospace font from the system under that name. It looks for DejaVu Sans Mono, Liberation Mono, or FreeMono on Linux, SF Mono or Andale Mono on macOS, and Consolas or Courier New on Windows. If none is found, the default font is registered under the name instead, so text is still drawn. To use your own font, register it under `MONOSPACE_FAMILY`, or pass it to `CodeEditor::font`.
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::{CodeEditor, register_monospace};
+use pushrod::engine::Engine;
+use pushrod::geometry::size;
+use pushrod_sdl2::WindowSettings;
+
+fn main() -> Result<(), pushrod::error::Error> {
+    let mut engine: Engine = Engine::new(size(620, 420), 60);
+
+    register_monospace(engine.fonts());
+
+    let text: String = (1..=5_000)
+        .map(|n| format!("    let row_{n} = table.row({n});\n"))
+        .collect();
+    let editor = engine.add_widget(
+        CodeEditor::from_text(&text)
+            .tab_width(4)
+            .at(20, 20)
+            .size(580, 380),
+    );
+
+    // offset.y is the first visible line, counted from zero.
+    engine.on_viewport_change(editor, |_, _ui, offset| {
+        println!("first visible line: {}", offset.y + 1);
+    });
+
+    pushrod_sdl2::run(engine, WindowSettings::new("Editor", size(620, 420)), ())
+}
+```
+
+| Method | Does |
+|---|---|
+| `CodeEditor::new()`, `CodeEditor::from_text(text)` | Creates an editor, empty or on some text, with the caret at the start. |
+| `at(x, y)`, `size(w, h)` | Places and sizes it. The line pool is sized for the height. |
+| `max_visible_lines(n)` | Reserves line widgets for `n` visible lines, so the editor can be made taller later. |
+| `tab_width(n)`, `set_tab_width(n)` | Sets the columns between tab stops (4 by default). |
+| `font(font)`, `set_font(font)` | Sets the code font. The line numbers use the same family at 11 points. |
+| `line_height(px)`, `set_line_height(px)` | Sets the height of each line (18 pixels by default). |
+| `execute(command)`, `apply(transaction)`, `set_selection(selection)` | Edits the text or moves the selection (see [Commands](#commands)), then scrolls the caret into view. |
+| `set_text(text)`, `text()` | Replaces or reads the whole text. |
+| `editor()` | The `EditorState`: the document and the selection. |
+| `first_visible_line()`, `visible_lines()`, `scroll_to_line(line)` | Reads or changes the vertical scroll position. |
+| `horizontal_offset()`, `set_horizontal_offset(px)` | Reads or changes the horizontal scroll position. |
+| `current_line()`, `line_count()` | The caret's line and the number of lines. |
+
+Typed text is inserted at the caret while the editor has the focus. Other keys, mouse selection, and the clipboard are not handled yet.
+
+### How it responds
+
+| Event emitted | When | Application callback |
+|---|---|---|
+| `ViewportChanged { id, offset }` | The editor scrolled: by the wheel, a scroll bar, `scroll_to_line`, or to keep the caret in view. `offset.y` is the first visible line (`first_visible_line()`); `offset.x` is the horizontal scroll in pixels. | `on_viewport_change(..)` |
+
+The wheel scrolls 3 lines per notch, and a trackpad's fractions of a line add up until they make a whole line. At the top or bottom of the file, the wheel event passes on to a scrolling parent.
+
+### The example
+
+```sh
+cargo run -p chassis-code-editor --example editor
+```
+
+The example opens a 5,000-line file. Scroll with the wheel or the scroll bars, and type to insert text. The label above the editor shows the first visible line. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`.
+
+The editor is built by default. To depend on the editing core alone, without Pushrod, turn off the `view` feature: `chassis-code-editor = { version = "0.1", default-features = false }`.

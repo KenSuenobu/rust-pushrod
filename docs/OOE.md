@@ -182,7 +182,7 @@ Then checkpoint **176**: Chassis M3, form designer complete.
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 180 | ✅ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
-| 181 | ⬜ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
+| 181 | ✅ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
 | 182 | ⬜ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
 | 183 | ⬜ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
 | 184 | ⬜ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
@@ -484,7 +484,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 178 | ✅ [#88](https://github.com/KenSuenobu/rust-pushrod/issues/88) | 2.19 · `pushrod` | ? | Context menus |
 | 179 | ✅ [#443](https://github.com/KenSuenobu/rust-pushrod/issues/443) | 2.26 · `pushrod` | ? | Text field context menu: Cut, Copy, Paste, Delete, Select All |
 | 180 | ✅ [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) | 11.1 · `pushrod` | ? | Chassis: Code editor crate and editing core |
-| 181 | ⬜ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
+| 181 | ✅ [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) | 11.2 · `pushrod` | ? | Chassis: Code editor view: gutter, visible-line rendering, caret |
 | 182 | ⬜ [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) | 11.3 · `pushrod` | ? | Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods |
 | 183 | ⬜ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
 | 184 | ⬜ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
@@ -3440,10 +3440,10 @@ Property inspector, events menu and indicators, handler creation, and the code v
 
 **Show on video:**
 
-- [ ] Smooth scrolling through a 5,000-line file
-- [ ] Typing repaints only the edited line
-- [ ] Sharp at 1x and 2x (1.10)
-- [ ] Line numbers and current-line band as in the mockup
+- [x] Smooth scrolling through a 5,000-line file
+- [x] Typing repaints only the edited line
+- [x] Sharp at 1x and 2x (1.10)
+- [x] Line numbers and current-line band as in the mockup
 
 ### Step 182: Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods
 

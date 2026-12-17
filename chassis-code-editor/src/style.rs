@@ -1,0 +1,198 @@
+//! The look the [`CodeEditor`](crate::CodeEditor) shares between its parts: sizes, colors, the
+//! monospace font, and tab expansion.
+//!
+//! The values follow the mockup of the code editor view (`docs/mockups/11.2-1.png`): a light
+//! gray gutter with gray line numbers (the current one black), a light band on the current line,
+//! and a two-pixel caret.
+
+use pushrod::color::{Color, FontStyle};
+use pushrod::font::{Font, FontRegistry};
+use std::path::Path;
+
+/// The family name the editor's default font asks for. [`register_monospace`] registers a
+/// monospace font from the system under this name.
+pub const MONOSPACE_FAMILY: &str = "Chassis Monospace";
+
+/// The size of the code font, in points.
+pub const CODE_FONT_SIZE: u16 = 13;
+
+/// The size of the line numbers' font, in points.
+pub const NUMBER_FONT_SIZE: u16 = 11;
+
+/// The default height of one line, in pixels.
+pub const DEFAULT_LINE_HEIGHT: u32 = 18;
+
+/// The default number of columns a tab advances to.
+pub const DEFAULT_TAB_WIDTH: usize = 4;
+
+/// The width of the caret, in pixels.
+pub const CARET_WIDTH: u32 = 2;
+
+/// The space between a line's left edge (where the current-line band starts) and its text.
+pub const TEXT_PADDING: i32 = 6;
+
+/// The space between the editor's frame and the first line, in pixels.
+pub const TOP_PADDING: u32 = 2;
+
+/// How far in from the editor's edges the parts start: room for the two-pixel focused frame.
+pub const INSET: u32 = 2;
+
+/// The gutter's background.
+pub const GUTTER_COLOR: Color = Color::RGB(236, 236, 236);
+
+/// The line between the gutter and the text.
+pub const SEPARATOR_COLOR: Color = Color::RGB(200, 200, 200);
+
+/// The color of every line number but the current line's.
+pub const NUMBER_COLOR: Color = Color::RGB(150, 150, 150);
+
+/// The band behind the current line.
+pub const CURRENT_LINE_COLOR: Color = Color::RGB(244, 244, 244);
+
+/// How the editor estimates a character's width before anything is drawn: this fraction of the
+/// font size (a typical monospace advance). Only the horizontal scroll range uses it; text and
+/// the caret are placed with the font's real measurements.
+pub const CHAR_WIDTH_EM: f32 = 0.6;
+
+/// Monospace fonts [`register_monospace`] looks for, in order: Linux, macOS, then Windows.
+const SYSTEM_MONOSPACE: &[&str] = &[
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeMono.ttf",
+    "/System/Library/Fonts/SFNSMono.ttf",
+    "/System/Library/Fonts/Supplemental/Andale Mono.ttf",
+    "C:\\Windows\\Fonts\\consola.ttf",
+    "C:\\Windows\\Fonts\\cour.ttf",
+];
+
+/// Returns the editor's default code font: [`MONOSPACE_FAMILY`] at [`CODE_FONT_SIZE`] points.
+///
+/// # Returns
+///
+/// The font. Call [`register_monospace`] once at startup so the family resolves to a file.
+pub fn code_font() -> Font {
+    Font::new(MONOSPACE_FAMILY, CODE_FONT_SIZE, FontStyle::NORMAL)
+}
+
+/// Registers a monospace font from the system under [`MONOSPACE_FAMILY`], so the editor's
+/// default font can be drawn. Call it once, before the first frame, with the engine's registry
+/// (`engine.fonts()`).
+///
+/// The first file found among the usual places on Linux, macOS, and Windows is used. When none
+/// exists, the registry's default font is registered under the name instead, so the text is
+/// still drawn (in a proportional font). An application that ships its own font registers it
+/// under [`MONOSPACE_FAMILY`] instead, or gives the editor another font with
+/// [`CodeEditor::set_font`](crate::CodeEditor::set_font).
+///
+/// # Arguments
+///
+/// * `fonts` - The registry to add the family to.
+///
+/// # Returns
+///
+/// The path of the system font registered, or `None` when the default font stands in.
+pub fn register_monospace(fonts: &FontRegistry) -> Option<String> {
+    for path in SYSTEM_MONOSPACE {
+        if Path::new(path).is_file() && fonts.load(MONOSPACE_FAMILY, path).is_ok() {
+            return Some((*path).to_string());
+        }
+    }
+
+    if let Some(source) = fonts.source(&Font::default()) {
+        let registered = match source {
+            pushrod::font::FontSource::Path(path) => fonts.load(MONOSPACE_FAMILY, path),
+            pushrod::font::FontSource::Bytes(bytes) => {
+                fonts.load_bytes(MONOSPACE_FAMILY, bytes.to_vec())
+            }
+            _ => Ok(()),
+        };
+
+        if let Err(error) = registered {
+            log::warn!("[style::register_monospace] No monospace font: {error}");
+        }
+    }
+
+    None
+}
+
+/// Expands the tabs in a line to spaces, each tab advancing to the next multiple of
+/// `tab_width` columns. Columns are counted in characters.
+///
+/// # Arguments
+///
+/// * `line` - The line's text, without its line ending.
+/// * `tab_width` - The columns between tab stops; `0` counts as `1`.
+///
+/// # Returns
+///
+/// The line as it is drawn.
+///
+/// # Examples
+///
+/// ```
+/// use chassis_code_editor::style::expand_tabs;
+///
+/// assert_eq!(expand_tabs("\tx", 4), "    x");
+/// assert_eq!(expand_tabs("ab\tc", 4), "ab  c");
+/// ```
+pub fn expand_tabs(line: &str, tab_width: usize) -> String {
+    if !line.contains('\t') {
+        return line.to_string();
+    }
+
+    let tab_width = tab_width.max(1);
+    let mut out = String::with_capacity(line.len() + tab_width);
+    let mut column = 0;
+
+    for c in line.chars() {
+        if c == '\t' {
+            let spaces = tab_width - column % tab_width;
+
+            out.extend(std::iter::repeat_n(' ', spaces));
+            column += spaces;
+        } else {
+            out.push(c);
+            column += 1;
+        }
+    }
+
+    out
+}
+
+/// Returns how many columns a line takes once its tabs are expanded.
+///
+/// # Arguments
+///
+/// * `line` - The line's text.
+/// * `tab_width` - The columns between tab stops; `0` counts as `1`.
+///
+/// # Returns
+///
+/// The number of columns, in characters.
+pub fn display_columns(line: &str, tab_width: usize) -> usize {
+    let tab_width = tab_width.max(1);
+
+    line.chars().fold(0, |column, c| {
+        if c == '\t' {
+            column + tab_width - column % tab_width
+        } else {
+            column + 1
+        }
+    })
+}
+
+/// Returns the number of decimal digits in a line number.
+///
+/// # Arguments
+///
+/// * `n` - The number.
+///
+/// # Returns
+///
+/// The digit count, at least `1`.
+pub fn digits(n: usize) -> usize {
+    n.checked_ilog10().map_or(1, |d| d as usize + 1)
+}
