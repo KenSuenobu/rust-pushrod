@@ -8,7 +8,7 @@ description: The chassis-code-editor crate, which Chassis uses to edit code — 
 
 Chassis's **Code** tab edits each form's handler file in an embedded code editor. The editor is its own crate, `chassis-code-editor`, so any Pushrod application can use it, not only Chassis.
 
-The crate is built in layers. The first layer is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. The second layer is the **`CodeEditor` widget** (see [The CodeEditor widget](#the-codeeditor-widget) below), which draws the line numbers, the visible lines, the current line, and the caret, with [syntax highlighting](#syntax-highlighting). The [Code editor API](./code-editor-api.md) lets Chassis insert, find, and protect generated code. A later release adds find and replace for the user.
+The crate is built in layers. The first layer is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. The second layer is the **`CodeEditor` widget** (see [The CodeEditor widget](#the-codeeditor-widget) below), which draws the line numbers, the visible lines, the current line, and the caret, with [syntax highlighting](#syntax-highlighting). The [Code editor API](./code-editor-api.md) lets Chassis insert, find, and protect generated code. [Find](#find) searches the text from a bar in the editor's upper right; a later release adds regular expressions and replace.
 
 ```mermaid
 flowchart LR
@@ -312,7 +312,7 @@ While the editor has the focus, it takes every standard editing key and mouse ge
 | **Ctrl+C**, **Ctrl+X**, **Ctrl+V** | Copies, cuts, or pastes, through the backend's clipboard. A paste is one edit, and its Windows line endings become `\n`. |
 | **Ctrl+Z**, **Ctrl+Y** (or **Ctrl+Shift+Z**) | Undo and redo, on the editor's own history (see [Undo and redo](#undo-and-redo)). |
 
-**Ctrl+Tab** and **Escape** are not handled, so the keyboard can always leave the editor and close a dialog.
+**Ctrl+F** opens the [find bar](#find). **Ctrl+Tab** is not handled, so the keyboard can always leave the editor, and **Escape** is left to a dialog unless the find bar is open.
 
 | Mouse | Does |
 |---|---|
@@ -348,6 +348,7 @@ flowchart LR
 | `TextChanged { id }` | The user edited the text: typing, deleting, a paste, a cut, or an indent. Each edit is one transaction. | `on_text_change(id, ..)` |
 | `SelectionChanged { id }` | The user moved the caret or changed the selection, with no edit. | `on_selection_change(id, ..)`, `on_event(..)` |
 | `EditorTextChanged { id, range, replaced }` | Posted with every `TextChanged`. `range` is the byte range of the new text after the edit, and `replaced` is the range it replaced before. | `on_custom::<EditorTextChanged, _>(..)` |
+| `FindChanged { id, matches }` | The search text or an option of the [find bar](#find) changed, or editing changed the number of matches. `matches` is the new count. | `on_custom::<FindChanged, _>(..)` |
 | `EditorSelectionChanged { id, range, caret }` | Posted with every `SelectionChanged`. `range` is the selected byte range, and `caret` is the end that moved. | `on_custom::<EditorSelectionChanged, _>(..)` |
 
 Pushrod's own `TextChanged` and `SelectionChanged` events carry only the widget's ID, so the editor also posts the two custom events, which carry the range. They go to the application only. Changes made by calling `execute`, `apply`, or `set_selection` emit none of these. The [Code editor API](./code-editor-api.md#how-it-responds) methods report their changes.
@@ -384,6 +385,67 @@ cargo run -p chassis-code-editor --example editor
 The example opens a 5,000-line file, highlighted as Rust. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`. Add `--top` to show the top of the file, and `--plain` to leave the text unhighlighted: that is how the before and after pictures in [Syntax highlighting](#syntax-highlighting) were taken.
 
 The editor is built by default. To depend on the editing core alone, without Pushrod, turn off the `view` feature: `chassis-code-editor = { version = "0.1", default-features = false }`.
+
+## Find
+
+**Ctrl+F** (**Cmd+F** on macOS) opens a find bar in the editor's upper right corner. It is the same size and in the same place as in the picture below: a [text field](../widgets/text-field.md) for the search text, the match count (`1 of 4`), previous and next [glyph buttons](../widgets/glyph-button.md), and a close button.
+
+![The code editor with the find bar open in its upper right: the search text name in a text field, the count 1 of 4, an up and a down arrow button, and a close button. In the text, the first name, on line 3, is selected in black, and the other three are outlined in gray](/img/screenshots/chassis-code-editor-find.png)
+
+The search runs as you type. Every match is outlined, and the current one is selected and scrolled into view. If text is selected when you press **Ctrl+F**, and it is one short line, it becomes the search text.
+
+| Key | Does |
+|---|---|
+| **Ctrl+F** | Opens the bar and puts the focus in its field. |
+| **Return**, **F3** | The next match. After the last one it wraps to the first. |
+| **Shift+Return**, **Shift+F3** | The previous match. Before the first it wraps to the last. |
+| **Alt+C** | Turns match case on or off (while the editor has the focus). |
+| **Alt+W** | Turns whole word on or off (while the editor has the focus). |
+| **Escape** | Closes the bar and puts the focus back in the editor, with the current match still selected. |
+
+Return, F3, and Escape work in the search field and in the editor. In the editor, Return still starts a new line; only the field steps with it. By default the search ignores case and finds parts of words. **Match case** compares letters exactly. **Whole word** keeps a match only when no letter, digit, or `_` touches it. The search text is one line: it never matches across a line ending.
+
+The search runs on the rope one line at a time, so it never copies the document, and it stops at 10,000 matches (`MAX_MATCHES`), so even a one-letter search of a large file stays quick. When the text is edited, the matches are searched again before the next frame.
+
+The editor posts `FindChanged { id, matches }` (to the application only) whenever the search text or an option changes, or an edit changes the number of matches. Moving to a match emits `SelectionChanged` and posts an `EditorSelectionChanged`, as any selection change does.
+
+```mermaid
+flowchart LR
+  K["Ctrl+F"] --> B[Find bar]
+  B -- search text, options --> F["FindState::search"]
+  D[Document] --> F
+  F --> M["matches"]
+  M -- outlined --> L[EditorLine]
+  M -- current match --> S[Selection]
+  F -- FindChanged --> A[application callbacks]
+```
+
+The same find is available from code, for a tool or a test:
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::{CodeEditor, FindOptions};
+
+fn main() {
+    let mut editor = CodeEditor::from_text("name = name_of(Name)");
+
+    // Opens the bar and searches; the match count is known at once.
+    editor.set_find_text("name");
+    assert_eq!(editor.find_match_count(), 3);
+
+    // Stepping wraps around, and selects the match.
+    assert_eq!(editor.find_next(), Some(7..11));
+    assert_eq!(editor.find_previous(), Some(0..4));
+    assert_eq!(editor.find_previous(), Some(15..19));
+
+    editor.set_find_options(FindOptions { match_case: true, whole_word: true });
+    assert_eq!(editor.find_options(), FindOptions { match_case: true, whole_word: true });
+
+    editor.close_find();
+    assert!(!editor.is_find_open());
+}
+```
+
+`FindState` and `find_all` do the same search without a widget, on a `Document`. The bar's parts are in `CodeEditorParts` (`find_panel`, `find_field`, `find_previous`, `find_next`, `find_close`); the example editor shows the match count in its second label.
 
 ## Syntax highlighting
 

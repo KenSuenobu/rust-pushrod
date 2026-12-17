@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.22] - 2026-12-16
+
+### Added
+
+- [#147] CodeEditor find bar: Ctrl+F, match count, stepping, options [kenji]
+
 ## [1.0.21] - 2026-12-16
 
 ### Added

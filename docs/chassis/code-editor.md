@@ -257,9 +257,9 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### Acceptance criteria
 
-- [ ] Matches update as the search text changes
-- [ ] Stepping wraps around the file
-- [ ] Escape returns focus to the editor at the current match
+- [x] Matches update as the search text changes
+- [x] Stepping wraps around the file
+- [x] Escape returns focus to the editor at the current match
 
 ### Depends on
 
@@ -269,6 +269,8 @@ Requires [11.3](https://github.com/KenSuenobu/rust-pushrod/issues/144), [2.6 Tex
 
 - **Modules:** `chassis-code-editor/src/find.rs (new)`
 - **Stack:** Rust
+
+**Status:** done (#147). `chassis-code-editor/src/find.rs` (`FindState`, `FindOptions`, `find_all`, `MAX_MATCHES`) searches the rope line by line with match-case and whole-word options and steps with wrap-around; the `CodeEditor` opens a find bar (a panel with the count, a `TextField`, and previous, next, and close `GlyphButton`s, sized and placed as in the mockup) with Ctrl+F, outlines the matches, selects and reveals the current one, steps with Return/Shift+Return and F3/Shift+F3, toggles the options with Alt+C and Alt+W while the editor has the focus, closes with Escape, and posts `FindChanged`. API: `open_find`, `close_find`, `set_find_text`, `find_next`, `find_previous`, `find_matches`, `set_find_options`. Docs: `pushrod-docs/docs/chassis/code-editor.md`.
 
 ## 11.7: Code editor auto-indent and bracket matching
 

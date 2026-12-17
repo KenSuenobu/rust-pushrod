@@ -69,6 +69,39 @@ pub const SELECTION_COLOR: Color = Color::BLACK;
 /// The color of selected text.
 pub const SELECTED_TEXT_COLOR: Color = Color::WHITE;
 
+/// The color of the outline around each match of the find bar's search.
+pub const MATCH_OUTLINE_COLOR: Color = Color::RGB(90, 90, 90);
+
+/// The find bar's width, in pixels.
+pub const FIND_WIDTH: u32 = 254;
+
+/// The find bar's height, in pixels.
+pub const FIND_HEIGHT: u32 = 30;
+
+/// The space between the find bar and the editor's upper right corner, as `(right, top)`.
+pub const FIND_MARGIN: (i32, i32) = (8, 6);
+
+/// The find bar's search field: its left edge and top in the bar, its width, and its height.
+pub const FIND_FIELD: (i32, i32, u32, u32) = (6, 4, 140, 22);
+
+/// Where the match count is drawn in the find bar, as `(left, top)`.
+pub const FIND_COUNT: (i32, i32) = (152, 7);
+
+/// The side of the find bar's square glyph buttons, in pixels.
+pub const FIND_BUTTON: u32 = 18;
+
+/// The left edges of the find bar's previous, next, and close buttons, in the bar.
+pub const FIND_BUTTON_X: [i32; 3] = [196, 214, 232];
+
+/// The top edge of the find bar's buttons, in the bar.
+pub const FIND_BUTTON_Y: i32 = 6;
+
+/// The size of the font the find bar's match count is drawn in.
+pub const FIND_FONT_SIZE: u16 = 12;
+
+/// The longest selection, in bytes, Ctrl+F puts into the search field.
+pub const FIND_PREFILL_LIMIT: usize = 100;
+
 /// The thickness of the line under an input method's composition text, in pixels.
 pub const COMPOSITION_UNDERLINE: u32 = 1;
 
