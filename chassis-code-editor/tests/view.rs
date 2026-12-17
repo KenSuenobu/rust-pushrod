@@ -591,3 +591,28 @@ fn the_parts_are_found_by_name() {
     assert_eq!(f.engine.widgets().part(id, "horizontal"), Some(horizontal));
     assert_eq!(f.engine.widgets().part(id, "line:0"), Some(lines[0]));
 }
+
+#[test]
+fn the_view_undoes_a_typed_word_in_one_step_and_groups_generated_edits() {
+    let mut editor = CodeEditor::new();
+    editor.set_text("fn main() {}");
+
+    for letter in ["a", "b", "c"] {
+        editor.execute(Command::Insert(letter.into()));
+    }
+    assert_eq!(editor.undo().len(), 3);
+    assert_eq!(editor.text(), "fn main() {}");
+    assert_eq!(editor.redo().len(), 3);
+    assert_eq!(editor.text(), "abcfn main() {}");
+
+    editor.grouped(|editor| {
+        editor
+            .apply(Transaction::new().insert(0, "// a\n"))
+            .unwrap();
+        editor
+            .apply(Transaction::new().insert(0, "// b\n"))
+            .unwrap();
+    });
+    editor.undo();
+    assert_eq!(editor.text(), "abcfn main() {}");
+}
