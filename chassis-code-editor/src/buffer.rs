@@ -256,6 +256,33 @@ impl Document {
         self.rope.byte_slice(start..end).to_string()
     }
 
+    /// Returns the bytes from `offset` to the end of the rope chunk that holds it, without
+    /// copying: a parser reads the whole text this way, a chunk at a time.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - Any byte offset; it need not be on a character boundary.
+    ///
+    /// # Returns
+    ///
+    /// The bytes from `offset` on, at least one unless `offset` is at or past the end, where
+    /// they are empty.
+    ///
+    /// ```
+    /// use chassis_code_editor::Document;
+    ///
+    /// let document = Document::from_text("fn main() {}");
+    /// assert_eq!(document.chunk_at(3), b"main() {}");
+    /// assert!(document.chunk_at(99).is_empty());
+    /// ```
+    pub fn chunk_at(&self, offset: usize) -> &[u8] {
+        if offset >= self.len() {
+            return &[];
+        }
+        let (chunk, start, _, _) = self.rope.chunk_at_byte(offset);
+        &chunk.as_bytes()[offset - start..]
+    }
+
     /// Returns the text in `range`.
     ///
     /// # Arguments

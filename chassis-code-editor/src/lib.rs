@@ -15,13 +15,18 @@
 //! - [`History`] keeps every edit so [`EditorState::undo`] and [`EditorState::redo`] can revert
 //!   it: consecutive typing is one step, and Chassis's generated edits can be grouped with the
 //!   designer change that caused them ([`EditorState::grouped`]).
+//! - [`Highlighter`] highlights the text with tree-sitter, re-parsing only what each edit
+//!   touched. Rust is built in; [`register_language`] adds others (see the [`highlight`]
+//!   module).
 //!
 //! The **view** (the `view` feature, on by default) is the [`CodeEditor`] widget built on the
 //! core: a [`Gutter`] of line numbers, the visible lines, the current line, and a blinking caret.
 //! It lays out and draws only the visible lines, each in a texture of its own, so typing
 //! repaints one line and scrolling a 5,000-line file stays smooth. It takes the keyboard, the
 //! mouse, the clipboard, and input methods as a code editor should (see the [`input`] module),
-//! and reports every edit and selection with its range. Build with `default-features = false`
+//! and reports every edit and selection with its range. With a language set
+//! ([`CodeEditor::set_language`]) the visible lines are drawn in the colors of a
+//! [`HighlightTheme`]. Build with `default-features = false`
 //! for the core alone.
 //!
 //! ```
@@ -43,6 +48,7 @@ pub mod buffer;
 pub mod command;
 #[cfg(feature = "view")]
 pub mod gutter;
+pub mod highlight;
 pub mod history;
 #[cfg(feature = "view")]
 pub mod input;
@@ -57,6 +63,12 @@ pub use buffer::{Document, EditError, Position};
 pub use command::{AppliedEdit, Command, DEFAULT_PAGE_LINES, EditorState, Movement};
 #[cfg(feature = "view")]
 pub use gutter::Gutter;
+#[cfg(feature = "view")]
+pub use highlight::HighlightTheme;
+pub use highlight::{
+    HighlightError, HighlightKind, HighlightSpan, Highlighter, ParseStats, RUST, register_language,
+    registered_languages,
+};
 pub use history::{EditKind, History};
 #[cfg(feature = "view")]
 pub use input::{EditorSelectionChanged, EditorTextChanged};

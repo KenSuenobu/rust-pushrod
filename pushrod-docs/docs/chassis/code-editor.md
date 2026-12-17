@@ -1,14 +1,14 @@
 ---
 sidebar_position: 3
 title: Code editor
-description: The chassis-code-editor crate, which Chassis uses to edit code — its editing core (the Document that holds the text, the Selection, Transactions, and the commands that insert, delete, move, and select) and the CodeEditor widget that draws the gutter, the visible lines, the current line, and the caret.
+description: The chassis-code-editor crate, which Chassis uses to edit code — its editing core (the Document that holds the text, the Selection, Transactions, and the commands that insert, delete, move, and select) and the CodeEditor widget that draws the gutter, the visible lines, the current line, and the caret, with tree-sitter syntax highlighting.
 ---
 
 # Code editor
 
 Chassis's **Code** tab edits each form's handler file in an embedded code editor. The editor is its own crate, `chassis-code-editor`, so any Pushrod application can use it, not only Chassis.
 
-The crate is built in layers. The first layer is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. The second layer is the **`CodeEditor` widget** (see [The CodeEditor widget](#the-codeeditor-widget) below), which draws the line numbers, the visible lines, the current line, and the caret. Later releases add syntax highlighting, find, and the API Chassis uses for generated code.
+The crate is built in layers. The first layer is the **editing core**: the text, the selection, and the commands that change them. It has no drawing code and does not depend on Pushrod's engine or on a backend, so it is tested on its own. The second layer is the **`CodeEditor` widget** (see [The CodeEditor widget](#the-codeeditor-widget) below), which draws the line numbers, the visible lines, the current line, and the caret, with [syntax highlighting](#syntax-highlighting). Later releases add find and the API Chassis uses for generated code.
 
 ```mermaid
 flowchart LR
@@ -200,12 +200,12 @@ The example opens a 100,000-line file, then makes 20,000 edits in the middle of 
 
 `CodeEditor` shows a document with line numbers, the current line, and a blinking caret, and scrolls through files of any length.
 
-![The example editor scrolled to line 4,096 of a 5,000-line file: a light gray gutter on the left with gray line numbers 4096 to 4114, the number 4100 in black; each line reads let row_n = table.row(n); line 4100 has a light gray band and the caret before let; a two-pixel black frame around the editor, which has the focus; a vertical scroll bar on the right with its thumb near the bottom; above the editor, the label First visible line: 4096 of 5000](/img/screenshots/chassis-code-editor.png)
+![The example editor scrolled to line 4,096 of a 5,000-line file: a light gray gutter on the left with gray line numbers 4096 to 4114, the number 4100 in black; each line reads let row_n = table.row(n), with let in blue and the numbers in brown; line 4100 has a light gray band and the caret before let; a two-pixel black frame around the editor, which has the focus; a vertical scroll bar on the right with its thumb near the bottom; above the editor, the label First visible line: 4096 of 5000](/img/screenshots/chassis-code-editor.png)
 
 ### How it looks
 
 - **The gutter** runs down the left edge on a light gray background. It shows the line numbers of the visible lines, right-aligned, with a gray line between them and the text. The current line's number is black; the others are gray. The gutter is wide enough for the last line's number (at least 34 pixels), so it does not change width as you scroll.
-- **The text** is drawn in black in a monospace font. Tabs advance to the next tab stop: every 4 columns by default.
+- **The text** is drawn in black in a monospace font, or in [syntax colors](#syntax-highlighting) once a language is set. Tabs advance to the next tab stop: every 4 columns by default.
 - **The current line**, the line holding the caret, has a light gray band across the text area.
 - **The caret** is a 2-pixel black bar. It blinks (500 ms on, 500 ms off) while the editor has the keyboard focus and is hidden otherwise. In outline [drawing mode](../platforms/drawing-modes.md) it does not blink.
 - **The frame** is 1 pixel wide, or 2 pixels while the editor has the focus.
@@ -287,6 +287,8 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `first_visible_line()`, `visible_lines()`, `scroll_to_line(line)` | Reads or changes the vertical scroll position. |
 | `horizontal_offset()`, `set_horizontal_offset(px)` | Reads or changes the horizontal scroll position. |
 | `current_line()`, `line_count()` | The caret's line and the number of lines. |
+| `language(name)`, `set_language(Some(name))`, `get_language()` | Sets or reads the language the text is highlighted as (see [Syntax highlighting](#syntax-highlighting)). Plain text by default. |
+| `highlight_theme(theme)`, `set_highlight_theme(theme)`, `get_highlight_theme()` | Sets or reads the syntax colors. |
 
 ### Keyboard and mouse
 
@@ -379,6 +381,109 @@ The wheel scrolls 3 lines per notch, and a trackpad's fractions of a line add up
 cargo run -p chassis-code-editor --example editor
 ```
 
-The example opens a 5,000-line file. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`.
+The example opens a 5,000-line file, highlighted as Rust. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`. Add `--top` to show the top of the file, and `--plain` to leave the text unhighlighted: that is how the before and after pictures in [Syntax highlighting](#syntax-highlighting) were taken.
 
 The editor is built by default. To depend on the editing core alone, without Pushrod, turn off the `view` feature: `chassis-code-editor = { version = "0.1", default-features = false }`.
+
+## Syntax highlighting
+
+The editor highlights code with [tree-sitter](https://tree-sitter.github.io/). Rust, the language Chassis generates, is built in. Other languages can be registered. Text is plain until a language is set:
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::{CodeEditor, RUST};
+
+fn main() {
+    let mut editor = CodeEditor::from_text("fn main() {\n    let answer = 42;\n}\n").language(RUST);
+    assert_eq!(editor.get_language(), Some(RUST));
+
+    // Back to plain text.
+    editor.set_language(None).unwrap();
+}
+```
+
+**Before: plain text**
+
+![The example editor at the top of its file with no language set: every character is black, from the comment on line 1 through fn on_save_clicked, the let and if lines, the string Please enter a name., return, and the 0 on line 8](/img/screenshots/chassis-code-editor-plain.png)
+
+**After: highlighted as Rust**
+
+![The same editor highlighted as Rust: the comment on line 1 is gray; fn, mut, let, if, and return are blue; the function name on_save_clicked is purple; the string Please enter a name. is green; the numbers are brown; names, types, method calls, and punctuation stay black](/img/screenshots/chassis-code-editor-highlighted.png)
+
+### What is colored
+
+Each piece of highlighted text is one of six kinds (`HighlightKind`). A `HighlightTheme` gives each kind one flat text color; everything else stays in the text color (black).
+
+| Kind | Capture | Rust examples | Standard color |
+|---|---|---|---|
+| `Keyword` | `@keyword` | `fn`, `let`, `if`, `mut`, `return`, `true` | blue, `RGB(30, 60, 140)` |
+| `String` | `@string` | `"text"`, `'c'`, `r"raw"` | green, `RGB(40, 110, 50)` |
+| `Number` | `@number` | `0`, `4096`, `1.5` | brown, `RGB(150, 60, 40)` |
+| `Comment` | `@comment` | `// note`, `/* block */` | gray, `RGB(120, 120, 120)` |
+| `Function` | `@function` | the name in `fn on_save_clicked(…)` | purple, `RGB(90, 50, 120)` |
+| `Type` | `@type` | `AppState`, `u32` | the text color, black |
+
+In the built-in Rust highlighting, only function names where they are defined are colored. Method calls, variables, constants, and punctuation stay black, so the few colors that remain stand out. To change a color, start from `HighlightTheme::STANDARD` (also `HighlightTheme::default()`):
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::{CodeEditor, HighlightKind, HighlightTheme, RUST};
+use pushrod::color::Color;
+
+fn main() {
+    let theme = HighlightTheme::STANDARD.with(HighlightKind::Type, Color::RGB(0, 100, 100));
+    let editor = CodeEditor::from_text("struct AppState;").language(RUST).highlight_theme(theme);
+
+    assert_eq!(editor.get_highlight_theme().type_name, Color::RGB(0, 100, 100));
+}
+```
+
+### Staying correct while typing
+
+Highlighting has to follow every keystroke, but parsing the whole file at each one would be slow. The editor keeps a `Highlighter` that does three things:
+
+- **Each edit updates the parse tree in place.** Every transaction (typing, paste, undo, and programmatic edits) is applied to the highlighter's copy of the text and to its tree-sitter tree. The copy shares its storage with the editor's rope, so it costs almost nothing.
+- **The next frame re-parses incrementally.** tree-sitter reuses every part of the old tree the edit did not touch. A run of edits before the next frame costs one parse. Typing a quote or `/*` correctly turns the rest of the text into a string or a comment, and closing it turns the text back.
+- **Only the visible lines are styled.** The highlights query runs over the bytes of the visible lines, not the whole file. Each line's colors are part of what its texture shows, so a line is repainted only when its colors change.
+
+```mermaid
+flowchart LR
+    T["Transaction"] -- "edit" --> H["Highlighter<br/>(text copy + tree edit)"]
+    H -- "next frame" --> P["incremental parse"]
+    P -- "query, visible lines only" --> S["HighlightSpans per line"]
+    S -- "HighlightTheme" --> L["EditorLine textures"]
+```
+
+`Highlighter::stats()` counts the full and incremental parses (`CodeEditor::highlighter()` gives the editor's), which is how the tests check that an edit does not re-parse from scratch. Setting the language or the whole text (`set_text`) parses from scratch.
+
+### Adding a language
+
+Register a language once, at startup, with `register_language(name, grammar, highlights_query)`, then select it by name:
+
+- `grammar` is a tree-sitter `Language`. Grammar crates export one as `LANGUAGE`; turn it into a `Language` with `.into()`.
+- `highlights_query` is a [tree-sitter query](https://tree-sitter.github.io/tree-sitter/using-parsers/queries/) whose captures name the kinds in the table above. A dotted capture counts as its first part, so `@function.method` is a function. Other captures, such as `@variable`, are ignored, so a grammar's own `highlights.scm` can often be used as it is.
+- Where captures overlap, the innermost node wins; for the same node, the pattern written first wins.
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::{CodeEditor, HighlightError, register_language, registered_languages};
+
+fn main() {
+    // A second Rust highlighting that colors only comments and strings.
+    register_language(
+        "rust-quiet",
+        tree_sitter_rust::LANGUAGE.into(),
+        "(line_comment) @comment\n(block_comment) @comment\n(string_literal) @string",
+    )
+    .unwrap();
+    assert!(registered_languages().contains(&"rust-quiet".to_string()));
+
+    let mut editor = CodeEditor::from_text("// note\nlet greeting = \"hi\";").language("rust-quiet");
+    assert_eq!(editor.get_language(), Some("rust-quiet"));
+
+    // An unknown name is an error, and the language stays as it was.
+    let error = editor.set_language(Some("cobol")).unwrap_err();
+    assert_eq!(error, HighlightError::UnknownLanguage("cobol".into()));
+}
+```
+
+`register_language` returns `HighlightError::Query` when the query does not compile against the grammar (for example, it names a node the grammar does not have), and `HighlightError::Grammar` when the grammar was built for an incompatible tree-sitter. Registering a name again replaces it; editors already using it keep the old version until their language is set again. The builder `language(name)` logs an unknown name and leaves the text plain; `set_language` returns the error. The built-in Rust query is `chassis_code_editor::highlight::RUST_HIGHLIGHTS`.
+
+Highlighting adds no events: it follows the edits the editor already reports.

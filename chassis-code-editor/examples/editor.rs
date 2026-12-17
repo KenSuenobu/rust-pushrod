@@ -1,5 +1,5 @@
 //! Opens a 5,000-line file in a `CodeEditor`: line numbers, the visible lines, the current line,
-//! and a blinking caret.  Scroll with the wheel or the scroll bars; type, select with the keys or
+//! a blinking caret, and Rust syntax highlighting.  Scroll with the wheel or the scroll bars; type, select with the keys or
 //! the mouse (double-click a word, triple-click a line, drag), indent with Tab, and use the
 //! clipboard.  The labels above the editor show the first visible line, from `ViewportChanged`,
 //! and the range of the last edit or selection, from `EditorTextChanged` and
@@ -10,10 +10,12 @@
 //! ```
 //!
 //! With `--screenshot <file.png>` it draws one frame without a window instead, scrolled to line
-//! 4,096 with the caret on line 4,100, and saves it: the picture on the documentation site.
+//! 4,096 with the caret on line 4,100, and saves it: the picture on the documentation site. Add
+//! `--top` to show the top of the file instead, and `--plain` to leave the text unhighlighted
+//! (the before and after pictures of highlighting).
 
 use chassis_code_editor::{
-    CodeEditor, EditorSelectionChanged, EditorTextChanged, Selection, register_monospace,
+    CodeEditor, EditorSelectionChanged, EditorTextChanged, RUST, Selection, register_monospace,
 };
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
@@ -81,7 +83,7 @@ fn viewport_label(first: usize) -> String {
 /// # Returns
 ///
 /// The editor's ID.
-fn build(engine: &mut Engine) -> WidgetId {
+fn build(engine: &mut Engine, highlight: bool) -> WidgetId {
     register_monospace(engine.fonts());
 
     let half = (WINDOW_W - 40) / 2;
@@ -91,12 +93,16 @@ fn build(engine: &mut Engine) -> WidgetId {
             .at(20 + half as i32, 16)
             .size(half, 20),
     );
-    let editor = engine.add_widget(
-        CodeEditor::from_text(&sample_text())
-            .tab_width(4)
-            .at(20, 44)
-            .size(WINDOW_W - 40, WINDOW_H - 64),
-    );
+    let mut editor = CodeEditor::from_text(&sample_text())
+        .tab_width(4)
+        .at(20, 44)
+        .size(WINDOW_W - 40, WINDOW_H - 64);
+
+    if highlight {
+        editor = editor.language(RUST);
+    }
+
+    let editor = engine.add_widget(editor);
 
     engine.on_viewport_change(editor, move |_, ui, offset| {
         if let Some(text) = ui.widgets().get_as_mut::<Text>(label) {
@@ -117,16 +123,19 @@ fn build(engine: &mut Engine) -> WidgetId {
     editor
 }
 
-/// Draws one frame, scrolled to line 4,096 with the caret on line 4,100, and saves it.
+/// Draws one frame, scrolled to line 4,096 with the caret on line 4,100 (or at the top of the
+/// file), and saves it.
 ///
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
+/// * `top` - Show the top of the file, with the caret on line 3.
+/// * `highlight` - Highlight the text as Rust.
 ///
 /// # Errors
 ///
 /// Returns an error when SDL2 cannot start or the file cannot be written.
-fn screenshot(path: &str) -> Result<(), pushrod::error::Error> {
+fn screenshot(path: &str, top: bool, highlight: bool) -> Result<(), pushrod::error::Error> {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
         if std::env::var_os("SDL_VIDEODRIVER").is_none() {
@@ -140,17 +149,18 @@ fn screenshot(path: &str) -> Result<(), pushrod::error::Error> {
 
     let window = size(WINDOW_W, WINDOW_H);
     let mut engine: Engine = Engine::new(window, 30);
-    let editor = build(&mut engine);
+    let editor = build(&mut engine, highlight);
     let mut backend = Sdl2Backend::new(&WindowSettings::new("Code editor", window))?;
 
     backend.set_fonts(engine.fonts().clone());
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut ());
 
     if let Some(widget) = engine.widgets().get_as_mut::<CodeEditor>(editor) {
-        let caret = widget.editor().document().line_start(4_099) + 4;
+        let (line, first) = if top { (2, 0) } else { (4_099, 4_095) };
+        let caret = widget.editor().document().line_start(line) + 4;
 
         widget.set_selection(Selection::caret_at(caret));
-        widget.scroll_to_line(4_095);
+        widget.scroll_to_line(first);
     }
 
     for _ in 0..3 {
@@ -163,7 +173,8 @@ fn screenshot(path: &str) -> Result<(), pushrod::error::Error> {
     backend.save_screenshot(path)
 }
 
-/// Opens the editor window, or saves a screenshot with `--screenshot <file.png>`.
+/// Opens the editor window, or saves a screenshot with `--screenshot <file.png>` (and
+/// optionally `--top` and `--plain`).
 ///
 /// # Errors
 ///
@@ -174,12 +185,14 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     if let Some(at) = args.iter().position(|a| a == "--screenshot") {
         let path = args.get(at + 1).map_or("code-editor.png", String::as_str);
 
-        return screenshot(path);
+        let flag = |name: &str| args.iter().any(|a| a == name);
+
+        return screenshot(path, flag("--top"), !flag("--plain"));
     }
 
     let mut engine: Engine = Engine::new(size(WINDOW_W, WINDOW_H), 60);
 
-    build(&mut engine);
+    build(&mut engine, true);
     pushrod_sdl2::run(
         engine,
         WindowSettings::new("Chassis code editor", size(WINDOW_W, WINDOW_H)),
