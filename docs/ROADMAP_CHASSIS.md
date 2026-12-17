@@ -1078,6 +1078,8 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Documentation.** `pushrod-docs/docs/chassis/inspector.md` ("The inspector", Chassis group, update).
 
+**Status:** done (#188). `chassis/src/inspector/editors.rs`: `editor_of` gives each property its editor: drag values for the position and size, a text field that takes `@strings.NAME`, bounded number fields, choice buttons for the cursor, registered fonts, and the resource file's images and icons, the color swatch and hex field, and the behavior flags as grouped check boxes (`FLAGS`). References are stored by resource ID (`edit_record`). The extra-widgets property grid gains `PropertyEditor::Drag` and marks text that is not valid without applying it (`PropertyGrid::invalid`). Tests: `chassis/tests/property_editors.rs`, `pushrod-extra-widgets/tests/property_grid.rs`. Docs: `pushrod-docs/docs/chassis/inspector.md`, `pushrod-docs/docs/extra-widgets/property-grid.md`.
+
 ### 4.4: Names and IDs
 
 *Issue [#191](https://github.com/KenSuenobu/rust-pushrod/issues/191) · Chassis M4: inspector, events, and code*
