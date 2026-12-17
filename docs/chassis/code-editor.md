@@ -296,9 +296,9 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### Acceptance criteria
 
-- [ ] Return after '{' indents one level
-- [ ] Typing '}' on a blank line outdents it
-- [ ] Matching brackets boxed; brackets in strings ignored
+- [x] Return after '{' indents one level
+- [x] Typing '}' on a blank line outdents it
+- [x] Matching brackets boxed; brackets in strings ignored
 
 ### Depends on
 
@@ -308,6 +308,8 @@ Requires [11.3](https://github.com/KenSuenobu/rust-pushrod/issues/144), [11.5](h
 
 - **Modules:** `chassis-code-editor/src/indent.rs (new)`
 - **Stack:** Rust
+
+**Status:** done (#148). `chassis-code-editor/src/indent.rs` (`IndentUnit`, `new_line`, `close_bracket`, `match_bracket`) holds the rules; `EditorState` adds `Command::NewLine` (Return: keeps the line's indentation, one `IndentUnit` deeper after an opening bracket, and splits `{|}` onto three lines), `Command::Type` (a closing bracket typed on a line of only indentation outdents it), and `indent_unit`/`set_indent_unit` per document. `Highlighter::is_code` uses the parse tree so brackets in strings, character literals, and comments are ignored. The `CodeEditor` boxes the bracket next to the caret and its partner with a 1 px outline (`matching_brackets`) and adds `set_indent_unit`. Example: `examples/editor.rs`. Docs: `pushrod-docs/docs/chassis/code-editor.md`.
 
 ## 11.8: Code editor API for the Chassis designer
 

@@ -10,6 +10,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use crate::api::Annotations;
 use crate::buffer::{Document, EditError};
 use crate::history::{EditKind, History};
+use crate::indent::{self, IndentUnit};
 use crate::selection::Selection;
 use crate::transaction::Transaction;
 
@@ -94,6 +95,12 @@ pub enum Command {
     SelectWordAt(usize),
     /// Selects the line at a byte offset, with its line ending (a triple-click).
     SelectLineAt(usize),
+    /// Return: replaces the selection with a line ending and the indentation of the line, one
+    /// level deeper after an opening bracket (see the [`indent`] module).
+    NewLine,
+    /// Types text as the keyboard does: the same as [`Command::Insert`], except that a closing
+    /// bracket typed on a line of only indentation outdents the line by one level.
+    Type(String),
 }
 
 /// An edit made to an [`EditorState`]: what changed, how to undo it, and the selections around
@@ -137,6 +144,8 @@ pub struct EditorState {
     history: History,
     /// The guarded ranges and decorations, moved with every edit.
     annotations: Annotations,
+    /// What one level of indentation is in this document.
+    indent_unit: IndentUnit,
     /// Why the command being run was refused, while [`EditorState::try_execute`] runs it.
     refused: Option<EditError>,
 }
@@ -169,6 +178,7 @@ impl EditorState {
             page_lines: DEFAULT_PAGE_LINES,
             history: History::new(),
             annotations: Annotations::default(),
+            indent_unit: IndentUnit::default(),
             refused: None,
         }
     }
@@ -274,9 +284,34 @@ impl EditorState {
     /// [`EditError::Guarded`] when the command would change text inside a guarded range; the
     /// text and the selection are then unchanged.
     pub fn try_execute(&mut self, command: Command) -> Result<Option<AppliedEdit>, EditError> {
+        self.try_execute_in(command, &mut |_| true)
+    }
+
+    /// Runs `command` like [`EditorState::try_execute`], knowing which text is code.
+    ///
+    /// [`Command::NewLine`] and [`Command::Type`] look at the brackets next to the caret; a
+    /// bracket inside a string or a comment is no bracket, which only a parse tree knows.
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command to run.
+    /// * `is_code` - Says whether a byte offset is code (not inside a string or a comment).
+    ///
+    /// # Returns
+    ///
+    /// As for [`EditorState::try_execute`].
+    ///
+    /// # Errors
+    ///
+    /// [`EditError::Guarded`] when the command would change text inside a guarded range.
+    pub fn try_execute_in(
+        &mut self,
+        command: Command,
+        is_code: &mut dyn FnMut(usize) -> bool,
+    ) -> Result<Option<AppliedEdit>, EditError> {
         self.refused = None;
 
-        let edit = self.run(command);
+        let edit = self.run(command, is_code);
 
         match self.refused.take() {
             Some(error) => Err(error),
@@ -321,11 +356,16 @@ impl EditorState {
     /// # Arguments
     ///
     /// * `command` - The command to run.
+    /// * `is_code` - Says whether a byte offset is code (not inside a string or a comment).
     ///
     /// # Returns
     ///
     /// The edit made, or `None`.
-    fn run(&mut self, command: Command) -> Option<AppliedEdit> {
+    fn run(
+        &mut self,
+        command: Command,
+        is_code: &mut dyn FnMut(usize) -> bool,
+    ) -> Option<AppliedEdit> {
         match command {
             Command::Insert(text) => {
                 let range = self.selection.range();
@@ -397,6 +437,36 @@ impl EditorState {
                 self.history.seal();
                 self.selection = Selection::new(range.start, range.end);
                 None
+            }
+            Command::NewLine => {
+                let (transaction, caret) = indent::new_line(
+                    &self.document,
+                    self.selection.range(),
+                    self.indent_unit,
+                    is_code,
+                );
+
+                self.edit_with_caret(transaction, caret)
+            }
+            Command::Type(text) => {
+                let mut chars = text.chars();
+                let closing = chars.next().filter(|_| chars.next().is_none());
+                let outdent = closing
+                    .filter(|_| self.selection.is_empty())
+                    .and_then(|bracket| {
+                        let caret = self.selection.caret();
+
+                        // The indentation before the caret must itself be code.
+                        if caret == 0 || !is_code(caret - 1) {
+                            return None;
+                        }
+                        indent::close_bracket(&self.document, caret, bracket, self.indent_unit)
+                    });
+
+                match outdent {
+                    Some((transaction, caret)) => self.edit_with_caret(transaction, caret),
+                    None => self.run(Command::Insert(text), is_code),
+                }
             }
             Command::SelectLineAt(offset) => {
                 self.history.seal();
@@ -631,6 +701,46 @@ impl EditorState {
         edit.selection_after = self.selection;
         self.history.record(&edit, kind);
         Some(edit)
+    }
+
+    /// Applies a transaction built by a command, and puts the caret where the command says.
+    ///
+    /// # Arguments
+    ///
+    /// * `transaction` - The transaction, built from the current selection.
+    /// * `caret` - The caret's offset in the text after the transaction.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, or `None` when a guarded range refuses it.
+    fn edit_with_caret(&mut self, transaction: Transaction, caret: usize) -> Option<AppliedEdit> {
+        if self.refuses(&transaction) {
+            return None;
+        }
+        let mut edit = self.apply_unrecorded(transaction).ok()?;
+        self.selection = Selection::caret_at(caret.min(self.document.len()));
+        edit.selection_after = self.selection;
+        self.history.record(&edit, EditKind::Other);
+        Some(edit)
+    }
+
+    /// Returns what one level of indentation is in this document.
+    ///
+    /// # Returns
+    ///
+    /// The indent unit: [`IndentUnit::default`] (four spaces) until it is set.
+    pub fn indent_unit(&self) -> IndentUnit {
+        self.indent_unit
+    }
+
+    /// Sets what one level of indentation is in this document, for [`Command::NewLine`] and
+    /// for outdenting a closing bracket. Text already in the document is not changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `unit` - Spaces or a tab.
+    pub fn set_indent_unit(&mut self, unit: IndentUnit) {
+        self.indent_unit = unit;
     }
 
     /// Returns the undo history.

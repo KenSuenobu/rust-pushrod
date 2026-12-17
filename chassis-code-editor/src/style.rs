@@ -72,6 +72,10 @@ pub const SELECTED_TEXT_COLOR: Color = Color::WHITE;
 /// The color of the outline around each match of the find bar's search.
 pub const MATCH_OUTLINE_COLOR: Color = Color::RGB(90, 90, 90);
 
+/// The color of the 1 px box around the bracket next to the caret and its partner, as in the
+/// mockup (`docs/mockups/11.7-1.png`).
+pub const BRACKET_OUTLINE_COLOR: Color = Color::BLACK;
+
 /// The find bar's width, in pixels.
 pub const FIND_WIDTH: u32 = 254;
 

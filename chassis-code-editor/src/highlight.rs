@@ -523,6 +523,44 @@ impl Highlighter {
         }
     }
 
+    /// Says whether a byte offset is code: not inside a string, a character literal, or a
+    /// comment, as the parse tree has it. Bracket matching and auto-indent use it to ignore
+    /// brackets in text.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - A byte offset in the text.
+    ///
+    /// # Returns
+    ///
+    /// `false` when a node holding the byte at `offset` is a string, a character, or a comment
+    /// (by its kind's name); `true` otherwise, and always when no language is set.
+    pub fn is_code(&mut self, offset: usize) -> bool {
+        self.parse();
+
+        let Some(tree) = self.tree.as_ref() else {
+            return true;
+        };
+        let mut node = tree
+            .root_node()
+            .descendant_for_byte_range(offset, offset.saturating_add(1));
+
+        while let Some(current) = node {
+            let kind = current.kind();
+
+            if kind.contains("comment")
+                || kind.contains("string")
+                || kind.contains("char_literal")
+                || kind.contains("character")
+            {
+                return false;
+            }
+            node = current.parent();
+        }
+
+        true
+    }
+
     /// Returns how many times the text was parsed.
     ///
     /// # Returns

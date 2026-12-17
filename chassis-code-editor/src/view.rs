@@ -69,18 +69,19 @@ use crate::command::{AppliedEdit, Command, EditorState};
 use crate::find::{FindOptions, FindState};
 use crate::gutter::{Gutter, gutter_width};
 use crate::highlight::{HighlightError, HighlightTheme, Highlighter};
+use crate::indent::{self, IndentUnit};
 use crate::input::{
     Composition, EditorAction, EditorSelectionChanged, EditorTextChanged, FindChanged, FindKey,
     GuardedEditBlocked, find_key, key_action, normalize_paste, offset_in_line,
 };
 use crate::selection::Selection;
 use crate::style::{
-    CARET_WIDTH, CHAR_WIDTH_EM, COMPOSITION_UNDERLINE, CURRENT_LINE_COLOR, DEFAULT_LINE_HEIGHT,
-    DEFAULT_TAB_WIDTH, FIND_BUTTON, FIND_BUTTON_X, FIND_BUTTON_Y, FIND_COUNT, FIND_FIELD,
-    FIND_FONT_SIZE, FIND_HEIGHT, FIND_MARGIN, FIND_PREFILL_LIMIT, FIND_WIDTH, GUARDED_COLOR,
-    GUTTER_COLOR, HIGHLIGHT_COLOR, INSET, MATCH_OUTLINE_COLOR, NUMBER_COLOR, NUMBER_FONT_SIZE,
-    SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING, TOP_PADDING, code_font, display_columns,
-    expand_tabs,
+    BRACKET_OUTLINE_COLOR, CARET_WIDTH, CHAR_WIDTH_EM, COMPOSITION_UNDERLINE, CURRENT_LINE_COLOR,
+    DEFAULT_LINE_HEIGHT, DEFAULT_TAB_WIDTH, FIND_BUTTON, FIND_BUTTON_X, FIND_BUTTON_Y, FIND_COUNT,
+    FIND_FIELD, FIND_FONT_SIZE, FIND_HEIGHT, FIND_MARGIN, FIND_PREFILL_LIMIT, FIND_WIDTH,
+    GUARDED_COLOR, GUTTER_COLOR, HIGHLIGHT_COLOR, INSET, MATCH_OUTLINE_COLOR, NUMBER_COLOR,
+    NUMBER_FONT_SIZE, SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING, TOP_PADDING, code_font,
+    display_columns, expand_tabs,
 };
 use crate::transaction::Transaction;
 use pushrod::cache::{CacheHint, WidgetCache};
@@ -162,6 +163,8 @@ pub struct EditorLine {
     highlighted: Vec<Range<usize>>,
     /// The byte columns of the find bar's matches, drawn outlined.
     matches: Vec<Range<usize>>,
+    /// The byte columns of the brackets boxed: the one next to the caret and its partner.
+    brackets: Vec<Range<usize>>,
 }
 
 impl EditorLine {
@@ -195,6 +198,7 @@ impl EditorLine {
             guarded: Vec::new(),
             highlighted: Vec::new(),
             matches: Vec::new(),
+            brackets: Vec::new(),
         };
 
         // Each line keeps a texture of its own, so changing one line never repaints another.
@@ -223,7 +227,8 @@ impl EditorLine {
             || self.colors != look.colors
             || self.guarded != look.guarded
             || self.highlighted != look.highlighted
-            || self.matches != look.matches;
+            || self.matches != look.matches
+            || self.brackets != look.brackets;
 
         self.index = Some(index);
         self.text = text;
@@ -238,6 +243,7 @@ impl EditorLine {
         self.guarded = look.guarded;
         self.highlighted = look.highlighted;
         self.matches = look.matches;
+        self.brackets = look.brackets;
 
         if changed {
             self.set_invalidated(true);
@@ -256,6 +262,7 @@ impl EditorLine {
             self.guarded.clear();
             self.highlighted.clear();
             self.matches.clear();
+            self.brackets.clear();
             self.set_invalidated(true);
         }
     }
@@ -354,6 +361,16 @@ impl EditorLine {
     pub fn matched_columns(&self) -> &[Range<usize>] {
         &self.matches
     }
+
+    /// Returns the byte columns of the brackets boxed on the line: the one next to the caret
+    /// and its partner.
+    ///
+    /// # Returns
+    ///
+    /// The columns, in order; empty when no bracket on the line is boxed.
+    pub fn bracket_columns(&self) -> &[Range<usize>] {
+        &self.brackets
+    }
 }
 
 /// How a bound line is drawn, apart from its text.
@@ -381,6 +398,8 @@ struct LineLook {
     highlighted: Vec<Range<usize>>,
     /// The byte columns of the find bar's matches.
     matches: Vec<Range<usize>>,
+    /// The byte columns of the boxed brackets.
+    brackets: Vec<Range<usize>>,
 }
 
 impl Widget for EditorLine {
@@ -476,6 +495,18 @@ impl Widget for EditorLine {
             );
 
             paint::border_rect(p, outline, MATCH_OUTLINE_COLOR, 1);
+        }
+
+        for bytes in &self.brackets {
+            let (x0, x1) = (x_at(p, columns(bytes.start)), x_at(p, columns(bytes.end)));
+            let outline = Rect::new(
+                x0,
+                1,
+                (x1 - x0).max(1) as u32,
+                bounds.h.saturating_sub(2).max(1),
+            );
+
+            paint::border_rect(p, outline, BRACKET_OUTLINE_COLOR, 1);
         }
 
         let colors = match &self.composition {
@@ -777,6 +808,11 @@ pub struct CodeEditor {
     find_open: bool,
     /// What the find bar has to do at the next arrangement.
     find_work: FindWork,
+    /// The brackets boxed: the one next to the caret and its partner, as byte offsets.
+    brackets: Option<(usize, usize)>,
+    /// Whether the boxed brackets must be found again at the next arrangement: the text, the
+    /// caret, or the language changed.
+    brackets_stale: bool,
 }
 
 /// A change made through the API, reported with engine events at the next arrangement.
@@ -884,6 +920,8 @@ impl CodeEditor {
             find: FindState::new(),
             find_open: false,
             find_work: FindWork::default(),
+            brackets: None,
+            brackets_stale: true,
         };
 
         editor.set_behavior(Behavior::FOCUSABLE);
@@ -1046,6 +1084,7 @@ impl CodeEditor {
         self.state.set_page_lines(page);
         self.highlighter.reset(self.state.document());
         self.find_work.refresh = self.find_open;
+        self.brackets_stale = true;
         self.widest = widest_line(text, self.tab_width);
         self.top = 0;
         self.scroll_x = 0;
@@ -1164,6 +1203,7 @@ impl CodeEditor {
     /// [`HighlightError::UnknownLanguage`] when nothing is registered under `name`.
     pub fn set_language(&mut self, name: Option<&str>) -> Result<(), HighlightError> {
         self.highlighter.set_language(name)?;
+        self.brackets_stale = true;
         self.request_arrange_parts();
         Ok(())
     }
@@ -1348,9 +1388,102 @@ impl CodeEditor {
 
         if columns != self.tab_width {
             self.tab_width = columns;
+
+            // Tab and Return indent by a tab's width unless the document indents with tabs.
+            if let IndentUnit::Spaces(_) = self.state.indent_unit() {
+                self.state.set_indent_unit(IndentUnit::Spaces(columns));
+            }
+
             self.widest = widest_line(&self.state.document().text(), columns);
             self.request_arrange_parts();
         }
+    }
+
+    /// Returns what one level of indentation is in the document.
+    ///
+    /// # Returns
+    ///
+    /// The indent unit: the tab width in spaces until [`CodeEditor::set_indent_unit`] is called.
+    pub fn get_indent_unit(&self) -> IndentUnit {
+        self.state.indent_unit()
+    }
+
+    /// Sets what one level of indentation is in the document, as spaces or a tab: what Tab
+    /// inserts and what Return adds after an opening bracket. Text already in the document is
+    /// not changed. [`CodeEditor::set_tab_width`] sets spaces of its own width again.
+    ///
+    /// # Arguments
+    ///
+    /// * `unit` - The indent unit.
+    pub fn set_indent_unit(&mut self, unit: IndentUnit) {
+        self.state.set_indent_unit(unit);
+    }
+
+    /// Sets the indent unit, for chaining; call it after [`CodeEditor::tab_width`].
+    ///
+    /// # Arguments
+    ///
+    /// * `unit` - The indent unit.
+    ///
+    /// # Returns
+    ///
+    /// The editor, for chaining.
+    #[must_use]
+    pub fn indent_unit(mut self, unit: IndentUnit) -> Self {
+        self.set_indent_unit(unit);
+        self
+    }
+
+    /// Returns the brackets boxed: the one next to the caret and its partner.
+    ///
+    /// # Returns
+    ///
+    /// Their byte offsets, the bracket next to the caret first; `None` when the caret is not
+    /// next to a bracket with a partner. Brackets in strings and comments never count when a
+    /// language is set.
+    pub fn matching_brackets(&mut self) -> Option<(usize, usize)> {
+        self.refresh_brackets();
+        self.brackets
+    }
+
+    /// Finds the boxed brackets again when the text, the caret, or the language changed.
+    fn refresh_brackets(&mut self) {
+        if !std::mem::take(&mut self.brackets_stale) {
+            return;
+        }
+
+        let selection = self.state.selection();
+        let highlighter = &mut self.highlighter;
+
+        self.brackets = if selection.is_empty() {
+            indent::match_bracket(self.state.document(), selection.caret(), &mut |offset| {
+                highlighter.is_code(offset)
+            })
+        } else {
+            None
+        };
+    }
+
+    /// Returns the boxed brackets on a line.
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line, from zero.
+    ///
+    /// # Returns
+    ///
+    /// The byte columns of the line's text.
+    fn line_brackets(&self, line: usize) -> Vec<Range<usize>> {
+        let document = self.state.document();
+        let start = document.line_start(line);
+        let end = document.line_end(line);
+
+        self.brackets
+            .into_iter()
+            .flat_map(|(a, b)| [a, b])
+            .filter(|offset| (start..end).contains(offset))
+            .map(|offset| offset - start..offset - start + 1)
+            .collect()
     }
 
     /// Returns the height of each line.
@@ -1528,6 +1661,7 @@ impl CodeEditor {
     /// * `edits` - The edits, in the order they were applied.
     fn follow_edits<'a>(&mut self, edits: impl Iterator<Item = &'a AppliedEdit>) {
         self.find_work.refresh |= self.find_open;
+        self.brackets_stale = true;
 
         for edit in edits {
             if self.highlighter.edit(&edit.transaction).is_err() {
@@ -1540,6 +1674,7 @@ impl CodeEditor {
     /// Restarts the caret's blink and schedules the parts to follow a change to the text or
     /// the selection, scrolling the caret into view.
     fn after_change(&mut self) {
+        self.brackets_stale = true;
         self.caret_on = true;
         self.blink = Duration::ZERO;
         self.reveal = true;
@@ -2526,7 +2661,12 @@ impl CodeEditor {
     fn user_command(&mut self, command: Command, ctx: &mut EventCtx) {
         let before = self.state.selection();
 
-        match self.state.try_execute(command) {
+        let highlighter = &mut self.highlighter;
+
+        match self
+            .state
+            .try_execute_in(command, &mut |offset| highlighter.is_code(offset))
+        {
             Ok(edit) => {
                 self.follow_edits(edit.iter());
                 self.after_change();
@@ -2634,11 +2774,13 @@ impl CodeEditor {
             None => {}
         }
 
-        let indent = " ".repeat(self.tab_width);
+        let unit = self.state.indent_unit();
+        let indent = unit.text();
+        let outdent = unit.columns(self.tab_width);
         let action = {
             let bindings = self.key_bindings.as_ref().unwrap_or(ctx.key_bindings());
 
-            key_action(key, modifiers, bindings, &indent, self.tab_width)
+            key_action(key, modifiers, bindings, &indent, outdent)
         };
         let Some(action) = action else {
             return if matches!(key, Key::Char(_)) {
@@ -3008,7 +3150,7 @@ impl Widget for CodeEditor {
                 self.composition = None;
 
                 if !text.chars().all(char::is_control) {
-                    self.user_command(Command::Insert(text.clone()), ctx);
+                    self.user_command(Command::Type(text.clone()), ctx);
                 } else {
                     self.request_arrange_parts();
                 }
@@ -3218,6 +3360,9 @@ impl Composite for CodeEditor {
         }
 
         let parts = self.typed_parts();
+
+        self.refresh_brackets();
+
         let (vertical_moved, horizontal_moved) = std::mem::take(&mut self.bar_moved);
 
         self.sync_find(cache, &parts, ctx);
@@ -3292,6 +3437,7 @@ impl Composite for CodeEditor {
                             guarded: self.line_guards(line),
                             highlighted: self.line_highlights(line),
                             matches: self.line_matches(line),
+                            brackets: self.line_brackets(line),
                         },
                     );
                 }
