@@ -8,6 +8,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::buffer::{Document, EditError};
+use crate::history::{EditKind, History};
 use crate::selection::Selection;
 use crate::transaction::Transaction;
 
@@ -131,6 +132,8 @@ pub struct EditorState {
     selection: Selection,
     /// How many lines Page Up and Page Down move.
     page_lines: usize,
+    /// The undo and redo stacks.
+    history: History,
 }
 
 impl Default for EditorState {
@@ -159,6 +162,7 @@ impl EditorState {
             document,
             selection: Selection::default(),
             page_lines: DEFAULT_PAGE_LINES,
+            history: History::new(),
         }
     }
 
@@ -200,6 +204,7 @@ impl EditorState {
     /// * `selection` - The new selection; it is [clamped](Selection::clamp) into the document.
     pub fn set_selection(&mut self, selection: Selection) {
         self.selection = selection.clamp(&self.document);
+        self.history.seal();
     }
 
     /// Returns the selected text.
@@ -248,7 +253,16 @@ impl EditorState {
                 if range.is_empty() && text.is_empty() {
                     return None;
                 }
-                self.edit(Transaction::new().replace(range, text))
+                let typing = range.is_empty()
+                    && text != "\n"
+                    && text != "\r\n"
+                    && text.graphemes(true).count() == 1;
+                let kind = if typing {
+                    EditKind::Typing
+                } else {
+                    EditKind::Other
+                };
+                self.edit_as(Transaction::new().replace(range, text), kind)
             }
             Command::DeleteBackward => {
                 let range = if self.selection.is_empty() {
@@ -269,18 +283,21 @@ impl EditorState {
                 self.delete(range)
             }
             Command::Move(movement) => {
+                self.history.seal();
                 let caret = self.target(movement, false);
                 self.selection = Selection::caret_at(caret)
                     .with_preferred_column(self.next_preferred_column(movement));
                 None
             }
             Command::Select(movement) => {
+                self.history.seal();
                 let caret = self.target(movement, true);
                 self.selection = Selection::new(self.selection.anchor(), caret)
                     .with_preferred_column(self.next_preferred_column(movement));
                 None
             }
             Command::SelectAll => {
+                self.history.seal();
                 self.selection = Selection::new(0, self.document.len());
                 None
             }
@@ -298,10 +315,12 @@ impl EditorState {
             Command::Outdent(columns) => self.outdent(columns),
             Command::SelectWordAt(offset) => {
                 let range = self.word_at(offset);
+                self.history.seal();
                 self.selection = Selection::new(range.start, range.end);
                 None
             }
             Command::SelectLineAt(offset) => {
+                self.history.seal();
                 let line = self.document.line_of(offset.min(self.document.len()));
                 let end = if line + 1 < self.document.line_count() {
                     self.document.line_start(line + 1)
@@ -456,6 +475,22 @@ impl EditorState {
     ///
     /// The edit made, or why the transaction is not valid (the document is then unchanged).
     pub fn apply(&mut self, transaction: Transaction) -> Result<AppliedEdit, EditError> {
+        let edit = self.apply_unrecorded(transaction)?;
+
+        self.history.record(&edit, EditKind::Other);
+        Ok(edit)
+    }
+
+    /// Applies a transaction and moves the selection with the text, without recording it.
+    ///
+    /// # Arguments
+    ///
+    /// * `transaction` - The changes, as offsets into the current text.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, or why the transaction is not valid.
+    fn apply_unrecorded(&mut self, transaction: Transaction) -> Result<AppliedEdit, EditError> {
         let selection_before = self.selection;
         let inverse = self.document.apply(&transaction)?;
         self.selection = selection_before.map(&transaction);
@@ -494,10 +529,118 @@ impl EditorState {
     ///
     /// The edit made, with the caret collapsed at the end of the change.
     fn edit(&mut self, transaction: Transaction) -> Option<AppliedEdit> {
-        let mut edit = self.apply(transaction).ok()?;
+        self.edit_as(transaction, EditKind::Other)
+    }
+
+    /// Applies a transaction built by a command and records it in the history.
+    ///
+    /// # Arguments
+    ///
+    /// * `transaction` - The transaction, as for [`EditorState::edit`].
+    /// * `kind` - Whether it is typing, which joins the typing step before it.
+    ///
+    /// # Returns
+    ///
+    /// The edit made, with the caret collapsed at the end of the change.
+    fn edit_as(&mut self, transaction: Transaction, kind: EditKind) -> Option<AppliedEdit> {
+        let mut edit = self.apply_unrecorded(transaction).ok()?;
         self.selection = Selection::caret_at(self.selection.caret().max(self.selection.anchor()));
         edit.selection_after = self.selection;
+        self.history.record(&edit, kind);
         Some(edit)
+    }
+
+    /// Returns the undo history.
+    ///
+    /// # Returns
+    ///
+    /// The history: how many steps there are to undo and redo, and the settings.
+    pub fn history(&self) -> &History {
+        &self.history
+    }
+
+    /// Returns the undo history, to change its pause or limit, or to seal it.
+    ///
+    /// # Returns
+    ///
+    /// The history.
+    pub fn history_mut(&mut self) -> &mut History {
+        &mut self.history
+    }
+
+    /// Undoes the latest step: a word of typing, one deletion, one paste, or one group, and
+    /// puts the selection back as it was before it.
+    ///
+    /// # Returns
+    ///
+    /// The edits made, each with its transaction, the latest edit first; empty when there is
+    /// nothing to undo.
+    pub fn undo(&mut self) -> Vec<AppliedEdit> {
+        let Some((work, selection)) = self.history.pop_undo() else {
+            return Vec::new();
+        };
+
+        self.replay(work, selection)
+    }
+
+    /// Redoes the step last undone and puts the selection back as it was after it.
+    ///
+    /// # Returns
+    ///
+    /// The edits made, earliest first; empty when there is nothing to redo.
+    pub fn redo(&mut self) -> Vec<AppliedEdit> {
+        let Some((work, selection)) = self.history.pop_redo() else {
+            return Vec::new();
+        };
+
+        self.replay(work, selection)
+    }
+
+    /// Applies the transactions of an undo or redo and restores the selection.
+    ///
+    /// # Arguments
+    ///
+    /// * `work` - The transactions, in the order to apply them.
+    /// * `selection` - The selection to restore, clamped into the document.
+    ///
+    /// # Returns
+    ///
+    /// The edits made.
+    fn replay(&mut self, work: Vec<Transaction>, selection: Selection) -> Vec<AppliedEdit> {
+        let edits: Vec<AppliedEdit> = work
+            .into_iter()
+            .filter_map(|transaction| self.apply_unrecorded(transaction).ok())
+            .collect();
+
+        self.selection = selection.clamp(&self.document);
+        edits
+    }
+
+    /// Starts a group: every edit until [`EditorState::end_group`] undoes as one step. Use it
+    /// for the edits Chassis generates along with the designer change that caused them.
+    pub fn begin_group(&mut self) {
+        self.history.begin_group();
+    }
+
+    /// Ends the group started by [`EditorState::begin_group`].
+    pub fn end_group(&mut self) {
+        self.history.end_group();
+    }
+
+    /// Runs `edits` as one undo step.
+    ///
+    /// # Arguments
+    ///
+    /// * `edits` - Makes the edits, with the editor it is given.
+    ///
+    /// # Returns
+    ///
+    /// What `edits` returns.
+    pub fn grouped<R>(&mut self, edits: impl FnOnce(&mut Self) -> R) -> R {
+        self.begin_group();
+        let result = edits(self);
+        self.end_group();
+        result
     }
 
     /// Returns the preferred column the selection keeps after `movement`.

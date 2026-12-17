@@ -3741,6 +3741,8 @@ Undo and redo every edit, with consecutive typing grouped into one step. **Speci
 
 **Dependencies.** Requires 11.1 (#142), 1.15 (#81).
 
+**Status:** done (#145). `chassis-code-editor/src/history.rs` (`History`, `EditKind`) and `EditorState::undo`, `redo`, `grouped`: consecutive typing is one step, and a pause, caret move, deletion, paste, or programmatic edit starts a new one; the selection is restored; groups make Chassis's generated edits undo with the designer change. Ctrl+Z and Ctrl+Y in the `CodeEditor` run on this history, which is the core's own: the core does not depend on the Pushrod engine, so it does not use `UndoStack`.
+
 ### 11.5 (#146): Chassis: Code editor syntax highlighting with tree-sitter
 
 Highlight code incrementally as it is edited, with a small, flat color scheme. **Specification:** [`docs/chassis/code-editor.md`](chassis/code-editor.md).

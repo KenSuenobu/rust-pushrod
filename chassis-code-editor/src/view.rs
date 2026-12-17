@@ -799,6 +799,49 @@ impl CodeEditor {
         Ok(edit)
     }
 
+    /// Undoes the latest step (a word of typing, a deletion, a paste, or a group) and restores
+    /// the selection as it was.  Nothing is emitted.
+    ///
+    /// # Returns
+    ///
+    /// The edits made, latest first; empty when there is nothing to undo.
+    pub fn undo(&mut self) -> Vec<AppliedEdit> {
+        let edits = self.state.undo();
+
+        self.after_change();
+        edits
+    }
+
+    /// Redoes the step last undone and restores the selection as it was after it.  Nothing is
+    /// emitted.
+    ///
+    /// # Returns
+    ///
+    /// The edits made, earliest first; empty when there is nothing to redo.
+    pub fn redo(&mut self) -> Vec<AppliedEdit> {
+        let edits = self.state.redo();
+
+        self.after_change();
+        edits
+    }
+
+    /// Runs `edits` as one undo step, so one undo reverts all of them: the code Chassis
+    /// generates along with the designer change that caused it.  Nothing is emitted.
+    ///
+    /// # Arguments
+    ///
+    /// * `edits` - Makes the edits, with the editor it is given.
+    ///
+    /// # Returns
+    ///
+    /// What `edits` returns.
+    pub fn grouped<R>(&mut self, edits: impl FnOnce(&mut Self) -> R) -> R {
+        self.state.begin_group();
+        let result = edits(self);
+        self.state.end_group();
+        result
+    }
+
     /// Sets the selection and scrolls the caret into view.  Nothing is emitted.
     ///
     /// # Arguments
@@ -1346,6 +1389,30 @@ impl CodeEditor {
         self.report(before, edit.as_ref(), ctx);
     }
 
+    /// Undoes or redoes as the user asked and reports it: `TextChanged` and one
+    /// [`EditorTextChanged`] per edit made, or nothing when there is nothing to undo or redo.
+    ///
+    /// # Arguments
+    ///
+    /// * `redo` - `true` to redo, `false` to undo.
+    /// * `ctx` - Queues the events.
+    fn user_history(&mut self, redo: bool, ctx: &mut EventCtx) {
+        let edits = if redo { self.redo() } else { self.undo() };
+        let id = self.get_id();
+
+        if edits.is_empty() {
+            return;
+        }
+        ctx.emit(Event::TextChanged { id });
+
+        for change in edits
+            .iter()
+            .filter_map(|edit| EditorTextChanged::new(id, edit))
+        {
+            ctx.post(EventTarget::ApplicationOnly, change);
+        }
+    }
+
     /// Moves the selection as the user asked and reports it.
     ///
     /// # Arguments
@@ -1433,8 +1500,8 @@ impl CodeEditor {
             }
             // The engine reads the clipboard only now, and answers with `Event::PasteText`.
             EditorAction::Paste => ctx.request_paste(),
-            EditorAction::Undo => ctx.request_undo(),
-            EditorAction::Redo => ctx.request_redo(),
+            EditorAction::Undo => self.user_history(false, ctx),
+            EditorAction::Redo => self.user_history(true, ctx),
             _ => {}
         }
 
@@ -1695,7 +1762,9 @@ impl Widget for CodeEditor {
             Event::PasteText { text, .. } => {
                 // A paste is one undo step of its own.
                 ctx.end_undo_step();
+                self.state.history_mut().seal();
                 self.user_command(Command::Insert(normalize_paste(text)), ctx);
+                self.state.history_mut().seal();
                 ctx.end_undo_step();
                 Propagation::Stop
             }

@@ -12,6 +12,9 @@
 //!   changes, for typing, paste, undo, and the code Chassis generates.
 //! - [`EditorState`] runs [`Command`]s (insert, delete, move, and select by character, word,
 //!   line, page, and document) and reports each change as an [`AppliedEdit`].
+//! - [`History`] keeps every edit so [`EditorState::undo`] and [`EditorState::redo`] can revert
+//!   it: consecutive typing is one step, and Chassis's generated edits can be grouped with the
+//!   designer change that caused them ([`EditorState::grouped`]).
 //!
 //! The **view** (the `view` feature, on by default) is the [`CodeEditor`] widget built on the
 //! core: a [`Gutter`] of line numbers, the visible lines, the current line, and a blinking caret.
@@ -40,6 +43,7 @@ pub mod buffer;
 pub mod command;
 #[cfg(feature = "view")]
 pub mod gutter;
+pub mod history;
 #[cfg(feature = "view")]
 pub mod input;
 pub mod selection;
@@ -53,6 +57,7 @@ pub use buffer::{Document, EditError, Position};
 pub use command::{AppliedEdit, Command, DEFAULT_PAGE_LINES, EditorState, Movement};
 #[cfg(feature = "view")]
 pub use gutter::Gutter;
+pub use history::{EditKind, History};
 #[cfg(feature = "view")]
 pub use input::{EditorSelectionChanged, EditorTextChanged};
 pub use selection::Selection;

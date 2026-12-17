@@ -24,7 +24,7 @@
 //! | Ctrl+Backspace / Ctrl+Delete | Deletes a word |
 //! | Ctrl+A | Selects all |
 //! | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste, through the backend's clipboard |
-//! | Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) | Undo / redo, through the application's Undo and Redo actions |
+//! | Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) | Undo / redo, on the editor's own [history](crate::history): a typed word is one step |
 //!
 //! Ctrl+Tab is left to the focus order, so the keyboard can always leave the editor.
 //!
@@ -66,9 +66,9 @@ pub enum EditorAction {
     Cut,
     /// Asks the backend for the clipboard text; it arrives as `PasteText`.
     Paste,
-    /// Asks the application to undo.
+    /// Undoes the latest step of the editor's own history.
     Undo,
-    /// Asks the application to redo.
+    /// Redoes the step last undone.
     Redo,
 }
 

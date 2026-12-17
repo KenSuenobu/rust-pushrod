@@ -169,9 +169,9 @@ Undo history of transactions ([11.1](https://github.com/KenSuenobu/rust-pushrod/
 
 ### Acceptance criteria
 
-- [ ] Typing a word and undoing removes the whole word
-- [ ] Undo restores the previous selection
-- [ ] Chassis edits undo as one step
+- [x] Typing a word and undoing removes the whole word
+- [x] Undo restores the previous selection
+- [x] Chassis edits undo as one step
 
 ### Depends on
 
@@ -181,6 +181,8 @@ Requires [11.1](https://github.com/KenSuenobu/rust-pushrod/issues/142), [1.15](h
 
 - **Modules:** `chassis-code-editor/src/history.rs (new)`
 - **Stack:** Rust
+
+**Status:** done (#145). `chassis-code-editor/src/history.rs` (`History`, `EditKind`) and `EditorState::undo`, `redo`, `grouped`: consecutive typing is one step, and a pause, caret move, deletion, paste, or programmatic edit starts a new one; the selection is restored; groups make Chassis's generated edits undo with the designer change. Ctrl+Z and Ctrl+Y in the `CodeEditor` run on this history, which is the core's own: the core does not depend on the Pushrod engine, so it does not use `UndoStack`.
 
 ## 11.5: Code editor syntax highlighting with tree-sitter
 
