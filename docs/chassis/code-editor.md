@@ -40,9 +40,9 @@ A `Document` holding the text in a rope (`ropey`), so edits and line lookups sta
 
 ### Acceptance criteria
 
-- [ ] Edits, moves, and selections covered by unit tests, including multi-byte characters
-- [ ] A 100,000-line file opens and edits without noticeable delay
-- [ ] Core has no dependency on drawing or the backend
+- [x] Edits, moves, and selections covered by unit tests, including multi-byte characters
+- [x] A 100,000-line file opens and edits without noticeable delay
+- [x] Core has no dependency on drawing or the backend
 
 ### Depends on
 
@@ -52,6 +52,8 @@ Requires [1.21](https://github.com/KenSuenobu/rust-pushrod/issues/130), [1.22](h
 
 - **Modules:** `chassis-code-editor/ (new crate)`, `chassis-code-editor/src/buffer.rs (new)`, `chassis-code-editor/src/selection.rs (new)`, `chassis-code-editor/src/command.rs (new)`
 - **Stack:** Rust
+
+**Status:** done (#142). Built directly on `ropey` (no `floem-editor-core`), with `unicode-segmentation` for graphemes and words: `chassis-code-editor/src/buffer.rs` (`Document`, `Position`, `EditError`), `selection.rs` (`Selection`), `transaction.rs` (`Transaction`, `Change`), and `command.rs` (`EditorState`, `Command`, `Movement`, `AppliedEdit`). Tests in `chassis-code-editor/tests/`, including a 100,000-line file; timing example `examples/large_file.rs`. Docs: `pushrod-docs/docs/chassis/code-editor.md`.
 
 ## 11.2: Code editor view: gutter, visible-line rendering, caret
 
