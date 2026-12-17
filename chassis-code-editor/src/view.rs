@@ -25,8 +25,16 @@
 //! * **Scrolling:** the wheel scrolls three lines a notch (a trackpad's fractions add up), and
 //!   the scroll bars scroll by line vertically and by a few characters horizontally.
 //!
+//! * **Input:** the editing keys, mouse selection (click, Shift+click, double- and triple-click,
+//!   drag), the clipboard, and the input method's composition, drawn underlined at the caret.
+//!   Selected text is drawn inverted, white on black. See the [`input`](crate::input) module.
+//!
 //! It emits `ViewportChanged { id, offset }` whenever it scrolls: `offset.y` is the first visible
-//! line ([`CodeEditor::first_visible_line`]) and `offset.x` the horizontal scroll in pixels.
+//! line ([`CodeEditor::first_visible_line`]) and `offset.x` the horizontal scroll in pixels. After
+//! each edit the user makes it emits `TextChanged { id }` and posts an
+//! [`EditorTextChanged`] with the edited range; after the user moves the
+//! caret or the selection it emits `SelectionChanged { id }` and posts an
+//! [`EditorSelectionChanged`].
 //!
 //! ```mermaid
 //! flowchart LR
@@ -40,21 +48,32 @@
 use crate::buffer::EditError;
 use crate::command::{AppliedEdit, Command, EditorState};
 use crate::gutter::{Gutter, gutter_width};
+use crate::input::{
+    Composition, EditorAction, EditorSelectionChanged, EditorTextChanged, key_action,
+    normalize_paste, offset_in_line,
+};
 use crate::selection::Selection;
 use crate::style::{
-    CARET_WIDTH, CHAR_WIDTH_EM, CURRENT_LINE_COLOR, DEFAULT_LINE_HEIGHT, DEFAULT_TAB_WIDTH, INSET,
-    NUMBER_FONT_SIZE, TEXT_PADDING, TOP_PADDING, code_font, display_columns, expand_tabs,
+    CARET_WIDTH, CHAR_WIDTH_EM, COMPOSITION_UNDERLINE, CURRENT_LINE_COLOR, DEFAULT_LINE_HEIGHT,
+    DEFAULT_TAB_WIDTH, INSET, NUMBER_FONT_SIZE, SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING,
+    TOP_PADDING, code_font, display_columns, expand_tabs,
 };
 use crate::transaction::Transaction;
 use pushrod::cache::{CacheHint, WidgetCache};
 use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
-use pushrod::event::{Event, EventCtx, EventMask, Propagation};
+use pushrod::event::{Event, EventCtx, EventMask, EventTarget, Propagation};
 use pushrod::font::Font;
-use pushrod::geometry::{Rect, point, size};
+use pushrod::geometry::{Point, Rect, point, size};
+use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle};
+use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
+use pushrod::registry::PropertyValue;
+use pushrod::text::KeyBindings;
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 /// How many lines one notch of the wheel scrolls.
@@ -65,6 +84,21 @@ pub const HORIZONTAL_STEP_CHARS: u32 = 3;
 
 /// How long the caret stays on, and then off, while it blinks.
 pub const BLINK_INTERVAL: Duration = Duration::from_millis(500);
+
+/// The text a line measures at each paint to learn the font's real character width, which the
+/// mouse and the input method's candidate window use.
+const MEASURE: &str = "0000000000";
+
+/// The part of a line inside the selection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LineSelection {
+    /// The byte column the selection starts at in the line.
+    start: usize,
+    /// The byte column it ends at, at most the end of the line's text.
+    end: usize,
+    /// Whether the line ending is selected too: one more character's width is drawn selected.
+    newline: bool,
+}
 
 /// One visible line of the editor: its text, the current-line band, and the caret.
 ///
@@ -86,15 +120,25 @@ pub struct EditorLine {
     scroll_x: u32,
     tab_width: usize,
     font: Font,
+    /// The part of the line that is selected.
+    selection: Option<LineSelection>,
+    /// The input method's composition, and the byte column of the caret it is drawn at.
+    composition: Option<(usize, Composition)>,
+    /// The width of one character, measured at each paint and shared with the editor.
+    advance: Rc<Cell<f32>>,
 }
 
 impl EditorLine {
     /// Creates an empty line.
     ///
+    /// # Arguments
+    ///
+    /// * `advance` - Where to record the width of one character, measured at each paint.
+    ///
     /// # Returns
     ///
     /// The line, showing nothing until the editor binds it.
-    fn new() -> Self {
+    fn new(advance: Rc<Cell<f32>>) -> Self {
         let mut core = WidgetCore::new(point(0, 0), size(100, DEFAULT_LINE_HEIGHT));
 
         core.set_event_mask(EventMask::POINTER_BUTTONS);
@@ -108,6 +152,9 @@ impl EditorLine {
             scroll_x: 0,
             tab_width: DEFAULT_TAB_WIDTH,
             font: code_font(),
+            selection: None,
+            composition: None,
+            advance,
         };
 
         // Each line keeps a texture of its own, so changing one line never repaints another.
@@ -130,7 +177,9 @@ impl EditorLine {
             || self.caret != look.caret
             || self.scroll_x != look.scroll_x
             || self.tab_width != look.tab_width
-            || self.font != look.font;
+            || self.font != look.font
+            || self.selection != look.selection
+            || self.composition != look.composition;
 
         self.index = Some(index);
         self.text = text;
@@ -139,6 +188,8 @@ impl EditorLine {
         self.scroll_x = look.scroll_x;
         self.tab_width = look.tab_width;
         self.font = look.font;
+        self.selection = look.selection;
+        self.composition = look.composition;
 
         if changed {
             self.set_invalidated(true);
@@ -151,6 +202,8 @@ impl EditorLine {
             self.text.clear();
             self.current = false;
             self.caret = None;
+            self.selection = None;
+            self.composition = None;
             self.set_invalidated(true);
         }
     }
@@ -191,6 +244,25 @@ impl EditorLine {
     pub fn caret_column(&self) -> Option<usize> {
         self.caret
     }
+
+    /// Returns the selected part of the line.
+    ///
+    /// # Returns
+    ///
+    /// The selected byte columns, and whether the line ending is selected too; `None` when
+    /// nothing on the line is selected.
+    pub fn selected_columns(&self) -> Option<(std::ops::Range<usize>, bool)> {
+        self.selection.map(|s| (s.start..s.end, s.newline))
+    }
+
+    /// Returns the input method's composition text drawn on this line.
+    ///
+    /// # Returns
+    ///
+    /// The composition text, or `None` when there is none on this line.
+    pub fn composition_text(&self) -> Option<&str> {
+        self.composition.as_ref().map(|(_, c)| c.text.as_str())
+    }
 }
 
 /// How a bound line is drawn, apart from its text.
@@ -206,6 +278,10 @@ struct LineLook {
     tab_width: usize,
     /// The code font.
     font: Font,
+    /// The selected part of the line.
+    selection: Option<LineSelection>,
+    /// The input method's composition and the caret's byte column, on the caret's line.
+    composition: Option<(usize, Composition)>,
 }
 
 impl Widget for EditorLine {
@@ -228,8 +304,9 @@ impl Widget for EditorLine {
     }
 
     /// Draws the line: a white background (the light band on the current line), the text in
-    /// black with its tabs expanded, and the two-pixel caret. The text is never wrapped; what
-    /// does not fit is cropped at the line's edges.
+    /// black with its tabs expanded, the selection inverted (white on black), the input method's
+    /// composition underlined at the caret, and the two-pixel caret. The text is never wrapped;
+    /// what does not fit is cropped at the line's edges.
     ///
     /// # Arguments
     ///
@@ -247,8 +324,27 @@ impl Widget for EditorLine {
         let left = TEXT_PADDING - self.scroll_x as i32;
 
         paint::fill(p, background);
+        self.advance
+            .set(p.text_width(&text_style, MEASURE) as f32 / MEASURE.len() as f32);
 
-        let shown = expand_tabs(&self.text, self.tab_width);
+        // The text as drawn: the composition goes in at the caret until it is committed.
+        let text = match &self.composition {
+            Some((column, composition)) => {
+                let column = (*column).min(self.text.len());
+                let mut text = self.text.clone();
+
+                text.insert_str(column, &composition.text);
+                text
+            }
+            None => self.text.clone(),
+        };
+        let shown = expand_tabs(&text, self.tab_width);
+        let columns = |byte: usize| display_columns(&text[..byte.min(text.len())], self.tab_width);
+        let x_at = |p: &mut dyn Painter, column: usize| {
+            let prefix: String = shown.chars().take(column).collect();
+
+            left + p.text_width(&text_style, &prefix) as i32
+        };
 
         if !shown.is_empty() {
             // As wide as the text, so it is never wrapped; the texture crops what does not fit.
@@ -262,10 +358,56 @@ impl Widget for EditorLine {
             );
         }
 
-        if let Some(column) = self.caret {
-            let prefix = self.text.get(..column).unwrap_or(&self.text);
-            let before = expand_tabs(prefix, self.tab_width);
-            let x = left + p.text_width(&text_style, &before) as i32 - 1;
+        if let (Some(selection), None) = (self.selection, &self.composition) {
+            let (from, to) = (columns(selection.start), columns(selection.end));
+            let x0 = x_at(p, from);
+            let newline = if selection.newline {
+                p.text_width(&text_style, " ") as i32
+            } else {
+                0
+            };
+            let x1 = x_at(p, to) + newline;
+
+            p.fill_rect(
+                Rect::new(x0, 0, (x1 - x0).max(0) as u32, bounds.h),
+                SELECTION_COLOR,
+            );
+
+            let piece: String = shown.chars().skip(from).take(to - from).collect();
+
+            if !piece.is_empty() {
+                let width = p.text_width(&text_style, &piece) + 2;
+
+                p.text(
+                    Rect::new(x0, 0, width, bounds.h),
+                    &text_style,
+                    SELECTED_TEXT_COLOR,
+                    &piece,
+                );
+            }
+        }
+
+        let mut caret = self.caret;
+
+        if let Some((column, composition)) = &self.composition {
+            let column = (*column).min(self.text.len());
+            let x0 = x_at(p, columns(column));
+            let x1 = x_at(p, columns(column + composition.text.len()));
+
+            p.fill_rect(
+                Rect::new(
+                    x0,
+                    bounds.h.saturating_sub(3) as i32,
+                    (x1 - x0).max(0) as u32,
+                    COMPOSITION_UNDERLINE,
+                ),
+                foreground,
+            );
+            caret = caret.map(|_| column + composition.before_cursor().len());
+        }
+
+        if let Some(byte) = caret {
+            let x = x_at(p, columns(byte)) - 1;
 
             p.fill_rect(
                 Rect::new(x, 1, CARET_WIDTH, bounds.h.saturating_sub(2)),
@@ -357,6 +499,14 @@ pub struct CodeEditor {
     reveal: bool,
     /// The first line and horizontal scroll last reported with `ViewportChanged`.
     reported: (usize, u32),
+    /// The width of one character, as the line widgets last measured it; `0` before any paint.
+    advance: Rc<Cell<f32>>,
+    /// Whether a drag with the left button is selecting text.
+    dragging: bool,
+    /// The input method's composition, drawn at the caret until it is committed.
+    composition: Option<Composition>,
+    /// The editor's own key bindings; `None` uses the application's.
+    key_bindings: Option<KeyBindings>,
 }
 
 impl Default for CodeEditor {
@@ -416,7 +566,9 @@ impl CodeEditor {
 
         core.set_event_mask(
             EventMask::POINTER_BUTTONS
+                | EventMask::POINTER_MOTION
                 | EventMask::SCROLL
+                | EventMask::KEYBOARD
                 | EventMask::TEXT
                 | EventMask::FOCUS
                 | EventMask::TIMER,
@@ -440,6 +592,10 @@ impl CodeEditor {
             bar_moved: (false, false),
             reveal: false,
             reported: (0, 0),
+            advance: Rc::new(Cell::new(0.0)),
+            dragging: false,
+            composition: None,
+            key_bindings: None,
         };
 
         editor.set_behavior(Behavior::FOCUSABLE);
@@ -542,6 +698,33 @@ impl CodeEditor {
         self.line_height = pixels.max(1);
         self.pool = self.pool.max(self.pool_lines(self.get_size().h));
         self
+    }
+
+    /// Gives the editor key bindings of its own, in place of the application's
+    /// (`Engine::set_key_bindings`).
+    ///
+    /// # Arguments
+    ///
+    /// * `bindings` - The bindings; see the [`input`](crate::input) module for the keys a code
+    ///   editor adds to them.
+    ///
+    /// # Returns
+    ///
+    /// The editor, for chaining.
+    #[must_use]
+    pub fn key_bindings(mut self, bindings: KeyBindings) -> Self {
+        self.key_bindings = Some(bindings);
+        self
+    }
+
+    /// Returns the input method's composition (pre-edit) text, shown at the caret until it is
+    /// committed.
+    ///
+    /// # Returns
+    ///
+    /// The composition, or `None` while the input method is not composing.
+    pub fn composition(&self) -> Option<&Composition> {
+        self.composition.as_ref()
     }
 
     /// Returns the editing state: the document and the selection.
@@ -1063,6 +1246,273 @@ impl CodeEditor {
     }
 }
 
+/// Input: keys, the mouse, the clipboard, and the input method.  See the [`input`](crate::input)
+/// module.
+impl CodeEditor {
+    /// Returns the width of one character: as the lines last measured it, or the estimate before
+    /// any line is drawn.
+    ///
+    /// # Returns
+    ///
+    /// The width in pixels, more than zero.
+    fn advance(&self) -> f32 {
+        match self.advance.get() {
+            width if width > 0.0 => width,
+            _ => self.char_width() as f32,
+        }
+    }
+
+    /// Returns the part of a line inside the selection.
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line, from zero.
+    ///
+    /// # Returns
+    ///
+    /// The selected byte columns and whether the line ending is selected, or `None` when
+    /// nothing on the line is selected.
+    fn line_selection(&self, line: usize) -> Option<LineSelection> {
+        let selected = self.state.selection().range();
+        let document = self.state.document();
+        let start = document.line_start(line);
+        let end = document.line_end(line);
+
+        if selected.is_empty() || selected.start > end || selected.end < start {
+            return None;
+        }
+
+        let newline = selected.end > end && line + 1 < document.line_count();
+        let from = selected.start.max(start) - start;
+        let to = selected.end.min(end) - start;
+
+        (from < to || newline).then_some(LineSelection {
+            start: from,
+            end: to,
+            newline,
+        })
+    }
+
+    /// Says whether a point is over the text or the gutter, not the scroll bars.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - The point, in the editor's own coordinates.
+    ///
+    /// # Returns
+    ///
+    /// `true` when a press there places the caret.
+    fn in_text(&self, at: Point) -> bool {
+        let geometry = self.geometry();
+        let right = geometry.text_left + geometry.text_width as i32;
+
+        at.x >= 0 && at.x < right && at.y >= 0 && at.y < geometry.text_bottom as i32
+    }
+
+    /// Returns the place in the text under a point, as a click or a drag finds it.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - The point, in the editor's own coordinates; above or below the visible lines
+    ///   it is on the line just outside them, so a drag scrolls.
+    ///
+    /// # Returns
+    ///
+    /// A byte offset on a grapheme boundary.
+    fn offset_at(&self, at: Point) -> usize {
+        let geometry = self.geometry();
+        let document = self.state.document();
+        let row = (at.y - (INSET + TOP_PADDING) as i32).div_euclid(self.line_height.max(1) as i32);
+        let last = document.line_count() as i64 - 1;
+        let line = (self.top as i64 + i64::from(row)).clamp(0, last) as usize;
+        let x = at.x - geometry.text_left - TEXT_PADDING + self.scroll_x as i32;
+        let column = (x.max(0) as f32 / self.advance()).round() as usize;
+
+        document.line_start(line) + offset_in_line(&document.line(line), column, self.tab_width)
+    }
+
+    /// Runs a command the user gave and reports it: `TextChanged` and an [`EditorTextChanged`]
+    /// for an edit, otherwise `SelectionChanged` and an [`EditorSelectionChanged`] if the
+    /// selection moved.
+    ///
+    /// # Arguments
+    ///
+    /// * `command` - The command.
+    /// * `ctx` - Queues the events.
+    fn user_command(&mut self, command: Command, ctx: &mut EventCtx) {
+        let before = self.state.selection();
+        let edit = self.execute(command);
+
+        self.report(before, edit.as_ref(), ctx);
+    }
+
+    /// Moves the selection as the user asked and reports it.
+    ///
+    /// # Arguments
+    ///
+    /// * `selection` - The new selection.
+    /// * `ctx` - Queues the events.
+    fn user_select(&mut self, selection: Selection, ctx: &mut EventCtx) {
+        let before = self.state.selection();
+
+        self.set_selection(selection);
+        self.report(before, None, ctx);
+    }
+
+    /// Reports what a user action changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `before` - The selection before the action.
+    /// * `edit` - The edit it made, if any.
+    /// * `ctx` - Queues the events.
+    fn report(&self, before: Selection, edit: Option<&AppliedEdit>, ctx: &mut EventCtx) {
+        let id = self.get_id();
+        let after = self.state.selection();
+
+        if let Some(edit) = edit {
+            ctx.emit(Event::TextChanged { id });
+
+            if let Some(change) = EditorTextChanged::new(id, edit) {
+                ctx.post(EventTarget::ApplicationOnly, change);
+            }
+        } else if (before.anchor(), before.caret()) != (after.anchor(), after.caret()) {
+            ctx.emit(Event::SelectionChanged { id });
+            ctx.post(
+                EventTarget::ApplicationOnly,
+                EditorSelectionChanged::new(id, after),
+            );
+        }
+    }
+
+    /// Handles a key press.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifier keys held.
+    /// * `ctx` - The context: the application's key bindings, the clipboard, undo, and events.
+    ///
+    /// # Returns
+    ///
+    /// [`Propagation::Stop`] for the editor's keys and character keys (their text arrives as
+    /// `TextEntered`); [`Propagation::Continue`] for the rest, such as Escape and Ctrl+Tab.
+    fn on_key(&mut self, key: Key, modifiers: Modifiers, ctx: &mut EventCtx) -> Propagation {
+        let indent = " ".repeat(self.tab_width);
+        let action = {
+            let bindings = self.key_bindings.as_ref().unwrap_or(ctx.key_bindings());
+
+            key_action(key, modifiers, bindings, &indent, self.tab_width)
+        };
+        let Some(action) = action else {
+            return if matches!(key, Key::Char(_)) {
+                Propagation::Stop
+            } else {
+                Propagation::Continue
+            };
+        };
+        let selected = !self.state.selection().is_empty();
+
+        match action {
+            EditorAction::Run(command) => self.user_command(command, ctx),
+            EditorAction::Page(command, direction) => {
+                let page = self.visible_lines() as isize;
+
+                self.top = self
+                    .top
+                    .saturating_add_signed(direction * page)
+                    .min(self.max_top());
+                self.user_command(command, ctx);
+            }
+            EditorAction::Copy if selected => ctx.set_clipboard_text(self.state.selected_text()),
+            EditorAction::Cut if selected => {
+                ctx.set_clipboard_text(self.state.selected_text());
+                ctx.end_undo_step();
+                self.user_command(Command::DeleteBackward, ctx);
+                ctx.end_undo_step();
+            }
+            // The engine reads the clipboard only now, and answers with `Event::PasteText`.
+            EditorAction::Paste => ctx.request_paste(),
+            EditorAction::Undo => ctx.request_undo(),
+            EditorAction::Redo => ctx.request_redo(),
+            _ => {}
+        }
+
+        Propagation::Stop
+    }
+
+    /// Handles a left-button press: one click places the caret (Shift+click extends the
+    /// selection) and starts a drag, two select a word, three a line.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - Where, in the editor's own coordinates.
+    /// * `count` - The click count.
+    /// * `ctx` - The context: the modifiers held, and the events.
+    fn on_press(&mut self, at: Point, count: u8, ctx: &mut EventCtx) {
+        let offset = self.offset_at(at);
+
+        match count {
+            0 | 1 => {
+                let anchor = if ctx.modifiers().contains(Modifiers::SHIFT) {
+                    self.state.selection().anchor()
+                } else {
+                    offset
+                };
+
+                self.dragging = true;
+                self.user_select(Selection::new(anchor, offset), ctx);
+            }
+            2 => self.user_command(Command::SelectWordAt(offset), ctx),
+            _ => self.user_command(Command::SelectLineAt(offset), ctx),
+        }
+    }
+
+    /// Replaces the whole text with as small an edit as covers the difference, so the selection
+    /// and the view stay where they were (the engine's undo sets the `text` property this way).
+    /// Nothing is emitted.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The new text.
+    fn replace_all(&mut self, text: &str) {
+        let old = self.state.document().text();
+
+        if old == text {
+            return;
+        }
+
+        let mut prefix = old
+            .bytes()
+            .zip(text.bytes())
+            .take_while(|(a, b)| a == b)
+            .count();
+
+        while !old.is_char_boundary(prefix) {
+            prefix -= 1;
+        }
+
+        let room = old.len().min(text.len()) - prefix;
+        let mut suffix = old
+            .bytes()
+            .rev()
+            .zip(text.bytes().rev())
+            .take(room)
+            .take_while(|(a, b)| a == b)
+            .count();
+
+        while !old.is_char_boundary(old.len() - suffix) {
+            suffix -= 1;
+        }
+
+        let replacement = &text[prefix..text.len() - suffix];
+
+        self.widest = self.widest.max(widest_line(replacement, self.tab_width));
+        // The range comes from the document's own text, on character boundaries, so it applies.
+        let _ = self.apply(Transaction::new().replace(prefix..old.len() - suffix, replacement));
+    }
+}
+
 /// Returns the most columns any line of a text takes, with its tabs expanded.
 ///
 /// # Arguments
@@ -1136,12 +1586,85 @@ impl Widget for CodeEditor {
         true
     }
 
-    /// Inserts typed text, scrolls with the wheel, blinks the caret, and follows the focus.
+    /// Returns where the caret is (after the composition text before the input method's
+    /// cursor), so the platform's candidate window sits next to it.
+    ///
+    /// # Returns
+    ///
+    /// The caret rectangle in the editor's own coordinates, or `None` when the caret's line is
+    /// scrolled out of view.
+    fn text_input_rect(&self) -> Option<Rect> {
+        let line = self.current_line();
+
+        if line < self.top || line >= self.top + self.visible_lines() {
+            return None;
+        }
+
+        let document = self.state.document();
+        let prefix = document
+            .slice(document.line_start(line)..self.state.selection().caret())
+            .unwrap_or_default();
+        let composed = self
+            .composition
+            .as_ref()
+            .map_or(0, |c| c.before_cursor().chars().count());
+        let columns = display_columns(&prefix, self.tab_width) + composed;
+        let x = self.geometry().text_left + TEXT_PADDING - self.scroll_x as i32
+            + (columns as f32 * self.advance()).round() as i32;
+        let y = (INSET + TOP_PADDING + (line - self.top) as u32 * self.line_height) as i32;
+
+        Some(Rect::new(x, y, CARET_WIDTH, self.line_height))
+    }
+
+    /// Returns the editor's properties: the core ones and `text`, the whole text (which the
+    /// engine's undo records).
+    ///
+    /// # Returns
+    ///
+    /// The properties.
+    fn properties(&self) -> Vec<Property> {
+        let mut list = core_properties(self);
+
+        list.push(Property::text("text", self.text()));
+        list
+    }
+
+    /// Sets a property by name: `text` replaces the text with the smallest edit that covers the
+    /// difference (the selection stays put), or a core property.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property name.
+    /// * `value` - The new value.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the value changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Property`](pushrod::error::Error::Property) if there is no such property,
+    /// it is read only, or the value is the wrong kind.
+    fn set_property(&mut self, name: &str, value: &PropertyValue) -> pushrod::error::Result<bool> {
+        match name {
+            "text" => {
+                let text = expect_text(name, value)?.to_string();
+
+                track(self, |w| w.replace_all(&text))
+            }
+            _ => set_core_property(self, name, value),
+        }
+    }
+
+    /// Edits for typed text, keys, the clipboard, and the input method; places the caret and
+    /// selects with the mouse; scrolls with the wheel; blinks the caret; and follows the focus.
+    /// See the [`input`](crate::input) module.
     ///
     /// # Arguments
     ///
     /// * `event` - The event, sent to the editor or bubbling up from a part.
-    /// * `ctx` - The context used to ask for animation ticks and read the drawing mode.
+    /// * `ctx` - The context used to emit events, use the clipboard and undo, ask for animation
+    ///   ticks, and read the drawing mode.
     ///
     /// # Returns
     ///
@@ -1149,7 +1672,62 @@ impl Widget for CodeEditor {
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
         match event {
             Event::TextEntered { text, .. } => {
-                self.execute(Command::Insert(text.clone()));
+                self.composition = None;
+
+                if !text.chars().all(char::is_control) {
+                    self.user_command(Command::Insert(text.clone()), ctx);
+                } else {
+                    self.request_arrange_parts();
+                }
+
+                Propagation::Stop
+            }
+            Event::TextComposing { text, cursor, .. } => {
+                let composition = Composition::new(text, *cursor);
+
+                if composition != self.composition {
+                    self.composition = composition;
+                    self.after_change();
+                }
+
+                Propagation::Stop
+            }
+            Event::PasteText { text, .. } => {
+                // A paste is one undo step of its own.
+                ctx.end_undo_step();
+                self.user_command(Command::Insert(normalize_paste(text)), ctx);
+                ctx.end_undo_step();
+                Propagation::Stop
+            }
+            Event::KeyPressed { key, modifiers, .. } => self.on_key(*key, *modifiers, ctx),
+            Event::PointerPressed {
+                button: MouseButton::Left,
+                position,
+                count,
+                ..
+            } => {
+                let at = point(position.x - ctx.origin().x, position.y - ctx.origin().y);
+
+                if !self.in_text(at) {
+                    return Propagation::Continue;
+                }
+
+                self.on_press(at, *count, ctx);
+                Propagation::Stop
+            }
+            Event::PointerMoved { position, .. } if self.dragging => {
+                let at = point(position.x - ctx.origin().x, position.y - ctx.origin().y);
+                let offset = self.offset_at(at);
+                let anchor = self.state.selection().anchor();
+
+                self.user_select(Selection::new(anchor, offset), ctx);
+                Propagation::Stop
+            }
+            Event::PointerReleased {
+                button: MouseButton::Left,
+                ..
+            } if self.dragging => {
+                self.dragging = false;
                 Propagation::Stop
             }
             Event::Scrolled { precise, .. } => {
@@ -1175,6 +1753,8 @@ impl Widget for CodeEditor {
             }
             Event::FocusLost { .. } => {
                 self.focused = false;
+                self.dragging = false;
+                self.composition = None;
                 self.set_invalidated(true);
                 self.request_arrange_parts();
                 Propagation::Continue
@@ -1234,7 +1814,10 @@ impl Composite for CodeEditor {
     /// * `parts` - Adds the parts.
     fn build(&mut self, parts: &mut PartsBuilder) {
         for i in 0..self.pool {
-            parts.add(format!("line:{i}"), EditorLine::new());
+            parts.add(
+                format!("line:{i}"),
+                EditorLine::new(Rc::clone(&self.advance)),
+            );
         }
 
         parts.add("gutter", Gutter::new());
@@ -1308,6 +1891,7 @@ impl Composite for CodeEditor {
         let caret = self.state.selection().caret();
         let caret_column = caret - self.state.document().line_start(current);
         let show_caret = self.focused && self.caret_on;
+        let composition = self.composition.clone().map(|c| (caret_column, c));
 
         for (slot, &id) in parts.lines.iter().enumerate() {
             let line = self.slot_line(slot);
@@ -1325,6 +1909,8 @@ impl Composite for CodeEditor {
                             scroll_x: self.scroll_x,
                             tab_width: self.tab_width,
                             font: self.font.clone(),
+                            selection: self.line_selection(line),
+                            composition: composition.clone().filter(|_| line == current),
                         },
                     );
                 }

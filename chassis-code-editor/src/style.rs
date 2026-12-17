@@ -49,9 +49,20 @@ pub const NUMBER_COLOR: Color = Color::RGB(150, 150, 150);
 /// The band behind the current line.
 pub const CURRENT_LINE_COLOR: Color = Color::RGB(244, 244, 244);
 
+/// The selection's background: selected text is drawn inverted, white on black, as in the
+/// mockup (`docs/mockups/11.3-1.png`).
+pub const SELECTION_COLOR: Color = Color::BLACK;
+
+/// The color of selected text.
+pub const SELECTED_TEXT_COLOR: Color = Color::WHITE;
+
+/// The thickness of the line under an input method's composition text, in pixels.
+pub const COMPOSITION_UNDERLINE: u32 = 1;
+
 /// How the editor estimates a character's width before anything is drawn: this fraction of the
-/// font size (a typical monospace advance). Only the horizontal scroll range uses it; text and
-/// the caret are placed with the font's real measurements.
+/// font size (a typical monospace advance). Only the horizontal scroll range, and the mouse until
+/// the first line is drawn, use it; text and the caret are placed with the font's real
+/// measurements.
 pub const CHAR_WIDTH_EM: f32 = 0.6;
 
 /// Monospace fonts [`register_monospace`] looks for, in order: Linux, macOS, then Windows.

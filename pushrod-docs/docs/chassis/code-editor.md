@@ -76,6 +76,13 @@ A transaction is refused, with an `EditError`, when a range ends past the end of
 | `Move(movement)` | Moves the caret and selects nothing. |
 | `Select(movement)` | Moves the caret but keeps the anchor, selecting the text between them (**Shift** held). |
 | `SelectAll` | Selects the whole document. |
+| `DeleteTo(movement)` | Deletes the selection, or else the text from the caret to where `movement` takes it (**Ctrl+Backspace** deletes a word back with `DeleteTo(WordLeft)`). |
+| `Indent(unit)` | When the selection spans more than one line, puts `unit` at the start of every line it touches (blank lines are skipped) and keeps the text selected. Otherwise replaces the selection with `unit` (**Tab**). |
+| `Outdent(columns)` | Removes up to `columns` leading spaces, or one leading tab, from every line the selection touches (**Shift+Tab**). |
+| `SelectWordAt(offset)` | Selects the word, run of punctuation, or run of spaces at a byte offset (a **double-click**). At the end of a line it takes the word before. |
+| `SelectLineAt(offset)` | Selects the line at a byte offset, with its line ending (a **triple-click**). |
+
+A selection that ends at the very start of a line does not touch that line, so selecting whole lines and pressing **Tab** indents only those lines.
 
 | `Movement` | Moves the caret |
 |---|---|
@@ -84,6 +91,7 @@ A transaction is refused, with an `EditError`, when a range ends past the end of
 | `LineUp`, `LineDown` | One line, at the preferred column. Moving up from the first line goes to the start of the document; moving down from the last line goes to its end. |
 | `PageUp`, `PageDown` | `page_lines` lines (20 until the view sets it with `set_page_lines`), at the preferred column. |
 | `LineStart`, `LineEnd` | The start of the caret's line, or the end of its text (before the line ending). |
+| `Home` | The first character of the line that is not a space or a tab. From there, the start of the line, so pressing **Home** again toggles between the two. |
 | `DocumentStart`, `DocumentEnd` | The start or end of the document. |
 
 The **preferred column** is counted in graphemes. On its first move up or down, the caret records its column. Later moves up and down aim for that column, so the caret comes back to it after passing through shorter lines. Any other movement or edit clears it.
@@ -234,20 +242,97 @@ fn main() -> Result<(), pushrod::error::Error> {
 | `tab_width(n)`, `set_tab_width(n)` | Sets the columns between tab stops (4 by default). |
 | `font(font)`, `set_font(font)` | Sets the code font. The line numbers use the same family at 11 points. |
 | `line_height(px)`, `set_line_height(px)` | Sets the height of each line (18 pixels by default). |
-| `execute(command)`, `apply(transaction)`, `set_selection(selection)` | Edits the text or moves the selection (see [Commands](#commands)), then scrolls the caret into view. |
+| `execute(command)`, `apply(transaction)`, `set_selection(selection)` | Edits the text or moves the selection (see [Commands](#commands)), then scrolls the caret into view. These emit nothing; only the user's input does. |
+| `key_bindings(bindings)` | Gives the editor its own key bindings instead of the application's (`Engine::set_key_bindings`). |
+| `composition()` | The input method's composition text, while the user is composing. |
 | `set_text(text)`, `text()` | Replaces or reads the whole text. |
 | `editor()` | The `EditorState`: the document and the selection. |
 | `first_visible_line()`, `visible_lines()`, `scroll_to_line(line)` | Reads or changes the vertical scroll position. |
 | `horizontal_offset()`, `set_horizontal_offset(px)` | Reads or changes the horizontal scroll position. |
 | `current_line()`, `line_count()` | The caret's line and the number of lines. |
 
-Typed text is inserted at the caret while the editor has the focus. Other keys, mouse selection, and the clipboard are not handled yet.
+### Keyboard and mouse
+
+While the editor has the focus, it takes every standard editing key and mouse gesture. The editing keys come from Pushrod's `KeyBindings`, so the editor follows the same platform conventions as a text field, and the application can change them in one place. The keys only a code editor has are listed in the `chassis_code_editor::input` module. On macOS, **Cmd** takes the place of **Ctrl**, and **Option** moves by word.
+
+| Key | Does |
+|---|---|
+| **Left**, **Right** | One character. With a selection, to its start or end. |
+| **Up**, **Down** | One line, keeping the column. |
+| **Ctrl+Left**, **Ctrl+Right** | One word. |
+| **Home** | The first non-blank character of the line. Press it again for column 0. |
+| **End** | The end of the line. |
+| **Page Up**, **Page Down** | One page of lines. The view scrolls with the caret. |
+| **Ctrl+Home**, **Ctrl+End** | The start or end of the document (also **Cmd+Up** and **Cmd+Down** on macOS). |
+| **Shift** with any of the above | Extends the selection. |
+| **Tab**, **Shift+Tab** | Indents or outdents the selected lines. With no selection across lines, **Tab** inserts one indent (tab width spaces). |
+| **Return** | Starts a new line. |
+| **Backspace**, **Delete** | Deletes the selection, or one character. |
+| **Ctrl+Backspace**, **Ctrl+Delete** | Deletes a word. |
+| **Ctrl+A** | Selects everything. |
+| **Ctrl+C**, **Ctrl+X**, **Ctrl+V** | Copies, cuts, or pastes, through the backend's clipboard. A paste is one edit, and its Windows line endings become `\n`. |
+| **Ctrl+Z**, **Ctrl+Y** (or **Ctrl+Shift+Z**) | Undo and redo, through the application's Undo and Redo actions (`Engine::add_undo_actions`) or the engine's undo stack. |
+
+**Ctrl+Tab** and **Escape** are not handled, so the keyboard can always leave the editor and close a dialog.
+
+| Mouse | Does |
+|---|---|
+| Click | Places the caret. |
+| **Shift**+click | Extends the selection to the click. |
+| Double-click | Selects the word under the pointer. |
+| Triple-click | Selects the line, with its line ending. |
+| Drag | Selects from the press to the pointer. Dragging above or below the text scrolls. |
+| Wheel | Scrolls 3 lines per notch. |
+
+Selected text is drawn inverted, white on black. A selected line ending is drawn as one more selected character.
+
+**Input methods:** while an input method (for Japanese, Chinese, or Korean, for example) is composing, its text is drawn underlined at the caret, inside the line. The composition is not part of the text and sends no event until the input method commits it, which arrives as typed text. The editor reports its caret to the platform, so the candidate window appears next to it.
+
+```mermaid
+flowchart LR
+  K[keys] --> M[input::key_action]
+  B[KeyBindings] --> M
+  P[mouse] --> O[offset under the pointer]
+  M --> C[Command]
+  O --> C
+  V[clipboard / input method] --> C
+  C --> T[Transaction]
+  T --> E1[TextChanged + EditorTextChanged]
+  C -- selection only --> E2[SelectionChanged + EditorSelectionChanged]
+```
 
 ### How it responds
 
 | Event emitted | When | Application callback |
 |---|---|---|
 | `ViewportChanged { id, offset }` | The editor scrolled: by the wheel, a scroll bar, `scroll_to_line`, or to keep the caret in view. `offset.y` is the first visible line (`first_visible_line()`); `offset.x` is the horizontal scroll in pixels. | `on_viewport_change(..)` |
+| `TextChanged { id }` | The user edited the text: typing, deleting, a paste, a cut, or an indent. Each edit is one transaction. | `on_text_change(id, ..)` |
+| `SelectionChanged { id }` | The user moved the caret or changed the selection, with no edit. | `on_selection_change(id, ..)`, `on_event(..)` |
+| `EditorTextChanged { id, range, replaced }` | Posted with every `TextChanged`. `range` is the byte range of the new text after the edit, and `replaced` is the range it replaced before. | `on_custom::<EditorTextChanged, _>(..)` |
+| `EditorSelectionChanged { id, range, caret }` | Posted with every `SelectionChanged`. `range` is the selected byte range, and `caret` is the end that moved. | `on_custom::<EditorSelectionChanged, _>(..)` |
+
+Pushrod's own `TextChanged` and `SelectionChanged` events carry only the widget's ID, so the editor also posts the two custom events, which carry the range. They go to the application only. Changes made by calling the editor's methods emit none of these.
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::{CodeEditor, EditorSelectionChanged, EditorTextChanged};
+use pushrod::engine::Engine;
+use pushrod::geometry::size;
+
+fn main() {
+    let mut engine: Engine = Engine::new(size(620, 420), 60);
+    let editor = engine.add_widget(CodeEditor::from_text("let name = 1;").size(580, 380));
+
+    engine.on_text_change(editor, |_, _ui| println!("edited"));
+    engine.on_custom::<EditorTextChanged, _>(|_, _ui, _source, edit| {
+        println!("bytes {:?} are new (they replaced {:?})", edit.range, edit.replaced);
+    });
+    engine.on_custom::<EditorSelectionChanged, _>(|_, _ui, _source, selection| {
+        println!("selected bytes {:?}", selection.range);
+    });
+}
+```
+
+`Document::position` turns a byte offset into a line and column.
 
 The wheel scrolls 3 lines per notch, and a trackpad's fractions of a line add up until they make a whole line. At the top or bottom of the file, the wheel event passes on to a scrolling parent.
 
@@ -257,6 +342,6 @@ The wheel scrolls 3 lines per notch, and a trackpad's fractions of a line add up
 cargo run -p chassis-code-editor --example editor
 ```
 
-The example opens a 5,000-line file. Scroll with the wheel or the scroll bars, and type to insert text. The label above the editor shows the first visible line. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`.
+The example opens a 5,000-line file. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`.
 
 The editor is built by default. To depend on the editing core alone, without Pushrod, turn off the `view` feature: `chassis-code-editor = { version = "0.1", default-features = false }`.

@@ -3733,6 +3733,8 @@ Editing with the keyboard and mouse the way users expect from a code editor. **S
 
 **Dependencies.** Requires 11.2 (#143), 1.4 (#20), 1.19 (#112), 9.4 (#96), 9.5 (#97).
 
+**Status:** done (#144). `chassis-code-editor/src/input.rs`: the editing keys from `KeyBindings` plus Up/Down, Page Up/Down, Ctrl+Home/End, Home toggling to the first non-blank, Tab/Shift+Tab indenting selected lines, and Return; click, Shift+click, double- and triple-click, and drag selection; the clipboard through the backend; input-method composition drawn inline; `TextChanged`/`SelectionChanged` with `EditorTextChanged`/`EditorSelectionChanged` carrying the byte ranges.
+
 ### 11.4 (#145): Chassis: Code editor undo and redo
 
 Undo and redo every edit, with consecutive typing grouped into one step. **Specification:** [`docs/chassis/code-editor.md`](chassis/code-editor.md).

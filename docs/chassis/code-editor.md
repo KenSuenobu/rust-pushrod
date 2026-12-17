@@ -138,9 +138,9 @@ Like every widget, it can also receive application-defined custom events in `han
 
 ### Acceptance criteria
 
-- [ ] Every listed key and gesture works
-- [ ] Composition text from an input method appears inline
-- [ ] `TextChanged` and `SelectionChanged` carry the changed range
+- [x] Every listed key and gesture works
+- [x] Composition text from an input method appears inline
+- [x] `TextChanged` and `SelectionChanged` carry the changed range
 
 ### Depends on
 
@@ -150,6 +150,8 @@ Requires [11.2](https://github.com/KenSuenobu/rust-pushrod/issues/143), [1.4](ht
 
 - **Modules:** `chassis-code-editor/src/input.rs (new)`
 - **Stack:** Rust
+
+**Status:** done (#144). `chassis-code-editor/src/input.rs` (`key_action`, `EditorAction`, `offset_in_line`, `Composition`, `EditorTextChanged`, `EditorSelectionChanged`) and new core commands in `command.rs` (`Movement::Home`, `DeleteTo`, `Indent`, `Outdent`, `SelectWordAt`, `SelectLineAt`). Pushrod's `TextChanged { id }` and `SelectionChanged { id }` carry no range, so the editor also posts `EditorTextChanged { id, range, replaced }` and `EditorSelectionChanged { id, range, caret }` to the application. Tests in `chassis-code-editor/tests/input.rs`; the example `examples/editor.rs` shows the ranges. Docs: `pushrod-docs/docs/chassis/code-editor.md`.
 
 ## 11.4: Code editor undo and redo
 

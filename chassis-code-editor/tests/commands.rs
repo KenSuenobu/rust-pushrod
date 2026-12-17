@@ -305,3 +305,107 @@ fn undoing_every_edit_restores_the_text() {
     }
     assert_eq!(editor.document().text(), original);
 }
+
+#[test]
+fn home_toggles_between_the_first_non_blank_and_column_zero() {
+    let mut editor = editor("x\n    let name = 1;", 12);
+    let start = editor.document().line_start(1);
+
+    editor.execute(Command::Move(Movement::Home));
+    assert_eq!(editor.selection().caret(), start + 4);
+    editor.execute(Command::Move(Movement::Home));
+    assert_eq!(editor.selection().caret(), start);
+    editor.execute(Command::Move(Movement::Home));
+    assert_eq!(editor.selection().caret(), start + 4);
+
+    // With Shift it selects up to the first non-blank.
+    editor.set_selection(Selection::caret_at(start + 8));
+    editor.execute(Command::Select(Movement::Home));
+    assert_eq!(editor.selected_text(), "let ");
+}
+
+#[test]
+fn delete_to_removes_a_word_or_the_selection() {
+    let mut editor = editor("let user_name = 1;", 13);
+
+    let edit = editor
+        .execute(Command::DeleteTo(Movement::WordLeft))
+        .unwrap();
+    assert_eq!(editor.document().text(), "let  = 1;");
+    assert_eq!(edit.transaction.changes()[0].range, 4..13);
+
+    editor.execute(Command::DeleteTo(Movement::LineEnd));
+    assert_eq!(editor.document().text(), "let ");
+
+    // Nothing to delete at the end.
+    assert!(
+        editor
+            .execute(Command::DeleteTo(Movement::WordRight))
+            .is_none()
+    );
+}
+
+#[test]
+fn tab_inserts_an_indent_and_indents_selected_lines() {
+    let mut editor = editor("a\nb\n\nc", 0);
+
+    editor.execute(Command::Indent("    ".into()));
+    assert_eq!(editor.document().text(), "    a\nb\n\nc");
+    assert_eq!(editor.selection(), Selection::caret_at(4));
+
+    // From line 0 to the start of line 3: lines 0 to 2 are indented, the blank one is not.
+    let end = editor.document().line_start(3);
+    editor.set_selection(Selection::new(4, end));
+    let edit = editor.execute(Command::Indent("  ".into())).unwrap();
+
+    assert_eq!(editor.document().text(), "      a\n  b\n\nc");
+    assert_eq!(edit.transaction.changes().len(), 2);
+    assert_eq!(editor.selected_text(), "a\n  b\n\n");
+}
+
+#[test]
+fn shift_tab_outdents_spaces_or_one_tab() {
+    let mut editor = EditorState::from_text("      a\n\tb\nc");
+    editor.execute(Command::SelectAll);
+
+    editor.execute(Command::Outdent(4));
+    assert_eq!(editor.document().text(), "  a\nb\nc");
+    editor.execute(Command::Outdent(4));
+    assert_eq!(editor.document().text(), "a\nb\nc");
+    assert!(editor.execute(Command::Outdent(4)).is_none());
+    assert_eq!(editor.selected_text(), "a\nb\nc");
+}
+
+#[test]
+fn a_double_click_selects_a_word_and_a_triple_click_a_line() {
+    let mut editor = EditorState::from_text("let name = ui.text(größe);\nnext");
+
+    editor.execute(Command::SelectWordAt(5));
+    assert_eq!(editor.selected_text(), "name");
+
+    editor.execute(Command::SelectWordAt(21));
+    assert_eq!(editor.selected_text(), "größe");
+
+    // Punctuation runs and spaces are words of their own.
+    editor.execute(Command::SelectWordAt(9));
+    assert_eq!(editor.selected_text(), "=");
+
+    // At the end of a line, the word before it.
+    let end = editor.document().len();
+    editor.execute(Command::SelectWordAt(end));
+    assert_eq!(editor.selected_text(), "next");
+
+    editor.execute(Command::SelectLineAt(3));
+    assert_eq!(editor.selected_text(), "let name = ui.text(größe);\n");
+    editor.execute(Command::SelectLineAt(end));
+    assert_eq!(editor.selected_text(), "next");
+}
+
+#[test]
+fn a_double_click_on_an_empty_line_selects_nothing() {
+    let mut editor = EditorState::from_text("a\n\nb");
+
+    editor.execute(Command::SelectWordAt(2));
+    assert!(editor.selection().is_empty());
+    assert_eq!(editor.selection().caret(), 2);
+}
