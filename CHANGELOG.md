@@ -19,7 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ### Added
 
-- [#150] Code editor documentation, example (open, edit, save), golden images, benchmarks [kenji]
+- [#150] Code editor: example open/save, goldens, 100k-line benchmarks [kenji]
 
 ## [1.0.22] - 2026-12-16
 

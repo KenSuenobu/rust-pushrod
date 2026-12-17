@@ -63,6 +63,17 @@ Every page of [The Pushrod Showcase](../guides/showcase.md) has a golden too, in
 `cargo run -p pushrod-showcase -- --tour --update-golden`. The same tolerance applies, and a mismatch
 writes the same three files to the same directory, so the **golden** job's artifact holds both.
 
+## The code editor
+
+The [code editor](../chassis/code-editor.md#tests-and-golden-images) has its own goldens, one per
+mockup state, in `chassis-code-editor/tests/golden/code-editor-<state>.png`. Its test reuses this
+harness:
+
+```bash
+PUSHROD_GOLDEN=1 cargo test -p chassis-code-editor --test golden
+UPDATE_GOLDEN=1 cargo test -p chassis-code-editor --test golden
+```
+
 ## Update the goldens
 
 After an intended change to how a widget looks, regenerate, then **look at the changed PNGs**

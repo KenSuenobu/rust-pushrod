@@ -12,6 +12,7 @@
 //! Open a file with `--file <path>` (without it the example edits a generated sample); edit it, and
 //! press Ctrl+S (Cmd+S on macOS) to save it back to the same path, or to `editor-example.rs` in
 //! the temporary directory when the sample is being edited.  The status label reports the save.
+//! Saving is an action with the standard Save shortcut, so the engine emits `ActionTriggered`.
 //!
 //! With `--screenshot <file.png>` it draws one frame without a window instead, scrolled to line
 //! 4,096 with the caret on line 4,100, and saves it: the picture on the documentation site. Add
@@ -22,10 +23,11 @@ use chassis_code_editor::{
     CodeEditor, EditorSelectionChanged, EditorTextChanged, FindChanged, RUST, Selection,
     register_monospace,
 };
+use pushrod::action::{Action, StandardShortcut};
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
-use pushrod::input::{InputEvent, Key, Modifiers};
+use pushrod::input::InputEvent;
 use pushrod::widget::WidgetId;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::text::Text;
@@ -142,11 +144,10 @@ fn build(engine: &mut Engine, highlight: bool, text: &str, save_path: PathBuf) -
             text.set_text(format!("Find: {} matches", found.matches));
         }
     });
-    engine.on_key_press(editor, move |_, ui, key, modifiers| {
-        if key != Key::Char('s') || !modifiers.intersects(Modifiers::CTRL | Modifiers::GUI) {
-            return;
-        }
+    // Save is an action with the standard shortcut, so the engine emits `ActionTriggered`.
+    let save = engine.add_action(Action::new("Save").standard_shortcut(StandardShortcut::Save));
 
+    engine.on_action(save, move |_, ui| {
         let Some(text) = ui
             .widgets()
             .get_as_mut::<CodeEditor>(editor)

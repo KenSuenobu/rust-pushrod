@@ -3777,7 +3777,7 @@ Let Chassis insert, find, and protect generated code: double-click a control and
 
 Document the code editor on the site, ship an example editor, and cover it with golden-image tests. **Specification:** [`docs/chassis/code-editor.md`](chassis/code-editor.md).
 
-**Status:** done (#150). The Code editor page documents the example (`--file <path>`, Ctrl+S saves), `chassis-code-editor/tests/golden.rs` compares six states with `tests/golden/`, and `chassis-code-editor/benches/editor.rs` (opening and scrolling 100,000 lines) runs in the CI benchmark job.
+**Status:** done (#150). The Code editor page documents the example (`--file <path>`, Ctrl+S saves), `chassis-code-editor/tests/golden.rs` compares each mockup state of 11.2, 11.3, 11.5, 11.6, and 11.8 (nine goldens) with `tests/golden/` (11.7's states follow with #148), and `chassis-code-editor/benches/editor.rs` (opening and scrolling 100,000 lines) runs in the CI benchmark job.
 
 **Dependencies.** Requires 11.6 (#147), 11.7 (#148), 11.8 (#149), 7.2 (#70).
 

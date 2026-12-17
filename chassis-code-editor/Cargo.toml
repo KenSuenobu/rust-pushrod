@@ -36,9 +36,11 @@ default = ["view"]
 # The `CodeEditor` widget: gutter, visible-line rendering, caret.
 view = ["dep:pushrod", "dep:pushrod-widgets", "dep:log"]
 
-# The example editor opens a window.
+# The example editor opens a window; the golden-image test reads and writes PNGs with SDL2_image
+# (through Pushrod's harness, `pushrod-sdl2/tests/support/golden.rs`).
 [dev-dependencies]
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.23" }
+sdl2 = { version = "0.38", features = ["image"] }
 
 [[example]]
 name = "editor"
@@ -46,6 +48,10 @@ required-features = ["view"]
 
 [[example]]
 name = "designer"
+required-features = ["view"]
+
+[[test]]
+name = "golden"
 required-features = ["view"]
 
 # Opening and scrolling a 100,000-line file (issue #150): built-in timing, so no harness.

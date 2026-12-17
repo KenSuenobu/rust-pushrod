@@ -386,7 +386,7 @@ The wheel scrolls 3 lines per notch, and a trackpad's fractions of a line add up
 cargo run -p chassis-code-editor --example editor
 ```
 
-The example opens a 5,000-line file, highlighted as Rust. To open, edit, and save a real file, run `cargo run -p chassis-code-editor --example editor -- --file notes.rs`, edit it, and press **Ctrl+S** (**Cmd+S** on macOS): the text is written back to the same path, and the label above the editor reports the number of bytes saved. Without `--file` the example edits its generated sample and saves it to `editor-example.rs` in the temporary directory. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`. Add `--top` to show the top of the file, and `--plain` to leave the text unhighlighted: that is how the before and after pictures in [Syntax highlighting](#syntax-highlighting) were taken.
+The example opens a 5,000-line file, highlighted as Rust. To open, edit, and save a real file, run `cargo run -p chassis-code-editor --example editor -- --file notes.rs`, edit it, and press **Ctrl+S** (**Cmd+S** on macOS): the text is written back to the same path, and the label above the editor reports the number of bytes saved. Save is an [action](../events/actions-and-keyboard-shortcuts.md) with the standard Save shortcut, so the engine emits `ActionTriggered` when it runs. Without `--file` the example edits its generated sample and saves it to `editor-example.rs` in the temporary directory. Scroll with the wheel or the scroll bars. Type, select with the keys or the mouse, indent with **Tab**, and use the clipboard. The labels above the editor show the first visible line and the range of the last edit or selection. To save the screenshot above without opening a window, run it with `-- --screenshot code-editor.png`. Add `--top` to show the top of the file, and `--plain` to leave the text unhighlighted: that is how the before and after pictures in [Syntax highlighting](#syntax-highlighting) were taken.
 
 The editor is built by default. To depend on the editing core alone, without Pushrod, turn off the `view` feature: `chassis-code-editor = { version = "0.1", default-features = false }`.
 
@@ -556,7 +556,7 @@ Highlighting adds no events: it follows the edits the editor already reports.
 
 ## Tests and golden images
 
-Every mockup state of the editor has a golden image in `chassis-code-editor/tests/golden/`. The test `tests/golden.rs` draws each state through the SDL2 backend and compares it with its golden, allowing a small tolerance for antialiasing. Plain `cargo test` skips the comparison, because text antialiasing differs between platforms; the `golden` CI job runs it.
+Every mockup state of the editor has a golden image in `chassis-code-editor/tests/golden/`. The test `tests/golden.rs` renders each state with SDL2's software renderer and compares it with its golden through Pushrod's [golden-image harness](../contributing/golden-image-rendering-tests.md), allowing a small tolerance for antialiasing. Plain `cargo test` renders every state but skips the comparison, because text antialiasing and the monospace font differ between platforms; the `golden` CI job runs it on Linux under Xvfb. Generate goldens there, or take the `actual` images from a failed CI run.
 
 ```sh
 PUSHROD_GOLDEN=1 cargo test -p chassis-code-editor --test golden   # compare
@@ -567,12 +567,26 @@ A mismatch writes `<name>.actual.png`, `<name>.expected.png`, and `<name>.diff.p
 
 | Golden | State |
 |---|---|
-| `editor-plain` | A handler file, unhighlighted |
-| `editor-highlighted` | The same file highlighted as Rust, caret on line 3 |
-| `editor-large-file-scrolled` | A 5,000-line file scrolled to line 4,096, caret on line 4,100 |
-| `editor-selection` | A selected expression, drawn inverted |
-| `editor-find` | The [find bar](#find) open with four matches |
-| `editor-guarded` | Generated lines protected from edits (see the [Code editor API](./code-editor-api.md)) |
+| `code-editor-view` | The handler file highlighted as Rust: gutter, current line 3, caret |
+| `code-editor-scrolled` | A 5,000-line file scrolled to line 4,096, caret on line 4,100 |
+| `code-editor-select-word` | A word selected, as a double-click selects it |
+| `code-editor-select-lines` | A selection across lines 7 to 9 |
+| `code-editor-typed` | Typing `user` replaced the selected word |
+| `code-editor-plain` | The handler file, unhighlighted |
+| `code-editor-highlighted` | The same file highlighted as Rust |
+| `code-editor-find` | The [find bar](#find) open on `name`, four matches, the first selected |
+| `code-editor-guarded` | Generated lines 1, 2, and 10 protected from edits (see the [Code editor API](./code-editor-api.md)) |
+
+The bracket-matching states of the roadmap's mockups get their goldens with auto-indent and bracket matching (#148).
+
+```mermaid
+flowchart LR
+  S["State<br/>(text, selection, find, guards)"] --> E[CodeEditor]
+  E -- "render_to_image<br/>(SDL software renderer)" --> P[Pixels]
+  G["tests/golden/*.png"] --> C{Compare}
+  P --> C
+  C -- mismatch --> D["target/golden-diff/<br/>actual, expected, diff"]
+```
 
 ![The editor with name.is_empty() selected, drawn white on black](/img/screenshots/chassis-code-editor-selection.png)
 
