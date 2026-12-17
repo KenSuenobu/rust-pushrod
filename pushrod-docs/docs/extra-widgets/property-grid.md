@@ -23,7 +23,10 @@ stateDiagram-v2
     [*] --> Browsing
     Browsing --> Editing: text value clicked, Return, or F2
     Editing --> Browsing: Return or a click elsewhere (PropertyChanged)
+    Editing --> Editing: Return on text that is not valid (marked)
     Editing --> Browsing: Escape
+    Browsing --> Dragging: drag value pressed and moved
+    Dragging --> Browsing: release (PropertyChanged)
     Browsing --> Choosing: enumeration clicked
     Choosing --> Browsing: choice made (PropertyChanged)
     Choosing --> Browsing: Escape, or a press outside
@@ -131,6 +134,7 @@ In a form file, `extra.property_grid` takes the common properties and `divider` 
 |---|---|---|
 | `Text` | The text | Typing in place |
 | `Integer { min, max }` | The number | Typing; values outside the range are clamped into it |
+| `Drag { min, max }` | The number; inverted while dragged | Dragging sideways (one per pixel, a tenth with Shift, ten with Ctrl), or a click and typing a number or arithmetic such as `12*4+2`, as the [drag value](drag-value.md) does. Clamped into the range |
 | `Float` | The number | Typing |
 | `Bool` | A check box | A click, or Space |
 | `Choice(names)` | The name and a ▼ | A pop-up list. A text value holds the name; a whole-number value holds the position in the list |
@@ -138,7 +142,9 @@ In a form file, `extra.property_grid` takes the common properties and `divider` 
 | `Font` | The font's text, such as `Open Sans 13` | Typing |
 | `Custom(kind)` | What the registered `CustomEditor`'s `format` gives | Typing, read back by its `parse` |
 
-Typed text that is not a valid value (`many` for a number, `blue` for a color) is dropped and the value stays as it was. For `WidgetProperties`, `align_horizontal` and `align_vertical` are choices of `start`, `center`, `end`, and `fill`, positions and sizes are whole numbers in the core's ranges, and a property named `font` is a font. Change any of that with `WidgetProperties::editor(name, editor)` and `WidgetProperties::category(name, category)`.
+Typed text that is not a valid value (`many` for a number, `blue` for a color) is not applied: the value stays as it was, and the row is **marked** with a red bar at its left and its name in red (`INVALID_COLOR`) until it is edited again. After **Return** the text field stays open on the text so it can be corrected; **Escape** gives up and clears the mark. A value the source refuses is marked the same way. `invalid()` names the marked property.
+
+A drag value posts one `PropertyChanged`, on release, so a drag is one undo step. For `WidgetProperties`, `align_horizontal` and `align_vertical` are choices of `start`, `center`, `end`, and `fill`, positions and sizes are whole numbers in the core's ranges, and a property named `font` is a font. Change any of that with `WidgetProperties::editor(name, editor)` and `WidgetProperties::category(name, category)`.
 
 A custom editor is any type implementing `CustomEditor`:
 
@@ -201,6 +207,8 @@ Register it with `.with_editor("percent", Percent)`, and give a row `PropertyEdi
 | `select(name)` / `selected()` / `editing()` | The selected property, and the one being typed in. |
 | `rows()` / `row_at(point)` / `row_rect(row)` / `value_rect(name)` | Where each row and value is. |
 | `display_text(property)` / `parse_text(property, text)` | How a value is shown, and how typed text is read. |
+| `invalid()` | The property whose typed value was not applied, marked in the grid. |
+| `scrubbing()` | The drag value being dragged and the value it shows. |
 | `register_editor(kind, editor)` | Adds a custom editor after the grid is made. |
 | `editor()` / `menu()` | The text field and menu parts. |
 
@@ -213,8 +221,9 @@ Every [common widget method](../widgets) works too. A `background` or `font` set
 | Click a category header | Collapses or expands it. |
 | Click a name | Selects the property. |
 | Click a value | Selects it and edits it: a check box toggles, a choice opens its list, anything else opens the text field in place. Read-only values are only selected. |
-| Return | In the text field: commits. On a selected property: edits it, as a click on the value does. |
-| Escape | In the text field: cancels. |
+| Drag a drag value sideways | Changes it; the change is applied on release. A click without moving types it instead. |
+| Return | In the text field: commits, or marks text that is not valid and keeps the field open. On a selected property: edits it, as a click on the value does. |
+| Escape | In the text field: cancels, and clears the mark of text that was not valid. |
 | Click elsewhere | Commits the text field. |
 | Drag the divider | Resizes the columns; the pointer becomes a column-resize arrow over it. |
 | Up / Down | Selects the previous or next property. |

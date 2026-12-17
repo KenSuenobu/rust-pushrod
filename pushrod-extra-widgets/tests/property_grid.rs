@@ -620,3 +620,142 @@ fn moving_the_focus_out_of_the_grid_commits_the_edit() {
     assert!(!fixture.editor_shown());
     assert_eq!(fixture.value("Name"), PropertyValue::Text("Moved".into()));
 }
+
+/// A grid with a position shown as a drag value.
+fn drag_fixture() -> Fixture {
+    Fixture::new(PropertyGrid::new(PropertyList::new([
+        GridProperty::new("Layout", "X", PropertyValue::Int(100))
+            .editor(PropertyEditor::Drag { min: 0, max: 200 }),
+        GridProperty::new("Layout", "Locked", PropertyValue::Int(5))
+            .editor(PropertyEditor::Drag { min: 0, max: 200 })
+            .read_only(true),
+    ])))
+}
+
+/// Presses at a window position, moves sideways through `steps`, and releases at the last.
+fn drag_through(fixture: &mut Fixture, from: Point, steps: &[i32]) {
+    fixture
+        .engine
+        .dispatch(InputEvent::MouseMove { position: from }, &mut fixture.log);
+    fixture.engine.dispatch(
+        InputEvent::MouseDown {
+            position: from,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut fixture.log,
+    );
+
+    let mut at = from;
+
+    for dx in steps {
+        at = point(from.x + dx, from.y);
+        fixture
+            .engine
+            .dispatch(InputEvent::MouseMove { position: at }, &mut fixture.log);
+    }
+
+    fixture.engine.dispatch(
+        InputEvent::MouseUp {
+            position: at,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        &mut fixture.log,
+    );
+    fixture.frame();
+}
+
+#[test]
+fn dragging_a_drag_value_changes_it_once_on_release() {
+    let mut fixture = drag_fixture();
+    let from = fixture.value_at("X", 10);
+
+    drag_through(&mut fixture, from, &[2, 10, 25]);
+
+    assert_eq!(fixture.value("X"), PropertyValue::Int(125));
+    assert_eq!(fixture.log, ["X Int(100) Int(125)"]);
+    assert_eq!(fixture.grid().scrubbing(), None);
+    assert!(!fixture.editor_shown());
+
+    // Kept in range.
+    let from = fixture.value_at("X", 10);
+
+    drag_through(&mut fixture, from, &[50, 150]);
+    assert_eq!(fixture.value("X"), PropertyValue::Int(200));
+}
+
+#[test]
+fn clicking_a_drag_value_types_it_with_arithmetic() {
+    let mut fixture = drag_fixture();
+
+    fixture.click_value("X");
+    assert!(fixture.editor_shown());
+
+    fixture.set_editor_text("12*4+2");
+    fixture.key(Key::Return);
+
+    assert_eq!(fixture.value("X"), PropertyValue::Int(50));
+    assert!(!fixture.editor_shown());
+}
+
+#[test]
+fn a_read_only_drag_value_is_not_dragged() {
+    let mut fixture = drag_fixture();
+    let from = fixture.value_at("Locked", 10);
+
+    drag_through(&mut fixture, from, &[10, 40]);
+
+    assert_eq!(fixture.value("Locked"), PropertyValue::Int(5));
+    assert!(fixture.log.is_empty());
+}
+
+#[test]
+fn invalid_text_is_marked_and_the_editor_stays_open() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Tab order");
+    fixture.set_editor_text("many");
+    fixture.key(Key::Return);
+
+    // Not applied, marked, and still open to be corrected.
+    assert_eq!(fixture.value("Tab order"), PropertyValue::Int(3));
+    assert_eq!(fixture.grid().invalid(), Some("Tab order"));
+    assert!(fixture.editor_shown());
+
+    fixture.set_editor_text("7");
+    fixture.key(Key::Return);
+
+    assert_eq!(fixture.value("Tab order"), PropertyValue::Int(7));
+    assert_eq!(fixture.grid().invalid(), None);
+    assert!(!fixture.editor_shown());
+}
+
+#[test]
+fn escape_clears_the_invalid_mark() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Background");
+    fixture.set_editor_text("blue");
+    fixture.key(Key::Return);
+    assert_eq!(fixture.grid().invalid(), Some("Background"));
+
+    fixture.key(Key::Escape);
+
+    assert_eq!(fixture.grid().invalid(), None);
+    assert!(!fixture.editor_shown());
+    assert!(fixture.log.is_empty());
+}
+
+#[test]
+fn invalid_text_left_by_a_click_elsewhere_is_marked_and_closed() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Tab order");
+    fixture.set_editor_text("many");
+    fixture.click_value("Text");
+
+    assert_eq!(fixture.value("Tab order"), PropertyValue::Int(3));
+    assert_eq!(fixture.grid().invalid(), Some("Tab order"));
+    assert_eq!(fixture.grid().editing(), Some("Text"));
+}

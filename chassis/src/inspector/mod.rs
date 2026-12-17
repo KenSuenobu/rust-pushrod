@@ -44,6 +44,7 @@
 //!     close[F4 or the close button] --> collapse[Collapse or restore the pane]
 //! ```
 
+pub mod editors;
 pub mod grid;
 
 use pushrod::appearance::StateStyle;
