@@ -3769,6 +3769,8 @@ Let Chassis insert, find, and protect generated code: double-click a control and
 
 **Dependencies.** Requires 11.4 (#145), 11.5 (#146). Pairs with 6.9 (#68) (Chassis design-mode hooks).
 
+**Status:** done (#149). `chassis-code-editor/src/api.rs` (`Anchor`, `GuardId`, `Decoration`, `DecorationKind`, `map_range`) adds `insert_text`, `replace_range`, `insert_function`, `find_function` (tree-sitter parse tree), `select_range`, `set_caret`, guarded ranges, and decorations to `EditorState`; `EditorState::try_execute` refuses commands that would change guarded text. The `CodeEditor` adds `reveal_range` and `focus`, draws guards on a light gray band, highlights on a pale band, and gutter markers, posts `GuardedEditBlocked` for refused user edits, and reports API edits and selection changes with `TextChanged`/`SelectionChanged`. Programmatic API edits are not refused by guards. Example: `examples/designer.rs`. Docs: `pushrod-docs/docs/chassis/code-editor-api.md`.
+
 ### 11.9 (#150): Chassis: Code editor documentation, example, and tests
 
 Document the code editor on the site, ship an example editor, and cover it with golden-image tests. **Specification:** [`docs/chassis/code-editor.md`](chassis/code-editor.md).

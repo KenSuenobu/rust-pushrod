@@ -15,6 +15,9 @@
 //! - [`History`] keeps every edit so [`EditorState::undo`] and [`EditorState::redo`] can revert
 //!   it: consecutive typing is one step, and Chassis's generated edits can be grouped with the
 //!   designer change that caused them ([`EditorState::grouped`]).
+//! - The [`api`] for tools such as the Chassis designer: [`EditorState::insert_function`],
+//!   [`EditorState::find_function`], read-only [guarded ranges](EditorState::add_guarded_range)
+//!   that refuse edits and move with the text, and [decorations](EditorState::add_decoration).
 //! - [`Highlighter`] highlights the text with tree-sitter, re-parsing only what each edit
 //!   touched. Rust is built in; [`register_language`] adds others (see the [`highlight`]
 //!   module).
@@ -44,6 +47,7 @@
 //! assert_eq!(document.text(), "héllo\nwörld");
 //! ```
 
+pub mod api;
 pub mod buffer;
 pub mod command;
 #[cfg(feature = "view")]
@@ -59,6 +63,7 @@ pub mod transaction;
 #[cfg(feature = "view")]
 pub mod view;
 
+pub use api::{Anchor, Decoration, DecorationId, DecorationKind, GuardId};
 pub use buffer::{Document, EditError, Position};
 pub use command::{AppliedEdit, Command, DEFAULT_PAGE_LINES, EditorState, Movement};
 #[cfg(feature = "view")]
@@ -66,12 +71,12 @@ pub use gutter::Gutter;
 #[cfg(feature = "view")]
 pub use highlight::HighlightTheme;
 pub use highlight::{
-    HighlightError, HighlightKind, HighlightSpan, Highlighter, ParseStats, RUST, register_language,
-    registered_languages,
+    FUNCTION_KINDS, HighlightError, HighlightKind, HighlightSpan, Highlighter, ParseStats, RUST,
+    register_language, registered_languages,
 };
 pub use history::{EditKind, History};
 #[cfg(feature = "view")]
-pub use input::{EditorSelectionChanged, EditorTextChanged};
+pub use input::{EditorSelectionChanged, EditorTextChanged, GuardedEditBlocked};
 pub use selection::Selection;
 #[cfg(feature = "view")]
 pub use style::{MONOSPACE_FAMILY, code_font, register_monospace};

@@ -41,6 +41,9 @@
 //! after the caret or the selection moves (without an edit) it emits `SelectionChanged { id }`
 //! and posts an [`EditorSelectionChanged`] with the selected range. Both are posted to the
 //! application only (`EventTarget::ApplicationOnly`); read them with `Engine::on_custom`.
+//!
+//! An edit the user tries inside a guarded (read-only) range is refused, and the editor posts a
+//! [`GuardedEditBlocked`] instead (see the [`api`](crate::api) module).
 
 use std::ops::Range;
 
@@ -49,6 +52,7 @@ use pushrod::text::{EditCommand, KeyBindings};
 use pushrod::widget::WidgetId;
 use unicode_segmentation::UnicodeSegmentation;
 
+use crate::api::GuardId;
 use crate::command::{AppliedEdit, Command, Movement};
 use crate::selection::Selection;
 
@@ -344,6 +348,30 @@ impl EditorTextChanged {
             replaced: start..end,
         })
     }
+}
+
+/// Posted (to the application only) when the user tries to change text inside a guarded
+/// (read-only) range, such as the signature of a generated handler. The edit was refused:
+/// nothing changed.
+///
+/// ```no_run
+/// use chassis_code_editor::input::GuardedEditBlocked;
+/// use pushrod::engine::Engine;
+///
+/// let mut engine: Engine = Engine::new(pushrod::geometry::size(400, 300), 60);
+///
+/// engine.on_custom::<GuardedEditBlocked, _>(|_, _, _, blocked| {
+///     println!("editor {} refused an edit in {:?}", blocked.id, blocked.range);
+/// });
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct GuardedEditBlocked {
+    /// The editor.
+    pub id: WidgetId,
+    /// The guard that refused the edit.
+    pub guard: GuardId,
+    /// The guarded byte range.
+    pub range: Range<usize>,
 }
 
 /// Posted (to the application only) whenever the user moves the caret or changes the selection

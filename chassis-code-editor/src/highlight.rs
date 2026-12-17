@@ -137,6 +137,16 @@ impl HighlightKind {
     }
 }
 
+/// The kinds of syntax node [`Highlighter::find_function`] counts as a function: Rust's
+/// `function_item`, and the names C, Python, JavaScript, and Go grammars use.
+pub const FUNCTION_KINDS: &[&str] = &[
+    "function_item",
+    "function_definition",
+    "function_declaration",
+    "method_definition",
+    "method_declaration",
+];
+
 /// A run of highlighted text on one line.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HighlightSpan {
@@ -463,6 +473,54 @@ impl Highlighter {
     /// The document, as of the last edit.
     pub fn document(&self) -> &Document {
         &self.document
+    }
+
+    /// Finds a function by name in the parse tree, parsing first if the text changed.
+    ///
+    /// A function is a node of one of the [`FUNCTION_KINDS`] (Rust's `function_item`, and the
+    /// usual names in other grammars) whose `name` field is `name`. The first one in the text
+    /// wins, nested functions and methods in `impl` blocks included.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The function's name, such as `on_save_clicked`.
+    ///
+    /// # Returns
+    ///
+    /// The function's byte range, from the start of its first line of code (its attributes and
+    /// doc comments are separate nodes) to its closing brace; `None` when there is no such
+    /// function, or no language is set.
+    pub fn find_function(&mut self, name: &str) -> Option<Range<usize>> {
+        self.parse();
+
+        let tree = self.tree.as_ref()?;
+        let mut cursor = tree.walk();
+
+        // A depth-first walk of the whole tree, in text order.
+        loop {
+            let node = cursor.node();
+
+            if FUNCTION_KINDS.contains(&node.kind())
+                && let Some(field) = node.child_by_field_name("name")
+                && self.document.slice(field.byte_range()).ok().as_deref() == Some(name)
+            {
+                return Some(node.byte_range());
+            }
+
+            if cursor.goto_first_child() || cursor.goto_next_sibling() {
+                continue;
+            }
+
+            loop {
+                if !cursor.goto_parent() {
+                    return None;
+                }
+
+                if cursor.goto_next_sibling() {
+                    break;
+                }
+            }
+        }
     }
 
     /// Returns how many times the text was parsed.

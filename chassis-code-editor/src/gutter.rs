@@ -2,12 +2,15 @@
 //!
 //! The [`Gutter`] is one part of the [`CodeEditor`](crate::CodeEditor), with a texture of its
 //! own. It draws the numbers of the visible lines on a light gray background, the current line's
-//! number in black and the others in gray, with a gray line between it and the text. It is
-//! repainted only when the first visible line, the current line, the line height, or the number
+//! number in black and the others in gray, with a gray line between it and the text, and a dark
+//! bar at its left edge beside each line with a gutter marker
+//! ([`DecorationKind::GutterMarker`](crate::DecorationKind::GutterMarker)). It is repainted only
+//! when the first visible line, the current line, the markers, the line height, or the number
 //! of lines changes, so typing on a line repaints the line and not the gutter.
 
 use crate::style::{
-    GUTTER_COLOR, NUMBER_COLOR, NUMBER_FONT_SIZE, SEPARATOR_COLOR, TOP_PADDING, digits,
+    GUTTER_COLOR, MARKER_COLOR, MARKER_WIDTH, NUMBER_COLOR, NUMBER_FONT_SIZE, SEPARATOR_COLOR,
+    TOP_PADDING, digits,
 };
 use pushrod::cache::CacheHint;
 use pushrod::color::Color;
@@ -69,6 +72,8 @@ pub struct Gutter {
     /// The height of each line, in pixels.
     line_height: u32,
     font: Font,
+    /// The visible lines with a gutter marker, from zero, in order.
+    markers: Vec<usize>,
 }
 
 impl Gutter {
@@ -89,6 +94,7 @@ impl Gutter {
                 NUMBER_FONT_SIZE,
                 pushrod::color::FontStyle::NORMAL,
             ),
+            markers: Vec::new(),
         };
 
         gutter.set_cache_hint(CacheHint::Own);
@@ -104,6 +110,7 @@ impl Gutter {
     /// * `current` - The current line, from zero, or `None` for no black number.
     /// * `line_height` - The height of each line, in pixels.
     /// * `font` - The font of the numbers.
+    /// * `markers` - The visible lines with a gutter marker, from zero.
     pub(crate) fn bind(
         &mut self,
         first: usize,
@@ -111,12 +118,16 @@ impl Gutter {
         current: Option<usize>,
         line_height: u32,
         font: Font,
+        markers: Vec<usize>,
     ) {
         let changed = self.first != first
             || self.count != count
             || self.current != current
             || self.line_height != line_height
-            || self.font != font;
+            || self.font != font
+            || self.markers != markers;
+
+        self.markers = markers;
 
         self.first = first;
         self.count = count;
@@ -145,6 +156,15 @@ impl Gutter {
     /// The count.
     pub fn line_count(&self) -> usize {
         self.count
+    }
+
+    /// Returns the lines with a gutter marker.
+    ///
+    /// # Returns
+    ///
+    /// The visible lines with a marker, from zero, in order.
+    pub fn markers(&self) -> &[usize] {
+        &self.markers
     }
 
     /// Returns the line whose number is drawn in black.
@@ -177,7 +197,8 @@ impl Widget for Gutter {
     }
 
     /// Draws the gray background, each visible line's number right-aligned (shown from one,
-    /// the current line's in black), and the separator along the right edge. A style set with
+    /// the current line's in black), a dark bar at the left edge beside each marked line, and
+    /// the separator along the right edge. A style set with
     /// `set_style` replaces the background color.
     ///
     /// # Arguments
@@ -209,6 +230,18 @@ impl Widget for Gutter {
                 color,
                 &number,
             );
+
+            if self.markers.contains(&line) {
+                p.fill_rect(
+                    Rect::new(
+                        2,
+                        y + 3,
+                        MARKER_WIDTH,
+                        self.line_height.saturating_sub(6).max(1),
+                    ),
+                    MARKER_COLOR,
+                );
+            }
         }
 
         let x = bounds.w as i32 - 1;
