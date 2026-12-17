@@ -15,19 +15,23 @@
 //! Tests for the inspector drawer: what it shows, how it follows the selection and the caret,
 //! and how it collapses and restores, driven headless.
 
+use std::fs;
 use std::path::PathBuf;
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, OpenForm, WINDOW_H, WINDOW_W};
+use chassis::editor_tabs::EditorTab;
 use chassis::inspector::{self, InspectorTab, InspectorTarget, handler_at};
-use chassis::project::Handler;
+use chassis::project::{Handler, Project};
 use chassis::workspace;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
+use pushrod::form::{FormFile, ObjectRecord};
 use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod_widgets::tab_view::TabView;
 use pushrod_widgets::text::Text;
+use tempfile::TempDir;
 
 /// Builds the window and lays it out.
 fn start() -> (Engine<ChassisState>, ChassisState) {
@@ -190,4 +194,69 @@ fn the_close_button_collapses_it_and_f4_restores_it() {
         engine.widgets(),
         &state.ids.workspace
     ));
+}
+
+#[test]
+fn the_code_tab_follows_the_caret_and_the_designer_follows_the_selection() {
+    let dir = TempDir::new().unwrap();
+    let mut file = FormFile::new();
+    let root = file.add_object(None, ObjectRecord::new("Frame"));
+
+    file.add_form("ContactDialog", root);
+    fs::write(
+        dir.path().join("Cargo.toml"),
+        "[package]\nname = \"demo\"\nversion = \"1.0.0\"\nedition = \"2024\"\n",
+    )
+    .unwrap();
+    fs::write(dir.path().join("app.prsc"), file.to_bytes().unwrap()).unwrap();
+    fs::create_dir_all(dir.path().join("src/forms")).unwrap();
+    fs::write(
+        dir.path().join("src/forms/contact_dialog.rs"),
+        "pub fn on_ok() {}\n\npub fn on_cancel() {}\n",
+    )
+    .unwrap();
+
+    let (mut engine, mut state) = start();
+
+    state.project = Some(Project::load(dir.path()).unwrap());
+    app::set_open_form(
+        &mut state,
+        &mut engine,
+        Some(OpenForm {
+            name: "ContactDialog".into(),
+            widgets: 0,
+        }),
+    );
+
+    // The Designer tab: nothing selected shows the form.
+    assert_eq!(
+        inspector::target(&state, None),
+        InspectorTarget::Form("ContactDialog".into())
+    );
+
+    state.editor.select(EditorTab::Code);
+    state.editor.views_mut().unwrap().code.caret.line = 1;
+    assert_eq!(
+        inspector::target(&state, None),
+        InspectorTarget::Handler {
+            name: "on_ok".into(),
+            line: 1,
+        }
+    );
+
+    state.editor.views_mut().unwrap().code.caret.line = 3;
+    assert_eq!(
+        inspector::target(&state, None),
+        InspectorTarget::Handler {
+            name: "on_cancel".into(),
+            line: 3,
+        }
+    );
+
+    // Back in the Designer, the caret no longer matters.
+    state.editor.select(EditorTab::Designer);
+    assert_eq!(
+        inspector::target(&state, None),
+        InspectorTarget::Form("ContactDialog".into())
+    );
 }
