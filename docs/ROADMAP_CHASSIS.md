@@ -1028,6 +1028,8 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Documentation.** `pushrod-docs/docs/chassis/inspector.md` ("The inspector", Chassis group, new).
 
+**Status:** done (#186). `chassis/src/inspector/mod.rs`: the inspector pane holds the identity header, a Properties/Events tab view, and a close button; it follows the selection, shows the form's own properties with nothing selected, and follows the Code tab's caret handler (`handler_at`). F4 or the close button collapses it. Tests: `chassis/tests/inspector.rs`. Docs: `pushrod-docs/docs/chassis/inspector.md`.
+
 ### 4.2: Property grid
 
 *Issue [#187](https://github.com/KenSuenobu/rust-pushrod/issues/187) · Chassis M4: inspector, events, and code*

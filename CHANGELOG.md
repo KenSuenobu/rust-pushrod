@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.27] - 2026-12-17
+
+### Added
+
+- [#186] Chassis inspector drawer: identity header, Properties and Events tabs, close button [kenji]
+
 ## [1.0.26] - 2026-12-17
 
 ### Added

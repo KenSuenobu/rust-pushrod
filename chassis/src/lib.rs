@@ -26,6 +26,7 @@ pub mod commands;
 pub mod designer;
 pub mod editor_tabs;
 pub mod editors;
+pub mod inspector;
 pub mod name_prompt;
 pub mod project;
 pub mod project_drawer;
