@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Runs the performance benchmarks and compares them with the stored baseline (issue #115).
 
-The benchmarks are `pushrod-sdl2/benches/performance.rs` (timings, texture memory) plus the
-release size of the showcase binary.  The baseline is `benches/baseline.json`, one entry per
+The benchmarks are `pushrod-sdl2/benches/performance.rs` (timings, texture memory),
+`chassis-code-editor/benches/editor.rs` (opening and scrolling a 100,000-line file, issue #150),
+plus the release size of the showcase binary.  The baseline is `benches/baseline.json`, one entry per
 platform (`linux`, `macos`, `windows`), because timings and binary sizes differ between them.
 
 Two kinds of number are checked:
@@ -53,6 +54,9 @@ LABELS = {
     "text_atlas_warmup_us": ("Text: first layout (font load and glyph atlas warm-up)", "µs"),
     "text_layout_cached_ns": ("Text: repeat layout of the same text", "ns"),
     "form_load_us": ("Form load (40 label and field rows, first frame)", "µs"),
+    "editor_open_100k_us": ("Code editor: open a 100,000-line file and draw it", "µs"),
+    "editor_scroll_line_100k_us": ("Code editor: scroll one line in a 100,000-line file", "µs/scroll"),
+    "editor_jump_100k_us": ("Code editor: jump across a 100,000-line file", "µs/jump"),
     "texture_bytes_per_widget": ("Texture memory per widget (gallery average, settled)", "bytes"),
     "gallery_textures": ("Gallery textures (settled, `CacheHint::Auto`)", "count"),
     "gallery_textures_own": ("Gallery textures (every widget `CacheHint::Own`)", "count"),
@@ -76,6 +80,12 @@ def run_benchmarks():
         cwd=ROOT, check=True, capture_output=True, text=True,
     )
     result = json.loads(bench.stdout.strip().splitlines()[-1])
+
+    editor = subprocess.run(
+        ["cargo", "bench", "-p", "chassis-code-editor", "--bench", "editor"],
+        cwd=ROOT, check=True, capture_output=True, text=True,
+    )
+    result.update(json.loads(editor.stdout.strip().splitlines()[-1]))
 
     subprocess.run(
         ["cargo", "build", "--release", "-p", "pushrod-showcase"],

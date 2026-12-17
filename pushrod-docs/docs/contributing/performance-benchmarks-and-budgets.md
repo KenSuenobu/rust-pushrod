@@ -26,6 +26,9 @@ of five runs), so there is no extra dependency.
 | `text_layout_cached_ns` | A repeat layout of the same text |
 | `form_load_us` | A form of 40 label and field rows, built and drawn once |
 | `texture_bytes_per_widget` | Average texture memory per widget once the gallery has settled (unchanging widgets folded into their parents' textures), at four bytes per pixel |
+| `editor_open_100k_us` | The code editor opening a 100,000-line file and drawing its first frame (`chassis-code-editor/benches/editor.rs`) |
+| `editor_scroll_line_100k_us` | The code editor scrolling one line in that file, with a frame |
+| `editor_jump_100k_us` | The code editor jumping from the top of that file to the end and back, with a frame |
 | `gallery_textures` | The textures the gallery's widgets hold once settled, with every widget on the default `CacheHint::Auto` |
 | `gallery_textures_own` | The same gallery with every widget on `CacheHint::Own`, for comparison: one texture per visible widget |
 | `gallery_widgets` | The widgets in the benchmark tree (keeps the per-widget figures honest) |
