@@ -1,9 +1,9 @@
 //! Opens a 5,000-line file in a `CodeEditor`: line numbers, the visible lines, the current line,
 //! a blinking caret, and Rust syntax highlighting.  Scroll with the wheel or the scroll bars; type, select with the keys or
-//! the mouse (double-click a word, triple-click a line, drag), indent with Tab, and use the
-//! clipboard.  The labels above the editor show the first visible line, from `ViewportChanged`,
+//! the mouse (double-click a word, triple-click a line, drag), indent with Tab, use the
+//! clipboard, and press Ctrl+F to find (Cmd+F on macOS).  The labels above the editor show the first visible line, from `ViewportChanged`,
 //! and the range of the last edit or selection, from `EditorTextChanged` and
-//! `EditorSelectionChanged`.
+//! `EditorSelectionChanged` (and, while finding, the number of matches, from `FindChanged`).
 //!
 //! ```sh
 //! cargo run -p chassis-code-editor --example editor
@@ -15,7 +15,8 @@
 //! (the before and after pictures of highlighting).
 
 use chassis_code_editor::{
-    CodeEditor, EditorSelectionChanged, EditorTextChanged, RUST, Selection, register_monospace,
+    CodeEditor, EditorSelectionChanged, EditorTextChanged, FindChanged, RUST, Selection,
+    register_monospace,
 };
 use pushrod::backend::Backend;
 use pushrod::engine::Engine;
@@ -117,6 +118,11 @@ fn build(engine: &mut Engine, highlight: bool) -> WidgetId {
     engine.on_custom::<EditorSelectionChanged, _>(move |_, ui, _, selection| {
         if let Some(text) = ui.widgets().get_as_mut::<Text>(change) {
             text.set_text(format!("Selected {:?}", selection.range));
+        }
+    });
+    engine.on_custom::<FindChanged, _>(move |_, ui, _, found| {
+        if let Some(text) = ui.widgets().get_as_mut::<Text>(change) {
+            text.set_text(format!("Find: {} matches", found.matches));
         }
     });
     engine.widgets().set_focus(editor);

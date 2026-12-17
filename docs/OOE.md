@@ -187,7 +187,7 @@ Then checkpoint **176**: Chassis M3, form designer complete.
 | 183 | ✅ [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) | 11.4 · `pushrod` | ? | Chassis: Code editor undo and redo |
 | 184 | ✅ [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) | 11.5 · `pushrod` | ? | Chassis: Code editor syntax highlighting with tree-sitter |
 | 185 | ✅ [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) | 11.8 · `pushrod` | ? | Chassis: Code editor API for the Chassis designer |
-| 314 | ⬜ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find (*pulled forward*) |
+| 314 | ✅ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find (*pulled forward*) |
 | 315 | ⬜ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | Chassis: Code editor auto-indent and bracket matching (*pulled forward*) |
 | 316 | ⬜ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests (*pulled forward*) |
 
@@ -641,7 +641,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 311 | ⬜ [#293](https://github.com/KenSuenobu/rust-pushrod/issues/293) | 4.11 · `pushrod` | ? | Empty-state text for list, table, and other views |
 | 312 | ⬜ [#294](https://github.com/KenSuenobu/rust-pushrod/issues/294) | 4.12 · `pushrod` | ? | Arithmetic in number fields |
 | 313 | ⬜ [#24](https://github.com/KenSuenobu/rust-pushrod/issues/24) | 1.9 · `pushrod` | ? | Dirty-rectangle redraw |
-| 314 | ⬜ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find |
+| 314 | ✅ [#147](https://github.com/KenSuenobu/rust-pushrod/issues/147) | 11.6 · `pushrod` | ? | Chassis: Code editor find |
 | 315 | ⬜ [#148](https://github.com/KenSuenobu/rust-pushrod/issues/148) | 11.7 · `pushrod` | ? | Chassis: Code editor auto-indent and bracket matching |
 | 316 | ⬜ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests |
 | 317 | ⬜ [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | 10.7 · `pushrod` | ? | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
@@ -5450,9 +5450,9 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 
 **Show on video:**
 
-- [ ] Matches update as the search text changes
-- [ ] Stepping wraps around the file
-- [ ] Escape returns focus to the editor at the current match
+- [x] Matches update as the search text changes
+- [x] Stepping wraps around the file
+- [x] Escape returns focus to the editor at the current match
 
 ### Step 315: Chassis: Code editor auto-indent and bracket matching
 

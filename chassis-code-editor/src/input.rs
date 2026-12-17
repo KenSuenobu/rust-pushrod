@@ -42,6 +42,12 @@
 //! and posts an [`EditorSelectionChanged`] with the selected range. Both are posted to the
 //! application only (`EventTarget::ApplicationOnly`); read them with `Engine::on_custom`.
 //!
+//! # Find
+//!
+//! Ctrl+F (Cmd+F on macOS) opens the find bar; see [`find_key`] for the keys that work it. The
+//! editor emits `ValueChanged { id }` and posts a [`FindChanged`] whenever the search text, an
+//! option, or the matches change.
+//!
 //! An edit the user tries inside a guarded (read-only) range is refused, and the editor posts a
 //! [`GuardedEditBlocked`] instead (see the [`api`](crate::api) module).
 
@@ -141,6 +147,59 @@ pub fn key_action(
     };
 
     Some(action)
+}
+
+/// What a key press asks of the find bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FindKey {
+    /// Opens the find bar, or moves the focus into it (Ctrl+F).
+    Open,
+    /// Steps to the next match (Return, F3).
+    Next,
+    /// Steps to the previous match (Shift+Return, Shift+F3).
+    Previous,
+    /// Closes the find bar and returns the focus to the editor (Escape).
+    Close,
+    /// Turns "match case" on or off (Alt+C).
+    ToggleMatchCase,
+    /// Turns "whole word" on or off (Alt+W).
+    ToggleWholeWord,
+}
+
+/// Returns what a key press does to the find bar.
+///
+/// # Arguments
+///
+/// * `key` - The key pressed.
+/// * `modifiers` - The modifier keys held.
+/// * `open` - Whether the find bar is open: Return, F3, Escape, and the option keys only
+///   work then. Ctrl+F always works.
+///
+/// # Returns
+///
+/// The action, or `None` when the key is not the find bar's.
+pub fn find_key(key: Key, modifiers: Modifiers, open: bool) -> Option<FindKey> {
+    let shift = modifiers.contains(Modifiers::SHIFT);
+    let command = modifiers.intersects(Modifiers::CTRL | Modifiers::GUI);
+    let alt = modifiers.contains(Modifiers::ALT);
+    let plain = !command && !alt;
+
+    match key {
+        Key::Char(c) if command && !alt && c.eq_ignore_ascii_case(&'f') => Some(FindKey::Open),
+        Key::Char(c) if open && alt && !command && c.eq_ignore_ascii_case(&'c') => {
+            Some(FindKey::ToggleMatchCase)
+        }
+        Key::Char(c) if open && alt && !command && c.eq_ignore_ascii_case(&'w') => {
+            Some(FindKey::ToggleWholeWord)
+        }
+        Key::Return | Key::KpEnter if open && plain && shift => Some(FindKey::Previous),
+        Key::Return | Key::KpEnter if open && plain => Some(FindKey::Next),
+        Key::F(3) if open && !command && !alt && shift => Some(FindKey::Previous),
+        Key::F(3) if open && !command && !alt => Some(FindKey::Next),
+        Key::Escape if open && plain => Some(FindKey::Close),
+        _ => None,
+    }
 }
 
 /// Returns the editor action for a text editing command of the key bindings.
@@ -374,6 +433,16 @@ pub struct GuardedEditBlocked {
     pub range: Range<usize>,
 }
 
+/// Posted (to the application only) when the search text or an option of the find bar changes,
+/// or the matches change with the text, along with `ValueChanged { id }`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindChanged {
+    /// The editor.
+    pub id: WidgetId,
+    /// How many matches the search has now.
+    pub matches: usize,
+}
+
 /// Posted (to the application only) whenever the user moves the caret or changes the selection
 /// of a code editor without editing, along with `SelectionChanged { id }`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -422,6 +491,36 @@ mod tests {
         assert_eq!(offset_in_line("\tx", 5, 4), 2);
         // Multi-byte characters.
         assert_eq!(offset_in_line("größe", 3, 4), 4);
+    }
+
+    #[test]
+    fn find_keys() {
+        let none = Modifiers::empty();
+        let ctrl = Modifiers::CTRL;
+
+        assert_eq!(find_key(Key::Char('f'), ctrl, false), Some(FindKey::Open));
+        assert_eq!(find_key(Key::Char('f'), none, false), None);
+        assert_eq!(find_key(Key::Return, none, false), None);
+        assert_eq!(find_key(Key::Return, none, true), Some(FindKey::Next));
+        assert_eq!(
+            find_key(Key::Return, Modifiers::SHIFT, true),
+            Some(FindKey::Previous)
+        );
+        assert_eq!(find_key(Key::F(3), none, true), Some(FindKey::Next));
+        assert_eq!(
+            find_key(Key::F(3), Modifiers::SHIFT, true),
+            Some(FindKey::Previous)
+        );
+        assert_eq!(find_key(Key::Escape, none, true), Some(FindKey::Close));
+        assert_eq!(find_key(Key::Escape, none, false), None);
+        assert_eq!(
+            find_key(Key::Char('c'), Modifiers::ALT, true),
+            Some(FindKey::ToggleMatchCase)
+        );
+        assert_eq!(
+            find_key(Key::Char('w'), Modifiers::ALT, true),
+            Some(FindKey::ToggleWholeWord)
+        );
     }
 
     #[test]

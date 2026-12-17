@@ -8,7 +8,10 @@
 //!    ├── "line:0" … "line:n"  EditorLine  one per visible line, each with its own texture
 //!    ├── "gutter"             Gutter      the line numbers
 //!    ├── "vertical"           ScrollBar   shown when there are more lines than fit
-//!    └── "horizontal"         ScrollBar   shown when the widest line does not fit
+//!    ├── "horizontal"         ScrollBar   shown when the widest line does not fit
+//!    └── "find:panel", "find:field", "find:previous", "find:next", "find:close"
+//!                             the find bar (Ctrl+F): a panel with the match count, a TextField,
+//!                             and three GlyphButtons; hidden until it is opened
 //! ```
 //!
 //! * **Only what is visible is laid out and drawn.** The editor keeps a small pool of line
@@ -36,6 +39,13 @@
 //! caret or the selection it emits `SelectionChanged { id }` and posts an
 //! [`EditorSelectionChanged`].
 //!
+//! * **Find:** Ctrl+F (Cmd+F on macOS) opens a find bar in the upper right. The matches update as
+//!   the search text changes and are outlined; the current one is selected and scrolled into
+//!   view. Return and F3 step to the next match, Shift+Return and Shift+F3 to the previous one,
+//!   both wrapping around the file; Alt+C and Alt+W turn "match case" and "whole word" on and
+//!   off; Escape closes the bar and returns the focus to the editor at the current match. Each
+//!   change of the search posts a [`FindChanged`]. See
+//!   [`CodeEditor::open_find`] and the [`find`](crate::find) module.
 //! * **Tools such as the Chassis designer** use the [`api`](crate::api) through the editor:
 //!   [`CodeEditor::insert_function`], [`CodeEditor::find_function`], [`CodeEditor::reveal_range`],
 //!   [`CodeEditor::set_caret`], [`CodeEditor::focus`], guarded ranges (drawn on a light gray band;
@@ -56,16 +66,19 @@
 use crate::api::{Anchor, Decoration, DecorationId, DecorationKind, GuardId};
 use crate::buffer::EditError;
 use crate::command::{AppliedEdit, Command, EditorState};
+use crate::find::{FindOptions, FindState};
 use crate::gutter::{Gutter, gutter_width};
 use crate::highlight::{HighlightError, HighlightTheme, Highlighter};
 use crate::input::{
-    Composition, EditorAction, EditorSelectionChanged, EditorTextChanged, GuardedEditBlocked,
-    key_action, normalize_paste, offset_in_line,
+    Composition, EditorAction, EditorSelectionChanged, EditorTextChanged, FindChanged, FindKey,
+    GuardedEditBlocked, find_key, key_action, normalize_paste, offset_in_line,
 };
 use crate::selection::Selection;
 use crate::style::{
     CARET_WIDTH, CHAR_WIDTH_EM, COMPOSITION_UNDERLINE, CURRENT_LINE_COLOR, DEFAULT_LINE_HEIGHT,
-    DEFAULT_TAB_WIDTH, GUARDED_COLOR, HIGHLIGHT_COLOR, INSET, NUMBER_FONT_SIZE,
+    DEFAULT_TAB_WIDTH, FIND_BUTTON, FIND_BUTTON_X, FIND_BUTTON_Y, FIND_COUNT, FIND_FIELD,
+    FIND_FONT_SIZE, FIND_HEIGHT, FIND_MARGIN, FIND_PREFILL_LIMIT, FIND_WIDTH, GUARDED_COLOR,
+    GUTTER_COLOR, HIGHLIGHT_COLOR, INSET, MATCH_OUTLINE_COLOR, NUMBER_COLOR, NUMBER_FONT_SIZE,
     SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING, TOP_PADDING, code_font, display_columns,
     expand_tabs,
 };
@@ -82,7 +95,9 @@ use pushrod::properties::{Property, core_properties, expect_text, set_core_prope
 use pushrod::registry::PropertyValue;
 use pushrod::text::KeyBindings;
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
+use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
+use pushrod_widgets::text_field::TextField;
 use std::cell::Cell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -145,6 +160,8 @@ pub struct EditorLine {
     guarded: Vec<(Range<usize>, bool)>,
     /// The highlighted byte columns.
     highlighted: Vec<Range<usize>>,
+    /// The byte columns of the find bar's matches, drawn outlined.
+    matches: Vec<Range<usize>>,
 }
 
 impl EditorLine {
@@ -177,6 +194,7 @@ impl EditorLine {
             colors: Vec::new(),
             guarded: Vec::new(),
             highlighted: Vec::new(),
+            matches: Vec::new(),
         };
 
         // Each line keeps a texture of its own, so changing one line never repaints another.
@@ -204,7 +222,8 @@ impl EditorLine {
             || self.composition != look.composition
             || self.colors != look.colors
             || self.guarded != look.guarded
-            || self.highlighted != look.highlighted;
+            || self.highlighted != look.highlighted
+            || self.matches != look.matches;
 
         self.index = Some(index);
         self.text = text;
@@ -218,6 +237,7 @@ impl EditorLine {
         self.colors = look.colors;
         self.guarded = look.guarded;
         self.highlighted = look.highlighted;
+        self.matches = look.matches;
 
         if changed {
             self.set_invalidated(true);
@@ -235,6 +255,7 @@ impl EditorLine {
             self.colors.clear();
             self.guarded.clear();
             self.highlighted.clear();
+            self.matches.clear();
             self.set_invalidated(true);
         }
     }
@@ -323,6 +344,16 @@ impl EditorLine {
     pub fn highlighted_columns(&self) -> &[Range<usize>] {
         &self.highlighted
     }
+
+    /// Returns the matches of the find bar's search on the line, which are drawn outlined; the
+    /// current match is the selection and is not among them.
+    ///
+    /// # Returns
+    ///
+    /// The matched byte columns, in order.
+    pub fn matched_columns(&self) -> &[Range<usize>] {
+        &self.matches
+    }
 }
 
 /// How a bound line is drawn, apart from its text.
@@ -348,6 +379,8 @@ struct LineLook {
     guarded: Vec<(Range<usize>, bool)>,
     /// The highlighted byte columns.
     highlighted: Vec<Range<usize>>,
+    /// The byte columns of the find bar's matches.
+    matches: Vec<Range<usize>>,
 }
 
 impl Widget for EditorLine {
@@ -433,6 +466,18 @@ impl Widget for EditorLine {
             band(p, bytes, false, HIGHLIGHT_COLOR);
         }
 
+        for bytes in &self.matches {
+            let (x0, x1) = (x_at(p, columns(bytes.start)), x_at(p, columns(bytes.end)));
+            let outline = Rect::new(
+                x0,
+                1,
+                (x1 - x0).max(1) as u32,
+                bounds.h.saturating_sub(2).max(1),
+            );
+
+            paint::border_rect(p, outline, MATCH_OUTLINE_COLOR, 1);
+        }
+
         let colors = match &self.composition {
             Some((column, composition)) => {
                 shift_colors(&self.colors, *column, composition.text.len())
@@ -514,6 +559,108 @@ impl Widget for EditorLine {
     }
 }
 
+/// The find bar's background: the panel, its border, and the match count.
+#[derive(Debug)]
+struct FindPanel {
+    core: WidgetCore,
+    /// The count shown: `"1 of 4"`.
+    label: String,
+}
+
+impl FindPanel {
+    /// Creates an empty panel.
+    ///
+    /// # Returns
+    ///
+    /// The panel; the editor places it.
+    fn new() -> Self {
+        let mut core = WidgetCore::new(point(0, 0), size(FIND_WIDTH, FIND_HEIGHT));
+
+        // It takes the clicks that land on it, so they do not reach the text behind it.
+        core.set_event_mask(EventMask::POINTER_BUTTONS);
+        Self {
+            core,
+            label: String::new(),
+        }
+    }
+
+    /// Shows another count, repainting if it changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `label` - The count's text.
+    fn set_label(&mut self, label: &str) {
+        if self.label != label {
+            self.label = label.to_string();
+            self.set_invalidated(true);
+        }
+    }
+}
+
+impl Widget for FindPanel {
+    /// Returns the widget core.
+    ///
+    /// # Returns
+    ///
+    /// The core.
+    fn core(&self) -> &WidgetCore {
+        &self.core
+    }
+
+    /// Returns the widget core for modification.
+    ///
+    /// # Returns
+    ///
+    /// The core.
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.core
+    }
+
+    /// Draws the panel, its black border, and the match count.
+    ///
+    /// # Arguments
+    ///
+    /// * `p` - The painter, targeting the panel.
+    fn paint(&self, p: &mut dyn Painter) {
+        paint::fill(p, GUTTER_COLOR);
+        paint::border(p, self.get_size(), Color::BLACK, 1);
+
+        let style = TextStyle::new(
+            Font::default().with_size(FIND_FONT_SIZE),
+            NUMBER_COLOR,
+            TextJustify::Left,
+        );
+        let width = p.text_width(&style, &self.label).max(1) + 2;
+
+        p.text(
+            Rect::new(
+                FIND_COUNT.0,
+                FIND_COUNT.1,
+                width,
+                FIND_HEIGHT - 2 * FIND_COUNT.1 as u32,
+            ),
+            &style,
+            Color::RGB(80, 80, 80),
+            &self.label,
+        );
+    }
+}
+
+/// The work the find bar has waiting for the next arrangement.
+#[derive(Debug, Default)]
+struct FindWork {
+    /// The search field's text changed: read it and search.
+    field_changed: bool,
+    /// Search again with the stored text and select the first match from the caret.
+    search: bool,
+    /// The text changed: search again, keeping the selection.
+    refresh: bool,
+    /// Put the stored search text into the field.
+    push_text: bool,
+    /// Give the field the keyboard focus.
+    focus_field: bool,
+}
+
 /// A code editor's parts.  Get it with [`TypedParts::typed_parts`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -527,6 +674,16 @@ pub struct CodeEditorParts {
     pub vertical: WidgetId,
     /// The horizontal scroll bar: a `ScrollBar`.
     pub horizontal: WidgetId,
+    /// The find bar's panel, which draws the match count.
+    pub find_panel: WidgetId,
+    /// The find bar's search field: a `TextField`.
+    pub find_field: WidgetId,
+    /// The find bar's previous-match button: a `GlyphButton`.
+    pub find_previous: WidgetId,
+    /// The find bar's next-match button: a `GlyphButton`.
+    pub find_next: WidgetId,
+    /// The find bar's close button: a `GlyphButton`.
+    pub find_close: WidgetId,
 }
 
 /// Where the editor's parts go for its current size and content.
@@ -614,6 +771,12 @@ pub struct CodeEditor {
     reveal_target: Option<Range<usize>>,
     /// Ask for the keyboard focus at the next arrangement.
     focus_requested: bool,
+    /// The find bar's search, its options, and its matches.
+    find: FindState,
+    /// Whether the find bar is open.
+    find_open: bool,
+    /// What the find bar has to do at the next arrangement.
+    find_work: FindWork,
 }
 
 /// A change made through the API, reported with engine events at the next arrangement.
@@ -718,6 +881,9 @@ impl CodeEditor {
             pending: Vec::new(),
             reveal_target: None,
             focus_requested: false,
+            find: FindState::new(),
+            find_open: false,
+            find_work: FindWork::default(),
         };
 
         editor.set_behavior(Behavior::FOCUSABLE);
@@ -879,6 +1045,7 @@ impl CodeEditor {
         self.state = EditorState::from_text(text);
         self.state.set_page_lines(page);
         self.highlighter.reset(self.state.document());
+        self.find_work.refresh = self.find_open;
         self.widest = widest_line(text, self.tab_width);
         self.top = 0;
         self.scroll_x = 0;
@@ -1360,6 +1527,8 @@ impl CodeEditor {
     ///
     /// * `edits` - The edits, in the order they were applied.
     fn follow_edits<'a>(&mut self, edits: impl Iterator<Item = &'a AppliedEdit>) {
+        self.find_work.refresh |= self.find_open;
+
         for edit in edits {
             if self.highlighter.edit(&edit.transaction).is_err() {
                 self.highlighter.reset(self.state.document());
@@ -1915,6 +2084,352 @@ impl CodeEditor {
     }
 }
 
+/// The find bar.  See the [`find`](crate::find) module.
+impl CodeEditor {
+    /// Opens the find bar in the editor's upper right and gives its search field the keyboard
+    /// focus; Ctrl+F does the same.
+    ///
+    /// A selection of one short line becomes the search text. The matches are outlined, and the
+    /// first one from the caret on is selected and scrolled into view. Calling it again moves
+    /// the focus into the field.
+    pub fn open_find(&mut self) {
+        if !self.find_open {
+            self.find_open = true;
+
+            let selected = self.state.selected_text();
+
+            if !selected.is_empty()
+                && selected.len() <= FIND_PREFILL_LIMIT
+                && !selected.contains(['\n', '\r'])
+            {
+                let from = self.state.selection().range().start;
+
+                self.find.search(self.state.document(), &selected, from);
+                self.find_work.push_text = true;
+                self.find_work.search = true;
+            } else {
+                // The field keeps the text it had when the bar was closed.
+                self.find_work.field_changed = true;
+            }
+        }
+
+        self.find_work.focus_field = true;
+        self.request_arrange_parts();
+    }
+
+    /// Closes the find bar and returns the keyboard focus to the editor, with the current match
+    /// still selected; Escape does the same.
+    pub fn close_find(&mut self) {
+        if self.find_open {
+            self.find_open = false;
+            self.find.clear();
+            self.find_work = FindWork::default();
+            self.focus_requested = true;
+            self.request_arrange_parts();
+        }
+    }
+
+    /// Returns whether the find bar is open.
+    ///
+    /// # Returns
+    ///
+    /// `true` while it is shown.
+    pub fn is_find_open(&self) -> bool {
+        self.find_open
+    }
+
+    /// Opens the find bar with some search text and searches for it, selecting the first match
+    /// from the caret on. `FindChanged` is posted before the next frame.
+    ///
+    /// ```
+    /// use chassis_code_editor::CodeEditor;
+    ///
+    /// let mut editor = CodeEditor::from_text("name = name_of(Name)");
+    ///
+    /// editor.set_find_text("name");
+    /// assert_eq!(editor.find_match_count(), 3);
+    /// assert_eq!(editor.find_matches()[1], 7..11);
+    /// ```
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The search text.
+    pub fn set_find_text(&mut self, text: &str) {
+        let from = self.state.selection().range().start;
+
+        self.find_open = true;
+        self.find.search(self.state.document(), text, from);
+        self.find_work.push_text = true;
+        self.find_work.search = true;
+        self.find_work.focus_field = true;
+        self.request_arrange_parts();
+    }
+
+    /// Returns the search text.
+    ///
+    /// # Returns
+    ///
+    /// The text last searched for; empty while the bar has not been used or is closed.
+    pub fn find_text(&self) -> &str {
+        self.find.query()
+    }
+
+    /// Sets the options of the search (match case, whole word) and searches again.
+    ///
+    /// # Arguments
+    ///
+    /// * `options` - The options.
+    pub fn set_find_options(&mut self, options: FindOptions) {
+        self.find.set_options(options);
+        self.find_work.search = self.find_open;
+        self.request_arrange_parts();
+    }
+
+    /// Returns the options of the search.
+    ///
+    /// # Returns
+    ///
+    /// The [`FindOptions`].
+    pub fn find_options(&self) -> FindOptions {
+        self.find.options()
+    }
+
+    /// Returns the matches of the search.
+    ///
+    /// # Returns
+    ///
+    /// Their byte ranges, in order; empty while the bar is closed.
+    pub fn find_matches(&self) -> &[Range<usize>] {
+        self.find.matches()
+    }
+
+    /// Returns how many matches the search has.
+    ///
+    /// # Returns
+    ///
+    /// The count, at most [`MAX_MATCHES`](crate::MAX_MATCHES).
+    pub fn find_match_count(&self) -> usize {
+        self.find.match_count()
+    }
+
+    /// Selects the next match, wrapping from the last to the first, and scrolls it into view.
+    /// `SelectionChanged` is emitted before the next frame.
+    ///
+    /// # Returns
+    ///
+    /// The match, or `None` when there are none.
+    pub fn find_next(&mut self) -> Option<Range<usize>> {
+        self.step_find(true)
+    }
+
+    /// Selects the previous match, wrapping from the first to the last, and scrolls it into
+    /// view. `SelectionChanged` is emitted before the next frame.
+    ///
+    /// # Returns
+    ///
+    /// The match, or `None` when there are none.
+    pub fn find_previous(&mut self) -> Option<Range<usize>> {
+        self.step_find(false)
+    }
+
+    /// Steps to another match and selects it.
+    ///
+    /// # Arguments
+    ///
+    /// * `forward` - `true` for the next match, `false` for the previous.
+    ///
+    /// # Returns
+    ///
+    /// The match, or `None` when there are none.
+    fn step_find(&mut self, forward: bool) -> Option<Range<usize>> {
+        let found = self.stepped(forward)?;
+
+        self.select_range(found.clone());
+        Some(found)
+    }
+
+    /// Moves the current match, first searching again if the text changed since.
+    ///
+    /// # Arguments
+    ///
+    /// * `forward` - `true` for the next match, `false` for the previous.
+    ///
+    /// # Returns
+    ///
+    /// The match, or `None` when there are none.
+    fn stepped(&mut self, forward: bool) -> Option<Range<usize>> {
+        if std::mem::take(&mut self.find_work.refresh) {
+            let from = self.state.selection().range().start;
+
+            self.find.refresh(self.state.document(), from);
+            self.find.select_match(&self.state.selection().range());
+        }
+
+        if forward {
+            self.find.select_next()
+        } else {
+            self.find.select_previous()
+        }
+    }
+
+    /// Does what a find key or button asks.
+    ///
+    /// # Arguments
+    ///
+    /// * `action` - What was asked.
+    /// * `ctx` - Queues the events.
+    fn run_find(&mut self, action: FindKey, ctx: &mut EventCtx) {
+        match action {
+            FindKey::Open => self.open_find(),
+            FindKey::Close => self.close_find(),
+            FindKey::Next | FindKey::Previous if self.find_open => {
+                if let Some(found) = self.stepped(action == FindKey::Next) {
+                    self.user_select(Selection::new(found.start, found.end), ctx);
+                }
+            }
+            FindKey::ToggleMatchCase | FindKey::ToggleWholeWord => {
+                let mut options = self.find.options();
+
+                if action == FindKey::ToggleMatchCase {
+                    options.match_case = !options.match_case;
+                } else {
+                    options.whole_word = !options.whole_word;
+                }
+
+                self.set_find_options(options);
+            }
+            _ => {}
+        }
+    }
+
+    /// Returns whether a widget is one of the find bar's parts.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The widget.
+    ///
+    /// # Returns
+    ///
+    /// `true` for the panel, the field, and the buttons.
+    fn is_find_part(&self, id: WidgetId) -> bool {
+        self.parts
+            .name_of(id)
+            .is_some_and(|name| name.starts_with("find:"))
+    }
+
+    /// Shows or hides the find bar's parts and does the work waiting for it: reads the search
+    /// field, searches, selects the first match, updates the count, and posts `FindChanged`.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the parts.
+    /// * `parts` - The editor's parts.
+    /// * `ctx` - Queues the events.
+    fn sync_find(&mut self, cache: &mut WidgetCache, parts: &CodeEditorParts, ctx: &mut EventCtx) {
+        let hide = !self.find_open;
+
+        for id in [
+            parts.find_panel,
+            parts.find_field,
+            parts.find_previous,
+            parts.find_next,
+            parts.find_close,
+        ] {
+            if let Some(widget) = cache.get_mut(id)
+                && widget.is_hidden() != hide
+            {
+                widget.set_hidden(hide);
+            }
+        }
+
+        if hide {
+            return;
+        }
+
+        let work = std::mem::take(&mut self.find_work);
+
+        if work.push_text
+            && let Some(field) = cache.get_as_mut::<TextField>(parts.find_field)
+        {
+            field.set_text(self.find.query());
+        }
+
+        let query = if work.field_changed {
+            cache
+                .get_as::<TextField>(parts.find_field)
+                .map(TextField::text)
+        } else if work.search {
+            Some(self.find.query().to_string())
+        } else {
+            None
+        };
+        let from = self.state.selection().range().start;
+        let before = self.find.match_count();
+        let mut report = false;
+
+        if let Some(query) = query {
+            self.find.search(self.state.document(), &query, from);
+            report = true;
+
+            if let Some(found) = self.find.current_match() {
+                self.user_select(Selection::new(found.start, found.end), ctx);
+            }
+        } else if work.refresh {
+            self.find.refresh(self.state.document(), from);
+            self.find.select_match(&self.state.selection().range());
+            report = self.find.match_count() != before;
+        }
+
+        if report {
+            ctx.post(
+                EventTarget::ApplicationOnly,
+                FindChanged {
+                    id: self.get_id(),
+                    matches: self.find.match_count(),
+                },
+            );
+        }
+
+        if let Some(panel) = cache.get_as_mut::<FindPanel>(parts.find_panel) {
+            panel.set_label(&self.find.label());
+        }
+
+        if work.focus_field {
+            ctx.request_focus(parts.find_field);
+        }
+    }
+
+    /// Returns the matches of the search on a line, outlined as they are drawn; the current
+    /// match is the selection and is not outlined.
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line, from zero.
+    ///
+    /// # Returns
+    ///
+    /// The byte columns of the line's text.
+    fn line_matches(&self, line: usize) -> Vec<Range<usize>> {
+        if !self.find_open {
+            return Vec::new();
+        }
+
+        let document = self.state.document();
+        let start = document.line_start(line);
+        let end = document.line_end(line);
+        let selected = self.state.selection().range();
+        let matches = self.find.matches();
+        let first = matches.partition_point(|found| found.end <= start);
+
+        matches[first..]
+            .iter()
+            .take_while(|found| found.start < end)
+            .filter(|found| **found != selected)
+            .map(|found| found.start.max(start) - start..found.end.min(end) - start)
+            .collect()
+    }
+}
+
 /// Input: keys, the mouse, the clipboard, and the input method.  See the [`input`](crate::input)
 /// module.
 impl CodeEditor {
@@ -2108,6 +2623,17 @@ impl CodeEditor {
     /// [`Propagation::Stop`] for the editor's keys and character keys (their text arrives as
     /// `TextEntered`); [`Propagation::Continue`] for the rest, such as Escape and Ctrl+Tab.
     fn on_key(&mut self, key: Key, modifiers: Modifiers, ctx: &mut EventCtx) -> Propagation {
+        // Return in the editor is a new line: only the search field steps with it.
+        match find_key(key, modifiers, self.find_open) {
+            Some(FindKey::Next | FindKey::Previous)
+                if matches!(key, Key::Return | Key::KpEnter) => {}
+            Some(find) => {
+                self.run_find(find, ctx);
+                return Propagation::Stop;
+            }
+            None => {}
+        }
+
         let indent = " ".repeat(self.tab_width);
         let action = {
             let bindings = self.key_bindings.as_ref().unwrap_or(ctx.key_bindings());
@@ -2456,6 +2982,27 @@ impl Widget for CodeEditor {
     ///
     /// [`Propagation::Stop`] for what the editor handled.
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
+        // What reaches the editor from the find bar's parts (it bubbles up) is not the editor's
+        // own input: only the find keys are handled, so Tab, the arrows, and clicks on the bar
+        // never edit the text.
+        if let Some(target) = event.widget_id()
+            && target != self.get_id()
+            && self.is_find_part(target)
+        {
+            return match event {
+                Event::KeyPressed { key, modifiers, .. } => {
+                    match find_key(*key, *modifiers, true) {
+                        Some(find) => {
+                            self.run_find(find, ctx);
+                            Propagation::Stop
+                        }
+                        None => Propagation::Continue,
+                    }
+                }
+                _ => Propagation::Continue,
+            };
+        }
+
         match event {
             Event::TextEntered { text, .. } => {
                 self.composition = None;
@@ -2611,6 +3158,26 @@ impl Composite for CodeEditor {
         parts.add("gutter", Gutter::new());
         parts.add("vertical", ScrollBar::vertical());
         parts.add("horizontal", ScrollBar::horizontal());
+        parts.add("find:panel", FindPanel::new());
+        parts.add(
+            "find:field",
+            TextField::new()
+                .at(0, 0)
+                .size(FIND_FIELD.2, FIND_FIELD.3)
+                .with_label("Find"),
+        );
+        parts.add(
+            "find:previous",
+            GlyphButton::new('▲').size(FIND_BUTTON, FIND_BUTTON),
+        );
+        parts.add(
+            "find:next",
+            GlyphButton::new('▼').size(FIND_BUTTON, FIND_BUTTON),
+        );
+        parts.add(
+            "find:close",
+            GlyphButton::new('×').size(FIND_BUTTON, FIND_BUTTON),
+        );
     }
 
     /// Returns the editor's parts.
@@ -2652,6 +3219,8 @@ impl Composite for CodeEditor {
 
         let parts = self.typed_parts();
         let (vertical_moved, horizontal_moved) = std::mem::take(&mut self.bar_moved);
+
+        self.sync_find(cache, &parts, ctx);
 
         if vertical_moved && let Some(bar) = cache.get_as::<ScrollBar>(parts.vertical) {
             self.top = (bar.get_value() * self.max_top() as f64).round() as usize;
@@ -2722,6 +3291,7 @@ impl Composite for CodeEditor {
                                 .collect(),
                             guarded: self.line_guards(line),
                             highlighted: self.line_highlights(line),
+                            matches: self.line_matches(line),
                         },
                     );
                 }
@@ -2862,24 +3432,72 @@ impl Composite for CodeEditor {
             ));
         }
 
+        let text_right = if geometry.vertical {
+            frame.w.saturating_sub(DEFAULT_THICKNESS)
+        } else {
+            frame.w
+        };
+        let bar_left = text_right as i32 - FIND_MARGIN.0 - FIND_WIDTH as i32;
+        let bar_top = FIND_MARGIN.1;
+
+        if let Some(id) = self.parts.get("find:panel") {
+            placed.push((id, Rect::new(bar_left, bar_top, FIND_WIDTH, FIND_HEIGHT)));
+        }
+
+        if let Some(id) = self.parts.get("find:field") {
+            placed.push((
+                id,
+                Rect::new(
+                    bar_left + FIND_FIELD.0,
+                    bar_top + FIND_FIELD.1,
+                    FIND_FIELD.2,
+                    FIND_FIELD.3,
+                ),
+            ));
+        }
+
+        for (name, x) in ["find:previous", "find:next", "find:close"]
+            .into_iter()
+            .zip(FIND_BUTTON_X)
+        {
+            if let Some(id) = self.parts.get(name) {
+                placed.push((
+                    id,
+                    Rect::new(
+                        bar_left + x,
+                        bar_top + FIND_BUTTON_Y,
+                        FIND_BUTTON,
+                        FIND_BUTTON,
+                    ),
+                ));
+            }
+        }
+
         placed
     }
 
-    /// Notes that the user moved a scroll bar.
+    /// Notes that the user moved a scroll bar, edited the find bar's search text, or clicked
+    /// one of its buttons.
     ///
     /// # Arguments
     ///
     /// * `part` - The part that emitted the event.
     /// * `event` - The event.
-    /// * `_ctx` - Not used.
-    fn handle_part_event(&mut self, part: WidgetId, event: &Event, _ctx: &mut EventCtx) {
-        if !matches!(event, Event::ValueChanged { .. }) {
-            return;
-        }
-
-        match self.parts.name_of(part) {
-            Some("vertical") => self.bar_moved.0 = true,
-            Some("horizontal") => self.bar_moved.1 = true,
+    /// * `ctx` - Queues the events a step of the search emits.
+    fn handle_part_event(&mut self, part: WidgetId, event: &Event, ctx: &mut EventCtx) {
+        match (event, self.parts.name_of(part)) {
+            (Event::ValueChanged { .. }, Some("vertical")) => self.bar_moved.0 = true,
+            (Event::ValueChanged { .. }, Some("horizontal")) => self.bar_moved.1 = true,
+            (Event::TextChanged { .. }, Some("find:field")) => self.find_work.field_changed = true,
+            (Event::Clicked { .. }, Some("find:previous")) => {
+                return self.run_find(FindKey::Previous, ctx);
+            }
+            (Event::Clicked { .. }, Some("find:next")) => {
+                return self.run_find(FindKey::Next, ctx);
+            }
+            (Event::Clicked { .. }, Some("find:close")) => {
+                return self.run_find(FindKey::Close, ctx);
+            }
             _ => return,
         }
 
@@ -2904,6 +3522,11 @@ impl TypedParts for CodeEditor {
             lines: self.parts.list("line"),
             vertical: self.parts.get("vertical").unwrap_or(own),
             horizontal: self.parts.get("horizontal").unwrap_or(own),
+            find_panel: self.parts.get("find:panel").unwrap_or(own),
+            find_field: self.parts.get("find:field").unwrap_or(own),
+            find_previous: self.parts.get("find:previous").unwrap_or(own),
+            find_next: self.parts.get("find:next").unwrap_or(own),
+            find_close: self.parts.get("find:close").unwrap_or(own),
         }
     }
 }

@@ -18,6 +18,8 @@
 //! - The [`api`] for tools such as the Chassis designer: [`EditorState::insert_function`],
 //!   [`EditorState::find_function`], read-only [guarded ranges](EditorState::add_guarded_range)
 //!   that refuse edits and move with the text, and [decorations](EditorState::add_decoration).
+//! - [`FindState`] finds text in the rope: the matches, the current one, and stepping through
+//!   them with wrap-around (see the [`find`] module).
 //! - [`Highlighter`] highlights the text with tree-sitter, re-parsing only what each edit
 //!   touched. Rust is built in; [`register_language`] adds others (see the [`highlight`]
 //!   module).
@@ -29,7 +31,8 @@
 //! mouse, the clipboard, and input methods as a code editor should (see the [`input`] module),
 //! and reports every edit and selection with its range. With a language set
 //! ([`CodeEditor::set_language`]) the visible lines are drawn in the colors of a
-//! [`HighlightTheme`]. Build with `default-features = false`
+//! [`HighlightTheme`], and Ctrl+F opens a find bar in the upper right ([`CodeEditor::open_find`]).
+//! Build with `default-features = false`
 //! for the core alone.
 //!
 //! ```
@@ -50,6 +53,7 @@
 pub mod api;
 pub mod buffer;
 pub mod command;
+pub mod find;
 #[cfg(feature = "view")]
 pub mod gutter;
 pub mod highlight;
@@ -66,6 +70,7 @@ pub mod view;
 pub use api::{Anchor, Decoration, DecorationId, DecorationKind, GuardId};
 pub use buffer::{Document, EditError, Position};
 pub use command::{AppliedEdit, Command, DEFAULT_PAGE_LINES, EditorState, Movement};
+pub use find::{FindOptions, FindState, MAX_MATCHES};
 #[cfg(feature = "view")]
 pub use gutter::Gutter;
 #[cfg(feature = "view")]
@@ -76,7 +81,7 @@ pub use highlight::{
 };
 pub use history::{EditKind, History};
 #[cfg(feature = "view")]
-pub use input::{EditorSelectionChanged, EditorTextChanged, GuardedEditBlocked};
+pub use input::{EditorSelectionChanged, EditorTextChanged, FindChanged, GuardedEditBlocked};
 pub use selection::Selection;
 #[cfg(feature = "view")]
 pub use style::{MONOSPACE_FAMILY, code_font, register_monospace};
