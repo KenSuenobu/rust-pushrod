@@ -1,0 +1,622 @@
+// Property Grid Tests
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Tests that drive a property grid through a headless engine, frame by frame, the way
+//! `Engine::run` does: input is dispatched, the frame is drawn (which syncs the parts), and the
+//! queued events reach the callbacks.
+
+use std::time::Instant;
+
+use pushrod::backend::headless::HeadlessBackend;
+use pushrod::color::Color;
+use pushrod::engine::Engine;
+use pushrod::geometry::{Point, point, size};
+use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::registry::PropertyValue;
+use pushrod::widget::WidgetId;
+use pushrod_extra_widgets::property_grid::{
+    CustomEditor, GridProperty, GridRow, PropertyEditor, PropertyGrid, PropertyGridCallbacks,
+    PropertyList, WidgetProperties,
+};
+use pushrod_widgets::button::Button;
+use pushrod_widgets::menu::Menu;
+use pushrod_widgets::text_field::TextField;
+
+/// The window's width and height.
+const WINDOW: (u32, u32) = (400, 300);
+
+/// Where the grid is, in the window.
+const GRID_AT: Point = Point { x: 10, y: 10 };
+
+/// A percentage stored as a fraction: shown as `25%`, typed as `25` or `25%`.
+#[derive(Debug)]
+struct Percent;
+
+impl CustomEditor for Percent {
+    /// Formats a fraction as a percentage.
+    fn format(&self, value: &PropertyValue) -> String {
+        match value {
+            PropertyValue::Float(f) => format!("{}%", (f * 100.0).round()),
+            other => format!("{other:?}"),
+        }
+    }
+
+    /// Reads a percentage as a fraction.
+    fn parse(&self, text: &str, _current: &PropertyValue) -> Option<PropertyValue> {
+        let number = text.trim().trim_end_matches('%').parse::<f64>().ok()?;
+
+        Some(PropertyValue::Float(number / 100.0))
+    }
+}
+
+/// The properties the mockup shows, with an opacity using the custom editor.
+fn mockup() -> PropertyList {
+    PropertyList::new([
+        GridProperty::new("Identity", "Name", PropertyValue::Text("SaveButton".into())),
+        GridProperty::new("Appearance", "Text", PropertyValue::Text("Save".into()))
+            .default_value(PropertyValue::Text(String::new())),
+        GridProperty::new(
+            "Appearance",
+            "Background",
+            PropertyValue::Color(Color::RGBA(50, 80, 160, 255)),
+        ),
+        GridProperty::new("Appearance", "Align", PropertyValue::Text("Center".into()))
+            .editor(PropertyEditor::choice(["Start", "Center", "End"])),
+        GridProperty::new("Appearance", "Opacity", PropertyValue::Float(0.5))
+            .editor(PropertyEditor::Custom("percent".into())),
+        GridProperty::new("Behavior", "Default", PropertyValue::Bool(true))
+            .default_value(PropertyValue::Bool(false)),
+        GridProperty::new("Behavior", "Disabled", PropertyValue::Bool(false)),
+        GridProperty::new("Behavior", "Tab order", PropertyValue::Int(3))
+            .editor(PropertyEditor::Integer { min: 0, max: 99 }),
+        GridProperty::new("Behavior", "Kind", PropertyValue::Text("push".into())).read_only(true),
+    ])
+}
+
+/// A window holding a property grid at (10, 10), with the changes it reported.
+struct Fixture {
+    engine: Engine<Vec<String>>,
+    backend: HeadlessBackend,
+    log: Vec<String>,
+    grid: WidgetId,
+}
+
+impl Fixture {
+    /// Builds the window around a grid and draws it.
+    ///
+    /// # Arguments
+    ///
+    /// * `grid` - The grid, not yet placed.
+    fn new(grid: PropertyGrid) -> Self {
+        let mut engine: Engine<Vec<String>> = Engine::new(size(WINDOW.0, WINDOW.1), 30);
+        let grid = engine.add_widget(grid.at(GRID_AT.x, GRID_AT.y).size(266, 260));
+
+        engine.on_property_change(grid, |log: &mut Vec<String>, _ui, _id, change| {
+            log.push(format!("{} {:?} {:?}", change.name, change.old, change.new));
+        });
+
+        let mut fixture = Self {
+            engine,
+            backend: HeadlessBackend::new(size(WINDOW.0, WINDOW.1)),
+            log: Vec::new(),
+            grid,
+        };
+
+        fixture.frame();
+        fixture
+    }
+
+    /// Builds the window around a grid of the mockup's properties.
+    fn mockup() -> Self {
+        Self::new(PropertyGrid::new(mockup()).with_editor("percent", Percent))
+    }
+
+    /// Draws a few frames and delivers what they queued.
+    fn frame(&mut self) {
+        for _ in 0..3 {
+            self.engine.widgets().draw_loop(&mut self.backend);
+            self.engine.advance(Instant::now(), &mut self.log);
+        }
+    }
+
+    /// Returns the grid.
+    fn grid(&mut self) -> &mut PropertyGrid {
+        self.engine
+            .widgets()
+            .get_as_mut::<PropertyGrid>(self.grid)
+            .unwrap()
+    }
+
+    /// Returns the window position of a point in a property's value cell.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property.
+    /// * `dx` - How far into the cell.
+    fn value_at(&mut self, name: &str, dx: i32) -> Point {
+        let cell = self.grid().value_rect(name).unwrap();
+
+        point(
+            GRID_AT.x + cell.x + dx,
+            GRID_AT.y + cell.y + cell.h as i32 / 2,
+        )
+    }
+
+    /// Returns the window position of the middle of a row's left end.
+    ///
+    /// # Arguments
+    ///
+    /// * `row` - The row.
+    fn row_at(&mut self, row: GridRow) -> Point {
+        let rect = self.grid().row_rect(row).unwrap();
+
+        point(
+            GRID_AT.x + rect.x + 30,
+            GRID_AT.y + rect.y + rect.h as i32 / 2,
+        )
+    }
+
+    /// Clicks the left button at a window position.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - Where.
+    fn click_at(&mut self, position: Point) {
+        self.engine
+            .dispatch(InputEvent::MouseMove { position }, &mut self.log);
+
+        for event in [
+            InputEvent::MouseDown {
+                position,
+                button: MouseButton::Left,
+                clicks: 1,
+            },
+            InputEvent::MouseUp {
+                position,
+                button: MouseButton::Left,
+                clicks: 1,
+            },
+        ] {
+            self.engine.dispatch(event, &mut self.log);
+            self.frame();
+        }
+    }
+
+    /// Clicks a property's value.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property.
+    fn click_value(&mut self, name: &str) {
+        let at = self.value_at(name, 10);
+
+        self.click_at(at);
+    }
+
+    /// Presses a key.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    fn key(&mut self, key: Key) {
+        self.engine.dispatch(
+            InputEvent::KeyDown {
+                key,
+                modifiers: Modifiers::empty(),
+                repeat: false,
+            },
+            &mut self.log,
+        );
+        self.frame();
+    }
+
+    /// Types text into the focused widget.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text.
+    fn type_text(&mut self, text: &str) {
+        self.engine
+            .dispatch(InputEvent::Text(text.to_string()), &mut self.log);
+        self.frame();
+    }
+
+    /// Replaces what the open text editor holds.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The new text.
+    fn set_editor_text(&mut self, text: &str) {
+        let editor = self.grid().editor().unwrap();
+
+        self.engine
+            .widgets()
+            .get_as_mut::<TextField>(editor)
+            .unwrap()
+            .set_text(text);
+    }
+
+    /// Returns whether the text editor is shown.
+    fn editor_shown(&mut self) -> bool {
+        let editor = self.grid().editor().unwrap();
+
+        !self.engine.widgets().get(editor).unwrap().is_hidden()
+    }
+
+    /// Clicks an item of the open menu.
+    ///
+    /// # Arguments
+    ///
+    /// * `index` - The item's position.
+    fn choose(&mut self, index: usize) {
+        let menu = self.grid().menu().unwrap();
+        let item = self.engine.widgets().get_as::<Menu>(menu).unwrap().items()[index];
+        let origin = self.engine.widgets().absolute_origin(item);
+        let extent = self.engine.widgets().get(item).unwrap().get_size();
+
+        self.click_at(point(
+            origin.x + extent.w as i32 / 2,
+            origin.y + extent.h as i32 / 2,
+        ));
+    }
+
+    /// Returns a property's value.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property.
+    fn value(&mut self, name: &str) -> PropertyValue {
+        self.grid().value(name).cloned().unwrap()
+    }
+}
+
+#[test]
+fn the_source_is_listed_under_its_categories_when_added() {
+    let mut fixture = Fixture::mockup();
+
+    assert_eq!(
+        fixture.grid().categories(),
+        ["Identity", "Appearance", "Behavior"]
+    );
+    assert_eq!(fixture.grid().properties().len(), 9);
+    assert!(!fixture.editor_shown());
+}
+
+#[test]
+fn clicking_a_text_value_edits_it_in_place_and_return_commits() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Text");
+    assert_eq!(fixture.grid().editing(), Some("Text"));
+    assert_eq!(fixture.grid().selected(), Some("Text"));
+    assert!(fixture.editor_shown());
+
+    // The editor holds the value, so typing adds to it, as in the mockup.
+    fixture.key(Key::End);
+    fixture.type_text(" all");
+    fixture.key(Key::Return);
+
+    assert_eq!(fixture.grid().editing(), None);
+    assert!(!fixture.editor_shown());
+    assert_eq!(
+        fixture.value("Text"),
+        PropertyValue::Text("Save all".into())
+    );
+    assert_eq!(fixture.log, [r#"Text Text("Save") Text("Save all")"#]);
+}
+
+#[test]
+fn escape_cancels_an_edit() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Name");
+    fixture.set_editor_text("Other");
+    fixture.key(Key::Escape);
+
+    assert_eq!(fixture.grid().editing(), None);
+    assert_eq!(
+        fixture.value("Name"),
+        PropertyValue::Text("SaveButton".into())
+    );
+    assert!(fixture.log.is_empty());
+}
+
+#[test]
+fn clicking_another_row_commits_the_edit() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Name");
+    fixture.set_editor_text("CancelButton");
+
+    let elsewhere = fixture.row_at(GridRow::Property(1));
+
+    fixture.click_at(elsewhere);
+
+    assert_eq!(fixture.grid().editing(), None);
+    assert_eq!(fixture.grid().selected(), Some("Text"));
+    assert_eq!(
+        fixture.value("Name"),
+        PropertyValue::Text("CancelButton".into())
+    );
+    assert_eq!(fixture.log.len(), 1);
+}
+
+#[test]
+fn clicking_one_value_after_another_moves_the_editor() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Name");
+    fixture.set_editor_text("Renamed");
+    fixture.click_value("Text");
+
+    assert_eq!(fixture.value("Name"), PropertyValue::Text("Renamed".into()));
+    assert_eq!(fixture.grid().editing(), Some("Text"));
+    assert!(fixture.editor_shown());
+
+    fixture.set_editor_text("Go");
+    fixture.key(Key::Return);
+
+    assert_eq!(fixture.value("Text"), PropertyValue::Text("Go".into()));
+    assert_eq!(fixture.log.len(), 2);
+}
+
+#[test]
+fn numbers_are_kept_in_range_and_bad_text_is_dropped() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Tab order");
+    fixture.set_editor_text("250");
+    fixture.key(Key::Return);
+    assert_eq!(fixture.value("Tab order"), PropertyValue::Int(99));
+
+    fixture.click_value("Tab order");
+    fixture.set_editor_text("many");
+    fixture.key(Key::Return);
+    assert_eq!(fixture.value("Tab order"), PropertyValue::Int(99));
+    assert_eq!(fixture.log, ["Tab order Int(3) Int(99)"]);
+}
+
+#[test]
+fn colors_are_edited_as_hex() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Background");
+    fixture.set_editor_text("#FF8000");
+    fixture.key(Key::Return);
+
+    assert_eq!(
+        fixture.value("Background"),
+        PropertyValue::Color(Color::RGBA(255, 128, 0, 255))
+    );
+}
+
+#[test]
+fn a_custom_editor_formats_and_parses_its_kind() {
+    let mut fixture = Fixture::mockup();
+    let shown = {
+        let grid = fixture.grid();
+        let property = grid.property("Opacity").unwrap().clone();
+
+        grid.display_text(&property)
+    };
+
+    assert_eq!(shown, "50%");
+
+    fixture.click_value("Opacity");
+    fixture.set_editor_text("25%");
+    fixture.key(Key::Return);
+
+    assert_eq!(fixture.value("Opacity"), PropertyValue::Float(0.25));
+}
+
+#[test]
+fn clicking_a_check_box_toggles_it_at_once() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Disabled");
+
+    assert_eq!(fixture.value("Disabled"), PropertyValue::Bool(true));
+    assert_eq!(fixture.log, ["Disabled Bool(false) Bool(true)"]);
+    assert_eq!(fixture.grid().editing(), None);
+}
+
+#[test]
+fn an_enumeration_is_chosen_from_a_list() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Align");
+
+    let menu = fixture.grid().menu().unwrap();
+
+    assert!(fixture.engine.widgets().is_popup_open(menu));
+
+    fixture.choose(2);
+
+    assert!(!fixture.engine.widgets().is_popup_open(menu));
+    assert_eq!(fixture.value("Align"), PropertyValue::Text("End".into()));
+    assert_eq!(fixture.log, [r#"Align Text("Center") Text("End")"#]);
+}
+
+#[test]
+fn read_only_values_are_not_edited() {
+    let mut fixture = Fixture::mockup();
+
+    fixture.click_value("Kind");
+
+    assert_eq!(fixture.grid().selected(), Some("Kind"));
+    assert_eq!(fixture.grid().editing(), None);
+    assert!(fixture.log.is_empty());
+}
+
+#[test]
+fn clicking_a_category_header_collapses_and_expands_it() {
+    let mut fixture = Fixture::mockup();
+    let header = fixture.row_at(GridRow::Category(1));
+
+    fixture.click_at(header);
+    assert!(fixture.grid().is_collapsed("Appearance"));
+    assert_eq!(fixture.grid().value_rect("Text"), None);
+
+    fixture.click_at(header);
+    assert!(!fixture.grid().is_collapsed("Appearance"));
+    assert!(fixture.grid().value_rect("Text").is_some());
+}
+
+#[test]
+fn dragging_the_divider_resizes_the_columns() {
+    let mut fixture = Fixture::mockup();
+    let divider = fixture.grid().get_divider() as i32;
+    let from = point(GRID_AT.x + divider, GRID_AT.y + 30);
+    let to = point(GRID_AT.x + 150, GRID_AT.y + 30);
+
+    for event in [
+        InputEvent::MouseMove { position: from },
+        InputEvent::MouseDown {
+            position: from,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        InputEvent::MouseMove { position: to },
+        InputEvent::MouseUp {
+            position: to,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+    ] {
+        fixture.engine.dispatch(event, &mut fixture.log);
+        fixture.frame();
+    }
+
+    assert_eq!(fixture.grid().get_divider(), 150);
+    assert_eq!(fixture.grid().editing(), None);
+}
+
+#[test]
+fn the_keyboard_selects_edits_toggles_and_resets() {
+    let mut fixture = Fixture::mockup();
+
+    assert!(fixture.engine.widgets().set_focus(fixture.grid));
+    fixture.frame();
+
+    fixture.key(Key::Down);
+    assert_eq!(fixture.grid().selected(), Some("Name"));
+
+    // Down to Default, then Space unchecks it: back to its default, so no longer bold.
+    for _ in 0..5 {
+        fixture.key(Key::Down);
+    }
+    assert_eq!(fixture.grid().selected(), Some("Default"));
+    fixture.key(Key::Char(' '));
+    assert_eq!(fixture.value("Default"), PropertyValue::Bool(false));
+    assert!(!fixture.grid().property("Default").unwrap().is_changed());
+
+    // Up to Text; Delete resets it to its default.
+    for _ in 0..4 {
+        fixture.key(Key::Up);
+    }
+    assert_eq!(fixture.grid().selected(), Some("Text"));
+    fixture.key(Key::Delete);
+    assert_eq!(fixture.value("Text"), PropertyValue::Text(String::new()));
+
+    // F2 opens the editor; Left collapses the category.
+    fixture.key(Key::F(2));
+    assert_eq!(fixture.grid().editing(), Some("Text"));
+    fixture.key(Key::Escape);
+    fixture.key(Key::Left);
+    assert!(fixture.grid().is_collapsed("Appearance"));
+    assert_eq!(fixture.log.len(), 2);
+}
+
+#[test]
+fn set_value_applies_and_reports_for_undo() {
+    let mut fixture = Fixture::mockup();
+
+    fixture
+        .grid()
+        .set_value("Name", PropertyValue::Text("Undone".into()));
+    fixture.frame();
+
+    assert_eq!(fixture.value("Name"), PropertyValue::Text("Undone".into()));
+    assert_eq!(fixture.log, [r#"Name Text("SaveButton") Text("Undone")"#]);
+    assert!(!fixture.grid().reset("Name"));
+}
+
+#[test]
+fn a_widget_is_inspected_through_property_introspection() {
+    let mut engine_fixture = Fixture::mockup();
+    let button = engine_fixture
+        .engine
+        .add_widget(Button::new("OK").at(300, 10).size(60, 24));
+    let source = WidgetProperties::new(button).defaults_from(&Button::new("OK"));
+
+    engine_fixture.grid().set_source(source);
+    engine_fixture.frame();
+
+    let grid = engine_fixture.grid();
+
+    assert_eq!(grid.categories()[0], "Identity");
+    assert!(grid.categories().iter().any(|c| c == "Layout"));
+    assert!(grid.categories().iter().any(|c| c == "Behavior"));
+    assert!(grid.property("x").unwrap().is_changed());
+    assert!(!grid.property("enabled").unwrap().is_changed());
+
+    // Make room, then edit the button's width through the grid.
+    grid.set_collapsed("Appearance", true);
+    grid.set_collapsed("Behavior", true);
+    engine_fixture.frame();
+    engine_fixture.click_value("width");
+    engine_fixture.set_editor_text("90");
+    engine_fixture.key(Key::Return);
+
+    assert_eq!(
+        engine_fixture
+            .engine
+            .widgets()
+            .get(button)
+            .unwrap()
+            .get_size()
+            .w,
+        90
+    );
+    assert_eq!(engine_fixture.log, ["width Int(60) Int(90)"]);
+
+    // The widget's name is listed and editable too.
+    engine_fixture
+        .grid()
+        .set_value("name", PropertyValue::Text("okButton".into()));
+    engine_fixture.frame();
+    assert_eq!(
+        engine_fixture.engine.widgets().get(button).unwrap().name(),
+        Some("okButton")
+    );
+}
+
+#[test]
+fn moving_the_focus_out_of_the_grid_commits_the_edit() {
+    let mut fixture = Fixture::mockup();
+    let field = fixture
+        .engine
+        .add_widget(TextField::new().at(300, 200).size(80, 24));
+
+    fixture.frame();
+    fixture.click_value("Name");
+    fixture.set_editor_text("Moved");
+    fixture.click_at(point(320, 210));
+
+    assert_eq!(fixture.engine.widgets().focused(), Some(field));
+    assert_eq!(fixture.grid().editing(), None);
+    assert!(!fixture.editor_shown());
+    assert_eq!(fixture.value("Name"), PropertyValue::Text("Moved".into()));
+}

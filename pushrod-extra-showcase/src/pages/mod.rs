@@ -20,6 +20,7 @@ pub mod canvas_view;
 pub mod command_palette;
 pub mod drawer;
 pub mod popover;
+pub mod property_grid;
 pub mod tool_palette;
 
 use pushrod::geometry::Size;
@@ -39,6 +40,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(command_palette::CommandPalettePage);
     registry.register(drawer::DrawerPage);
     registry.register(popover::PopoverPage);
+    registry.register(property_grid::PropertyGridPage);
     registry.register(tool_palette::ToolPalettePage);
     registry.register(breadcrumb_bar::BreadcrumbBarPage);
 }

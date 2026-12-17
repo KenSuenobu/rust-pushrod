@@ -1273,6 +1273,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/property-grid.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#255). `pushrod-extra-widgets/src/property_grid.rs`: `PropertyGrid::new(source)` with `.divider`, `.with_editor`, `.at`, and `.size`; sources `PropertyList` (the application's data), `WidgetProperties` (Pushrod property introspection, with `defaults_from`), or any `PropertySource`; rows `GridProperty { name, category, editor, value, default, read_only }`; editors `PropertyEditor::{Text, Integer { min, max }, Float, Bool, Choice, Color, Font, Custom(kind)}` with `CustomEditor` registered by kind; collapsible categories, a draggable divider, changed-from-default values in bold, `reset` (Delete) and `set_value`; parts `editor` (a standard `TextField`) and `menu` (a standard `Menu`); `PropertyChanged { id, name, old, new }` custom event with `on_property_change` (`PropertyGridCallbacks`); registered as `extra.property_grid` (`divider`). Color and font editors are typed (hex and text) until 3.4 and 3.5 exist. Showcase: the Property Grid page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/property_grid.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/property-grid.md`.
+
 ### 4.6: Check list
 
 *Issue [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263)* · *Extra widgets 2: everyday controls and pickers*
