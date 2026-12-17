@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.20] - 2026-12-16
+
+### Added
+
+- [#146] CodeEditor tree-sitter highlighting: incremental, Rust built in [kenji]
+
 ## [1.0.19] - 2026-12-16
 
 ### Added

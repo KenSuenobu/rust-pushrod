@@ -210,9 +210,9 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### Acceptance criteria
 
-- [ ] Highlighting stays correct while typing inside strings and comments
-- [ ] Editing re-parses incrementally, not the whole file
-- [ ] Rust highlighted out of the box; other languages registrable
+- [x] Highlighting stays correct while typing inside strings and comments
+- [x] Editing re-parses incrementally, not the whole file
+- [x] Rust highlighted out of the box; other languages registrable
 
 ### Depends on
 
@@ -222,6 +222,8 @@ Requires [11.2](https://github.com/KenSuenobu/rust-pushrod/issues/143).
 
 - **Modules:** `chassis-code-editor/src/highlight.rs (new)`
 - **Stack:** Rust
+
+**Status:** done (#146). `chassis-code-editor/src/highlight.rs` (`Highlighter`, `HighlightKind`, `HighlightSpan`, `HighlightTheme`, `register_language`) with the built-in Rust query in `chassis-code-editor/queries/rust/highlights.scm`: each transaction edits the highlighter's copy of the text and its tree-sitter tree, the next paint re-parses incrementally, and only the visible lines are queried. `CodeEditor::set_language`/`language` pick the language (plain text by default) and `set_highlight_theme` the colors; types default to the text color and only function definitions are colored, as in the mockup.
 
 ## 11.6: Code editor find
 

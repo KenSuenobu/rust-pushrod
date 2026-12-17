@@ -48,6 +48,7 @@
 use crate::buffer::EditError;
 use crate::command::{AppliedEdit, Command, EditorState};
 use crate::gutter::{Gutter, gutter_width};
+use crate::highlight::{HighlightError, HighlightTheme, Highlighter};
 use crate::input::{
     Composition, EditorAction, EditorSelectionChanged, EditorTextChanged, key_action,
     normalize_paste, offset_in_line,
@@ -73,6 +74,7 @@ use pushrod::text::KeyBindings;
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
 use std::cell::Cell;
+use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -126,6 +128,9 @@ pub struct EditorLine {
     composition: Option<(usize, Composition)>,
     /// The width of one character, measured at each paint and shared with the editor.
     advance: Rc<Cell<f32>>,
+    /// The syntax colors: byte columns of the text and their color; the rest is drawn in the
+    /// foreground color.
+    colors: Vec<(Range<usize>, Color)>,
 }
 
 impl EditorLine {
@@ -155,6 +160,7 @@ impl EditorLine {
             selection: None,
             composition: None,
             advance,
+            colors: Vec::new(),
         };
 
         // Each line keeps a texture of its own, so changing one line never repaints another.
@@ -179,7 +185,8 @@ impl EditorLine {
             || self.tab_width != look.tab_width
             || self.font != look.font
             || self.selection != look.selection
-            || self.composition != look.composition;
+            || self.composition != look.composition
+            || self.colors != look.colors;
 
         self.index = Some(index);
         self.text = text;
@@ -190,6 +197,7 @@ impl EditorLine {
         self.font = look.font;
         self.selection = look.selection;
         self.composition = look.composition;
+        self.colors = look.colors;
 
         if changed {
             self.set_invalidated(true);
@@ -204,6 +212,7 @@ impl EditorLine {
             self.caret = None;
             self.selection = None;
             self.composition = None;
+            self.colors.clear();
             self.set_invalidated(true);
         }
     }
@@ -263,6 +272,16 @@ impl EditorLine {
     pub fn composition_text(&self) -> Option<&str> {
         self.composition.as_ref().map(|(_, c)| c.text.as_str())
     }
+
+    /// Returns the syntax colors the line is drawn with.
+    ///
+    /// # Returns
+    ///
+    /// The highlighted byte columns of the text and their colors, in order; the rest of the
+    /// text is drawn in the foreground color. Empty for plain text.
+    pub fn syntax_colors(&self) -> &[(Range<usize>, Color)] {
+        &self.colors
+    }
 }
 
 /// How a bound line is drawn, apart from its text.
@@ -282,6 +301,8 @@ struct LineLook {
     selection: Option<LineSelection>,
     /// The input method's composition and the caret's byte column, on the caret's line.
     composition: Option<(usize, Composition)>,
+    /// The syntax colors of the line's text.
+    colors: Vec<(Range<usize>, Color)>,
 }
 
 impl Widget for EditorLine {
@@ -304,7 +325,7 @@ impl Widget for EditorLine {
     }
 
     /// Draws the line: a white background (the light band on the current line), the text in
-    /// black with its tabs expanded, the selection inverted (white on black), the input method's
+    /// its syntax colors (black where it is plain) with its tabs expanded, the selection inverted (white on black), the input method's
     /// composition underlined at the caret, and the two-pixel caret. The text is never wrapped;
     /// what does not fit is cropped at the line's edges.
     ///
@@ -346,16 +367,26 @@ impl Widget for EditorLine {
             left + p.text_width(&text_style, &prefix) as i32
         };
 
-        if !shown.is_empty() {
-            // As wide as the text, so it is never wrapped; the texture crops what does not fit.
-            let width = p.text_width(&text_style, &shown) + 2;
+        let colors = match &self.composition {
+            Some((column, composition)) => {
+                shift_colors(&self.colors, *column, composition.text.len())
+            }
+            None => self.colors.clone(),
+        };
 
-            p.text(
-                Rect::new(left, 0, width, bounds.h),
-                &text_style,
-                foreground,
-                &shown,
-            );
+        for (bytes, color) in color_runs(&text, &colors, foreground) {
+            let (from, to) = (columns(bytes.start), columns(bytes.end));
+            let piece: String = shown.chars().skip(from).take(to - from).collect();
+
+            if piece.is_empty() {
+                continue;
+            }
+
+            // As wide as the text, so it is never wrapped; the texture crops what does not fit.
+            let width = p.text_width(&text_style, &piece) + 2;
+            let x = x_at(p, from);
+
+            p.text(Rect::new(x, 0, width, bounds.h), &text_style, color, &piece);
         }
 
         if let (Some(selection), None) = (self.selection, &self.composition) {
@@ -507,6 +538,10 @@ pub struct CodeEditor {
     composition: Option<Composition>,
     /// The editor's own key bindings; `None` uses the application's.
     key_bindings: Option<KeyBindings>,
+    /// The syntax highlighter, fed every edit; plain text until a language is set.
+    highlighter: Highlighter,
+    /// The colors of the highlight kinds.
+    theme: HighlightTheme,
 }
 
 impl Default for CodeEditor {
@@ -574,6 +609,7 @@ impl CodeEditor {
                 | EventMask::TIMER,
         );
 
+        let highlighter = Highlighter::new(state.document());
         let mut editor = Self {
             core,
             parts: PartList::new(),
@@ -596,6 +632,8 @@ impl CodeEditor {
             dragging: false,
             composition: None,
             key_bindings: None,
+            highlighter,
+            theme: HighlightTheme::STANDARD,
         };
 
         editor.set_behavior(Behavior::FOCUSABLE);
@@ -755,6 +793,7 @@ impl CodeEditor {
 
         self.state = EditorState::from_text(text);
         self.state.set_page_lines(page);
+        self.highlighter.reset(self.state.document());
         self.widest = widest_line(text, self.tab_width);
         self.top = 0;
         self.scroll_x = 0;
@@ -774,6 +813,7 @@ impl CodeEditor {
     pub fn execute(&mut self, command: Command) -> Option<AppliedEdit> {
         let edit = self.state.execute(command);
 
+        self.follow_edits(edit.iter());
         self.after_change();
         edit
     }
@@ -795,6 +835,7 @@ impl CodeEditor {
     pub fn apply(&mut self, transaction: Transaction) -> Result<AppliedEdit, EditError> {
         let edit = self.state.apply(transaction)?;
 
+        self.follow_edits(std::iter::once(&edit));
         self.after_change();
         Ok(edit)
     }
@@ -808,6 +849,7 @@ impl CodeEditor {
     pub fn undo(&mut self) -> Vec<AppliedEdit> {
         let edits = self.state.undo();
 
+        self.follow_edits(edits.iter());
         self.after_change();
         edits
     }
@@ -821,6 +863,7 @@ impl CodeEditor {
     pub fn redo(&mut self) -> Vec<AppliedEdit> {
         let edits = self.state.redo();
 
+        self.follow_edits(edits.iter());
         self.after_change();
         edits
     }
@@ -850,6 +893,98 @@ impl CodeEditor {
     pub fn set_selection(&mut self, selection: Selection) {
         self.state.set_selection(selection);
         self.after_change();
+    }
+
+    /// Sets the language the text is highlighted as, re-parsing it from scratch; `None` shows
+    /// plain text. Rust is built in as [`RUST`](crate::RUST); register others with
+    /// [`register_language`](crate::register_language). Nothing is emitted.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - A registered language's name, or `None` for plain text.
+    ///
+    /// # Returns
+    ///
+    /// Nothing, or why the language cannot be used; the language is then unchanged.
+    ///
+    /// # Errors
+    ///
+    /// [`HighlightError::UnknownLanguage`] when nothing is registered under `name`.
+    pub fn set_language(&mut self, name: Option<&str>) -> Result<(), HighlightError> {
+        self.highlighter.set_language(name)?;
+        self.request_arrange_parts();
+        Ok(())
+    }
+
+    /// Sets the language the text is highlighted as, for chaining. An unknown name is logged
+    /// and leaves the text plain; use [`CodeEditor::set_language`] to see the error.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - A registered language's name, such as [`RUST`](crate::RUST).
+    ///
+    /// # Returns
+    ///
+    /// The editor, for chaining.
+    #[must_use]
+    pub fn language(mut self, name: &str) -> Self {
+        if let Err(error) = self.set_language(Some(name)) {
+            log::warn!("[CodeEditor::language] {error}");
+        }
+        self
+    }
+
+    /// Returns the language the text is highlighted as.
+    ///
+    /// # Returns
+    ///
+    /// The language's name, or `None` for plain text.
+    pub fn get_language(&self) -> Option<&str> {
+        self.highlighter.language()
+    }
+
+    /// Returns the highlighter, to read how often it parsed.
+    ///
+    /// # Returns
+    ///
+    /// The highlighter.
+    pub fn highlighter(&self) -> &Highlighter {
+        &self.highlighter
+    }
+
+    /// Sets the colors of the highlight kinds; the visible lines are repainted. Nothing is
+    /// emitted.
+    ///
+    /// # Arguments
+    ///
+    /// * `theme` - The colors.
+    pub fn set_highlight_theme(&mut self, theme: HighlightTheme) {
+        self.theme = theme;
+        self.request_arrange_parts();
+    }
+
+    /// Sets the colors of the highlight kinds, for chaining.
+    ///
+    /// # Arguments
+    ///
+    /// * `theme` - The colors.
+    ///
+    /// # Returns
+    ///
+    /// The editor, for chaining.
+    #[must_use]
+    pub fn highlight_theme(mut self, theme: HighlightTheme) -> Self {
+        self.set_highlight_theme(theme);
+        self
+    }
+
+    /// Returns the colors of the highlight kinds.
+    ///
+    /// # Returns
+    ///
+    /// The theme; [`HighlightTheme::STANDARD`] unless it was changed.
+    pub fn get_highlight_theme(&self) -> HighlightTheme {
+        self.theme
     }
 
     /// Returns the number of lines in the document.
@@ -1130,6 +1265,22 @@ impl CodeEditor {
         let row = line - self.top;
 
         (row < self.visible_lines() && line < self.line_count()).then_some(line)
+    }
+
+    /// Hands the edits just made to the highlighter, in the order they were made, so it
+    /// re-parses only what they touched. Should one not apply (it always does: the
+    /// highlighter's text is the document's), the highlighter starts over from the document.
+    ///
+    /// # Arguments
+    ///
+    /// * `edits` - The edits, in the order they were applied.
+    fn follow_edits<'a>(&mut self, edits: impl Iterator<Item = &'a AppliedEdit>) {
+        for edit in edits {
+            if self.highlighter.edit(&edit.transaction).is_err() {
+                self.highlighter.reset(self.state.document());
+                return;
+            }
+        }
     }
 
     /// Restarts the caret's blink and schedules the parts to follow a change to the text or
@@ -1580,6 +1731,82 @@ impl CodeEditor {
     }
 }
 
+/// Splits a line's text into runs drawn in one color each: the syntax colors where they apply,
+/// the foreground color elsewhere.
+///
+/// # Arguments
+///
+/// * `text` - The line's text as drawn (with the composition in it).
+/// * `colors` - The syntax colors: byte ranges of `text`, in order. A range past the text is
+///   cut to it; one off a character boundary is ignored.
+/// * `foreground` - The color of plain text.
+///
+/// # Returns
+///
+/// Byte ranges covering the whole text, in order, each with its color.
+fn color_runs(
+    text: &str,
+    colors: &[(Range<usize>, Color)],
+    foreground: Color,
+) -> Vec<(Range<usize>, Color)> {
+    let mut runs = Vec::new();
+    let mut at = 0;
+
+    for (range, color) in colors {
+        let start = range.start.max(at).min(text.len());
+        let end = range.end.min(text.len());
+
+        if start >= end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+            continue;
+        }
+
+        if at < start {
+            runs.push((at..start, foreground));
+        }
+
+        runs.push((start..end, *color));
+        at = end;
+    }
+
+    if at < text.len() {
+        runs.push((at..text.len(), foreground));
+    }
+
+    runs
+}
+
+/// Moves syntax colors past an input method's composition, which is drawn plain at the caret.
+///
+/// # Arguments
+///
+/// * `colors` - The syntax colors of the line's own text.
+/// * `column` - The byte column the composition goes in at.
+/// * `len` - The composition's length in bytes.
+///
+/// # Returns
+///
+/// The colors as byte ranges of the text with the composition in it.
+fn shift_colors(
+    colors: &[(Range<usize>, Color)],
+    column: usize,
+    len: usize,
+) -> Vec<(Range<usize>, Color)> {
+    let mut out = Vec::with_capacity(colors.len() + 1);
+
+    for (range, color) in colors {
+        if range.end <= column {
+            out.push((range.clone(), *color));
+        } else if range.start >= column {
+            out.push((range.start + len..range.end + len, *color));
+        } else {
+            out.push((range.start..column, *color));
+            out.push((column + len..range.end + len, *color));
+        }
+    }
+
+    out
+}
+
 /// Returns the most columns any line of a text takes, with its tabs expanded.
 ///
 /// # Arguments
@@ -1961,6 +2188,10 @@ impl Composite for CodeEditor {
         let caret_column = caret - self.state.document().line_start(current);
         let show_caret = self.focused && self.caret_on;
         let composition = self.composition.clone().map(|c| (caret_column, c));
+        // Only the visible lines are styled.
+        let highlights = self
+            .highlighter
+            .highlight_lines(self.top..self.top + visible);
 
         for (slot, &id) in parts.lines.iter().enumerate() {
             let line = self.slot_line(slot);
@@ -1980,6 +2211,12 @@ impl Composite for CodeEditor {
                             font: self.font.clone(),
                             selection: self.line_selection(line),
                             composition: composition.clone().filter(|_| line == current),
+                            colors: highlights
+                                .get(line - self.top)
+                                .into_iter()
+                                .flatten()
+                                .map(|span| (span.range.clone(), self.theme.color(span.kind)))
+                                .collect(),
                         },
                     );
                 }
@@ -2160,5 +2397,57 @@ impl TypedParts for CodeEditor {
             vertical: self.parts.get("vertical").unwrap_or(own),
             horizontal: self.parts.get("horizontal").unwrap_or(own),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BLUE: Color = Color::RGB(0, 0, 200);
+
+    /// Plain text between colored runs is drawn in the foreground color.
+    #[test]
+    fn color_runs_cover_the_whole_line() {
+        let runs = color_runs(
+            "let x = 1;",
+            &[(0..3, BLUE), (8..9, Color::RED)],
+            Color::BLACK,
+        );
+
+        assert_eq!(
+            runs,
+            vec![
+                (0..3, BLUE),
+                (3..8, Color::BLACK),
+                (8..9, Color::RED),
+                (9..10, Color::BLACK)
+            ]
+        );
+    }
+
+    /// Ranges past the text are cut; ranges inside a character are ignored.
+    #[test]
+    fn color_runs_ignore_ranges_that_do_not_fit() {
+        assert_eq!(
+            color_runs("é!", &[(1..2, BLUE), (2..9, Color::RED)], Color::BLACK),
+            vec![(0..2, Color::BLACK), (2..3, Color::RED)]
+        );
+        assert!(color_runs("", &[(0..3, BLUE)], Color::BLACK).is_empty());
+    }
+
+    /// The composition is drawn plain: colors after it move along, and a run it splits stays
+    /// colored on both sides.
+    #[test]
+    fn colors_move_past_the_composition() {
+        assert_eq!(
+            shift_colors(&[(0..2, BLUE), (2..6, Color::RED), (6..8, BLUE)], 4, 3),
+            vec![
+                (0..2, BLUE),
+                (2..4, Color::RED),
+                (7..9, Color::RED),
+                (9..11, BLUE)
+            ]
+        );
     }
 }

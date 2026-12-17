@@ -3749,6 +3749,8 @@ Highlight code incrementally as it is edited, with a small, flat color scheme. *
 
 **Dependencies.** Requires 11.2 (#143).
 
+**Status:** done (#146). `chassis-code-editor/src/highlight.rs` (`Highlighter`, `HighlightKind`, `HighlightSpan`, `HighlightTheme`, `register_language`) with the built-in Rust query in `chassis-code-editor/queries/rust/highlights.scm`: each transaction edits the highlighter's copy of the text and its tree-sitter tree, the next paint re-parses incrementally, and only the visible lines are queried. `CodeEditor::set_language`/`language` pick the language (plain text by default) and `set_highlight_theme` the colors; types default to the text color and only function definitions are colored, as in the mockup.
+
 ### 11.6 (#147): Chassis: Code editor find
 
 A find bar inside the editor: type to search, step through matches. **Specification:** [`docs/chassis/code-editor.md`](chassis/code-editor.md).
