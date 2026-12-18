@@ -591,6 +591,79 @@ fn a_small_wobble_is_not_a_drag() {
     assert!(!d.engine.undo_stack().can_undo());
 }
 
+/// The widgets `DesignActivated` was reported for.
+fn activated(d: &Designer) -> Vec<WidgetId> {
+    d.state
+        .engine
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::DesignActivated { id } => Some(*id),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Presses the left button a second time, drags to a point, and releases there.
+fn second_click(d: &mut Designer, from: Point, to: Point) {
+    let button = MouseButton::Left;
+
+    d.press(from.x, from.y);
+    d.release(from.x, from.y);
+    d.send(InputEvent::MouseDown {
+        position: from,
+        button,
+        clicks: 2,
+    });
+    d.motion(to.x, to.y);
+    d.send(InputEvent::MouseUp {
+        position: to,
+        button,
+        clicks: 2,
+    });
+}
+
+#[test]
+fn a_double_click_activates_the_widget() {
+    let mut d = designer();
+
+    d.design();
+    d.press(80, 70);
+    d.release(80, 70);
+    assert!(activated(&d).is_empty());
+
+    second_click(&mut d, point(80, 70), point(81, 70));
+    assert_eq!(activated(&d), [d.ok]);
+    assert_eq!(d.engine.widgets().design_selection(), &[d.ok]);
+    assert!(!d.engine.undo_stack().can_undo());
+
+    // The form's background activates the form.
+    second_click(&mut d, point(60, 180), point(60, 180));
+    assert_eq!(activated(&d), [d.ok, d.form]);
+}
+
+#[test]
+fn a_second_click_that_drags_moves_instead() {
+    let mut d = designer();
+
+    d.design_unsnapped();
+    second_click(&mut d, point(80, 70), point(90, 80));
+    d.pump();
+    assert!(activated(&d).is_empty());
+    assert_eq!(d.geometry(d.ok), rect(30, 30, 80, 24));
+}
+
+#[test]
+fn a_double_click_activates_when_nothing_can_be_dragged() {
+    let mut d = designer();
+
+    d.engine
+        .set_design_mode(Some(DesignMode::new(d.form).selection_only()))
+        .unwrap();
+    second_click(&mut d, point(80, 70), point(80, 70));
+    d.pump();
+    assert_eq!(activated(&d), [d.ok]);
+}
+
 #[test]
 fn a_handle_resizes_and_undo_takes_it_back() {
     let mut d = designer();

@@ -37,6 +37,8 @@
 //! * **Each form has a [`CodeBuffer`]**, kept under the form's stable ID, so unsaved code
 //!   survives opening another form or renaming this one.  Save writes the edited ones
 //!   ([`edits`]; see [`code_files`](crate::project::code_files)).
+//! * **Handlers are added for you.**  Choosing a widget's event creates or opens its handler;
+//!   see [`handlers`](super::handlers).
 //! * **Undo and Redo** work on the code while the Code tab is active ([`undo`]); the editor
 //!   handles the clipboard keys and Delete itself.
 //!
@@ -50,7 +52,7 @@
 //!     widget --> inspector[Inspector, Events tab]
 //! ```
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use chassis_code_editor::{
@@ -136,6 +138,9 @@ pub struct CodeState {
     shown: Option<u32>,
     /// The open form's handler names, each with its widget's object number.
     targets: HashMap<String, u32>,
+    /// The handlers whose generated lines are guarded, each with its form's stable ID.  Undo and
+    /// redo move code in and out from under the guards, which are then made again.
+    guarded: HashSet<(u32, String)>,
     /// There is a code edit to undo.
     can_undo: bool,
     /// There is an undone code edit to redo.
@@ -538,6 +543,15 @@ fn show_buffer(state: &mut ChassisState, cache: &mut WidgetCache, reload: bool) 
         buffer.guards = guards_of(&buffer.text, &functions, |name| {
             code.targets.contains_key(name)
         });
+
+        if let Some(form) = code.shown {
+            code.guarded.extend(
+                functions
+                    .iter()
+                    .filter(|f| code.targets.contains_key(&f.name))
+                    .map(|f| (form, f.name.clone())),
+            );
+        }
     }
 
     if clean || buffer.functions.is_empty() {
@@ -563,20 +577,30 @@ fn show_buffer(state: &mut ChassisState, cache: &mut WidgetCache, reload: bool) 
         }
     }
 
+    set_guards(editor, &buffer.guards);
+
+    let history = editor.editor().history();
+
+    (code.can_undo, code.can_redo) = (history.can_undo(), history.can_redo());
+    remember_place(cache, state);
+}
+
+/// Replaces the editor's guards.
+///
+/// # Arguments
+///
+/// * `editor` - The code editor.
+/// * `guards` - The lines to guard, as byte ranges.
+fn set_guards(editor: &mut CodeEditor, guards: &[Range<usize>]) {
     let old: Vec<_> = editor.guarded_ranges().iter().map(|(id, _)| *id).collect();
 
     for id in old {
         editor.remove_guarded_range(id);
     }
 
-    for guard in &buffer.guards {
+    for guard in guards {
         editor.add_guarded_lines(guard.clone());
     }
-
-    let history = editor.editor().history();
-
-    (code.can_undo, code.can_redo) = (history.can_undo(), history.can_redo());
-    remember_place(cache, state);
 }
 
 /// Notes the editor's caret and scroll position as the open form's place in the Code tab.
@@ -687,6 +711,46 @@ fn edited(state: &mut ChassisState, host: &mut impl CommandHost, changes: &[Edit
     }
 }
 
+/// Takes a handler Chassis added to the open form's code into the model, and guards its generated
+/// lines.
+///
+/// # Arguments
+///
+/// * `state` - The application state; its code parses.
+/// * `host` - The engine or a `Ui` handle.
+pub(super) fn added(state: &mut ChassisState, host: &mut impl CommandHost) {
+    edited(state, host, &[]);
+    show_buffer(state, host.widgets(), false);
+}
+
+/// Guards the generated lines again after an undo or a redo.  Text put back has no guards, and a
+/// guard next to text taken out may no longer fit its line.  Code that does not parse keeps the
+/// guards it has.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `cache` - The widget cache.
+fn guard_again(state: &mut ChassisState, cache: &mut WidgetCache) {
+    let code = &mut state.code;
+    let Some(form) = code.shown else {
+        return;
+    };
+    let (Some(editor), Some(buffer)) = (
+        cache.get_as_mut::<CodeEditor>(state.ids.code),
+        code.buffers.get_mut(&form),
+    ) else {
+        return;
+    };
+
+    if let Some((functions, true)) = scan_functions(&buffer.text) {
+        buffer.guards = guards_of(&buffer.text, &functions, |name| {
+            code.guarded.contains(&(form, name.to_string()))
+        });
+        set_guards(editor, &buffer.guards);
+    }
+}
+
 /// Follows the caret: notes its place, selects the widget whose handler it is in, and shows it in
 /// the inspector and the status bar.  Outside every widget's handler, the selection stays.
 ///
@@ -694,7 +758,7 @@ fn edited(state: &mut ChassisState, host: &mut impl CommandHost, changes: &[Edit
 ///
 /// * `state` - The application state.
 /// * `host` - The engine or a `Ui` handle.
-fn follow_caret(state: &mut ChassisState, host: &mut impl CommandHost) {
+pub(super) fn follow_caret(state: &mut ChassisState, host: &mut impl CommandHost) {
     remember_place(host.widgets(), state);
 
     let widget = function_at_caret(state)
@@ -789,6 +853,7 @@ pub fn undo(state: &mut ChassisState, host: &mut impl CommandHost, command: Comm
 
     if !changes.is_empty() {
         edited(state, host, &changes);
+        guard_again(state, host.widgets());
     }
 
     true
@@ -872,5 +937,6 @@ pub fn saved(state: &mut ChassisState, host: &mut impl CommandHost) {
 /// * `state` - The application state.
 pub fn clear(state: &mut ChassisState) {
     state.code.buffers.clear();
+    state.code.guarded.clear();
     state.code.shown = None;
 }

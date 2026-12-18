@@ -14,8 +14,8 @@
 
 //! Renders the Chassis window to a PNG, with the mockup's sample project in the project drawer
 //! and the status bar, for the documentation site.  Pass `--menu <index>` to show a menu open (0 is File),
-//! `--no-inspector` to hide the inspector, as F4 does, `--code` to show the Code tab, as F12
-//! does, with the caret in a handler of the OK button, and `--palette` to show the command
+//! `--no-inspector` to hide the inspector, as F4 does, `--code` to show the Code tab with
+//! a handler just added for the OK button, and `--palette` to show the command
 //! palette open, as Ctrl+Shift+P does.  `--new` shows New's file chooser naming a new project,
 //! and `--unsaved` shows the alert that asks to save
 //! when the window is closed with unsaved changes (the title and status bar show `*`).
@@ -49,13 +49,13 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
+use chassis::code::handlers;
 use chassis::editors::{files, images, strings};
 use chassis::project::io::manifest_text;
 use chassis::project::{HANDLERS_DIR, Project};
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
 use chassis::workspace;
-use chassis_code_editor::CodeEditor;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
@@ -199,17 +199,18 @@ const SAMPLE_DIALOG_SIZE: (u32, u32) = (424, 288);
 /// `MainForm` and the dialog itself.
 const SAMPLE_OK_BUTTON: u32 = SAMPLE_DIALOG.len() as u32 + 1;
 
-/// The sample handler file of `ContactDialog`, after the mockup: two handlers of the OK button.
+/// The sample handler file of `ContactDialog`, after the mockup: the OK button's `Clicked` handler.
+/// Chassis adds the second one.
 const SAMPLE_CODE: &str = "\
 // ContactDialog event handlers. Chassis generates the signatures;
 // write code inside the function bodies.
-pub fn on_ok_button_clicked(state: &mut AppState, ui: &mut Ui) {
+use crate::AppState;
+use pushrod::engine::Ui;
+
+pub fn on_ok_button_clicked(state: &mut AppState, ui: &mut Ui<'_, AppState>) {
     state.save(ui.text(ids::NAME_FIELD));
     ui.close_form();
 }
-
-pub fn on_ok_button_focus_gained(state: &mut AppState, ui: &mut Ui) {
-    \n}
 ";
 
 /// Writes the sample project to a folder, with [`SAMPLE_CODE`] as the handler file of
@@ -538,18 +539,9 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     }
 
     if code {
-        if let Some(action) = state.action(Command::SwitchTab) {
-            engine.trigger_action(action);
-        }
-
+        // Adds the second handler and puts the caret in its empty body, as in the mockup.
+        handlers::open(&mut state, &mut engine, SAMPLE_OK_BUTTON, "FocusGained");
         engine.run_idle(&mut state);
-
-        // In the empty body of the second handler, as in the mockup.
-        if let Some(editor) = engine.widgets().get_as_mut::<CodeEditor>(state.ids.code) {
-            let body = editor.text().rfind("    \n").unwrap_or_default() + 4;
-
-            editor.set_caret(body);
-        }
 
         for _ in 0..3 {
             engine.widgets().draw_loop(&mut backend);

@@ -18,5 +18,9 @@
 //!
 //! * [`view`] hosts the code editor and keeps it in step with the form, the inspector, and the
 //!   status bar.
+//! * [`handlers`] creates and opens the handler of a widget's event.
+//! * [`imports`] works out how the types in a handler's signature are written.
 
+pub mod handlers;
+pub mod imports;
 pub mod view;

@@ -48,6 +48,9 @@
 //!   With [`DesignMode::follow_drawing_mode`], the dragged `Widget`s follow the pointer
 //!   themselves while the [drawing mode](crate::drawing_mode) is live; the change is still made,
 //!   and recorded, once, on release.
+//! - **A double-click activates.**  A double-click that does not become a drag queues
+//!   [`EngineEvent::DesignActivated`](crate::event::EngineEvent::DesignActivated), so a designer
+//!   can open the `Widget`'s code.
 //! - **A move snaps.**  A moved `Widget` snaps to its siblings' and its container's edges and
 //!   centers within the [snap distance](DesignMode::with_snap_distance), shown with dotted
 //!   alignment guides, and otherwise to the container's grid

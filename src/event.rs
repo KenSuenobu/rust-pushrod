@@ -495,8 +495,11 @@ pub enum EngineEventKind {
     /// See [`EngineEvent::PreferencesChanged`].
     PreferencesChanged,
     /// See [`EngineEvent::DragMoved`].
-    // Kept last so the variants published before it keep their discriminants.
+    // Kept after the variants published before it, so they keep their discriminants.
     DragMoved,
+    /// See [`EngineEvent::DesignActivated`].
+    // Last for the same reason.
+    DesignActivated,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1116,6 +1119,14 @@ pub enum EngineEvent {
         /// What changed.
         kind: DesignChangeKind,
     },
+    /// The user double-clicked a `Widget` of the designed form in design mode, without dragging
+    /// it.  A designer opens the `Widget`'s code, or its editor, in answer.  The first click has
+    /// already selected it.
+    DesignActivated {
+        /// The `Widget` double-clicked: the composite for a press on one of its parts, and the
+        /// form's root for a press on its background.
+        id: WidgetId,
+    },
     /// The operating system's display preferences changed (high contrast, reduced motion, text
     /// size, or dark appearance), as the backend reported them or the application set them with
     /// [`Engine::set_system_preferences`](crate::engine::Engine::set_system_preferences).
@@ -1230,6 +1241,7 @@ impl EngineEvent {
             EngineEvent::EventFilterAdded { .. } => EngineEventKind::EventFilterAdded,
             EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
             EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,
+            EngineEvent::DesignActivated { .. } => EngineEventKind::DesignActivated,
             EngineEvent::DrawingModeChanged { .. } => EngineEventKind::DrawingModeChanged,
             EngineEvent::TooltipShown { .. } => EngineEventKind::TooltipShown,
             EngineEvent::TooltipHidden { .. } => EngineEventKind::TooltipHidden,

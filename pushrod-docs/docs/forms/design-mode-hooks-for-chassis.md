@@ -285,6 +285,7 @@ Over a handle, and during a resize, the pointer shows the resize shape for that 
 | `DesignModeChanged { root }` | Design mode started on the form `root`, changed its settings, or ended (`root: None`). |
 | `DesignSelectionChanged { selection }` | The selection changed, by a press or by `set_design_selection`. |
 | `DesignChanged { id, kind }` | A `DesignEdit` was applied to the widget `id`: by the pointer, by your code, or by an undo or redo. `kind` is `Moved`, `Resized`, `Reparented`, `Restacked`, `Property`, `Layout`, or `LayoutParams`. A group reports one event per widget. |
+| `DesignActivated { id }` | The user double-clicked the widget `id` without dragging it: the composite for one of its parts, or the form's root for its background. Chassis opens the widget's default handler. |
 | `EventFiltered { filter: DESIGN_FILTER, target, kind }` | Design mode swallowed an input event meant for `target`. |
 
 The tree and undo events of the underlying actions are emitted as well: `WidgetReparented`, `WidgetRestacked`, `PropertyChanged`, `UndoStackChanged`, `CommandUndone`, and `CommandRedone`. See [Engine events](../events/engine-events.md).

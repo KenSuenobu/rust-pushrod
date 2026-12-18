@@ -109,6 +109,7 @@ use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
+use crate::code::handlers;
 use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
@@ -671,6 +672,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     // After the selection's, so a change is in the resource file before the layouts read it.
     layouts::connect(engine);
     code_view::connect(engine, state.ids.code);
+    handlers::connect(engine);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
     strings::connect(engine, state.ids.strings);

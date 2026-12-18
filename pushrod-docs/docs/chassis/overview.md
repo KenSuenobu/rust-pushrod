@@ -75,6 +75,7 @@ Each form has a visual side and a code side. A strip of tabs above the editor sh
 ![The Code tab shown: the Code tab is white and raised, the Designer tab gray beside it, ContactDialog F12 switches on the right of the strip, and below them the handler file with its generated lines shaded](/img/screenshots/chassis-code-tab.png)
 
 - **Click a tab**, **press F12** (as in Delphi), or choose **View ▸ Switch Tab** to switch between Designer and Code. F12 and the menu need an open form.
+- **Double-click a widget** in the Designer to go to the handler of its default event in the Code tab (see [Events and code](./events-and-code.md#create-or-open-a-handler)).
 - **Each tab keeps its place.** The Designer keeps its selection and scroll position, and the Code tab its caret and scroll position, so switching back and forth never loses your place.
 - **Opening another form keeps the active tab**: working in Code, the next form opens in Code too. Coming back to a form finds both its tabs where you left them.
 
