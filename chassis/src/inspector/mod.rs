@@ -290,6 +290,7 @@ pub fn refresh(cache: &mut WidgetCache, state: &ChassisState, summary: Option<Se
     show(cache, &state.ids.inspector, &target);
     grid::show(cache, state, &target);
     events::show(cache, state, &target);
+    crate::designer::overlay::show(cache, state);
 }
 
 /// The inspector pane's layout: the caption, name, and details at the top, the tab view filling

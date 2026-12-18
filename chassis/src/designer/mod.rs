@@ -33,6 +33,7 @@ pub mod breadcrumb;
 pub mod context_menu;
 pub mod history;
 pub mod layouts;
+pub mod overlay;
 pub mod palette;
 pub mod placement;
 pub mod selection;

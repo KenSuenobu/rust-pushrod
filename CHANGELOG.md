@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.35] - 2026-12-17
+
+### Added
+
+- [#194] Chassis: a triangle marks widgets that have handlers on the design surface [kenji]
+
 ## [1.0.34] - 2026-12-17
 
 ### Added
