@@ -1,0 +1,37 @@
+[package]
+name = "chassis-showcase"
+version = "0.1.0"
+description = "The Pushrod Showcase, rebuilt as a Chassis project: every page is a form"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "chassis_showcase"
+path = "src/lib.rs"
+
+[[bin]]
+name = "chassis-showcase"
+path = "src/main.rs"
+
+[dependencies]
+# The Localization page shows real number and date formats, which need ICU4X.
+pushrod = { path = "../..", version = "1.0.40", features = ["locale"] }
+pushrod-widgets = { path = "../../pushrod-widgets", version = "1.0.40" }
+pushrod-sdl2 = { path = "../../pushrod-sdl2", version = "1.0.40" }
+# Installs a logger so `RUST_LOG=pushrod=debug` shows what Pushrod is doing.
+env_logger = { version = "0.11", default-features = false }
+# Logs a window state file that cannot be read or written.
+log = "0.4.8"
+
+[dev-dependencies]
+# The hand-written Showcase: the tour compares each page with its golden image.
+pushrod-showcase = { path = "../../pushrod-showcase" }
+# `chassis check` as a test: the generated code is up to date.
+chassis = { path = "../../chassis" }
+
+[package.metadata.chassis]
+resources = "showcase.prsc"

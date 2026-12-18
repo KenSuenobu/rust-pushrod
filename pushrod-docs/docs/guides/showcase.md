@@ -12,6 +12,8 @@ The showcase is one window that shows what Pushrod can do. The left side has a s
 
 The widgets in `pushrod-extra-widgets` have a showcase of their own, built on this one's shell: see [The Extra Showcase](../extra-widgets/extra-showcase.md).
 
+The same showcase also exists as a project made with Chassis, with every page a form in a resource file: see [The sample project: the Chassis Showcase](../chassis/sample-project.md).
+
 Run it from the repository root:
 
 ```sh
