@@ -1388,8 +1388,10 @@ Code generation rules, a command-line generator, build and run, error list, temp
 
 **Acceptance Criteria.**
 
-- F5 builds and launches the app
-- Build output visible; failures reported
+- [x] F5 builds and launches the app
+- [x] Build output visible; failures reported
+
+**Status:** done (#196). `chassis/src/build.rs`: **Run** saves unsaved changes, runs `cargo build --message-format=json` on a worker thread (`parse_message` reads the diagnostics and the program built), and launches the program; **Stop** (Shift+F5, **Run ▸ Stop**, or the panel's button) ends either, and closing Chassis ends the application. `chassis/src/output_panel.rs`: the collapsible panel below the editor, a `LogView`, opened by Run and by a failure, and by **View ▸ Toggle Output**. Tests: `chassis/tests/build_run.rs`. Docs: `pushrod-docs/docs/chassis/getting-started.md`.
 
 **Parallelism / Dependencies.** Not parallelizable. Chassis: 2.2 ([#172](https://github.com/KenSuenobu/rust-pushrod/issues/172)), 6.1 ([#165](https://github.com/KenSuenobu/rust-pushrod/issues/165)); Extra widgets: extra-widgets 4.13 [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) Log view (append-only output)
 

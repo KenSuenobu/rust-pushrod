@@ -20,6 +20,7 @@ use chassis::app::{
     self, ChassisState, Command, MENUS, MenuEntry, OpenForm, STATUS_FIELDS, Selection, StatusInfo,
     WINDOW_H, WINDOW_W,
 };
+use chassis::build::Phase;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
@@ -281,7 +282,7 @@ fn toolbar_buttons_run_their_commands() {
 
     assert_eq!(
         status_texts(&mut engine, &state)[STATUS_FIELDS],
-        "Run: not available yet"
+        "Run: no project is open"
     );
 }
 
@@ -326,9 +327,17 @@ fn every_command_has_an_action_that_runs_its_stub() {
 
         // Undo and Redo really run, and change what applies; start each one from everything.
         everything_applies(&mut engine, &mut state);
+
+        // Stop applies only while something runs, when Run does not.
+        if command == Command::Stop {
+            state.build.phase = Phase::Running;
+            app::refresh(&mut engine, &state);
+        }
+
         assert!(engine.trigger_action(action), "{command:?}");
         settle(&mut engine, &mut state);
         assert_eq!(state.last_command, Some(command));
+        state.build.phase = Phase::Idle;
     }
 }
 

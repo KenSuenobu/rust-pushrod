@@ -88,6 +88,52 @@ fn a_new_project_has_every_file_and_loads() {
 }
 
 #[test]
+fn a_project_inside_another_workspace_is_its_own_workspace() {
+    // The members of the workspace above the project, and whether they list `apps/hello`.
+    for (members, listed) in [
+        ("", false),
+        ("\"core\"", false),
+        ("\"apps\"", false),
+        ("\"apps/hello/*\"", false),
+        ("\"*\"", false),
+        ("\"core\", \"apps/hello\"", true),
+        ("\"./apps/hello/\"", true),
+        ("\"apps/*\"", true),
+        ("\"apps/h?l*o\"", true),
+        ("\"**/hello\"", true),
+    ] {
+        let dir = TempDir::new().unwrap();
+        let root = dir.path().join("apps/hello");
+
+        fs::write(
+            dir.path().join("Cargo.toml"),
+            format!("[workspace]\nmembers = [{members}]\n"),
+        )
+        .unwrap();
+        new_project(&root, &registry()).unwrap();
+
+        let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+
+        assert!(manifest.starts_with(&manifest_text("hello")), "{members}");
+        assert_eq!(manifest.contains("\n[workspace]\n"), !listed, "{members}");
+    }
+}
+
+#[test]
+fn a_package_above_a_project_is_not_a_workspace() {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path().join("hello");
+
+    fs::write(dir.path().join("Cargo.toml"), manifest_text("outer")).unwrap();
+    new_project(&root, &registry()).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(root.join("Cargo.toml")).unwrap(),
+        manifest_text("hello")
+    );
+}
+
+#[test]
 fn an_existing_empty_folder_is_used() {
     let dir = TempDir::new().unwrap();
     let root = dir.path().join("empty");

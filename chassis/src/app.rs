@@ -23,7 +23,8 @@
 //!    ├── SplitView   the workspace: the project drawer, the editor, and the inspector
 //!    │               (the drawer lists the resource file: see [`project_drawer`]; the editor
 //!    │               holds the Designer and Code tabs: see [`editor_tabs`]; the Designer
-//!    │               shows the open form on the design surface: see [`surface`])
+//!    │               shows the open form on the design surface: see [`surface`]; below it is
+//!    │               the [output panel](output_panel))
 //!    └── StatusBar   contacts.prsc | ContactDialog · 9 widgets | OkButton (Button) … | Grid 8 px
 //! ```
 //!
@@ -34,6 +35,7 @@
 //! shortcut.  **Toggle Inspector** (also **F4**) shows or hides the [workspace]'s inspector, and
 //! **Switch Tab** (also **F12**) switches the editor between its Designer and Code tabs.
 //! **New**, **Open**, and **Save** work on projects (see [New, open, and save](#new-open-and-save)).
+//! **Run** (**F5**) builds and launches the project, and **Stop** ends it (see [Build and run](mod@crate::build)).
 //! Until later issues implement them, the other commands are stubs: running one records it in
 //! [`ChassisState::last_command`] and says so in the status bar.
 //!
@@ -109,6 +111,7 @@ use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
+use crate::build::{self, BuildState};
 use crate::code::handlers;
 use crate::code::orphans::{self, OrphanDialogIds, OrphanDialogState};
 use crate::code::view::{self as code_view, CodeState};
@@ -132,6 +135,7 @@ use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
 use crate::editors::table;
 use crate::inspector;
 use crate::name_prompt::{self, NamePromptIds};
+use crate::output_panel::{self, OutputPanelIds};
 use crate::project::{Project, ProjectError, new_project, open_project, save_project_with_code};
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::resource_commands::{self, NameRequest};
@@ -338,6 +342,8 @@ pub struct WindowIds {
     pub icons: IconsEditorIds,
     /// The file editor, shown in the editor pane in place of the tabs while open.
     pub files: FilesEditorIds,
+    /// The output panel below the editor: what Cargo and the application print.
+    pub output: OutputPanelIds,
     /// The status bar.
     pub status_bar: WidgetId,
     /// The command palette, hidden until **Ctrl+Shift+P** opens it.
@@ -414,6 +420,8 @@ pub struct ChassisState {
     pub context_object: Option<u32>,
     /// What the Orphaned Handlers dialog lists.
     pub orphans: OrphanDialogState,
+    /// Run: whether a build or the application is running.
+    pub build: BuildState,
 }
 
 impl ChassisState {
@@ -454,6 +462,7 @@ impl ChassisState {
             selected: self.status.selection.is_some(),
             arrangeable: self.arrangeable,
             resource_selected: self.drawer_selection.is_some(),
+            running: self.build.is_active(),
             can_undo,
             can_redo,
         }
@@ -598,6 +607,11 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let images_editor = images::build(engine, workspace.editor);
     let icons_editor = icons::build(engine, workspace.editor);
     let files_editor = files::build(engine, workspace.editor);
+    let output = output_panel::build(engine, workspace.output);
+
+    if let Some(stop) = action_of(Command::Stop) {
+        engine.bind_widget(stop, output.stop);
+    }
 
     let mut status = StatusBar::new().size(width, STATUS_BAR_HEIGHT);
 
@@ -641,6 +655,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             images: images_editor,
             icons: icons_editor,
             files: files_editor,
+            output,
             status_bar,
             palette,
             name_prompt,
@@ -669,6 +684,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         properties,
         context_object: None,
         orphans: OrphanDialogState::default(),
+        build: BuildState::new(engine.sender()),
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -692,6 +708,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     code_view::connect(engine, state.ids.code);
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
+    build::connect(engine);
     context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
@@ -714,6 +731,18 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::ToggleInspector => {
                 state.last_command = Some(command);
                 workspace::toggle_inspector(ui.widgets(), &state.ids.workspace);
+            }
+            Command::ToggleOutput => {
+                state.last_command = Some(command);
+                output_panel::toggle(ui.widgets(), &state.ids.workspace);
+            }
+            Command::Run => {
+                state.last_command = Some(command);
+                build::run(state, ui);
+            }
+            Command::Stop => {
+                state.last_command = Some(command);
+                build::stop(state);
             }
             Command::SwitchTab => {
                 state.last_command = Some(command);

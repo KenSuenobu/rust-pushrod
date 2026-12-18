@@ -26,6 +26,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Duplicate | Edit | | **Ctrl+D** | **Cmd+D** | a widget is selected, in the Designer ([Clipboard and undo](./designing-forms.md#clipboard-and-undo)) |
 | Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets, in the Designer |
 | Toggle Inspector | View | | **F4** | **F4** | always |
+| Toggle Output | View | | | | always ([The output panel](./getting-started.md#the-output-panel)) |
 | Switch Tab | View | | **F12** | **F12** | a form is open |
 | Show Grid, Larger Grid, Smaller Grid | View | | | | a form is open |
 | Bring to Front | Form | | | | a widget is selected |
@@ -40,7 +41,8 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Duplicate, Delete Resource…, Copy ID Constant | Project | | | | a resource is selected in the project drawer |
 | Generate Code | Project | | | | a project is open |
 | Check Project | Project | | | | a project is open |
-| Run | Run | Run ▶ | **F5** | **F5** | a project is open |
+| Run | Run | Run ▶ | **F5** | **F5** | a project is open, and nothing is being built or run ([Build and run](./getting-started.md#build-and-run)) |
+| Stop | Run | | **Shift+F5** | **Shift+F5** | a build or the application is running |
 | About Chassis | Help | | | | always |
 | Command palette | | | **Ctrl+Shift+P** | **Ctrl+Shift+P** | always |
 | Nudge the selection one grid step | | | **Arrow keys** | **Arrow keys** | widgets are selected on the design surface, and it has the keyboard |
@@ -85,7 +87,7 @@ The commands live in `chassis::commands`:
 | `Command::label()` | The name the menu, the toolbar, and the palette show. |
 | `Command::shortcut()` | The command's `Shortcut` for the platform, or `None`. |
 | `Command::category()` | The title of the command's menu, shown in the palette. |
-| `Command::applies(&context)` | Whether the command can run, from a `CommandContext` (project open, form open, widget count, selection, undo and redo, whether the Code tab is active). |
+| `Command::applies(&context)` | Whether the command can run, from a `CommandContext` (project open, form open, widget count, selection, undo and redo, whether the Code tab is active, whether a build or the application is running). |
 | `update_enabled(host, actions, &context)` | Enables the actions of the commands that apply and disables the rest. |
 | `MENUS`, `TOOLBAR` | The menu bar's menus and the toolbar's groups. |
 

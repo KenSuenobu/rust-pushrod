@@ -56,7 +56,11 @@ fn open_window() -> i32 {
     let state = chassis::app::build(&mut engine);
 
     match pushrod_sdl2::run(engine, window, state) {
-        Ok(_) => chassis::cli::EXIT_OK,
+        Ok(state) => {
+            // An application started with Run ends with Chassis.
+            state.build.shutdown();
+            chassis::cli::EXIT_OK
+        }
         Err(error) => {
             eprintln!("{error}");
             chassis::cli::EXIT_FAILURE
