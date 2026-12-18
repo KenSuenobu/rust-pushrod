@@ -166,7 +166,7 @@ flowchart LR
 
 A widget's text property can point at a string instead of holding the text itself. The form file stores the string's ID (the **String** value kind in `docs/FORM_FORMAT.md`), and when the form loads, the widget gets the string's current text. Change the string, and every widget that uses it shows the new text, without changing the form.
 
-Chassis shows such a property as `@strings.` and the string's name, for example `@strings.SAVE_FAILED`. Choosing a string for a property in the inspector arrives with the inspector's typed property editors; until then, the `chassis::editors::strings` functions make and remove references:
+Chassis shows such a property as `@strings.` and the string's name, for example `@strings.SAVE_FAILED`. To use a string, type its reference as the property's value in the inspector (see [Referring to resources](./inspector.md#referring-to-resources)). In code, the `chassis::editors::strings` functions make and remove references:
 
 ```rust
 use chassis::editors::strings;
@@ -235,7 +235,7 @@ flowchart LR
 
 A widget's image property (such as an image widget's `path`) can refer to an image or an icon instead of naming a file. The form file stores the ID (the **Image resource** and **Icon resource** value kinds in `docs/FORM_FORMAT.md`). When the form loads, the widget is given a key that draws the image's bytes from memory; for an icon it also gets the icon's caption and selected image. Because the widget holds the ID, replacing the image changes every widget that uses it, without changing the form.
 
-Chassis shows such a property as `@images.` or `@icons.` and the name, for example `@images.APP_LOGO`. Choosing one in the inspector arrives with the inspector's typed property editors; until then, the `chassis::editors::images` and `chassis::editors::icons` functions make references:
+Chassis shows such a property as `@images.` or `@icons.` and the name, for example `@images.APP_LOGO`. To use one, choose it from the property's list in the inspector (see [Referring to resources](./inspector.md#referring-to-resources)). In code, the `chassis::editors::images` and `chassis::editors::icons` functions make references:
 
 ```rust
 use chassis::editors::{icons, images};

@@ -1,12 +1,101 @@
 ---
 sidebar_position: 0.5
 title: Getting started with Chassis
-description: Create a Chassis project, build and run it with F5, open it again later, save it, and how Chassis keeps you from losing unsaved changes.
+description: A start-to-finish tutorial that builds a page of the Pushrod Showcase in Chassis; and how to create a project, build and run it with F5, open it again later, and save it without losing changes.
 ---
 
 # Getting started with Chassis
 
-Chassis works on **projects**: ordinary Cargo crates with a resource file. This page shows how to create one, run it, open it again later, and save your work. For what each file of a project is for, see [Projects and resources](./projects-and-resources.md).
+Chassis works on **projects**: ordinary Cargo crates with a resource file. This page starts with a [tutorial](#tutorial-build-a-page-of-the-showcase) that takes you from an empty project to a running application. After it come the details: creating a project, running it, opening it again later, and saving your work. For what each file of a project is for, see [Projects and resources](./projects-and-resources.md).
+
+## Tutorial: build a page of the Showcase
+
+[The Pushrod Showcase](../guides/showcase.md) has one page for every widget. This tutorial builds its **Button** page in Chassis, from an empty project to a running application: two labels and five buttons, two of them with code. A test follows the same steps and compares the result with the Showcase's page.
+
+```mermaid
+flowchart LR
+    create["1. Create the project"] --> design["2. Place the widgets<br/>and set their properties"]
+    design --> code["3. Write two handlers"] --> run["4. Run it"]
+```
+
+### 1. Create the project
+
+1. Choose **File ▸ New**.
+2. Go to the folder that will hold the project, type `button-page` in **Name**, and click **Save**.
+
+Chassis opens the project's empty form, `MainWindow`, in the Designer.
+
+![The new project: button-page.prsc in the project drawer with one form, MainWindow, which is empty on the design surface; the palette's Basic section is open below the drawer, and the inspector shows the form's properties](/img/screenshots/chassis-tutorial-create.png)
+
+### 2. Place the widgets
+
+Do this for each row of the table, from top to bottom:
+
+1. **Drag the type** from the palette's **Basic** section onto the form, near where it belongs. The new widget is selected, so the inspector shows it.
+2. In the inspector, **double-click the value** of `name`, type the one in the table, and press **Return**. The double-click selects the old value, so what you type replaces it.
+3. Do the same for `text`, `x`, `y`, `width`, and `height`.
+
+| | Type | `name` | `text` | `x` | `y` | `width` | `height` |
+|---|---|---|---|---|---|---|---|
+| 1 | Label | `StatesLabel` | `Normal and disabled` | 10 | 10 | 480 | 18 |
+| 2 | Button | `NormalButton` | `Normal` | 10 | 34 | 120 | 24 |
+| 3 | Button | `DisabledButton` | `Disabled` | 150 | 34 | 120 | 24 |
+| 4 | Label | `ActionsLabel` | `Default, cancel, and toggle` | 10 | 80 | 480 | 18 |
+| 5 | Button | `OkButton` | `OK` | 7 | 101 | 86 | 30 |
+| 6 | Button | `CancelButton` | `Cancel` | 100 | 104 | 80 | 24 |
+| 7 | Button | `BoldButton` | `Bold` | 190 | 104 | 80 | 24 |
+
+Four of the buttons behave differently from a plain one. Select each and click its check boxes under **Behavior**:
+
+| Button | Click | What it does |
+|---|---|---|
+| `DisabledButton` | **enabled**, to clear it | The button is dimmed and cannot be clicked. |
+| `OkButton` | **Default** | **Return** clicks it, and it gets a ring. |
+| `CancelButton` | **Cancel** | **Escape** clicks it. |
+| `BoldButton` | **Toggle**, then **checked** | It stays pressed until you click it again, and starts pressed. |
+
+![The finished form: the label Normal and disabled above the Normal button and the dimmed Disabled button; below them the label Default, cancel, and toggle above OK with its ring, Cancel, and Bold, which is black because it is pressed; BoldButton is selected, and the inspector shows its Toggle and checked boxes checked](/img/screenshots/chassis-tutorial-design.png)
+
+Made a mistake? **Edit ▸ Undo** takes back one change at a time. See [Designing forms](./designing-forms.md) and [The inspector](./inspector.md) for everything else you can do here.
+
+### 3. Write the handlers
+
+1. **Double-click the OK button** on the form. The Code tab opens with a new handler, `on_ok_button_clicked`, and the caret inside it. Type:
+
+   ```rust
+   println!("OK clicked");
+   ```
+
+2. **Press F12** to go back to the Designer.
+3. **Right-click the Cancel button** and choose **Clicked**, the other way to add a handler. Type:
+
+   ```rust
+   println!("Cancel clicked");
+   ```
+
+4. Choose **File ▸ Save**.
+
+![The Code tab with main_window.rs: on_ok_button_clicked prints OK clicked and on_cancel_button_clicked prints Cancel clicked; the lines Chassis generated are shaded; the inspector's Events tab shows a dot beside CancelButton's Clicked; the status bar says Saved button-page.prsc](/img/screenshots/chassis-tutorial-code.png)
+
+Chassis wires both handlers to their buttons when it saves; you write no registration code. Bold needs no code to change when it is clicked. See [Events and code](./events-and-code.md).
+
+### 4. Run it
+
+**Press F5.** The output panel shows the build, then your application's window opens:
+
+![The running application: the same labels and buttons as on the form, on a light gray window](/img/screenshots/chassis-tutorial-run.png)
+
+- **Click OK**, or press **Return**: the output panel shows `OK clicked`.
+- **Click Cancel**, or press **Escape**: it shows `Cancel clicked`.
+- **Click Bold**: it switches between pressed and not pressed.
+
+Close the window, or press **Shift+F5** in Chassis, to end the application. You have built a page of the Showcase. Compare it with the original, from a checkout of Pushrod:
+
+```sh
+cargo run -p pushrod-showcase
+```
+
+and choose **Button** in its page list.
 
 ## Create a project
 
