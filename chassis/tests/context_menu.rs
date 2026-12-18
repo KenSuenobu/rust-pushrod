@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
-use chassis::designer::context_menu::{self, DOT};
+use chassis::designer::context_menu;
 use chassis::project::{new_project, open_project, save_project};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
@@ -143,7 +143,7 @@ fn right_click_selects_and_opens_the_menu() {
     let items = labels(&mut engine);
 
     assert_eq!(items[0], "EVENTS");
-    assert!(items[1].trim_start_matches(DOT).trim() == "Clicked");
+    assert!(items[1] == "Clicked");
     for command in ["Cut", "Copy", "Delete", "Bring to Front", "Send to Back"] {
         assert!(items.iter().any(|l| l == command), "{command}");
     }

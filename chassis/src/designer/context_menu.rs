@@ -75,12 +75,6 @@ const EVENT_PREFIX: &str = "chassis.event:";
 /// The prefix of the action name of a command's item.
 const COMMAND_PREFIX: &str = "chassis.command:";
 
-/// The mark in front of an event that has code.
-pub const DOT: &str = "\u{25cf} ";
-
-/// The space that keeps an event without code in line with those that have it.
-pub const NO_DOT: &str = "   ";
-
 /// One event line of the menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EventEntry {
@@ -183,16 +177,13 @@ pub fn build(state: &ChassisState, object: u32) -> Menu {
         }
 
         for entry in list {
-            let label = format!(
-                "{}{}",
-                if entry.handler.is_some() { DOT } else { NO_DOT },
-                entry.event
-            );
-            let mut item =
-                MenuItem::new(label).action_name(format!("{EVENT_PREFIX}{}", entry.event));
+            // The dot is the menu's own radio mark, drawn in the gutter, not a font glyph that
+            // a font may lack.
+            let mut item = MenuItem::new(entry.event.clone())
+                .action_name(format!("{EVENT_PREFIX}{}", entry.event));
 
             if let Some(handler) = &entry.handler {
-                item = item.shortcut_text(handler.clone());
+                item = item.radio(true).shortcut_text(handler.clone());
             }
 
             menu = menu.item(item);
