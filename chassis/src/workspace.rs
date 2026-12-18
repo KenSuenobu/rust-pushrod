@@ -22,22 +22,26 @@
 //!    ├── pane 0  the project drawer: a SplitView (vertical)
 //!    │            ├── pane 0  PROJECT  the resource file's forms, menus, strings, images, icons
 //!    │            └── pane 1  PALETTE  the widgets to place on the form
-//!    ├── pane 1  the editor: the open form
+//!    ├── pane 1  a SplitView (vertical)
+//!    │            ├── pane 0  the editor: the open form
+//!    │            └── pane 1  OUTPUT  what a build and the application print (collapsed at first)
 //!    └── pane 2  INSPECTOR  the selected widget's details
 //! ```
 //!
 //! * **Dragging** a divider resizes the panes next to it; no pane gets narrower than its
-//!   minimum ([`DRAWER_MIN`], [`EDITOR_MIN`], [`INSPECTOR_MIN`], [`PROJECT_MIN`], [`PALETTE_MIN`]).
-//! * **Double-clicking** a divider collapses the drawer, the inspector, Project, or Palette;
-//!   double-clicking it again restores the pane.  The editor never collapses.
+//!   minimum ([`DRAWER_MIN`], [`EDITOR_MIN`], [`INSPECTOR_MIN`], [`PROJECT_MIN`], [`PALETTE_MIN`],
+//!   [`EDITOR_MIN_H`], [`OUTPUT_MIN`]).
+//! * **Double-clicking** a divider collapses the drawer, the inspector, Project, Palette, or
+//!   the output panel; double-clicking it again restores the pane.  The editor never collapses.
 //! * **F4** ([`INSPECTOR_KEY`]) shows or hides the inspector, as **View ▸ Toggle Inspector** does
 //!   ([`toggle_inspector`]).
 //! * **Resizing** the window gives the extra width to the editor and the extra height to the
-//!   Palette; the drawer, the inspector, and Project keep their size.
+//!   editor and the Palette; the drawer, the inspector, Project, and the output panel keep their
+//!   size.
 //!
 //! The [project drawer](crate::project_drawer) fills Project, the [widget
 //! palette](crate::designer::palette) fills Palette, and the [editor tabs](crate::editor_tabs)
-//! fill the editor; the inspector holds only its caption for now, until its issue fills it.
+//! fill the editor, and the [output panel](crate::output_panel) the pane below it; the inspector holds only its caption for now, until its issue fills it.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -87,6 +91,16 @@ pub const PROJECT_MIN: u32 = 80;
 /// leaves, so it opens taller than this.
 pub const PALETTE_MIN: u32 = 120;
 
+/// The output panel's height when it first opens, in pixels.
+pub const OUTPUT_H: u32 = 160;
+
+/// The shortest the output panel can be dragged, in pixels.
+pub const OUTPUT_MIN: u32 = 80;
+
+/// The shortest the editor can be, in pixels.  The editor takes any height the output panel
+/// leaves, so it opens taller than this.
+pub const EDITOR_MIN_H: u32 = 120;
+
 /// The index of the project drawer among the workspace's panes.
 pub const DRAWER: usize = 0;
 
@@ -98,6 +112,12 @@ pub const INSPECTOR: usize = 2;
 
 /// The index of the divider between the editor and the inspector.
 pub const INSPECTOR_DIVIDER: usize = 1;
+
+/// The index of the output panel among the panes of [`WorkspaceIds::editor_split`], after the editor.
+pub const OUTPUT: usize = 1;
+
+/// The index of the divider between the editor and the output panel.
+pub const OUTPUT_DIVIDER: usize = 0;
 
 /// The key that shows or hides the inspector.
 pub const INSPECTOR_KEY: Key = Key::F(4);
@@ -137,8 +157,12 @@ pub struct WorkspaceIds {
     pub project: WidgetId,
     /// The Palette section's pane.
     pub palette: WidgetId,
+    /// The vertical split view in the center, holding the editor and the output panel.
+    pub editor_split: WidgetId,
     /// The editor's pane.
     pub editor: WidgetId,
+    /// The output panel's pane, below the editor.
+    pub output: WidgetId,
     /// The inspector's pane.
     pub inspector: WidgetId,
 }
@@ -243,11 +267,13 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> WorkspaceIds {
 
     let split = engine.add_widget(split);
     let panes = panes_of(engine.widgets(), split);
-    let (drawer_pane, editor, inspector) = (panes[DRAWER], panes[EDITOR], panes[INSPECTOR]);
+    let (drawer_pane, center, inspector) = (panes[DRAWER], panes[EDITOR], panes[INSPECTOR]);
 
-    // The drawer's pane lays the Project / Palette split out to fill it.
-    if let Some(pane) = engine.widgets().get_mut(drawer_pane) {
-        pane.set_layout(Box::new(Column::new()));
+    // These panes lay the split inside them out to fill them.
+    for pane in [drawer_pane, center] {
+        if let Some(pane) = engine.widgets().get_mut(pane) {
+            pane.set_layout(Box::new(Column::new()));
+        }
     }
 
     let mut drawer = SplitView::new(SplitDirection::Vertical)
@@ -272,9 +298,12 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> WorkspaceIds {
     let sections = panes_of(engine.widgets(), drawer);
     let (project, palette) = (sections[0], sections[1]);
 
+    let (editor_split, editor, output) = add_editor_split(engine, center);
+
     paint_pane(engine.widgets(), project, PANE_COLOR);
     paint_pane(engine.widgets(), palette, PANE_COLOR);
     paint_pane(engine.widgets(), editor, EDITOR_COLOR);
+    paint_pane(engine.widgets(), output, PANE_COLOR);
     paint_pane(engine.widgets(), inspector, PANE_COLOR);
 
     add_caption(engine, project, "PROJECT", PANE_COLOR);
@@ -286,9 +315,47 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> WorkspaceIds {
         drawer,
         project,
         palette,
+        editor_split,
         editor,
+        output,
         inspector,
     }
+}
+
+/// Adds the split view holding the editor and, below it, the output panel, which starts
+/// collapsed.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `center` - The workspace's center pane.
+///
+/// # Returns
+///
+/// The split view, the editor's pane, and the output panel's pane.
+fn add_editor_split<S: 'static>(
+    engine: &mut Engine<S>,
+    center: WidgetId,
+) -> (WidgetId, WidgetId, WidgetId) {
+    let editor_h = base_height() - OUTPUT_H - DIVIDER_THICKNESS - BORDER;
+    let mut split = SplitView::new(SplitDirection::Vertical)
+        .size(EDITOR_MIN, base_height())
+        .pane(Pane::new(editor_h).min(EDITOR_MIN_H).stretch(1))
+        .pane(Pane::new(OUTPUT_H).min(OUTPUT_MIN).collapsible());
+
+    // As for the drawer, the workspace's own border already frames it.
+    split.set_style(
+        VisualState::empty(),
+        StateStyle::default().with_border_color(EDITOR_COLOR),
+    );
+    fill(&mut split);
+
+    let split = engine.add_child_widget(center, split);
+    let panes = panes_of(engine.widgets(), split);
+
+    toggle_pane_after(engine.widgets(), split, OUTPUT_DIVIDER);
+
+    (split, panes[0], panes[OUTPUT])
 }
 
 /// Returns a split view's panes.
@@ -308,6 +375,56 @@ fn panes_of(cache: &WidgetCache, split: WidgetId) -> Vec<WidgetId> {
         .unwrap_or_default()
 }
 
+/// Returns whether a split view's pane is showing.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `split` - The split view.
+/// * `pane` - The pane's index.
+///
+/// # Returns
+///
+/// `true` unless the pane is collapsed or the split view is missing.
+pub(crate) fn pane_visible(cache: &WidgetCache, split: WidgetId, pane: usize) -> bool {
+    cache
+        .get_as::<SplitView>(split)
+        .is_some_and(|split| !split.is_collapsed(pane))
+}
+
+/// Collapses the pane after a divider, or restores it, whatever its size.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `split` - The split view.
+/// * `divider` - The divider's index; the pane after it is the one collapsed.
+///
+/// # Returns
+///
+/// `true` if the pane was collapsed or restored; `false` if the split view is missing.
+pub(crate) fn toggle_pane_after(cache: &mut WidgetCache, split: WidgetId, divider: usize) -> bool {
+    let Some(split) = cache.get_as_mut::<SplitView>(split) else {
+        return false;
+    };
+    let (before, after) = (divider, divider + 1);
+
+    if !split.is_collapsed(after) {
+        // A divider collapses the smaller of its two panes (the first when they are equal), so
+        // make sure the pane after it is the smaller one first.
+        let sizes = split.sizes();
+        let (first, second) = (sizes[before], sizes[after]);
+
+        if second >= first {
+            let at = split.positions()[divider];
+
+            split.set_position(divider, at + ((second - first) / 2 + 1) as i32);
+        }
+    }
+
+    split.toggle_collapse(divider)
+}
+
 /// Returns whether the inspector is showing.
 ///
 /// # Arguments
@@ -319,9 +436,7 @@ fn panes_of(cache: &WidgetCache, split: WidgetId) -> Vec<WidgetId> {
 ///
 /// `true` unless the inspector is collapsed.
 pub fn inspector_visible(cache: &WidgetCache, ids: &WorkspaceIds) -> bool {
-    cache
-        .get_as::<SplitView>(ids.split)
-        .is_some_and(|split| !split.is_collapsed(INSPECTOR))
+    pane_visible(cache, ids.split, INSPECTOR)
 }
 
 /// Shows the inspector if it is hidden, or hides it if it is showing, as **F4** does.  The
@@ -336,25 +451,5 @@ pub fn inspector_visible(cache: &WidgetCache, ids: &WorkspaceIds) -> bool {
 ///
 /// `true` if the inspector was hidden or shown; `false` if the workspace is missing.
 pub fn toggle_inspector(cache: &mut WidgetCache, ids: &WorkspaceIds) -> bool {
-    let Some(split) = cache.get_as_mut::<SplitView>(ids.split) else {
-        return false;
-    };
-
-    if !split.is_collapsed(INSPECTOR) {
-        // A divider collapses the smaller of its two panes (the first, the editor, when they
-        // are equal), so make sure the inspector is the smaller one first.
-        let sizes = split.sizes();
-        let (editor, inspector) = (sizes[EDITOR], sizes[INSPECTOR]);
-
-        if inspector >= editor {
-            let at = split.positions()[INSPECTOR_DIVIDER];
-
-            split.set_position(
-                INSPECTOR_DIVIDER,
-                at + ((inspector - editor) / 2 + 1) as i32,
-            );
-        }
-    }
-
-    split.toggle_collapse(INSPECTOR_DIVIDER)
+    toggle_pane_after(cache, ids.split, INSPECTOR_DIVIDER)
 }

@@ -1,0 +1,730 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! # Build and run
+//!
+//! **Run** (**F5**, the toolbar's **Run ▶**) saves the project's unsaved changes, builds it with
+//! `cargo build`, and launches the application.  **Stop** (**Shift+F5**) ends the build or the
+//! application.  Everything Cargo and the application print goes to the [output
+//! panel](crate::output_panel) below the editor.
+//!
+//! ```mermaid
+//! stateDiagram-v2
+//!     [*] --> Idle
+//!     Idle --> Building: Run (save, then cargo build)
+//!     Building --> Running: built, application launched
+//!     Building --> Idle: build failed, or Stop
+//!     Running --> Idle: application exited, or Stop
+//! ```
+//!
+//! The build and the application are child processes, watched by a worker thread, so the window
+//! keeps responding.  The worker posts [`BuildEvent`]s to the window through the engine's
+//! [`Sender`]; [`handle`] applies them:
+//!
+//! ```mermaid
+//! flowchart LR
+//!     run[run] --> worker[Worker thread]
+//!     worker --> cargo[cargo build]
+//!     worker --> app[The application]
+//!     cargo -->|JSON messages, progress| worker
+//!     app -->|stdout, stderr| worker
+//!     worker -->|BuildEvent| handle[handle]
+//!     handle --> panel[Output panel]
+//!     handle --> status[Status bar and commands]
+//! ```
+//!
+//! Cargo is asked for JSON messages (`--message-format=json`), which [`parse_message`] reads: the
+//! compiler's diagnostics with their level, and the program that was built.  Cargo's progress
+//! (`Compiling …`) comes as plain text.
+
+use std::io::{self, BufRead, BufReader, Read};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command as Process, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, SyncSender, sync_channel};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use pushrod::engine::{Engine, Sender, Ui};
+use pushrod::event::EventTarget;
+use pushrod_extra_widgets::log_view::LogLevel;
+use serde_json::Value;
+
+use crate::app::{self, ChassisState};
+use crate::output_panel::{self, LOG_LINES};
+
+/// The program that builds projects, found through `PATH`.
+pub const CARGO: &str = "cargo";
+
+/// How often the worker checks whether to stop, and whether its process has ended.
+const POLL: Duration = Duration::from_millis(30);
+
+/// The least time between two [`BuildEvent::Output`]s, so a chatty process cannot flood the
+/// window with events.
+const FLUSH: Duration = Duration::from_millis(50);
+
+/// How long to wait for the last output after a process ended.  Its output normally ends with
+/// it, but a process it started may keep the pipes open.
+const GRACE: Duration = Duration::from_millis(500);
+
+/// How many lines may wait between the threads reading a process's output and the worker.
+const PIPE_LINES: usize = 1024;
+
+/// What Run is doing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Phase {
+    /// Nothing is running.
+    #[default]
+    Idle,
+    /// Cargo is building the project.
+    Building,
+    /// The application is running.
+    Running,
+}
+
+/// A line for the output panel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputLine {
+    /// The text; a diagnostic has several lines in it.
+    pub text: String,
+    /// How serious it is.
+    pub level: LogLevel,
+}
+
+impl OutputLine {
+    /// Creates a line.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text.
+    /// * `level` - How serious it is.
+    ///
+    /// # Returns
+    ///
+    /// The line.
+    pub fn new(text: impl Into<String>, level: LogLevel) -> Self {
+        Self {
+            text: text.into(),
+            level,
+        }
+    }
+}
+
+/// How a run ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// The project did not build: Cargo could not be started, reported errors, or built no
+    /// program to launch.  Holds the reason.
+    BuildFailed(String),
+    /// The project was built, but the application could not be started.  Holds the reason.
+    LaunchFailed(String),
+    /// The application ended by itself, with its exit code; `None` if a signal ended it.
+    Exited(Option<i32>),
+    /// **Stop** ended the build or the application.
+    Stopped,
+}
+
+/// What the worker thread tells the window.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BuildEvent {
+    /// Lines to add to the output panel.
+    Output(Vec<OutputLine>),
+    /// The project was built and the application is running.
+    Launched,
+    /// The run ended; always the last event of a run.
+    Finished(Outcome),
+}
+
+/// One line of `cargo build --message-format=json`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CargoMessage {
+    /// A compiler error, warning, or note, as the compiler shows it.
+    Diagnostic(OutputLine),
+    /// A program was built.
+    Program {
+        /// The program file.
+        path: PathBuf,
+        /// Its source is the package's `src/main.rs`, the application Chassis creates.
+        is_main: bool,
+    },
+    /// Text that is not a JSON message, such as something a macro printed.
+    Text(String),
+    /// A message with nothing to show, such as a library that was built.
+    Other,
+}
+
+/// Reads one line of Cargo's JSON messages.
+///
+/// # Arguments
+///
+/// * `line` - The line, as Cargo wrote it to standard output.
+///
+/// # Returns
+///
+/// What it says.
+pub fn parse_message(line: &str) -> CargoMessage {
+    let Ok(Value::Object(message)) = serde_json::from_str::<Value>(line) else {
+        return CargoMessage::Text(line.to_string());
+    };
+
+    match message.get("reason").and_then(Value::as_str) {
+        Some("compiler-message") => {
+            let diagnostic = &message["message"];
+            let text = diagnostic["rendered"]
+                .as_str()
+                .or_else(|| diagnostic["message"].as_str())
+                .unwrap_or_default()
+                .trim_end();
+            let level = match diagnostic["level"].as_str() {
+                Some(level) if level.starts_with("error") => LogLevel::Error,
+                Some("warning") => LogLevel::Warning,
+                _ => LogLevel::Info,
+            };
+
+            CargoMessage::Diagnostic(OutputLine::new(text, level))
+        }
+        Some("compiler-artifact") => {
+            let Some(target) = message.get("target") else {
+                return CargoMessage::Other;
+            };
+            let is_program = target["kind"]
+                .as_array()
+                .is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"));
+
+            match message.get("executable").and_then(Value::as_str) {
+                Some(path) if is_program => CargoMessage::Program {
+                    path: PathBuf::from(path),
+                    is_main: target["src_path"]
+                        .as_str()
+                        .is_some_and(|source| Path::new(source).ends_with("src/main.rs")),
+                },
+                _ => CargoMessage::Other,
+            }
+        }
+        _ => CargoMessage::Other,
+    }
+}
+
+/// Returns how serious a line of Cargo's own text is.
+///
+/// # Arguments
+///
+/// * `line` - A line Cargo wrote to standard error.
+///
+/// # Returns
+///
+/// Error or warning for a line that starts with `error` or `warning`, otherwise plain.
+pub fn progress_level(line: &str) -> LogLevel {
+    if line.starts_with("error:") || line.starts_with("error[") {
+        LogLevel::Error
+    } else if line.starts_with("warning:") {
+        LogLevel::Warning
+    } else {
+        LogLevel::Plain
+    }
+}
+
+/// A run in progress.
+#[derive(Debug, Clone)]
+struct Job {
+    /// Tells the worker to end its process.
+    stop: Arc<AtomicBool>,
+    /// The worker, until [`BuildState::shutdown`] waits for it.
+    worker: Arc<Mutex<Option<JoinHandle<()>>>>,
+}
+
+/// What Run needs to build and launch, and what it is doing.
+#[derive(Debug, Clone)]
+pub struct BuildState {
+    /// The program that builds the project; [`CARGO`] unless changed.
+    pub cargo: PathBuf,
+    /// What Run is doing.
+    pub phase: Phase,
+    /// The name of the package being built or run, for messages.
+    package: String,
+    /// Posts the worker's events to the window.
+    sender: Sender,
+    /// The run in progress; `None` before the first.
+    job: Option<Job>,
+}
+
+impl BuildState {
+    /// Creates the state with nothing running.
+    ///
+    /// # Arguments
+    ///
+    /// * `sender` - Posts events to the window, from [`Engine::sender`].
+    ///
+    /// # Returns
+    ///
+    /// The state.
+    pub fn new(sender: Sender) -> Self {
+        Self {
+            cargo: PathBuf::from(CARGO),
+            phase: Phase::Idle,
+            package: String::new(),
+            sender,
+            job: None,
+        }
+    }
+
+    /// Returns whether a build or the application is running.
+    ///
+    /// # Returns
+    ///
+    /// `true` unless the phase is [`Phase::Idle`].
+    pub fn is_active(&self) -> bool {
+        self.phase != Phase::Idle
+    }
+
+    /// Starts building a project on a worker thread, which launches the application when the
+    /// build succeeds.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The project's folder.
+    /// * `package` - The package's name, for messages.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the worker runs.
+    ///
+    /// # Errors
+    ///
+    /// The operating system's error if the thread could not be started.
+    fn start(&mut self, root: &Path, package: &str) -> io::Result<()> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let (cargo, root) = (self.cargo.clone(), root.to_path_buf());
+        let (sender, stopping) = (self.sender.clone(), stop.clone());
+        let worker = std::thread::Builder::new()
+            .name("chassis-run".to_string())
+            .spawn(move || {
+                let mut reporter = Reporter::new(sender);
+                let outcome = build_and_launch(&cargo, &root, &stopping, &mut reporter);
+
+                reporter.flush();
+                reporter.post(BuildEvent::Finished(outcome));
+            })?;
+
+        self.package = package.to_string();
+        self.phase = Phase::Building;
+        self.job = Some(Job {
+            stop,
+            worker: Arc::new(Mutex::new(Some(worker))),
+        });
+        Ok(())
+    }
+
+    /// Asks the worker to end the build or the application.  The run ends when its
+    /// [`BuildEvent::Finished`] arrives.
+    fn request_stop(&self) {
+        if let Some(job) = &self.job {
+            job.stop.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Ends the build or the application and waits until it has ended.  Chassis calls this as it
+    /// closes: an application left behind would have nowhere to write its output.
+    pub fn shutdown(&self) {
+        self.request_stop();
+
+        let worker = self
+            .job
+            .as_ref()
+            .and_then(|job| job.worker.lock().ok()?.take());
+
+        if let Some(worker) = worker {
+            let _ = worker.join();
+        }
+    }
+}
+
+/// Collects output lines and posts them in batches.
+struct Reporter {
+    /// Posts to the window.
+    sender: Sender,
+    /// The lines not posted yet.
+    lines: Vec<OutputLine>,
+    /// When lines were last posted.
+    posted: Instant,
+}
+
+impl Reporter {
+    /// Creates a reporter with nothing to post.
+    fn new(sender: Sender) -> Self {
+        Self {
+            sender,
+            lines: Vec::new(),
+            posted: Instant::now(),
+        }
+    }
+
+    /// Adds a line, forgetting the oldest ones the output panel would not keep anyway.
+    fn line(&mut self, line: OutputLine) {
+        self.lines.push(line);
+
+        if self.lines.len() >= 2 * LOG_LINES {
+            self.lines.drain(..LOG_LINES);
+        }
+    }
+
+    /// Posts the collected lines if the last ones were posted long enough ago.
+    fn tick(&mut self) {
+        if self.posted.elapsed() >= FLUSH {
+            self.flush();
+        }
+    }
+
+    /// Posts the collected lines now.
+    fn flush(&mut self) {
+        if !self.lines.is_empty() {
+            let lines = std::mem::take(&mut self.lines);
+
+            self.post(BuildEvent::Output(lines));
+        }
+
+        self.posted = Instant::now();
+    }
+
+    /// Posts an event to the window.
+    fn post(&self, event: BuildEvent) {
+        self.sender.post(EventTarget::ApplicationOnly, event);
+    }
+}
+
+/// Which of a process's outputs a line came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stream {
+    /// Standard output.
+    Out,
+    /// Standard error.
+    Err,
+}
+
+/// How a watched process ended.
+enum Ended {
+    /// By itself.
+    Exited(ExitStatus),
+    /// Because it was stopped.
+    Stopped,
+}
+
+/// Builds the project and, when that works, runs the application until it ends.
+fn build_and_launch(
+    cargo: &Path,
+    root: &Path,
+    stop: &AtomicBool,
+    reporter: &mut Reporter,
+) -> Outcome {
+    let mut main = None;
+    let mut others = Vec::new();
+    let mut build = Process::new(cargo);
+
+    build
+        .args(["build", "--message-format=json", "--color=never"])
+        .current_dir(root);
+
+    let ended = watch(&mut build, stop, reporter, |stream, line| {
+        if stream == Stream::Err {
+            let level = progress_level(&line);
+
+            return Some(OutputLine::new(line, level));
+        }
+
+        match parse_message(&line) {
+            CargoMessage::Diagnostic(line) => Some(line),
+            CargoMessage::Text(text) => Some(OutputLine::new(text, LogLevel::Plain)),
+            CargoMessage::Program { path, is_main } => {
+                if is_main {
+                    main = Some(path);
+                } else {
+                    others.push(path);
+                }
+
+                None
+            }
+            CargoMessage::Other => None,
+        }
+    });
+
+    match ended {
+        Err(error) if error.kind() == io::ErrorKind::NotFound && root.is_dir() => {
+            return Outcome::BuildFailed(format!(
+                "{} was not found: install Rust from https://rustup.rs, then start Chassis again",
+                cargo.display()
+            ));
+        }
+        Err(error) => return Outcome::BuildFailed(format!("{}: {error}", cargo.display())),
+        Ok(Ended::Stopped) => return Outcome::Stopped,
+        Ok(Ended::Exited(status)) if !status.success() => {
+            return Outcome::BuildFailed("the errors are listed above".to_string());
+        }
+        Ok(Ended::Exited(_)) => {}
+    }
+
+    // Stop may have been chosen just as the build ended.
+    if stop.load(Ordering::Relaxed) {
+        return Outcome::Stopped;
+    }
+
+    let Some(program) = main.or_else(|| others.into_iter().next()) else {
+        return Outcome::BuildFailed("the project has no program to run".to_string());
+    };
+
+    reporter.line(OutputLine::new(
+        format!("Running {}", program.display()),
+        LogLevel::Info,
+    ));
+    reporter.flush();
+    reporter.post(BuildEvent::Launched);
+
+    let mut application = Process::new(&program);
+
+    application.current_dir(root);
+
+    match watch(&mut application, stop, reporter, |_, line| {
+        Some(OutputLine::new(line, LogLevel::Plain))
+    }) {
+        Err(error) => Outcome::LaunchFailed(format!("{}: {error}", program.display())),
+        Ok(Ended::Stopped) => Outcome::Stopped,
+        Ok(Ended::Exited(status)) => Outcome::Exited(status.code()),
+    }
+}
+
+/// Starts a process and reports its output until it ends or is stopped.  `read` turns each line
+/// into the line to report, or `None` for nothing.
+fn watch(
+    command: &mut Process,
+    stop: &AtomicBool,
+    reporter: &mut Reporter,
+    mut read: impl FnMut(Stream, String) -> Option<OutputLine>,
+) -> io::Result<Ended> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Bounded, so a process that prints faster than its output is read waits.
+    let (sender, lines) = sync_channel(PIPE_LINES);
+
+    if let Some(out) = child.stdout.take() {
+        forward_lines(out, Stream::Out, sender.clone());
+    }
+
+    if let Some(err) = child.stderr.take() {
+        forward_lines(err, Stream::Err, sender.clone());
+    }
+
+    drop(sender);
+
+    let mut ended: Option<(ExitStatus, Instant)> = None;
+
+    loop {
+        if ended.is_none() && stop.load(Ordering::Relaxed) {
+            end(&mut child)?;
+            return Ok(Ended::Stopped);
+        }
+
+        let closed = match lines.recv_timeout(POLL) {
+            Ok((stream, line)) => {
+                if let Some(line) = read(stream, line) {
+                    reporter.line(line);
+                }
+
+                false
+            }
+            Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => true,
+        };
+
+        reporter.tick();
+
+        match ended {
+            Some((status, at)) if closed || at.elapsed() >= GRACE => {
+                return Ok(Ended::Exited(status));
+            }
+            Some(_) => {}
+            None => {
+                ended = child.try_wait()?.map(|status| (status, Instant::now()));
+
+                // Both outputs are closed but the process still runs: nothing to wait on.
+                if closed && ended.is_none() {
+                    std::thread::sleep(POLL);
+                }
+            }
+        }
+    }
+}
+
+/// Ends a process and waits for it, so it does not linger.
+fn end(child: &mut Child) -> io::Result<()> {
+    child.kill()?;
+    child.wait()?;
+    Ok(())
+}
+
+/// Reads a process's output line by line on a thread of its own, until it closes or nobody
+/// reads the lines any more.  Bytes that are not UTF-8 are replaced.
+fn forward_lines(
+    output: impl Read + Send + 'static,
+    stream: Stream,
+    lines: SyncSender<(Stream, String)>,
+) {
+    std::thread::spawn(move || {
+        let mut output = BufReader::new(output);
+        let mut bytes = Vec::new();
+
+        while output.read_until(b'\n', &mut bytes).is_ok_and(|n| n > 0) {
+            let text = String::from_utf8_lossy(&bytes);
+            let line = text.trim_end_matches(['\r', '\n']).to_string();
+
+            if lines.send((stream, line)).is_err() {
+                return;
+            }
+
+            bytes.clear();
+        }
+    });
+}
+
+/// Applies the worker's events as they arrive.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+pub fn connect(engine: &mut Engine<ChassisState>) {
+    engine.on_custom::<BuildEvent, _>(|state, ui, _, event| handle(state, ui, event));
+}
+
+/// Runs **Run**: saves the unsaved changes, then builds the project and launches it, with the
+/// output in the output panel, which opens.  Nothing is built if the save fails, which an alert
+/// reports.  While a build or the application is running, it does nothing.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    if state.build.is_active() {
+        return;
+    }
+
+    if state.status.modified && !app::save(state, ui) {
+        return;
+    }
+
+    let Some(project) = &state.project else {
+        state.message = "Run: no project is open".to_string();
+        app::refresh(ui, state);
+        return;
+    };
+    let (root, package) = (project.root().to_path_buf(), project.package().name.clone());
+    let panel = state.ids.output;
+
+    output_panel::clear(ui.widgets(), &panel);
+    output_panel::show(ui.widgets(), &state.ids.workspace, true);
+
+    match state.build.start(&root, &package) {
+        Ok(()) => {
+            state.message = format!("Building {package}…");
+            output_panel::append(
+                ui.widgets(),
+                &panel,
+                &[OutputLine::new(&state.message, LogLevel::Info)],
+            );
+            app::refresh(ui, state);
+        }
+        Err(error) => finish(state, ui, &Outcome::BuildFailed(error.to_string())),
+    }
+}
+
+/// Runs **Stop**: ends the build or the application.  The status bar says so once it has ended.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+pub fn stop(state: &ChassisState) {
+    state.build.request_stop();
+}
+
+/// Applies one of the worker's events: adds its lines to the output panel, or follows the run
+/// in the status bar and the commands.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `event` - The event.
+pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, event: &BuildEvent) {
+    match event {
+        BuildEvent::Output(lines) => {
+            output_panel::append(ui.widgets(), &state.ids.output, lines);
+        }
+        BuildEvent::Launched => {
+            state.build.phase = Phase::Running;
+            state.message = format!("Running {}", state.build.package);
+            app::refresh(ui, state);
+        }
+        BuildEvent::Finished(outcome) => finish(state, ui, outcome),
+    }
+}
+
+/// Ends a run: says how it ended in the output panel and the status bar, and opens the panel if
+/// it failed.
+fn finish(state: &mut ChassisState, ui: &mut Ui<ChassisState>, outcome: &Outcome) {
+    let (summary, failed) = describe(outcome, &state.build.package);
+    let level = if failed {
+        LogLevel::Error
+    } else {
+        LogLevel::Info
+    };
+
+    output_panel::append(
+        ui.widgets(),
+        &state.ids.output,
+        &[OutputLine::new(&summary, level)],
+    );
+
+    if failed {
+        output_panel::show(ui.widgets(), &state.ids.workspace, true);
+    }
+
+    state.build.phase = Phase::Idle;
+    state.message = summary;
+    app::refresh(ui, state);
+}
+
+/// Says how a run ended, in one line.
+///
+/// # Arguments
+///
+/// * `outcome` - How it ended.
+/// * `package` - The package's name.
+///
+/// # Returns
+///
+/// The line, and whether it is a failure.
+pub fn describe(outcome: &Outcome, package: &str) -> (String, bool) {
+    match outcome {
+        Outcome::BuildFailed(reason) => (format!("Build failed: {reason}"), true),
+        Outcome::LaunchFailed(reason) => {
+            (format!("{package} could not be started: {reason}"), true)
+        }
+        Outcome::Exited(Some(0)) => (format!("{package} exited"), false),
+        Outcome::Exited(Some(code)) => (format!("{package} exited with code {code}"), true),
+        Outcome::Exited(None) => (format!("{package} was ended by a signal"), true),
+        Outcome::Stopped => (format!("{package} stopped"), false),
+    }
+}

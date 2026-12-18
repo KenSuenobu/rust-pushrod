@@ -28,7 +28,7 @@
 //! | Paste | Ctrl+V | a form is open |
 //! | Duplicate | Ctrl+D | a widget is selected |
 //! | Select All | Ctrl+A | the open form has widgets |
-//! | Toggle Inspector | F4 | always |
+//! | Toggle Inspector, Toggle Output | F4 (Toggle Inspector) | always |
 //! | Switch Tab | F12 | a form is open |
 //! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
 //! | Bring to Front, Send to Back | | a widget is selected |
@@ -37,7 +37,9 @@
 //! | Distribute Horizontally, Vertically | | three or more widgets are selected |
 //! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
 //! | Rename…, Duplicate, Delete Resource…, Copy ID Constant | F2 (Rename…) | a resource is selected in the project drawer |
-//! | Generate Code, Check Project, Run | F5 (Run) | a project is open |
+//! | Generate Code, Check Project | | a project is open |
+//! | Run | F5 | a project is open, and no build or application is running |
+//! | Stop | Shift+F5 | a build or the application is running |
 //! | About Chassis | | always |
 //!
 //! In the Code tab, Undo and Redo work on the code, and the form's Cut, Copy, Paste, Delete,
@@ -72,7 +74,7 @@ use crate::workspace;
 /// The key that switches between the Designer and Code tabs, as in Delphi.
 pub const SWITCH_TAB_KEY: Key = Key::F(12);
 
-/// The key that builds and runs the project.
+/// The key that builds and runs the project, and with Shift stops it.
 pub const RUN_KEY: Key = Key::F(5);
 
 /// The key that deletes the selection.
@@ -87,9 +89,9 @@ pub const DUPLICATE_KEY: Key = Key::Char('d');
 
 /// Every command in Chassis's menus and toolbar.
 ///
-/// Each one is a Pushrod action.  New, Open, and Save work on projects ([`crate::app`]); most
-/// of the others are stubs until the issues that implement them (for example 6.x) replace the
-/// stub with the real work.
+/// Each one is a Pushrod action.  New, Open, and Save work on projects ([`crate::app`]), and
+/// Run and Stop on the build ([`crate::build`]); Generate Code, Check Project, and About are
+/// stubs until the issues that implement them replace the stub with the real work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Command {
     /// Creates a project.
@@ -116,6 +118,8 @@ pub enum Command {
     SelectAll,
     /// Shows or hides the inspector.
     ToggleInspector,
+    /// Opens or collapses the output panel.
+    ToggleOutput,
     /// Switches between the Designer and Code tabs.
     SwitchTab,
     /// Shows or hides the design surface's grid.
@@ -185,8 +189,10 @@ pub enum Command {
     GenerateCode,
     /// Checks the project for missing or orphaned handlers.
     CheckProject,
-    /// Builds and runs the project.
+    /// Saves, builds, and runs the project.
     Run,
+    /// Ends the build or the running application.
+    Stop,
     /// Shows what Chassis is.
     About,
 }
@@ -213,11 +219,13 @@ pub struct CommandContext {
     pub can_redo: bool,
     /// A resource is selected in the project drawer.
     pub resource_selected: bool,
+    /// A build or the application is running.
+    pub running: bool,
 }
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 48] = [
+    pub const ALL: [Command; 50] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -230,6 +238,7 @@ impl Command {
         Command::Duplicate,
         Command::SelectAll,
         Command::ToggleInspector,
+        Command::ToggleOutput,
         Command::SwitchTab,
         Command::ToggleGrid,
         Command::LargerGrid,
@@ -265,6 +274,7 @@ impl Command {
         Command::GenerateCode,
         Command::CheckProject,
         Command::Run,
+        Command::Stop,
         Command::About,
     ];
 
@@ -287,6 +297,7 @@ impl Command {
             Command::Duplicate => "Duplicate",
             Command::SelectAll => "Select All",
             Command::ToggleInspector => "Toggle Inspector",
+            Command::ToggleOutput => "Toggle Output",
             Command::SwitchTab => "Switch Tab",
             Command::ToggleGrid => "Show Grid",
             Command::LargerGrid => "Larger Grid",
@@ -322,6 +333,7 @@ impl Command {
             Command::GenerateCode => "Generate Code",
             Command::CheckProject => "Check Project",
             Command::Run => "Run",
+            Command::Stop => "Stop",
             Command::About => "About Chassis",
         }
     }
@@ -363,6 +375,7 @@ impl Command {
                 return Some(Shortcut::new(SWITCH_TAB_KEY, Modifiers::empty()));
             }
             Command::Run => return Some(Shortcut::new(RUN_KEY, Modifiers::empty())),
+            Command::Stop => return Some(Shortcut::new(RUN_KEY, Modifiers::SHIFT)),
             Command::RenameResource => {
                 return Some(Shortcut::new(RENAME_KEY, Modifiers::empty()));
             }
@@ -375,6 +388,7 @@ impl Command {
             | Command::DuplicateResource
             | Command::DeleteResource
             | Command::CopyIdConstant
+            | Command::ToggleOutput
             | Command::ToggleGrid
             | Command::LargerGrid
             | Command::SmallerGrid
@@ -469,11 +483,16 @@ impl Command {
         }
 
         match self {
-            Command::New | Command::Open | Command::ToggleInspector | Command::About => true,
+            Command::New
+            | Command::Open
+            | Command::ToggleInspector
+            | Command::ToggleOutput
+            | Command::About => true,
+            Command::Run => context.project_open && !context.running,
+            Command::Stop => context.running,
             Command::Save
             | Command::GenerateCode
             | Command::CheckProject
-            | Command::Run
             | Command::AddForm
             | Command::AddMenu
             | Command::AddString
@@ -554,6 +573,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
             "View",
             &[
                 Item(ToggleInspector),
+                Item(ToggleOutput),
                 Item(SwitchTab),
                 Separator,
                 Item(ToggleGrid),
@@ -609,7 +629,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(CheckProject),
             ],
         ),
-        ("Run", &[Item(Run)]),
+        ("Run", &[Item(Run), Item(Stop)]),
         ("Help", &[Item(About)]),
     ]
 };

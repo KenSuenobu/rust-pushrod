@@ -1,12 +1,12 @@
 ---
 sidebar_position: 0.5
 title: Getting started with Chassis
-description: Create a Chassis project that builds and runs, open it again later, save it, and how Chassis keeps you from losing unsaved changes.
+description: Create a Chassis project, build and run it with F5, open it again later, save it, and how Chassis keeps you from losing unsaved changes.
 ---
 
 # Getting started with Chassis
 
-Chassis works on **projects**: ordinary Cargo crates with a resource file. This page shows how to create one, open it again later, and save your work. For what each file of a project is for, see [Projects and resources](./projects-and-resources.md).
+Chassis works on **projects**: ordinary Cargo crates with a resource file. This page shows how to create one, run it, open it again later, and save your work. For what each file of a project is for, see [Projects and resources](./projects-and-resources.md).
 
 ## Create a project
 
@@ -25,14 +25,67 @@ Chassis creates a folder with that name and a crate inside it. The package is na
 | `src/forms/mod.rs`, `src/forms/main_window.rs` | Your handler modules. |
 | `src/generated/` | The generated resource IDs and event wiring. |
 
-The new project builds and runs without edits. It shows the empty form:
+The new project builds and runs without edits. Press **F5** to see its empty form (see [Build and run](#build-and-run)), or use Cargo in a terminal:
 
 ```sh
 cd tip-calculator
 cargo run
 ```
 
+A project created inside the folder of another Cargo workspace, such as a checkout of Pushrod, also gets an empty `[workspace]` table in its `Cargo.toml`, unless that workspace already lists the folder in its `members`. Without the table, Cargo would refuse to build the project. Remove it if you add the project to that workspace's `members`.
+
 After this, `src/main.rs` and `src/forms/` are yours: Chassis never changes them again, except to add handler stubs and to save what you type in the [Code tab](./events-and-code.md) (see [Projects and resources](./projects-and-resources.md)).
+
+## Build and run
+
+Press **F5**, click **Run ▶** on the toolbar, or choose **Run ▸ Run**. Chassis:
+
+1. saves your unsaved changes, as **Save** does;
+2. builds the project with `cargo build`;
+3. launches the application.
+
+The first build also compiles Pushrod, so it takes longer than the ones after it. Chassis stays usable while it builds and while the application runs.
+
+![The output panel below the Code tab after a failed build: the caption OUTPUT and a dimmed Stop button, then Building contacts…, Compiling contacts, an error marked with a filled square saying that ids cannot be found at line 7 of contact_dialog.rs, and Build failed, which the status bar repeats](/img/screenshots/chassis-output.png)
+
+### The output panel
+
+Run opens the **output panel** below the editor. It shows Cargo's progress, the compiler's warnings and errors, and whatever the application prints. Warnings are marked with a triangle and errors with a filled square. The panel follows the newest line until you scroll up, and keeps the last 10,000 lines; select lines and press **Ctrl+C** (**Cmd+C** on macOS) to copy them (see [Log view](../extra-widgets/log-view.md)). Each run starts with an empty panel.
+
+- **Collapse or open it** with **View ▸ Toggle Output**, or by double-clicking the divider above it.
+- **Resize it** by dragging that divider.
+
+### Stop
+
+Press **Shift+F5**, click **Stop** in the output panel, or choose **Run ▸ Stop** to end the build or the application. **Run** is dimmed until it has ended. Closing Chassis also ends the application.
+
+:::caution
+Stop ends the application at once. It gets no chance to save its work.
+:::
+
+### When a run fails
+
+The status bar and the last line of the output panel say what happened, and the panel opens if you had collapsed it.
+
+| Message | What it means |
+|---|---|
+| `Build failed: the errors are listed above` | The code does not compile, or Cargo reported a problem. Nothing is launched. |
+| `Build failed: cargo was not found: …` | Install Rust from [rustup.rs](https://rustup.rs), then start Chassis again. |
+| `Build failed: the project has no program to run` | The package has only a library. Chassis launches `src/main.rs`. |
+| `<name> could not be started: …` | The project was built, but the system could not start the program. |
+| `<name> exited with code 3` | The application ended with an error. What it printed is above. |
+| `<name> was ended by a signal` | The application crashed, or another program ended it. |
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Building: Run (saves first)
+    Building --> Running: built, application launched
+    Building --> Idle: build failed, or Stop
+    Running --> Idle: application exited, or Stop
+```
+
+If the save fails, an alert says why and nothing is built.
 
 ## Open a project
 

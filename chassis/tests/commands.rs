@@ -18,6 +18,7 @@
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, OpenForm, Selection, WINDOW_H, WINDOW_W};
+use chassis::build::Phase;
 use chassis::commands::{Command, CommandContext, DELETE_KEY, MENUS, MenuEntry, RUN_KEY};
 use chassis::workspace;
 use pushrod::action::{Shortcut, StandardShortcut};
@@ -169,6 +170,10 @@ fn the_shortcuts_are_the_familiar_keys() {
         Command::Run.shortcut(),
         Some(Shortcut::new(Key::F(5), none))
     );
+    assert_eq!(
+        Command::Stop.shortcut(),
+        Some(Shortcut::new(Key::F(5), Modifiers::SHIFT))
+    );
 
     for command in [
         Command::BringToFront,
@@ -244,7 +249,11 @@ fn applies_follows_the_context() {
     for command in Command::ALL {
         let always = matches!(
             command,
-            Command::New | Command::Open | Command::ToggleInspector | Command::About
+            Command::New
+                | Command::Open
+                | Command::ToggleInspector
+                | Command::ToggleOutput
+                | Command::About
         );
 
         assert_eq!(command.applies(&nothing), always, "{command:?}");
@@ -263,6 +272,16 @@ fn applies_follows_the_context() {
     ] {
         assert!(command.applies(&project), "{command:?}");
     }
+
+    // While a build or the application runs, Stop takes Run's place.
+    let running = CommandContext {
+        running: true,
+        ..project
+    };
+
+    assert!(!Command::Stop.applies(&project));
+    assert!(Command::Stop.applies(&running));
+    assert!(!Command::Run.applies(&running));
 
     let empty_form = CommandContext {
         form_open: true,
@@ -436,6 +455,12 @@ fn every_shortcut_runs_its_command_when_it_applies() {
         };
 
         // Undo and Redo really run and change the history; give each shortcut both again.
+        // Stop applies only while something runs, when Run does not.
+        state.build.phase = if command == Command::Stop {
+            Phase::Running
+        } else {
+            Phase::Idle
+        };
         app::set_history(&mut state, &mut engine, true, true);
         state.last_command = None;
         press_shortcut(&mut engine, &mut state, shortcut);

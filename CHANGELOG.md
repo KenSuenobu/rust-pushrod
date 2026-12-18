@@ -15,7 +15,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.39] - 2026-12-18
+## [1.0.40] - 2026-12-18
 
 ### Added
 
@@ -25,6 +25,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#197] Chassis design surface no longer draws a black patch over the form [kenji]
 - [#197] Chassis Events tab shows every event, with its dot, not just one [kenji]
+
+## [1.0.39] - 2026-12-18
+
+### Added
+
+- [#196] Chassis: Run (F5) builds and launches the project, with an output panel [kenji]
 
 ## [1.0.38] - 2026-12-18
 
