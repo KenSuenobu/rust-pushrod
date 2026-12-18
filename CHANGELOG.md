@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.37] - 2026-12-18
+
+### Fixed
+
+- [#583] Chassis: the widget context menu floats at the pointer, not the window's bottom [kenji]
+
 ## [1.0.36] - 2026-12-17
 
 ### Added

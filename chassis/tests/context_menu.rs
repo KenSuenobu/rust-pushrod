@@ -178,3 +178,48 @@ fn choosing_an_event_creates_its_handler() {
             .any(|f| f.name == "on_ok_button_clicked")
     );
 }
+
+#[test]
+fn menu_opens_at_the_pointer_without_moving_the_window_layout() {
+    let (_dir, mut engine, mut state) = window();
+
+    settle(&mut engine, &mut state);
+
+    let status = state.ids.status_bar;
+    let status_origin = engine.widgets().absolute_origin(status);
+    let status_size = engine.widgets().get(status).unwrap().get_size();
+    let at = middle(&mut engine, &state);
+
+    click(&mut engine, &mut state, at, MouseButton::Right);
+
+    let popup = engine.widgets().open_popups()[0];
+    let origin = engine.widgets().absolute_origin(popup);
+    let extent = engine.widgets().get(popup).unwrap().get_size();
+
+    // At the pointer (moved in only if it would leave the window), sized to its items.
+    assert_eq!(origin, at);
+    assert!(extent.w > 0 && extent.h > 0);
+    assert!(extent.w < WINDOW_W / 2, "the menu is not full width");
+    assert!(extent.h < WINDOW_H);
+
+    // The bars stay where they were.
+    assert_eq!(engine.widgets().absolute_origin(status), status_origin);
+    assert_eq!(
+        engine.widgets().get(status).unwrap().get_size(),
+        status_size
+    );
+
+    // Closing it changes nothing either.
+    click(
+        &mut engine,
+        &mut state,
+        point(WINDOW_W as i32 - 5, WINDOW_H as i32 / 2),
+        MouseButton::Left,
+    );
+    assert!(engine.widgets().open_popups().is_empty());
+    assert_eq!(engine.widgets().absolute_origin(status), status_origin);
+    assert_eq!(
+        engine.widgets().get(status).unwrap().get_size(),
+        status_size
+    );
+}
