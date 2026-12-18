@@ -52,7 +52,7 @@ The status bar says why:
 | Status bar | What to do |
 |---|---|
 | `pushrod.panel has no default event` | The widget (here, the form itself) has no default event to open. |
-| `Name the widget first: its handlers are named after it` | Give the widget a name. |
+| `Name the widget first: its handlers are named after it` | Give the widget a name in the [inspector](./inspector.md#names-and-ids). |
 | `KeyReleased has no handler of its own: use Engine::on_event` | Handle the event with `Engine::on_event` in `src/main.rs`. |
 | `Fix the syntax errors in main_window.rs, then add ...` | Correct the code, then try again. |
 | `... would be the handler of two widgets: rename one` | Rename one of the two widgets. |
@@ -80,6 +80,8 @@ Chassis matches a handler to its widget by its name and signature, so it protect
 
 A widget's handler is a function named `on_<widget>_<event>` for a widget of the form. One you type yourself is protected from the next save on, or as soon as Chassis adds a handler to the file.
 
+To change a handler's name, rename its widget in the inspector: see [Names and IDs](./inspector.md#names-and-ids).
+
 ## The caret selects the widget
 
 Move the caret into a widget's handler, with the mouse or the keys, and Chassis selects that widget. The inspector shows its name, type, and ID, and it is still selected when you go back to the Designer. Outside every handler, the selection stays as it was.
@@ -106,7 +108,7 @@ flowchart LR
 
 ## Undo and the clipboard
 
-While the Code tab is active, **Undo** and **Redo** work on the code, from the keys, the **Edit** menu, and the toolbar. Cut, Copy, Paste, Delete, and Select All work on the code with their usual keys; their **Edit** menu items act on widgets, so they are dimmed. Opening another form starts a new undo history for the code.
+While the Code tab is active, **Undo** and **Redo** work on the code, from the keys, the **Edit** menu, and the toolbar. Cut, Copy, Paste, Delete, and Select All work on the code with their usual keys; their **Edit** menu items act on widgets, so they are dimmed. Opening another form, or renaming a widget that has handlers, starts a new undo history for the code.
 
 ## Saving
 

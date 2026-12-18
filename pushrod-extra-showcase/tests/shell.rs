@@ -1035,6 +1035,41 @@ fn toggling_a_check_box_on_the_property_grid_page_logs_the_change() {
 }
 
 #[test]
+fn a_value_the_property_grid_page_refuses_is_logged() {
+    let (mut engine, mut state) = start_on("Property Grid");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let grid = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<PropertyGrid>(id).is_some())
+        .unwrap();
+    let shown = engine.widgets().get_as::<PropertyGrid>(grid).unwrap();
+    let cell = shown.value_rect("Tab order").unwrap();
+    let editor = shown.editor().unwrap();
+    let origin = engine.widgets().absolute_origin(grid);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + cell.x + 10, origin.y + cell.y + 10),
+    );
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(editor)
+        .unwrap()
+        .set_text("many");
+    key(&mut engine, &mut state, Key::Return, Modifiers::empty());
+    settle(&mut engine, &mut state);
+
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("PropertyRefused") && line.contains("text: many"))
+    );
+}
+
+#[test]
 fn dragging_a_number_on_the_drag_value_page_changes_it_and_logs_it() {
     let (mut engine, mut state) = start_on("Drag Value");
     let root = state.page_root.unwrap();

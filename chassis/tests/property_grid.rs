@@ -209,7 +209,7 @@ fn a_selected_widget_shows_its_properties_under_the_mockups_headers() {
     let name = row(&mut engine, &state, NAME);
 
     assert_eq!(name.value, PropertyValue::Text("OkButton".into()));
-    assert!(name.read_only);
+    assert!(!name.read_only);
     assert_eq!(row(&mut engine, &state, "text").category, IDENTITY);
     assert_eq!(
         row(&mut engine, &state, "text").value,

@@ -731,6 +731,29 @@ fn invalid_text_is_marked_and_the_editor_stays_open() {
     assert!(!fixture.editor_shown());
 }
 
+/// The refused values, in a [`Fixture`]'s log.
+fn log_refused(fixture: &mut Fixture) {
+    let grid = fixture.grid;
+
+    fixture
+        .engine
+        .on_property_refused(grid, |log: &mut Vec<String>, _ui, _id, refused| {
+            log.push(format!("refused {} {:?}", refused.name, refused.text));
+        });
+}
+
+#[test]
+fn a_refused_value_is_reported_with_its_text() {
+    let mut fixture = Fixture::mockup();
+
+    log_refused(&mut fixture);
+    fixture.click_value("Tab order");
+    fixture.set_editor_text("many");
+    fixture.key(Key::Return);
+
+    assert_eq!(fixture.log, ["refused Tab order \"many\""]);
+}
+
 #[test]
 fn escape_clears_the_invalid_mark() {
     let mut fixture = Fixture::mockup();

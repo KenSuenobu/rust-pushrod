@@ -39,6 +39,8 @@
 //!   ([`edits`]; see [`code_files`](crate::project::code_files)).
 //! * **Handlers are added for you.**  Choosing a widget's event creates or opens its handler;
 //!   see [`handlers`](super::handlers).
+//! * **Renaming a widget renames its handlers** here too; see
+//!   [`names`](crate::inspector::names).
 //! * **Undo and Redo** work on the code while the Code tab is active ([`undo`]); the editor
 //!   handles the clipboard keys and Delete itself.
 //!
@@ -73,9 +75,9 @@ use crate::designer::selection;
 use crate::editor_tabs::{self, Caret, EditorTab};
 use crate::editors::table;
 use crate::inspector::{self, InspectorTab};
-use crate::project::CodeEdit;
 use crate::project::handlers::{FunctionSource, scan_functions};
 use crate::project::io::handler_stub_text;
+use crate::project::{CodeEdit, ProjectError};
 
 /// What the status bar says while the Code tab is active and there is nothing else to say.
 pub const READ_ONLY_HINT: &str = "Generated lines are read-only";
@@ -482,44 +484,108 @@ pub fn load(state: &mut ChassisState, host: &mut impl CommandHost) {
     };
 
     state.code.targets = targets_of(file, form.root);
-
-    if !state
-        .code
-        .buffers
-        .get(&form.id)
-        .is_some_and(CodeBuffer::is_modified)
-    {
-        let on_disk = match state
-            .project
-            .as_ref()
-            .map(|project| project.read_code(form.id, &form.name))
-        {
-            Some(Ok(text)) => text,
-            Some(Err(error)) => {
-                state.message = error.to_string();
-                None
-            }
-            None => None,
-        };
-        let exists = on_disk.is_some();
-        let text = on_disk.unwrap_or_else(|| handler_stub_text(&form.name));
-
-        state.code.buffers.insert(
-            form.id,
-            CodeBuffer {
-                original: text.clone(),
-                text,
-                on_disk: exists,
-                functions: Vec::new(),
-                guards: Vec::new(),
-            },
-        );
-    }
+    read_buffer(state, form.id, &form.name);
 
     let reload = state.code.shown != Some(form.id);
 
     state.code.shown = Some(form.id);
     show_buffer(state, host.widgets(), reload);
+}
+
+/// Reads a form's handler file into its buffer, or a stub when it has none.  Code with unsaved
+/// edits is left as it is.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `form` - The form's stable ID.
+/// * `name` - The form's name.
+fn read_buffer(state: &mut ChassisState, form: u32, name: &str) {
+    if state
+        .code
+        .buffers
+        .get(&form)
+        .is_some_and(CodeBuffer::is_modified)
+    {
+        return;
+    }
+
+    let on_disk = match state
+        .project
+        .as_ref()
+        .map(|project| project.read_code(form, name))
+    {
+        Some(Ok(text)) => text,
+        Some(Err(error)) => {
+            state.message = error.to_string();
+            None
+        }
+        None => None,
+    };
+    let exists = on_disk.is_some();
+    let text = on_disk.unwrap_or_else(|| handler_stub_text(name));
+
+    state.code.buffers.insert(
+        form,
+        CodeBuffer {
+            original: text.clone(),
+            text,
+            on_disk: exists,
+            functions: Vec::new(),
+            guards: Vec::new(),
+        },
+    );
+}
+
+/// Returns a form's code as it is now, with its unsaved edits, whether the form is open or not.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `form` - The form's stable ID.
+/// * `name` - The form's name.
+///
+/// # Returns
+///
+/// The text; the starting stub for a form with no handler file.
+///
+/// # Errors
+///
+/// [`ProjectError::Io`] if the handler file cannot be read.
+pub(crate) fn code_of(state: &ChassisState, form: u32, name: &str) -> Result<String, ProjectError> {
+    if let Some(buffer) = state.code.buffers.get(&form)
+        && buffer.is_modified()
+    {
+        return Ok(buffer.text.clone());
+    }
+
+    let on_disk = match &state.project {
+        Some(project) => project.read_code(form, name)?,
+        None => None,
+    };
+
+    Ok(on_disk.unwrap_or_else(|| handler_stub_text(name)))
+}
+
+/// Replaces a form's code with text Chassis changed, for Save to write.  Call [`load`] afterwards
+/// to show it: the editor's undo history then starts again, since its steps no longer fit the
+/// text.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `form` - The form's stable ID.
+/// * `name` - The form's name.
+/// * `text` - The new text, made from what [`code_of`] returned.
+pub(crate) fn replace_code(state: &mut ChassisState, form: u32, name: &str, text: String) {
+    read_buffer(state, form, name);
+
+    if let Some(buffer) = state.code.buffers.get_mut(&form) {
+        buffer.text = text;
+        // Both are found again when the code is shown.
+        buffer.functions.clear();
+        buffer.guards.clear();
+    }
 }
 
 /// Puts the open form's buffer into the editor and guards its generated lines.  The editor's

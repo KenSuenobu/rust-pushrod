@@ -47,6 +47,7 @@
 
 pub mod editors;
 pub mod grid;
+pub mod names;
 
 use pushrod::appearance::StateStyle;
 use pushrod::cache::WidgetCache;

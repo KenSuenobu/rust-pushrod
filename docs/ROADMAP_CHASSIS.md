@@ -1099,6 +1099,8 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Documentation.** `pushrod-docs/docs/chassis/inspector.md` ("The inspector", Chassis group, update).
 
+**Status:** done (#191). `chassis/src/inspector/names.rs`: the inspector's name row takes UpperCamelCase names that are unique on the form, also as constants; a refused name is marked and the status bar says why, through the property grid's new `PropertyRefused` event. `RenameWidget` is one undo step that renames the ID symbol and the widget's handlers in the form's code, changing only their names; Save writes the constants and the wiring. Code that still uses an old name is pointed out in the status bar. The details line shows the numeric ID, read-only. Tests: `chassis/tests/names.rs`. Docs: `pushrod-docs/docs/chassis/inspector.md`.
+
 ### 4.5: Multiple selection editing
 
 *Issue [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) · Chassis v2*

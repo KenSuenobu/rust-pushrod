@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.32] - 2026-12-17
+
+### Added
+
+- [#191] Chassis: rename a widget with its ID constant and handlers [kenji]
+
 ## [1.0.31] - 2026-12-17
 
 ### Added

@@ -240,8 +240,9 @@ A screen reader hears a group named "Properties", with the selected property and
 | Event emitted | When | Application callback |
 |---|---|---|
 | `PropertyChanged { id, name, old, new }` | A value is committed: typed, chosen, toggled, reset, or set with `set_value` | `on_property_change(id, \|state, ui, id, change\| ..)` |
+| `PropertyRefused { id, name, text }` | A value is not applied: the typed text is not valid, or the source refuses it | `on_property_refused(id, \|state, ui, id, refused\| ..)` |
 
-It is a [custom event](../events/custom-events.md) whose payload is the struct `property_grid::PropertyChanged`; `old` and `new` are `PropertyValue`s, so recording undo steps needs nothing else. Nothing is posted when the new value equals the old one, or when the source refuses it (the error is logged). The callback comes from the `PropertyGridCallbacks` trait, implemented for `Engine`. With a `WidgetProperties` source the core's own `EngineEvent::PropertyChanged` is emitted too.
+Both are [custom events](../events/custom-events.md) whose payloads are the structs `property_grid::PropertyChanged` and `property_grid::PropertyRefused`; `old` and `new` are `PropertyValue`s, so recording undo steps needs nothing else. Nothing is posted when the new value equals the old one. Use `PropertyRefused` to tell the user why a value was refused; `text` is what was typed. The callbacks come from the `PropertyGridCallbacks` trait, implemented for `Engine`. With a `WidgetProperties` source the core's own `EngineEvent::PropertyChanged` is emitted too.
 
 Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own, and its parts emit the usual engine events (`MenuOpened`, `MenuClosed`, and the text field's own).
 

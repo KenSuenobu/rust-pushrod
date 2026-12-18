@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: The inspector
-description: The Chassis inspector drawer and its property grid, which shows and edits the selected widget, the form, or its layout settings, and collapses with F4.
+description: The Chassis inspector drawer and its property grid, which shows and edits the selected widget, the form, or its layout settings, renames a widget with its handlers, and collapses with F4.
 ---
 
 # The inspector
@@ -45,7 +45,7 @@ The **Properties** tab lists every property of the selected widget, label on the
 
 | Header | What is under it |
 |---|---|
-| **Identity** | The widget's `name` (read-only) and its `text`, `title`, or `label` |
+| **Identity** | The widget's `name` (see [Names and IDs](#names-and-ids)) and its `text`, `title`, or `label` |
 | **Layout** | `x`, `y`, `width`, `height` |
 | **Behavior** | `hidden`, `enabled`, `tooltip`, `cursor`, `state`, the behavior flags as check boxes, and the type's true-or-false values |
 | **Appearance** | `color`, fonts, and the type's other colors |
@@ -61,9 +61,49 @@ Click a value to edit it: type and press **Return** for text and numbers, pick f
 
 Some rows can't be edited:
 
-- `name`, because renaming a widget renames its handlers too.
+- `name` of the form itself: rename a form in the project drawer.
 - `x` and `y` of the form itself, which the designer places.
 - `x`, `y`, `width`, and `height` of a widget inside a layout, which the layout sets.
+
+### Names and IDs
+
+A widget's name becomes Rust identifiers when you save:
+
+| In | `OkButton` becomes |
+|---|---|
+| The generated IDs, `src/generated/ids.rs` | The constant `OK_BUTTON` |
+| The form's handler file | Handlers such as `on_ok_button_clicked` |
+
+To rename a widget, **click its `name`**, type the new one, such as `SaveButton`, and press **Return**. Its constant becomes `SAVE_BUTTON`, its handlers become `on_save_button_...` in the form's code, and **Save** writes both, with their wiring. It is one step for **Edit ▸ Undo** in the Designer, which renames them back.
+
+A name that would break the build is refused: it is marked, nothing changes, and the status bar says why.
+
+![The inspector after OkButton was given the name of the Cancel button: the name row still says OkButton and is marked with a red bar and a red label](/img/screenshots/chassis-name-refused.png)
+
+| Status bar | What to do |
+|---|---|
+| `` `ok_button` cannot be a name: use a capital letter, ... `` | Use UpperCamelCase: a capital letter, then letters and digits. |
+| `Another widget on this form is named OkButton` | Choose another name. Widgets on different forms can have the same one. |
+| `OkButton and OK_BUTTON would both be the constant OK_BUTTON` | Choose a name that differs in more than its capitals and underscores. |
+| `main_window.rs already has on_save_button_clicked: ...` | Rename or remove that function in the Code tab, or choose another name. |
+| `Fix the syntax errors in main_window.rs, then rename the widget` | Correct the code, then try again. |
+
+Chassis changes the names of the handlers, never what is inside a function. If the form's code still uses an old name, such as `ids::main_window::OK_BUTTON` or a call to `on_ok_button_clicked`, the status bar says `Line 18 of main_window.rs still uses OK_BUTTON`: change it there. Chassis does not look in your other files, such as `src/main.rs`.
+
+Renaming handlers starts the Code tab's own undo history again, so undoing in the code can't separate a widget from its handlers.
+
+The widget's **numeric ID**, such as `ID 7` under its name at the top of the inspector, never changes and can't be edited.
+
+```mermaid
+flowchart LR
+    typed[New name] --> valid{Valid and unique?}
+    valid -->|no| refused[Marked; the status bar says why]
+    valid -->|yes| step[One undo step]
+    step --> symbol[The widget's name]
+    step --> handlers[Its handlers in the form's code]
+    symbol --> save[Save: ID constant and wiring]
+    handlers --> save
+```
 
 ### Typed editors
 
@@ -144,5 +184,7 @@ Press **F4**, choose **View ▸ Toggle Inspector**, or click the **×** at the t
 The drawer lives in `chassis::inspector`: `InspectorTarget` says what is shown, `target` works it out from the application state, and `refresh` updates the widgets. `chassis::code::view::function_at_caret` finds the function the caret is in.
 
 The property grid lives in `chassis::inspector::grid`, built on the extra-widgets `PropertyGrid`. `DesignedProperties` is its `PropertySource`: it lists the introspected properties under the headers `category_of` chooses, plus `layout_rows` and `in_layout_rows`. Each committed edit becomes an `InspectorEdit` on the undo stack, which writes the value to the object in the resource file (`edit_record`, which uses `record_change` for plain values) and to the widget on the surface.
+
+Names live in `chassis::inspector::names`. `check_name` says whether a widget can have a name, `NameEditor` is the text editor registered on the grid as `NAME_EDITOR`, and `rename` pushes a `RenameWidget`, the undo step that changes the ID symbol and the handlers.
 
 The typed editors live in `chassis::inspector::editors`. `editor_of` chooses each row's `PropertyEditor` from the property and the resource file's names (`ResourceNames`); `flag_rows` lists the behavior flags (`FLAGS`); `Reference` reads, checks, and stores `@strings.`, `@images.`, and `@icons.` references; and `ResourceTextEditor` is the text editor registered on the grid as `TEXT_EDITOR`. The grid itself marks values that aren't valid (`PropertyGrid::invalid`) and provides the drag value editor (`PropertyEditor::Drag`).

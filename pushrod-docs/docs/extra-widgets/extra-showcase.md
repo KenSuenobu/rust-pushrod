@@ -32,7 +32,7 @@ flowchart LR
 ## Using it
 
 - **Pick a page** in the list on the left, or type in **Search** to filter it by name or description. The last page you opened comes back the next time; it is stored apart from the Pushrod Showcase's.
-- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, `CommandRun` with the command chosen and `PaletteClosed`, `ToolSelectionChanged`, `ToolActivated`, and `ToolDragStarted` with the item's index, `ItemsMoved` with the distance and `ViewChanged` with the zoom and offset, `SegmentActivated` and `SiblingChosen` from the breadcrumb bars, and `PropertyChanged` with the name and old and new values from the property grids.
+- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, `CommandRun` with the command chosen and `PaletteClosed`, `ToolSelectionChanged`, `ToolActivated`, and `ToolDragStarted` with the item's index, `ItemsMoved` with the distance and `ViewChanged` with the zoom and offset, `SegmentActivated` and `SiblingChosen` from the breadcrumb bars, `PropertyChanged` with the name and old and new values from the property grids, and `PropertyRefused` with the name and the text that was not valid.
 - **Click a widget** to show its properties in the **property panel**, and change them live.
 - **Source** shows the page's `build` function: the code that made what you see.
 
@@ -58,7 +58,7 @@ flowchart TD
     Main["pushrod-extra-showcase<br/>main.rs"] --> Build["pushrod_extra_showcase::build"]
     Build --> Pages["pages::register_all<br/>(one page per extra widget)"]
     Build --> Shell["pushrod_showcase::shell::build_with"]
-    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed, ToolSelectionChanged,<br/>ToolActivated, ToolDragStarted, ItemsMoved,<br/>ViewChanged, SegmentActivated, SiblingChosen,<br/>PropertyChanged to the event log"]
+    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed, ToolSelectionChanged,<br/>ToolActivated, ToolDragStarted, ItemsMoved,<br/>ViewChanged, SegmentActivated, SiblingChosen,<br/>PropertyChanged, PropertyRefused to the event log"]
     Build --> Action["Toggle drawers action (Ctrl+D)"]
     Build --> Palette["Command palette (Ctrl+Shift+P)<br/>sample commands, @ forms"]
     Pages --> Shell
