@@ -14,7 +14,7 @@
 
 //! # Code indicator
 //!
-//! A small filled triangle in the upper right-hand corner of every widget on the
+//! A small filled triangle set in from the upper right-hand corner of every widget on the
 //! [design surface](super::surface) that has at least one event handler, so the form shows at a
 //! glance which widgets already have code.
 //!
@@ -51,6 +51,11 @@ use crate::inspector::events;
 
 /// The length of the triangle's two straight sides, in pixels.
 pub const MARKER_SIZE: u32 = 8;
+
+/// How far the triangle is set in from the widget's top and right edges, in pixels: one more than
+/// the reach of a selection handle (half of [`pushrod::design::HANDLE_SIZE`]), so a selected
+/// widget's black outline and handle never run into the triangle and turn it into a square.
+pub const MARKER_INSET: i32 = 4;
 
 /// The color of the triangle.
 pub const MARKER_INK: Color = Color::BLACK;
@@ -200,7 +205,10 @@ pub fn places(cache: &WidgetCache, state: &ChassisState) -> Vec<Point> {
             has_code(file, &registry, object, known).then(|| {
                 let right = visible.x + visible.w as i32;
 
-                point(right - MARKER_SIZE as i32 - base.x, visible.y - base.y)
+                point(
+                    right - MARKER_SIZE as i32 - MARKER_INSET - base.x,
+                    visible.y + MARKER_INSET - base.y,
+                )
             })
         })
         .collect()

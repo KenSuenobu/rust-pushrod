@@ -123,6 +123,7 @@ A small **filled black triangle** in the **upper right-hand corner** of a widget
 - **It follows the code.** Add a handler (by a double-click, the context menu, or the Events tab) and the triangle appears; undo or delete the handler and it goes. A widget with no handlers has none.
 - **It is not part of the widget.** The design surface draws it over the form. It is never saved in the resource file or built into your application, and a form that runs or is previewed does not show it.
 - **It is flat**, as everything in Pushrod is: no bevel, gradient, shadow, or rounded corner.
+- **It is set in 4 pixels** from the widget's top and right edges, so a selected widget's outline and resize handle never merge with it into a black square.
 - **It is small**: 8 pixels on a side. A click on the triangle itself does not select the widget; click anywhere else on it.
 
 ```mermaid

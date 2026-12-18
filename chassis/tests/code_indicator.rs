@@ -21,7 +21,7 @@ use std::time::Instant;
 use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
 use chassis::code::handlers::{self, Opened};
 use chassis::commands::Command;
-use chassis::designer::overlay::{self, CodeMarker, MARKER_SIZE};
+use chassis::designer::overlay::{self, CodeMarker, MARKER_INSET, MARKER_SIZE};
 use chassis::project::{new_project, open_project, save_project};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
@@ -135,7 +135,10 @@ fn a_triangle_appears_in_the_corner_when_a_handler_is_added_and_goes_when_it_is_
 
     assert_eq!(
         f.markers(),
-        vec![point(corner.x - MARKER_SIZE as i32, corner.y)]
+        vec![point(
+            corner.x - MARKER_SIZE as i32 - MARKER_INSET,
+            corner.y + MARKER_INSET
+        )]
     );
 
     f.engine
