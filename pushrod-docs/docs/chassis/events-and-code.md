@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7
 title: Events and code
-description: Double-click a widget in Chassis to create or open its event handler; and the Code tab, which edits a form's event handlers, keeps the generated lines read-only, and selects the widget whose handler the caret is in.
+description: Right-click or double-click a widget in Chassis to create or open its event handler; and the Code tab, which edits a form's event handlers, keeps the generated lines read-only, and selects the widget whose handler the caret is in.
 ---
 
 # Events and code
@@ -64,6 +64,29 @@ flowchart TD
     exists -->|no| can{Can it be added?}
     can -->|yes| add[Add it and its use lines, one undo step] --> caret
     can -->|no| why[The status bar says why]
+```
+
+## The widget context menu
+
+**Right-click a widget** in the Designer. Chassis selects it and opens a menu with its **events** first, then the commands that act on it.
+
+| Part | What it shows |
+|---|---|
+| **EVENTS** | Every event of the widget's type, the default event (such as `Clicked`) first. |
+| A filled dot, and a handler name on the right | The form's handler file has the handler: `● Clicked   on_ok_button_clicked`. |
+| No dot | There is no handler yet; choosing the event adds it. |
+| **Cut**, **Copy**, **Delete** | As in the **Edit** menu. |
+| **Bring to Front**, **Send to Back** | As in the **Form** menu. |
+| **Inspector** | Shows or hides the inspector (**F4**). |
+
+**Choose an event** to open or create its handler, exactly as a double-click does: the Code tab shows it with the caret in its body. A command is greyed out when it does not apply. Events that share a handler, such as `FocusGained` and `FocusLost`, both show the shared handler's name once it exists.
+
+```mermaid
+flowchart TD
+    right[Right-click a widget] --> select[Chassis selects it]
+    select --> menu[Events, then commands]
+    menu -->|an event| open[Create or open its handler]
+    menu -->|a command| run[Run the command]
 ```
 
 ## Generated lines are read-only
