@@ -20,6 +20,7 @@ pub mod canvas_view;
 pub mod command_palette;
 pub mod drag_value;
 pub mod drawer;
+pub mod log_view;
 pub mod popover;
 pub mod property_grid;
 pub mod tool_palette;
@@ -45,6 +46,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(property_grid::PropertyGridPage);
     registry.register(tool_palette::ToolPalettePage);
     registry.register(breadcrumb_bar::BreadcrumbBarPage);
+    registry.register(log_view::LogViewPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

@@ -24,6 +24,7 @@ use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
@@ -125,6 +126,7 @@ fn register_adds_every_extra_widget() {
             "extra.command_palette",
             "extra.drag_value",
             "extra.drawer",
+            "extra.log_view",
             "extra.popover",
             "extra.property_grid",
             "extra.tool_palette"
@@ -163,6 +165,10 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         registry.default_event("extra.drawer").map(|e| e.name),
         Some("DrawerCollapsed")
+    );
+    assert_eq!(
+        registry.default_event("extra.log_view").map(|e| e.name),
+        Some("LineActivated")
     );
     assert_eq!(
         registry.default_event("extra.drag_value").map(|e| e.name),
@@ -396,4 +402,36 @@ fn a_registered_property_grid_takes_its_divider_and_starts_empty() {
 
     assert_eq!(grid.get_divider(), 90);
     assert!(grid.properties().is_empty());
+}
+
+#[test]
+fn a_form_using_a_log_view_loads_its_limit_wrapping_and_stamps() {
+    let mut file = FormFile::new();
+    let mut log = ObjectRecord::new("extra.log_view");
+
+    (log.width, log.height) = (400, 200);
+    for (name, value) in [
+        ("max_lines", FormValue::Int(5)),
+        ("wrap", FormValue::Bool(true)),
+        ("timestamps", FormValue::Bool(true)),
+    ] {
+        log.properties.push(Property::named(name, value));
+    }
+
+    let log_number = file.add_object(None, log);
+    file.add_form("main", log_number);
+
+    let mut engine: Engine<()> = Engine::new(size(400, 200), 30);
+    let registry = engine.widget_registry();
+
+    pushrod_widgets::register(registry);
+    pushrod_extra_widgets::register(registry);
+
+    let form = engine.load_form(&file, "main").unwrap();
+    let id = form.id(log_number).unwrap();
+    let loaded = engine.widgets().get_as::<LogView>(id).unwrap();
+
+    assert_eq!(loaded.max_lines(), 5);
+    assert!(loaded.get_wrap());
+    assert!(loaded.get_timestamps());
 }

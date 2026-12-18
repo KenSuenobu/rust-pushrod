@@ -53,6 +53,7 @@
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
+//! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
 //! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
@@ -75,6 +76,7 @@ pub mod canvas_view;
 pub mod command_palette;
 pub mod drag_value;
 pub mod drawer;
+pub mod log_view;
 pub mod popover;
 pub mod property_grid;
 pub mod tool_palette;
@@ -84,6 +86,7 @@ pub use canvas_view::CanvasView;
 pub use command_palette::CommandPalette;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
+pub use log_view::LogView;
 pub use popover::Popover;
 pub use property_grid::PropertyGrid;
 pub use tool_palette::ToolPalette;
@@ -110,6 +113,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
+/// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
 /// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
@@ -196,6 +200,19 @@ pub fn register(registry: &mut WidgetRegistry) {
         .collapsed(p.get_bool("collapsed").unwrap_or(false));
 
         Ok(Box::new(drawer))
+    });
+    registry.register_with_events("extra.log_view", log_view::LOG_VIEW_EVENTS, |p| {
+        let max_lines = p
+            .get_int("max_lines")
+            .map_or(log_view::DEFAULT_MAX_LINES, |m| {
+                m.clamp(1, i64::from(u32::MAX)) as usize
+            });
+
+        Ok(Box::new(
+            LogView::new(max_lines)
+                .wrap(p.get_bool("wrap").unwrap_or(false))
+                .timestamps(p.get_bool("timestamps").unwrap_or(false)),
+        ))
     });
     registry.register_with_events("extra.popover", popover::POPOVER_EVENTS, |p| {
         let popover =

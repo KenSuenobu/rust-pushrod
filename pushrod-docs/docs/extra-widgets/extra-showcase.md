@@ -18,7 +18,7 @@ cargo run -p pushrod-extra-showcase
 flowchart LR
     subgraph Window["Pushrod Extra Showcase"]
         direction LR
-        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Property Grid<br/>• Tool Palette<br/>• Breadcrumb Bar<br/>• Drag Value"]
+        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Property Grid<br/>• Tool Palette<br/>• Breadcrumb Bar<br/>• Drag Value<br/>• Log View"]
         subgraph Right[" "]
             direction TB
             Page["Title, description, Source<br/>the selected page"]
@@ -32,7 +32,7 @@ flowchart LR
 ## Using it
 
 - **Pick a page** in the list on the left, or type in **Search** to filter it by name or description. The last page you opened comes back the next time; it is stored apart from the Pushrod Showcase's.
-- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, `CommandRun` with the command chosen and `PaletteClosed`, `ToolSelectionChanged`, `ToolActivated`, and `ToolDragStarted` with the item's index, `ItemsMoved` with the distance and `ViewChanged` with the zoom and offset, `SegmentActivated` and `SiblingChosen` from the breadcrumb bars, `PropertyChanged` with the name and old and new values from the property grids, and `PropertyRefused` with the name and the text that was not valid.
+- **Interact** with the widgets on the page. Every event they emit appears in the **event log**, including the extra widgets' own events, such as `PopoverOpened` and `PopoverClosed` with their reason, `DrawerCollapsed`, `DrawerExpanded`, and `DrawerResized` with the width, `CommandRun` with the command chosen and `PaletteClosed`, `ToolSelectionChanged`, `ToolActivated`, and `ToolDragStarted` with the item's index, `ItemsMoved` with the distance and `ViewChanged` with the zoom and offset, `SegmentActivated` and `SiblingChosen` from the breadcrumb bars, `LineActivated` with the line's number from the log view, `PropertyChanged` with the name and old and new values from the property grids, and `PropertyRefused` with the name and the text that was not valid.
 - **Click a widget** to show its properties in the **property panel**, and change them live.
 - **Source** shows the page's `build` function: the code that made what you see.
 
@@ -47,6 +47,7 @@ flowchart LR
 | [Property Grid](property-grid.md) | On the left, the mockup's **SaveButton** properties under **Identity**, **Appearance**, and **Behavior**, with **Text** and **Default** in bold because they differ from their defaults. **Click** the Text value, type, and press **Return** to commit (or **Escape** to cancel); click the **Background** value and type a hex color such as **#FF8000**; click **Align** to choose from its list; click a **check box** to toggle it; type **50** into **Opacity** (a custom percentage editor). **Click a header** to collapse it, **drag the divider** to resize the columns, and select a row and press **Delete** to reset it to its default. On the right, a grid inspecting the **Save** button below it through property introspection: change its **width** or **enabled** and the button follows. The line at the bottom of the page reports the last change, with the old and new values. |
 | [Tool Palette](tool-palette.md) | As in the mockup: a two-column **tool box** in Select mode with the arrow selected; click a tool to select it (it turns black), rest the pointer on one to see its name as a tooltip, or click the palette and use the **arrow keys** and **Space**. Next to it, a **Shapes** grid in Click mode: each click reports the tool, nothing stays selected; type in the **field** above it (try **rect**) to narrow it, and tick **Wider** to see it reflow from two columns to four. On the right, Chassis's **widget palette**, a list in Drag mode: **drag** Button onto the **Form**, and a dotted outline with its name follows the pointer. The line at the bottom of the page reports the last selection, click, drag, or drop. |
 | [Breadcrumb Bar](breadcrumb-bar.md) | The path to a widget in a form, in a wide bar and in a narrow one that collapses its leading segments into **…**. Click a **segment** to cut the path there, a **separator** to pick another item at that level, or **Tab** to a bar and use **Left**, **Right**, **Return**, and **Down**. **Reset** restores both paths, and the line at the bottom of the page reports the last choice. |
+| [Log View](log-view.md) | The mockup's build output: a plain line, a **warning** (triangle and bold) and an **error** (square and bold). Click **Info**, **Warning**, or **Error** to append a line and watch the view follow the tail. **Scroll up** with the wheel: it stops following and a **Jump to end** button appears; click it to follow again. **Double-click** a line to report it on the status line and in the event log, **click** and **Shift-click** to select, and press **Ctrl+C** to copy. **100,000 lines** appends a burst; only the latest 5,000 are kept. **Clear** empties the view. |
 | [Drag Value](drag-value.md) | Four number boxes: **X** and **Y** positions, an **Opacity** from 0 to 100 shown as `50 %`, and an **Angle** with one decimal shown as `90.0°`. **Drag a number sideways** to change it; hold **Shift** for fine steps and **Ctrl** for coarse ones. **Click without dragging** (or Tab to a box and press **Return**) to type: try `12*4+2`, then **Return** to commit or **Escape** to cancel. The arrow keys step the value. The line at the bottom of the page reports the last change. |
 
 ## How it fits together
@@ -58,7 +59,7 @@ flowchart TD
     Main["pushrod-extra-showcase<br/>main.rs"] --> Build["pushrod_extra_showcase::build"]
     Build --> Pages["pages::register_all<br/>(one page per extra widget)"]
     Build --> Shell["pushrod_showcase::shell::build_with"]
-    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed, ToolSelectionChanged,<br/>ToolActivated, ToolDragStarted, ItemsMoved,<br/>ViewChanged, SegmentActivated, SiblingChosen,<br/>PropertyChanged, PropertyRefused to the event log"]
+    Build --> Log["on_custom: PopoverOpened, PopoverClosed,<br/>DrawerCollapsed, DrawerExpanded, DrawerResized,<br/>CommandRun, PaletteClosed, ToolSelectionChanged,<br/>ToolActivated, ToolDragStarted, ItemsMoved,<br/>ViewChanged, SegmentActivated, SiblingChosen,<br/>LineActivated, PropertyChanged, PropertyRefused to the event log"]
     Build --> Action["Toggle drawers action (Ctrl+D)"]
     Build --> Palette["Command palette (Ctrl+Shift+P)<br/>sample commands, @ forms"]
     Pages --> Shell

@@ -19,9 +19,10 @@
 //! opens with Ctrl+Shift+P, runs a command, and logs it, the Tool Palette page selects,
 //! reflows, and drags its items, the Breadcrumb Bar page follows a clicked segment, and the
 //! Canvas View page selects, moves, zooms, and follows its check boxes, and the Property Grid
-//! page toggles a check box and logs the change.
+//! page toggles a check box and logs the change, and the Log View page appends, clears, and
+//! reports lines.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
@@ -34,6 +35,7 @@ use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
@@ -84,6 +86,18 @@ fn settle(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState) {
         engine.widgets().draw_loop(&mut backend);
         engine.advance(Instant::now(), state);
     }
+}
+
+/// Runs every animation to its end, whatever time the frames so far took, so a later click
+/// finds each widget where it settles instead of mid-slide on a slow machine.
+fn finish_animations(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState) {
+    let mut backend = HeadlessBackend::new(size(WINDOW.0, WINDOW.1));
+    let later = Instant::now() + Duration::from_secs(5);
+
+    engine.advance(later, state);
+    engine.widgets().draw_loop(&mut backend);
+    engine.advance(later, state);
+    engine.widgets().draw_loop(&mut backend);
 }
 
 /// Returns the center of a widget, in window coordinates.
@@ -397,6 +411,7 @@ fn the_drawer_arrow_collapses_and_expands_and_logs_it() {
         .unwrap();
 
     click(&mut engine, &mut state, toggle);
+    finish_animations(&mut engine, &mut state);
     assert!(is_collapsed(&mut engine, project));
     assert!(
         log(&state)
@@ -405,6 +420,7 @@ fn the_drawer_arrow_collapses_and_expands_and_logs_it() {
     );
 
     click(&mut engine, &mut state, toggle);
+    finish_animations(&mut engine, &mut state);
     assert!(!is_collapsed(&mut engine, project));
     assert!(
         log(&state)
@@ -1118,4 +1134,97 @@ fn dragging_a_number_on_the_drag_value_page_changes_it_and_logs_it() {
 
     assert_eq!(text(&mut engine, status), "Finished at 137");
     assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
+}
+
+#[test]
+fn the_log_view_page_appends_lines_and_clears_them() {
+    let (mut engine, mut state) = start_on("Log View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let view = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<LogView>(id).is_some())
+        .unwrap();
+    let button = |engine: &mut Engine<ShowcaseState>, name: &str| {
+        children
+            .iter()
+            .copied()
+            .find(|&id| {
+                engine
+                    .widgets()
+                    .get_as::<Button>(id)
+                    .is_some_and(|b| b.get_text() == name)
+            })
+            .unwrap()
+    };
+    let lines = |engine: &mut Engine<ShowcaseState>| {
+        engine.widgets().get_as::<LogView>(view).unwrap().len()
+    };
+
+    assert_eq!(lines(&mut engine), 5);
+
+    let error = button(&mut engine, "Error");
+
+    click(&mut engine, &mut state, error);
+    assert_eq!(lines(&mut engine), 6);
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<LogView>(view)
+            .unwrap()
+            .get_line(5)
+            .map(|(_, level)| level),
+        Some(LogLevel::Error)
+    );
+
+    let burst = button(&mut engine, "100,000 lines");
+
+    click(&mut engine, &mut state, burst);
+    assert_eq!(lines(&mut engine), 5_000);
+
+    let clear = button(&mut engine, "Clear");
+
+    click(&mut engine, &mut state, clear);
+    assert_eq!(lines(&mut engine), 0);
+}
+
+#[test]
+fn double_clicking_a_log_line_reports_it_in_the_event_log() {
+    let (mut engine, mut state) = start_on("Log View");
+    let root = state.page_root.unwrap();
+    let view = engine
+        .widgets()
+        .children_of(root)
+        .to_vec()
+        .into_iter()
+        .find(|&id| engine.widgets().get_as::<LogView>(id).is_some())
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(view);
+    let position = point(origin.x + 100, origin.y + 1 + 30);
+
+    engine.dispatch(InputEvent::MouseMove { position }, &mut state);
+
+    for event in [
+        InputEvent::MouseDown {
+            position,
+            button: MouseButton::Left,
+            clicks: 2,
+        },
+        InputEvent::MouseUp {
+            position,
+            button: MouseButton::Left,
+            clicks: 2,
+        },
+    ] {
+        engine.dispatch(event, &mut state);
+    }
+
+    settle(&mut engine, &mut state);
+
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("LineActivated") && line.contains("line: 1"))
+    );
 }

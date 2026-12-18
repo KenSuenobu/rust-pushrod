@@ -47,6 +47,7 @@ use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
 };
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
+use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
 use pushrod_extra_widgets::property_grid::{PropertyChanged, PropertyRefused, format_value};
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
@@ -174,6 +175,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("SegmentActivated", activated.id, None);
 
         entry.payload = format!("index: {}", activated.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<LineActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("LineActivated", activated.id, None);
+
+        entry.payload = format!("line: {}", activated.line);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {
