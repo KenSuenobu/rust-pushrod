@@ -22,7 +22,7 @@
 //! page toggles a check box and logs the change, and the Log View page appends, clears, and
 //! reports lines.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
@@ -86,6 +86,18 @@ fn settle(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState) {
         engine.widgets().draw_loop(&mut backend);
         engine.advance(Instant::now(), state);
     }
+}
+
+/// Runs every animation to its end, whatever time the frames so far took, so a later click
+/// finds each widget where it settles instead of mid-slide on a slow machine.
+fn finish_animations(engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState) {
+    let mut backend = HeadlessBackend::new(size(WINDOW.0, WINDOW.1));
+    let later = Instant::now() + Duration::from_secs(5);
+
+    engine.advance(later, state);
+    engine.widgets().draw_loop(&mut backend);
+    engine.advance(later, state);
+    engine.widgets().draw_loop(&mut backend);
 }
 
 /// Returns the center of a widget, in window coordinates.
@@ -399,6 +411,7 @@ fn the_drawer_arrow_collapses_and_expands_and_logs_it() {
         .unwrap();
 
     click(&mut engine, &mut state, toggle);
+    finish_animations(&mut engine, &mut state);
     assert!(is_collapsed(&mut engine, project));
     assert!(
         log(&state)
@@ -407,6 +420,7 @@ fn the_drawer_arrow_collapses_and_expands_and_logs_it() {
     );
 
     click(&mut engine, &mut state, toggle);
+    finish_animations(&mut engine, &mut state);
     assert!(!is_collapsed(&mut engine, project));
     assert!(
         log(&state)
