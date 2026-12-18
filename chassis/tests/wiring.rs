@@ -307,3 +307,32 @@ fn writing_outside_generated_is_impossible() {
         HANDLERS
     );
 }
+
+#[test]
+fn a_handler_named_after_another_forms_widget_is_not_wired() {
+    let dir = TempDir::new().unwrap();
+    let mut file = form_file();
+    let other = file.add_object(None, ObjectRecord::new("pushrod.panel"));
+    let save = file.add_object(Some(other), ObjectRecord::new("pushrod.button"));
+
+    file.add_symbol(SymbolKind::Id, save, "SAVE_BUTTON");
+    file.add_form("OtherWindow", other);
+    fs::write(dir.path().join("Cargo.toml"), MANIFEST).unwrap();
+    fs::write(dir.path().join("app.prsc"), file.to_bytes().unwrap()).unwrap();
+    fs::create_dir_all(dir.path().join("src/forms")).unwrap();
+
+    for form in ["main_window", "other_window"] {
+        fs::write(
+            dir.path().join(format!("src/forms/{form}.rs")),
+            "pub fn on_save_button_clicked() {}\n",
+        )
+        .unwrap();
+    }
+
+    let project = Project::load(dir.path()).unwrap();
+    let wired = |form| match_handlers(&project, &registry(), form).unwrap().len();
+
+    // `ids::main_window` has no SAVE_BUTTON, so wiring it there would not compile.
+    assert_eq!(wired("MainWindow"), 0);
+    assert_eq!(wired("OtherWindow"), 1);
+}

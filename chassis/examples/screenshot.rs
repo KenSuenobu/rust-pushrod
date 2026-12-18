@@ -26,7 +26,9 @@
 //! showing an icon with a selected image; both add the repository's sample PNG files to the
 //! project first.  `--files` shows the file editor previewing a fictional license.
 //! `--designer` selects the OK button on the design surface, as a click on it does, and `--name`
-//! also gives it the Cancel button's name in the inspector, which is refused.
+//! also gives it the Cancel button's name in the inspector, which is refused.  `--delete` deletes
+//! the OK button, which asks whether to keep its handler, and `--orphans` keeps it and shows it
+//! in the Orphaned Handlers dialog.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -45,13 +47,15 @@
 //! cargo run -p chassis --example screenshot -- chassis-files-editor.png --files
 //! cargo run -p chassis --example screenshot -- chassis-designer.png --designer
 //! cargo run -p chassis --example screenshot -- chassis-name-refused.png --name
+//! cargo run -p chassis --example screenshot -- chassis-keep-handlers.png --delete
+//! cargo run -p chassis --example screenshot -- chassis-orphaned-handlers.png --orphans
 //! ```
 
 use std::path::Path;
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
-use chassis::code::handlers;
+use chassis::code::{handlers, sync};
 use chassis::editors::{files, images, strings};
 use chassis::inspector::grid::NAME;
 use chassis::project::io::manifest_text;
@@ -65,13 +69,14 @@ use pushrod::engine::Engine;
 use pushrod::form::format::ObjectRecord;
 use pushrod::form::resources::{AlertKind, AlertResource, IconResource, MenuKind, MenuResource};
 use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
-use pushrod::geometry::point;
+use pushrod::geometry::{Point, point};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, WidgetId};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
+use pushrod_widgets::alert::Alert;
 use pushrod_widgets::expander::Expander;
 use pushrod_widgets::file_chooser::FileChooser;
 use pushrod_widgets::menu::MenuBar;
@@ -363,6 +368,10 @@ struct Extras {
     designer: bool,
     /// Name the OK button like the Cancel button, which the inspector refuses.
     name: bool,
+    /// Delete the OK button, which asks whether to keep its handler.
+    delete: bool,
+    /// Delete the OK button, keep its handler, and open the Orphaned Handlers dialog.
+    orphans: bool,
 }
 
 /// Renders the window and saves it.
@@ -376,7 +385,7 @@ fn main() -> ExitCode {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
-             [--designer] [--name]"
+             [--designer] [--name] [--delete] [--orphans]"
         );
         return ExitCode::FAILURE;
     };
@@ -401,6 +410,8 @@ fn main() -> ExitCode {
         files: args.iter().any(|a| a == "--files"),
         designer: args.iter().any(|a| a == "--designer"),
         name: args.iter().any(|a| a == "--name"),
+        delete: args.iter().any(|a| a == "--delete"),
+        orphans: args.iter().any(|a| a == "--orphans"),
     };
 
     match render(path, extras) {
@@ -443,7 +454,10 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         files: show_files,
         designer,
         name,
+        delete,
+        orphans,
     } = extras;
+    let delete = delete || orphans;
 
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
@@ -483,13 +497,16 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     // The Code tab reads the handler file from a project on disk.
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
 
-    if designer || name {
+    if designer || name || delete {
         resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
         resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON - 1, "CancelButton");
     }
 
     if code {
         resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
+    }
+
+    if code || delete {
         state.project = Some(sample_project(folder.path(), &resources)?);
     }
 
@@ -533,7 +550,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         }),
     );
 
-    if (designer || name)
+    if (designer || name || delete)
         && let Some(ok) = state
             .designer
             .form()
@@ -651,6 +668,50 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         }
     }
 
+    if delete {
+        if let Some(action) = state.action(Command::Delete) {
+            engine.trigger_action(action);
+        }
+
+        engine.run_idle(&mut state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
+    if orphans {
+        let keep = engine
+            .widgets()
+            .top_modal()
+            .and_then(|id| engine.widgets().get_as::<Alert>(id))
+            .and_then(|alert| alert.typed_parts().buttons.get(sync::KEEP_CHOICE).copied())
+            .ok_or("Delete did not ask about the handler")?;
+
+        click(&mut engine, &mut state, keep);
+        engine.run_idle(&mut state);
+
+        if let Some(action) = state.action(Command::OrphanedHandlers) {
+            engine.trigger_action(action);
+        }
+
+        engine.run_idle(&mut state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+        }
+
+        // The first event that fits: CancelButton's Clicked.
+        let list = engine.widgets().absolute_origin(state.ids.orphans.targets);
+
+        click_at(&mut engine, &mut state, point(list.x + 20, list.y + 10));
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+            engine.run_idle(&mut state);
+        }
+    }
+
     if show_strings || string_in_use {
         // The string table editor, with SAVE_FAILED selected.
         app::open_resource(
@@ -747,6 +808,21 @@ fn click(engine: &mut Engine<app::ChassisState>, state: &mut app::ChassisState, 
         origin.y + extent.h as i32 / 2,
     );
 
+    click_at(engine, state, position);
+}
+
+/// Clicks a point of the window, as the mouse would.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `state` - The application state.
+/// * `position` - The point, in window coordinates.
+fn click_at(
+    engine: &mut Engine<app::ChassisState>,
+    state: &mut app::ChassisState,
+    position: Point,
+) {
     engine.dispatch(InputEvent::MouseMove { position }, state);
     engine.dispatch(
         InputEvent::MouseDown {

@@ -32,7 +32,7 @@
 //! | Switch Tab | F12 | a form is open |
 //! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
 //! | Bring to Front, Send to Back | | a widget is selected |
-//! | Tab Order | | a form is open |
+//! | Tab Order, Orphaned Handlers… | | a form is open |
 //! | Align Left, Right, Top, Bottom, Centers, Middles; Make Same Width, Height | | two or more widgets are selected ([`snap::arrangeable`](crate::designer::snap::arrangeable)) |
 //! | Distribute Horizontally, Vertically | | three or more widgets are selected |
 //! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
@@ -159,6 +159,8 @@ pub enum Command {
     DistributeHorizontally,
     /// Spaces the selected widgets evenly from top to bottom.
     DistributeVertically,
+    /// Lists the form's handlers that no widget has, to reattach or delete them.
+    OrphanedHandlers,
     /// Adds a form, asking for its name.
     AddForm,
     /// Adds a menu, asking for its name.
@@ -215,7 +217,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 47] = [
+    pub const ALL: [Command; 48] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -249,6 +251,7 @@ impl Command {
         Command::SameHeight,
         Command::DistributeHorizontally,
         Command::DistributeVertically,
+        Command::OrphanedHandlers,
         Command::AddForm,
         Command::AddMenu,
         Command::AddString,
@@ -305,6 +308,7 @@ impl Command {
             Command::SameHeight => "Make Same Height",
             Command::DistributeHorizontally => "Distribute Horizontally",
             Command::DistributeVertically => "Distribute Vertically",
+            Command::OrphanedHandlers => "Orphaned Handlers…",
             Command::AddForm => "Add Form…",
             Command::AddMenu => "Add Menu…",
             Command::AddString => "Add String…",
@@ -391,6 +395,7 @@ impl Command {
             | Command::SameHeight
             | Command::DistributeHorizontally
             | Command::DistributeVertically
+            | Command::OrphanedHandlers
             | Command::GenerateCode
             | Command::CheckProject
             | Command::About => return None,
@@ -487,6 +492,7 @@ impl Command {
             | Command::LargerGrid
             | Command::SmallerGrid
             | Command::TabOrder
+            | Command::OrphanedHandlers
             | Command::LayoutNone
             | Command::LayoutColumn
             | Command::LayoutRow
@@ -579,6 +585,8 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Separator,
                 Item(DistributeHorizontally),
                 Item(DistributeVertically),
+                Separator,
+                Item(OrphanedHandlers),
             ],
         ),
         (

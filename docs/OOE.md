@@ -215,7 +215,7 @@ The property grid (187) needs the choice button (177) from Pushrod 1.1.
 | 194 | ✅ [#192](https://github.com/KenSuenobu/rust-pushrod/issues/192) | 5.1 · `chassis` | ? | Events context menu |
 | 195 | ✅ [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | 5.2 · `chassis` | ? | Inspector Events tab |
 | 196 | ✅ [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | 5.5 · `chassis` | ? | Code indicator on the design surface |
-| 197 | ⬜ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
+| 197 | ✅ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
 | 322 | ⬜ [#582](https://github.com/KenSuenobu/rust-pushrod/issues/582) | bug · `chassis` | ? | Fix: design surface canvas is black when Chassis opens (*pulled forward*) |
 | 323 | ⬜ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
 
@@ -502,7 +502,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 194 | ✅ [#192](https://github.com/KenSuenobu/rust-pushrod/issues/192) | 5.1 · `chassis` | ? | Events context menu |
 | 195 | ✅ [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | 5.2 · `chassis` | ? | Inspector Events tab |
 | 196 | ✅ [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | 5.5 · `chassis` | ? | Code indicator on the design surface |
-| 197 | ⬜ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
+| 197 | ✅ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
 | 322 | ⬜ [#582](https://github.com/KenSuenobu/rust-pushrod/issues/582) | bug · `chassis` | ? | Fix: design surface canvas is black when Chassis opens (*pulled forward*) |
 | 323 | ⬜ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
 

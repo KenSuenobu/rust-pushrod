@@ -131,7 +131,38 @@ pub fn handler_names(file: &FormFile, registry: &WidgetRegistry) -> Vec<(u32, St
     names
 }
 
-/// Matches a form's handlers to its widgets' events.
+/// Lists every handler name one form's widgets can have, as [`handler_names`] does for all.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `registry` - The widget registry that knows each widget type's events.
+/// * `root` - The form's root object.
+///
+/// # Returns
+///
+/// `(object number, handler name, wiring)` for each.
+pub fn form_handler_names(
+    file: &FormFile,
+    registry: &WidgetRegistry,
+    root: u32,
+) -> Vec<(u32, String, Wiring)> {
+    let mut objects = vec![root];
+    let mut at = 0;
+
+    while let Some(&object) = objects.get(at) {
+        objects.extend(file.children(object));
+        at += 1;
+    }
+
+    handler_names(file, registry)
+        .into_iter()
+        .filter(|(object, ..)| objects.contains(object))
+        .collect()
+}
+
+/// Matches a form's handlers to its widgets' events.  A handler named after a widget of another
+/// form matches nothing: the form's generated IDs have no constant for it.
 ///
 /// # Arguments
 ///
@@ -161,15 +192,15 @@ pub fn match_handlers(
         )
     })?;
 
-    if !file.forms.iter().any(|f| f.name == form) {
+    let Some(entry) = file.forms.iter().find(|f| f.name == form) else {
         return Err(fail(
             project,
             form,
             "the project has no such form".to_string(),
         ));
-    }
+    };
 
-    let mut candidates: Vec<(String, Wiring)> = handler_names(file, registry)
+    let mut candidates: Vec<(String, Wiring)> = form_handler_names(file, registry, entry.root)
         .into_iter()
         .map(|(_, name, wiring)| (name, wiring))
         .collect();

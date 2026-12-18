@@ -110,6 +110,7 @@ use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 
 use crate::code::handlers;
+use crate::code::orphans::{self, OrphanDialogIds, OrphanDialogState};
 use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
@@ -343,6 +344,8 @@ pub struct WindowIds {
     pub palette: WidgetId,
     /// The name prompt that Add and Rename open, hidden until then.
     pub name_prompt: NamePromptIds,
+    /// The dialog **Orphaned Handlers…** opens, hidden until then.
+    pub orphans: OrphanDialogIds,
 }
 
 /// Chassis's application state.
@@ -409,6 +412,8 @@ pub struct ChassisState {
     pub properties: inspector::grid::PropertyTarget,
     /// The widget (object number) the open context menu was asked for.
     pub context_object: Option<u32>,
+    /// What the Orphaned Handlers dialog lists.
+    pub orphans: OrphanDialogState,
 }
 
 impl ChassisState {
@@ -606,13 +611,16 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let status_bar = engine.add_widget(status);
     let (palette, palette_action) = add_palette(engine, &actions);
     let name_prompt = name_prompt::build(engine);
+    let orphan_dialog = orphans::build(engine);
 
-    // The prompt is placed when it opens, not by the window's column.
-    if let Some(prompt) = engine.widgets().get_mut(name_prompt.root) {
-        prompt.set_layout_params(LayoutParams {
-            stretch: FLOATING,
-            ..prompt.layout_params()
-        });
+    // The dialogs are placed when they open, not by the window's column.
+    for dialog in [name_prompt.root, orphan_dialog.root] {
+        if let Some(dialog) = engine.widgets().get_mut(dialog) {
+            dialog.set_layout_params(LayoutParams {
+                stretch: FLOATING,
+                ..dialog.layout_params()
+            });
+        }
     }
 
     // The undo stack holds changes to the project only, not typing in the dialogs' fields.
@@ -636,6 +644,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             status_bar,
             palette,
             name_prompt,
+            orphans: orphan_dialog,
         },
         actions,
         palette_action,
@@ -659,6 +668,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         layouts: LayoutState::default(),
         properties,
         context_object: None,
+        orphans: OrphanDialogState::default(),
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -681,6 +691,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     layouts::connect(engine);
     code_view::connect(engine, state.ids.code);
     handlers::connect(engine);
+    orphans::connect(engine, state.ids.orphans);
     context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
@@ -712,6 +723,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::ToggleGrid | Command::LargerGrid | Command::SmallerGrid => {
                 state.last_command = Some(command);
                 change_grid(state, ui.widgets(), command);
+            }
+            Command::OrphanedHandlers => {
+                state.last_command = Some(command);
+                orphans::open(state, ui);
             }
             Command::New => {
                 state.last_command = Some(command);
