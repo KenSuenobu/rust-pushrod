@@ -1204,6 +1204,8 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Documentation.** `pushrod-docs/docs/chassis/events-and-code.md` ("Events and code", Chassis group, update).
 
+**Status:** done (#193). `chassis/src/inspector/events.rs`: the Events tab lists every event of the selected widget from the registry, with a dot and the handler's name when the form's code has it and `add...` when not; a click on a row runs `handlers::open`. The tab's label counts the events with code (`Events (2)`) and follows adds, undo, and deletes. Tests: `chassis/tests/events_tab.rs`. Docs: `pushrod-docs/docs/chassis/events-and-code.md`.
+
 ### 5.3: Create and open handlers
 
 *Issue [#190](https://github.com/KenSuenobu/rust-pushrod/issues/190) · Chassis M4: inspector, events, and code*
