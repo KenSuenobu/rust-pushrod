@@ -34,6 +34,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles | Form | | | | two or more widgets are selected ([Snapping and alignment](./designing-forms.md#snapping-and-alignment)) |
 | Make Same Width, Make Same Height | Form | | | | two or more widgets are selected |
 | Distribute Horizontally, Distribute Vertically | Form | | | | three or more widgets are selected |
+| Orphaned Handlers… | Form | | | | a form is open ([Orphaned handlers](./events-and-code.md#orphaned-handlers)) |
 | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | Project | | | | a project is open |
 | Rename… | Project | | **F2** | **F2** | a resource is selected in the project drawer |
 | Duplicate, Delete Resource…, Copy ID Constant | Project | | | | a resource is selected in the project drawer |

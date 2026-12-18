@@ -20,7 +20,7 @@
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use tree_sitter::Parser;
+use tree_sitter::{Node, Parser};
 
 use super::error::ProjectError;
 
@@ -54,6 +54,62 @@ pub struct FunctionSource {
     pub range: Range<usize>,
     /// The bytes of its body, braces included; `None` for a function without one.
     pub body: Option<Range<usize>>,
+    /// Where the function starts with the doc comments, attributes, and comments right above it,
+    /// which go with it when it is removed.
+    pub item_start: usize,
+}
+
+/// Finds where a function starts with what belongs to it above: its doc comments and attributes,
+/// and any comments with no blank line between.  The comment at the top of the file is not the
+/// function's.
+///
+/// # Arguments
+///
+/// * `source` - The Rust source text.
+/// * `function` - The function.
+///
+/// # Returns
+///
+/// The byte offset.
+fn item_start(source: &str, function: Node<'_>) -> usize {
+    let header: usize = source
+        .split_inclusive('\n')
+        .take_while(|line| line.starts_with("//"))
+        .map(str::len)
+        .sum();
+    let mut start = function.start_byte();
+    let mut next = start;
+    let mut touching = true;
+    let mut above = function.prev_sibling();
+
+    while let Some(node) = above {
+        let from = node.start_byte();
+        let text = &source[node.byte_range()];
+        let comment = matches!(node.kind(), "line_comment" | "block_comment");
+        let attached = node.kind() == "attribute_item"
+            || (text.starts_with("///") && !text.starts_with("////"))
+            || (text.starts_with("/**") && !text.starts_with("/***") && text != "/**/");
+        let line_start = source[..from].rfind('\n').map_or(0, |at| at + 1);
+        // A comment after other code on its line belongs to that code.
+        let alone = source[line_start..from].trim().is_empty();
+
+        if !attached && (!comment || !alone || text.starts_with("//!") || text.starts_with("/*!")) {
+            break;
+        }
+
+        let end = from + text.trim_end().len();
+
+        touching = touching && source[end..next].matches('\n').count() <= 1;
+
+        if attached || (touching && from >= header) {
+            start = from;
+        }
+
+        next = from;
+        above = node.prev_sibling();
+    }
+
+    start
 }
 
 /// Finds the top-level functions of Rust source, also in source that does not parse cleanly, as
@@ -92,6 +148,7 @@ pub fn scan_functions(source: &str) -> Option<(Vec<FunctionSource>, bool)> {
                 line: node.start_position().row + 1,
                 range: node.byte_range(),
                 body,
+                item_start: item_start(source, node),
             })
         })
         .collect();

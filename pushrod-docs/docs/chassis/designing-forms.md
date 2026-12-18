@@ -310,6 +310,7 @@ Every change you make to the form can be undone with **Edit ▸ Undo** (**Ctrl+Z
 - **Every change is one undo step**: placing, deleting, cutting, pasting, duplicating, moving, resizing, nudging, aligning, distributing, and moving a widget into another container or among its siblings.
 - **A run of nudges is one step.** Pressing an arrow key several times in a row to move the same widgets is undone in one go. Any other change, or a nudge of other widgets, starts a new step.
 - **Undo brings back the very widgets you deleted**, in the same place among their siblings, with their names. A deleted widget's object stays in the resource file's object table, unused, so no other widget's ID changes.
+- **Deleting or cutting a widget that has handlers asks first** whether to keep their code. See [Rename or delete a widget that has handlers](./events-and-code.md#rename-or-delete-a-widget-that-has-handlers).
 - **Pasted widgets get unique names**: the copied name without its trailing number, then the first free number. A copy of `TextField1` is `TextField2`; a copy of `OK_BUTTON` is `OK_BUTTON1`. A widget inside a copied container is renamed the same way. A widget with no name is copied without one.
 - **Each paste lands one grid step further along**, so pasting several times doesn't stack the copies on top of each other.
 - **A pasted widget goes back into the container it was copied from** when that container is on the open form. Otherwise, as when you paste into another form, it goes onto the form itself.

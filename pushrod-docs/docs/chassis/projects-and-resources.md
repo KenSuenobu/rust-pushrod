@@ -321,6 +321,7 @@ flowchart TD
 | `src/main.rs` and `src/forms/<form>.rs` are created once. A file that exists is yours and is never overwritten. | `create_main`, `create_stub` |
 | After that, Chassis only appends a handler stub. A function with the same name is never replaced. | `insert_handler_stub` |
 | Or it renames a handler in its signature. Only the bytes of the name change; the new name must be a valid identifier that the file does not already use. | `rename_handler` |
+| The designer deletes a handler only when you choose to, and Undo brings it back (see [Rename or delete a widget that has handlers](./events-and-code.md#rename-or-delete-a-widget-that-has-handlers)). | `chassis::code::sync` |
 | Chassis never edits a function body. Comments, spacing, and code outside the changed name are kept exactly. | all of the above |
 
 A call to the old name inside a body (a recursive call, for example) is not updated; that code is yours. Every edit is parsed again before it is written, and a refused request leaves the file untouched.
@@ -352,7 +353,7 @@ Call `wire` once after loading the form. The file starts with a do-not-edit head
 
 | Situation | Result |
 |---|---|
-| A function whose name matches no widget and event (a helper) | Ignored. |
+| A function whose name matches no widget and event of its own form (a helper, or the handler of a deleted widget) | Ignored. |
 | A matching handler that is not `pub` | Refused, naming the handler. |
 | An event with no engine registration method (`KeyReleased`, for example) | Refused; handle it with `Engine::on_event`. |
 | Two handlers on one widget that use the same registration method (`on_ok_button_focus_gained` and `on_ok_button_focus_lost` both use `on_focus_change`) | Refused; keep one, which receives both. |
@@ -406,7 +407,7 @@ The project defaults to the current directory. `generate` writes `src/generated/
 | Kind | Meaning |
 |---|---|
 | `invalid` | A name that is not a usable Rust identifier, a handler that is not `pub`, a handler that could mean two widgets or events, or a project with no resource file. |
-| `orphaned` | A function named `on_...` that matches no widget and event of its form (for example, its widget was deleted), or a file in `src/forms` that belongs to no form. |
+| `orphaned` | A function named `on_...` that matches no widget and event of its form (for example, its widget was deleted; see [Orphaned handlers](./events-and-code.md#orphaned-handlers)), or a file in `src/forms` that belongs to no form. |
 | `missing` | A generated file that does not exist or is out of date, so a handler is not wired. Run `chassis generate`. |
 
 | Exit code | Meaning |

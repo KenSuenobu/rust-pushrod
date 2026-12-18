@@ -1,7 +1,7 @@
 ---
 sidebar_position: 7
 title: Events and code
-description: Right-click or double-click a widget in Chassis to create or open its event handler; and the Code tab, which edits a form's event handlers, keeps the generated lines read-only, and selects the widget whose handler the caret is in.
+description: Right-click or double-click a widget in Chassis to create or open its event handler; and the Code tab, which edits a form's event handlers, keeps the generated lines read-only, and selects the widget whose handler the caret is in; and what happens to the handlers of a widget you rename or delete.
 ---
 
 # Events and code
@@ -149,6 +149,62 @@ A widget's handler is a function named `on_<widget>_<event>` for a widget of the
 
 To change a handler's name, rename its widget in the inspector: see [Names and IDs](./inspector.md#names-and-ids).
 
+## Rename or delete a widget that has handlers
+
+Your code never goes away without your say, and what Chassis leaves still builds.
+
+**Rename a widget** in the inspector, and its handlers are renamed with it: `on_ok_button_clicked` becomes `on_save_button_clicked`. The next save wires the new names. See [Names and IDs](./inspector.md#names-and-ids).
+
+**Delete or cut a widget** that has handlers, and Chassis asks first. A container counts the handlers of the widgets inside it too.
+
+![An alert over the Chassis window: Keep the handlers of OkButton? 1 handler. Kept code is listed in Form > Orphaned Handlers. The buttons are Keep, Delete, and Cancel](/img/screenshots/chassis-keep-handlers.png)
+
+| Button | What happens |
+|---|---|
+| **Keep** (**Return**) | The widget goes. Its handlers stay in the code as **orphaned handlers**: no widget runs them, and all of their lines can be edited. |
+| **Delete** | The widget and its handlers go, with the comments and attributes right above each handler. |
+| **Cancel** (**Escape**) | Nothing changes. |
+
+Either way it is **one undo step**: **Edit ▸ Undo** in the Designer brings back the widget and its handlers.
+
+A widget that later gets the deleted widget's name takes over its orphaned handlers, since a handler belongs to a widget by its name.
+
+### Orphaned handlers
+
+**Choose Form ▸ Orphaned Handlers…** to list the open form's orphaned handlers: every function named `on_...` that matches no widget and event of the form.
+
+![The Orphaned Handlers dialog: on_ok_button_clicked is selected in the Handlers list, CancelButton Clicked is selected in the Reattach to list, and below are the buttons Reattach, Delete, and Close](/img/screenshots/chassis-orphaned-handlers.png)
+
+1. **Select a handler** on the left. The right-hand list shows the events it can handle: those of the form's widgets that have no handler yet and pass the same [parameters](#parameters).
+2. **Select an event** and **click Reattach**. The handler is renamed for that event, and the next save wires it. Its body does not change.
+3. Or **click Delete** to delete the handler.
+
+The dialog stays open for the next handler. Each change is one undo step of the Designer.
+
+```mermaid
+flowchart TD
+    delete[Delete or cut a widget] --> has{Has handlers?}
+    has -->|no| gone[The widget goes]
+    has -->|yes| ask{Keep the handlers?}
+    ask -->|Keep| orphan[Orphaned handlers]
+    ask -->|Delete| both[The widget and its handlers go]
+    ask -->|Cancel| same[Nothing changes]
+    orphan --> list[Form ▸ Orphaned Handlers…]
+    list --> reattach[Reattach to another event]
+    list --> remove[Delete]
+```
+
+### When code is left as it is
+
+| Message | What to do |
+|---|---|
+| `Kept on_ok_button_clicked: main_window.rs still uses it` | Other code in the file calls the handler, so it was kept. Change that code, then delete the handler in **Form ▸ Orphaned Handlers…**. |
+| `Other code in main_window.rs uses on_ok_button_clicked: change that first` | The same, when reattaching or deleting in the dialog. |
+| `Kept the handlers: main_window.rs has syntax errors` | Chassis cannot tell where the handlers end. Correct the code, then delete them in the dialog. |
+| `Line 9 of main_window.rs still uses OK_BUTTON` | Your code names the deleted widget, whose constant is gone after the next save. Change that line, or the project will not build. |
+
+Chassis looks only in the form's own handler file. If `src/main.rs` or another file uses a handler or a widget you delete, the compiler tells you. `use` lines are yours too: one that only a deleted handler needed stays, and the compiler warns that it is unused.
+
 ## The caret selects the widget
 
 Move the caret into a widget's handler, with the mouse or the keys, and Chassis selects that widget. The inspector shows its name, type, and ID, and it is still selected when you go back to the Designer. Outside every handler, the selection stays as it was.
@@ -209,6 +265,16 @@ Creating and opening handlers lives in `chassis::code::handlers`:
 | `callback_params` | The parameters an engine registration method passes a handler. |
 
 The Designer's double-click is Pushrod's `DesignActivated` engine event; see [Design-mode hooks for Chassis](../forms/design-mode-hooks-for-chassis.md#engine-events).
+
+Keeping handlers in step with the form lives in `chassis::code::sync`, and the dialog in `chassis::code::orphans`:
+
+| Item | Does |
+|---|---|
+| `DeletedWidgets` | What deleting widgets does to the form's code; part of the designer's `FormEdit`. |
+| `orphans` | Lists a form's handlers that no widget has. |
+| `targets` | Lists the events an orphaned handler can be reattached to. |
+| `HandlerEdit` | The undoable reattaching or deleting of one handler. |
+| `remove_functions` | Removes functions from Rust source with their comments and attributes. |
 
 The Code tab lives in `chassis::code::view`:
 

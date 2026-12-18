@@ -82,7 +82,7 @@ pub struct NamePromptIds {
 /// * `cache` - The widget cache.
 /// * `id` - The widget.
 /// * `flags` - The flags to add.
-fn add_behavior(cache: &mut WidgetCache, id: WidgetId, flags: Behavior) {
+pub(crate) fn add_behavior(cache: &mut WidgetCache, id: WidgetId, flags: Behavior) {
     if let Some(widget) = cache.get_mut(id) {
         let behavior = widget.behavior() | flags;
 

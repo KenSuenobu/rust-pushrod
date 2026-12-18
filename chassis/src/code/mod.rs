@@ -19,8 +19,12 @@
 //! * [`view`] hosts the code editor and keeps it in step with the form, the inspector, and the
 //!   status bar.
 //! * [`handlers`] creates and opens the handler of a widget's event.
+//! * [`sync`] keeps the handlers in step when widgets are deleted, and [`orphans`] is the dialog
+//!   that lists those left without a widget.
 //! * [`imports`] works out how the types in a handler's signature are written.
 
 pub mod handlers;
 pub mod imports;
+pub mod orphans;
+pub mod sync;
 pub mod view;

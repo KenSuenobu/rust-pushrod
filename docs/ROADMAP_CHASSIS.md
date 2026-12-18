@@ -1296,6 +1296,8 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Documentation.** `pushrod-docs/docs/chassis/events-and-code.md` ("Events and code", Chassis group, update).
 
+**Status:** done (#195). `chassis/src/code/sync.rs`: deleting or cutting a widget with handlers asks whether to keep them (`DeletedWidgets`, part of the delete's one undo step); `orphans` and `targets` find the handlers without a widget and the events that take the same parameters, and `HandlerEdit` reattaches or deletes one. `chassis/src/code/orphans.rs` is the **Form ▸ Orphaned Handlers…** dialog. Renames were done with 4.4 (#191). The wiring now matches a form's handlers only to its own widgets, so a kept handler never names a missing constant. Tests: `chassis/tests/sync.rs`, `chassis/tests/wiring.rs`. Docs: `pushrod-docs/docs/chassis/events-and-code.md`.
+
 ### 5.7: Event wiring generation
 
 *Issue [#166](https://github.com/KenSuenobu/rust-pushrod/issues/166) · Chassis M1: core without UI*

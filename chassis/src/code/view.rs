@@ -26,7 +26,7 @@
 //!
 //! * **Generated lines are read-only.**  The comment at the top of the file, and the signature
 //!   and closing brace of every function named after one of the form's widgets and events
-//!   ([`handler_names`]), are guarded: shaded, and edits to them are refused.  Function bodies,
+//!   ([`form_handler_names`]), are guarded: shaded, and edits to them are refused.  Function bodies,
 //!   and any other function or item, are yours ([`guarded_lines`]).
 //! * **The caret selects.**  Moving the caret into a widget's handler selects that widget, so the
 //!   inspector shows it; see [`function_at`].
@@ -41,6 +41,7 @@
 //!   see [`handlers`](super::handlers).
 //! * **Renaming a widget renames its handlers** here too; see
 //!   [`names`](crate::inspector::names).
+//! * **Deleting a widget never silently deletes its handlers**; see [`sync`](super::sync).
 //! * **Undo and Redo** work on the code while the Code tab is active ([`undo`]); the editor
 //!   handles the clipboard keys and Delete itself.
 //!
@@ -69,7 +70,7 @@ use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::tab_view::TabView;
 
 use crate::app::{self, ChassisState, STATUS_FIELDS};
-use crate::codegen::wiring::handler_names;
+use crate::codegen::wiring::form_handler_names;
 use crate::commands::{Command, CommandHost};
 use crate::designer::selection;
 use crate::editor_tabs::{self, Caret, EditorTab};
@@ -313,18 +314,9 @@ pub fn function_at_caret(state: &ChassisState) -> Option<&CodeFunction> {
 /// # Returns
 ///
 /// Each handler name with its widget's object number.
-fn targets_of(file: &FormFile, root: u32) -> HashMap<String, u32> {
-    let mut objects = vec![root];
-    let mut at = 0;
-
-    while let Some(&object) = objects.get(at) {
-        objects.extend(file.children(object));
-        at += 1;
-    }
-
-    handler_names(file, &app::registry())
+pub(super) fn targets_of(file: &FormFile, root: u32) -> HashMap<String, u32> {
+    form_handler_names(file, &app::registry(), root)
         .into_iter()
-        .filter(|(object, ..)| objects.contains(object))
         .map(|(object, name, _)| (name, object))
         .collect()
 }
@@ -339,7 +331,7 @@ fn targets_of(file: &FormFile, root: u32) -> HashMap<String, u32> {
 /// # Returns
 ///
 /// The offset of the next line, or the end of the text.
-fn next_line(text: &str, from: usize) -> usize {
+pub(super) fn next_line(text: &str, from: usize) -> usize {
     text[from..]
         .find('\n')
         .map_or(text.len(), |at| from + at + 1)
@@ -811,7 +803,8 @@ fn guard_again(state: &mut ChassisState, cache: &mut WidgetCache) {
 
     if let Some((functions, true)) = scan_functions(&buffer.text) {
         buffer.guards = guards_of(&buffer.text, &functions, |name| {
-            code.guarded.contains(&(form, name.to_string()))
+            // A handler whose widget is gone is the developer's to edit.
+            code.targets.contains_key(name) && code.guarded.contains(&(form, name.to_string()))
         });
         set_guards(editor, &buffer.guards);
     }

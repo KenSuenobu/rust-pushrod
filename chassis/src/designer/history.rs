@@ -39,6 +39,9 @@
 //!   the very same widgets back in the same place among their siblings, and the moves and
 //!   resizes recorded before the change still find them.  A deleted object stays in the
 //!   resource file's object table, unlinked, so no other object's number changes.
+//! * **Deleting never silently deletes code.**  When a widget being deleted or cut has handlers, an
+//!   alert asks first: **Keep** leaves them in the form's code without a widget, **Delete** deletes
+//!   them in the same undo step, and **Cancel** deletes nothing (see [`sync`]).
 //! * **Pasted widgets get unique names.**  A copy of `TextField1` is named `TextField2`, and a
 //!   copy of `OK_BUTTON` is named `OK_BUTTON1`: the name without its trailing digits, and the
 //!   first number that no symbol in the resource file has yet ([`copy_name`]).  A widget with
@@ -75,8 +78,11 @@ use pushrod::form::loader::load_object;
 use pushrod::form::{FormFile, FormHandle, NO_OBJECT, ObjectRecord, SymbolKind};
 use pushrod::undo::Command as UndoCommand;
 use pushrod::widget::WidgetId;
+use pushrod_widgets::alert::{AlertExt, AlertKind};
 
 use crate::app::{self, ChassisState};
+use crate::code::sync::{self, DeletedWidgets};
+use crate::code::view;
 use crate::commands::Command;
 use crate::designer::placement;
 use crate::designer::selection::object_of;
@@ -623,6 +629,8 @@ pub struct FormEdit {
     pub removed: Vec<Subtree>,
     /// The widgets the change puts on the form.
     pub added: Vec<Subtree>,
+    /// What deleting widgets does to the form's code; `None` for a change that deletes none.
+    pub code: Option<DeletedWidgets>,
     /// The form's root widget when the change was made.
     form_root: WidgetId,
     /// Where widgets taken off the form wait.
@@ -673,12 +681,17 @@ impl FormEdit {
         // Put back from the lowest place up, so each lands where it was.
         removed.sort_by_key(|subtree| subtree.index);
 
+        let code = before
+            .form(form.name())
+            .map(|entry| DeletedWidgets::new(&before, &after, entry));
+
         Some(Self {
             description: describe(verb, &names),
             before,
             after,
             removed,
             added: Vec::new(),
+            code,
             form_root: form.root(),
             parking: state.ids.placement,
         })
@@ -766,6 +779,7 @@ impl FormEdit {
             after,
             removed: Vec::new(),
             added,
+            code: None,
             form_root: form.root(),
             parking: state.ids.placement,
         })
@@ -800,12 +814,14 @@ impl FormEdit {
             after,
             removed: Vec::new(),
             added,
+            code: None,
             form_root: form.root(),
             parking: state.ids.placement,
         })
     }
 
-    /// Installs one side of the change: its resource file, and its widgets on the form.
+    /// Installs one side of the change: its resource file, its widgets on the form, and, when it
+    /// deletes widgets, the form's code.
     ///
     /// # Arguments
     ///
@@ -818,6 +834,7 @@ impl FormEdit {
             after,
             removed,
             added,
+            code,
             form_root,
             parking,
             ..
@@ -863,6 +880,13 @@ impl FormEdit {
             .unwrap_or_default();
 
         cache.set_design_selection(&selected);
+
+        if let Some(code) = code {
+            code.switch(state, forward);
+        }
+
+        // Which functions are handlers follows the form's widgets.
+        view::load(state, ui);
         placement::finish(state, ui);
     }
 }
@@ -1057,6 +1081,107 @@ fn report(state: &mut ChassisState, ui: &mut Ui<ChassisState>, message: &str) {
     }
 }
 
+/// Deletes or cuts widgets.  When they have handlers, an alert asks first whether to keep them;
+/// nothing is deleted, or put on the clipboard, until it is answered.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `edit` - The change that deletes the widgets.
+/// * `cut` - What Cut puts on the clipboard; `None` for Delete.
+///
+/// # Returns
+///
+/// `true` if the widgets are gone; `false` while the alert is asking.
+fn delete(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    mut edit: FormEdit,
+    cut: Option<Clipboard>,
+) -> bool {
+    let handlers = edit
+        .code
+        .as_ref()
+        .map(|code| code.handlers(state))
+        .unwrap_or_default();
+
+    if handlers.is_empty() {
+        finish_delete(state, ui, edit, cut);
+        return true;
+    }
+
+    let names = edit.description.split_once(' ').map_or("", |(_, n)| n);
+    let alert = ui.alert(
+        AlertKind::Question,
+        &format!("Keep the handlers of {names}?"),
+        &sync::keep_message(handlers.len()),
+        &sync::KEEP_BUTTONS,
+        sync::KEEP_CHOICE,
+        move |state: &mut ChassisState, ui, choice| {
+            match choice {
+                sync::KEEP_CHOICE => {}
+                sync::DELETE_CHOICE => {
+                    if let Some(code) = edit.code.as_mut() {
+                        code.delete_handlers(handlers);
+                    }
+                }
+                _ => return,
+            }
+
+            finish_delete(state, ui, edit, cut);
+        },
+    );
+
+    app::float(ui, alert.id());
+    false
+}
+
+/// Deletes or cuts widgets, once what happens to their handlers is known.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `edit` - The change that deletes the widgets.
+/// * `cut` - What Cut puts on the clipboard; `None` for Delete.
+fn finish_delete(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    edit: FormEdit,
+    cut: Option<Clipboard>,
+) {
+    state.message.clear();
+    push(state, ui, edit);
+
+    if let Some(clipboard) = cut {
+        let count = clipboard.items.len();
+
+        state.clipboard = Some(clipboard);
+
+        // What is left in the code matters more.
+        if state.message.is_empty() {
+            report(state, ui, &counted("Cut", count));
+        }
+    }
+}
+
+/// Says how many widgets were copied or cut.
+///
+/// # Arguments
+///
+/// * `verb` - `Copied` or `Cut`.
+/// * `count` - How many.
+///
+/// # Returns
+///
+/// The message, such as `Cut 2 widgets`.
+fn counted(verb: &str, count: usize) -> String {
+    let noun = if count == 1 { "widget" } else { "widgets" };
+
+    format!("{verb} {count} {noun}")
+}
+
 /// Runs Cut, Copy, Paste, Duplicate, or Delete on the open form.
 ///
 /// # Arguments
@@ -1067,7 +1192,7 @@ fn report(state: &mut ChassisState, ui: &mut Ui<ChassisState>, message: &str) {
 ///
 /// # Returns
 ///
-/// `true` if the form or the clipboard changed.
+/// `true` if the form or the clipboard changed; `false` while an alert asks about handlers.
 pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>, command: Command) -> bool {
     state.last_command = Some(command);
 
@@ -1078,35 +1203,26 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>, command: Command
     let grid = state.designer.grid() as i32;
 
     match command {
-        Command::Copy | Command::Cut => {
+        Command::Copy => {
             let Some(clipboard) = copy(ui.widgets(), state) else {
                 return false;
             };
             let count = clipboard.items.len();
 
             state.clipboard = Some(clipboard);
-
-            if command == Command::Cut
-                && let Some(edit) = FormEdit::delete(ui.widgets(), state, "Cut")
-            {
-                push(state, ui, edit);
-            }
-
-            let noun = if count == 1 { "widget" } else { "widgets" };
-            let verb = if command == Command::Cut {
-                "Cut"
-            } else {
-                "Copied"
-            };
-
-            report(state, ui, &format!("{verb} {count} {noun}"));
+            report(state, ui, &counted("Copied", count));
             true
         }
-        Command::Delete => match FormEdit::delete(ui.widgets(), state, "Delete") {
-            Some(edit) => {
-                push(state, ui, edit);
-                true
+        Command::Cut => {
+            let cut = copy(ui.widgets(), state);
+
+            match FormEdit::delete(ui.widgets(), state, "Cut") {
+                Some(edit) if cut.is_some() => delete(state, ui, edit, cut),
+                _ => false,
             }
+        }
+        Command::Delete => match FormEdit::delete(ui.widgets(), state, "Delete") {
+            Some(edit) => delete(state, ui, edit, None),
             None => false,
         },
         Command::Paste => {

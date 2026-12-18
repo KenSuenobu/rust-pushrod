@@ -199,6 +199,37 @@ pub fn rows_for(state: &ChassisState, target: &InspectorTarget) -> Vec<EventRow>
     })
 }
 
+/// Replaces the rows of a list of text and clears its selection, unless it has those rows already.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `list` - A [`ListView`] with a [`VecModel`].
+/// * `items` - The rows.
+pub(crate) fn set_items(cache: &mut WidgetCache, list: WidgetId, items: Vec<String>) {
+    let Some(list) = cache.get_as_mut::<ListView>(list) else {
+        return;
+    };
+    let same = list.model::<VecModel>().is_some_and(|model| {
+        model.len() == items.len() && items.iter().enumerate().all(|(i, t)| model.item(i) == *t)
+    });
+
+    if same {
+        return;
+    }
+
+    let changes = list.model_mut::<VecModel>().map(|model| {
+        model.reset(items);
+        model.take_changes()
+    });
+
+    for change in changes.unwrap_or_default() {
+        list.apply_change(change);
+    }
+
+    list.clear_selection();
+}
+
 /// Shows a target's events: the list, and the count on the tab.
 ///
 /// # Arguments
@@ -211,24 +242,7 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTar
     let items: Vec<String> = rows.iter().map(EventRow::text).collect();
     let ids = &state.ids.inspector;
 
-    if let Some(list) = cache.get_as_mut::<ListView>(ids.event_list) {
-        let same = list.model::<VecModel>().is_some_and(|model| {
-            model.len() == items.len() && items.iter().enumerate().all(|(i, t)| model.item(i) == *t)
-        });
-
-        if !same {
-            let changes = list.model_mut::<VecModel>().map(|model| {
-                model.reset(items);
-                model.take_changes()
-            });
-
-            for change in changes.unwrap_or_default() {
-                list.apply_change(change);
-            }
-
-            list.clear_selection();
-        }
-    }
+    set_items(cache, ids.event_list, items);
 
     let _ = TabView::set_page_title(
         cache,
