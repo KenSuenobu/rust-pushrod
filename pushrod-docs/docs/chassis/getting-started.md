@@ -32,6 +32,8 @@ cd tip-calculator
 cargo run
 ```
 
+A project created inside the folder of another Cargo workspace, such as a checkout of Pushrod, also gets an empty `[workspace]` table in its `Cargo.toml`, unless that workspace already lists the folder in its `members`. Without the table, Cargo would refuse to build the project. Remove it if you add the project to that workspace's `members`.
+
 After this, `src/main.rs` and `src/forms/` are yours: Chassis never changes them again, except to add handler stubs and to save what you type in the [Code tab](./events-and-code.md) (see [Projects and resources](./projects-and-resources.md)).
 
 ## Build and run

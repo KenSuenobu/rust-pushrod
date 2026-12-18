@@ -60,6 +60,33 @@ impl Window {
         .unwrap();
         fs::write(root.join("src/main.rs"), main).unwrap();
 
+        Self::with_project(dir, root)
+    }
+
+    /// Opens a project named `hello` created inside a Cargo workspace that does not list it.  Its
+    /// `Cargo.toml` is the one Chassis wrote, without the dependencies.
+    fn open_inside_a_workspace(main: &str) -> Self {
+        let dir = TempDir::new().unwrap();
+        let root = dir.path().join("hello");
+
+        fs::write(dir.path().join("Cargo.toml"), "[workspace]\nmembers = []\n").unwrap();
+        new_project(&root, &app::registry()).unwrap();
+
+        let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let manifest: String = manifest
+            .lines()
+            .filter(|line| !line.starts_with("pushrod"))
+            .map(|line| format!("{line}\n"))
+            .collect();
+
+        fs::write(root.join("Cargo.toml"), manifest).unwrap();
+        fs::write(root.join("src/main.rs"), main).unwrap();
+
+        Self::with_project(dir, root)
+    }
+
+    /// Opens the window on the project in `root`, a folder in `dir`.
+    fn with_project(dir: TempDir, root: PathBuf) -> Self {
         let mut engine: Engine<ChassisState> = Engine::new(size(WINDOW_W, WINDOW_H), 30);
         let mut state = app::build(&mut engine);
 
@@ -309,6 +336,31 @@ fn shift_f5_stops_the_application() {
     assert_eq!(window.state.last_command, Some(Command::Stop));
     window.wait_idle();
     assert_eq!(window.message(), "hello stopped");
+}
+
+#[test]
+fn a_project_inside_another_workspace_runs_stops_and_reports_errors() {
+    let mut window = Window::open_inside_a_workspace(WAITS);
+
+    window.press(Key::F(5), Modifiers::empty());
+    window.wait("the application or a failure", |w| {
+        w.logged("ready") || w.state.build.phase == Phase::Idle
+    });
+    assert_eq!(window.message(), "Running hello", "{:?}", window.log());
+
+    window.press(Key::F(5), Modifiers::SHIFT);
+    window.wait_idle();
+    assert_eq!(window.message(), "hello stopped");
+
+    fs::write(
+        window.root.join("src/main.rs"),
+        "fn main() {\n    let total: u32 = \"three\";\n}\n",
+    )
+    .unwrap();
+    window.press(Key::F(5), Modifiers::empty());
+    window.wait_idle();
+    assert!(window.logged("mismatched types"), "{:?}", window.log());
+    assert!(!window.logged("Running "), "nothing was launched");
 }
 
 #[test]

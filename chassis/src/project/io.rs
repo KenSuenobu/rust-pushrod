@@ -24,6 +24,9 @@
 //! | `src/forms/mod.rs`, `src/forms/main_window.rs` | the developer's handler modules |
 //! | `src/generated/` | the generated IDs and wiring |
 //!
+//! A project created inside another Cargo workspace, such as a checkout of Pushrod, gets an empty
+//! `[workspace]` table, or Cargo would refuse to build it; see [`in_foreign_workspace`].
+//!
 //! [`open_project`] loads a project from its folder or its `Cargo.toml`, and [`save_project`]
 //! writes the resource file and regenerates `src/generated/`.
 //!
@@ -36,10 +39,11 @@
 //!     write --> generate
 //! ```
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use pushrod::form::{FormFile, ObjectRecord};
 use pushrod::registry::WidgetRegistry;
+use toml_edit::DocumentMut;
 
 use super::code_files::CodeEdit;
 use super::form_files::{form_changes, stale_wiring};
@@ -266,7 +270,102 @@ fn io_error(path: &Path, message: impl Into<String>) -> ProjectError {
     }
 }
 
-/// Creates a project in a new or empty folder.  The package is named after the folder.
+/// The table that makes a new project its own Cargo workspace.
+const OWN_WORKSPACE: &str = "\n\
+    # This project is inside the folder of another Cargo workspace that does not list it.\n\
+    # To add it to that workspace's members, remove this table.\n\
+    [workspace]\n";
+
+/// Returns whether a folder is inside a Cargo workspace that does not list it as a member.
+/// Cargo refuses to build a package there unless the package has a `[workspace]` table.
+///
+/// The nearest `Cargo.toml` above the folder with a `[workspace]` table decides, as it does for
+/// Cargo.  Its `members` may use the wildcards `*`, `?`, and `**`.
+///
+/// # Arguments
+///
+/// * `dir` - The folder, which must exist.
+///
+/// # Returns
+///
+/// `true` if a workspace above the folder does not list it; `false` if one does, or if there is
+/// none.
+pub fn in_foreign_workspace(dir: &Path) -> bool {
+    // Cargo looks from the folder's real location, whatever links led to it.
+    let Ok(dir) = dir.canonicalize() else {
+        return false;
+    };
+
+    for root in dir.ancestors().skip(1) {
+        let Some(manifest) = std::fs::read_to_string(root.join("Cargo.toml"))
+            .ok()
+            .and_then(|text| text.parse::<DocumentMut>().ok())
+        else {
+            continue;
+        };
+        let Some(workspace) = manifest.get("workspace").and_then(|w| w.as_table_like()) else {
+            continue;
+        };
+        let folder = components(dir.strip_prefix(root).unwrap_or(&dir));
+        let listed = workspace
+            .get("members")
+            .and_then(|members| members.as_array())
+            .is_some_and(|members| {
+                members
+                    .iter()
+                    .filter_map(|member| member.as_str())
+                    .any(|member| matches_path(&components(Path::new(member)), &folder))
+            });
+
+        return !listed;
+    }
+
+    false
+}
+
+/// Splits a relative path into the names of its folders, without any `.`.
+fn components(path: &Path) -> Vec<String> {
+    path.components()
+        .filter(|part| *part != Component::CurDir)
+        .map(|part| part.as_os_str().to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Returns whether a path matches a workspace member's pattern, folder by folder.  `**` stands
+/// for any number of folders.
+fn matches_path(pattern: &[String], path: &[String]) -> bool {
+    match (pattern.split_first(), path.split_first()) {
+        (None, None) => true,
+        (Some((first, rest)), _) if first == "**" => {
+            matches_path(rest, path) || (!path.is_empty() && matches_path(pattern, &path[1..]))
+        }
+        (Some((first, rest)), Some((name, names))) => {
+            matches_name(first, name) && matches_path(rest, names)
+        }
+        _ => false,
+    }
+}
+
+/// Returns whether a folder's name matches a pattern, in which `*` stands for any text and `?`
+/// for one character.
+fn matches_name(pattern: &str, name: &str) -> bool {
+    let mut rest = pattern.chars();
+    let mut names = name.chars();
+
+    match rest.next() {
+        None => name.is_empty(),
+        Some('*') => {
+            matches_name(rest.as_str(), name)
+                || (names.next().is_some() && matches_name(pattern, names.as_str()))
+        }
+        Some('?') => names.next().is_some() && matches_name(rest.as_str(), names.as_str()),
+        Some(c) => names.next() == Some(c) && matches_name(rest.as_str(), names.as_str()),
+    }
+}
+
+/// Creates a project in a new or empty folder.  The package is named after the folder.  Inside a
+/// Cargo workspace that does not list the folder, the project becomes a workspace of its own, so
+/// that it builds (see [`in_foreign_workspace`]).
 ///
 /// # Arguments
 ///
@@ -306,9 +405,13 @@ pub fn new_project(
     std::fs::create_dir_all(dir).map_err(|e| io_error(dir, e.to_string()))?;
 
     let manifest = dir.join("Cargo.toml");
+    let mut text = manifest_text(&name);
 
-    std::fs::write(&manifest, manifest_text(&name))
-        .map_err(|e| io_error(&manifest, e.to_string()))?;
+    if in_foreign_workspace(dir) {
+        text.push_str(OWN_WORKSPACE);
+    }
+
+    std::fs::write(&manifest, text).map_err(|e| io_error(&manifest, e.to_string()))?;
 
     let resources = dir.join(format!("{name}.prsc"));
     let bytes = starter_resources()
