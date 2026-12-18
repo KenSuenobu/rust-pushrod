@@ -114,6 +114,7 @@ use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::designer::breadcrumb;
+use crate::designer::context_menu;
 use crate::designer::history::{self, Clipboard};
 use crate::designer::layouts::{self, LayoutState};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
@@ -406,6 +407,8 @@ pub struct ChassisState {
     pub layouts: LayoutState,
     /// What the inspector's property grid shows.
     pub properties: inspector::grid::PropertyTarget,
+    /// The widget (object number) the open context menu was asked for.
+    pub context_object: Option<u32>,
 }
 
 impl ChassisState {
@@ -655,6 +658,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         tab_order: TabOrderState::default(),
         layouts: LayoutState::default(),
         properties,
+        context_object: None,
         name_request: None,
         drawer_selection: None,
         strings: StringsEditor::default(),
@@ -677,6 +681,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     layouts::connect(engine);
     code_view::connect(engine, state.ids.code);
     handlers::connect(engine);
+    context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
     strings::connect(engine, state.ids.strings);

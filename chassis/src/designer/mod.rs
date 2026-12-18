@@ -26,9 +26,11 @@
 //! the front or sends them to the back, and sets the order the Tab key visits them in; and the
 //! [`layouts`] module gives the form and its containers layout managers, places widgets into
 //! them at an insertion bar, and shows them; and the [`breadcrumb`] module shows the path to
-//! the selection above the surface, and selects the parent on Escape.
+//! the selection above the surface, and selects the parent on Escape; and the [`context_menu`]
+//! module opens the widget menu, with its events and commands, on a right click.
 
 pub mod breadcrumb;
+pub mod context_menu;
 pub mod history;
 pub mod layouts;
 pub mod palette;

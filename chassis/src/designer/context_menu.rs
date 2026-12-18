@@ -1,0 +1,284 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! # The widget context menu
+//!
+//! Right-clicking a widget on the design surface selects it and opens a menu with the widget's
+//! events first, then the commands that act on it:
+//!
+//! ```text
+//!   EVENTS
+//!   ● Clicked          on_ok_button_clicked      a dot and the handler: it has code
+//!     FocusGained                                no dot: choosing it creates the handler
+//!     ...
+//!   ─────────────
+//!   Cut  Copy  Delete
+//!   ─────────────
+//!   Bring to Front  Send to Back
+//!   ─────────────
+//!   Inspector
+//! ```
+//!
+//! * **Exactly the widget's events** ([`entries`]), from the widget registry's metadata, with the
+//!   default event first and the others in the registry's order.
+//! * **Dots follow the code file.**  An event has a dot, and shows its handler's name, when the
+//!   form's handler file has the handler (or the one an event with the same registration method
+//!   shares).
+//! * **Choosing an event** runs [`handlers::open`]: the Code tab
+//!   shows the handler, which is added first if it is missing.
+//! * **Choosing a command** triggers the command's action, so it behaves as its menu item does.
+//!
+//! ```mermaid
+//! flowchart TD
+//!     right[Right-click a widget] --> select[Select it]
+//!     select --> entries[entries: events, then commands]
+//!     entries --> menu[Open the menu]
+//!     menu -->|event| open[handlers::open]
+//!     menu -->|command| action[Trigger its action]
+//! ```
+
+use pushrod::cache::WidgetCache;
+use pushrod::engine::{Engine, Ui};
+use pushrod::event::Event;
+use pushrod::form::FormFile;
+use pushrod::geometry::Point;
+use pushrod::registry::WidgetRegistry;
+use pushrod_widgets::menu::{ContextMenus, Menu, MenuItem, shortcut_label};
+
+use super::{breadcrumb, selection, structure};
+use crate::app::{self, ChassisState};
+use crate::code::handlers;
+use crate::codegen::wiring::handler_names;
+use crate::commands::Command;
+
+/// The commands below the events, in groups.
+pub const COMMAND_GROUPS: [&[Command]; 3] = [
+    &[Command::Cut, Command::Copy, Command::Delete],
+    &[Command::BringToFront, Command::SendToBack],
+    &[Command::ToggleInspector],
+];
+
+/// The prefix of the action name of an event's item.
+const EVENT_PREFIX: &str = "chassis.event:";
+
+/// The prefix of the action name of a command's item.
+const COMMAND_PREFIX: &str = "chassis.command:";
+
+/// One event line of the menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EventEntry {
+    /// The event's name, such as `Clicked`.
+    pub event: String,
+    /// The handler that has its code, if the handler file has one.
+    pub handler: Option<String>,
+    /// The widget type's default event.
+    pub default: bool,
+}
+
+/// Lists a widget's events for the menu: the default event first, then the others as the
+/// registry lists them.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `registry` - The widget registry.
+/// * `object` - The widget's object number.
+/// * `has_handler` - Whether the form's handler file has a function of the given name.
+///
+/// # Returns
+///
+/// The events; empty for a widget with no name, whose handlers have none to be named after, or a
+/// type the registry does not know.
+pub fn entries(
+    file: &FormFile,
+    registry: &WidgetRegistry,
+    object: u32,
+    has_handler: &dyn Fn(&str) -> bool,
+) -> Vec<EventEntry> {
+    let Some(type_name) = file.objects.get(object as usize).map(|o| &o.type_name) else {
+        return Vec::new();
+    };
+    let Some(events) = registry.all_events(type_name) else {
+        return Vec::new();
+    };
+    let names: Vec<_> = handler_names(file, registry)
+        .into_iter()
+        .filter(|(number, _, _)| *number == object)
+        .collect();
+    let mut list: Vec<EventEntry> = events
+        .iter()
+        .map(|info| {
+            let own = names.iter().find(|(_, _, w)| w.event == info.name);
+            let handler = own.and_then(|(_, name, wiring)| {
+                if has_handler(name) {
+                    return Some(name.clone());
+                }
+
+                // An event with the same registration method shares one handler.
+                names
+                    .iter()
+                    .find(|(_, other, w)| {
+                        !wiring.callback.is_empty()
+                            && w.callback == wiring.callback
+                            && has_handler(other)
+                    })
+                    .map(|(_, other, _)| other.clone())
+            });
+
+            EventEntry {
+                event: info.name.to_string(),
+                handler,
+                default: info.is_default,
+            }
+        })
+        .collect();
+
+    // A stable sort keeps the registry's order among the rest.
+    list.sort_by_key(|entry| !entry.default);
+    list
+}
+
+/// Builds the menu for a widget.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `object` - The widget's object number.
+///
+/// # Returns
+///
+/// The menu.
+pub fn build(state: &ChassisState, object: u32) -> Menu {
+    let context = state.context();
+    let mut menu = Menu::new("");
+
+    if let Some(file) = state.resources.as_ref() {
+        let known = |name: &str| {
+            state
+                .code
+                .buffer()
+                .is_some_and(|buffer| buffer.functions.iter().any(|f| f.name == name))
+        };
+        let list = entries(file, &app::registry(), object, &known);
+
+        if !list.is_empty() {
+            menu = menu.item(MenuItem::new("EVENTS").enabled(false));
+        }
+
+        for entry in list {
+            // The dot is the menu's own radio mark, drawn in the gutter, not a font glyph that
+            // a font may lack.
+            let mut item = MenuItem::new(entry.event.clone())
+                .action_name(format!("{EVENT_PREFIX}{}", entry.event));
+
+            if let Some(handler) = &entry.handler {
+                item = item.radio(true).shortcut_text(handler.clone());
+            }
+
+            menu = menu.item(item);
+        }
+    }
+
+    for group in COMMAND_GROUPS {
+        menu = menu.separator();
+
+        for &command in group {
+            let mut item = MenuItem::new(command.label())
+                .enabled(command.applies(&context))
+                .action_name(format!("{COMMAND_PREFIX}{}", command.label()));
+
+            if let Some(shortcut) = command.shortcut() {
+                item = item.shortcut_text(shortcut_label(&shortcut));
+            }
+
+            menu = menu.item(item);
+        }
+    }
+
+    menu
+}
+
+/// Selects the widget under a right click and returns the menu for it.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `at` - Where the menu was asked for, in window coordinates.
+///
+/// # Returns
+///
+/// The menu; `None` when the point is not over a widget of the open form.
+fn request(state: &mut ChassisState, ui: &mut Ui<ChassisState>, at: Point) -> Option<Menu> {
+    let form = state.designer.form()?.clone();
+    let target = structure::object_at(ui.widgets(), &form, at)?;
+    let object = selection::object_of(state.resources.as_ref()?, &form, target)?;
+
+    if !ui.widgets().design_selection().contains(&target) {
+        breadcrumb::select(state, ui, target, false);
+    }
+
+    app::refresh(ui, state);
+    state.context_object = Some(object);
+    Some(build(state, object))
+}
+
+/// Runs the choice an item stands for.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `item` - The item's ID.
+///
+/// # Returns
+///
+/// The item's action name; `None` if it is not one of this menu's.
+fn choice(cache: &WidgetCache, item: pushrod::widget::WidgetId) -> Option<String> {
+    let name = cache.get_as::<MenuItem>(item)?.get_action_name();
+
+    (name.starts_with(EVENT_PREFIX) || name.starts_with(COMMAND_PREFIX)).then_some(name)
+}
+
+/// Opens the widget menu on a right click over the design surface and carries out what is
+/// chosen in it.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `canvas` - The design surface's canvas, whose descendants are the form's widgets.
+pub fn connect(engine: &mut Engine<ChassisState>, canvas: pushrod::widget::WidgetId) {
+    engine.on_context_menu(canvas, |state: &mut ChassisState, ui, at| {
+        request(state, ui, at)
+    });
+
+    engine.on_event(|state: &mut ChassisState, ui, event| {
+        let Event::Clicked { id, .. } = event else {
+            return;
+        };
+        let Some(name) = choice(ui.widgets(), *id) else {
+            return;
+        };
+
+        if let Some(event_name) = name.strip_prefix(EVENT_PREFIX) {
+            if let Some(object) = state.context_object {
+                handlers::open(state, ui, object, event_name);
+            }
+        } else if let Some(label) = name.strip_prefix(COMMAND_PREFIX)
+            && let Some(command) = Command::ALL.iter().find(|c| c.label() == label)
+            && let Some(action) = state.action(*command)
+        {
+            ui.trigger_action(action);
+        }
+    });
+}

@@ -1181,6 +1181,8 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Documentation.** `pushrod-docs/docs/chassis/events-and-code.md` ("Events and code", Chassis group, new).
 
+**Status:** done (#192). `chassis/src/designer/context_menu.rs`: right-clicking a widget selects it and opens a menu of its events (default first, a dot and the handler name where the code file has one), then Cut, Copy, Delete, Bring to Front, Send to Back, and Inspector. Design mode now queues `ContextMenuRequested` for a right press on the designed form. Tests: `chassis/tests/context_menu.rs`. Docs: `pushrod-docs/docs/chassis/events-and-code.md`.
+
 ### 5.2: Inspector Events tab
 
 *Issue [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) · Chassis M4: inspector, events, and code*
