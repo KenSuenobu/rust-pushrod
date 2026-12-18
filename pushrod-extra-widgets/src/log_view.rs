@@ -917,11 +917,16 @@ impl LogView {
         if index < top {
             top = index;
         } else if self.wrap {
-            while top < index
-                && (top..=index).map(|l| self.rows_of(l)).sum::<usize>() > self.visible_rows()
-            {
-                top += 1;
+            // Walk back from the line, so the cost is bounded by the rows in view.
+            let mut first = index;
+            let mut used = self.rows_of(index);
+
+            while first > top && used + self.rows_of(first - 1) <= self.visible_rows() {
+                first -= 1;
+                used += self.rows_of(first);
             }
+
+            top = first;
         } else if index >= top + self.visible_rows() {
             top = index + 1 - self.visible_rows();
         }
