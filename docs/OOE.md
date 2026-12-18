@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v2 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**318 steps:** 303 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**320 steps:** 305 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -29,7 +29,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | [Part 7: Pushrod public release hardening](#part-7-pushrod-public-release-hardening) | 135 to 148 (14) | Hardening before the public announcement: GPU resets, Unicode text editing, memory and panic safety, logging, CI for features, Miri, fuzzing, and the supply chain. |
 | [Part 8: Pushrod polish: consistent behavior on every platform](#part-8-pushrod-polish-consistent-behavior-on-every-platform) | 149 to 159 (11) | Pushrod-drawn pointer shapes, a keyboard-only focus ring, form validation, remembered layout, locale formatting, animation, system preferences, right-to-left layout, gestures, and widget images: the same on every platform. |
 | [Part 9: Chassis M3: form designer](#part-9-chassis-m3-form-designer) | 160 to 176 (17) | Design surface, palette, drag and drop, selection, snapping, containers, layouts, and undo. |
-| [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22) | Property inspector, events menu and indicators, handler creation, and the code view. |
+| [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22), plus fixes 322 and 323 | Property inspector, events menu and indicators, handler creation, and the code view. |
 | [Part 11: Chassis M5: build, run, and release (MVP)](#part-11-chassis-m5-build-run-and-release-mvp) | 199 to 204 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
 | [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
 | [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
@@ -118,7 +118,7 @@ flowchart LR
     X1 --> M3["Chassis M3<br/>168 to 175, checkpoint 176"]
     M3 --> CE["Code editor<br/>180 to 185, 314 to 316"]
     CE --> X2["Extra widgets<br/>186, 187"]
-    X2 --> M4["Chassis M4<br/>188 to 197, checkpoint 198"]
+    X2 --> M4["Chassis M4<br/>188 to 197, fixes 322, 323, checkpoint 198"]
     M4 --> LV["Log view<br/>199"]
     LV --> M5["Chassis M5<br/>200 to 203, checkpoint 204"]
     R -.-> D["Deferred 1.x<br/>155, 217, 220, 253 to 255"]
@@ -132,7 +132,7 @@ flowchart LR
    2. Chassis M3, the form designer: 168 to 175, then checkpoint 176.
    3. The code editor: 180 to 185, then the pulled-forward 314 (find), 315 (auto-indent and bracket matching) and 316 (documentation, example, and tests), so the editor is complete before Chassis uses it.
    4. The extra widgets the inspector uses: 186 drag value, 187 property grid.
-   5. Chassis M4, inspector, events, and code: 188 to 197, then checkpoint 198.
+   5. Chassis M4, inspector, events, and code: 188 to 197, then the bug fixes 322 (#582, black canvas on launch) and 323 (#583, misplaced context menu), then checkpoint 198.
    6. 199 log view, which build and run needs.
    7. Chassis M5, build, run, and release: 200 to 203, then checkpoint 204, **Chassis MVP released**.
 5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253); 131 to 133 and 155 are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 217 must land before Chassis v2 step 224 (form preview), and 220 before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
@@ -216,6 +216,8 @@ The property grid (187) needs the choice button (177) from Pushrod 1.1.
 | 195 | ✅ [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | 5.2 · `chassis` | ? | Inspector Events tab |
 | 196 | ⬜ [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | 5.5 · `chassis` | ? | Code indicator on the design surface |
 | 197 | ⬜ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
+| 322 | ⬜ [#582](https://github.com/KenSuenobu/rust-pushrod/issues/582) | bug · `chassis` | ? | Fix: design surface canvas is black when Chassis opens (*pulled forward*) |
+| 323 | ⬜ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
 
 The code view (191) needs the code editor API (185), and the events context menu (194) needs context menus (178) from Pushrod 1.1. Then checkpoint **198**: Chassis M4, inspector, events, and code complete.
 
@@ -501,6 +503,8 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 195 | ✅ [#193](https://github.com/KenSuenobu/rust-pushrod/issues/193) | 5.2 · `chassis` | ? | Inspector Events tab |
 | 196 | ⬜ [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | 5.5 · `chassis` | ? | Code indicator on the design surface |
 | 197 | ⬜ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
+| 322 | ⬜ [#582](https://github.com/KenSuenobu/rust-pushrod/issues/582) | bug · `chassis` | ? | Fix: design surface canvas is black when Chassis opens (*pulled forward*) |
+| 323 | ⬜ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
 
 **198** · checkpoint · **Chassis M4: inspector, events, and code complete**
 
@@ -3687,6 +3691,33 @@ Property inspector, events menu and indicators, handler creation, and the code v
 
 - [ ] Renames update handler names and wiring
 - [ ] Deleting a widget never silently deletes code
+
+### Step 322: Fix: design surface canvas is black when Chassis opens
+
+**Issue:** [#582](https://github.com/KenSuenobu/rust-pushrod/issues/582) `chassis: Design surface canvas is black when Chassis opens` (*pulled forward*)
+
+**Delivers:** On launch, the Designer canvas draws its gray background, dotted grid, and form, as the mockup shows.
+
+**Builds on:** step 197.
+
+**Mockups:** [chassis-1.png](../mockups/chassis-1.png)
+
+**Show on video:**
+
+- [ ] Launching Chassis shows the gray canvas, grid, and form, with no interaction needed first
+
+### Step 323: Fix: design surface context menu opens at the bottom of the window, full width
+
+**Issue:** [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) `chassis: Design surface context menu opens at the bottom of the window, full width` (*pulled forward*)
+
+**Delivers:** The widget context menu opens at the pointer, sized to its items, without changing the window layout or moving the status bar.
+
+**Builds on:** step 194, step 322.
+
+**Show on video:**
+
+- [ ] Right-clicking a widget opens the menu at the pointer
+- [ ] The status bar and window layout stay put while the menu is open
 
 ### Step 198: Checkpoint: Chassis M4: inspector, events, and code complete
 
