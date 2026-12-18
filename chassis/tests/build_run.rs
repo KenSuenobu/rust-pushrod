@@ -254,10 +254,14 @@ fn a_failed_build_is_reported_in_the_panel_and_the_status_bar() {
             .any(|(line, level)| line.contains("mismatched types") && *level == LogLevel::Error),
         "{log:?}"
     );
-    // The rest of the diagnostic carries no mark.
+    // The rest of the diagnostic carries no mark. The compiler writes the path with the
+    // platform's separator.
+    let location = format!("{}:2", Path::new("src").join("main.rs").display());
+
     assert!(
         log.iter()
-            .any(|(line, level)| line.contains("src/main.rs:2") && *level == LogLevel::Plain)
+            .any(|(line, level)| line.contains(&location) && *level == LogLevel::Plain),
+        "{log:?}"
     );
     assert!(!window.logged("Running "), "nothing was launched");
     assert!(window.message().starts_with("Build failed"));
