@@ -69,7 +69,7 @@ flowchart LR
 | Middle | The title row, the description, the page area, and the event log | Takes the extra width; the page area takes the extra height |
 | Right | **Properties**, the property panel, the status line, and **Reset** | Fixed width, full height |
 
-Every container in the form has a Row or Column layout, so nothing overlaps or is cut off from the window's minimum size up to full screen. A page larger than the page area scrolls inside it.
+Every container in the form has a Row or Column layout, so nothing overlaps or is cut off from the window's minimum size (991 × 308, which the layouts work out themselves) up to full screen. A page larger than the page area scrolls inside it.
 
 The handlers of the form's own widgets are in `src/forms/main_window.rs`, wired by Chassis:
 
@@ -100,7 +100,7 @@ page!(
 ),
 ```
 
-At startup `app::build` loads every page's form onto a hidden shelf, runs the wiring Chassis generated for it, and then runs the page's `setup` function if it has one. Showing a page moves its form from the shelf into the page area; nothing is loaded or built while the window runs.
+At startup `app::build` loads every page's form onto a hidden shelf, runs the wiring Chassis generated for it, and then runs the page's `setup` function if it has one. Showing a page moves its form from the shelf into the page area; nothing is loaded or built while the window runs. A page therefore keeps what you did on it (typed text, a dragged divider) when you come back to it, until you click **Reset**.
 
 ```mermaid
 sequenceDiagram
@@ -194,7 +194,27 @@ rebuild(cache, id, TextField::new(), |field| field.with_label("Name"));
 | | Table view, split view, expander, menu bar, toolbar, status bar, choice button, text area, and custom-drawn widgets, each in a host panel |
 | | Widget names, which the engine remembers state under |
 
-ISSUES_SECTION
+## Where code stands in for Chassis
+
+Each row is something Chassis or the form format could not do while this project was built. Each is filed as an issue; when one is fixed, the code named here can move into the form.
+
+| What the project does in code | Issue |
+|---|---|
+| Builds table views, split views, expanders, menus, toolbars, status bars, choice buttons, and text areas in host panels | [#590](https://github.com/KenSuenobu/rust-pushrod/issues/590) |
+| Builds its own widgets (`src/custom.rs`) in host panels | [#591](https://github.com/KenSuenobu/rust-pushrod/issues/591) |
+| Sets text field labels, placeholders, masks, and password mode with `app::rebuild` | [#592](https://github.com/KenSuenobu/rust-pushrod/issues/592) |
+| Sets fonts, and a text's justification, truncation, and wrapping | [#593](https://github.com/KenSuenobu/rust-pushrod/issues/593) |
+| Sets an image button's picture position, an image's fit, a slider's ticks | [#594](https://github.com/KenSuenobu/rust-pushrod/issues/594) |
+| Selects list rows and fills tab pages; the import tool adds `items` and `pages` to the form file | [#595](https://github.com/KenSuenobu/rust-pushrod/issues/595) |
+| Sets Flow layouts | [#596](https://github.com/KenSuenobu/rust-pushrod/issues/596) |
+| Names widgets so their state is remembered; sets direction, cursors, and drag and drop | [#597](https://github.com/KenSuenobu/rust-pushrod/issues/597) |
+| Loads all 46 pages at startup, because a handler cannot load a form | [#598](https://github.com/KenSuenobu/rust-pushrod/issues/598) |
+| Keeps a map from form object to widget (`AppState::widget`), and one handler per widget for shared actions | [#599](https://github.com/KenSuenobu/rust-pushrod/issues/599) |
+| Has an `event` hook per page for engine events and menu items | [#600](https://github.com/KenSuenobu/rust-pushrod/issues/600) |
+| Loads `ContactForm` into a host panel; sets validation on panels inside a form | [#601](https://github.com/KenSuenobu/rust-pushrod/issues/601) |
+| Made its first forms with the import tool | [#602](https://github.com/KenSuenobu/rust-pushrod/issues/602) |
+| Sorts `src/forms/mod.rs` so `cargo fmt --check` passes | [#603](https://github.com/KenSuenobu/rust-pushrod/issues/603) |
+| Loads spare resource sets in the tour, so an image key matches the golden | [#604](https://github.com/KenSuenobu/rust-pushrod/issues/604) |
 
 ## How the forms were made
 
@@ -216,7 +236,7 @@ Running the import tool again rewrites `showcase.prsc`, so changes made in Chass
 |---|---|---|
 | Generated code is current | `cargo run -p chassis -- check examples/chassis-showcase` | Every handler is wired, and `src/generated/` matches the resource file |
 | Pages match the hand-written Showcase | `PUSHROD_GOLDEN=1 cargo test -p chassis-showcase --test tour` | Every page, left to right and right to left, matches `pushrod-showcase/tests/golden` |
-| Behavior | `cargo test -p chassis-showcase` | Page selection, search, reset, resizing, and the pages' handlers |
+| Behavior | `cargo test -p chassis-showcase` | Page selection, search, Source, Reset, resizing from the minimum size to 3840 × 2160, and the pages' handlers |
 
 CI runs all three. It also runs `chassis generate` and fails if the result differs from what is checked in.
 
@@ -228,12 +248,155 @@ To write one picture per page:
 cargo run -p chassis-showcase -- --screenshots target/chassis-showcase-shots
 ```
 
-## Add a page
+## Add a page: a worked example
 
-For a worked example in Chassis, see [Build a page of the sample project](./getting-started.md#build-a-page-of-the-sample-project). In short:
+The [getting-started tutorial](./getting-started.md#tutorial-build-a-page-of-the-showcase) builds the Showcase's **Button** page as a project of its own. This example goes one step further and builds the **Flow Layout** page inside this project, from an empty form to a running page. It uses every part of the project once: a form, named widgets, a handler Chassis wires for you, a `setup` hook, and an entry in the page list.
 
-1. **Add a form** named `<Name>Page` to the resource file in Chassis, and draw the page.
-2. **Name the widgets** your code needs in the inspector.
-3. **Add handlers** from the Events tab or by double-clicking a widget. **Save.**
-4. **Add a `page!` entry** to `src/pages.rs`, in the place the page list should show it.
-5. **Press F5.**
+The page shows two gray panels of tags. A slider under them changes the first panel's width, and the tags wrap onto new rows.
+
+```mermaid
+flowchart LR
+    A["1. Add the form"] --> B["2. Draw the page"]
+    B --> C["3. Name the widgets"]
+    C --> D["4. Add the handler"]
+    D --> E["5. Add the layout in setup"]
+    E --> F["6. List the page"]
+    F --> G["7. Press F5"]
+```
+
+The sample project already has this page. To follow along, give yours another name, such as `TagsPage`, wherever the steps say `FlowLayoutPage`.
+
+### 1. Add the form
+
+1. **Choose File ▸ Open** and pick the folder `examples/chassis-showcase`.
+2. **Choose Project ▸ Add Form…**, type `FlowLayoutPage`, and click **OK**. The empty form opens in the Designer.
+3. With nothing selected, the inspector shows the form. **Set `width` to `520` and `height` to `390`.**
+
+### 2. Draw the page
+
+Drag each widget from the palette onto the form (see [Placing widgets](./designing-forms.md#placing-widgets)), then set its values in the inspector.
+
+| Widget (palette section) | `x`, `y` | `width`, `height` | Other values |
+|---|---|---|---|
+| Label (Basic) | 10, 10 | 200, 18 | `text`: `Wide` |
+| Panel (Containers) | 10, 34 | 420, 120 | `color`: 236, 236, 236 |
+| Label (Basic) | 10, 170 | 200, 18 | `text`: `Narrow (wraps)` |
+| Panel (Containers) | 10, 194 | 220, 120 | `color`: 236, 236, 236 |
+| Label (Basic) | 10, 330 | 420, 18 | `text`: `Wide panel width (drag the slider)` |
+| Slider (Values) | 10, 354 | 300, 24 | `min`: 220, `max`: 420, `step`: 10, `value`: 420 |
+
+Then **drag eight Boxed Labels** (Basic) into each panel. Give each a `height` of `24`, and these texts and widths:
+
+| `text` | `rust` | `gui` | `sdl2` | `atari` | `retro` | `widgets` | `layout` | `gpu` |
+|---|---|---|---|---|---|---|---|---|
+| `width` | 45 | 39 | 46 | 49 | 52 | 70 | 60 | 44 |
+
+Where you drop them in the panel does not matter: the layout of step 5 places them. To fill the second panel quickly, select the eight labels of the first, **copy**, select the second panel, and **paste**.
+
+### 3. Name the widgets
+
+Your code refers to a widget by its name. **Select each widget, click its `name` in the inspector, type the new name, and press Return** (see [Names and IDs](./inspector.md#names-and-ids)):
+
+| Widget | Name | Constant in `generated::ids::flow_layout_page` |
+|---|---|---|
+| The first panel | `Wide` | `WIDE` |
+| The second panel | `Narrow` | `NARROW` |
+| The slider | `Width` | `WIDTH` |
+
+### 4. Add the handler
+
+1. **Double-click the slider.** Chassis switches to the Code tab and adds the handler of the slider's default event, `ValueChanged` (see [Events and code](./events-and-code.md)):
+
+   ```rust
+   pub fn on_width_value_changed(state: &mut AppState, ui: &mut Ui<'_, AppState>) {
+       // write your code here
+   }
+   ```
+
+2. **Type its body.** It reads the slider's value and makes the first panel that wide:
+
+   ```rust
+   pub fn on_width_value_changed(state: &mut AppState, ui: &mut Ui<'_, AppState>) {
+       let Some(width) = state
+           .widget(w::WIDTH)
+           .and_then(|id| ui.get::<Slider>(id))
+           .map(Slider::get_value)
+       else {
+           return;
+       };
+
+       if let Some(panel) = state.widget(w::WIDE).and_then(|id| ui.get_mut::<Panel>(id)) {
+           let height = panel.get_size().h;
+
+           panel.set_size(size(width as u32, height));
+       }
+   }
+   ```
+
+3. **Add the `use` lines** at the top of the file:
+
+   ```rust
+   use crate::generated::ids::flow_layout_page as w;
+   use pushrod::geometry::size;
+   use pushrod::widget::Widget;
+   use pushrod_widgets::panel::Panel;
+   use pushrod_widgets::slider::Slider;
+   ```
+
+4. **Press Ctrl+S.** Save writes `src/forms/flow_layout_page.rs` and regenerates `src/generated/`: `ids.rs` gains the three constants, and `flow_layout_page_wiring.rs` connects the slider to your handler.
+
+### 5. Add the layout in setup
+
+Chassis has Row, Column, and Form layouts; the Flow layout is planned. Until then the page sets it in code. In the same file, add a `setup` function, which the sample project runs once after it loads the form:
+
+```rust
+use pushrod::engine::Engine;
+use pushrod::form::FormHandle;
+use pushrod::layout::{Flow, Margin};
+
+pub fn setup(engine: &mut Engine<AppState>, _state: &mut AppState, form: &FormHandle) {
+    let cache = engine.widgets();
+
+    for index in [w::WIDE, w::NARROW] {
+        if let Some(panel) = form.widget(index).and_then(|id| cache.get_mut(id)) {
+            panel.set_layout(Box::new(Flow::new().spacing(8).margins(Margin {
+                left: 12,
+                top: 14,
+                right: 12,
+                bottom: 14,
+            })));
+        }
+    }
+}
+```
+
+`setup` is not a handler, so Chassis leaves it alone: only functions named `on_...` belong to a widget's event.
+
+### 6. List the page
+
+The sample project shows the pages listed in `src/pages.rs`. **Add an entry** where the page list should show the page:
+
+```rust
+page!(
+    flow_layout_page,
+    flow_layout_page_wiring,
+    FLOW_LAYOUT_PAGE,
+    "Flow Layout",
+    Layouts,
+    [],
+    "Children wrap onto new rows; drag the width slider to see them reflow.",
+    setup
+),
+```
+
+The arguments are the handler module, its generated wiring module, the form's ID constant, the page's name, its group, the widget types it demonstrates, its description, and then the hooks the module defines (here `setup`).
+
+### 7. Run it
+
+**Press F5.** In the running window, **click Flow Layout** in the page list, then **drag the slider**: the first panel narrows and its tags wrap.
+
+| If | Then |
+|---|---|
+| The build fails with `cannot find value WIDTH` | A widget is not named as in step 3. Name it and save. |
+| The slider moves but nothing happens | The handler is not wired. Its name must be `on_width_value_changed`; `cargo run -p chassis -- check examples/chassis-showcase` lists handlers that match no widget. |
+| The tags overlap in a corner | `setup` is missing from the `page!` entry. |
