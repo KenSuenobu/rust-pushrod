@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Appending 100,000 lines stays responsive; old lines trimmed
-- [ ] Follows the tail unless the user scrolled up
-- [ ] Select and copy; levels marked without relying on color
-- [ ] Registered as `extra.log_view` with a page in the Pushrod Showcase (1.2)
+- [x] Appending 100,000 lines stays responsive; old lines trimmed
+- [x] Follows the tail unless the user scrolled up
+- [x] Select and copy; levels marked without relying on color
+- [x] Registered as `extra.log_view` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

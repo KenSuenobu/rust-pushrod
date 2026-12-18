@@ -1540,6 +1540,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/log-view.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#303). `pushrod-extra-widgets/src/log_view.rs`: `LogView::new(max_lines)` with `.at`, `.size`, `.timestamps`, and `.wrap`; `append` / `append_stamped` with `LogLevel` (`Plain`, `Info`, `Warning`, `Error`), `clear`, `select`, `selected_text`, `scroll_to`, `jump_to_end`; part `scroll` (a standard `ScrollBar`); only the lines in view are drawn; follows the tail until scrolled up, with a Jump to end button; warnings and errors have a margin marker and bold text; `LineActivated { id, line, text }` custom event with `on_line_activate` (`LogViewCallbacks`, named so because `Engine::on_activate` already exists); registered as `extra.log_view` (`max_lines`, `wrap`, `timestamps`). Showcase: the Log View page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/log_view.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/log-view.md`.
+
 ### 4.14: Canvas view (zoomable surface of items)
 
 *Issue [#304](https://github.com/KenSuenobu/rust-pushrod/issues/304)* · *Extra widgets 1: crate and Chassis widgets*
