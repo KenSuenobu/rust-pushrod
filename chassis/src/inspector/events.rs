@@ -19,8 +19,8 @@
 //! ```text
 //!   Events (2)                    the tab's label counts the events with code
 //!   EVENTS  (dot = has code)
-//!   ● Clicked      on_ok_clicked      a dot and the handler's name when code exists
-//!   ● FocusGained  on_ok_focus_gained
+//!   • Clicked      on_ok_clicked      a dot and the handler's name when code exists
+//!   • FocusGained  on_ok_focus_gained
 //!     FocusLost    add...             "add..." when it does not
 //! ```
 //!
@@ -49,7 +49,7 @@ use pushrod::geometry::{Rect, Size, size};
 use pushrod::layout::{ChildInfo, Layout, SizeHint};
 use pushrod::registry::WidgetRegistry;
 use pushrod::widget::WidgetId;
-use pushrod_widgets::list_view::{DEFAULT_ROW_HEIGHT, ListModel, ListView, VecModel};
+use pushrod_widgets::list_view::{ListModel, ListView, VecModel};
 use pushrod_widgets::tab_view::TabView;
 
 use super::{InspectorTab, InspectorTarget};
@@ -57,11 +57,17 @@ use crate::app::{self, ChassisState};
 use crate::code::handlers;
 use crate::codegen::wiring::handler_names;
 
-/// The mark before an event that has code.
-pub const DOT: &str = "●";
+/// The mark before an event that has code: a bullet, the filled dot that the UI font (Open Sans)
+/// has.
+pub const DOT: &str = "•";
 
 /// What a row says for an event with no code.
 pub const ADD: &str = "add...";
+
+/// The height the event list is built with, in pixels: the opening window's.  The list makes its
+/// row widgets for this height and never adds more, so it must be at least as tall as the page
+/// ever needs; the page's layout then sizes it.
+const LIST_H: u32 = app::WINDOW_H;
 
 /// The height of the line above the list, in pixels.
 pub const HEADER_H: u32 = 30;
@@ -311,7 +317,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> WidgetId {
         page.set_layout(Box::new(EventsLayout));
     }
 
-    let list = ListView::new(VecModel::default()).size(1, DEFAULT_ROW_HEIGHT);
+    let list = ListView::new(VecModel::default()).size(1, LIST_H);
 
     engine.add_child_widget(page, list)
 }

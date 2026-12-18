@@ -244,6 +244,24 @@ fn every_event_is_listed_with_add_when_it_has_no_code() {
 }
 
 #[test]
+fn every_row_is_visible_without_scrolling() {
+    let mut f = Fixture::new();
+
+    f.select(OK);
+    f.show_events();
+
+    let rows = f.rows().len();
+    let list = f
+        .engine
+        .widgets()
+        .get_as::<ListView>(f.state.ids.inspector.event_list)
+        .unwrap();
+
+    assert!(rows > 1);
+    assert!(list.visible_rows() >= rows, "{}", list.visible_rows());
+}
+
+#[test]
 fn a_handler_shows_its_name_and_a_dot_and_the_count_follows() {
     let mut f = Fixture::new();
 

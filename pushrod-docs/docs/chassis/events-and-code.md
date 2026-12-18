@@ -8,7 +8,7 @@ description: Right-click or double-click a widget in Chassis to create or open i
 
 A form's event handlers live in its **handler file**, `src/forms/<form>.rs`: `ContactDialog` is `src/forms/contact_dialog.rs`. The **Code** tab edits that file inside Chassis. **Press F12** or **click Code** to open it.
 
-![The Code tab with contact_dialog.rs: the header comment and the first and last line of each handler are shaded, the caret is on line 12 in the empty body of the new on_ok_button_focus_gained, the inspector shows OkButton with its Events tab, and the status bar reads contacts.prsc with an asterisk, contact_dialog.rs, Ln 12, Col 5, Rust, Generated lines are read-only](/img/screenshots/chassis-code-tab.png)
+![The Code tab with contact_dialog.rs: the header comment and the first and last line of each handler are shaded, the caret is on line 12 in the empty body of the new on_ok_button_focus_gained, the inspector shows OkButton with its Events tab, listing every event with a dot and the handler's name beside those that have code, and the status bar reads contacts.prsc with an asterisk, contact_dialog.rs, Ln 12, Col 5, Rust, Generated lines are read-only](/img/screenshots/chassis-code-tab.png)
 
 The code is highlighted as Rust, with line numbers. Editing works as in any code editor; see [The code editor](./code-editor.md) for its keys, find and replace, and indenting.
 
@@ -70,6 +70,8 @@ flowchart TD
 
 **Right-click a widget** in the Designer. Chassis selects it and opens a menu with its **events** first, then the commands that act on it.
 
+![The widget context menu over the form: EVENTS, then Clicked with a mark and on_ok_button_clicked, the other events with FocusGained highlighted, then Cut, Copy, Delete, Bring to Front, Send to Back, and Toggle Inspector](/img/screenshots/chassis-events-menu.png)
+
 | Part | What it shows |
 |---|---|
 | **EVENTS** | Every event of the widget's type, the default event (such as `Clicked`) first. |
@@ -95,8 +97,8 @@ The inspector's **Events** tab lists every event of the selected widget, so you 
 
 ```text
 EVENTS  (dot = has code)
-●  Clicked   on_ok_button_clicked
-●  FocusGained   on_ok_button_focus_gained
+•  Clicked   on_ok_button_clicked
+•  FocusGained   on_ok_button_focus_gained
    FocusLost   add...
 ```
 

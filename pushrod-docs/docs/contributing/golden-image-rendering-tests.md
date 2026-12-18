@@ -74,6 +74,11 @@ PUSHROD_GOLDEN=1 cargo test -p chassis-code-editor --test golden
 UPDATE_GOLDEN=1 cargo test -p chassis-code-editor --test golden
 ```
 
+## Chassis's screens
+
+The designer, the events menu, and the code view of Chassis have whole-window goldens in
+`chassis/tests/golden/`, compared by the same harness. See [Testing](testing.md#chassis).
+
 ## Update the goldens
 
 After an intended change to how a widget looks, regenerate, then **look at the changed PNGs**
