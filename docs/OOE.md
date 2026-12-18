@@ -217,7 +217,7 @@ The property grid (187) needs the choice button (177) from Pushrod 1.1.
 | 196 | ✅ [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | 5.5 · `chassis` | ? | Code indicator on the design surface |
 | 197 | ✅ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
 | 322 | ⬜ [#582](https://github.com/KenSuenobu/rust-pushrod/issues/582) | bug · `chassis` | ? | Fix: design surface canvas is black when Chassis opens (*pulled forward*) |
-| 323 | ⬜ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
+| 323 | ✅ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
 
 The code view (191) needs the code editor API (185), and the events context menu (194) needs context menus (178) from Pushrod 1.1. Then checkpoint **198**: Chassis M4, inspector, events, and code complete.
 
@@ -504,7 +504,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 196 | ✅ [#194](https://github.com/KenSuenobu/rust-pushrod/issues/194) | 5.5 · `chassis` | ? | Code indicator on the design surface |
 | 197 | ✅ [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) | 5.6 · `chassis` | ? | Keep handlers in sync |
 | 322 | ⬜ [#582](https://github.com/KenSuenobu/rust-pushrod/issues/582) | bug · `chassis` | ? | Fix: design surface canvas is black when Chassis opens (*pulled forward*) |
-| 323 | ⬜ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
+| 323 | ✅ [#583](https://github.com/KenSuenobu/rust-pushrod/issues/583) | bug · `chassis` | ? | Fix: design surface context menu opens at the bottom of the window, full width (*pulled forward*) |
 
 **198** · checkpoint · **Chassis M4: inspector, events, and code complete**
 

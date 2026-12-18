@@ -37,6 +37,9 @@
 //!   shares).
 //! * **Choosing an event** runs [`handlers::open`]: the Code tab
 //!   shows the handler, which is added first if it is missing.
+//! * **It floats.**  The menu opens at the pointer, sized to its items, and moves in if it would
+//!   leave the window.  It is [`FLOATING`], so the window's column leaves the menu out and the bars
+//!   stay where they are.
 //! * **Choosing a command** triggers the command's action, so it behaves as its menu item does.
 //!
 //! ```mermaid
@@ -53,11 +56,13 @@ use pushrod::engine::{Engine, Ui};
 use pushrod::event::Event;
 use pushrod::form::FormFile;
 use pushrod::geometry::Point;
+use pushrod::layout::LayoutParams;
 use pushrod::registry::WidgetRegistry;
+use pushrod::widget::Widget;
 use pushrod_widgets::menu::{ContextMenus, Menu, MenuItem, shortcut_label};
 
 use super::{breadcrumb, selection, structure};
-use crate::app::{self, ChassisState};
+use crate::app::{self, ChassisState, FLOATING};
 use crate::code::handlers;
 use crate::codegen::wiring::handler_names;
 use crate::commands::Command;
@@ -231,7 +236,16 @@ fn request(state: &mut ChassisState, ui: &mut Ui<ChassisState>, at: Point) -> Op
 
     app::refresh(ui, state);
     state.context_object = Some(object);
-    Some(build(state, object))
+
+    let mut menu = build(state, object);
+
+    // The menu is added to the window's root; floating keeps the window's column from laying it
+    // out as a full-width row, so it stays where it opens.
+    menu.set_layout_params(LayoutParams {
+        stretch: FLOATING,
+        ..LayoutParams::default()
+    });
+    Some(menu)
 }
 
 /// Runs the choice an item stands for.
