@@ -473,6 +473,8 @@ pub struct InspectorIds {
     pub tabs: WidgetId,
     /// The Events page's text.
     pub events: WidgetId,
+    /// The Events page's list of events.
+    pub event_list: WidgetId,
     /// The close button, which collapses the inspector.
     pub close: WidgetId,
 }
@@ -562,6 +564,7 @@ pub fn build_inspector<S: 'static>(
         grid,
         tabs: panel.tabs,
         events: panel.events,
+        event_list: panel.event_list,
         close: panel.close,
     }
 }

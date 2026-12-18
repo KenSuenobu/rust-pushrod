@@ -1,0 +1,357 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! # The inspector's Events tab
+//!
+//! Every event of the selected widget, beside its properties, as in the mockup:
+//!
+//! ```text
+//!   Events (2)                    the tab's label counts the events with code
+//!   EVENTS  (dot = has code)
+//!   ● Clicked      on_ok_clicked      a dot and the handler's name when code exists
+//!   ● FocusGained  on_ok_focus_gained
+//!     FocusLost    add...             "add..." when it does not
+//! ```
+//!
+//! * **The events are the registry's** ([`WidgetRegistry::all_events`]), the information the
+//!   context menu lists, so the two agree.
+//! * **A click on a row** runs [`handlers::open`]: it opens the
+//!   handler in the Code tab, adding it first when the row says `add...`.
+//! * **Events that share a registration method share a handler**, so `FocusLost` shows the
+//!   handler of `FocusGained` when that exists, as [`handlers::open`]
+//!   would open it.
+//! * **The count follows the code**: it is worked out again whenever the inspector refreshes, so
+//!   adding a handler, or deleting one, changes it.
+//!
+//! ```mermaid
+//! flowchart LR
+//!     target[InspectorTarget] --> rows[rows: registry events and the file's functions]
+//!     rows --> list[Event list: dot, event, handler or add...]
+//!     rows --> label[Tab label: Events with the count]
+//!     list -->|click a row| open[handlers::open] --> code[Code tab]
+//! ```
+
+use pushrod::cache::WidgetCache;
+use pushrod::engine::Engine;
+use pushrod::form::FormFile;
+use pushrod::geometry::{Rect, Size, size};
+use pushrod::layout::{ChildInfo, Layout, SizeHint};
+use pushrod::registry::WidgetRegistry;
+use pushrod::widget::WidgetId;
+use pushrod_widgets::list_view::{DEFAULT_ROW_HEIGHT, ListModel, ListView, VecModel};
+use pushrod_widgets::tab_view::TabView;
+
+use super::{InspectorTab, InspectorTarget};
+use crate::app::{self, ChassisState};
+use crate::code::handlers;
+use crate::codegen::wiring::handler_names;
+
+/// The mark before an event that has code.
+pub const DOT: &str = "●";
+
+/// What a row says for an event with no code.
+pub const ADD: &str = "add...";
+
+/// The height of the line above the list, in pixels.
+pub const HEADER_H: u32 = 30;
+
+/// One event of the selected widget.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EventRow {
+    /// The event's name, such as `Clicked`.
+    pub event: String,
+    /// The handler's name: the function that exists, or the one a click adds.
+    pub handler: String,
+    /// Whether the handler exists in the form's code.
+    pub has_code: bool,
+}
+
+impl EventRow {
+    /// Returns the row's text in the list.
+    ///
+    /// # Returns
+    ///
+    /// The dot (or blank space), the event, and the handler's name or `add...`.
+    pub fn text(&self) -> String {
+        let (mark, handler) = if self.has_code {
+            (DOT, self.handler.as_str())
+        } else {
+            (" ", ADD)
+        };
+
+        format!("{mark}  {}   {handler}", self.event)
+    }
+}
+
+/// Lists a widget's events with their handlers.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `registry` - The widget registry that knows each type's events.
+/// * `object` - The widget's object number.
+/// * `known` - Whether the form's code has a function of a name.
+///
+/// # Returns
+///
+/// One row per event, in the registry's order; empty when the widget has no name (a handler is
+/// named after it) or its type is unknown.
+pub fn rows(
+    file: &FormFile,
+    registry: &WidgetRegistry,
+    object: u32,
+    known: impl Fn(&str) -> bool,
+) -> Vec<EventRow> {
+    let names: Vec<_> = handler_names(file, registry)
+        .into_iter()
+        .filter(|(number, _, _)| *number == object)
+        .collect();
+
+    names
+        .iter()
+        .map(|(_, name, wiring)| {
+            // Another event with the same registration method: its handler serves both.
+            let shared = names.iter().find(|(_, other, w)| {
+                !wiring.callback.is_empty() && w.callback == wiring.callback && known(other)
+            });
+            let (handler, has_code) = match shared {
+                Some(_) if known(name) => (name.clone(), true),
+                Some((_, other, _)) => (other.clone(), true),
+                None => (name.clone(), false),
+            };
+
+            EventRow {
+                event: wiring.event.clone(),
+                handler,
+                has_code,
+            }
+        })
+        .collect()
+}
+
+/// Counts the events that have code.
+///
+/// # Arguments
+///
+/// * `rows` - The widget's events.
+///
+/// # Returns
+///
+/// How many have a handler.
+pub fn count(rows: &[EventRow]) -> usize {
+    rows.iter().filter(|row| row.has_code).count()
+}
+
+/// Returns the Events tab's label.
+///
+/// # Arguments
+///
+/// * `count` - How many events have code.
+///
+/// # Returns
+///
+/// `Events` when none do, otherwise `Events (2)`, for two.
+pub fn label(count: usize) -> String {
+    match count {
+        0 => InspectorTab::Events.title().to_string(),
+        n => format!("{} ({n})", InspectorTab::Events.title()),
+    }
+}
+
+/// Works out the rows the inspector shows for a target.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `target` - What the inspector shows.
+///
+/// # Returns
+///
+/// The events of the one widget the target is; empty for anything else.
+pub fn rows_for(state: &ChassisState, target: &InspectorTarget) -> Vec<EventRow> {
+    let (InspectorTarget::Widget(summary)
+    | InspectorTarget::HandlerWidget {
+        widget: summary, ..
+    }) = target
+    else {
+        return Vec::new();
+    };
+    let (Some(object), Some(file)) = (summary.object, state.resources.as_ref()) else {
+        return Vec::new();
+    };
+    let Some(buffer) = state.code.buffer() else {
+        return rows(file, &app::registry(), object, |_| false);
+    };
+
+    rows(file, &app::registry(), object, |name| {
+        buffer.functions.iter().any(|f| f.name == name)
+    })
+}
+
+/// Shows a target's events: the list, and the count on the tab.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `state` - The application state.
+/// * `target` - What the inspector shows.
+pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTarget) {
+    let rows = rows_for(state, target);
+    let items: Vec<String> = rows.iter().map(EventRow::text).collect();
+    let ids = &state.ids.inspector;
+
+    if let Some(list) = cache.get_as_mut::<ListView>(ids.event_list) {
+        let same = list.model::<VecModel>().is_some_and(|model| {
+            model.len() == items.len() && items.iter().enumerate().all(|(i, t)| model.item(i) == *t)
+        });
+
+        if !same {
+            let changes = list.model_mut::<VecModel>().map(|model| {
+                model.reset(items);
+                model.take_changes()
+            });
+
+            for change in changes.unwrap_or_default() {
+                list.apply_change(change);
+            }
+
+            list.clear_selection();
+        }
+    }
+
+    let _ = TabView::set_page_title(
+        cache,
+        ids.tabs,
+        InspectorTab::Events.index(),
+        label(count(&rows)),
+    );
+}
+
+/// The Events page's layout: the line of text on top, and the list under it.
+#[derive(Debug)]
+pub struct EventsLayout;
+
+impl Layout for EventsLayout {
+    /// Measures the page: whatever size it is given.
+    ///
+    /// # Arguments
+    ///
+    /// * `_children` - The visible children.
+    /// * `available` - The page's size.
+    ///
+    /// # Returns
+    ///
+    /// A size hint that takes the available size.
+    fn measure(&self, _children: &[ChildInfo], available: Size) -> SizeHint {
+        SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
+    }
+
+    /// Places the text and the list.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - The text, then the list.
+    /// * `bounds` - The page's area.
+    ///
+    /// # Returns
+    ///
+    /// One rectangle per child.
+    fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
+        (0..children.len())
+            .map(|i| match i {
+                0 => Rect::new(bounds.x, bounds.y, bounds.w, HEADER_H),
+                _ => Rect::new(
+                    bounds.x,
+                    bounds.y + HEADER_H as i32,
+                    bounds.w,
+                    bounds.h.saturating_sub(HEADER_H),
+                ),
+            })
+            .collect()
+    }
+}
+
+/// Adds the event list to the Events page, under its text.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `page` - The Events page.
+///
+/// # Returns
+///
+/// The list's ID.
+pub fn build<S: 'static>(engine: &mut Engine<S>, page: WidgetId) -> WidgetId {
+    if let Some(page) = engine.widgets().get_mut(page) {
+        page.set_layout(Box::new(EventsLayout));
+    }
+
+    let list = ListView::new(VecModel::default()).size(1, DEFAULT_ROW_HEIGHT);
+
+    engine.add_child_widget(page, list)
+}
+
+/// Makes a click on a row open its handler in the Code tab.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `list` - The event list.
+pub fn connect(engine: &mut Engine<ChassisState>, list: WidgetId) {
+    engine.on_selection_change(list, move |state: &mut ChassisState, ui| {
+        let Some(view) = ui.widgets().get_as::<ListView>(list) else {
+            return;
+        };
+        let Some(&row) = view.selected_rows().first() else {
+            return;
+        };
+        let snapshot = state.properties.snapshot();
+        let Some(object) = snapshot.widget.map(|_| snapshot.object) else {
+            return;
+        };
+        let target = rows_for_object(state, object);
+        let Some(event) = target.get(row).map(|r| r.event.clone()) else {
+            return;
+        };
+
+        if let Some(view) = ui.widgets().get_as_mut::<ListView>(list) {
+            view.clear_selection();
+        }
+
+        handlers::open(state, ui, object, &event);
+    });
+}
+
+/// Lists the events of a widget by its object number.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `object` - The widget's object number.
+///
+/// # Returns
+///
+/// The rows, as [`rows_for`] lists them for a selected widget.
+fn rows_for_object(state: &ChassisState, object: u32) -> Vec<EventRow> {
+    let Some(file) = state.resources.as_ref() else {
+        return Vec::new();
+    };
+
+    rows(file, &app::registry(), object, |name| {
+        state
+            .code
+            .buffer()
+            .is_some_and(|buffer| buffer.functions.iter().any(|f| f.name == name))
+    })
+}

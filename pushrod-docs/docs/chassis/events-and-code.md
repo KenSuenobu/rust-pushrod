@@ -66,6 +66,33 @@ flowchart TD
     can -->|no| why[The status bar says why]
 ```
 
+## The Events tab
+
+The inspector's **Events** tab lists every event of the selected widget, so you see which have code without opening the Code tab.
+
+```text
+EVENTS  (dot = has code)
+●  Clicked   on_ok_button_clicked
+●  FocusGained   on_ok_button_focus_gained
+   FocusLost   add...
+```
+
+- **A dot and the handler's name** mean the form's handler file has that handler. **`add...`** means it does not.
+- **Click a row** to open the handler in the Code tab, with the caret in its body. A row that says `add...` adds the handler first, exactly as a double-click does. See [Create or open a handler](#create-or-open-a-handler).
+- **The tab's label counts the events with code**: `Events (2)` for the list above. With none, it reads `Events`. The count follows the code: adding a handler, undoing it, or deleting it changes the count.
+- **Events that share a registration method**, such as `FocusGained` and `FocusLost`, share one handler, so both rows show it once it exists.
+- **Select one widget** to see its events. With several selected, or a widget that has no name yet, the list is empty: name the widget first (handlers are named after it).
+
+The list is the registry's list of events, the same information the events context menu shows.
+
+```mermaid
+flowchart LR
+    select[Select a widget] --> list[Events tab: registry events and the file's handlers]
+    list --> dot[Dot and handler name, or add...]
+    list --> count[Events count on the tab label]
+    dot -->|click a row| open[Open or add the handler] --> code[Code tab]
+```
+
 ## Generated lines are read-only
 
 Chassis matches a handler to its widget by its name and signature, so it protects the lines it generates. They are shaded, and typing in them, or deleting or pasting over them, does nothing.

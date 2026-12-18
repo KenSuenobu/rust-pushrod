@@ -25,7 +25,8 @@
 //!    ├── Button · ID 7 · pushrod.button   the type, object ID, and registry type name
 //!    └── TabView   [Properties] [Events]
 //!         ├── Properties page         the property grid (see the grid module)
-//!         └── Events page             the handler the selection or the caret is in
+//!         └── Events page             the handler the caret is in, and every event (see the
+//!                                     events module)
 //! ```
 //!
 //! * **It follows what you are looking at** ([`InspectorTarget`]).  In the Designer it shows the
@@ -46,6 +47,7 @@
 //! ```
 
 pub mod editors;
+pub mod events;
 pub mod grid;
 pub mod names;
 
@@ -196,7 +198,10 @@ impl InspectorTarget {
         match self {
             InspectorTarget::Handler { name, .. }
             | InspectorTarget::HandlerWidget { handler: name, .. } => format!("Handler: {name}"),
-            InspectorTarget::Widget(_) => "No handlers wired".to_string(),
+            InspectorTarget::Widget(summary) if summary.object.is_some() => {
+                "EVENTS  (dot = has code)".to_string()
+            }
+            InspectorTarget::Widget(_) => "Select one widget to see its events".to_string(),
             InspectorTarget::Form(_) => "The form's handlers are in the Code tab".to_string(),
             InspectorTarget::Nothing => String::new(),
         }
@@ -284,6 +289,7 @@ pub fn refresh(cache: &mut WidgetCache, state: &ChassisState, summary: Option<Se
 
     show(cache, &state.ids.inspector, &target);
     grid::show(cache, state, &target);
+    events::show(cache, state, &target);
 }
 
 /// The inspector pane's layout: the caption, name, and details at the top, the tab view filling
@@ -343,6 +349,8 @@ pub struct PanelIds {
     pub properties: WidgetId,
     /// The Events page's text.
     pub events: WidgetId,
+    /// The Events page's list of events.
+    pub event_list: WidgetId,
     /// The close button.
     pub close: WidgetId,
 }
@@ -416,7 +424,9 @@ pub fn build_panel<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> PanelI
 
     events.set_color(PANE_COLOR);
 
-    let events = engine.add_child_widget(page(InspectorTab::Events), events);
+    let events_page = page(InspectorTab::Events);
+    let events = engine.add_child_widget(events_page, events);
+    let event_list = events::build(engine, events_page);
     let close = engine.add_child_widget(
         pane,
         GlyphButton::new(CLOSE_GLYPH)
@@ -428,17 +438,21 @@ pub fn build_panel<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> PanelI
         tabs,
         properties: page(InspectorTab::Properties),
         events,
+        event_list,
         close,
     }
 }
 
-/// Makes the close button collapse the inspector.
+/// Makes the close button collapse the inspector, and a click on an event open its handler.
 ///
 /// # Arguments
 ///
 /// * `engine` - The engine.
 /// * `close` - The close button.
-pub fn connect(engine: &mut Engine<ChassisState>, close: WidgetId) {
+/// * `event_list` - The Events page's list.
+pub fn connect(engine: &mut Engine<ChassisState>, close: WidgetId, event_list: WidgetId) {
+    events::connect(engine, event_list);
+
     engine.on_click(close, |state: &mut ChassisState, ui| {
         workspace::toggle_inspector(ui.widgets(), &state.ids.workspace);
     });

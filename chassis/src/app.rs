@@ -665,7 +665,11 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
     refresh(engine, &state);
     selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
-    inspector::connect(engine, state.ids.inspector.close);
+    inspector::connect(
+        engine,
+        state.ids.inspector.close,
+        state.ids.inspector.event_list,
+    );
     inspector::grid::connect(engine, state.ids.inspector.grid);
     selection::connect(engine);
     structure::connect(engine);

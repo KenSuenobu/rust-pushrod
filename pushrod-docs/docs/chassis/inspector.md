@@ -16,7 +16,7 @@ From the top:
 
 1. The widget's **name**, such as `OkButton`.
 2. Its **type**, **ID**, and **registry type name**, such as `Button · ID 7 · pushrod.button`.
-3. Two tabs, **Properties** and **Events**. Properties holds the property grid (below); Events names the handler the Code tab's caret is in.
+3. Two tabs, **Properties** and **Events**. Properties holds the property grid (below); Events lists every event of the selected widget with its handler (see [Events and code](./events-and-code.md#the-events-tab)), and names the handler the Code tab's caret is in.
 
 ## What it follows
 

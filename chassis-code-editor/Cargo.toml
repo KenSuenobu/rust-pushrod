@@ -25,8 +25,8 @@ path = "src/lib.rs"
 [dependencies]
 ropey = { version = "1.6", default-features = false, features = ["simd"] }
 unicode-segmentation = "1"
-pushrod = { path = "..", version = "1.0.32", optional = true }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.32", optional = true }
+pushrod = { path = "..", version = "1.0.33", optional = true }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.33", optional = true }
 log = { version = "0.4.8", optional = true }
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
@@ -39,7 +39,7 @@ view = ["dep:pushrod", "dep:pushrod-widgets", "dep:log"]
 # The example editor opens a window; the golden-image test reads and writes PNGs with SDL2_image
 # (through Pushrod's harness, `pushrod-sdl2/tests/support/golden.rs`).
 [dev-dependencies]
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.32" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.33" }
 sdl2 = { version = "0.38", features = ["image"] }
 
 [[example]]
