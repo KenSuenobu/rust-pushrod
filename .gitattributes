@@ -1,2 +1,3 @@
 # Golden files compare byte for byte with generated output, which always uses \n.
 chassis/tests/wired/generated/*.rs text eol=lf
+chassis/tests/stubs/**/*.rs text eol=lf
