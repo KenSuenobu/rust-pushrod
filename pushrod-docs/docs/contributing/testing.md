@@ -86,3 +86,18 @@ so the code view matches CI's.
 
 The sample project is in `chassis/examples/sample/mod.rs`, shared with the `screenshot` example
 that takes the documentation's screenshots. Use fictional data only.
+
+### The tutorial
+
+`chassis/tests/tutorial.rs` follows the [getting-started tutorial](../chassis/getting-started.md#tutorial-build-a-page-of-the-showcase) with the mouse and the keyboard, and checks that:
+
+- the form it builds has the same widgets, with the same properties, as the Showcase's Button page;
+- its handlers are saved and wired;
+- the page's table and code give the values the test used.
+
+The steps are in `chassis/examples/tutorial/mod.rs`, which the `screenshot` example also uses for the tutorial's pictures. If you change the Showcase's Button page or the tutorial, change the steps and the page together, then retake the pictures:
+
+```bash
+cargo test -p chassis --test tutorial
+cargo run -p chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
+```

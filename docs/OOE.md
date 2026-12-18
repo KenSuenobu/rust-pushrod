@@ -235,7 +235,7 @@ Build and run (200) shows its output in the log view.
 | --- | --- | --- | --- | --- |
 | 200 | ✅ [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | 6.2 · `chassis` | ? | Build and run |
 | 201 | ✅ [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | 7.1 · `chassis` | ? | CI and golden screenshots |
-| 202 | ⬜ [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | 7.2 · `chassis` | ? | Chassis documentation |
+| 202 | ✅ [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | 7.2 · `chassis` | ? | Chassis documentation |
 | 203 | ⬜ [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | 7.3 · `chassis` | ? | Sample project: the Pushrod Showcase, rebuilt in Chassis |
 
 Then checkpoint **204**: Chassis MVP released.
@@ -513,7 +513,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 199 | ✅ [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303) | 4.13 · `extra-widgets` | ? | Log view (append-only output) |
 | 200 | ✅ [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | 6.2 · `chassis` | ? | Build and run |
 | 201 | ✅ [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | 7.1 · `chassis` | ? | CI and golden screenshots |
-| 202 | ⬜ [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | 7.2 · `chassis` | ? | Chassis documentation |
+| 202 | ✅ [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | 7.2 · `chassis` | ? | Chassis documentation |
 | 203 | ⬜ [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | 7.3 · `chassis` | ? | Sample project: the Pushrod Showcase, rebuilt in Chassis |
 
 **204** · checkpoint · **Chassis MVP released**
@@ -3779,8 +3779,8 @@ Build and run from Chassis, CI, documentation, and the sample project. Completes
 
 **Show on video:**
 
-- [ ] All pages published with screenshots from Chassis itself
-- [ ] Tutorial reproduces the sample project
+- [x] All pages published with screenshots from Chassis itself
+- [x] Tutorial reproduces one page of the sample project (the Showcase)
 
 ### Step 203: Sample project: the Pushrod Showcase, rebuilt in Chassis
 

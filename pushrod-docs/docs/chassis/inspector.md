@@ -8,14 +8,14 @@ description: The Chassis inspector drawer and its property grid, which shows and
 
 The inspector is the drawer on the right of the Chassis window. It shows what you have selected and leaves the form uncovered: it is a drawer, not a callout, so it stays open between selections and has room for long lists.
 
-![The Chassis window with the inspector on the right](/img/screenshots/chassis-inspector.png)
+![The Chassis window with the OK button of ContactDialog selected; the inspector on the right shows its name, OkButton, its type and ID, and the Properties and Events tabs, with the property grid open](/img/screenshots/chassis-designer.png)
 
 ## What it shows
 
 From the top:
 
 1. The widget's **name**, such as `OkButton`.
-2. Its **type**, **ID**, and **registry type name**, such as `Button · ID 7 · pushrod.button`.
+2. Its **type**, **ID**, and **registry type name**, such as `Button · ID 11 · pushrod.button`.
 3. Two tabs, **Properties** and **Events**. Properties holds the property grid (below); Events lists every event of the selected widget with its handler (see [Events and code](./events-and-code.md#the-events-tab)), and names the handler the Code tab's caret is in.
 
 ## What it follows
@@ -57,7 +57,7 @@ The rows come from Pushrod's property introspection, so any widget appears, incl
 
 ### Editing a value
 
-Click a value to edit it: type and press **Return** for text and numbers, pick from the list for an alignment, or click a check box. The change shows on the form at once, is written to the resource file, and is one step for **Edit ▸ Undo** (Ctrl+Z) and **Redo** (Ctrl+Y). **Escape** cancels an edit; **Delete** sets a value back to its default.
+Click a value to edit it. For text and numbers, type and press **Return**: a click puts the caret at the end of the old value, and a **double-click** selects the word or number under the pointer, so typing replaces it. Or pick from the list for an alignment, or click a check box. The change shows on the form at once, is written to the resource file, and is one step for **Edit ▸ Undo** (Ctrl+Z) and **Redo** (Ctrl+Y). **Escape** cancels an edit; **Delete** sets a value back to its default.
 
 Some rows can't be edited:
 
@@ -92,7 +92,7 @@ Chassis changes the names of the handlers, never what is inside a function. If t
 
 Renaming handlers starts the Code tab's own undo history again, so undoing in the code can't separate a widget from its handlers.
 
-The widget's **numeric ID**, such as `ID 7` under its name at the top of the inspector, never changes and can't be edited.
+The widget's **numeric ID**, such as `ID 11` under its name at the top of the inspector, never changes and can't be edited.
 
 ```mermaid
 flowchart LR

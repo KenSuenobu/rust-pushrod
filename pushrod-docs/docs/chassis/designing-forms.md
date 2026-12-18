@@ -72,7 +72,7 @@ Widgets line up without pixel-hunting. While you drag a widget (or a palette typ
 
 Nothing snaps inside a container with a layout, where the layout places the widgets, and resizing with a handle does not snap.
 
-![Dragging a Text Field from the palette (the design mockup): a dotted guide runs down from the fields above along the outline's left edge, and the status bar reads Snaps to grid and to neighbors](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/610ac4d35b3372da0f4ef306ecbf3021655017d3/docs/mockups/chassis-2.png)
+![Dragging a Text Field from the palette: a dotted guide runs down from the fields above along the outline's left edge, and the status bar reads Dragging Text Field x 96 y 248, Snaps to grid and to neighbors](/img/screenshots/chassis-dragging.png)
 
 The **Form** menu lines up and spaces the selected widgets:
 
@@ -109,11 +109,11 @@ The selection shows in the status bar and at the top of the inspector, and both 
 
 | Selection | Status bar | Inspector |
 |---|---|---|
-| One widget | `OK_BUTTON (Button)  x 200  y 150  90 × 28` | The name, then `Button · ID 1 · pushrod.button`; under **LAYOUT**, its **Position** and **Size** |
+| One widget | `OK_BUTTON (Button)  x 200  y 150  90 × 28` | The name, then `Button · ID 1 · pushrod.button`, and its properties, with `x`, `y`, `width`, and `height` under **Layout** |
 | Several widgets | `2 widgets  x 100  y 150  190 × 28`, the rectangle around them | `2 widgets`, `Multiple selection`, and the rectangle's position and size |
-| Nothing | `No selection` | `Nothing selected` |
+| Nothing | `No selection` | The form's name and its own properties |
 
-A widget's name is its ID constant in the resource file, or its object number when it has none. Its position is relative to the container it is in. The full inspector, with its Properties and Events tabs, comes in a later release.
+A widget's name is its ID constant in the resource file, or its object number when it has none. Its position is relative to the container it is in. See [The inspector](./inspector.md) for its **Properties** and **Events** tabs.
 
 ## Scrolling
 
@@ -159,7 +159,7 @@ flowchart LR
 
 Put a widget on the form by dragging its type from the palette, or by clicking the type and then clicking the form.
 
-![Dragging a Text Field from the palette (the design mockup): its entry is selected, and a dotted outline of a text field sits below the check box, at the pointer; the status bar reads Dragging Text Field x 100 y 194](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/610ac4d35b3372da0f4ef306ecbf3021655017d3/docs/mockups/chassis-2.png)
+![Dragging a Text Field from the palette: its entry is selected, a dotted outline of a text field sits at the bottom of the form, and the name Text Field follows the pointer](/img/screenshots/chassis-dragging.png)
 
 | Gesture | What it does |
 |---|---|
@@ -236,7 +236,7 @@ flowchart LR
 
 A layout places a container's widgets for you: one under another, side by side, or as labels and fields. Widgets in a layout have no x and y of their own. They follow the layout when the form is resized, in the designer just as in your running application.
 
-![A form built with layouts (the design mockup): a column holds a heading, a Form layout of labels and fields, and a row whose spring pushes Cancel and OK to the right. Each layout has a dotted outline and a name tag, and the breadcrumb above the surface reads ContactDialog ▶ Column ▶ Row ▶ Spacer1](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/2e07516bb1dd6a2861af9d7f5cf418fabc1488d2/docs/mockups/chassis-layout-1.png)
+![A form built with layouts: a column holds the heading Contact details, a Form layout of labels and fields, and a row whose spring pushes Cancel and OK to the right. Each layout has a dotted outline and a name tag; the spring is selected, and the breadcrumb above the surface reads ContactDialog ▶ Column ▶ Row ▶ Spacer1](/img/screenshots/chassis-layout.png)
 
 ### The layouts
 
@@ -266,7 +266,7 @@ Each change is one undo step, written to the resource file at once.
 
 ### Dropping and reordering
 
-![Dragging a Text Field into the Form layout (the design mockup): a thick black insertion bar with end caps shows where the new row goes](https://raw.githubusercontent.com/KenSuenobu/rust-pushrod/2e07516bb1dd6a2861af9d7f5cf418fabc1488d2/docs/mockups/chassis-layout-3.png)
+![Dragging a Text Field into the Form layout: a thick black insertion bar with end caps between the Name and E-mail rows shows where the new row goes](/img/screenshots/chassis-layout-insert.png)
 
 - **Drag a widget over a layout** and a thick black **insertion bar** shows where it goes: between two widgets, or after the last. The status bar says `Dragging Text Field into Form: drops insert at the bar; no x/y to set`. **Release** and the widget is put in at the bar.
 - **Dropping into a Form layout adds a row.** A text field, slider, list, or other field gets a new label, `Label3` reading `Label:`, on its left, so one drop adds `Label3` and `TextField3`. A check box or radio button goes in the field column on its own, and a heading, button, separator, or container spans the whole row. One **Undo** takes the whole row away.
