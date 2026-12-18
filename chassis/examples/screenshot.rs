@@ -28,7 +28,8 @@
 //! `--designer` selects the OK button on the design surface, as a click on it does, and `--name`
 //! also gives it the Cancel button's name in the inspector, which is refused.  `--delete` deletes
 //! the OK button, which asks whether to keep its handler, and `--orphans` keeps it and shows it
-//! in the Orphaned Handlers dialog.
+//! in the Orphaned Handlers dialog.  `--output` shows the output panel with a failed build (its
+//! text is fictional; nothing is built).
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -49,15 +50,18 @@
 //! cargo run -p chassis --example screenshot -- chassis-name-refused.png --name
 //! cargo run -p chassis --example screenshot -- chassis-keep-handlers.png --delete
 //! cargo run -p chassis --example screenshot -- chassis-orphaned-handlers.png --orphans
+//! cargo run -p chassis --example screenshot -- chassis-output.png --code --output
 //! ```
 
 use std::path::Path;
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
+use chassis::build::OutputLine;
 use chassis::code::{handlers, sync};
 use chassis::editors::{files, images, strings};
 use chassis::inspector::grid::NAME;
+use chassis::output_panel;
 use chassis::project::io::manifest_text;
 use chassis::project::{HANDLERS_DIR, Project};
 use chassis::project_drawer::{self, ResourceKind};
@@ -74,6 +78,7 @@ use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, WidgetId};
 use pushrod_extra_widgets::command_palette::CommandPalette;
+use pushrod_extra_widgets::log_view::LogLevel;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::alert::Alert;
@@ -110,6 +115,27 @@ const SAMPLE_PNGS: [(&str, &str); 3] = [
         ),
     ),
 ];
+
+/// The fictional failed build the output panel shows in the screenshot.
+const SAMPLE_OUTPUT: [(&str, LogLevel); 5] = [
+    ("Building contacts…", LogLevel::Info),
+    (
+        "   Compiling contacts v0.1.0 (/home/user/Projects/contacts)",
+        LogLevel::Plain,
+    ),
+    (
+        "error[E0433]: cannot find module or crate `ids` in this scope\n --> src/forms/contact_dialog.rs:7:24",
+        LogLevel::Error,
+    ),
+    (
+        "error: could not compile `contacts` (bin \"contacts\") due to 1 previous error",
+        LogLevel::Error,
+    ),
+    (SAMPLE_FAILURE, LogLevel::Error),
+];
+
+/// The last line of the fictional failed build, which the status bar shows too.
+const SAMPLE_FAILURE: &str = "Build failed: the errors are listed above";
 
 /// Adds the sample PNG files as images, and makes `CONTACT_ICON` show `BELL`, with
 /// `BELL_PRESSED` while selected, captioned `Contacts`.
@@ -372,6 +398,8 @@ struct Extras {
     delete: bool,
     /// Delete the OK button, keep its handler, and open the Orphaned Handlers dialog.
     orphans: bool,
+    /// Open the output panel with a failed build.
+    output: bool,
 }
 
 /// Renders the window and saves it.
@@ -385,7 +413,7 @@ fn main() -> ExitCode {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
-             [--designer] [--name] [--delete] [--orphans]"
+             [--designer] [--name] [--delete] [--orphans] [--output]"
         );
         return ExitCode::FAILURE;
     };
@@ -412,6 +440,7 @@ fn main() -> ExitCode {
         name: args.iter().any(|a| a == "--name"),
         delete: args.iter().any(|a| a == "--delete"),
         orphans: args.iter().any(|a| a == "--orphans"),
+        output: args.iter().any(|a| a == "--output"),
     };
 
     match render(path, extras) {
@@ -456,6 +485,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         name,
         delete,
         orphans,
+        output,
     } = extras;
     let delete = delete || orphans;
 
@@ -769,6 +799,20 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
 
         for _ in 0..3 {
             engine.widgets().draw_loop(&mut backend);
+        }
+    }
+
+    if output {
+        let lines = SAMPLE_OUTPUT.map(|(text, level)| OutputLine::new(text, level));
+
+        output_panel::append(engine.widgets(), &state.ids.output, &lines);
+        output_panel::show(engine.widgets(), &state.ids.workspace, true);
+        state.message = SAMPLE_FAILURE.to_string();
+        app::refresh(&mut engine, &state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+            engine.run_idle(&mut state);
         }
     }
 

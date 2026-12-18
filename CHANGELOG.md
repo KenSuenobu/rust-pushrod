@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.39] - 2026-12-18
+
+### Added
+
+- [#196] Chassis: Run (F5) builds and launches the project, with an output panel [kenji]
+
 ## [1.0.38] - 2026-12-18
 
 ### Added

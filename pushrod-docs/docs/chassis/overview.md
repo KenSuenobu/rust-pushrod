@@ -48,6 +48,7 @@ The workspace shows the project, the form, and the selected widget's details sid
 |---|---|---|---|
 | **Project drawer** | Left, split into **Project** (top) and **Palette** (below) | 250 px wide; Project 210 px tall | 180 px wide; Project 80 px, Palette 120 px tall |
 | **Editor** | Center | Whatever width the other panes leave | 320 px |
+| **Output panel** | Below the editor, collapsed until you run the project | 160 px tall | 80 px tall |
 | **Inspector** | Right | 280 px wide | 200 px |
 
 ```mermaid
@@ -56,13 +57,18 @@ flowchart LR
         direction TB
         project[PROJECT] --- palette[PALETTE]
     end
-    drawer --- editor[Editor] --- inspector[INSPECTOR]
+    subgraph center[Center]
+        direction TB
+        editor[Editor] --- output[OUTPUT]
+    end
+    drawer --- center --- inspector[INSPECTOR]
 ```
 
 - **Drag a divider** to resize the panes on either side of it. A pane stops at its narrowest width.
-- **Double-click a divider** to collapse the drawer, the inspector, Project, or the Palette (the smaller pane beside the divider); double-click it again to restore the pane at its earlier size. The editor never collapses.
+- **Double-click a divider** to collapse the drawer, the inspector, Project, the Palette, or the output panel (the smaller pane beside the divider); double-click it again to restore the pane at its earlier size. The editor never collapses.
 - **Press F4**, or choose **View ▸ Toggle Inspector**, to hide the inspector; the editor takes its width. Press **F4** again to bring it back.
-- **Resize the window** and the editor takes the extra width and the Palette the extra height; the drawer, the inspector, and Project keep their size.
+- **Choose View ▸ Toggle Output** to open or collapse the [output panel](./getting-started.md#the-output-panel), which shows what a build and the running application print.
+- **Resize the window** and the editor takes the extra width and height, and the Palette the drawer's extra height; the drawer, the inspector, Project, and the output panel keep their size.
 
 ![The Chassis window with the inspector hidden: the editor reaches the right-hand edge of the window](/img/screenshots/chassis-no-inspector.png)
 
@@ -110,15 +116,15 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 |---|---|
 | **File** | New, Open, Save |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All |
-| **View** | Toggle Inspector, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
+| **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
 | **Form** | Bring to Front, Send to Back, Tab Order, Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers… |
 | **Project** | Generate Code, Check Project |
-| **Run** | Run |
+| **Run** | Run, Stop |
 | **Help** | About Chassis |
 
 Each menu item, its toolbar button, its keyboard shortcut (shown on the right of the menu item), and its entry in the command palette (**Ctrl+Shift+P**) run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). A command that does not apply is dimmed everywhere and its shortcut does nothing: **Save** needs an open project, **Cut** a selected widget. See [Keyboard shortcuts](keyboard-shortcuts.md) for every shortcut and when each command applies.
 
-**File ▸ New**, **Open**, and **Save** create, open, and save projects (see [Getting started with Chassis](./getting-started.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. Most other commands are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
+**File ▸ New**, **Open**, and **Save** create, open, and save projects (see [Getting started with Chassis](./getting-started.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. **Run ▸ Run** (**F5**) builds and launches the project, and **Stop** (**Shift+F5**) ends it (see [Build and run](./getting-started.md#build-and-run)). **Generate Code**, **Check Project**, and **About Chassis** are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
 
 ## Status bar
 
