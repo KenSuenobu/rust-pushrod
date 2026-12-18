@@ -15,6 +15,17 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.39] - 2026-12-18
+
+### Added
+
+- [#197] Golden images of Chassis's designer, events menu, and code view [kenji]
+
+### Fixed
+
+- [#197] Chassis design surface no longer draws a black patch over the form [kenji]
+- [#197] Chassis Events tab shows every event, with its dot, not just one [kenji]
+
 ## [1.0.38] - 2026-12-18
 
 ### Added

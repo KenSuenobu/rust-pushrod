@@ -82,7 +82,7 @@ use pushrod::widget::{Widget, WidgetCore, WidgetId};
 
 use crate::app::{self, ChassisState, Command};
 use crate::designer::selection;
-use crate::designer::surface::SurfaceIds;
+use crate::designer::surface::{SurfaceIds, clear_layer};
 use crate::editors::references::widget_name;
 use crate::resource_commands;
 
@@ -492,6 +492,8 @@ impl Widget for TabOrderLayer {
     ///
     /// * `p` - The painter, targeting the layer.
     fn paint(&self, p: &mut dyn Painter) {
+        clear_layer(p);
+
         for badge in &self.badges {
             let (paper, ink) = if badge.assigned {
                 (BADGE_INK, BADGE_PAPER)

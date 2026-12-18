@@ -47,6 +47,7 @@ use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 
 use crate::app::{self, ChassisState};
+use crate::designer::surface::clear_layer;
 use crate::inspector::events;
 
 /// The length of the triangle's two straight sides, in pixels.
@@ -147,6 +148,8 @@ impl Widget for CodeMarker {
     ///
     /// * `p` - The painter, targeting the marker.
     fn paint(&self, p: &mut dyn Painter) {
+        clear_layer(p);
+
         for row in triangle_rows(MARKER_SIZE) {
             p.fill_rect(row, MARKER_INK);
         }

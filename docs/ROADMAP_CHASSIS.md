@@ -1538,6 +1538,8 @@ CI and golden screenshots, documentation, the sample project, packaging.
 
 **Documentation.** `pushrod-docs/docs/contributing/testing.md` ("Testing", Chassis group, update).
 
+**Status:** done (#197). `chassis/tests/golden.rs` drives the window with the mouse through `Engine::dispatch` and compares `chassis-designer`, `chassis-events-menu`, and `chassis-code-view` with `chassis/tests/golden/`; the `golden` CI job runs it, and the Rust job runs the core, generator, and designer tests on every platform. The sample project is shared with the `screenshot` example (`chassis/examples/sample/`). Fixed on the way: the designer's transparent layers clear their surface (`surface::clear_layer`), and the Events tab shows every event and its dot. Docs: `pushrod-docs/docs/contributing/testing.md`.
+
 ### 7.2: Chassis documentation
 
 *Issue [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) · Chassis M5: build, run, and release (MVP)*

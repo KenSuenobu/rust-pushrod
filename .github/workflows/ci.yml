@@ -225,6 +225,12 @@ jobs:
           PUSHROD_GOLDEN: "1"
           PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
         run: xvfb-run -a cargo test -p chassis-code-editor --test golden
+      - name: Render Chassis's designer, events menu, and code view, and compare with chassis/tests/golden
+        env:
+          SDL_VIDEODRIVER: x11
+          PUSHROD_GOLDEN: "1"
+          PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
+        run: xvfb-run -a cargo test -p chassis --test golden
       - name: Tour every showcase page and compare with pushrod-showcase/tests/golden
         env:
           SDL_VIDEODRIVER: x11

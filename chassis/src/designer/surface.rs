@@ -473,6 +473,17 @@ impl Widget for FormFrame {
     }
 }
 
+/// Makes the whole surface of a layer transparent, so what is beneath shows through the pixels
+/// it leaves unpainted.  A layer that draws only its marks calls this first: a widget's texture
+/// is not cleared before it paints, so without it the rest shows whatever the memory held.
+///
+/// # Arguments
+///
+/// * `p` - The painter, targeting the layer.
+pub(crate) fn clear_layer(p: &mut dyn Painter) {
+    paint::fill(p, Color::RGBA(0, 0, 0, 0));
+}
+
 /// The IDs of the design surface's widgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SurfaceIds {

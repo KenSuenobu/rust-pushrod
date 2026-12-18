@@ -87,6 +87,7 @@ use crate::designer::history::{FormEdit, Subtree};
 use crate::designer::placement::{self, starting_properties, unique_name};
 use crate::designer::selection::object_of;
 use crate::designer::structure;
+use crate::designer::surface::clear_layer;
 use crate::editors::references::widget_name;
 use crate::resource_commands;
 
@@ -1485,6 +1486,8 @@ impl Widget for LayoutLayer {
     ///
     /// * `p` - The painter, targeting the layer.
     fn paint(&self, p: &mut dyn Painter) {
+        clear_layer(p);
+
         for mark in &self.marks {
             match mark {
                 Mark::Outline {
