@@ -116,6 +116,22 @@ flowchart LR
     dot -->|click a row| open[Open or add the handler] --> code[Code tab]
 ```
 
+## The code indicator
+
+A small **filled black triangle** in the **upper right-hand corner** of a widget on the Designer's surface means the widget has at least one event handler in the form's code. It shows at a glance which widgets already have code.
+
+- **It follows the code.** Add a handler (by a double-click, the context menu, or the Events tab) and the triangle appears; undo or delete the handler and it goes. A widget with no handlers has none.
+- **It is not part of the widget.** The design surface draws it over the form. It is never saved in the resource file or built into your application, and a form that runs or is previewed does not show it.
+- **It is flat**, as everything in Pushrod is: no bevel, gradient, shadow, or rounded corner.
+- **It is small**: 8 pixels on a side. A click on the triangle itself does not select the widget; click anywhere else on it.
+
+```mermaid
+flowchart LR
+    code[Handlers in the code] --> has{Widget has a handler?}
+    has -->|yes| mark[Triangle in its upper right corner]
+    has -->|no| none[No triangle]
+```
+
 ## Generated lines are read-only
 
 Chassis matches a handler to its widget by its name and signature, so it protects the lines it generates. They are shaded, and typing in them, or deleting or pasting over them, does nothing.

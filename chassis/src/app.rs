@@ -1069,6 +1069,7 @@ fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
 
     state.layouts = LayoutState::default();
     layouts::show_marks(host.widgets(), state);
+    crate::designer::overlay::show(host.widgets(), state);
     breadcrumb::show_path(host.widgets(), state);
 }
 

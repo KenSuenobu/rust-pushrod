@@ -1571,6 +1571,7 @@ pub fn refresh(state: &ChassisState, cache: &mut WidgetCache) {
     }
 
     show_marks(cache, state);
+    super::overlay::show(cache, state);
 }
 
 /// Returns whether this module runs a command: one of the **Form** menu's layouts.

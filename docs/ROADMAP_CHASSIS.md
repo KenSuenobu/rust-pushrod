@@ -1275,6 +1275,8 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Documentation.** `pushrod-docs/docs/chassis/events-and-code.md` ("Events and code", Chassis group, update).
 
+**Status:** done (#194). `chassis/src/designer/overlay.rs`: `CodeMarker`, a flat 8 px black triangle added over the form's content in the upper right corner of every widget with a handler (`has_code`, the Events tab's test); `show` runs whenever the inspector or layouts refresh, so it follows adds, undo, and deletes. Tests: `chassis/tests/code_indicator.rs`. Docs: `pushrod-docs/docs/chassis/events-and-code.md`.
+
 ### 5.6: Keep handlers in sync
 
 *Issue [#195](https://github.com/KenSuenobu/rust-pushrod/issues/195) · Chassis M4: inspector, events, and code*
