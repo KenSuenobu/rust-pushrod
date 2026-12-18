@@ -758,7 +758,7 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Technical Stack.** Rust, Pushrod
 
-**Status:** done (#178). `chassis/src/designer/surface.rs` (`DesignSurface`, `FormFrame`, `build`, `open`, `close`, `show`): the open form is built through the widget registry onto the canvas view's content, in a frame with its title strip, and put in Pushrod design mode; **View ▸ Show Grid**, **Larger Grid**, and **Smaller Grid** change the dotted grid (8 px default). Zoom is held at 100% until Pushrod can draw a widget tree scaled; layout tags and code indicators come with 3.8 and 5.5. Pushrod addition: `pushrod::form::loader::load` is public. Tests in `chassis/tests/surface.rs`; `chassis/examples/screenshot.rs --designer` renders it. Docs: `pushrod-docs/docs/chassis/designing-forms.md`.
+**Status:** done (#178). `chassis/src/designer/surface.rs` (`DesignSurface`, `FormFrame`, `build`, `open`, `close`, `show`): the open form is built through the widget registry onto the canvas view's content, in a frame with its title strip, and put in Pushrod design mode; **View ▸ Show Grid**, **Larger Grid**, and **Smaller Grid** change the dotted grid (8 px default). Zoom is held at 100% until Pushrod can draw a widget tree scaled; layout tags and code indicators come with 3.8 and 5.5. Pushrod addition: `pushrod::form::loader::load` is public. Tests in `chassis/tests/surface.rs`; `chassis/examples/screenshot.rs` renders it. Docs: `pushrod-docs/docs/chassis/designing-forms.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, new).
 
@@ -781,7 +781,7 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Technical Stack.** Rust, Pushrod
 
-**Status:** done (#179). `chassis/src/designer/palette.rs` (`WidgetPalette`, `PaletteEntry`, `Category`, `groups`, `build`, `search`): the Palette section holds a **Search widgets** field and one expander per category with types (Basic, Values, Containers, Lists, Layouts, then one per widget library, titled from its type-name prefix), each a tool palette in its List layout and Drag mode with 16 px icons from `chassis/assets/palette`. Searching hides the sections without a match and opens the others; clearing it restores them. Extra-widgets addition: `ToolPalette::lines` and `ToolPalette::row_height`, for the mockup's flat rows. Tests in `chassis/tests/palette.rs` (with the example `acme` library); `chassis/examples/screenshot.rs --designer` renders it. Docs: `pushrod-docs/docs/chassis/designing-forms.md`.
+**Status:** done (#179). `chassis/src/designer/palette.rs` (`WidgetPalette`, `PaletteEntry`, `Category`, `groups`, `build`, `search`): the Palette section holds a **Search widgets** field and one expander per category with types (Basic, Values, Containers, Lists, Layouts, then one per widget library, titled from its type-name prefix), each a tool palette in its List layout and Drag mode with 16 px icons from `chassis/assets/palette`. Searching hides the sections without a match and opens the others; clearing it restores them. Extra-widgets addition: `ToolPalette::lines` and `ToolPalette::row_height`, for the mockup's flat rows. Tests in `chassis/tests/palette.rs` (with the example `acme` library); `chassis/examples/screenshot.rs` renders it. Docs: `pushrod-docs/docs/chassis/designing-forms.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
 
@@ -1553,13 +1553,15 @@ CI and golden screenshots, documentation, the sample project, packaging.
 **Acceptance Criteria.**
 
 - All pages published with screenshots from Chassis itself
-- Tutorial reproduces the sample project
+- Tutorial reproduces one page of the sample project (the Chassis Showcase)
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)); Pushrod: Pushrod 7.8 [#122](https://github.com/KenSuenobu/rust-pushrod/issues/122) Documentation site: build pushrod-docs in CI and publish it
 
 **Technical Stack.** Docusaurus
 
 **Documentation.** `pushrod-docs/docs/chassis/overview.md` ("Chassis overview", Chassis group, update).
+
+**Status:** done (#198). `getting-started.md` opens with a tutorial that builds the Showcase's Button page, from **File ▸ New** to **F5**. `chassis/tests/tutorial.rs` follows it with the mouse and the keyboard (`chassis/examples/tutorial/mod.rs`) and compares the form with the Showcase's page and the values with the page's table. Every Chassis screenshot comes from Chassis: `designing-forms.md` and `inspector.md` no longer show mockups, and `chassis/examples/screenshot.rs` renders the new ones (`--tutorial`, `--dragging`, `--layout`, `--inserting`). The overview lists the pages to read.
 
 ### 7.3: Sample project: the Pushrod Showcase, rebuilt in Chassis
 

@@ -10,7 +10,7 @@ A form's event handlers live in its **handler file**, `src/forms/<form>.rs`: `Co
 
 ![The Code tab with contact_dialog.rs: the header comment and the first and last line of each handler are shaded, the caret is on line 12 in the empty body of the new on_ok_button_focus_gained, the inspector shows OkButton with its Events tab, listing every event with a dot and the handler's name beside those that have code, and the status bar reads contacts.prsc with an asterisk, contact_dialog.rs, Ln 12, Col 5, Rust, Generated lines are read-only](/img/screenshots/chassis-code-tab.png)
 
-The code is highlighted as Rust, with line numbers. Editing works as in any code editor; see [The code editor](./code-editor.md) for its keys, find and replace, and indenting.
+The code is highlighted as Rust, with line numbers. Editing works as in any code editor; see [The code editor](./code-editor.md) for its keys, find, and indenting.
 
 ## Create or open a handler
 

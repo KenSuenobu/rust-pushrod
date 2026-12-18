@@ -8,7 +8,21 @@ description: Chassis's main window, drawn by Pushrod — the menu bar, the toolb
 
 Chassis is the visual form designer for Pushrod. Its window is a Pushrod application, so it looks and behaves like the applications it designs. Everything in it is drawn by Pushrod: the menus are Pushrod menus, not the operating system's.
 
-![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the workspace with the Project and Palette sections on the left (Project names contacts.prsc and lists Forms (2) with MainForm and the selected ContactDialog, Menus (1), Strings (12), Images (1) with logo.png, and Icons (4)), the editor in the middle with its Designer and Code tabs and ContactDialog F12 switches on the right of the tabs, and the Inspector on the right; and a status bar reading contacts.prsc, ContactDialog · 9 widgets, OkButton (Button) x 320 y 230 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
+![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the project drawer on the left, with contacts.prsc and its forms, menus, strings, images, and icons above the widget palette; ContactDialog on the design surface in the middle, under the Designer and Code tabs, with its OK button selected; the inspector on the right, listing the button's properties; and a status bar reading contacts.prsc, ContactDialog · 10 widgets, OkButton (Button) x 320 y 220 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
+
+## Where to start
+
+New to Chassis? Follow the [tutorial](./getting-started.md#tutorial-build-a-page-of-the-showcase): it builds a page of the Pushrod Showcase, from an empty project to a running application.
+
+| Page | What it covers |
+|---|---|
+| [Getting started with Chassis](./getting-started.md) | The tutorial; creating, running, opening, and saving projects |
+| [Projects and resources](./projects-and-resources.md) | The project's files; strings, images, icons, and files; the command line |
+| [Designing forms](./designing-forms.md) | Placing, moving, and aligning widgets; containers and layouts; undo |
+| [Keyboard shortcuts](./keyboard-shortcuts.md) | Every command and its keys; the command palette |
+| [The inspector](./inspector.md) | Properties, names, and behavior |
+| [Events and code](./events-and-code.md) | Handlers and the Code tab |
+| [The code editor](./code-editor.md) | The editor's keys, find, and highlighting |
 
 ## Opening Chassis
 
@@ -124,7 +138,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 
 Each menu item, its toolbar button, its keyboard shortcut (shown on the right of the menu item), and its entry in the command palette (**Ctrl+Shift+P**) run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). A command that does not apply is dimmed everywhere and its shortcut does nothing: **Save** needs an open project, **Cut** a selected widget. See [Keyboard shortcuts](keyboard-shortcuts.md) for every shortcut and when each command applies.
 
-**File ▸ New**, **Open**, and **Save** create, open, and save projects (see [Getting started with Chassis](./getting-started.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. **Run ▸ Run** (**F5**) builds and launches the project, and **Stop** (**Shift+F5**) ends it (see [Build and run](./getting-started.md#build-and-run)). **Generate Code**, **Check Project**, and **About Chassis** are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
+**File ▸ New**, **Open**, and **Save** create, open, and save projects (see [Getting started with Chassis](./getting-started.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. **Run ▸ Run** (**F5**) builds and launches the project, and **Stop** (**Shift+F5**) ends it (see [Build and run](./getting-started.md#build-and-run)). **Generate Code**, **Check Project**, **About Chassis**, and, outside the Code tab, **Select All** are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
 
 ## Status bar
 
@@ -133,8 +147,8 @@ The status bar reads from left to right:
 | Field | Example | When there is nothing to show |
 |---|---|---|
 | Resource file | `contacts.prsc` | `No project` |
-| Open form and its widget count | `ContactDialog · 9 widgets` | `No form open` |
-| Selected widget: name, type, position, and size | `OkButton (Button)  x 320  y 230  90 × 28` | `No selection` |
+| Open form and its widget count | `ContactDialog · 10 widgets` | `No form open` |
+| Selected widget: name, type, position, and size | `OkButton (Button)  x 320  y 220  90 × 28` | `No selection` |
 | Grid size | `Grid 8 px` | — |
 
 In the Code tab, the fields after the resource file are the handler file, the caret's line and column, and the language (see [Events and code](./events-and-code.md#the-status-bar)).
@@ -180,3 +194,5 @@ cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspe
 cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
 cargo run -p chassis --example screenshot -- chassis-code-tab.png --code
 ```
+
+The example's own documentation lists the options for every other Chassis screenshot on this site, including the tutorial's (`--tutorial create`, `design`, `code`, or `run`).

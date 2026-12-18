@@ -10,7 +10,7 @@ Every command in Chassis can be reached from its menu and from its keyboard shor
 
 ## Shortcuts
 
-On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the screenshots on this site were taken on macOS).
+On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the screenshots on this page were taken on Linux).
 
 | Command | Menu | Toolbar | Windows and Linux | macOS | Applies when |
 |---|---|---|---|---|---|
@@ -24,7 +24,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Paste | Edit | | **Ctrl+V** | **Cmd+V** | a form is open, in the Designer |
 | Delete | Edit | | **Del** | **Del** | a widget is selected, in the Designer |
 | Duplicate | Edit | | **Ctrl+D** | **Cmd+D** | a widget is selected, in the Designer ([Clipboard and undo](./designing-forms.md#clipboard-and-undo)) |
-| Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets, in the Designer |
+| Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets, in the Designer, where it is not implemented yet: it shows `Select All: not available yet` |
 | Toggle Inspector | View | | **F4** | **F4** | always |
 | Toggle Output | View | | | | always ([The output panel](./getting-started.md#the-output-panel)) |
 | Switch Tab | View | | **F12** | **F12** | a form is open |
@@ -69,7 +69,7 @@ flowchart LR
 
 Press **Ctrl+Shift+P** to open the command palette just below the menu bar. It lists every command with its menu and its shortcut.
 
-![The command palette open below the menu bar: a search field, then New, Open, Save, Undo, Redo, Cut, Copy, Paste, Delete, and Select All, each with its menu on the left and its shortcut on the right; Undo and Redo are dimmed](/img/screenshots/chassis-command-palette.png)
+![The command palette open below the menu bar: a search field, then New, Open, Save, Undo, Redo, Cut, Copy, Paste, Delete, and Duplicate, each with its menu on the left and its shortcut on the right; Undo and Redo are dimmed](/img/screenshots/chassis-command-palette.png)
 
 - **Type** a few letters of a command's name to narrow the list: `tog ins` finds **Toggle Inspector**.
 - **Up** and **Down** move the selection; **Return** runs the selected command and closes the palette.

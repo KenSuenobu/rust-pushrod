@@ -1,6 +1,6 @@
 [package]
 name = "chassis"
-version = "0.1.60"
+version = "0.1.61"
 description = "Chassis, the visual form designer for Pushrod"
 edition.workspace = true
 rust-version.workspace = true
@@ -18,11 +18,11 @@ name = "chassis"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.40" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.41" }
 chassis-code-editor = { path = "../chassis-code-editor", version = "0.1.9" }
 clap = { version = "4", features = ["derive"] }
-pushrod = { path = "..", version = "1.0.40" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.40" }
+pushrod = { path = "..", version = "1.0.41" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.41" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.7" }
 serde_json = "1.0.150"
 toml_edit = "0.25"
@@ -35,4 +35,6 @@ tree-sitter-rust = "0.24"
 sdl2 = { version = "0.38", features = ["image"] }
 # The example widget library, to show that a library's types appear in the widget palette.
 acme-widgets = { path = "../examples/widget-library" }
+# The tutorial test compares the form it builds with the Showcase's Button page.
+pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.5" }
 tempfile = "3"

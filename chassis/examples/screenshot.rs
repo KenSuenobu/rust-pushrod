@@ -25,11 +25,13 @@
 //! shows the image editor previewing an image at 1x and 2x, and `--icons` the icon editor
 //! showing an icon with a selected image; both add the repository's sample PNG files to the
 //! project first.  `--files` shows the file editor previewing a fictional license.
-//! `--designer` selects the OK button on the design surface, as a click on it does, and `--name`
-//! also gives it the Cancel button's name in the inspector, which is refused.  `--delete` deletes
-//! the OK button, which asks whether to keep its handler, and `--orphans` keeps it and shows it
+//! The OK button is selected on the design surface, as by a click.  `--name` gives it the Cancel
+//! button's name in the inspector, which is refused.  `--delete` deletes the OK button, which asks whether to keep its handler, and `--orphans` keeps it and shows it
 //! in the Orphaned Handlers dialog.  `--output` shows the output panel with a failed build (its
-//! text is fictional; nothing is built).
+//! text is fictional; nothing is built).  `--dragging` shows a text field being dragged from the
+//! palette, `--layout` the dialog built with layouts, and `--inserting` a text field being dragged
+//! into its Form layout.  `--tutorial` shows the window after a step of the documentation's
+//! tutorial (`create`, `design`, or `code`), or the application it builds (`run`).
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -46,15 +48,24 @@
 //! cargo run -p chassis --example screenshot -- chassis-images-editor.png --images
 //! cargo run -p chassis --example screenshot -- chassis-icons-editor.png --icons
 //! cargo run -p chassis --example screenshot -- chassis-files-editor.png --files
-//! cargo run -p chassis --example screenshot -- chassis-designer.png --designer
 //! cargo run -p chassis --example screenshot -- chassis-name-refused.png --name
 //! cargo run -p chassis --example screenshot -- chassis-keep-handlers.png --delete
 //! cargo run -p chassis --example screenshot -- chassis-orphaned-handlers.png --orphans
 //! cargo run -p chassis --example screenshot -- chassis-output.png --code --output
+//! cargo run -p chassis --example screenshot -- chassis-dragging.png --dragging
+//! cargo run -p chassis --example screenshot -- chassis-layout.png --layout
+//! cargo run -p chassis --example screenshot -- chassis-layout-insert.png --inserting
+//! cargo run -p chassis --example screenshot -- chassis-tutorial-create.png --tutorial create
+//! cargo run -p chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
+//! cargo run -p chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
+//! cargo run -p chassis --example screenshot -- chassis-tutorial-run.png --tutorial run
 //! ```
 
+mod designing;
 mod sample;
+mod tutorial;
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
@@ -70,7 +81,7 @@ use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::form::{FormFile, SymbolKind};
-use pushrod::geometry::{Point, point};
+use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::WidgetId;
@@ -84,6 +95,7 @@ use pushrod_widgets::file_chooser::FileChooser;
 use pushrod_widgets::menu::MenuBar;
 use pushrod_widgets::text_field::TextField;
 use sample::{SAMPLE_DIALOG, SAMPLE_OK_BUTTON, sample_project, sample_resources};
+use tutorial::{Step, Tutorial};
 
 /// The fictional folder New's file chooser shows in the screenshot.  It does not exist, so
 /// nothing from the machine taking the screenshot is listed.
@@ -211,8 +223,6 @@ struct Extras {
     icons: bool,
     /// Open the file editor on the sample `LICENSE`.
     files: bool,
-    /// Select the OK button on the design surface.
-    designer: bool,
     /// Name the OK button like the Cancel button, which the inspector refuses.
     name: bool,
     /// Delete the OK button, which asks whether to keep its handler.
@@ -234,7 +244,9 @@ fn main() -> ExitCode {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
-             [--designer] [--name] [--delete] [--orphans] [--output]"
+             [--name] [--delete] [--orphans] [--output] \
+             [--dragging] [--layout] [--inserting] \
+             [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
     };
@@ -257,14 +269,30 @@ fn main() -> ExitCode {
         images: args.iter().any(|a| a == "--images"),
         icons: args.iter().any(|a| a == "--icons"),
         files: args.iter().any(|a| a == "--files"),
-        designer: args.iter().any(|a| a == "--designer"),
         name: args.iter().any(|a| a == "--name"),
         delete: args.iter().any(|a| a == "--delete"),
         orphans: args.iter().any(|a| a == "--orphans"),
         output: args.iter().any(|a| a == "--output"),
     };
 
-    match render(path, extras) {
+    let tutorial = args
+        .iter()
+        .position(|a| a == "--tutorial")
+        .map(|i| args.get(i + 1).map_or("", String::as_str));
+    let has = |flag: &str| args.iter().any(|a| a == flag);
+    let result = if let Some(step) = tutorial {
+        render_tutorial(path, step)
+    } else if has("--dragging") {
+        render_designing(path, designing::dragging)
+    } else if has("--layout") {
+        render_designing(path, designing::layout)
+    } else if has("--inserting") {
+        render_designing(path, designing::inserting)
+    } else {
+        render(path, extras)
+    };
+
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("{error}");
@@ -302,7 +330,6 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         images: show_images,
         icons: show_icons,
         files: show_files,
-        designer,
         name,
         delete,
         orphans,
@@ -310,16 +337,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     } = extras;
     let delete = delete || orphans;
 
-    // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
-    unsafe {
-        if std::env::var_os("SDL_VIDEODRIVER").is_none() {
-            std::env::set_var("SDL_VIDEODRIVER", "dummy");
-        }
-
-        if std::env::var_os("SDL_RENDER_DRIVER").is_none() {
-            std::env::set_var("SDL_RENDER_DRIVER", "software");
-        }
-    }
+    use_software_drivers();
 
     let window = app::window_size();
     let mut engine = Engine::new(window, 30);
@@ -348,14 +366,8 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     // The Code tab reads the handler file from a project on disk.
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
 
-    if designer || name || delete {
-        resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
-        resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON - 1, "CancelButton");
-    }
-
-    if code {
-        resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
-    }
+    resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
+    resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON - 1, "CancelButton");
 
     if code || delete {
         state.project = Some(sample_project(folder.path(), &resources)?);
@@ -401,11 +413,10 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         }),
     );
 
-    if (designer || name || delete)
-        && let Some(ok) = state
-            .designer
-            .form()
-            .and_then(|form| form.id(SAMPLE_OK_BUTTON))
+    if let Some(ok) = state
+        .designer
+        .form()
+        .and_then(|form| form.id(SAMPLE_OK_BUTTON))
     {
         engine.widgets().set_design_selection(&[ok]);
     }
@@ -651,6 +662,157 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
 
     engine.widgets().invalidate_all();
     engine.widgets().draw_loop(&mut backend);
+    backend.save_screenshot(path).map_err(|e| e.to_string())
+}
+
+/// Runs SDL without a display and with its software renderer, unless the environment names others.
+fn use_software_drivers() {
+    // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
+    unsafe {
+        if std::env::var_os("SDL_VIDEODRIVER").is_none() {
+            std::env::set_var("SDL_VIDEODRIVER", "dummy");
+        }
+
+        if std::env::var_os("SDL_RENDER_DRIVER").is_none() {
+            std::env::set_var("SDL_RENDER_DRIVER", "software");
+        }
+    }
+}
+
+/// Opens the Chassis window with no project.
+///
+/// # Arguments
+///
+/// * `folder` - The folder New creates projects in.
+///
+/// # Returns
+///
+/// The window.
+///
+/// # Errors
+///
+/// A message if the window cannot be opened.
+fn open_window(folder: &Path) -> Result<Tutorial<Sdl2Backend>, String> {
+    let settings = WindowSettings::new(app::TITLE, app::window_size());
+    let backend = Sdl2Backend::new(&settings).map_err(|e| e.to_string())?;
+
+    Ok(Tutorial::new(folder, backend))
+}
+
+/// Draws the whole window and saves it.
+///
+/// # Arguments
+///
+/// * `window` - The window.
+/// * `path` - Where to save the PNG.
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// A message if the file cannot be written.
+fn save_window(window: &mut Tutorial<Sdl2Backend>, path: &str) -> Result<(), String> {
+    let widgets = window.engine.widgets();
+
+    widgets.invalidate_all();
+    widgets.draw_loop(&mut window.backend);
+    window
+        .backend
+        .save_screenshot(path)
+        .map_err(|e| e.to_string())
+}
+
+/// Brings the window to the state of one picture of the "Designing forms" page and saves it.
+///
+/// # Arguments
+///
+/// * `path` - Where to save the PNG.
+/// * `show` - Brings the window to the state.
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// A message if the state cannot be reached, or the window or the file fails.
+fn render_designing(
+    path: &str,
+    show: fn(&mut Tutorial<Sdl2Backend>) -> Result<(), String>,
+) -> Result<(), String> {
+    use_software_drivers();
+
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let mut window = open_window(folder.path())?;
+
+    show(&mut window)?;
+    save_window(&mut window, path)
+}
+
+/// Follows the documentation's tutorial up to a step and saves the window.
+///
+/// # Arguments
+///
+/// * `path` - Where to save the PNG.
+/// * `step` - `create`, `design`, or `code` for the Chassis window after that step, or `run` for
+///   the finished application's window.
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// A message if the step does not exist or fails, or the window or the file fails.
+fn render_tutorial(path: &str, step: &str) -> Result<(), String> {
+    let last = match step {
+        "create" => Step::Create,
+        "design" => Step::Design,
+        "code" | "run" => Step::Code,
+        _ => return Err(format!("no such step: {step}")),
+    };
+
+    use_software_drivers();
+
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let mut tutorial = open_window(folder.path())?;
+
+    for step in Step::ALL {
+        tutorial.take(step)?;
+
+        if step == last {
+            break;
+        }
+    }
+
+    if last == Step::Create {
+        // The real folder is a temporary one.
+        tutorial.state.message = format!("Created {SAMPLE_FOLDER}/{}", tutorial::PROJECT);
+        app::refresh(&mut tutorial.engine, &tutorial.state);
+    }
+
+    if step != "run" {
+        return save_window(&mut tutorial, path);
+    }
+
+    let root = tutorial.root();
+
+    // Closes the Chassis window before the application's opens.
+    drop(tutorial);
+
+    let (mut engine, _) = tutorial::application(&root)?;
+    let settings = WindowSettings::new(tutorial::PROJECT, size(640, 480));
+    let mut backend = Sdl2Backend::new(&settings).map_err(|e| e.to_string())?;
+
+    engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut ());
+
+    for _ in 0..3 {
+        engine.widgets().draw_loop(&mut backend);
+        engine.run_idle(&mut ());
+    }
+
     backend.save_screenshot(path).map_err(|e| e.to_string())
 }
 
