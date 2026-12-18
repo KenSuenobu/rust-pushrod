@@ -18,7 +18,7 @@
 //! headers, label left and editor right, with no code in Chassis for any one widget type.
 //!
 //! ```text
-//!   ▼ Identity          name (read-only), text
+//!   ▼ Identity          name, text
 //!   ▼ Layout            x, y, width, height
 //!   ▼ Behavior          hidden, enabled, tooltip, cursor, behavior, state, ...
 //!   ▼ Appearance        color, font, ...
@@ -50,8 +50,9 @@
 //!   enumerations, fonts, images, and icons, and text that may refer to a string resource
 //!   (`@strings.NAME`).  A value that is not valid is marked and not applied.
 //! * **Position and size inside a layout are read-only**, as the layout sets them; so is the
-//!   form's own position, which the design surface sets.  The name is read-only: renaming a
-//!   widget renames its handlers too.
+//!   form's own position, which the design surface sets.
+//! * **Renaming a widget renames its handlers too**, so the name row has its own editor and undo
+//!   command; see [`names`].  The form itself is renamed in the project drawer.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -97,6 +98,7 @@ use crate::inspector::InspectorTarget;
 use crate::inspector::editors::{
     self, BEHAVIOR_PROPERTY, Reference, ResourceNames, ResourceTextEditor, TEXT_EDITOR,
 };
+use crate::inspector::names::{self, NAME_EDITOR, NameEditor};
 use crate::resource_commands;
 
 /// The header of the name and the widget's text.
@@ -186,6 +188,8 @@ pub struct Snapshot {
     pub object: u32,
     /// Its ID symbol's name, such as `OkButton`.
     pub name: String,
+    /// The names of the form's other widgets, which it cannot be given.
+    pub taken: Vec<String>,
     /// Its registered type name, such as `pushrod.button`.
     pub type_name: String,
     /// `true` for the form itself, whose position the design surface sets.
@@ -256,6 +260,15 @@ impl PropertyTarget {
     /// The editor, to register as [`TEXT_EDITOR`].
     pub fn text_editor(&self) -> ResourceTextEditor {
         ResourceTextEditor::new(Rc::clone(&self.shared))
+    }
+
+    /// Returns the grid's name editor, which checks a name against this target's form.
+    ///
+    /// # Returns
+    ///
+    /// The editor, to register as [`NAME_EDITOR`].
+    pub fn name_editor(&self) -> NameEditor {
+        NameEditor::new(Rc::clone(&self.shared))
     }
 }
 
@@ -694,7 +707,7 @@ pub fn stored_value(value: &PropertyValue) -> Option<FormValue> {
 ///
 /// # Errors
 ///
-/// [`Error::Property`] for the read-only name, a layout row that does not apply, or a value of
+/// [`Error::Property`] for the name, which [`names::rename`] changes, a layout row that does not apply, or a value of
 /// the wrong kind.
 pub fn record_change(
     record: &mut ObjectRecord,
@@ -703,7 +716,7 @@ pub fn record_change(
     value: &PropertyValue,
 ) -> Result<()> {
     match name {
-        NAME => return Err(Error::property(name, "read-only")),
+        NAME => return Err(Error::property(name, "changed by a rename")),
         "x" => record.x = whole(name, value)?,
         "y" => record.y = whole(name, value)?,
         "width" => record.width = whole(name, value)?,
@@ -836,7 +849,8 @@ impl PropertySource for DesignedProperties {
         let placed = snap.root || snap.parent.is_some();
         let mut rows = vec![
             GridProperty::new(IDENTITY, NAME, PropertyValue::Text(snap.name.clone()))
-                .read_only(true),
+                .editor(PropertyEditor::Custom(NAME_EDITOR.to_string()))
+                .read_only(snap.root),
         ];
 
         for property in widget.properties() {
@@ -897,7 +911,8 @@ impl PropertySource for DesignedProperties {
 
     /// Changes a row: a widget property on the widget at once, so the designer shows it; a
     /// layout row in the snapshot, until the [`InspectorEdit`] that follows writes it to the
-    /// resource file and lays the form out again.
+    /// resource file and lays the form out again; the name in the snapshot, until the
+    /// [`RenameWidget`](names::RenameWidget) that follows.
     ///
     /// # Arguments
     ///
@@ -911,7 +926,7 @@ impl PropertySource for DesignedProperties {
     ///
     /// # Errors
     ///
-    /// [`Error::Property`] for the name or a value not accepted, and [`Error::UnknownWidget`]
+    /// [`Error::Property`] for a value not accepted, and [`Error::UnknownWidget`]
     /// when nothing is inspected.
     fn set_property(
         &mut self,
@@ -923,7 +938,18 @@ impl PropertySource for DesignedProperties {
         let id = snap.widget.ok_or(Error::UnknownWidget { id: 0 })?;
 
         if name == NAME {
-            return Err(Error::property(name, "read-only"));
+            let PropertyValue::Text(text) = value else {
+                return Err(Error::property(name, "must be text"));
+            };
+
+            if snap.root {
+                return Err(Error::property(name, "the form is renamed in the drawer"));
+            }
+
+            names::check_name(text, &snap.taken)
+                .map_err(|reason| Error::property(name, reason.to_string()))?;
+            snap.name = text.clone();
+            return Ok(());
         }
 
         if IN_LAYOUT_ROWS.contains(&name) {
@@ -1073,6 +1099,9 @@ pub fn snapshot_for(
         widget: Some(widget),
         object,
         name: widget_name(file, object),
+        taken: object_of(file, form, form.root())
+            .map(|root| names::taken(file, root, object))
+            .unwrap_or_default(),
         type_name: record.type_name.clone(),
         root,
         parent,
@@ -1312,18 +1341,38 @@ pub fn build<S: 'static>(
     target.set_fonts(engine.fonts().families());
     engine.add_child_widget(
         page,
-        PropertyGrid::new(target.source()).with_editor(TEXT_EDITOR, target.text_editor()),
+        PropertyGrid::new(target.source())
+            .with_editor(TEXT_EDITOR, target.text_editor())
+            .with_editor(NAME_EDITOR, target.name_editor()),
     )
 }
 
-/// Makes every edit committed in the grid one undo step that writes it to the resource file.
+/// Makes every edit committed in the grid one undo step that writes it to the resource file, and
+/// a name that is refused say why in the status bar.
 ///
 /// # Arguments
 ///
 /// * `engine` - The engine.
 /// * `grid` - The property grid.
 pub fn connect(engine: &mut Engine<ChassisState>, grid: WidgetId) {
+    engine.on_property_refused(grid, |state: &mut ChassisState, ui, _id, refused| {
+        if refused.name == NAME
+            && let Err(reason) =
+                names::check_name(refused.text.trim(), &state.properties.snapshot().taken)
+        {
+            state.message = reason.to_string();
+            app::refresh_status(ui.widgets(), state);
+        }
+    });
     engine.on_property_change(grid, |state: &mut ChassisState, ui, _id, change| {
+        if change.name == NAME {
+            if let PropertyValue::Text(name) = &change.new {
+                names::rename(state, ui, state.properties.snapshot().object, name);
+            }
+
+            return;
+        }
+
         if let Some(edit) = InspectorEdit::new(state, &change.name, &change.old, &change.new) {
             ui.push_command(edit, state);
             resource_commands::sync_history(state, ui);

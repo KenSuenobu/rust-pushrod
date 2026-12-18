@@ -44,6 +44,8 @@ pub struct Handler {
 pub struct FunctionSource {
     /// The function's name.
     pub name: String,
+    /// The bytes of its name, so a rename can replace only those.
+    pub name_range: Range<usize>,
     /// The signature as written, from `pub` or `fn` to just before the body.
     pub signature: String,
     /// The line the function starts on, counting from 1.
@@ -85,6 +87,7 @@ pub fn scan_functions(source: &str) -> Option<(Vec<FunctionSource>, bool)> {
 
             Some(FunctionSource {
                 name: source.get(name.byte_range())?.to_string(),
+                name_range: name.byte_range(),
                 signature: source.get(node.start_byte()..end)?.trim().to_string(),
                 line: node.start_position().row + 1,
                 range: node.byte_range(),
@@ -94,6 +97,44 @@ pub fn scan_functions(source: &str) -> Option<(Vec<FunctionSource>, bool)> {
         .collect();
 
     Some((functions, !root.has_error()))
+}
+
+/// Finds the first use of any of some identifiers in Rust source.  Comments and strings do not
+/// count.
+///
+/// # Arguments
+///
+/// * `source` - The Rust source text.
+/// * `names` - The identifiers.
+///
+/// # Returns
+///
+/// The identifier found and its line, counting from 1; `None` if none is used.
+pub fn first_use(source: &str, names: &[String]) -> Option<(String, usize)> {
+    let mut parser = Parser::new();
+
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .ok()?;
+
+    let tree = parser.parse(source, None)?;
+    let mut stack = vec![tree.root_node()];
+
+    while let Some(node) = stack.pop() {
+        if node.kind() == "identifier"
+            && let Some(text) = source.get(node.byte_range())
+            && names.iter().any(|name| name == text)
+        {
+            return Some((text.to_string(), node.start_position().row + 1));
+        }
+
+        let mut cursor = node.walk();
+        let children: Vec<_> = node.children(&mut cursor).collect();
+
+        stack.extend(children.into_iter().rev());
+    }
+
+    None
 }
 
 /// Lists the top-level functions of Rust source.
@@ -188,4 +229,24 @@ pub fn function_name_range(
     }
 
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::first_use;
+
+    #[test]
+    fn uses_in_comments_and_strings_do_not_count() {
+        let names = ["old".to_string()];
+
+        assert_eq!(first_use("// old\nfn f() { \"old\"; }", &names), None);
+        assert_eq!(
+            first_use("fn f() {\n    old();\n}", &names),
+            Some(("old".to_string(), 2))
+        );
+        assert_eq!(
+            first_use("fn f() {\n    log!(old);\n}", &names),
+            Some(("old".to_string(), 2))
+        );
+    }
 }

@@ -25,7 +25,8 @@
 //! shows the image editor previewing an image at 1x and 2x, and `--icons` the icon editor
 //! showing an icon with a selected image; both add the repository's sample PNG files to the
 //! project first.  `--files` shows the file editor previewing a fictional license.
-//! `--designer` selects the OK button on the design surface, as a click on it does.
+//! `--designer` selects the OK button on the design surface, as a click on it does, and `--name`
+//! also gives it the Cancel button's name in the inspector, which is refused.
 //!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
@@ -43,6 +44,7 @@
 //! cargo run -p chassis --example screenshot -- chassis-icons-editor.png --icons
 //! cargo run -p chassis --example screenshot -- chassis-files-editor.png --files
 //! cargo run -p chassis --example screenshot -- chassis-designer.png --designer
+//! cargo run -p chassis --example screenshot -- chassis-name-refused.png --name
 //! ```
 
 use std::path::Path;
@@ -51,6 +53,7 @@ use std::process::ExitCode;
 use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::code::handlers;
 use chassis::editors::{files, images, strings};
+use chassis::inspector::grid::NAME;
 use chassis::project::io::manifest_text;
 use chassis::project::{HANDLERS_DIR, Project};
 use chassis::project_drawer::{self, ResourceKind};
@@ -64,8 +67,10 @@ use pushrod::form::resources::{AlertKind, AlertResource, IconResource, MenuKind,
 use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
 use pushrod::geometry::point;
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::registry::PropertyValue;
 use pushrod::widget::{Behavior, WidgetId};
 use pushrod_extra_widgets::command_palette::CommandPalette;
+use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::expander::Expander;
 use pushrod_widgets::file_chooser::FileChooser;
@@ -356,6 +361,8 @@ struct Extras {
     files: bool,
     /// Select the OK button on the design surface.
     designer: bool,
+    /// Name the OK button like the Cancel button, which the inspector refuses.
+    name: bool,
 }
 
 /// Renders the window and saves it.
@@ -369,7 +376,7 @@ fn main() -> ExitCode {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
-             [--designer]"
+             [--designer] [--name]"
         );
         return ExitCode::FAILURE;
     };
@@ -393,6 +400,7 @@ fn main() -> ExitCode {
         icons: args.iter().any(|a| a == "--icons"),
         files: args.iter().any(|a| a == "--files"),
         designer: args.iter().any(|a| a == "--designer"),
+        name: args.iter().any(|a| a == "--name"),
     };
 
     match render(path, extras) {
@@ -434,6 +442,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         icons: show_icons,
         files: show_files,
         designer,
+        name,
     } = extras;
 
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
@@ -473,6 +482,11 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
 
     // The Code tab reads the handler file from a project on disk.
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+
+    if designer || name {
+        resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
+        resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON - 1, "CancelButton");
+    }
 
     if code {
         resources.add_symbol(SymbolKind::Id, SAMPLE_OK_BUTTON, "OkButton");
@@ -519,7 +533,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         }),
     );
 
-    if designer
+    if (designer || name)
         && let Some(ok) = state
             .designer
             .form()
@@ -532,6 +546,22 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);
+    }
+
+    if name {
+        engine.run_idle(&mut state);
+
+        if let Some(grid) = engine
+            .widgets()
+            .get_as_mut::<PropertyGrid>(state.ids.inspector.grid)
+        {
+            grid.set_value(NAME, PropertyValue::Text("CancelButton".to_string()));
+        }
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+            engine.run_idle(&mut state);
+        }
     }
 
     if hide_inspector {

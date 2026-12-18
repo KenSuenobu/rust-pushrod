@@ -48,7 +48,7 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
-use pushrod_extra_widgets::property_grid::{PropertyChanged, format_value};
+use pushrod_extra_widgets::property_grid::{PropertyChanged, PropertyRefused, format_value};
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -146,6 +146,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
             format_value(&change.old),
             format_value(&change.new)
         );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PropertyRefused, _>(|state, ui, _source, refused| {
+        let mut entry = logged("PropertyRefused", refused.id, None);
+
+        entry.payload = format!("name: {}, text: {}", refused.name, refused.text);
         event_log::record(state, ui, entry, false);
     });
 

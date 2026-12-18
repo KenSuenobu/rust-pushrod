@@ -45,7 +45,9 @@
 //!   Delete) sets the default back.
 //!
 //! Every committed edit is applied to the source at once, then posts [`PropertyChanged`] with the
-//! old and new values, so the application can record it for undo.
+//! old and new values, so the application can record it for undo.  A value that is not valid, or
+//! that the source refuses, is marked ([`PropertyGrid::invalid`]) and posts [`PropertyRefused`],
+//! so the application can say why.
 //!
 //! `PropertyGrid` is a [`Composite`] with two parts: the `"editor"` (a standard `TextField`, shown
 //! only while a value is edited) and the `"menu"` (a standard `Menu`, for enumerations).
@@ -186,19 +188,32 @@ const WHEEL_ROWS: i32 = 3;
 const DEFAULT_SIZE: Size = Size { w: 266, h: 240 };
 
 /// The events a property grid emits, for the registry.
-pub const PROPERTY_GRID_EVENTS: &[EventInfo] = &[EventInfo::new(
-    "PropertyChanged",
-    "A value was committed: typed, chosen, toggled, or reset.",
-    EventKind::Custom,
-    &[
-        PayloadField::new("id", "WidgetId"),
-        PayloadField::new("name", "String"),
-        PayloadField::new("old", "PropertyValue"),
-        PayloadField::new("new", "PropertyValue"),
-    ],
-)
-.default_event()
-.with_callback("on_property_change")];
+pub const PROPERTY_GRID_EVENTS: &[EventInfo] = &[
+    EventInfo::new(
+        "PropertyChanged",
+        "A value was committed: typed, chosen, toggled, or reset.",
+        EventKind::Custom,
+        &[
+            PayloadField::new("id", "WidgetId"),
+            PayloadField::new("name", "String"),
+            PayloadField::new("old", "PropertyValue"),
+            PayloadField::new("new", "PropertyValue"),
+        ],
+    )
+    .default_event()
+    .with_callback("on_property_change"),
+    EventInfo::new(
+        "PropertyRefused",
+        "A value was not applied: its text is not valid, or the source refused it.",
+        EventKind::Custom,
+        &[
+            PayloadField::new("id", "WidgetId"),
+            PayloadField::new("name", "String"),
+            PayloadField::new("text", "String"),
+        ],
+    )
+    .with_callback("on_property_refused"),
+];
 
 /// Payload of the custom event posted when a value is committed and applied to the source.
 /// Receive it with [`PropertyGridCallbacks::on_property_change`], or with
@@ -214,6 +229,20 @@ pub struct PropertyChanged {
     pub old: PropertyValue,
     /// The value after the edit, as the source holds it.
     pub new: PropertyValue,
+}
+
+/// Payload of the custom event posted when a value is not applied: the typed text is not valid,
+/// or the source refused the value.  The property is marked ([`PropertyGrid::invalid`]).
+/// Receive it with [`PropertyGridCallbacks::on_property_refused`], or with
+/// `Engine::on_custom::<PropertyRefused, _>`, to tell the user why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PropertyRefused {
+    /// The property grid.
+    pub id: WidgetId,
+    /// The property's name.
+    pub name: String,
+    /// The text that was typed, or the refused value as text.
+    pub text: String,
 }
 
 /// How a property's value is shown and edited.
@@ -1927,12 +1956,12 @@ impl PropertyGrid {
 
     /// Applies a value to the source, lists the properties again, and posts
     /// [`PropertyChanged`].  Nothing happens for an unknown or read-only property or the value it
-    /// already has; an error from the source is logged.
+    /// already has; an error from the source is logged, and posts [`PropertyRefused`].
     ///
     /// # Arguments
     ///
     /// * `cache` - The window's widgets.
-    /// * `ctx` - Posts [`PropertyChanged`].
+    /// * `ctx` - Posts [`PropertyChanged`] or [`PropertyRefused`].
     /// * `name` - The property's name.
     /// * `value` - The new value.
     fn apply(
@@ -1955,7 +1984,7 @@ impl PropertyGrid {
 
         if let Err(error) = self.source.set_property(cache, name, &value) {
             log::warn!("property grid {id}: cannot set {name}: {error}");
-            self.invalid = Some(name.to_string());
+            self.refused(ctx, name, format_value(&value));
             return;
         }
 
@@ -1978,6 +2007,25 @@ impl PropertyGrid {
                 },
             );
         }
+    }
+
+    /// Marks a property whose value was not applied, and posts [`PropertyRefused`].
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - Posts the event.
+    /// * `name` - The property's name.
+    /// * `text` - What was typed, or the refused value as text.
+    fn refused(&mut self, ctx: &mut EventCtx, name: &str, text: String) {
+        self.invalid = Some(name.to_string());
+        ctx.post(
+            EventTarget::ApplicationOnly,
+            PropertyRefused {
+                id: self.get_id(),
+                name: name.to_string(),
+                text,
+            },
+        );
     }
 
     /// Shows the text editor over a property's value, holding the value's text, and focuses it.
@@ -2057,7 +2105,7 @@ impl PropertyGrid {
             }
             None => {
                 log::debug!("property grid: {text:?} is not a value for {name}");
-                self.invalid = Some(name.to_string());
+                self.refused(ctx, name, text);
 
                 if keep_open && self.editing.is_none() {
                     self.editing = Some(name.to_string());
@@ -2801,6 +2849,18 @@ pub trait PropertyGridCallbacks<S> {
     fn on_property_change<F>(&mut self, id: WidgetId, callback: F)
     where
         F: FnMut(&mut S, &mut Ui<S>, WidgetId, &PropertyChanged) + 'static;
+
+    /// Registers a callback that runs each time a value is not applied, such as to say why in a
+    /// status bar.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The grid.
+    /// * `callback` - Called with the application state, a [`Ui`] handle, the grid's ID, and
+    ///   the property's name with the text that was refused.
+    fn on_property_refused<F>(&mut self, id: WidgetId, callback: F)
+    where
+        F: FnMut(&mut S, &mut Ui<S>, WidgetId, &PropertyRefused) + 'static;
 }
 
 impl<S: 'static> PropertyGridCallbacks<S> for Engine<S> {
@@ -2818,6 +2878,24 @@ impl<S: 'static> PropertyGridCallbacks<S> for Engine<S> {
         self.on_custom::<PropertyChanged, _>(move |state, ui, _source, change| {
             if change.id == id {
                 callback(state, ui, id, change);
+            }
+        });
+    }
+
+    /// See [`PropertyGridCallbacks::on_property_refused`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The grid.
+    /// * `callback` - Called with the application state, a [`Ui`] handle, the grid's ID, and
+    ///   the refused text.
+    fn on_property_refused<F>(&mut self, id: WidgetId, mut callback: F)
+    where
+        F: FnMut(&mut S, &mut Ui<S>, WidgetId, &PropertyRefused) + 'static,
+    {
+        self.on_custom::<PropertyRefused, _>(move |state, ui, _source, refused| {
+            if refused.id == id {
+                callback(state, ui, id, refused);
             }
         });
     }
