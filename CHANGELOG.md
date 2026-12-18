@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.33] - 2026-12-17
+
+### Added
+
+- [#192] Chassis: right-click a widget for its events, with dots for code, and commands [kenji]
+
 ## [1.0.32] - 2026-12-17
 
 ### Added

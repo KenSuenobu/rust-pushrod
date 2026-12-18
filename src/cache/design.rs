@@ -823,6 +823,20 @@ impl WidgetCache {
                 button: MouseButton::Left,
                 ..
             } => self.design_release(),
+            // The form owns its input, so the request a right click makes anywhere else is made
+            // here: a designer opens its widget menu from it.
+            Event::PointerPressed {
+                button: MouseButton::Right,
+                position,
+                ..
+            } => {
+                // Widgets of a designed form are inert, so only a pop-up can cover them.
+                self.close_popups();
+                self.queue_event(Event::ContextMenuRequested {
+                    id: target,
+                    position,
+                });
+            }
             _ => {}
         }
 
