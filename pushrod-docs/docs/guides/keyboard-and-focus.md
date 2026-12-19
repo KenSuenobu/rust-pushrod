@@ -81,6 +81,8 @@ When the focused widget is **inside** the top pop-up, such as a text field in a 
 
 `ui.open_modal_popup(popup, owner)` opens a **modal pop-up**: until it closes, the rest of the window is blocked. A mouse press outside it closes nothing and reaches no widget, and only widgets inside it can take focus, so Tab stays inside. No backdrop is drawn. It closes only through `close_popup` or `close_popups`.
 
+`ui.open_passive_popup(popup, owner)` opens a **passive pop-up**: it floats and closes like any other, but takes no keys. They stay with the focused widget, or with the pop-up beneath it. The list of a [combo box](../widgets/combo-box.md) is one, so the user can keep typing while it is open.
+
 ```mermaid
 flowchart TD
     Press[Mouse press] --> Inside{Inside a pop-up or its owner?}

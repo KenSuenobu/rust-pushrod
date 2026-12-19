@@ -267,6 +267,16 @@ pub static PAGES: &[PageInfo] = &[
         setup
     ),
     page!(
+        combo_box_page,
+        combo_box_page_wiring,
+        COMBO_BOX_PAGE,
+        "Combo Box",
+        Standard,
+        [],
+        "Type any text, or pick a suggestion from the list; typing narrows the list.",
+        setup
+    ),
+    page!(
         context_menu_page,
         context_menu_page_wiring,
         CONTEXT_MENU_PAGE,

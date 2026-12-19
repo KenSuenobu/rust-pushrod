@@ -136,7 +136,8 @@ record structs are `#[non_exhaustive]` above, so a 1.x record can carry a new op
 |---|---|---|
 | Multiple windows (#82, shape in #484) | Yes | Shipped; the "1.0 API review" table in [`docs/specs/windows.md`](specs/windows.md) |
 | Context menus, text area (if they slip) | Yes | New widgets and `MenuKind::Context` exist; `MenuItem` and `MenuItemKind` are `#[non_exhaustive]` |
-| Combo box (#53), spin box (#49) | Yes | New widget types and registry names; `PropertyValue` is `#[non_exhaustive]` |
+| Combo box (#53) | Yes | Shipped as a new widget type, with a new `open_passive_popup` |
+| Spin box (#49) | Yes | New widget type and registry name; `PropertyValue` is `#[non_exhaustive]` |
 | Event filters (#95) | Yes | Shipped; `FilterTarget` is `#[non_exhaustive]` |
 | Callback handles (#99) | Yes | `CallbackId` exists; new `Engine` methods are additions; `EventInfo` is `#[non_exhaustive]` |
 | Bindings (#98) | Yes | `Action` and `PropertyValue` are `#[non_exhaustive]` |

@@ -135,7 +135,7 @@ flowchart LR
    5. Chassis M4, inspector, events, and code: 188 to 197, then the bug fixes 322 (#582, black canvas on launch) and 323 (#583, misplaced context menu), then checkpoint 198.
    6. 199 log view, which build and run needs.
    7. Chassis M5, build, run, and release: 200 to 203, then checkpoint 204, **Chassis MVP released**.
-5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253); 131 to 133, 155 and 217 (#82, multiple windows) are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 220 must land before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
+5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 220 (#135, SDL3 backend), 253 (#49) and 255 (#253); 131 to 133, 155, 217 (#82, multiple windows) and 254 (#53, combo box) are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 220 must land before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
 
 ### Pushrod 1.1 (milestone **Pushrod 1.1**)
 
@@ -261,7 +261,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
 | 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
-| 254 | ⬜ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
+| 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ⬜ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
 
 The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining backlog) is unchanged.
@@ -577,7 +577,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | --- | --- | --- | --- | --- |
 | 252 | ⬜ [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | 5.9 · `pushrod` | ? | Stack layout (one child visible at a time) |
 | 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
-| 254 | ⬜ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
+| 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ⬜ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
 | 256 | ⬜ [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) | 2.1 · `extra-widgets` | ? | Menu button and split button |
 | 257 | ⬜ [#50](https://github.com/KenSuenobu/rust-pushrod/issues/50) | 2.2 · `extra-widgets` | ? | Segmented control |
@@ -4536,8 +4536,8 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 
 **Show on video:**
 
-- [ ] Typing filters; arrow opens; choosing fills
-- [ ] Parts are retrievable and modifiable as described
+- [x] Typing filters; arrow opens; choosing fills
+- [x] Parts are retrievable and modifiable as described
 
 ### Step 255: Extra widgets gallery example
 
