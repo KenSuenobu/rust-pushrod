@@ -17,6 +17,10 @@ Choosing common values while allowing free entry needs a combo box.
 
 Composite of `TextField` + arrow + overlay `ListView`; typing filters; choosing fills the field. **Parts ([5.2](https://github.com/KenSuenobu/rust-pushrod/issues/57)):** `ComboBoxParts { field, button, list }`; `add_item`, `remove_item`. Every part can be retrieved and restyled (font, color, text).
 
+- **Filter:** the list shows the items that start with the typed text, ignoring case, and closes when there are none. The arrow lists every item.
+- **Highlight:** the item equal to the text, or else the first match. Return chooses it; Escape and Tab close the list and keep the typed text.
+- **Keyboard:** the field keeps the focus while the list is open. Up and Down open the list, then move the highlight.
+
 ## How it looks
 
 Each image shows the widget step by step, drawn in Pushrod's current style; blue notes name the event emitted. Mockups come from [`docs/mockups/generate.py`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/mockups/generate.py): edit a frame there and re-run it to change the design,.
@@ -53,8 +57,8 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Typing filters; arrow opens; choosing fills
-- [ ] Parts are retrievable and modifiable as described
+- [x] Typing filters; arrow opens; choosing fills
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 

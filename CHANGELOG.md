@@ -15,11 +15,24 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.44] - 2026-12-18
+## [1.0.46] - 2026-12-19
 
 ### Added
 
 - [#135] SDL3 backend, pushrod-sdl3, with the same pixels as SDL2 [kenji]
+
+## [1.0.45] - 2026-12-19
+
+### Added
+
+- [#253] showcase_pages lists every extra widget's page in the Showcase's Extra widgets group [kenji]
+
+## [1.0.44] - 2026-12-19
+
+### Added
+
+- [#53] Combo box: a text field with a drop-down list of suggestions [kenji]
+- [#53] open_passive_popup, a pop-up that leaves keys with the focus [kenji]
 
 ## [1.0.43] - 2026-12-18
 

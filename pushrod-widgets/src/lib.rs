@@ -69,6 +69,7 @@ pub mod boxed_label;
 pub mod button;
 pub mod check_box;
 pub mod choice_button;
+pub mod combo_box;
 pub mod container;
 pub mod custom_paint;
 pub mod expander;

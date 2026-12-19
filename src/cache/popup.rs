@@ -39,6 +39,9 @@
 //!   window: an outside press closes nothing and reaches no `Widget`, and only the pop-up's
 //!   own `Widget`s take focus.  It draws no backdrop; it closes only when it is closed
 //!   explicitly (for example on Escape).
+//! - **A passive pop-up** ([`WidgetCache::open_passive_popup`]) instead takes no keys: they go
+//!   where they would without it, so the user can keep typing in a text field while a list of
+//!   suggestions is open under it.
 //! - **Hiding the owner** (or one of its ancestors) closes the pop-up at the start of the next
 //!   frame.
 //! - **Closing** asks both the owner and the pop-up itself to arrange their parts again, so a
@@ -51,6 +54,19 @@ use crate::error::{Error, Result};
 use crate::event::{EngineEvent, Event};
 use crate::widget::{ROOT_WIDGET_ID, WidgetId};
 
+/// What an open pop-up does to the input of the rest of the window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PopupKind {
+    /// Takes the keys; an outside press closes it.
+    Normal,
+    /// Takes the keys and blocks the rest of the window (see
+    /// [`WidgetCache::open_modal_popup`]).
+    Modal,
+    /// Leaves the keys alone; an outside press closes it (see
+    /// [`WidgetCache::open_passive_popup`]).
+    Passive,
+}
+
 /// One open pop-up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct PopupFrame {
@@ -58,8 +74,8 @@ pub(super) struct PopupFrame {
     popup: WidgetId,
     /// The `Widget` that opened it; presses inside the owner do not close the pop-up.
     owner: WidgetId,
-    /// `true` if the pop-up blocks the rest of the window (see [`WidgetCache::open_modal_popup`]).
-    modal: bool,
+    /// What it does to the input of the rest of the window.
+    kind: PopupKind,
 }
 
 impl WidgetCache {
@@ -111,7 +127,53 @@ impl WidgetCache {
     /// assert!(cache.get(menu).unwrap().is_hidden());
     /// ```
     pub fn open_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()> {
-        self.push_popup(popup, owner, false)
+        self.push_popup(popup, owner, PopupKind::Normal)
+    }
+
+    /// Opens a pop-up that takes no keys: like [`WidgetCache::open_popup`], but key presses still
+    /// go where they would without it, usually to the focused `Widget`.  Use it for a list of
+    /// suggestions under a text field, where the user keeps typing while the list is open.  The
+    /// owner decides which keys act on the pop-up, for example in the capture phase (see
+    /// [`Widget::handles_capture`](crate::widget::Widget::handles_capture)).  Queues
+    /// [`EngineEvent::MenuOpened`].
+    ///
+    /// # Arguments
+    ///
+    /// * `popup` - The `Widget` to open, usually hidden until now, with
+    ///   [`Behavior::OVERLAY`](crate::widget::Behavior::OVERLAY).
+    /// * `owner` - The `Widget` that owns it; a press inside the owner leaves the pop-up open.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the pop-up is open.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnknownWidget`] if `popup` or `owner` does not exist or was removed.
+    /// [`Error::Tree`] if `popup` is the window's root `Widget` or is already open.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::cache::WidgetCache;
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    /// use pushrod::widget::{Behavior, Widget};
+    ///
+    /// let mut cache = WidgetCache::new();
+    /// cache.add(Box::new(RootWidget::new(size(320, 200))));
+    /// let field = cache.add(Box::new(RootWidget::new(size(120, 20))));
+    ///
+    /// let mut list = RootWidget::new(size(120, 60));
+    /// list.set_behavior(Behavior::OVERLAY);
+    /// list.set_hidden(true);
+    /// let list = cache.add_child(field, Box::new(list));
+    ///
+    /// cache.open_passive_popup(list, field).unwrap();
+    /// assert!(cache.is_popup_open(list));
+    /// ```
+    pub fn open_passive_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()> {
+        self.push_popup(popup, owner, PopupKind::Passive)
     }
 
     /// Opens a modal pop-up: like [`WidgetCache::open_popup`], but until it closes the rest of
@@ -158,16 +220,16 @@ impl WidgetCache {
     /// assert!(!cache.is_inert(panel));
     /// ```
     pub fn open_modal_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()> {
-        self.push_popup(popup, owner, true)
+        self.push_popup(popup, owner, PopupKind::Modal)
     }
 
-    /// Checks and opens a pop-up, modal or not.  See [`WidgetCache::open_popup`].
+    /// Checks and opens a pop-up of any kind.  See [`WidgetCache::open_popup`].
     ///
     /// # Arguments
     ///
     /// * `popup` - The `Widget` to open.
     /// * `owner` - The `Widget` that owns it.
-    /// * `modal` - `true` to block the rest of the window until it closes.
+    /// * `kind` - What it does to the input of the rest of the window.
     ///
     /// # Returns
     ///
@@ -176,7 +238,7 @@ impl WidgetCache {
     /// # Errors
     ///
     /// As [`WidgetCache::open_popup`].
-    fn push_popup(&mut self, popup: WidgetId, owner: WidgetId, modal: bool) -> Result<()> {
+    fn push_popup(&mut self, popup: WidgetId, owner: WidgetId, kind: PopupKind) -> Result<()> {
         if self.get(popup).is_none() {
             return Err(Error::UnknownWidget { id: popup });
         }
@@ -194,11 +256,7 @@ impl WidgetCache {
         }
 
         self.show_subtree(popup);
-        self.popups.push(PopupFrame {
-            popup,
-            owner,
-            modal,
-        });
+        self.popups.push(PopupFrame { popup, owner, kind });
         self.needs_full_redraw = true;
         self.queue_event(Event::Engine(EngineEvent::MenuOpened { id: popup, owner }));
 
@@ -255,12 +313,13 @@ impl WidgetCache {
     ///
     /// # Returns
     ///
-    /// The pop-ups, the first opened first; the last one receives the keys.
+    /// The pop-ups, the first opened first; the last one that is not passive receives the keys.
     pub fn open_popups(&self) -> Vec<WidgetId> {
         self.popups.iter().map(|frame| frame.popup).collect()
     }
 
-    /// Returns the pop-up that receives the keys.
+    /// Returns the pop-up on top, which receives the keys unless it is passive (see
+    /// [`WidgetCache::open_passive_popup`]).
     ///
     /// # Returns
     ///
@@ -279,7 +338,21 @@ impl WidgetCache {
         self.popups
             .iter()
             .rev()
-            .find(|frame| frame.modal)
+            .find(|frame| frame.kind == PopupKind::Modal)
+            .map(|frame| frame.popup)
+    }
+
+    /// Returns the pop-up that receives the keys.
+    ///
+    /// # Returns
+    ///
+    /// The most recently opened pop-up that is still open and is not passive (see
+    /// [`WidgetCache::open_passive_popup`]), or `None` when none is open.
+    pub(super) fn key_popup(&self) -> Option<WidgetId> {
+        self.popups
+            .iter()
+            .rev()
+            .find(|frame| frame.kind != PopupKind::Passive)
             .map(|frame| frame.popup)
     }
 

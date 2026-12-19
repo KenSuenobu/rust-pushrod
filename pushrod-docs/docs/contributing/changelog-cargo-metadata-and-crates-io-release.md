@@ -140,7 +140,7 @@ requests never do.
 | 0.2 | Forms: form files, the widget registry, and resources |
 | 1.0 | After the MVP has been used in real applications |
 
-`pushrod-sdl3` is published from 1.0.44 on. Once its first release is on crates.io, add it to the
+`pushrod-sdl3` is published from 1.0.46 on. Once its first release is on crates.io, add it to the
 **Semver checks** job in `ci.yml`, which compares each crate with its latest release.
 
 ### If a release goes wrong
