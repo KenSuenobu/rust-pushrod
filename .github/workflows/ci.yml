@@ -267,6 +267,15 @@ jobs:
           PUSHROD_GOLDEN: "1"
           PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
         run: xvfb-run -a cargo test -p chassis-showcase --test tour
+      - name: Regenerate the Temperature converter example's code; build it, run its scripted test, and compare its golden screenshot
+        env:
+          SDL_VIDEODRIVER: x11
+          PUSHROD_GOLDEN: "1"
+        run: |
+          cargo run -p chassis -- generate examples/chassis/temperature
+          git diff --exit-code -- examples/chassis/temperature/src/generated
+          cargo run -p chassis -- check examples/chassis/temperature
+          xvfb-run -a cargo test -p chassis-example-temperature
       - name: Soak test (texture count back at its baseline after 5,000 iterations)
         env:
           SDL_VIDEODRIVER: x11
