@@ -452,10 +452,6 @@ pub enum EngineEventKind {
     Started,
     /// See [`EngineEvent::CloseVetoed`].
     CloseVetoed,
-    /// See [`EngineEvent::WindowOpened`].
-    WindowOpened,
-    /// See [`EngineEvent::WindowClosed`].
-    WindowClosed,
     /// See [`EngineEvent::PointerShapeChanged`].
     PointerShapeChanged,
     /// See [`EngineEvent::PointerVisibilityChanged`].
@@ -502,8 +498,13 @@ pub enum EngineEventKind {
     // Kept after the variants published before it, so they keep their discriminants.
     DragMoved,
     /// See [`EngineEvent::DesignActivated`].
-    // Last for the same reason.
+    // After them for the same reason.
     DesignActivated,
+    /// See [`EngineEvent::WindowOpened`].
+    // Last for the same reason, as is `WindowClosed`.
+    WindowOpened,
+    /// See [`EngineEvent::WindowClosed`].
+    WindowClosed,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].

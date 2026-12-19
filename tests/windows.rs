@@ -27,6 +27,7 @@ use pushrod::root_widget::RootWidget;
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 use pushrod::window::headless::HeadlessWindows;
 use pushrod::window::{WindowId, WindowOptions, WindowSet};
+use std::time::Instant;
 
 /// The application state the windows share.
 #[derive(Debug, Default)]
@@ -654,6 +655,7 @@ fn a_window_draws_no_faster_than_its_frame_rate() {
     windows.open_window(engine("fast"), options("1")).unwrap();
 
     let slow = windows.open_window(slow, options("2")).unwrap();
+    let start = Instant::now();
 
     for _ in 0..5 {
         windows.step();
@@ -665,12 +667,17 @@ fn a_window_draws_no_faster_than_its_frame_rate() {
     });
     send(&mut windows, slow, [press()]);
 
-    assert_eq!(
-        log(&mut windows)
-            .iter()
-            .filter(|l| *l == "slow frame")
-            .count(),
-        1
+    // One frame at once, and one more for each whole second.  The passes take milliseconds, so
+    // that is exactly one, except where the clock runs much faster than the code, as under Miri.
+    let most = 1 + start.elapsed().as_secs() as usize;
+    let frames = log(&mut windows)
+        .iter()
+        .filter(|l| *l == "slow frame")
+        .count();
+
+    assert!(
+        (1..=most).contains(&frames),
+        "{frames} frames, at most {most} expected"
     );
 }
 
