@@ -2,7 +2,7 @@
 //! `MAIN` form and its strings.
 //!
 //! ```sh
-//! cargo run -p chassis-tip-calculator --example make_resources
+//! cargo run -p chassis-tip-calculator --example make_tip_resources
 //! cargo run -p chassis -- generate examples/chassis/tip-calculator
 //! ```
 //!

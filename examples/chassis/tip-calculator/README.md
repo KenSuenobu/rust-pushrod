@@ -43,7 +43,7 @@ percentage. While the bill is not a plain amount the results read `--`.
 - `src/forms/main.rs`: the handlers, the only code written by hand besides `src/app.rs` and `src/lib.rs`.
 - `src/generated/`: written by Chassis; never edit it. Regenerate with
   `cargo run -p chassis -- generate examples/chassis/tip-calculator`.
-- `examples/make_resources.rs`: made the first version of `tip-calculator.prsc`; the project is
+- `examples/make_tip_resources.rs`: made the first version of `tip-calculator.prsc`; the project is
   maintained in Chassis since.
 - `tests/tip_calculator.rs`: clicks, slides and types through `Engine::dispatch` and checks the labels.
 
