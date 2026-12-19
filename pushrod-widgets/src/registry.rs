@@ -32,6 +32,7 @@
 //! | `pushrod.image_button` | `image` (path), `text` (optional) |
 //! | `pushrod.progress_bar` | `max` (default 100), `value` |
 //! | `pushrod.slider` | `min` (default 0), `max` (default 100), `step`, `value`, `vertical` |
+//! | `pushrod.spin_box` | `min` (default 0), `max` (default 100), `step` (default 1), `decimals` (default 0), `value` |
 //! | `pushrod.separator` | `vertical` |
 //! | `pushrod.text_field` | none |
 //! | `pushrod.frame` | none |
@@ -44,7 +45,7 @@
 //!
 //! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button`,
 //! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
-//! `EditingFinished` for `slider`; `TextChanged` and `EditingFinished` for `text_field`.  The
+//! `EditingFinished` for `slider`; `ValueChanged` for `spin_box`; `TextChanged` and `EditingFinished` for `text_field`.  The
 //! others (`image` is display only when built from properties) only receive the shared pointer, key, and focus events.
 //!
 //! [`register_form_types`] teaches a [`FormWriter`] the same names, so saved forms load again.
@@ -128,6 +129,16 @@ const SLIDER_EVENTS: &[EventInfo] = &[
     )
     .with_callback("on_editing_finished"),
 ];
+
+/// The events of a spin box.
+const SPIN_BOX_EVENTS: &[EventInfo] = &[EventInfo::new(
+    "ValueChanged",
+    "The value changed.",
+    EventKind::ValueChanged,
+    &[],
+)
+.default_event()
+.with_callback("on_value_change")];
 
 /// The events of a text field.
 const TEXT_FIELD_EVENTS: &[EventInfo] = &[
@@ -380,6 +391,25 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         done(w)
     });
+    registry.register_with_events("pushrod.spin_box", SPIN_BOX_EVENTS, |p| {
+        let min = p.get_float("min").unwrap_or(0.0);
+        let max = p.get_float("max").unwrap_or(100.0);
+        let mut w = SpinBox::new(min, max);
+
+        if let Some(step) = p.get_float("step") {
+            w.set_step(step);
+        }
+
+        if let Some(decimals) = p.get_int("decimals") {
+            w.set_decimals(usize::try_from(decimals).unwrap_or(0));
+        }
+
+        if let Some(value) = p.get_float("value") {
+            w.set_value(value);
+        }
+
+        done(w)
+    });
     registry.register("pushrod.separator", |p| {
         if p.get_bool("vertical").unwrap_or(false) {
             done(Separator::vertical(1))
@@ -495,6 +525,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<ImageButton>("pushrod.image_button");
     writer.register_type::<ProgressBar>("pushrod.progress_bar");
     writer.register_type::<Slider>("pushrod.slider");
+    writer.register_type::<SpinBox>("pushrod.spin_box");
     writer.register_type::<Separator>("pushrod.separator");
     writer.register_type::<TextField>("pushrod.text_field");
     writer.register_type::<Frame>("pushrod.frame");

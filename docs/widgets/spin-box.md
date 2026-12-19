@@ -52,9 +52,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Arrows, keys, wheel adjust within range
-- [ ] Typed values clamp
-- [ ] Parts are retrievable and modifiable as described
+- [x] Arrows, keys, wheel adjust within range
+- [x] Typed values clamp
+- [x] Parts are retrievable and modifiable as described
 
 ## Depends on
 

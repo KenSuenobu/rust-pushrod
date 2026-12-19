@@ -39,6 +39,7 @@ pub mod row_and_column_page_wiring;
 pub mod scroll_bar_page_wiring;
 pub mod separator_page_wiring;
 pub mod slider_page_wiring;
+pub mod spin_box_page_wiring;
 pub mod split_view_page_wiring;
 pub mod status_bar_page_wiring;
 pub mod strings_and_images_by_id_page_wiring;

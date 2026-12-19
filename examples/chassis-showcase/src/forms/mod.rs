@@ -38,6 +38,7 @@ pub mod row_and_column_page;
 pub mod scroll_bar_page;
 pub mod separator_page;
 pub mod slider_page;
+pub mod spin_box_page;
 pub mod split_view_page;
 pub mod status_bar_page;
 pub mod strings_and_images_by_id_page;

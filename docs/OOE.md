@@ -135,7 +135,7 @@ flowchart LR
    5. Chassis M4, inspector, events, and code: 188 to 197, then the bug fixes 322 (#582, black canvas on launch) and 323 (#583, misplaced context menu), then checkpoint 198.
    6. 199 log view, which build and run needs.
    7. Chassis M5, build, run, and release: 200 to 203, then checkpoint 204, **Chassis MVP released**.
-5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open is 253 (#49); 131 to 133, 155, 217 (#82, multiple windows), 220 (#135, SDL3 backend), 254 (#53, combo box) and 255 (#253, extra widgets gallery) are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP; 220 unblocks steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
+5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): all done: 131 to 133, 155, 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49, spin box), 254 (#53, combo box) and 255 (#253, extra widgets gallery). Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP; 220 unblocks steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
 
 ### Pushrod 1.1 (milestone **Pushrod 1.1**)
 
@@ -260,7 +260,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
-| 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
+| 253 | ✅ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
 | 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ✅ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
 
@@ -576,7 +576,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 252 | ⬜ [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | 5.9 · `pushrod` | ? | Stack layout (one child visible at a time) |
-| 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
+| 253 | ✅ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
 | 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ✅ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
 | 256 | ⬜ [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) | 2.1 · `extra-widgets` | ? | Menu button and split button |

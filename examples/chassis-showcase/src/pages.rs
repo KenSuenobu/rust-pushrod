@@ -362,6 +362,15 @@ pub static PAGES: &[PageInfo] = &[
         setup
     ),
     page!(
+        spin_box_page,
+        spin_box_page_wiring,
+        SPIN_BOX_PAGE,
+        "Spin Box",
+        Standard,
+        ["pushrod.spin_box"],
+        "Adjust a number with arrows, keys, or the wheel; typed values clamp to the range."
+    ),
+    page!(
         table_view_page,
         table_view_page_wiring,
         TABLE_VIEW_PAGE,

@@ -324,7 +324,7 @@ fn clearing_the_search_puts_the_sections_back() {
     let (mut engine, state) = start();
     let mut palette: WidgetPalette = state.widget_palette.clone();
 
-    assert_eq!(palette::search(engine.widgets(), &mut palette, "  box "), 3);
+    assert_eq!(palette::search(engine.widgets(), &mut palette, "  box "), 4);
 
     let found: Vec<(bool, bool)> = palette
         .sections
@@ -332,12 +332,12 @@ fn clearing_the_search_puts_the_sections_back() {
         .map(|s| shown_and_expanded(&mut engine, s.expander))
         .collect();
 
-    // Boxed Label and Check Box in Basic, Group Box in Containers.
+    // Boxed Label and Check Box in Basic, Spin Box in Values, Group Box in Containers.
     assert_eq!(
         found,
         [
             (true, true),
-            (false, true),
+            (true, true),
             (true, true),
             (false, true),
             (false, true)

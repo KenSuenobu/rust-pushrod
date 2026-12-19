@@ -99,7 +99,7 @@ and choose **Button** in its page list.
 
 ### The same page in the sample project
 
-The whole Showcase also exists as one Chassis project, `examples/chassis-showcase`: its main window and each of its 46 pages is a form, and the Button page you just built is its form `ButtonPage`. Open it with **File ▸ Open**, or run it:
+The whole Showcase also exists as one Chassis project, `examples/chassis-showcase`: its main window and each of its 48 pages is a form, and the Button page you just built is its form `ButtonPage`. Open it with **File ▸ Open**, or run it:
 
 ```sh
 cargo run -p chassis-showcase

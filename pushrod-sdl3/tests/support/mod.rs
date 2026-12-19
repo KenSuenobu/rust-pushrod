@@ -22,7 +22,8 @@ pub fn software_canvas(sdl: &sdl3::Sdl, w: u32, h: u32) -> Canvas<Window> {
     create_renderer(window, Some(c"software")).unwrap()
 }
 
-/// Reads part of the canvas.
+/// Reads part of the canvas.  A window shows no transparency, but on some platforms (X11) SDL3
+/// leaves other values in its alpha channel, so every pixel is returned opaque.
 ///
 /// # Arguments
 ///
@@ -43,7 +44,8 @@ pub fn read_rgba(canvas: &Canvas<Window>, area: Option<Rect>) -> Vec<u8> {
     surface.with_lock(|pixels| {
         pixels
             .chunks(surface.pitch() as usize)
-            .flat_map(|line| line[..row].to_vec())
+            .flat_map(|line| line[..row].as_chunks::<4>().0)
+            .flat_map(|&[r, g, b, _]| [r, g, b, 255])
             .collect()
     })
 }
