@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.49] - 2026-12-19
+
+### Added
+
+- [#210] Tip calculator: a Chassis example project with radio buttons, sliders and group boxes, in examples/chassis/tip-calculator [kenji]
+
 ## [1.0.48] - 2026-12-19
 
 ### Added
