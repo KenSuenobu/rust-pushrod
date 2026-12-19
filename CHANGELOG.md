@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.42] - 2026-12-18
+
+### Added
+
+- [#199] The Showcase rebuilt as a Chassis project, examples/chassis-showcase [kenji]
+
 ## [1.0.41] - 2026-12-18
 
 ### Added

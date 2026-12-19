@@ -236,7 +236,7 @@ Build and run (200) shows its output in the log view.
 | 200 | ✅ [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | 6.2 · `chassis` | ? | Build and run |
 | 201 | ✅ [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | 7.1 · `chassis` | ? | CI and golden screenshots |
 | 202 | ✅ [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | 7.2 · `chassis` | ? | Chassis documentation |
-| 203 | ⬜ [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | 7.3 · `chassis` | ? | Sample project: the Pushrod Showcase, rebuilt in Chassis |
+| 203 | ✅ [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | 7.3 · `chassis` | ? | Sample project: the Pushrod Showcase, rebuilt in Chassis |
 
 Then checkpoint **204**: Chassis MVP released.
 
@@ -514,7 +514,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 200 | ✅ [#196](https://github.com/KenSuenobu/rust-pushrod/issues/196) | 6.2 · `chassis` | ? | Build and run |
 | 201 | ✅ [#197](https://github.com/KenSuenobu/rust-pushrod/issues/197) | 7.1 · `chassis` | ? | CI and golden screenshots |
 | 202 | ✅ [#198](https://github.com/KenSuenobu/rust-pushrod/issues/198) | 7.2 · `chassis` | ? | Chassis documentation |
-| 203 | ⬜ [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | 7.3 · `chassis` | ? | Sample project: the Pushrod Showcase, rebuilt in Chassis |
+| 203 | ✅ [#199](https://github.com/KenSuenobu/rust-pushrod/issues/199) | 7.3 · `chassis` | ? | Sample project: the Pushrod Showcase, rebuilt in Chassis |
 
 **204** · checkpoint · **Chassis MVP released**
 
@@ -3792,10 +3792,10 @@ Build and run from Chassis, CI, documentation, and the sample project. Completes
 
 **Show on video:**
 
-- [ ] Opens, builds and runs from Chassis (F5) and in CI
-- [ ] Every page of the hand-written Showcase, matching its golden screenshots
-- [ ] Resizes from minimum size to full screen without overlap or clipping
-- [ ] The tutorial builds one of its pages end to end
+- [x] Opens, builds and runs from Chassis (F5) and in CI
+- [x] Every page of the hand-written Showcase, matching its golden screenshots
+- [x] Resizes from minimum size to full screen without overlap or clipping
+- [x] The tutorial builds one of its pages end to end
 
 ### Step 204: Checkpoint: Chassis MVP released
 

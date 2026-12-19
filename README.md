@@ -200,6 +200,9 @@ name, and view its source (`cargo run -p pushrod-showcase`).  Each new widget ad
 
 To retake the page screenshots, run `cargo run -p pushrod-showcase -- --screenshots <dir>`.
 
+The same Showcase is also a project made with Chassis, `examples/chassis-showcase`: every page
+is a form in its resource file, with a handler file beside it (`cargo run -p chassis-showcase`).
+
 ## Performance
 
 Pushrod's premise is small and fast, so the numbers are measured on every pull request

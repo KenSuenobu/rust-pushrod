@@ -1585,6 +1585,8 @@ CI and golden screenshots, documentation, the sample project, packaging.
 
 **Documentation.** `pushrod-docs/docs/chassis/getting-started.md` ("Getting started with Chassis", Chassis group, update).
 
+**Status:** done (#199). `examples/chassis-showcase/` is a Chassis project: `showcase.prsc` holds `MainWindow`, one form per page (46), and `ContactForm`; `src/forms/` holds the handlers, `src/generated/` the code `chassis generate` writes, which the `golden` CI job regenerates and checks. `tests/tour.rs` compares every page, left to right and right to left, with the hand-written Showcase's goldens; `tests/shell.rs` covers the main window and resizing from the minimum size to 3840 × 2160; `tests/pages.rs` covers the pages' handlers. The first forms were written by `examples/chassis-showcase/import` from the hand-written pages. The hand-written `pushrod-showcase/` stays, as its goldens are the reference. What Chassis made harder is filed as #590, #591, #592, #593, #594, #595, #596, #597, #598, #599, #600, #601, #602, #603, #604. Docs: `pushrod-docs/docs/chassis/sample-project.md`, and a section of `getting-started.md`.
+
 ### 7.4: Packaging and releases
 
 *Issue [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) · Chassis v2*

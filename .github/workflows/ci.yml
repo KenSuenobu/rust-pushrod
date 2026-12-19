@@ -239,6 +239,17 @@ jobs:
         run: |
           xvfb-run -a cargo run -p pushrod-showcase -- --tour
           xvfb-run -a cargo test -p pushrod-showcase --test tour
+      - name: Regenerate the Chassis Showcase's code with chassis generate; it must match what is checked in
+        run: |
+          cargo run -p chassis -- generate examples/chassis-showcase
+          git diff --exit-code -- examples/chassis-showcase/src/generated
+          cargo run -p chassis -- check examples/chassis-showcase
+      - name: Tour every Chassis Showcase page and compare with pushrod-showcase/tests/golden
+        env:
+          SDL_VIDEODRIVER: x11
+          PUSHROD_GOLDEN: "1"
+          PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
+        run: xvfb-run -a cargo test -p chassis-showcase --test tour
       - name: Soak test (texture count back at its baseline after 5,000 iterations)
         env:
           SDL_VIDEODRIVER: x11
