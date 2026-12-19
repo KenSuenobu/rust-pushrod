@@ -73,80 +73,83 @@ pub mod forms {
     /// The form `SliderPage`.
     pub const SLIDER_PAGE: FormId = FormId(23);
 
+    /// The form `SpinBoxPage`.
+    pub const SPIN_BOX_PAGE: FormId = FormId(24);
+
     /// The form `TableViewPage`.
-    pub const TABLE_VIEW_PAGE: FormId = FormId(24);
+    pub const TABLE_VIEW_PAGE: FormId = FormId(25);
 
     /// The form `ListViewPage`.
-    pub const LIST_VIEW_PAGE: FormId = FormId(25);
+    pub const LIST_VIEW_PAGE: FormId = FormId(26);
 
     /// The form `TabViewPage`.
-    pub const TAB_VIEW_PAGE: FormId = FormId(26);
+    pub const TAB_VIEW_PAGE: FormId = FormId(27);
 
     /// The form `ScrollBarPage`.
-    pub const SCROLL_BAR_PAGE: FormId = FormId(27);
+    pub const SCROLL_BAR_PAGE: FormId = FormId(28);
 
     /// The form `ExpanderPage`.
-    pub const EXPANDER_PAGE: FormId = FormId(28);
+    pub const EXPANDER_PAGE: FormId = FormId(29);
 
     /// The form `MenuBarAndMenusPage`.
-    pub const MENU_BAR_AND_MENUS_PAGE: FormId = FormId(29);
+    pub const MENU_BAR_AND_MENUS_PAGE: FormId = FormId(30);
 
     /// The form `ImageButtonPage`.
-    pub const IMAGE_BUTTON_PAGE: FormId = FormId(30);
+    pub const IMAGE_BUTTON_PAGE: FormId = FormId(31);
 
     /// The form `ImagePage`.
-    pub const IMAGE_PAGE: FormId = FormId(31);
+    pub const IMAGE_PAGE: FormId = FormId(32);
 
     /// The form `PanelPage`.
-    pub const PANEL_PAGE: FormId = FormId(32);
+    pub const PANEL_PAGE: FormId = FormId(33);
 
     /// The form `RowAndColumnPage`.
-    pub const ROW_AND_COLUMN_PAGE: FormId = FormId(33);
+    pub const ROW_AND_COLUMN_PAGE: FormId = FormId(34);
 
     /// The form `FormLayoutPage`.
-    pub const FORM_LAYOUT_PAGE: FormId = FormId(34);
+    pub const FORM_LAYOUT_PAGE: FormId = FormId(35);
 
     /// The form `FlowLayoutPage`.
-    pub const FLOW_LAYOUT_PAGE: FormId = FormId(35);
+    pub const FLOW_LAYOUT_PAGE: FormId = FormId(36);
 
     /// The form `RightToLeftLayoutPage`.
-    pub const RIGHT_TO_LEFT_LAYOUT_PAGE: FormId = FormId(36);
+    pub const RIGHT_TO_LEFT_LAYOUT_PAGE: FormId = FormId(37);
 
     /// The form `FormFromResourceFilePage`.
-    pub const FORM_FROM_RESOURCE_FILE_PAGE: FormId = FormId(37);
+    pub const FORM_FROM_RESOURCE_FILE_PAGE: FormId = FormId(38);
 
     /// The form `FormValidationPage`.
-    pub const FORM_VALIDATION_PAGE: FormId = FormId(38);
+    pub const FORM_VALIDATION_PAGE: FormId = FormId(39);
 
     /// The form `StringsAndImagesByIdPage`.
-    pub const STRINGS_AND_IMAGES_BY_ID_PAGE: FormId = FormId(39);
+    pub const STRINGS_AND_IMAGES_BY_ID_PAGE: FormId = FormId(40);
 
     /// The form `DesignModePage`.
-    pub const DESIGN_MODE_PAGE: FormId = FormId(40);
+    pub const DESIGN_MODE_PAGE: FormId = FormId(41);
 
     /// The form `TextFieldPage`.
-    pub const TEXT_FIELD_PAGE: FormId = FormId(41);
+    pub const TEXT_FIELD_PAGE: FormId = FormId(42);
 
     /// The form `TextAreaPage`.
-    pub const TEXT_AREA_PAGE: FormId = FormId(42);
+    pub const TEXT_AREA_PAGE: FormId = FormId(43);
 
     /// The form `StatusBarPage`.
-    pub const STATUS_BAR_PAGE: FormId = FormId(43);
+    pub const STATUS_BAR_PAGE: FormId = FormId(44);
 
     /// The form `IconPage`.
-    pub const ICON_PAGE: FormId = FormId(44);
+    pub const ICON_PAGE: FormId = FormId(45);
 
     /// The form `FileChooserPage`.
-    pub const FILE_CHOOSER_PAGE: FormId = FormId(45);
+    pub const FILE_CHOOSER_PAGE: FormId = FormId(46);
 
     /// The form `SplitViewPage`.
-    pub const SPLIT_VIEW_PAGE: FormId = FormId(46);
+    pub const SPLIT_VIEW_PAGE: FormId = FormId(47);
 
     /// The form `ToolbarPage`.
-    pub const TOOLBAR_PAGE: FormId = FormId(47);
+    pub const TOOLBAR_PAGE: FormId = FormId(48);
 
     /// The form `TooltipPage`.
-    pub const TOOLTIP_PAGE: FormId = FormId(48);
+    pub const TOOLTIP_PAGE: FormId = FormId(49);
 }
 
 #[allow(dead_code)]
@@ -589,33 +592,47 @@ pub mod slider_page {
 }
 
 #[allow(dead_code)]
+pub mod spin_box_page {
+    use pushrod::form::FormIndex;
+
+    /// Object 344 of form `SpinBoxPage`.
+    pub const HOST_1: FormIndex = FormIndex(344);
+
+    /// Object 345 of form `SpinBoxPage`.
+    pub const HOST_2: FormIndex = FormIndex(345);
+
+    /// Object 346 of form `SpinBoxPage`.
+    pub const HOST_3: FormIndex = FormIndex(346);
+}
+
+#[allow(dead_code)]
 pub mod table_view_page {
     use pushrod::form::FormIndex;
 
-    /// Object 344 of form `TableViewPage`.
-    pub const TABLE_HOST: FormIndex = FormIndex(344);
+    /// Object 350 of form `TableViewPage`.
+    pub const TABLE_HOST: FormIndex = FormIndex(350);
 }
 
 #[allow(dead_code)]
 pub mod list_view_page {
     use pushrod::form::FormIndex;
 
-    /// Object 350 of form `ListViewPage`.
-    pub const SINGLE: FormIndex = FormIndex(350);
+    /// Object 356 of form `ListViewPage`.
+    pub const SINGLE: FormIndex = FormIndex(356);
 
-    /// Object 351 of form `ListViewPage`.
-    pub const MULTIPLE: FormIndex = FormIndex(351);
+    /// Object 357 of form `ListViewPage`.
+    pub const MULTIPLE: FormIndex = FormIndex(357);
 
-    /// Object 354 of form `ListViewPage`.
-    pub const LONG: FormIndex = FormIndex(354);
+    /// Object 360 of form `ListViewPage`.
+    pub const LONG: FormIndex = FormIndex(360);
 }
 
 #[allow(dead_code)]
 pub mod tab_view_page {
     use pushrod::form::FormIndex;
 
-    /// Object 362 of form `TabViewPage`.
-    pub const TABS: FormIndex = FormIndex(362);
+    /// Object 368 of form `TabViewPage`.
+    pub const TABS: FormIndex = FormIndex(368);
 }
 
 #[allow(dead_code)]
@@ -625,68 +642,68 @@ pub mod scroll_bar_page {}
 pub mod expander_page {
     use pushrod::form::FormIndex;
 
-    /// Object 377 of form `ExpanderPage`.
-    pub const REDUCE: FormIndex = FormIndex(377);
+    /// Object 383 of form `ExpanderPage`.
+    pub const REDUCE: FormIndex = FormIndex(383);
 
-    /// Object 379 of form `ExpanderPage`.
-    pub const ADVANCED_HOST: FormIndex = FormIndex(379);
+    /// Object 385 of form `ExpanderPage`.
+    pub const ADVANCED_HOST: FormIndex = FormIndex(385);
 }
 
 #[allow(dead_code)]
 pub mod menu_bar_and_menus_page {
     use pushrod::form::FormIndex;
 
-    /// Object 383 of form `MenuBarAndMenusPage`.
-    pub const MENU_BAR_HOST: FormIndex = FormIndex(383);
+    /// Object 389 of form `MenuBarAndMenusPage`.
+    pub const MENU_BAR_HOST: FormIndex = FormIndex(389);
 }
 
 #[allow(dead_code)]
 pub mod image_button_page {
     use pushrod::form::FormIndex;
 
-    /// Object 386 of form `ImageButtonPage`.
-    pub const ONLY: FormIndex = FormIndex(386);
-
-    /// Object 387 of form `ImageButtonPage`.
-    pub const LEFT: FormIndex = FormIndex(387);
-
-    /// Object 388 of form `ImageButtonPage`.
-    pub const RIGHT: FormIndex = FormIndex(388);
-
-    /// Object 389 of form `ImageButtonPage`.
-    pub const ABOVE: FormIndex = FormIndex(389);
-
-    /// Object 390 of form `ImageButtonPage`.
-    pub const BELOW: FormIndex = FormIndex(390);
-
     /// Object 392 of form `ImageButtonPage`.
-    pub const TOGGLE: FormIndex = FormIndex(392);
+    pub const ONLY: FormIndex = FormIndex(392);
 
     /// Object 393 of form `ImageButtonPage`.
-    pub const PRESSED: FormIndex = FormIndex(393);
+    pub const LEFT: FormIndex = FormIndex(393);
 
-    /// Object 397 of form `ImageButtonPage`.
-    pub const ON_PRESS: FormIndex = FormIndex(397);
+    /// Object 394 of form `ImageButtonPage`.
+    pub const RIGHT: FormIndex = FormIndex(394);
+
+    /// Object 395 of form `ImageButtonPage`.
+    pub const ABOVE: FormIndex = FormIndex(395);
+
+    /// Object 396 of form `ImageButtonPage`.
+    pub const BELOW: FormIndex = FormIndex(396);
+
+    /// Object 398 of form `ImageButtonPage`.
+    pub const TOGGLE: FormIndex = FormIndex(398);
+
+    /// Object 399 of form `ImageButtonPage`.
+    pub const PRESSED: FormIndex = FormIndex(399);
+
+    /// Object 403 of form `ImageButtonPage`.
+    pub const ON_PRESS: FormIndex = FormIndex(403);
 }
 
 #[allow(dead_code)]
 pub mod image_page {
     use pushrod::form::FormIndex;
 
-    /// Object 400 of form `ImagePage`.
-    pub const CENTER: FormIndex = FormIndex(400);
+    /// Object 406 of form `ImagePage`.
+    pub const CENTER: FormIndex = FormIndex(406);
 
-    /// Object 401 of form `ImagePage`.
-    pub const STRETCH: FormIndex = FormIndex(401);
+    /// Object 407 of form `ImagePage`.
+    pub const STRETCH: FormIndex = FormIndex(407);
 
-    /// Object 402 of form `ImagePage`.
-    pub const FIT: FormIndex = FormIndex(402);
+    /// Object 408 of form `ImagePage`.
+    pub const FIT: FormIndex = FormIndex(408);
 
-    /// Object 403 of form `ImagePage`.
-    pub const TILE: FormIndex = FormIndex(403);
+    /// Object 409 of form `ImagePage`.
+    pub const TILE: FormIndex = FormIndex(409);
 
-    /// Object 405 of form `ImagePage`.
-    pub const CLICKABLE: FormIndex = FormIndex(405);
+    /// Object 411 of form `ImagePage`.
+    pub const CLICKABLE: FormIndex = FormIndex(411);
 }
 
 #[allow(dead_code)]
@@ -699,226 +716,226 @@ pub mod row_and_column_page {}
 pub mod form_layout_page {
     use pushrod::form::FormIndex;
 
-    /// Object 426 of form `FormLayoutPage`.
-    pub const WIDTH: FormIndex = FormIndex(426);
+    /// Object 432 of form `FormLayoutPage`.
+    pub const WIDTH: FormIndex = FormIndex(432);
 
-    /// Object 427 of form `FormLayoutPage`.
-    pub const FORM: FormIndex = FormIndex(427);
+    /// Object 433 of form `FormLayoutPage`.
+    pub const FORM: FormIndex = FormIndex(433);
 }
 
 #[allow(dead_code)]
 pub mod flow_layout_page {
     use pushrod::form::FormIndex;
 
-    /// Object 437 of form `FlowLayoutPage`.
-    pub const WIDE: FormIndex = FormIndex(437);
+    /// Object 443 of form `FlowLayoutPage`.
+    pub const WIDE: FormIndex = FormIndex(443);
 
-    /// Object 447 of form `FlowLayoutPage`.
-    pub const NARROW: FormIndex = FormIndex(447);
+    /// Object 453 of form `FlowLayoutPage`.
+    pub const NARROW: FormIndex = FormIndex(453);
 
-    /// Object 457 of form `FlowLayoutPage`.
-    pub const WIDTH: FormIndex = FormIndex(457);
+    /// Object 463 of form `FlowLayoutPage`.
+    pub const WIDTH: FormIndex = FormIndex(463);
 }
 
 #[allow(dead_code)]
 pub mod right_to_left_layout_page {
     use pushrod::form::FormIndex;
 
-    /// Object 462 of form `RightToLeftLayoutPage`.
-    pub const LTR_MENU_HOST: FormIndex = FormIndex(462);
-
-    /// Object 474 of form `RightToLeftLayoutPage`.
-    pub const RTL_FORM: FormIndex = FormIndex(474);
-
-    /// Object 475 of form `RightToLeftLayoutPage`.
-    pub const RTL_MENU_HOST: FormIndex = FormIndex(475);
+    /// Object 468 of form `RightToLeftLayoutPage`.
+    pub const LTR_MENU_HOST: FormIndex = FormIndex(468);
 
     /// Object 480 of form `RightToLeftLayoutPage`.
-    pub const RTL_NAME: FormIndex = FormIndex(480);
+    pub const RTL_FORM: FormIndex = FormIndex(480);
 
-    /// Object 488 of form `RightToLeftLayoutPage`.
-    pub const WHOLE_WINDOW: FormIndex = FormIndex(488);
+    /// Object 481 of form `RightToLeftLayoutPage`.
+    pub const RTL_MENU_HOST: FormIndex = FormIndex(481);
+
+    /// Object 486 of form `RightToLeftLayoutPage`.
+    pub const RTL_NAME: FormIndex = FormIndex(486);
+
+    /// Object 494 of form `RightToLeftLayoutPage`.
+    pub const WHOLE_WINDOW: FormIndex = FormIndex(494);
 }
 
 #[allow(dead_code)]
 pub mod form_from_resource_file_page {
     use pushrod::form::FormIndex;
 
-    /// Object 490 of form `FormFromResourceFilePage`.
-    pub const TITLE: FormIndex = FormIndex(490);
+    /// Object 496 of form `FormFromResourceFilePage`.
+    pub const TITLE: FormIndex = FormIndex(496);
 
-    /// Object 491 of form `FormFromResourceFilePage`.
-    pub const CONTACT_HOST: FormIndex = FormIndex(491);
+    /// Object 497 of form `FormFromResourceFilePage`.
+    pub const CONTACT_HOST: FormIndex = FormIndex(497);
 }
 
 #[allow(dead_code)]
 pub mod form_validation_page {
     use pushrod::form::FormIndex;
 
-    /// Object 495 of form `FormValidationPage`.
-    pub const FORM: FormIndex = FormIndex(495);
-
-    /// Object 498 of form `FormValidationPage`.
-    pub const NAME: FormIndex = FormIndex(498);
-
-    /// Object 500 of form `FormValidationPage`.
-    pub const EMAIL: FormIndex = FormIndex(500);
-
-    /// Object 502 of form `FormValidationPage`.
-    pub const OK: FormIndex = FormIndex(502);
-
-    /// Object 503 of form `FormValidationPage`.
-    pub const DISABLE_OK: FormIndex = FormIndex(503);
+    /// Object 501 of form `FormValidationPage`.
+    pub const FORM: FormIndex = FormIndex(501);
 
     /// Object 504 of form `FormValidationPage`.
-    pub const STATUS: FormIndex = FormIndex(504);
+    pub const NAME: FormIndex = FormIndex(504);
+
+    /// Object 506 of form `FormValidationPage`.
+    pub const EMAIL: FormIndex = FormIndex(506);
+
+    /// Object 508 of form `FormValidationPage`.
+    pub const OK: FormIndex = FormIndex(508);
+
+    /// Object 509 of form `FormValidationPage`.
+    pub const DISABLE_OK: FormIndex = FormIndex(509);
+
+    /// Object 510 of form `FormValidationPage`.
+    pub const STATUS: FormIndex = FormIndex(510);
 }
 
 #[allow(dead_code)]
 pub mod strings_and_images_by_id_page {
     use pushrod::form::FormIndex;
 
-    /// Object 507 of form `StringsAndImagesByIdPage`.
-    pub const FORM_TITLE: FormIndex = FormIndex(507);
-
-    /// Object 508 of form `StringsAndImagesByIdPage`.
-    pub const GREETING: FormIndex = FormIndex(508);
-
-    /// Object 509 of form `StringsAndImagesByIdPage`.
-    pub const GOODBYE: FormIndex = FormIndex(509);
-
-    /// Object 511 of form `StringsAndImagesByIdPage`.
-    pub const BY_NAME: FormIndex = FormIndex(511);
-
     /// Object 513 of form `StringsAndImagesByIdPage`.
-    pub const LOGO: FormIndex = FormIndex(513);
+    pub const FORM_TITLE: FormIndex = FormIndex(513);
+
+    /// Object 514 of form `StringsAndImagesByIdPage`.
+    pub const GREETING: FormIndex = FormIndex(514);
+
+    /// Object 515 of form `StringsAndImagesByIdPage`.
+    pub const GOODBYE: FormIndex = FormIndex(515);
+
+    /// Object 517 of form `StringsAndImagesByIdPage`.
+    pub const BY_NAME: FormIndex = FormIndex(517);
+
+    /// Object 519 of form `StringsAndImagesByIdPage`.
+    pub const LOGO: FormIndex = FormIndex(519);
 }
 
 #[allow(dead_code)]
 pub mod design_mode_page {
     use pushrod::form::FormIndex;
 
-    /// Object 516 of form `DesignModePage`.
-    pub const DESIGN: FormIndex = FormIndex(516);
-
-    /// Object 517 of form `DesignModePage`.
-    pub const ARRANGE: FormIndex = FormIndex(517);
-
-    /// Object 518 of form `DesignModePage`.
-    pub const FORM: FormIndex = FormIndex(518);
-
     /// Object 522 of form `DesignModePage`.
-    pub const BOX: FormIndex = FormIndex(522);
+    pub const DESIGN: FormIndex = FormIndex(522);
 
-    /// Object 525 of form `DesignModePage`.
-    pub const READOUT: FormIndex = FormIndex(525);
+    /// Object 523 of form `DesignModePage`.
+    pub const ARRANGE: FormIndex = FormIndex(523);
+
+    /// Object 524 of form `DesignModePage`.
+    pub const FORM: FormIndex = FormIndex(524);
+
+    /// Object 528 of form `DesignModePage`.
+    pub const BOX: FormIndex = FormIndex(528);
+
+    /// Object 531 of form `DesignModePage`.
+    pub const READOUT: FormIndex = FormIndex(531);
 }
 
 #[allow(dead_code)]
 pub mod text_field_page {
     use pushrod::form::FormIndex;
 
-    /// Object 528 of form `TextFieldPage`.
-    pub const NAME: FormIndex = FormIndex(528);
+    /// Object 534 of form `TextFieldPage`.
+    pub const NAME: FormIndex = FormIndex(534);
 
-    /// Object 529 of form `TextFieldPage`.
-    pub const CITY: FormIndex = FormIndex(529);
-
-    /// Object 530 of form `TextFieldPage`.
-    pub const PASSWORD: FormIndex = FormIndex(530);
-
-    /// Object 531 of form `TextFieldPage`.
-    pub const PIN: FormIndex = FormIndex(531);
-
-    /// Object 532 of form `TextFieldPage`.
-    pub const SHORTCUTS: FormIndex = FormIndex(532);
+    /// Object 535 of form `TextFieldPage`.
+    pub const CITY: FormIndex = FormIndex(535);
 
     /// Object 536 of form `TextFieldPage`.
-    pub const SHIP_TO: FormIndex = FormIndex(536);
+    pub const PASSWORD: FormIndex = FormIndex(536);
 
     /// Object 537 of form `TextFieldPage`.
-    pub const DATE: FormIndex = FormIndex(537);
+    pub const PIN: FormIndex = FormIndex(537);
 
     /// Object 538 of form `TextFieldPage`.
-    pub const ZIP: FormIndex = FormIndex(538);
+    pub const SHORTCUTS: FormIndex = FormIndex(538);
 
-    /// Object 540 of form `TextFieldPage`.
-    pub const CLUSTERS: FormIndex = FormIndex(540);
+    /// Object 542 of form `TextFieldPage`.
+    pub const SHIP_TO: FormIndex = FormIndex(542);
+
+    /// Object 543 of form `TextFieldPage`.
+    pub const DATE: FormIndex = FormIndex(543);
+
+    /// Object 544 of form `TextFieldPage`.
+    pub const ZIP: FormIndex = FormIndex(544);
+
+    /// Object 546 of form `TextFieldPage`.
+    pub const CLUSTERS: FormIndex = FormIndex(546);
 }
 
 #[allow(dead_code)]
 pub mod text_area_page {
     use pushrod::form::FormIndex;
 
-    /// Object 543 of form `TextAreaPage`.
-    pub const NOTES_HOST: FormIndex = FormIndex(543);
+    /// Object 549 of form `TextAreaPage`.
+    pub const NOTES_HOST: FormIndex = FormIndex(549);
 
-    /// Object 545 of form `TextAreaPage`.
-    pub const LOG_HOST: FormIndex = FormIndex(545);
+    /// Object 551 of form `TextAreaPage`.
+    pub const LOG_HOST: FormIndex = FormIndex(551);
 }
 
 #[allow(dead_code)]
 pub mod status_bar_page {
     use pushrod::form::FormIndex;
 
-    /// Object 548 of form `StatusBarPage`.
-    pub const SAVED_HOST: FormIndex = FormIndex(548);
+    /// Object 554 of form `StatusBarPage`.
+    pub const SAVED_HOST: FormIndex = FormIndex(554);
 
-    /// Object 550 of form `StatusBarPage`.
-    pub const EDITOR_HOST: FormIndex = FormIndex(550);
+    /// Object 556 of form `StatusBarPage`.
+    pub const EDITOR_HOST: FormIndex = FormIndex(556);
 
-    /// Object 552 of form `StatusBarPage`.
-    pub const EMPTY_HOST: FormIndex = FormIndex(552);
+    /// Object 558 of form `StatusBarPage`.
+    pub const EMPTY_HOST: FormIndex = FormIndex(558);
 }
 
 #[allow(dead_code)]
 pub mod icon_page {
     use pushrod::form::FormIndex;
 
-    /// Object 563 of form `IconPage`.
-    pub const IN_MEMORY: FormIndex = FormIndex(563);
+    /// Object 569 of form `IconPage`.
+    pub const IN_MEMORY: FormIndex = FormIndex(569);
 }
 
 #[allow(dead_code)]
 pub mod file_chooser_page {
     use pushrod::form::FormIndex;
 
-    /// Object 566 of form `FileChooserPage`.
-    pub const OPEN: FormIndex = FormIndex(566);
+    /// Object 572 of form `FileChooserPage`.
+    pub const OPEN: FormIndex = FormIndex(572);
 
-    /// Object 567 of form `FileChooserPage`.
-    pub const SAVE: FormIndex = FormIndex(567);
+    /// Object 573 of form `FileChooserPage`.
+    pub const SAVE: FormIndex = FormIndex(573);
 
-    /// Object 569 of form `FileChooserPage`.
-    pub const RESULT: FormIndex = FormIndex(569);
+    /// Object 575 of form `FileChooserPage`.
+    pub const RESULT: FormIndex = FormIndex(575);
 }
 
 #[allow(dead_code)]
 pub mod split_view_page {
     use pushrod::form::FormIndex;
 
-    /// Object 572 of form `SplitViewPage`.
-    pub const MAIL_HOST: FormIndex = FormIndex(572);
+    /// Object 578 of form `SplitViewPage`.
+    pub const MAIL_HOST: FormIndex = FormIndex(578);
 
-    /// Object 574 of form `SplitViewPage`.
-    pub const STACKED_HOST: FormIndex = FormIndex(574);
+    /// Object 580 of form `SplitViewPage`.
+    pub const STACKED_HOST: FormIndex = FormIndex(580);
 
-    /// Object 575 of form `SplitViewPage`.
-    pub const OUTLINE: FormIndex = FormIndex(575);
+    /// Object 581 of form `SplitViewPage`.
+    pub const OUTLINE: FormIndex = FormIndex(581);
 }
 
 #[allow(dead_code)]
 pub mod toolbar_page {
     use pushrod::form::FormIndex;
 
-    /// Object 578 of form `ToolbarPage`.
-    pub const TEXT_HOST: FormIndex = FormIndex(578);
+    /// Object 584 of form `ToolbarPage`.
+    pub const TEXT_HOST: FormIndex = FormIndex(584);
 
-    /// Object 580 of form `ToolbarPage`.
-    pub const ICONS_HOST: FormIndex = FormIndex(580);
+    /// Object 586 of form `ToolbarPage`.
+    pub const ICONS_HOST: FormIndex = FormIndex(586);
 
-    /// Object 582 of form `ToolbarPage`.
-    pub const NARROW_HOST: FormIndex = FormIndex(582);
+    /// Object 588 of form `ToolbarPage`.
+    pub const NARROW_HOST: FormIndex = FormIndex(588);
 }
 
 #[allow(dead_code)]

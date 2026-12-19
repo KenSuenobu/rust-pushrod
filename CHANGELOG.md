@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.44] - 2026-12-19
+
+### Added
+
+- [#49] SpinBox: a numeric field with up and down arrows, keys, wheel, and clamped typing [kenji]
+
 ## [1.0.43] - 2026-12-18
 
 ### Added
