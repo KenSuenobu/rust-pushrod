@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.45] - 2026-12-19
+
+### Added
+
+- [#253] showcase_pages lists every extra widget's page in the Showcase's Extra widgets group [kenji]
+
 ## [1.0.44] - 2026-12-19
 
 ### Added

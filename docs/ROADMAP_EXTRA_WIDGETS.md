@@ -237,6 +237,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
+**Status:** done (#253), except golden images for the extra pages, which wait for the Showcase tour to cover them. The pages live in `pushrod-extra-showcase` (the widget crate cannot hold them without depending on the Showcase), and `pushrod_extra_showcase::showcase_pages` registers them under the Extra widgets group; the tests `every_extra_widget_has_a_page` and `showcase_pages_registers_the_same_pages_as_register_all` cover the `extra.` types. Docs: `pushrod-docs/docs/extra-widgets/gallery.md`.
+
 **Documentation.** `pushrod-docs/docs/extra-widgets/gallery.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
 ### 1.3: Popover: a floating panel anchored to a control

@@ -55,6 +55,22 @@ use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::{self, FLOATING, ShowcaseState};
 
+/// Adds a page for every extra widget to a showcase registry, all under the **Extra widgets**
+/// group.  This is the one call that lists the extra widgets in a Showcase: [`build`] uses it,
+/// and the completeness test checks that the pages cover every `extra.` type
+/// `pushrod_extra_widgets::register` adds.
+///
+/// The pages live in this crate, not in `pushrod-extra-widgets`, because a page implements
+/// `pushrod_showcase::page::Page` and the Showcase's shell is a separate crate: putting the
+/// pages in the widget crate would make the widget crate depend on the Showcase.
+///
+/// # Arguments
+///
+/// * `registry` - The page registry to add the pages to.
+pub fn showcase_pages(registry: &mut Registry) {
+    pages::register_all(registry);
+}
+
 /// The window's title.
 pub const TITLE: &str = "Pushrod Extra Showcase";
 
@@ -74,7 +90,7 @@ pub const TITLE: &str = "Pushrod Extra Showcase";
 pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>) -> ShowcaseState {
     let mut registry = Registry::new();
 
-    pages::register_all(&mut registry);
+    showcase_pages(&mut registry);
 
     let widgets = engine.widget_registry();
 
