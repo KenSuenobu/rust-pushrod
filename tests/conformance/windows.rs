@@ -14,14 +14,16 @@
 
 //! Conformance for `docs/specs/windows.md`: the application and window model.
 //!
-//! Pushrod 1.0 runs one window per engine, so these tests drive two engines side by side with one
-//! shared state, the way an application with two windows will.
+//! The first tests drive two engines side by side with one shared state; the last ones run them
+//! in one application, a `WindowSet` on the headless window system.
 
 use pushrod::engine::{CloseDecision, Engine};
 use pushrod::event::{EngineEvent, Event, EventTarget};
 use pushrod::geometry::size;
 use pushrod::input::InputEvent;
 use pushrod::root_widget::RootWidget;
+use pushrod::window::headless::HeadlessWindows;
+use pushrod::window::{WindowOptions, WindowSet};
 
 /// The fictional application state shared by both windows.
 #[derive(Default)]
@@ -205,4 +207,138 @@ fn a_modal_dialog_belongs_to_its_window() {
     assert!(first.widgets().is_inert(0));
     assert_eq!(second.widgets().top_modal(), None);
     assert!(!second.widgets().is_inert(0));
+}
+
+/// Returns the options of a window made by [`window`].
+fn options(title: &str) -> WindowOptions {
+    WindowOptions::new(title, size(100, 100))
+}
+
+/// Spec "Callbacks and shared state": a window opened from a callback appears after the callback
+/// returns, with the ID the callback was given, and shares the state.
+#[test]
+fn a_callback_opens_a_window_that_shares_the_state() {
+    let mut app = WindowSet::new(HeadlessWindows::new(), Inventory::default());
+    let mut first = window();
+
+    first.on_start(|state, ui| {
+        let mut second = window();
+
+        second.on_start(|state, ui| state.log.push(format!("second is {}", ui.window())));
+
+        let id = ui.app().open_window(second, options("Second"));
+
+        state.log.push(format!("asked for {id}"));
+    });
+
+    let first = app.open_window(first, options("First")).unwrap();
+
+    app.step();
+
+    let ids: Vec<_> = app.windows().iter().map(|window| window.id()).collect();
+
+    assert_eq!(ids.len(), 2);
+    assert_eq!(ids[0], first);
+    assert_eq!(
+        app.state().log,
+        [
+            format!("asked for {}", ids[1]),
+            format!("second is {}", ids[1])
+        ]
+    );
+}
+
+/// Spec "Lifecycle": the application ends when its last window closes, not before, and each
+/// window's last event is `WindowClosed`.
+#[test]
+fn the_application_ends_with_its_last_window() {
+    let mut app = WindowSet::new(HeadlessWindows::new(), Inventory::default());
+    let ids = ["first", "second"].map(|name| {
+        let mut engine = window();
+
+        engine.on_engine_event(move |state: &mut Inventory, _ui, event| {
+            state.log.push(format!("{name} {:?}", event.kind()));
+        });
+        app.open_window(engine, options(name)).unwrap()
+    });
+
+    app.backend(ids[0]).unwrap().push_event(InputEvent::Quit);
+    assert!(app.step());
+    assert_eq!(
+        app.state().log.last().map(String::as_str),
+        Some("first WindowClosed")
+    );
+
+    app.backend(ids[1]).unwrap().push_event(InputEvent::Quit);
+    assert!(!app.step());
+    assert_eq!(
+        app.state().log.last().map(String::as_str),
+        Some("second WindowClosed")
+    );
+}
+
+/// Spec "How events reach a window": the event-loop style returns the window with the event.
+#[test]
+fn the_event_loop_style_names_the_window() {
+    let mut app = WindowSet::new(HeadlessWindows::new(), Inventory::default());
+    let mut opened = Vec::new();
+    let ids = ["First", "Second"].map(|name| app.open_window(window(), options(name)).unwrap());
+
+    for id in ids {
+        app.backend(id).unwrap().push_event(InputEvent::Quit);
+    }
+
+    while let Some((id, event)) = app.next_event() {
+        if matches!(event, Event::Engine(EngineEvent::WindowOpened)) {
+            opened.push(id);
+        }
+    }
+
+    assert_eq!(opened, ids);
+}
+
+/// Spec "The model": opening a window doesn't reset the shared locale, and a change reaches every
+/// window.
+#[test]
+fn the_locale_reaches_every_window() {
+    let mut app = WindowSet::new(HeadlessWindows::new(), Inventory::default());
+    let mut first = window();
+
+    first.on_start(|_, ui| assert!(ui.set_locale("de-DE").unwrap()));
+
+    for engine in [first, window()] {
+        let mut engine = engine;
+
+        engine.on_engine_event(|state: &mut Inventory, _ui, event| {
+            if matches!(event, EngineEvent::LocaleChanged { .. }) {
+                state.items += 1;
+            }
+        });
+        app.open_window(engine, options("Window")).unwrap();
+    }
+
+    app.step();
+    app.open_window(window(), options("Third")).unwrap();
+    app.step();
+
+    assert_eq!(app.state().items, 2, "each window heard of it once");
+    assert_eq!(pushrod::locale::current().tag(), "de-DE");
+}
+
+/// Spec "Modal dialogs": a dialog in its own window makes its parent inert and closes with it.
+#[test]
+fn a_dialog_window_belongs_to_its_parent() {
+    let mut app = WindowSet::new(HeadlessWindows::new(), Inventory::default());
+    let parent = app.open_window(window(), options("Parent")).unwrap();
+    let dialog = app
+        .open_window(window(), options("Dialog").with_parent(parent))
+        .unwrap();
+
+    app.backend(parent).unwrap().push_event(InputEvent::Quit);
+    assert!(app.step());
+    assert!(app.window(parent).is_some(), "the parent is inert");
+    assert!(app.backend(dialog).unwrap().raised > 0);
+
+    app.engine(parent).unwrap().shutdown();
+    assert!(!app.step());
 }

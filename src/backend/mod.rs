@@ -187,6 +187,11 @@ pub trait Backend {
         let _ = title;
     }
 
+    /// Brings the window in front of the others and gives it the keyboard focus.  An application
+    /// with several windows calls it to keep a dialog above its parent (see the
+    /// [`window`](crate::window) module).  The default does nothing, for a backend with one window.
+    fn raise_window(&mut self) {}
+
     /// Shows a pointer: Pushrod's artwork, a platform cursor, a custom image, or none.  The
     /// engine calls it when the shape, the visibility, the [`PointerStyle`](crate::pointer::PointerStyle),
     /// or the scale factor changes; see the [`pointer`](crate::pointer) module.  A backend without

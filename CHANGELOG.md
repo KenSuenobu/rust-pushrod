@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.43] - 2026-12-18
+
+### Added
+
+- [#82] Applications with several windows that share one state [kenji]
+
 ## [1.0.42] - 2026-12-18
 
 ### Added

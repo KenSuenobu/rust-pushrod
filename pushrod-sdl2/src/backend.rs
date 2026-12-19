@@ -14,18 +14,19 @@
 // limitations under the License.
 
 //! The `SDL2` [`Backend`]: window, canvas, input pump, per-widget textures, clipboard, and URLs,
-//! plus [`run`] and [`event_loop`], which build a window and start the engine's loop on it.
+//! plus [`event_loop`], which builds a window and starts the engine's loop on it.
 
 use crate::alpha;
 use crate::compositor::Compositor;
+use crate::context::SdlContext;
 use crate::cursor::PointerCursor;
 use crate::font::{FontCache, FontNotice};
 use crate::image_cache::{ImageCache, ImageLimits};
-use crate::input::{InputContext, Wake, to_input_events, touch_device_type, types_to_disable};
+use crate::input::{InputContext, to_input_events, touch_device_type};
 use crate::painter::{Sdl2Painter, to_sdl_color, to_sdl_rect};
-use crate::preferences::{PreferenceWatch, WATCH_INTERVAL, read_system_preferences};
 use crate::scale::{blit_rects, window_scale};
 use crate::texture::TextureStore;
+use crate::windows::Inbox;
 use pushrod::backend::{Backend, Waker};
 use pushrod::color::Color;
 use pushrod::engine::{Engine, EventLoop};
@@ -39,111 +40,19 @@ use pushrod::pointer::PointerRequest;
 use pushrod::preferences::SystemPreferences;
 use pushrod::state::WindowPlacement;
 use pushrod::widget::WidgetId;
-use sdl2::EventPump;
-use sdl2::Sdl;
+use pushrod::window::{WindowId, WindowOptions};
 use sdl2::clipboard::ClipboardUtil;
-use sdl2::event::{Event, EventWatch, EventWatchCallback, WindowEvent};
+use sdl2::event::{Event, WindowEvent};
 use sdl2::image::SaveSurface;
 use sdl2::keyboard::TextInputUtil;
 use sdl2::pixels::PixelFormatEnum;
 use sdl2::render::{BlendMode, Canvas};
 use sdl2::surface::Surface;
 use sdl2::video::{Window, WindowPos};
-use std::any::Any;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
-use std::thread::{self, ThreadId};
 use std::time::Duration;
-
-/// The closure [`Backend::poll_events_live`] receives, with its borrow lifetime erased.
-type LiveFn = dyn FnMut(&mut dyn Backend, Vec<InputEvent>);
-
-/// Where the live-resize watch finds the backend and the caller's closure while a poll is in
-/// progress.  Both pointers are set only for the duration of one `poll_events_live` call.
-#[derive(Default)]
-struct LiveSlot {
-    /// The backend that is inside `poll_events_live`.
-    backend: Cell<Option<*mut Sdl2Backend>>,
-    /// The caller's closure.
-    live: Cell<Option<*mut LiveFn>>,
-    /// `true` while the closure runs, so it is not re-entered.
-    busy: Cell<bool>,
-    /// The panic the closure raised inside the watch.  Unwinding out of the watch would cross
-    /// `SDL2`'s C frames, which aborts the process, so the watch catches the panic and
-    /// `poll_events_live` resumes it once control is back in Rust.
-    panic: RefCell<Option<Box<dyn Any + Send>>>,
-}
-
-impl LiveSlot {
-    /// Continues unwinding with the panic the live-resize watch caught, if there is one.  Call
-    /// it only from Rust frames: never from inside a watch or any other `SDL2` callback.
-    fn resume_panic(&self) {
-        let panic = self.panic.borrow_mut().take();
-
-        if let Some(payload) = panic {
-            resume_unwind(payload);
-        }
-    }
-}
-
-/// An `SDL2` event watch that redraws the window while it is being resized.  `SDL2` calls watches
-/// from inside platform resize loops, where the normal event pump is blocked.
-struct LiveResize {
-    /// Shared with the backend.
-    slot: Rc<LiveSlot>,
-    /// Watches may be called from any thread that pushes events; only this one may draw.
-    thread: ThreadId,
-}
-
-impl EventWatchCallback for LiveResize {
-    fn callback(&mut self, event: Event) {
-        let Event::Window {
-            win_event: WindowEvent::SizeChanged(..),
-            ..
-        } = event
-        else {
-            return;
-        };
-
-        if thread::current().id() != self.thread
-            || self.slot.busy.get()
-            || self.slot.panic.borrow().is_some()
-        {
-            return;
-        }
-
-        let (Some(backend), Some(live)) = (self.slot.backend.get(), self.slot.live.get()) else {
-            return;
-        };
-
-        let context = InputContext {
-            pointer: pushrod::geometry::point(0, 0),
-            window: Size::default(),
-            touch: false,
-            device: &touch_device_type,
-        };
-        let events = to_input_events(vec![event], &context, &mut Vec::new());
-
-        self.slot.busy.set(true);
-        // SAFETY: both pointers were taken from live borrows by `poll_events_live`, which is
-        // blocked in `SDL2` (the caller of this watch) and clears them before it returns; this
-        // runs on the same thread, and `busy` prevents re-entry.
-        let result = catch_unwind(AssertUnwindSafe(|| unsafe {
-            (*live)(&mut *backend, events)
-        }));
-
-        self.slot.busy.set(false);
-
-        // The watch is called from C: a panic must not unwind out of it.  It is kept and resumed
-        // by `poll_events_live`.
-        if let Err(payload) = result {
-            *self.slot.panic.borrow_mut() = Some(payload);
-        }
-    }
-}
 
 /// How the window is created.
 ///
@@ -171,6 +80,10 @@ pub struct WindowSettings {
     /// Whether the user can resize the window.  The root `Widget` follows the window's size,
     /// and the root layout's minimum size becomes the window's minimum size.
     pub resizable: bool,
+    /// The window this one is a dialog of.  While the dialog is open its parent is inert and the
+    /// dialog stays above it.  It applies to windows of an [`Application`](crate::Application);
+    /// see [`WindowOptions::parent`].
+    pub parent: Option<WindowId>,
 }
 
 impl WindowSettings {
@@ -190,7 +103,44 @@ impl WindowSettings {
             size,
             centered: true,
             resizable: false,
+            parent: None,
         }
+    }
+
+    /// Makes the window a dialog of another one.  See [`WindowSettings::parent`].
+    ///
+    /// # Arguments
+    ///
+    /// * `parent` - The window the dialog belongs to; a callback's own is
+    ///   [`Ui::window`](pushrod::engine::Ui::window).
+    ///
+    /// # Returns
+    ///
+    /// The settings.
+    pub fn with_parent(mut self, parent: WindowId) -> Self {
+        self.parent = Some(parent);
+        self
+    }
+}
+
+impl From<WindowSettings> for WindowOptions {
+    /// Converts the settings to the form every backend understands, so they can be given to
+    /// [`App::open_window`](pushrod::window::App::open_window).
+    ///
+    /// # Arguments
+    ///
+    /// * `settings` - The settings.
+    ///
+    /// # Returns
+    ///
+    /// The same title, size, and flags.
+    fn from(settings: WindowSettings) -> Self {
+        let mut options = WindowOptions::new(settings.title, settings.size);
+
+        options.centered = settings.centered;
+        options.resizable = settings.resizable;
+        options.parent = settings.parent;
+        options
     }
 }
 
@@ -201,29 +151,35 @@ impl WindowSettings {
 /// when presented.  Modal backdrops darken and blur that frame on the GPU.  Text comes from the glyph atlas in the
 /// [`FontCache`].
 pub struct Sdl2Backend {
-    // Declared first so the watch is removed before `SDL2` shuts down.
-    /// Keeps the live-resize watch registered.
-    _live_watch: EventWatch<'static, LiveResize>,
-    /// The cursor being shown; declared before `sdl` so it is freed while `SDL2` is running.
+    /// The cursor being shown; declared before `context` so it is freed while `SDL2` is running.
     pointer: PointerCursor,
-    sdl: Sdl,
+    /// The pointer the engine last asked for, shown again when the mouse comes back from another
+    /// window.
+    pointer_request: Option<PointerRequest>,
     // Declared before `canvas` so the cached textures are freed while the renderer lives.
     images: ImageCache,
     compositor: Compositor,
     canvas: Canvas<Window>,
-    pump: EventPump,
-    /// Shared with the live-resize watch.
-    live_slot: Rc<LiveSlot>,
+    /// The window's `SDL2` ID.
+    window_id: u32,
+    /// What the window shares with the process's other windows.
+    context: Rc<SdlContext>,
+    /// The input an application with several windows sorted out for this one; `None` for a
+    /// window on its own, which takes everything from the event queue.
+    inbox: Option<Rc<RefCell<Inbox>>>,
     /// Files of a drop that has begun but not completed.
     drop_pending: Vec<std::path::PathBuf>,
     text_input: TextInputUtil,
     /// The kind of text the focused editor takes; [`TextInputPurpose::Text`] while text input is
     /// off.
     text_input_purpose: TextInputPurpose,
+    /// Whether the engine wants text input on; `None` until it says.
+    text_input_active: Option<bool>,
+    /// The caret rectangle the engine last gave.
+    text_input_rect: Option<Rect>,
     /// Whether secure event input is on (macOS; recorded only elsewhere).
     secure_input: bool,
     clipboard: ClipboardUtil,
-    waker: Option<Waker>,
     textures: HashMap<WidgetId, TextureStore>,
     /// Whether the renderer can copy premultiplied textures (see [`crate::alpha`]).
     premultiplied: bool,
@@ -242,9 +198,6 @@ pub struct Sdl2Backend {
     /// The scale factor set by [`Sdl2Backend::simulate_scale_factor`], used instead of the
     /// window's own until cleared.
     simulated_scale: Option<f32>,
-    /// The thread reading the system preferences again, once the engine asked for them
-    /// ([`Backend::watch_system_preferences`]).
-    preferences: Option<PreferenceWatch>,
 }
 
 impl Drop for Sdl2Backend {
@@ -253,6 +206,8 @@ impl Drop for Sdl2Backend {
     /// canvas), and turns secure event input off if it is still on, so it never outlives the
     /// window.
     fn drop(&mut self) {
+        self.context.remove_window(self.window_id);
+
         for store in self.textures.values_mut() {
             store.destroy();
         }
@@ -426,14 +381,19 @@ impl Sdl2Backend {
     /// Returns [`Error::Backend`] with the `SDL2` message if `SDL2`, its video subsystem, the
     /// window, the canvas or the event pump cannot be created.
     pub fn new(settings: &WindowSettings) -> Result<Self, Error> {
-        Self::open(settings).map_err(Error::backend)
+        let context = SdlContext::new().map_err(Error::backend)?;
+
+        Self::open(context, &settings.clone().into(), None).map_err(Error::backend)
     }
 
     /// Does the work of [`Sdl2Backend::new`], with `SDL2`'s own messages as errors.
     ///
     /// # Arguments
     ///
+    /// * `context` - What the window shares with the process's other windows.
     /// * `settings` - How to create the window.
+    /// * `inbox` - Where an application with several windows puts this one's input; `None` to
+    ///   take everything from the event queue.
     ///
     /// # Returns
     ///
@@ -442,19 +402,12 @@ impl Sdl2Backend {
     /// # Errors
     ///
     /// Returns the `SDL2` message if anything cannot be created.
-    fn open(settings: &WindowSettings) -> Result<Self, String> {
-        #[cfg(target_os = "windows")]
-        if std::env::var_os("SDL_WINDOWS_DPI_SCALING").is_none() {
-            sdl2::hint::set("SDL_WINDOWS_DPI_SCALING", "1");
-        }
-
-        // Let the platform show its own input-method candidate window next to the caret.
-        if std::env::var_os("SDL_IME_SHOW_UI").is_none() {
-            sdl2::hint::set("SDL_IME_SHOW_UI", "1");
-        }
-
-        let sdl = sdl2::init()?;
-        let video = sdl.video()?;
+    pub(crate) fn open(
+        context: Rc<SdlContext>,
+        settings: &WindowOptions,
+        inbox: Option<Rc<RefCell<Inbox>>>,
+    ) -> Result<Self, String> {
+        let video = context.video.clone();
         let mut builder = video.window(&settings.title, settings.size.w, settings.size.h);
 
         builder.allow_highdpi();
@@ -494,53 +447,33 @@ impl Sdl2Backend {
         canvas.clear();
         canvas.present();
 
-        let events = sdl.event()?;
-        let waker = if events.register_custom_event::<Wake>().is_ok() {
-            let sender = Mutex::new(events.event_sender());
-            let waker: Waker = Arc::new(move || {
-                if let Ok(sender) = sender.lock()
-                    && let Err(error) = sender.push_custom_event(Wake)
-                {
-                    log::warn!(
-                        target: crate::LOG_TARGET,
-                        "[backend::waker] Could not wake the event loop: {error}"
-                    );
-                }
-            });
-
-            Some(waker)
-        } else {
-            None
-        };
-
         let scale = Self::read_scale(&canvas);
-        let live_slot = Rc::new(LiveSlot::default());
-        let live_watch = events.add_event_watch(LiveResize {
-            slot: Rc::clone(&live_slot),
-            thread: thread::current().id(),
-        });
-
         let mut images = ImageCache::new();
         let (max_width, max_height) = crate::image_cache::canvas_max_texture(&canvas);
 
         images.set_max_texture(max_width, max_height);
 
+        let window_id = canvas.window().id();
+
+        context.add_window(window_id);
+
         Ok(Self {
-            live_slot,
-            _live_watch: live_watch,
             pointer: PointerCursor::default(),
+            pointer_request: None,
             scale,
-            pump: sdl.event_pump()?,
+            window_id,
+            context,
+            inbox,
             drop_pending: Vec::new(),
             text_input: video.text_input(),
             text_input_purpose: TextInputPurpose::Text,
+            text_input_active: None,
+            text_input_rect: None,
             secure_input: false,
             clipboard: video.clipboard(),
-            sdl,
             canvas,
             images,
             compositor: Compositor::default(),
-            waker,
             textures: HashMap::new(),
             premultiplied,
             fonts: FontCache::new(),
@@ -549,8 +482,112 @@ impl Sdl2Backend {
             reported: HashSet::new(),
             simulated: Vec::new(),
             simulated_scale: None,
-            preferences: None,
         })
+    }
+
+    /// Returns the window's `SDL2` ID, which its `SDL2` events carry.
+    ///
+    /// # Returns
+    ///
+    /// The ID.
+    pub fn sdl_window_id(&self) -> u32 {
+        self.window_id
+    }
+
+    /// Tells the window manager that this window is a dialog of another one, so it keeps it
+    /// above.  Not every platform can; the application raises the dialog itself too.
+    ///
+    /// # Arguments
+    ///
+    /// * `parent` - The parent's `SDL2` window ID.
+    pub(crate) fn set_modal_for(&self, parent: u32) {
+        // SAFETY: `SDL_GetWindowFromID` returns null for an unknown ID, which is checked; this
+        // window is alive as long as `self`, and `SDL2` forgets the relation when either window
+        // is destroyed.
+        let set = unsafe {
+            let parent = sdl2::sys::SDL_GetWindowFromID(parent);
+
+            parent.is_null()
+                || sdl2::sys::SDL_SetWindowModalFor(self.canvas.window().raw(), parent) == 0
+        };
+
+        if !set {
+            log::debug!(
+                target: crate::LOG_TARGET,
+                "[backend::set_modal_for] The window manager can't keep the dialog above: {}",
+                sdl2::get_error()
+            );
+        }
+    }
+
+    /// Returns whether text input settings apply to this window now.  `SDL2` has one setting for
+    /// the process, so with several windows it follows the one with the keyboard focus.
+    fn has_keyboard(&self) -> bool {
+        !self.context.has_several() || self.canvas.window().has_input_focus()
+    }
+
+    /// Returns whether the cursor is this window's to change: with several windows, only the one
+    /// under the mouse may.
+    fn has_mouse(&self) -> bool {
+        !self.context.has_several() || self.canvas.window().has_mouse_focus()
+    }
+
+    /// Turns `SDL2`'s text input on or off as the engine last asked, and places its candidate
+    /// window.
+    fn apply_text_input(&mut self) {
+        if self.text_input_active == Some(true) {
+            self.text_input.start();
+
+            if self.text_input_purpose.is_password() {
+                password_input::input_method_off(
+                    &self.text_input,
+                    &mut self.context.pump.borrow_mut(),
+                );
+            }
+
+            if let Some(rect) = self.text_input_rect {
+                self.text_input.set_rect(to_sdl_rect(rect));
+            }
+        } else {
+            self.text_input.stop();
+        }
+    }
+
+    /// Shows the pointer the engine last asked for.
+    fn apply_pointer(&mut self) {
+        let mouse = self.context.sdl.mouse();
+
+        if let Some(request) = &self.pointer_request
+            && let Err(error) = self.pointer.apply(&mouse, request)
+        {
+            self.report(Error::backend(format!("pointer: {error}")));
+        }
+    }
+
+    /// Takes over the cursor and text input when the mouse or the keyboard focus comes to this
+    /// window from another one.
+    ///
+    /// # Arguments
+    ///
+    /// * `events` - The window's events.
+    fn follow_focus(&mut self, events: &[Event]) {
+        if !self.context.has_several() {
+            return;
+        }
+
+        let saw = |wanted: &WindowEvent| {
+            events.iter().any(
+                |event| matches!(event, Event::Window { win_event, .. } if win_event == wanted),
+            )
+        };
+
+        if saw(&WindowEvent::FocusGained) {
+            self.apply_text_input();
+        }
+
+        if saw(&WindowEvent::Enter) {
+            self.apply_pointer();
+        }
     }
 
     /// Saves the last composed frame (what the window shows once it is presented) as an image.
@@ -761,18 +798,7 @@ impl Backend for Sdl2Backend {
     /// every [`WATCH_INTERVAL`](crate::preferences::WATCH_INTERVAL); [`Backend::poll_events`]
     /// delivers each change.  A second call only reads them again.
     fn watch_system_preferences(&mut self) -> Option<SystemPreferences> {
-        let now = read_system_preferences();
-
-        if self.preferences.is_none() {
-            self.preferences = PreferenceWatch::start(
-                now,
-                WATCH_INTERVAL,
-                read_system_preferences,
-                self.waker.clone(),
-            );
-        }
-
-        Some(now)
+        Some(self.context.watch_preferences())
     }
 
     /// A failure is reported through [`Backend::take_notices`].
@@ -862,6 +888,10 @@ impl Backend for Sdl2Backend {
         }
     }
 
+    fn raise_window(&mut self) {
+        self.canvas.window_mut().raise();
+    }
+
     /// Shows the pointer as an `SDL2` hardware cursor (see [`crate::cursor`]).  A cursor that
     /// cannot be created is reported through [`Backend::take_notices`], and the previous one
     /// stays.
@@ -870,10 +900,10 @@ impl Backend for Sdl2Backend {
     ///
     /// * `pointer` - What to show.
     fn set_pointer(&mut self, pointer: &PointerRequest) {
-        let mouse = self.sdl.mouse();
+        self.pointer_request = Some(pointer.clone());
 
-        if let Err(error) = self.pointer.apply(&mouse, pointer) {
-            self.report(Error::backend(format!("pointer: {error}")));
+        if self.has_mouse() {
+            self.apply_pointer();
         }
     }
 
@@ -888,17 +918,7 @@ impl Backend for Sdl2Backend {
     }
 
     fn set_event_mask(&mut self, mask: EventMask) {
-        let before = types_to_disable(self.applied_mask);
-        let after = types_to_disable(mask);
-
-        for event_type in before.iter().filter(|t| !after.contains(t)) {
-            self.pump.enable_event(*event_type);
-        }
-
-        for event_type in after.iter().filter(|t| !before.contains(t)) {
-            self.pump.disable_event(*event_type);
-        }
-
+        self.context.set_mask(self.window_id, mask);
         self.applied_mask = mask;
     }
 
@@ -909,14 +929,10 @@ impl Backend for Sdl2Backend {
             TextInputPurpose::Text
         };
 
-        if active {
-            self.text_input.start();
+        self.text_input_active = Some(active);
 
-            if purpose.is_password() {
-                password_input::input_method_off(&self.text_input, &mut self.pump);
-            }
-        } else {
-            self.text_input.stop();
+        if self.has_keyboard() {
+            self.apply_text_input();
         }
     }
 
@@ -935,20 +951,29 @@ impl Backend for Sdl2Backend {
     }
 
     fn set_text_input_rect(&mut self, rect: Rect) {
-        self.text_input.set_rect(to_sdl_rect(rect));
+        self.text_input_rect = Some(rect);
+
+        if self.has_keyboard() {
+            self.text_input.set_rect(to_sdl_rect(rect));
+        }
     }
 
     fn poll_events(&mut self, wait: Option<Duration>) -> Vec<InputEvent> {
-        let mut raw = Vec::new();
+        let (mut raw, preferences) = match &self.inbox {
+            Some(inbox) => {
+                let inbox = std::mem::take(&mut *inbox.borrow_mut());
 
-        // A simulated reset is already waiting, so don't block for the timeout before it.
-        if let Some(wait) = wait.filter(|_| self.simulated.is_empty()) {
-            let ms = wait.as_millis().min(u32::MAX as u128) as u32;
+                (inbox.events, inbox.preferences)
+            }
+            None => {
+                // A simulated reset is already waiting, so don't block for the timeout before it.
+                let raw = self
+                    .context
+                    .poll(wait.filter(|_| self.simulated.is_empty()));
 
-            raw.extend(self.pump.wait_event_timeout(ms));
-        }
-
-        raw.extend(self.pump.poll_iter());
+                (raw, self.context.take_preferences())
+            }
+        };
 
         if !self.simulated.is_empty() {
             raw.splice(0..0, self.simulated.drain(..));
@@ -976,10 +1001,12 @@ impl Backend for Sdl2Backend {
                 )
             })
         {
-            password_input::input_method_off(&self.text_input, &mut self.pump);
+            password_input::input_method_off(&self.text_input, &mut self.context.pump.borrow_mut());
         }
 
-        let mouse = self.pump.mouse_state();
+        self.follow_focus(&raw);
+
+        let mouse = self.context.pump.borrow().mouse_state();
         let (w, h) = self.canvas.window().size();
         let context = InputContext {
             pointer: pushrod::geometry::point(mouse.x(), mouse.y()),
@@ -994,7 +1021,8 @@ impl Backend for Sdl2Backend {
             .iter()
             .any(|e| matches!(e, InputEvent::MouseDown { .. }))
         {
-            let keys = self.pump.keyboard_state();
+            let pump = self.context.pump.borrow();
+            let keys = pump.keyboard_state();
             let held = crate::input::scancode_modifiers(|code| keys.is_scancode_pressed(code));
 
             events = crate::input::with_modifiers(events, held);
@@ -1011,11 +1039,7 @@ impl Backend for Sdl2Backend {
             events.push(InputEvent::ScaleChanged(scale));
         }
 
-        if let Some(preferences) = self
-            .preferences
-            .as_ref()
-            .and_then(PreferenceWatch::take_change)
-        {
+        if let Some(preferences) = preferences {
             events.push(InputEvent::PreferencesChanged(preferences));
         }
 
@@ -1027,27 +1051,15 @@ impl Backend for Sdl2Backend {
         wait: Option<Duration>,
         live: &mut dyn FnMut(&mut dyn Backend, Vec<InputEvent>),
     ) -> Vec<InputEvent> {
-        let slot = Rc::clone(&self.live_slot);
+        let context = Rc::clone(&self.context);
         let backend: *mut Sdl2Backend = self;
 
-        // SAFETY: the lifetime is erased only while this call runs; both pointers are cleared
-        // before it returns, so the watch never sees them afterward.
-        let live: *mut LiveFn = unsafe {
-            std::mem::transmute(live as *mut (dyn FnMut(&mut dyn Backend, Vec<InputEvent>) + '_))
-        };
-
-        slot.backend.set(Some(backend));
-        slot.live.set(Some(live));
-
-        let events = self.poll_events(wait);
-
-        slot.backend.set(None);
-        slot.live.set(None);
-
-        // Back in Rust: the application's panic from the live-resize watch continues unwinding.
-        slot.resume_panic();
-
-        events
+        context.gather(
+            // SAFETY: the closure runs only inside `poll_events`, on this thread, while it is
+            // blocked in `SDL2` and uses nothing of the backend; `self` outlives the call.
+            &mut |_, events| live(unsafe { &mut *backend }, events),
+            || self.poll_events(wait),
+        )
     }
 
     fn set_fonts(&mut self, fonts: pushrod::font::FontRegistry) {
@@ -1055,7 +1067,7 @@ impl Backend for Sdl2Backend {
     }
 
     fn waker(&self) -> Option<Waker> {
-        self.waker.clone()
+        self.context.waker.clone()
     }
 
     fn measure(&mut self, measure: &mut dyn FnMut(&mut dyn Painter)) {
@@ -1342,7 +1354,8 @@ impl Backend for Sdl2Backend {
     ///
     /// `true` while Caps Lock is on.
     fn caps_lock(&self) -> bool {
-        self.sdl
+        self.context
+            .sdl
             .keyboard()
             .mod_state()
             .intersects(sdl2::keyboard::Mod::CAPSMOD)
@@ -1391,49 +1404,9 @@ impl Backend for Sdl2Backend {
     }
 }
 
-/// Opens a window and runs the application until the window is closed or a callback calls
-/// `shutdown`.
-///
-/// # Arguments
-///
-/// * `engine` - The engine holding the `Widget`s and callbacks.
-/// * `settings` - How to create the window.
-/// * `state` - The application state, passed to every callback.
-///
-/// # Returns
-///
-/// The application state, after the last callback has run.
-///
-/// # Errors
-///
-/// Returns [`Error::Backend`] if the window cannot be created (see [`Sdl2Backend::new`]).
-/// Failures after that point do not stop the loop; they arrive as
-/// [`EngineEvent::Error`](pushrod::event::EngineEvent::Error).
-pub fn run<S>(mut engine: Engine<S>, settings: WindowSettings, state: S) -> Result<S, Error> {
-    let mut backend = Sdl2Backend::new(&settings)?;
-
-    log::info!(
-        target: crate::LOG_TARGET,
-        "[backend::run] Starting the event loop"
-    );
-    log::debug!(
-        target: crate::LOG_TARGET,
-        "[backend::run] Window: {}",
-        settings.title
-    );
-
-    let state = engine.run(&mut backend, state);
-
-    log::info!(
-        target: crate::LOG_TARGET,
-        "[backend::run] Event loop stopped"
-    );
-
-    Ok(state)
-}
-
-/// Opens a window and starts an application-driven event loop, as an alternative to [`run`] and
-/// callbacks.  Pass the result to [`Engine::next_event`].
+/// Opens a window and starts an application-driven event loop, as an alternative to [`run`](crate::run) and
+/// callbacks.  Pass the result to [`Engine::next_event`].  For several windows, use
+/// [`Application::next_event`](crate::Application::next_event).
 ///
 /// # Arguments
 ///
@@ -1456,68 +1429,4 @@ pub fn event_loop<S>(engine: &mut Engine<S>, settings: WindowSettings) -> Result
     );
 
     Ok(engine.event_loop(Box::new(backend)))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A window resize, as `SDL2` hands it to an event watch.
-    fn resize_event() -> Event {
-        Event::Window {
-            timestamp: 0,
-            window_id: 1,
-            win_event: WindowEvent::SizeChanged(10, 10),
-        }
-    }
-
-    /// A watch whose slot holds a live closure and a stand-in backend pointer; the closure
-    /// panics.  The backend pointer is never dereferenced because the closure panics first.
-    fn watch_with_panicking_closure() -> (LiveResize, Box<LiveFn>) {
-        let slot = Rc::new(LiveSlot::default());
-        let watch = LiveResize {
-            slot,
-            thread: thread::current().id(),
-        };
-        let closure: Box<LiveFn> = Box::new(|_, _| panic!("app panic"));
-
-        (watch, closure)
-    }
-
-    #[test]
-    fn the_watch_keeps_the_applications_panic_instead_of_unwinding_into_sdl() {
-        let (mut watch, mut closure) = watch_with_panicking_closure();
-        let mut backend = std::mem::MaybeUninit::<Sdl2Backend>::uninit();
-        let closure_ptr: *mut LiveFn = &mut *closure;
-
-        // SAFETY: only the lifetime bound is erased, as `poll_events_live` does; the closure
-        // outlives this test body.
-        let closure_ptr: *mut LiveFn = unsafe { std::mem::transmute(closure_ptr) };
-
-        watch.slot.backend.set(Some(backend.as_mut_ptr()));
-        watch.slot.live.set(Some(closure_ptr));
-
-        // The watch returns normally: this is the C frame, which must never see an unwind.
-        watch.callback(resize_event());
-
-        assert!(!watch.slot.busy.get(), "the watch can run again");
-        assert!(watch.slot.panic.borrow().is_some(), "the panic is kept");
-
-        // A second resize before the poll returns does not run the closure again.
-        watch.callback(resize_event());
-
-        let resumed = catch_unwind(AssertUnwindSafe(|| watch.slot.resume_panic()));
-        let payload = resumed.expect_err("the panic resumes in Rust");
-
-        assert_eq!(payload.downcast_ref::<&str>(), Some(&"app panic"));
-        assert!(
-            watch.slot.panic.borrow().is_none(),
-            "the panic resumes once"
-        );
-    }
-
-    #[test]
-    fn resuming_without_a_panic_does_nothing() {
-        LiveSlot::default().resume_panic();
-    }
 }

@@ -34,6 +34,9 @@
 //! let clicks = run(engine, WindowSettings::new("My app", size(400, 300)), 0);
 //! ```
 //!
+//! An application with several windows creates an [`Application`] instead and opens each window
+//! with its own engine; all of them share one state.
+//!
 //! ## Cargo features
 //!
 //! | Feature | Effect | Needs on the build machine |
@@ -75,8 +78,10 @@
 #![cfg_attr(not(test), deny(clippy::print_stdout, clippy::print_stderr))]
 
 mod alpha;
+mod application;
 mod backend;
 mod compositor;
+mod context;
 pub mod cursor;
 mod drawable;
 pub mod font;
@@ -88,15 +93,18 @@ pub mod preferences;
 pub mod scale;
 pub mod texture;
 pub mod ttf_layout;
+mod windows;
 
 /// The `log` target of this crate's messages, so `RUST_LOG=pushrod=debug` selects them with the
 /// rest of Pushrod.
 pub(crate) const LOG_TARGET: &str = "pushrod::sdl2";
 
-pub use backend::{Sdl2Backend, WindowSettings, event_loop, run};
+pub use application::{Application, run};
+pub use backend::{Sdl2Backend, WindowSettings, event_loop};
 pub use image_cache::{ImageCache, ImageLimits};
 pub use painter::Sdl2Painter;
 pub use ttf_layout::TtfLayout;
+pub use windows::Sdl2Windows;
 
 /// The `sdl2` crate, re-exported because this backend's lower-level API (the painter, the image
 /// and texture caches) takes and returns its types: code that reaches below [`Sdl2Backend`]

@@ -163,4 +163,5 @@ Copy `en.txt` to the language's code (`it.txt`), translate the text after each `
 - [Text field](../widgets/text-field.md): numeric fields.
 - [Text and fonts](../concepts/text-and-fonts.md): fonts with the characters your languages need.
 - [Engine events](../events/engine-events.md): `LocaleChanged` and `StringChanged`.
+- [Multiple windows](../concepts/multiple-windows.md#the-locale-is-shared): every window shares the locale.
 - API reference: `pushrod::locale` (`Locale`, `current`, `Weekday`, `DateOrder`), `Engine::set_locale`, `Engine::locale`, `Engine::set_string`, `Ui::set_locale`, `Widget::locale_changed`, `Backend::system_locale`, `pushrod_widgets::strings`.

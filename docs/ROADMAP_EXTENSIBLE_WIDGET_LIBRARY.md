@@ -71,14 +71,14 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 
 **Decisions.**
 
-- **Multiple windows** ship in 1.x (1.16 (#82)); 1.0 settles only the API shape (1.36 (#484)) so they can be added without breaking changes.
+- **Multiple windows** shipped in 1.0.43 (1.16 (#82)); 1.0 settled only the API shape (1.36 (#484)) so they could be added without breaking changes.
 - **SDL3** is a separate backend crate in a 1.x (10.5 (#135)). SDL3 itself is stable; the backend waits for the Rust bindings (the `sdl3` crate is still migrating; `sdl3-sys` is an option). The backend trait grows only through methods with default implementations.
 - **no_std** is dropped: the core requires `std` (10.3 (#107), closed as not planned).
 - **Form file format** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters ([`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
 - **Accessibility:** the screen-reader adapters for each platform come in 1.x. The API freeze review (#485) confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take them without changing.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469, done), system preferences 8.3 (#470, done), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469, done), system preferences 8.3 (#470, done), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82, done), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
 
 ## Epics
 
@@ -685,6 +685,8 @@ Like every widget, it can also receive application-defined custom events in `han
 **Documentation.** Docusaurus page: `pushrod-docs/docs/concepts/multiple-windows.md` ("Multiple windows", Concepts, new). Guides: Windows section. Rustdoc: Window API. Examples: Example with a second window. Screenshots: n/a.
 
 **Design.** Implement against [`docs/specs/windows.md`](specs/windows.md) (1.36 (#484)), which settles the shape for 1.0: `pushrod_sdl2::Application<S>` owns the windows and the state, `pushrod::window::WindowId`, `Ui::window()` and `Ui::app()`, `EngineEvent::WindowOpened` and `WindowClosed`, `Application::set_quit_on_last_window_closed`, and a separate-window dialog opened with a parent. `pushrod_sdl2::run` and `event_loop` stay the one-window case with the same signatures, and events gain no window field, so it ships in 1.x without breaking changes.
+
+**Status:** done (#82). `pushrod::window` has `WindowId`, `WindowOptions`, `App` (from `Ui::app`: `open_window`, `window`, `windows`, `close_window`), `WindowSet` (the loop, for any `WindowSystem`), and `HeadlessWindows` for tests; `pushrod_sdl2::Application` is the SDL2 application, and `run` its one-window form. `open_window` takes the new window's `Engine` and its settings. Events: `WindowOpened`, `WindowClosed`. Tests: `tests/windows.rs`, `tests/conformance/windows.rs`, `pushrod-sdl2/tests/windows.rs`. Example: `pushrod-sdl2/examples/multiple_windows.rs`. Docs: `pushrod-docs/docs/concepts/multiple-windows.md`.
 
 ### 1.17 (#104): Per-state appearance: colors, border, and font for each visual state
 

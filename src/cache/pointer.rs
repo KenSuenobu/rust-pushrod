@@ -441,6 +441,15 @@ impl WidgetCache {
         self.busy_for(target) == Busy::Wait
     }
 
+    /// Returns whether a mouse button pressed in the window is still held.
+    ///
+    /// # Returns
+    ///
+    /// `true` from a press until its release.
+    pub(crate) fn is_pressing(&self) -> bool {
+        self.captured_widget_id.is_some()
+    }
+
     /// Remembers the shape of the region a button was pressed on, so it stays while the press
     /// lasts.
     ///

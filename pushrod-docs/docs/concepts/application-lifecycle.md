@@ -52,7 +52,7 @@ Without a close callback, closing the window stops the engine at once. With `eng
 | `CloseDecision::Close` | Allows the close. The window closes when every callback answers `Close`. |
 | `CloseDecision::Stay` | Vetoes. The application keeps running and the engine emits `EngineEvent::CloseVetoed`. One `Stay` is enough. |
 
-`ui.quit()` stops the engine immediately, bypassing the callbacks. A callback that asks a question with an alert returns `Stay`, and the alert's answer calls `ui.quit()`:
+`ui.quit()` ends the application immediately, bypassing the callbacks. With [several windows](./multiple-windows.md), it closes all of them, while `ui.shutdown()` closes only the callback's own. A callback that asks a question with an alert returns `Stay`, and the alert's answer calls `ui.quit()`:
 
 ```rust
 use pushrod::engine::{CloseDecision, Engine};
