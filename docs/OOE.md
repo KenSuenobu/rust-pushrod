@@ -520,7 +520,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
-| 205 | ⬜ [#208](https://github.com/KenSuenobu/rust-pushrod/issues/208) | 8.1 · `chassis` | ? | Hello, Chassis |
+| 205 | ✅ [#208](https://github.com/KenSuenobu/rust-pushrod/issues/208) | 8.1 · `chassis` | ? | Hello, Chassis |
 | 206 | ⬜ [#209](https://github.com/KenSuenobu/rust-pushrod/issues/209) | 8.2 · `chassis` | ? | Temperature converter |
 | 207 | ⬜ [#210](https://github.com/KenSuenobu/rust-pushrod/issues/210) | 8.3 · `chassis` | ? | Tip calculator |
 | 208 | ⬜ [#211](https://github.com/KenSuenobu/rust-pushrod/issues/211) | 8.4 · `chassis` | ? | Settings dialog |
@@ -3817,10 +3817,10 @@ Example projects built with Chassis once it reaches the MVP: small, complete app
 
 **Show on video:**
 
-- [ ] Created and maintained in Chassis (no hand-edited generated code)
-- [ ] CI regenerates with `chassis generate`, builds, and runs a scripted test through `Engine::dispatch` on the headless backend
+- [x] Created and maintained in Chassis (no hand-edited generated code)
+- [x] CI regenerates with `chassis generate`, builds, and runs a scripted test through `Engine::dispatch` on the headless backend
 - [ ] Golden screenshots match the mockup
-- [ ] README lists the Chassis and Pushrod features it exercises
+- [x] README lists the Chassis and Pushrod features it exercises
 
 ### Step 206: Temperature converter
 
