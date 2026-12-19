@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.48] - 2026-12-19
+
+### Added
+
+- [#208] Hello, Chassis: the smallest Chassis example project, in examples/chassis/hello [kenji]
+
 ## [1.0.47] - 2026-12-19
 
 ### Added
