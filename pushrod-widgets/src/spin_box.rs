@@ -411,7 +411,9 @@ impl Composite for SpinBox {
                     let typed = cache.get_as::<TextField>(field).and_then(Self::read);
 
                     if let Some(number) = typed {
-                        self.value = self.clamp(number);
+                        let scale = 10f64.powi(self.decimals as i32);
+
+                        self.value = self.clamp((number * scale).round() / scale);
                     }
 
                     // Either way the field shows the value again: clamped, or restored.

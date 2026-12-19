@@ -273,6 +273,27 @@ fn typed_values_clamp_when_editing_finishes() {
 }
 
 #[test]
+fn typed_values_round_to_the_decimals() {
+    let (mut engine, id, parts) = engine_with(SpinBox::new(0.0, 50.0).value(3.0));
+    let mut count = 0;
+
+    assert!(engine.widgets().set_focus(parts.field));
+    draw(&mut engine);
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(parts.field)
+        .unwrap()
+        .set_text("5.5");
+    engine.dispatch(key(Key::Return), &mut count);
+    settle(&mut engine, &mut count);
+
+    // With no decimals, the value is the rounded number the field shows.
+    assert_eq!(value_of(&mut engine, id), 6.0);
+    assert_eq!(field_text(&mut engine, parts), "6");
+    assert_eq!(count, 1);
+}
+
+#[test]
 fn set_value_clamps_and_emits_nothing() {
     let (mut engine, id, parts) = engine_with(SpinBox::new(0.0, 10.0).decimals(1));
     let mut count = 0;
