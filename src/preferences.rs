@@ -34,6 +34,8 @@
 //! not.  An application follows all of them by default; it removes any with
 //! [`Engine::follow_preferences`](crate::engine::Engine::follow_preferences).
 //!
+//! [`system`] reads the preferences from each platform, for backends to use.
+//!
 //! # Examples
 //!
 //! ```rust
@@ -56,6 +58,8 @@
 //! assert!(engine.high_contrast());
 //! assert_eq!(engine.text_scale_percent(), 100);
 //! ```
+
+pub mod system;
 
 use crate::appearance::StateStyle;
 use crate::color::Color;

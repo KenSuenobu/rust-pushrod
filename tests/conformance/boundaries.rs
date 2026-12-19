@@ -97,7 +97,13 @@ fn the_core_crate_depends_on_no_backend_or_widget_library() {
     let names = dependencies(&root().join("Cargo.toml"));
 
     assert!(!names.is_empty(), "the manifest was not read");
-    for forbidden in ["sdl2", "pushrod-sdl2", "pushrod-widgets"] {
+    for forbidden in [
+        "sdl2",
+        "sdl3",
+        "pushrod-sdl2",
+        "pushrod-sdl3",
+        "pushrod-widgets",
+    ] {
         assert!(!names.iter().any(|name| name == forbidden), "{forbidden}");
     }
 }
@@ -110,7 +116,13 @@ fn the_core_source_never_uses_a_backend_or_widget_crate() {
 
     assert!(!lines.is_empty());
     for (file, line) in lines {
-        for forbidden in ["sdl2", "pushrod_widgets", "pushrod_sdl2"] {
+        for forbidden in [
+            "sdl2",
+            "sdl3",
+            "pushrod_widgets",
+            "pushrod_sdl2",
+            "pushrod_sdl3",
+        ] {
             assert!(
                 !line.contains(forbidden),
                 "{} mentions {forbidden}: {line}",

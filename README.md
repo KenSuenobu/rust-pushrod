@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/KenSuenobu/rust-pushrod/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KenSuenobu/rust-pushrod/actions/workflows/ci.yml)
 
-Pushrod is a library that uses the SDL2 library to interact with the operating system, and uses
+Pushrod is a library that uses the SDL2 or SDL3 library to interact with the operating system, and uses
 OpenGL for the drawing layer.
 
 Pushrod is a fun personal project.  Use it if it's useful for you.  I put a lot of time and
@@ -12,7 +12,7 @@ effort into this library, so hopefully you'll find some use for it!
 
 The documentation site is <https://pushrod.nobudata.com>, built from [`pushrod-docs/`](pushrod-docs/) (Docusaurus). It has a five-minute quick start, guides for creating applications, handling events, and creating widgets, and a page for every widget. To preview it: `cd pushrod-docs && npm install && npm start`.
 
-The API reference is on docs.rs: [`pushrod`](https://docs.rs/pushrod), [`pushrod-widgets`](https://docs.rs/pushrod-widgets), [`pushrod-sdl2`](https://docs.rs/pushrod-sdl2). Release notes are in [`CHANGELOG.md`](CHANGELOG.md). To report a vulnerability privately, see [`SECURITY.md`](SECURITY.md).
+The API reference is on docs.rs: [`pushrod`](https://docs.rs/pushrod), [`pushrod-widgets`](https://docs.rs/pushrod-widgets), [`pushrod-sdl2`](https://docs.rs/pushrod-sdl2), [`pushrod-sdl3`](https://docs.rs/pushrod-sdl3). Release notes are in [`CHANGELOG.md`](CHANGELOG.md). To report a vulnerability privately, see [`SECURITY.md`](SECURITY.md).
 
 ## Summary
 
@@ -35,13 +35,14 @@ the `OBJECT` tree of a GEM resource.  This keeps forms simple to save, load, and
 
 ## Crates
 
-Pushrod is a Cargo workspace with three crates, published to crates.io with matching versions:
+Pushrod is a Cargo workspace with four crates, published to crates.io with matching versions:
 
 | Crate | What it contains |
 |---|---|
 | [`pushrod`](src/lib.rs) (this directory) | The core: engine, widget tree and IDs, events and callbacks, `paint` helpers, texture and font caches. No widgets except the window's root. |
 | [`pushrod-widgets`](pushrod-widgets/) | The standard widgets: simple, flat, and predictable. |
 | [`pushrod-sdl2`](pushrod-sdl2/) | The SDL2 backend: window, input, GPU textures, and text. |
+| [`pushrod-sdl3`](pushrod-sdl3/) | The SDL3 backend, used in place of `pushrod-sdl2`. |
 
 ```toml
 [dependencies]
@@ -50,8 +51,8 @@ pushrod-widgets = "1.0"
 pushrod-sdl2 = "1.0"
 ```
 
-SDL2 lives in its own backend crate, `pushrod-sdl2`, so the core and the widgets don't depend on
-SDL at all and an SDL3 backend can drop in later. Tests can use the core's `HeadlessBackend`, which
+Each backend is a crate of its own, so the core and the widgets don't depend on SDL at all. To run on
+SDL3, depend on `pushrod-sdl3` instead of `pushrod-sdl2` and call `pushrod_sdl3::run`. Tests can use the core's `HeadlessBackend`, which
 needs no display.
 
 `pushrod-widgets` uses only the core's public API, so another widget library can extend it or
@@ -133,7 +134,7 @@ Pushrod requires Rust 1.100 or newer (edition 2024).
 
 ## Stability and versioning
 
-`pushrod`, `pushrod-widgets`, and `pushrod-sdl2` are released together and follow
+`pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and `pushrod-sdl3` are released together and follow
 [semantic versioning](https://semver.org/): from 1.0, nothing public breaks until 2.0, and
 `cargo semver-checks` runs in CI against the latest release on crates.io.
 

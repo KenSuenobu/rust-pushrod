@@ -6,8 +6,8 @@ description: How the changelog is written, which Cargo metadata the published cr
 
 # Changelog, Cargo metadata, and crates.io release
 
-Pushrod is published to crates.io as three crates: `pushrod`, `pushrod-widgets`, and
-`pushrod-sdl2`. They are released together and always have the same version, so an application
+Pushrod is published to crates.io as four crates: `pushrod`, `pushrod-widgets`,
+`pushrod-sdl2`, and `pushrod-sdl3`. They are released together and always have the same version, so an application
 can't mix a core from one release with widgets from another. This page covers the changelog, the
 Cargo metadata, the checks that run on every pull request, and how a release is published.
 
@@ -40,7 +40,7 @@ Each published crate's `Cargo.toml` carries the metadata crates.io and docs.rs s
 
 | Field | Value |
 |---|---|
-| `version` | The same for all three crates, such as `0.1.0` |
+| `version` | The same for all four crates, such as `0.1.0` |
 | `description` | One line saying what the crate contains |
 | `license` | `Apache-2.0` (from the workspace) |
 | `repository` | `https://github.com/KenSuenobu/rust-pushrod` (from the workspace) |
@@ -48,13 +48,17 @@ Each published crate's `Cargo.toml` carries the metadata crates.io and docs.rs s
 | `documentation` | The crate's docs.rs page, such as `https://docs.rs/pushrod` |
 | `readme` | The crate's `README.md`, shown on its crates.io page |
 
-Every dependency between the three crates names both a path and the shared version, for example
+Every dependency between the crates names both a path and the shared version, for example
 `pushrod = { path = "..", version = "0.1.0" }`. The path is used inside the workspace, and the
 version is used once the crate is on crates.io.
 
-`[package.metadata.docs.rs]` in `pushrod` and `pushrod-sdl2` turns on the `parley` feature, so the
+`[package.metadata.docs.rs]` in `pushrod` and both backends turns on the `parley` feature, so the
 API reference on docs.rs includes the optional Parley text engine. The `bundled` feature is left
-off because it compiles SDL2 with CMake.
+off (for `pushrod-sdl3`, with `no-default-features`) because it compiles SDL with CMake.
+
+Some tests and the example of `pushrod-sdl3` are built from files of `pushrod-sdl2`, so both backends
+are tested against the same code and images. They need the repository: they don't build from the
+published package alone.
 
 `pushrod-doc-samples` has `publish = false`. It only compiles the documentation's code samples and
 is never published.
@@ -97,13 +101,14 @@ flowchart TD
   publish --> core[pushrod]
   core --> widgets[pushrod-widgets]
   widgets --> sdl2[pushrod-sdl2]
-  sdl2 --> tag[Tag the commit vX.Y.Z]
+  sdl2 --> sdl3[pushrod-sdl3]
+  sdl3 --> tag[Tag the commit vX.Y.Z]
   check -- fails --> stop[Nothing is published]
   test -- fails --> stop
   dry -- fails --> stop
 ```
 
-1. **Open a pull request** that sets `version` in all three crates, and in every dependency
+1. **Open a pull request** that sets `version` in all four crates, and in every dependency
    between them, to the new version.
 2. **In the same pull request, add** a `## [X.Y.Z] - YYYY-MM-DD` heading to `CHANGELOG.md`, below
    an empty `## [Unreleased]`, with the new entries and any still waiting under `Unreleased`.
@@ -119,8 +124,8 @@ flowchart TD
    finished building its API reference (usually within an hour).
 
 `cargo publish --workspace` uploads the crates in dependency order: `pushrod`, then
-`pushrod-widgets`, then `pushrod-sdl2`. `pushrod-sdl2` comes last because its tests and examples
-use `pushrod-widgets`, and crates.io rejects a crate whose dependencies, including
+`pushrod-widgets`, then `pushrod-sdl2` and `pushrod-sdl3`. The backends come last because their tests
+and examples use `pushrod-widgets`, and crates.io rejects a crate whose dependencies, including
 dev-dependencies, aren't published yet.
 
 The workflow authenticates with the repository secret `CARGO_REGISTRY_TOKEN`, a crates.io API token
@@ -135,8 +140,8 @@ requests never do.
 | 0.2 | Forms: form files, the widget registry, and resources |
 | 1.0 | After the MVP has been used in real applications |
 
-The crate name `pushrod-sdl3` is not reserved yet. It is published with the SDL3 backend, not as a
-placeholder.
+`pushrod-sdl3` is published from 1.0.46 on. Once its first release is on crates.io, add it to the
+**Semver checks** job in `ci.yml`, which compares each crate with its latest release.
 
 ### If a release goes wrong
 
@@ -150,5 +155,6 @@ the rest by hand, in order, from the merge commit, then push the tag:
 ```bash
 cargo publish -p pushrod-widgets
 cargo publish -p pushrod-sdl2
+cargo publish -p pushrod-sdl3
 git tag v0.1.0 && git push origin v0.1.0
 ```

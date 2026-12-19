@@ -6,7 +6,7 @@ title: Introduction
 
 # Pushrod
 
-Pushrod is a small, simple GUI library for Rust. It uses SDL2 for graphics and input, draws every widget itself into a GPU texture (its own, or its parent's for small widgets that rarely change), and composes each frame by copying those textures to the screen.
+Pushrod is a small, simple GUI library for Rust. It uses SDL2 or SDL3 for graphics and input, draws every widget itself into a GPU texture (its own, or its parent's for small widgets that rarely change), and composes each frame by copying those textures to the screen.
 
 ![A Pushrod window with a label and a button](/img/screenshots/quick-start.png)
 

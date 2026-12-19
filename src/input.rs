@@ -294,7 +294,7 @@ pub enum InputEvent {
 /// | SDL2 on Windows | Input method on | Input method detached from the window; typed keys still arrive as plain text |
 /// | SDL2 on macOS | Input method on | Input method left on (SDL2 can't turn it off); secure event input, on for `PasswordHidden`, limits typing to Roman input sources |
 /// | SDL2 on Linux (X11 with IBus or Fcitx) | Input method on | Input method left on (SDL2 can't turn it off without losing text); no caret rectangle |
-/// | SDL3 (planned, #135) | `SDL_TEXTINPUT_TYPE_TEXT` | `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN` or `..._VISIBLE` |
+/// | SDL3 | `SDL_TEXTINPUT_TYPE_TEXT` | `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN` or `..._VISIBLE`; what SDL3 doesn't pass on (Windows, macOS, X11) is handled as under SDL2 |
 ///
 /// See the "Password fields: SDL2 and SDL3" section of the Text input and IME guide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

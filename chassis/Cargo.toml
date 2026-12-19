@@ -1,6 +1,6 @@
 [package]
 name = "chassis"
-version = "0.1.65"
+version = "0.1.66"
 description = "Chassis, the visual form designer for Pushrod"
 edition.workspace = true
 rust-version.workspace = true
@@ -18,11 +18,11 @@ name = "chassis"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.45" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.46" }
 chassis-code-editor = { path = "../chassis-code-editor", version = "0.1.9" }
 clap = { version = "4", features = ["derive"] }
-pushrod = { path = "..", version = "1.0.45" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.45" }
+pushrod = { path = "..", version = "1.0.46" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.46" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.7" }
 serde_json = "1.0.150"
 toml_edit = "0.25"
@@ -30,9 +30,9 @@ tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
 
 [dev-dependencies]
-# The golden-image test reads and writes PNGs with SDL2_image (through Pushrod's harness,
+# The golden-image test reads PNGs (through Pushrod's harness,
 # `pushrod-sdl2/tests/support/golden.rs`).
-sdl2 = { version = "0.38", features = ["image"] }
+png = "0.18"
 # The example widget library, to show that a library's types appear in the widget palette.
 acme-widgets = { path = "../examples/widget-library" }
 # The tutorial test compares the form it builds with the Showcase's Button page.

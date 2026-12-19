@@ -53,7 +53,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 - **What holds the tag:** #484, #68, #485 (last), the checks by hand below, and any open `1.0-blocker` issue. Steps 151 to 153 and 160 to 163 only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1 and doesn't hold the tag.
 - **Hardening:** a bug found before the tag holds it only when it is labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). Every other bug goes to 1.0.1.
 - **Multiple windows:** the application and window API is settled for 1.0 ([#484](https://github.com/KenSuenobu/rust-pushrod/issues/484)); multiple windows shipped in 1.0.43 (step 217, #82).
-- **SDL3:** a separate backend crate (`pushrod-sdl3`, step 220, #135) in a 1.x. SDL3 itself is stable; the backend waits for the Rust bindings (the `sdl3` crate is still migrating; `sdl3-sys` is an option). The backend trait grows only through methods with default implementations, so adding it doesn't break 1.0.
+- **SDL3:** a separate backend crate, `pushrod-sdl3`, shipped in 1.0.46 (step 220, #135). The backend trait grows only through methods with default implementations, so adding it didn't break 1.0.
 - **no_std:** dropped. The core requires `std` (step 219, #107, closed as not planned).
 - **Form file format:** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters (see [`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
 - **Semver:** an API freeze review closes the release ([#485](https://github.com/KenSuenobu/rust-pushrod/issues/485)), and `cargo semver-checks` runs in CI from 1.0 on. The review also confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take platform screen-reader adapters in 1.x without changing.
@@ -135,7 +135,7 @@ flowchart LR
    5. Chassis M4, inspector, events, and code: 188 to 197, then the bug fixes 322 (#582, black canvas on launch) and 323 (#583, misplaced context menu), then checkpoint 198.
    6. 199 log view, which build and run needs.
    7. Chassis M5, build, run, and release: 200 to 203, then checkpoint 204, **Chassis MVP released**.
-5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 220 (#135, SDL3 backend), 253 (#49) and 255 (#253); 131 to 133, 155, 217 (#82, multiple windows) and 254 (#53, combo box) are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 220 must land before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
+5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open is 253 (#49); 131 to 133, 155, 217 (#82, multiple windows), 220 (#135, SDL3 backend), 254 (#53, combo box) and 255 (#253, extra widgets gallery) are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP; 220 unblocks steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
 
 ### Pushrod 1.1 (milestone **Pushrod 1.1**)
 
@@ -259,7 +259,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
-| 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
+| 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
 | 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
 | 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ✅ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
@@ -539,7 +539,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 218 | ⬜ [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | 6.8 · `pushrod` | ? | Bind actions by name from form files |
 | 219 | ⬜ [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) | 10.3 · `pushrod` | ? | no_std + alloc core crate (dropped: closed as not planned) |
-| 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
+| 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
 | 221 | ⬜ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | Rich text view (formatted, read-only) |
 | 222 | ⬜ [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | 1.5 · `chassis` | ? | Workspace settings |
 | 223 | ⬜ [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | 2.7 · `chassis` | ? | Menu editor |
@@ -4048,12 +4048,13 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 **Show on video:**
 
-- [ ] The gallery and reference application run on SDL3 unchanged
-- [ ] Golden images match the SDL2 backend
-- [ ] pushrod-sdl2 keeps working; applications choose either
-- [ ] Text input parity: a password field on SDL3 starts text input with the password type, so no input method composes or shows candidates
-- [ ] The text input audit's headless tests (#438, #439, #441, #442) pass on both backends
-- [ ] The IME guide has an SDL2 vs SDL3 table for password fields
+- [x] The gallery and reference application run on SDL3 unchanged
+- [x] Golden images match the SDL2 backend
+- [x] pushrod-sdl2 keeps working; applications choose either
+- [x] Text input parity: a password field on SDL3 starts text input with the password type
+- [ ] No input method composes or shows candidates in it: check by hand on Windows, macOS and Linux with a Japanese input method
+- [x] The text input audit's headless tests (#438, #439, #441, #442) pass on both backends
+- [x] The IME guide has an SDL2 vs SDL3 table for password fields
 
 ### Step 221: Rich text view (formatted, read-only)
 
