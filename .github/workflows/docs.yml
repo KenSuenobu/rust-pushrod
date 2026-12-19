@@ -31,8 +31,8 @@ jobs:
       - name: Build the site (broken links fail the build)
         working-directory: pushrod-docs
         run: npm ci && npm run build
-      - name: Install SDL2
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - name: Install SDL2, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build the API reference
