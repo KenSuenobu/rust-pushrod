@@ -79,6 +79,8 @@ flowchart TD
 | `WidgetRendered { id }` | Widget `id` and its descendants were rendered to an image with `Engine::render_to_image`. See [Rendering widgets to images](../guides/rendering-to-images.md). |
 | `Started { callbacks }` | The `on_start` callbacks ran, once, before the first frame. See [Application lifecycle](../concepts/application-lifecycle.md). |
 | `CloseVetoed` | An `on_close_request` callback answered `CloseDecision::Stay`, so the window stays open. |
+| `WindowOpened` | This engine's window opened in an application, after `Started` and before its first frame. See [Multiple windows](../concepts/multiple-windows.md). |
+| `WindowClosed` | This engine's window closed. It is the last event the engine delivers. |
 | `StateSaved { path, widgets }` | The window and layout state was written to `path`, with `widgets` named widgets, on close or by `save_state`. See [Remembering window and layout state](../guides/remembering-state.md). |
 | `StateRestored { path, widgets, window }` | Remembered state was read from `path` and given back to `widgets` named widgets (and the window, when `window` is `true`), at start, after a form loaded, or by `restore_state`. Not sent before the first save. |
 | `PointerShapeChanged { shape }` | The pointer's shape changed. See [Pointer shapes](./pointer-shapes.md). |

@@ -76,7 +76,7 @@ use crate::geometry::{Point, Rect, Size};
 use crate::image::Image;
 use crate::input::{InputEvent, Key, Modifiers, MouseButton, TextInputPurpose};
 use crate::layout::LayoutDirection;
-use crate::locale::Locale;
+use crate::locale::{Locale, SharedChange};
 use crate::pointer::{Busy, CustomPointer, PointerRequest, PointerShape, PointerStyle};
 use crate::preferences::{Preferences, SystemPreferences};
 use crate::registry::{PropertyValue, WidgetRegistry};
@@ -87,6 +87,7 @@ use crate::text::{EditCommand, KeyBindings};
 use crate::timer::TimerSchedule;
 use crate::undo::{Command, TextEdit, UndoStack};
 use crate::widget::{Widget, WidgetId};
+use crate::window::{App, AppLink, WindowId};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
@@ -337,6 +338,8 @@ pub struct Ui<'a, S = ()> {
     title: &'a mut WindowTitle,
     layout_state: &'a mut StateStore,
     locale_chosen: &'a mut bool,
+    window: WindowId,
+    app: Option<&'a AppLink<S>>,
 }
 
 impl<S> std::fmt::Debug for Ui<'_, S> {
@@ -357,6 +360,43 @@ impl<S> std::fmt::Debug for Ui<'_, S> {
 }
 
 impl<'a, S> Ui<'a, S> {
+    /// Returns the ID of this callback's own window.  See [`Engine::window_id`].
+    ///
+    /// # Returns
+    ///
+    /// The window's ID.
+    pub fn window(&self) -> WindowId {
+        self.window
+    }
+
+    /// Returns the application, for opening, finding, and closing windows.
+    ///
+    /// The application owns its windows when it is started by a backend crate, such as
+    /// `pushrod_sdl2::run` or `pushrod_sdl2::Application`.  See the [`window`](crate::window)
+    /// module.
+    ///
+    /// # Returns
+    ///
+    /// The [`App`] handle.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::prelude::*;
+    /// use pushrod::window::WindowOptions;
+    ///
+    /// let mut engine: Engine = Engine::new(size(320, 200), 30);
+    ///
+    /// engine.on_click(0, |_, ui| {
+    ///     let palette = Engine::new(size(160, 240), 30);
+    ///
+    ///     ui.app().open_window(palette, WindowOptions::new("Palette", size(160, 240)));
+    /// });
+    /// ```
+    pub fn app(&mut self) -> App<'_, S> {
+        App::new(self.widgets, self.window, self.app)
+    }
+
     /// Returns the user interface's locale.  See [`Engine::locale`].
     ///
     /// # Returns
@@ -519,7 +559,7 @@ impl<'a, S> Ui<'a, S> {
 
         *self.locale_chosen = true;
 
-        Ok(change_locale(self.widgets, locale))
+        Ok(change_locale(self.widgets, self.window, locale))
     }
 
     /// Replaces one of Pushrod's own strings, or restores it, from a callback.  See
@@ -534,7 +574,7 @@ impl<'a, S> Ui<'a, S> {
     ///
     /// `true` if the replacement changed.
     pub fn set_string(&mut self, key: &str, text: Option<&str>) -> bool {
-        change_string(self.widgets, key, text)
+        change_string(self.widgets, self.window, key, text)
     }
 
     /// Returns a registered action.
@@ -1155,9 +1195,10 @@ impl<'a, S> Ui<'a, S> {
     /// The run loop finishes the current batch of events, then returns the application state from
     /// [`Engine::run`]; in the event-loop style, [`Engine::next_event`] returns `None`.
     ///
-    /// It concerns this callback's window only.  With one window, closing it ends the
-    /// application, so it is the same as [`quit`](Ui::quit).  When multiple windows arrive in a
-    /// 1.x release, the other windows keep running.
+    /// It concerns this callback's window only: the application's other windows keep running,
+    /// except the dialogs this window is the parent of, which close with it.  With one window,
+    /// closing it ends the application, so it is the same as [`quit`](Ui::quit).  The
+    /// [`Engine::on_close_request`] callbacks are not asked.
     pub fn shutdown(&mut self) {
         *self.running = false;
     }
@@ -1166,10 +1207,14 @@ impl<'a, S> Ui<'a, S> {
     /// it when the application has decided to quit, for example after the user chose *Don't
     /// Save*.
     ///
-    /// With one window it is the same as [`shutdown`](Ui::shutdown).  When multiple windows
-    /// arrive in a 1.x release, it closes every window, not only this callback's.
+    /// It closes every window, not only this callback's.  With one window it is the same as
+    /// [`shutdown`](Ui::shutdown).
     pub fn quit(&mut self) {
         self.shutdown();
+
+        if let Some(app) = self.app {
+            app.borrow_mut().quit = true;
+        }
     }
 
     /// Changes the window's title.  See [`Engine::set_window_title`].
@@ -1287,31 +1332,55 @@ impl<'a, S> Ui<'a, S> {
 /// # Arguments
 ///
 /// * `widgets` - The window's `Widget`s.
+/// * `window` - The window, so the application's other windows are told too.
 /// * `locale` - The new locale.
 ///
 /// # Returns
 ///
 /// `true` if the locale changed.
-fn change_locale(widgets: &mut WidgetCache, locale: Locale) -> bool {
+fn change_locale(widgets: &mut WidgetCache, window: WindowId, locale: Locale) -> bool {
     if crate::locale::current().tag() == locale.tag() {
         return false;
     }
 
     let new = locale.tag().to_string();
     let old = crate::locale::set_current(locale);
+    let change = SharedChange::Locale { old, new };
 
-    widgets.locale_changed(&old);
-    widgets.queue_event(Event::Engine(EngineEvent::LocaleChanged {
-        old: old.tag().to_string(),
-        new,
-    }));
-
-    // A `FromLocale` direction turns around between, say, English and Arabic.
-    let direction = widgets.layout_direction();
-
-    widgets.set_layout_direction(direction);
+    tell_change(widgets, &change);
+    crate::locale::note_change(window, change);
 
     true
+}
+
+/// Tells one window's `Widget`s of a change to the locale or to Pushrod's own strings, repaints
+/// them, and queues the engine event.
+///
+/// # Arguments
+///
+/// * `widgets` - The window's `Widget`s.
+/// * `change` - The change, already made.
+fn tell_change(widgets: &mut WidgetCache, change: &SharedChange) {
+    match change {
+        SharedChange::Locale { old, new } => {
+            widgets.locale_changed(old);
+            widgets.queue_event(Event::Engine(EngineEvent::LocaleChanged {
+                old: old.tag().to_string(),
+                new: new.clone(),
+            }));
+
+            // A `FromLocale` direction turns around between, say, English and Arabic.
+            let direction = widgets.layout_direction();
+
+            widgets.set_layout_direction(direction);
+        }
+        SharedChange::Text { key } => {
+            widgets.locale_changed(&crate::locale::current());
+            widgets.queue_event(Event::Engine(EngineEvent::StringChanged {
+                key: key.clone(),
+            }));
+        }
+    }
 }
 
 /// Replaces one of Pushrod's own strings or restores it, and tells and repaints the `Widget`s
@@ -1320,21 +1389,29 @@ fn change_locale(widgets: &mut WidgetCache, locale: Locale) -> bool {
 /// # Arguments
 ///
 /// * `widgets` - The window's `Widget`s.
+/// * `window` - The window, so the application's other windows are told too.
 /// * `key` - The string's key.
 /// * `text` - The replacement, or `None` for the built-in translation.
 ///
 /// # Returns
 ///
 /// `true` if the replacement changed.
-fn change_string(widgets: &mut WidgetCache, key: &str, text: Option<&str>) -> bool {
+fn change_string(
+    widgets: &mut WidgetCache,
+    window: WindowId,
+    key: &str,
+    text: Option<&str>,
+) -> bool {
     if !crate::locale::set_string_override(key, text) {
         return false;
     }
 
-    widgets.locale_changed(&crate::locale::current());
-    widgets.queue_event(Event::Engine(EngineEvent::StringChanged {
+    let change = SharedChange::Text {
         key: key.to_string(),
-    }));
+    };
+
+    tell_change(widgets, &change);
+    crate::locale::note_change(window, change);
 
     true
 }
@@ -1421,6 +1498,10 @@ pub struct Engine<S = ()> {
     resource_strings: Vec<String>,
     /// The installed event filters; see [`Engine::add_event_filter`].
     filters: Filters<S>,
+    /// The ID of the engine's window.
+    window: WindowId,
+    /// The application that owns the window, once it is opened in one.
+    app: Option<AppLink<S>>,
 }
 
 /// What the backend was last asked to show as the pointer, so it is asked again only when
@@ -1472,7 +1553,8 @@ impl<S> Engine<S> {
         let mut widget_cache = WidgetCache::default();
 
         // The locale and the replaced strings are per thread: start from `en-US` and the
-        // built-in text, not from an earlier engine's choices.
+        // built-in text, not from an earlier engine's choices.  The windows of one application
+        // share them, so a second window's engine leaves them alone.
         crate::locale::reset();
 
         widget_cache.set_primary_selection(DEFAULT_PRIMARY_SELECTION);
@@ -1526,7 +1608,21 @@ impl<S> Engine<S> {
             locale_chosen: false,
             resource_strings: Vec::new(),
             filters: Filters::default(),
+            window: WindowId::next(),
+            app: None,
         }
+    }
+
+    /// Returns the ID of the engine's window.
+    ///
+    /// Every engine has an ID of its own from the moment it is created, so an application can
+    /// note it before the window opens.  It is never reused.
+    ///
+    /// # Returns
+    ///
+    /// The ID, which [`Ui::window`] also returns in the engine's callbacks.
+    pub fn window_id(&self) -> WindowId {
+        self.window
     }
 
     /// Returns the font registry.
@@ -2163,6 +2259,8 @@ impl<S> Engine<S> {
                 title: &mut self.title,
                 layout_state: &mut self.layout_state,
                 locale_chosen: &mut self.locale_chosen,
+                window: self.window,
+                app: self.app.as_ref(),
             };
 
             callback(state, &mut ui);
@@ -2200,6 +2298,8 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            window: self.window,
+            app: self.app.as_ref(),
         };
 
         for callback in self.idle_callbacks.iter_mut() {
@@ -2393,6 +2493,10 @@ impl<S> Engine<S> {
 
         if let Some(title) = self.title.take_pending() {
             backend.set_title(&title);
+
+            if let Some(app) = &self.app {
+                app.borrow_mut().rename(self.window, &title);
+            }
         }
 
         self.flush_clipboard(backend);
@@ -4313,7 +4417,7 @@ impl<S> Engine<S> {
 
         self.locale_chosen = true;
 
-        Ok(change_locale(&mut self.widget_cache, locale))
+        Ok(change_locale(&mut self.widget_cache, self.window, locale))
     }
 
     /// Takes the operating system's locale from the backend when a run loop starts, unless the
@@ -4330,7 +4434,7 @@ impl<S> Engine<S> {
         if let Some(tag) = backend.system_locale() {
             match Locale::new(&tag) {
                 Ok(locale) => {
-                    change_locale(&mut self.widget_cache, locale);
+                    change_locale(&mut self.widget_cache, self.window, locale);
                 }
                 Err(error) => log::debug!("ignoring the system locale: {error}"),
             }
@@ -4369,7 +4473,7 @@ impl<S> Engine<S> {
     /// assert_eq!(string_override("pushrod.cancel").as_deref(), Some("Dismiss"));
     /// ```
     pub fn set_string(&mut self, key: &str, text: Option<&str>) -> bool {
-        change_string(&mut self.widget_cache, key, text)
+        change_string(&mut self.widget_cache, self.window, key, text)
     }
 
     /// Returns the window's scale factor.
@@ -4541,6 +4645,8 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            window: self.window,
+            app: self.app.as_ref(),
         };
 
         for callback in self.start_callbacks.iter_mut() {
@@ -4716,6 +4822,8 @@ impl<S> Engine<S> {
                     title: &mut self.title,
                     layout_state: &mut self.layout_state,
                     locale_chosen: &mut self.locale_chosen,
+                    window: self.window,
+                    app: self.app.as_ref(),
                 };
 
                 filter(state, &mut ui, event)
@@ -4751,6 +4859,8 @@ impl<S> Engine<S> {
                     title: &mut self.title,
                     layout_state: &mut self.layout_state,
                     locale_chosen: &mut self.locale_chosen,
+                    window: self.window,
+                    app: self.app.as_ref(),
                 };
 
                 callback(state, &mut ui, *dismissed_by);
@@ -4808,6 +4918,8 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            window: self.window,
+            app: self.app.as_ref(),
         }
     }
 
@@ -5338,6 +5450,8 @@ impl<S> Engine<S> {
             title: &mut self.title,
             layout_state: &mut self.layout_state,
             locale_chosen: &mut self.locale_chosen,
+            window: self.window,
+            app: self.app.as_ref(),
         };
 
         if let Event::Custom(custom) = event {
@@ -5435,17 +5549,10 @@ impl<S> Engine<S> {
     /// assert_eq!(engine.run(&mut backend, 7), 7);
     /// ```
     pub fn run(&mut self, backend: &mut dyn Backend, mut state: S) -> S {
-        self.connect_sender(backend);
-        self.adopt_backend_scale(backend);
-        self.adopt_system_locale(backend);
-        self.adopt_system_preferences(backend);
-
         // Determines the amount of time to wait between frames.
-        let frame_time = Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64);
+        let frame_time = self.frame_time();
 
-        self.start(&mut state);
-        self.restore_at_start();
-        self.widget_cache.invalidate_all();
+        self.begin(backend, true, &mut state);
 
         let mut applied_mask = EventMask::ALL;
 
@@ -5473,80 +5580,31 @@ impl<S> Engine<S> {
         loop {
             let start = backend.now();
 
-            self.sync_backend(backend, &mut applied_mask);
-            self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
-            self.flush_pending(&mut state);
+            self.begin_frame(backend, &mut applied_mask, &mut state);
 
             // With no timers wanted and nothing to repaint, wait for input instead of polling.
-            let idle = self.is_idle();
-            let wait = idle.then(|| Duration::from_millis(self.idle_wait_ms(backend.now()) as u64));
+            let wait = self.idle_wait(backend.now());
             // While the user drags the window edge the platform may not return from this call;
             // the backend then hands resize events to the closure, which lays out and redraws so
             // the window resizes in real time instead of showing a stretched frame.
             let batch = backend.poll_events_live(wait, &mut |live_backend, events| {
-                self.widget_cache.set_caps_lock(live_backend.caps_lock());
-
-                for event in events {
-                    self.dispatch(event, &mut state);
-                    self.flush_clipboard(live_backend);
-                    self.flush_pending(&mut state);
-                }
-
-                if self.widget_cache.draw_loop(live_backend) {
-                    live_backend.present();
-                }
+                self.handle_live(live_backend, events, &mut state);
             });
 
             let had_events = !batch.is_empty();
 
-            // The state may have changed while the loop waited, and a press in this batch can
-            // move the focus to a `Widget` that asks for it.
-            self.widget_cache.set_caps_lock(backend.caps_lock());
-
-            // Each paste is answered right after the event that asked for it, so it lands before
-            // the rest of the batch (a Return or Tab typed right after Ctrl+V).
-            for event in batch {
-                self.dispatch(event, &mut state);
-                self.flush_clipboard(backend);
-                self.flush_pending(&mut state);
-            }
-
-            // Timers and animation ticks run every frame; idle callbacks only when no events
-            // were waiting.
-            self.advance(backend.now(), &mut state);
-
-            if !had_events {
-                self.run_idle(&mut state);
-            }
+            self.handle_batch(backend, batch, &mut state);
+            self.advance_frame(backend.now(), had_events, &mut state);
 
             if !self.running {
                 break;
             }
 
-            self.sync_backend(backend, &mut applied_mask);
-
-            let draw_start = backend.now();
-
-            if self.widget_cache.draw_loop(backend) {
-                backend.present();
-
-                // `DrawingMode::Auto` judges by how long drawn frames take.
-                let drawn = backend.now().saturating_duration_since(draw_start);
-
-                self.widget_cache.record_frame_time(drawn);
-            }
-
-            self.sync_minimum_size(backend);
-            self.sync_window(backend);
-            self.sync_text_input_rect(backend);
-
-            if let Some(update) = self.accessibility_update() {
-                backend.publish_accessibility(&update);
-            }
+            self.draw_frame(backend, &mut applied_mask);
 
             let elapsed = backend.now().saturating_duration_since(start);
 
-            if !idle && elapsed < frame_time {
+            if wait.is_none() && elapsed < frame_time {
                 sleep(frame_time - elapsed);
             }
         }
@@ -5557,6 +5615,306 @@ impl<S> Engine<S> {
         self.release_secure_input(backend);
 
         state
+    }
+
+    /// Returns the shortest time between two frames, from the frame rate.
+    ///
+    /// # Returns
+    ///
+    /// The time; never longer than a second.
+    pub(crate) fn frame_time(&self) -> Duration {
+        Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64)
+    }
+
+    /// Prepares the engine for its run loop: connects it to the backend, runs the `on_start`
+    /// callbacks, and restores the remembered state.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    /// * `adopt_locale` - `true` to take the operating system's locale, unless the application
+    ///   chose one.
+    /// * `state` - The application state passed to the callbacks.
+    pub(crate) fn begin(&mut self, backend: &mut dyn Backend, adopt_locale: bool, state: &mut S) {
+        self.connect_sender(backend);
+        self.adopt_backend_scale(backend);
+
+        if adopt_locale {
+            self.adopt_system_locale(backend);
+        }
+
+        self.adopt_system_preferences(backend);
+        self.start(state);
+        self.restore_at_start();
+        self.widget_cache.invalidate_all();
+    }
+
+    /// Starts a frame: updates the backend and delivers the events that are waiting.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    /// * `applied` - The mask the backend is configured for.
+    /// * `state` - The application state passed to the callbacks.
+    pub(crate) fn begin_frame(
+        &mut self,
+        backend: &mut dyn Backend,
+        applied: &mut EventMask,
+        state: &mut S,
+    ) {
+        self.sync_backend(backend, applied);
+        self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
+        self.flush_pending(state);
+    }
+
+    /// Returns how long the loop may block waiting for input.
+    ///
+    /// # Arguments
+    ///
+    /// * `now` - The current time.
+    ///
+    /// # Returns
+    ///
+    /// The wait while the engine is idle; `None` when the next frame must not wait.
+    pub(crate) fn idle_wait(&self, now: Instant) -> Option<Duration> {
+        self.is_idle()
+            .then(|| Duration::from_millis(self.idle_wait_ms(now) as u64))
+    }
+
+    /// Handles the resize events that arrive while the user is still dragging the window's edge,
+    /// and redraws at once.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    /// * `events` - The events to apply.
+    /// * `state` - The application state passed to the callbacks.
+    pub(crate) fn handle_live(
+        &mut self,
+        backend: &mut dyn Backend,
+        events: Vec<InputEvent>,
+        state: &mut S,
+    ) {
+        self.handle_batch(backend, events, state);
+
+        if self.widget_cache.draw_loop(backend) {
+            backend.present();
+        }
+    }
+
+    /// Dispatches a batch of input events.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend the events came from.
+    /// * `batch` - The events, in order.
+    /// * `state` - The application state passed to the callbacks.
+    pub(crate) fn handle_batch(
+        &mut self,
+        backend: &mut dyn Backend,
+        batch: Vec<InputEvent>,
+        state: &mut S,
+    ) {
+        // The state may have changed while the loop waited, and a press in this batch can move
+        // the focus to a `Widget` that asks for it.
+        self.widget_cache.set_caps_lock(backend.caps_lock());
+
+        // Each paste is answered right after the event that asked for it, so it lands before the
+        // rest of the batch (a Return or Tab typed right after Ctrl+V).
+        for event in batch {
+            self.dispatch(event, state);
+            self.flush_clipboard(backend);
+            self.flush_pending(state);
+        }
+    }
+
+    /// Runs what happens once per frame: due timers and animation ticks, and the idle callbacks
+    /// when no events were waiting.
+    ///
+    /// # Arguments
+    ///
+    /// * `now` - The current time.
+    /// * `had_events` - Whether input arrived since the last frame.
+    /// * `state` - The application state passed to the callbacks.
+    pub(crate) fn advance_frame(&mut self, now: Instant, had_events: bool, state: &mut S) {
+        self.advance(now, state);
+
+        if !had_events {
+            self.run_idle(state);
+        }
+    }
+
+    /// Ends a frame: updates the backend, repaints what changed, and presents it.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    /// * `applied` - The mask the backend is configured for.
+    pub(crate) fn draw_frame(&mut self, backend: &mut dyn Backend, applied: &mut EventMask) {
+        self.sync_backend(backend, applied);
+
+        let draw_start = backend.now();
+
+        if self.widget_cache.draw_loop(backend) {
+            backend.present();
+
+            // `DrawingMode::Auto` judges by how long drawn frames take.
+            let drawn = backend.now().saturating_duration_since(draw_start);
+
+            self.widget_cache.record_frame_time(drawn);
+        }
+
+        self.sync_window_state(backend);
+    }
+
+    /// Gives the backend what the last frame's layout and painting decided (the minimum size, a
+    /// restored placement, the caret, the accessibility tree).
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    fn sync_window_state(&mut self, backend: &mut dyn Backend) {
+        self.sync_minimum_size(backend);
+        self.sync_window(backend);
+        self.sync_text_input_rect(backend);
+
+        if let Some(update) = self.accessibility_update() {
+            backend.publish_accessibility(&update);
+        }
+    }
+
+    /// Connects the engine to the application that opened its window.
+    ///
+    /// # Arguments
+    ///
+    /// * `app` - The application's shared window list.
+    pub(crate) fn join_app(&mut self, app: AppLink<S>) {
+        self.app = Some(app);
+    }
+
+    /// Returns whether the application chose the locale through this engine.
+    ///
+    /// # Returns
+    ///
+    /// `true` after [`Engine::set_locale`] or [`Ui::set_locale`].
+    pub(crate) fn chose_locale(&self) -> bool {
+        self.locale_chosen
+    }
+
+    /// Tells this window of a locale or string change another window made.
+    ///
+    /// # Arguments
+    ///
+    /// * `change` - The change.
+    pub(crate) fn hear_change(&mut self, change: &SharedChange) {
+        tell_change(&mut self.widget_cache, change);
+    }
+
+    /// Queues an engine event about the window, for the next delivery.
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The event.
+    pub(crate) fn queue_engine_event(&mut self, event: EngineEvent) {
+        self.widget_cache.queue_event(Event::Engine(event));
+    }
+
+    /// Saves the remembered state of a window that closes and queues
+    /// [`EngineEvent::WindowClosed`], the last event.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that owns the window.
+    pub(crate) fn queue_closed(&mut self, backend: &mut dyn Backend) {
+        self.save_on_close(backend);
+        self.release_secure_input(backend);
+        self.queue_engine_event(EngineEvent::WindowClosed);
+    }
+
+    /// Delivers the events that are waiting to the callbacks, outside a frame.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state passed to the callbacks.
+    pub(crate) fn deliver_waiting(&mut self, state: &mut S) {
+        self.flush_pending(state);
+    }
+
+    /// Returns the next waiting event of an application-driven loop, after running its
+    /// callbacks, as [`Engine::next_event_with`] does without waiting for input.
+    ///
+    /// # Arguments
+    ///
+    /// * `queue` - The window's waiting events.
+    /// * `backend` - The backend that owns the window.
+    /// * `state` - The application state passed to the callbacks.
+    ///
+    /// # Returns
+    ///
+    /// The event, or `None` when nothing is waiting.
+    pub(crate) fn take_queued(
+        &mut self,
+        queue: &mut EventQueue,
+        backend: &mut dyn Backend,
+        state: &mut S,
+    ) -> Option<Event> {
+        let event = self.next_queued(queue, backend, Some(&mut *state))?;
+
+        self.fire(&event, state);
+
+        Some(event)
+    }
+
+    /// Runs one pass of an application-driven loop after its frame: animation ticks and due
+    /// timers.
+    ///
+    /// # Arguments
+    ///
+    /// * `queue` - The window's waiting events; what the ticks cause joins it.
+    /// * `now` - The current time.
+    /// * `state` - The application state passed to the callbacks.
+    ///
+    /// # Returns
+    ///
+    /// `true` if events are waiting to be returned.
+    pub(crate) fn tick_queued(
+        &mut self,
+        queue: &mut EventQueue,
+        now: Instant,
+        state: &mut S,
+    ) -> bool {
+        let ticked = self.tick_widgets(now);
+
+        queue.pending.extend(ticked);
+        self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
+        self.run_due_timers(now, state);
+
+        self.has_waiting(queue)
+    }
+
+    /// Returns whether an application-driven loop has generated events to return.
+    ///
+    /// # Arguments
+    ///
+    /// * `queue` - The waiting events.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the loop must not wait for input.
+    fn has_waiting(&self, queue: &EventQueue) -> bool {
+        !queue.pending.is_empty()
+            || !self.pasted.is_empty()
+            || self.widget_cache.has_pending_events()
+    }
+
+    /// Runs the idle callbacks of an application-driven loop; their events wait for the next
+    /// pass.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state passed to the callbacks.
+    pub(crate) fn idle_queued(&mut self, state: &mut S) {
+        self.run_idle_callbacks(state);
     }
 
     /// Renders a `Widget` and its descendants to an [`Image`], at a scale factor.
@@ -5652,7 +6010,7 @@ impl<S> Engine<S> {
 
         EventLoop {
             backend,
-            frame_time: Duration::from_millis((1000.0 / self.frame_rate.max(1) as f64) as u64),
+            frame_time: self.frame_time(),
             queue: EventQueue::default(),
             applied_mask: EventMask::ALL,
             closed: false,
@@ -5721,13 +6079,7 @@ impl<S> Engine<S> {
                 events.backend.present();
             }
 
-            self.sync_minimum_size(events.backend.as_mut());
-            self.sync_window(events.backend.as_mut());
-            self.sync_text_input_rect(events.backend.as_mut());
-
-            if let Some(update) = self.accessibility_update() {
-                events.backend.publish_accessibility(&update);
-            }
+            self.sync_window_state(events.backend.as_mut());
 
             // Animation ticks, and (with state) due timers, run once per pass.
             let now = Instant::now();
@@ -5740,10 +6092,7 @@ impl<S> Engine<S> {
                 self.run_due_timers(now, state);
             }
 
-            if !events.queue.pending.is_empty()
-                || !self.pasted.is_empty()
-                || self.widget_cache.has_pending_events()
-            {
+            if self.has_waiting(&events.queue) {
                 continue;
             }
 
@@ -5871,6 +6220,17 @@ impl<S> Engine<S> {
 pub(crate) struct EventQueue {
     raw: VecDeque<InputEvent>,
     pending: VecDeque<Event>,
+}
+
+impl EventQueue {
+    /// Adds input events, to be routed in order.
+    ///
+    /// # Arguments
+    ///
+    /// * `events` - The events.
+    pub(crate) fn push_input(&mut self, events: impl IntoIterator<Item = InputEvent>) {
+        self.raw.extend(events);
+    }
 }
 
 /// The state of an application-driven event loop.

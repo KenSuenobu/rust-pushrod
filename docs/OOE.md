@@ -52,7 +52,7 @@ The steps below keep their numbers, and the release takes them in step order. Gi
 - **Design-mode hooks are in 1.0** (step 164, #68). They belong to the core and change how events reach widgets, so they are the most likely source of a breaking change once Chassis is built on them.
 - **What holds the tag:** #484, #68, #485 (last), the checks by hand below, and any open `1.0-blocker` issue. Steps 151 to 153 and 160 to 163 only add to the API: one that isn't finished when the release is cut moves to 1.0.1 or 1.1 and doesn't hold the tag.
 - **Hardening:** a bug found before the tag holds it only when it is labeled `1.0-blocker` (a crash, lost data, or a widget that doesn't work). Every other bug goes to 1.0.1.
-- **Multiple windows:** the application and window API is settled for 1.0 ([#484](https://github.com/KenSuenobu/rust-pushrod/issues/484)); multiple windows ship in 1.x (step 217, #82).
+- **Multiple windows:** the application and window API is settled for 1.0 ([#484](https://github.com/KenSuenobu/rust-pushrod/issues/484)); multiple windows shipped in 1.0.43 (step 217, #82).
 - **SDL3:** a separate backend crate (`pushrod-sdl3`, step 220, #135) in a 1.x. SDL3 itself is stable; the backend waits for the Rust bindings (the `sdl3` crate is still migrating; `sdl3-sys` is an option). The backend trait grows only through methods with default implementations, so adding it doesn't break 1.0.
 - **no_std:** dropped. The core requires `std` (step 219, #107, closed as not planned).
 - **Form file format:** version 1 is frozen at 1.0. 1.x may only add to it, never remove or change; larger changes wait for 2.0 and come with converters (see [`FORM_FORMAT.md`](FORM_FORMAT.md#compatibility-promise)).
@@ -135,7 +135,7 @@ flowchart LR
    5. Chassis M4, inspector, events, and code: 188 to 197, then the bug fixes 322 (#582, black canvas on launch) and 323 (#583, misplaced context menu), then checkpoint 198.
    6. 199 log view, which build and run needs.
    7. Chassis M5, build, run, and release: 200 to 203, then checkpoint 204, **Chassis MVP released**.
-5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 217 (#82, multiple windows), 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253); 131 to 133 and 155 are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 217 must land before Chassis v2 step 224 (form preview), and 220 before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
+5. **Deferred to Pushrod 1.x** (see [Deferred to Pushrod 1.x](#deferred-to-pushrod-1x)): still open are 220 (#135, SDL3 backend), 253 (#49), 254 (#53) and 255 (#253); 131 to 133, 155 and 217 (#82, multiple windows) are done. Each ships in a 1.x minor release when it is ready and doesn't hold the Chassis MVP, but 220 must land before steps 237 (SDL2 or SDL3 backend) and 248 (file chooser).
 
 ### Pushrod 1.1 (milestone **Pushrod 1.1**)
 
@@ -258,7 +258,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 156 | ✅ [#471](https://github.com/KenSuenobu/rust-pushrod/issues/471) | 5.11 · `pushrod` | ? | Right-to-left layout: mirror rows, forms, scroll bars, menus, and dialog buttons |
 | 157 | ✅ [#472](https://github.com/KenSuenobu/rust-pushrod/issues/472) | 9.12 · `pushrod` | ? | Touch and trackpad gestures: pinch, two-finger pan, and kinetic scrolling |
 | 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
-| 217 | ⬜ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
+| 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
 | 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
 | 254 | ⬜ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
@@ -536,7 +536,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 214 | ⬜ [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98) | 9.6 · `pushrod` | ? | Property bindings: keep two properties in sync |
 | 215 | ✅ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area |
 | 216 | ⬜ [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | 2.22 · `pushrod` | ? | Link label |
-| 217 | ⬜ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
+| 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 218 | ⬜ [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | 6.8 · `pushrod` | ? | Bind actions by name from form files |
 | 219 | ⬜ [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) | 10.3 · `pushrod` | ? | no_std + alloc core crate (dropped: closed as not planned) |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
@@ -4004,10 +4004,10 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 **Show on video:**
 
-- [ ] Two OS windows, each with its own engine and widget tree, render and receive input independently
-- [ ] Shared application state; callbacks can open, find, and close other windows
-- [ ] Closing one window doesn't end the application unless it's the last
-- [ ] Works in both callback and event-loop styles
+- [x] Two OS windows, each with its own engine and widget tree, render and receive input independently
+- [x] Shared application state; callbacks can open, find, and close other windows
+- [x] Closing one window doesn't end the application unless it's the last
+- [x] Works in both callback and event-loop styles
 
 ### Step 218: Bind actions by name from form files
 

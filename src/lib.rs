@@ -110,6 +110,7 @@ pub mod text;
 pub mod timer;
 pub mod undo;
 pub mod widget;
+pub mod window;
 
 /// The `regex` crate, re-exported because [`Rule::Pattern`](form::validation::Rule::Pattern)
 /// holds a [`Regex`](regex::Regex): build one with `pushrod::regex::Regex` and it is always the

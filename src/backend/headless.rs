@@ -354,6 +354,12 @@ pub struct HeadlessBackend {
     size: Size,
     /// The scripted input; `None` ends a batch (see [`HeadlessBackend::end_batch`]).
     script: VecDeque<Option<InputEvent>>,
+    /// Whether the window stays open once the script is empty; by default it closes then
+    /// ([`InputEvent::Quit`]), so a run loop ends.  Windows opened by
+    /// [`HeadlessWindows`](crate::window::headless::HeadlessWindows) stay open.
+    pub stay_open: bool,
+    /// How many times the window was brought to the front ([`Backend::raise_window`]).
+    pub raised: usize,
     /// Every `Widget` paint, in order: the widget, and the calls it made.
     pub painted: Vec<(WidgetId, Vec<PaintCall>)>,
     /// Every `Widget` texture drawn into a frame, in order, with its bounds.
@@ -754,6 +760,11 @@ impl Backend for HeadlessBackend {
         self.secure_input_calls.push(on);
     }
 
+    /// Counts the call in [`HeadlessBackend::raised`].
+    fn raise_window(&mut self) {
+        self.raised += 1;
+    }
+
     /// Records the window title.
     ///
     /// # Arguments
@@ -799,7 +810,11 @@ impl Backend for HeadlessBackend {
     /// said, so the two always agree.
     fn poll_events(&mut self, _wait: Option<Duration>) -> Vec<InputEvent> {
         if self.script.is_empty() {
-            return vec![InputEvent::Quit];
+            return if self.stay_open {
+                Vec::new()
+            } else {
+                vec![InputEvent::Quit]
+            };
         }
 
         let caps_lock = self.caps_lock;

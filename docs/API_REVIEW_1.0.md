@@ -134,7 +134,7 @@ record structs are `#[non_exhaustive]` above, so a 1.x record can carry a new op
 
 | Addition | Fits without a breaking change? | How |
 |---|---|---|
-| Multiple windows (#82, shape in #484) | Yes | The "1.0 API review" table in [`docs/specs/windows.md`](specs/windows.md) |
+| Multiple windows (#82, shape in #484) | Yes | Shipped; the "1.0 API review" table in [`docs/specs/windows.md`](specs/windows.md) |
 | Context menus, text area (if they slip) | Yes | New widgets and `MenuKind::Context` exist; `MenuItem` and `MenuItemKind` are `#[non_exhaustive]` |
 | Combo box (#53), spin box (#49) | Yes | New widget types and registry names; `PropertyValue` is `#[non_exhaustive]` |
 | Event filters (#95) | Yes | Shipped; `FilterTarget` is `#[non_exhaustive]` |

@@ -20,7 +20,7 @@ flowchart LR
 |---|---|---|
 | `pushrod` | No | `Backend` and `Painter` traits, `Color`, `Point`/`Size`/`Rect`, `Key`/`Modifiers`/`MouseButton`, `InputEvent`, `HeadlessBackend` |
 | `pushrod-widgets` | No | The standard widgets |
-| `pushrod-sdl2` | Yes | `Sdl2Backend`, `Sdl2Painter`, `WindowSettings`, `run`, `event_loop`; the `bundled` and `static-link` features |
+| `pushrod-sdl2` | Yes | `Sdl2Backend`, `Sdl2Painter`, `Application`, `WindowSettings`, `run`, `event_loop`; the `bundled` and `static-link` features |
 
 Run `cargo tree -p pushrod` or `cargo tree -p pushrod-widgets`: neither lists `sdl2`.
 
@@ -45,7 +45,7 @@ fn main() -> Result<(), pushrod::error::Error> {
 }
 ```
 
-`WindowSettings` has a `title`, a `size` in logical pixels, `centered` (default `true`) and `resizable` (default `false`). Every window is high-DPI aware; see [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md). For your own event loop, use `pushrod_sdl2::event_loop(&mut engine, settings)` and `engine.next_event(&mut events)`; see [Handling events](../guides/handling-events.md).
+`WindowSettings` has a `title`, a `size` in logical pixels, `centered` (default `true`), `resizable` (default `false`) and `parent` (default `None`; see [Multiple windows](../concepts/multiple-windows.md#dialogs-in-their-own-window)). Every window is high-DPI aware; see [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md). For your own event loop, use `pushrod_sdl2::event_loop(&mut engine, settings)` and `engine.next_event(&mut events)`; see [Handling events](../guides/handling-events.md).
 
 ## The `Backend` trait
 

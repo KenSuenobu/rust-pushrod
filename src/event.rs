@@ -452,6 +452,10 @@ pub enum EngineEventKind {
     Started,
     /// See [`EngineEvent::CloseVetoed`].
     CloseVetoed,
+    /// See [`EngineEvent::WindowOpened`].
+    WindowOpened,
+    /// See [`EngineEvent::WindowClosed`].
+    WindowClosed,
     /// See [`EngineEvent::PointerShapeChanged`].
     PointerShapeChanged,
     /// See [`EngineEvent::PointerVisibilityChanged`].
@@ -951,6 +955,14 @@ pub enum EngineEvent {
     /// An `on_close_request` callback answered [`CloseDecision::Stay`](crate::engine::CloseDecision::Stay),
     /// so the window stays open.
     CloseVetoed,
+    /// This engine's window opened in an application that owns its windows, such as
+    /// `pushrod_sdl2::Application`.  Emitted once, after [`EngineEvent::Started`] and before the
+    /// first frame.  [`Ui::window`](crate::engine::Ui::window) tells which window.  See the
+    /// [`window`](crate::window) module.
+    WindowOpened,
+    /// This engine's window closed in an application that owns its windows.  It is the last event
+    /// the engine delivers: the window is destroyed after it.
+    WindowClosed,
     /// The pointer's shape changed: it moved over a region that wants another shape, a drag
     /// moved over a target that accepts or refuses, or the application became busy or idle.
     /// See the [`pointer`](crate::pointer) module.
@@ -1225,6 +1237,8 @@ impl EngineEvent {
             EngineEvent::WidgetRendered { .. } => EngineEventKind::WidgetRendered,
             EngineEvent::Started { .. } => EngineEventKind::Started,
             EngineEvent::CloseVetoed => EngineEventKind::CloseVetoed,
+            EngineEvent::WindowOpened => EngineEventKind::WindowOpened,
+            EngineEvent::WindowClosed => EngineEventKind::WindowClosed,
             EngineEvent::PointerShapeChanged { .. } => EngineEventKind::PointerShapeChanged,
             EngineEvent::PointerVisibilityChanged { .. } => {
                 EngineEventKind::PointerVisibilityChanged

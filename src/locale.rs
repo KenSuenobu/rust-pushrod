@@ -50,7 +50,8 @@
 //! ```
 
 use crate::error::{Error, Result};
-use std::cell::RefCell;
+use crate::window::WindowId;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -989,6 +990,101 @@ thread_local! {
 
     /// The application's replacements for Pushrod's own text, by key.
     static STRINGS: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+
+    /// How many applications with several windows share the locale on this thread now.
+    static SHARERS: Cell<usize> = const { Cell::new(0) };
+
+    /// Whether the last such application ended and no engine was created since.
+    static LEFT_OVER: Cell<bool> = const { Cell::new(false) };
+
+    /// The changes one window made that the application's other windows have not been told of.
+    static CHANGES: RefCell<Vec<(WindowId, SharedChange)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A change to the locale or to Pushrod's own strings, which every window of an application
+/// must be told of.
+#[derive(Debug, Clone)]
+pub(crate) enum SharedChange {
+    /// The locale changed.
+    Locale {
+        /// The locale before the change.
+        old: Locale,
+        /// The tag of the new locale.
+        new: String,
+    },
+    /// One of Pushrod's own strings was replaced or restored.
+    Text {
+        /// The string's key.
+        key: String,
+    },
+}
+
+/// Marks this thread's locale and replaced strings as shared by the windows of one application.
+/// While it lives, creating an engine leaves them as they are, and changes are noted for the
+/// other windows.
+#[derive(Debug)]
+pub(crate) struct LocaleShare(());
+
+impl LocaleShare {
+    /// Starts sharing.  What an earlier application on this thread left behind is put back
+    /// first, unless an engine was created since (which did so itself, and may have chosen a
+    /// locale already).
+    ///
+    /// # Returns
+    ///
+    /// The mark; sharing ends when it is dropped.
+    pub(crate) fn new() -> Self {
+        if LEFT_OVER.get() {
+            reset();
+        }
+
+        SHARERS.set(SHARERS.get() + 1);
+
+        Self(())
+    }
+}
+
+impl Drop for LocaleShare {
+    /// Ends sharing.  The locale stays, so the application can still format text on its way out.
+    fn drop(&mut self) {
+        SHARERS.set(SHARERS.get().saturating_sub(1));
+
+        if SHARERS.get() == 0 {
+            LEFT_OVER.set(true);
+            CHANGES.with(|changes| changes.borrow_mut().clear());
+        }
+    }
+}
+
+/// Notes a change for the application's other windows; does nothing when no application with
+/// several windows runs on this thread.
+///
+/// # Arguments
+///
+/// * `by` - The window that made the change, and has already been told.
+/// * `change` - The change.
+pub(crate) fn note_change(by: WindowId, change: SharedChange) {
+    if SHARERS.get() > 0 {
+        CHANGES.with(|changes| changes.borrow_mut().push((by, change)));
+    }
+}
+
+/// Returns whether a window has yet to be told of a change.
+///
+/// # Returns
+///
+/// `true` if [`take_changes`] would return any.
+pub(crate) fn has_changes() -> bool {
+    CHANGES.with(|changes| !changes.borrow().is_empty())
+}
+
+/// Takes the changes noted since the last call.
+///
+/// # Returns
+///
+/// Each change and the window that made it, in order.
+pub(crate) fn take_changes() -> Vec<(WindowId, SharedChange)> {
+    CHANGES.with(|changes| std::mem::take(&mut *changes.borrow_mut()))
 }
 
 /// Returns the locale of the user interface: the one the engine detected or was given with
@@ -1056,8 +1152,14 @@ pub(crate) fn set_string_override(key: &str, text: Option<&str>) -> bool {
 
 /// Puts this thread back to `en-US` with none of Pushrod's own strings replaced.  The engine
 /// calls it when it is created, so a new engine never inherits the locale or the replaced text
-/// of an earlier engine on the same thread.
+/// of an earlier engine on the same thread.  It does nothing while an application's windows share
+/// the locale ([`LocaleShare`]): opening a window must not change what the others show.
 pub(crate) fn reset() {
+    if SHARERS.get() > 0 {
+        return;
+    }
+
+    LEFT_OVER.set(false);
     CURRENT.with(|current| current.replace(Locale::default()));
     STRINGS.with(|strings| strings.borrow_mut().clear());
 }

@@ -30,6 +30,7 @@
 //! ```
 
 use crate::widget::WidgetId;
+use crate::window::WindowId;
 use std::fmt;
 
 /// A failure reported by Pushrod or a backend.
@@ -80,6 +81,11 @@ pub enum Error {
     UnknownWidget {
         /// The ID that was not found.
         id: WidgetId,
+    },
+    /// A window is not open in the application.  See the [`window`](crate::window) module.
+    UnknownWindow {
+        /// The ID that was not found.
+        id: WindowId,
     },
     /// A composite `Widget` operation failed: the `Widget` is not a composite, or a part name
     /// is unknown or already used.
@@ -369,6 +375,7 @@ impl fmt::Display for Error {
             ),
             Error::Texture { message } => write!(f, "texture: {message}"),
             Error::UnknownWidget { id } => write!(f, "widget {id} does not exist"),
+            Error::UnknownWindow { id } => write!(f, "window {id} is not open"),
             Error::Composite { id, message } => write!(f, "composite {id}: {message}"),
             Error::FormFile { path, message } => write!(f, "form file \"{path}\": {message}"),
             Error::Tree { id, message } => write!(f, "widget {id}: {message}"),

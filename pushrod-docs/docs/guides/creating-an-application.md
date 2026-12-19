@@ -130,6 +130,8 @@ Pushrod never panics because a file is missing or a driver fails. Fallible funct
 | `UnknownWidget { id }` | A widget ID does not exist. |
 | `FormFile { path, message }` | A form file could not be read or is not valid. |
 
+For an application with more than one window, see [Multiple windows](../concepts/multiple-windows.md).
+
 `Error` implements `std::error::Error` and `Display`, so `?` works in `main`. `pushrod_sdl2::run` and `pushrod_sdl2::event_loop` return an error if the window cannot open, and `engine.try_add_child_widget(parent, widget)` returns `Error::UnknownWidget` where `add_child_widget` would panic on a bad parent.
 
 A failure *after* the window is open (a font that will not load while text is drawn, a texture the driver refuses) has no caller to return to. The engine keeps running, skips the drawing that failed, and delivers an `EngineEvent::Error { error }` [engine event](../events/engine-events.md). Each distinct failure is reported once, not on every repaint:
