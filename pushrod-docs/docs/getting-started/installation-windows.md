@@ -60,6 +60,14 @@ A window opens. Close it, and you're ready for the [Quick start](./quick-start.m
 
 To compile SDL2 instead of using the SDL2 zip, install [CMake](https://cmake.org/download/) (tick **Add CMake to the system PATH**), then enable the [`bundled` feature](./installation.md#building-sdl2-from-source-the-bundled-feature). You still need the SDL2_ttf and SDL2_image zips from step 2, and their folders in `LIB` and `PATH` from step 3. `SDL2_ttf.dll` and `SDL2_image.dll` load `SDL2.dll` at run time, so keep `SDL2.dll` on `PATH` or next to the `.exe`. `bundled` doesn't yet remove the need for it.
 
+## Optional: run on SDL3
+
+The [`pushrod-sdl3` backend](./installation.md#sdl3-instead-of-sdl2) builds SDL3 itself, so it needs none of the SDL2 libraries above, only CMake and a C compiler:
+
+```bash
+cargo run -p pushrod-sdl3 --example contacts_sdl3
+```
+
 ## Troubleshooting
 
 | Error | Fix |

@@ -1525,7 +1525,8 @@ impl WidgetCache {
     ///   bubbles too.  On a touch screen, one finger that lifts without moving also clicks there
     ///   with the left button; one that moves does not, so a list scrolls instead of selecting.
     ///   [`EngineEvent::TouchRecognized`] says which it was.
-    /// - Key presses and releases go to the top open pop-up if there is one, otherwise to the
+    /// - Key presses and releases go to the top open pop-up if there is one (passive pop-ups
+    ///   excepted, see [`WidgetCache::open_passive_popup`]), otherwise to the
     ///   focused `Widget` (or the root with no focus), then
     ///   Tab, the arrow keys, Return, and Escape act as described in [`WidgetCache::focus_next`],
     ///   [`WidgetCache::focus_in_group`], and [`WidgetCache::set_focus`].  Typed text goes to the

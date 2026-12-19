@@ -6,6 +6,10 @@
 //! * Its main screens are compared with golden images in `tests/golden/`, like the widgets in
 //!   `visual.rs`: set `PUSHROD_GOLDEN=1` to compare and `UPDATE_GOLDEN=1` to rewrite.
 
+/// The backend the application runs on.
+mod backend {
+    pub use pushrod_sdl2::{Sdl2Backend as SdlBackend, WindowSettings};
+}
 #[path = "../examples/contacts/key_relay.rs"]
 mod key_relay;
 #[path = "../examples/contacts/model.rs"]

@@ -17,11 +17,16 @@ for the widgets and [`pushrod-sdl2/tests/contacts.rs`](https://github.com/KenSue
 for the reference application's screens; both compare images with `tests/support/golden.rs`.
 They live in the SDL backend crate because the core crate has no SDL dependency.
 
+The same goldens are the check that both [backends](../platforms/backends.md#sdl2-or-sdl3) draw the
+same pixels: `pushrod-sdl3/tests/visual.rs` and `contacts.rs` draw the same cases with SDL3 and compare
+them with the same files. The cases are in `pushrod-sdl2/tests/support/cases.rs`, and nothing in the
+comparison depends on SDL. A golden is never made for one backend only.
+
 ```mermaid
 flowchart LR
     A[Widget in a state] --> P{Has parts?}
     P -- no --> B[paint, then the state overlay]
-    P -- yes --> W[WidgetCache and SDL2 backend draw it and its parts]
+    P -- yes --> W[WidgetCache and the SDL backend draw it and its parts]
     B --> C[Read pixels]
     W --> C
     C --> D{Same as tests/golden PNG?}
@@ -32,7 +37,7 @@ flowchart LR
 
 - A widget is drawn as the engine draws it: its `paint`, then `paint::state_overlay`, which adds
   the focus outline, the disabled dither, and the indeterminate bar. A composite (scroll bar,
-  list view, table view, tab view) is drawn through a `WidgetCache` and the SDL2 backend, so its
+  list view, table view, tab view) is drawn through a `WidgetCache` and the SDL backend, so its
   parts appear.
 - A golden that is pixel-identical to an earlier one fails the test, because it could not catch a
   change to the look it is named after. The few expected cases are listed in `SAME_LOOK`.
@@ -51,9 +56,13 @@ Text antialiasing differs between platforms, so the comparison only runs when as
 
 ```bash
 PUSHROD_GOLDEN=1 cargo test -p pushrod-sdl2 --test visual --test contacts
+PUSHROD_GOLDEN=1 cargo test -p pushrod-sdl3 --test visual --test contacts
 ```
 
 A plain `cargo test` skips the comparison (the tolerance helpers are still tested).
+
+To compare with goldens somewhere else, such as images one backend just drew, name their directory in
+`PUSHROD_GOLDEN_DIR`.
 
 ## The showcase tour
 
@@ -61,7 +70,8 @@ Every page of [The Pushrod Showcase](../guides/showcase.md) has a golden too, in
 `pushrod-showcase/tests/golden/showcase-<page>.png`. Compare with
 `cargo run -p pushrod-showcase -- --tour` and rewrite with
 `cargo run -p pushrod-showcase -- --tour --update-golden`. The same tolerance applies, and a mismatch
-writes the same three files to the same directory, so the **golden** job's artifact holds both.
+writes the same three files to the same directory, so the **golden** job's artifact holds both. Add
+`--no-default-features --features sdl3` before the `--` to tour it on SDL3.
 
 ## The code editor
 
@@ -107,7 +117,7 @@ In CI, the **golden** job uploads that directory as the `golden-diff` artifact w
 
 ## Add a widget or state
 
-Add a `case(...)` line to `cases()` in `visual.rs` with a new name, or a `composite(...)` line for
+Add a `case(...)` line to `cases()` in `tests/support/cases.rs` with a new name, or a `composite(...)` line for
 a widget with parts, then run the update command above. The state you give is added to the
 widget's own. Use the widget's builder methods and a `VisualState` flag (`HOVERED`, `PRESSED`,
 `FOCUSED`, `DISABLED`, `CHECKED`, `INDETERMINATE`); use fictional placeholder text only.

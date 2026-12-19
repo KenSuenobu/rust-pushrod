@@ -420,6 +420,42 @@ fn keys_still_go_to_the_popup_when_the_focus_is_outside_it() {
 }
 
 #[test]
+fn a_passive_popup_leaves_the_keys_with_the_focused_widget() {
+    let mut f = Fixture::new();
+
+    assert!(f.cache.set_focus(f.page));
+    f.cache.open_passive_popup(f.menu, f.bar).unwrap();
+
+    assert_eq!(f.cache.top_popup(), Some(f.menu));
+    assert!(!f.cache.get(f.menu).unwrap().is_hidden());
+
+    f.key(Key::Down);
+    assert_eq!(f.take_log(), vec![format!("key {0} for {0}", f.page)]);
+
+    // An outside press closes it like any other pop-up.
+    f.press(300, 250);
+    assert!(!f.cache.is_popup_open(f.menu));
+}
+
+#[test]
+fn a_passive_popup_over_a_popup_leaves_the_keys_with_the_one_beneath() {
+    let mut f = Fixture::new();
+
+    f.cache.open_popup(f.menu, f.bar).unwrap();
+    f.cache.open_passive_popup(f.submenu, f.menu).unwrap();
+    f.key(Key::Down);
+    assert_eq!(f.take_log(), vec![format!("key {0} for {0}", f.menu)]);
+
+    // A normal pop-up opened over a passive one takes the keys.
+    f.cache.close_popups();
+    f.cache.open_passive_popup(f.menu, f.bar).unwrap();
+    f.cache.open_popup(f.submenu, f.menu).unwrap();
+    f.take_log();
+    f.key(Key::Down);
+    assert_eq!(f.take_log(), vec![format!("key {0} for {0}", f.submenu)]);
+}
+
+#[test]
 fn hiding_the_owner_closes_its_popup_on_the_next_frame() {
     let mut f = Fixture::new();
     let mut backend = HeadlessBackend::new(size(400, 300));

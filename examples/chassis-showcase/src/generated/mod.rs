@@ -5,6 +5,7 @@ pub mod boxed_label_page_wiring;
 pub mod button_page_wiring;
 pub mod check_box_page_wiring;
 pub mod choice_button_page_wiring;
+pub mod combo_box_page_wiring;
 pub mod contact_form_wiring;
 pub mod context_menu_page_wiring;
 pub mod design_mode_page_wiring;

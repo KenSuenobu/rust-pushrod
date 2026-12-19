@@ -23,6 +23,7 @@
 //! * `pushrod-showcase --tour --update-golden` rewrites the goldens.
 //! * `pushrod-showcase --screenshots <dir>` writes `showcase-page-<page>.png` for every page.
 
+use crate::backend::{SdlBackend, WindowSettings};
 use crate::golden::{self, Pixels};
 use crate::shell::{self, ShowcaseState, WINDOW_H, WINDOW_W};
 use pushrod::backend::Backend;
@@ -30,7 +31,6 @@ use pushrod::engine::Engine;
 use pushrod::geometry::size;
 use pushrod::input::InputEvent;
 use pushrod::layout::LayoutDirection;
-use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use std::path::{Path, PathBuf};
 
 /// What the command line asked the showcase to do.
@@ -233,7 +233,7 @@ pub fn render_page_in(name: &str, direction: LayoutDirection, path: &Path) -> Re
 
     state.start_page = Some(name.to_string());
 
-    let mut backend = Sdl2Backend::new(&WindowSettings::new("Pushrod Showcase", window))
+    let mut backend = SdlBackend::new(&WindowSettings::new("Pushrod Showcase", window))
         .map_err(|e| e.to_string())?;
 
     // Without the run loop, nothing reports the display's scale; tell the engine as it would.

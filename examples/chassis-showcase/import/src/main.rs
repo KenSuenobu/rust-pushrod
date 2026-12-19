@@ -98,6 +98,11 @@ fn symbols(form: &str) -> &'static [(&'static [usize], &'static str)] {
             (&[5], "ALIGN_HOST"),
             (&[7], "DISABLED_HOST"),
         ],
+        "ComboBoxPage" => &[
+            (&[2], "FONT_HOST"),
+            (&[5], "SIZE_HOST"),
+            (&[7], "DISABLED_HOST"),
+        ],
         "TextAreaPage" => &[(&[1], "NOTES_HOST"), (&[3], "LOG_HOST")],
         "StatusBarPage" => &[
             (&[1], "SAVED_HOST"),

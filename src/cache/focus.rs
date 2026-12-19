@@ -297,12 +297,12 @@ impl WidgetCache {
     ///
     /// The focused `Widget` when it is inside the top open pop-up (see
     /// [`WidgetCache::open_popup`]), or the top pop-up itself when the focus is elsewhere;
-    /// with no pop-up open, the focused `Widget`, or with no focus the root of the top modal
+    /// with no pop-up open but passive ones, the focused `Widget`, or with no focus the root of the top modal
     /// dialog (the window's root when no dialog is open).
     pub(crate) fn key_target(&self) -> WidgetId {
         let focused = self.focused_widget_id.filter(|&id| self.can_focus(id));
 
-        if let Some(popup) = self.top_popup() {
+        if let Some(popup) = self.key_popup() {
             return focused
                 .filter(|&id| id == popup || self.ancestors(id).contains(&popup))
                 .unwrap_or(popup);

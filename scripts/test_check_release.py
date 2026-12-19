@@ -44,13 +44,17 @@ def package(name, version="0.1.0", dependencies=()):
 
 
 def good_packages():
-    """Returns a correct set of the three published crates at version 0.1.0."""
+    """Returns a correct set of the published crates at version 0.1.0."""
     return {
         "pushrod": package("pushrod"),
         "pushrod-widgets": package("pushrod-widgets", dependencies=[("pushrod", "^0.1.0")]),
         "pushrod-sdl2": package(
             "pushrod-sdl2",
             dependencies=[("pushrod", "^0.1.0"), ("pushrod-widgets", "^0.1.0"), ("sdl2", "^0.38")],
+        ),
+        "pushrod-sdl3": package(
+            "pushrod-sdl3",
+            dependencies=[("pushrod", "^0.1.0"), ("pushrod-widgets", "^0.1.0"), ("sdl3", "^0.23")],
         ),
     }
 

@@ -28,18 +28,24 @@
 //!   the radio group, the check boxes, the slider, and the buttons; Space presses the focused
 //!   button.
 //!
-//! Run it with `cargo run -p pushrod-sdl2 --example contacts`.  Pass
+//! Run it with `cargo run -p pushrod-sdl2 --example contacts`, or with SDL3 with
+//! `cargo run -p pushrod-sdl3 --example contacts_sdl3`: both compile the same files, and only the
+//! `backend` module below differs.  Pass
 //! `--screenshot <file.png>` to draw one frame, save it, and exit; add `invalid`, `delete`, or
 //! `resized` after the file name to capture that screen.  Pass `--screenshots <directory>` to
 //! save every screen there as `contacts-<screen>.png`; this is how the documentation
 //! screenshots are made.  All sample data is fictional.
 
+/// The backend the application runs on, the only place it is named.
+mod backend {
+    pub use pushrod_sdl2::{Sdl2Backend as SdlBackend, WindowSettings, run};
+}
 mod key_relay;
 mod model;
 mod window;
 
+use backend::WindowSettings;
 use model::ContactBook;
-use pushrod_sdl2::WindowSettings;
 use window::{App, Screen};
 
 pub fn main() -> Result<(), pushrod::error::Error> {
@@ -68,7 +74,7 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     let mut settings = WindowSettings::new(window::TITLE, window::WINDOW);
 
     settings.resizable = true;
-    pushrod_sdl2::run(engine, settings, app)?;
+    backend::run(engine, settings, app)?;
 
     Ok(())
 }

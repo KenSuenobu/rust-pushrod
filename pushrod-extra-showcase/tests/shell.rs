@@ -233,6 +233,19 @@ fn every_extra_widget_has_a_page() {
 }
 
 #[test]
+fn showcase_pages_registers_the_same_pages_as_register_all() {
+    let mut all = Registry::new();
+    let mut listed = Registry::new();
+
+    pushrod_extra_showcase::pages::register_all(&mut all);
+    pushrod_extra_showcase::showcase_pages(&mut listed);
+
+    assert_eq!(listed.len(), all.len());
+    assert!(!listed.is_empty());
+    assert_eq!(listed.matching(Group::Extra, "").len(), listed.len());
+}
+
+#[test]
 fn every_page_is_in_the_extra_group_and_carries_source() {
     let mut pages = Registry::new();
 

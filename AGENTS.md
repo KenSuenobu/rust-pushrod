@@ -10,7 +10,7 @@
 Every ticket, and every other change to code, bumps the version in the same pull request. Merging the bump to `main` publishes the release (`.github/workflows/release.yml`), so never leave it for "release time". This applies to new widgets, features, and fixes alike, including changes only to unpublished crates such as `pushrod-extra-widgets`. Changes only to documentation, CI, or repository scripts do not need a bump. CI checks this on every pull request.
 
 - Bump the **patch** number (for example 1.0.1 -> 1.0.2), even for new features.
-- Set the same new version on `pushrod`, `pushrod-widgets`, and `pushrod-sdl2`, and on every dependency that names them.
+- Set the same new version on `pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and `pushrod-sdl3`, and on every dependency that names them.
 - Update `PUSHROD_VERSION` in `chassis/src/project/io.rs`.
 - Bump the patch number of `chassis`, `pushrod-doc-samples`, and `pushrod-docs` (`package.json` and `package-lock.json`).
 - If the code of another crate changed (such as `pushrod-extra-widgets`), also bump its own patch number and every dependency that names it.

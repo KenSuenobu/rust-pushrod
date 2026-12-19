@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to the Pushrod crates (`pushrod`, `pushrod-widgets`, and `pushrod-sdl2`) are
-recorded here. The three crates are released together with matching versions. The format follows
+All notable changes to the Pushrod crates (`pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and
+`pushrod-sdl3`) are recorded here. The crates are released together with matching versions. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
@@ -15,11 +15,30 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.44] - 2026-12-19
+## [1.0.47] - 2026-12-19
 
 ### Added
 
 - [#49] SpinBox: a numeric field with up and down arrows, keys, wheel, and clamped typing [kenji]
+
+## [1.0.46] - 2026-12-19
+
+### Added
+
+- [#135] SDL3 backend, pushrod-sdl3, with the same pixels as SDL2 [kenji]
+
+## [1.0.45] - 2026-12-19
+
+### Added
+
+- [#253] showcase_pages lists every extra widget's page in the Showcase's Extra widgets group [kenji]
+
+## [1.0.44] - 2026-12-19
+
+### Added
+
+- [#53] Combo box: a text field with a drop-down list of suggestions [kenji]
+- [#53] open_passive_popup, a pop-up that leaves keys with the focus [kenji]
 
 ## [1.0.43] - 2026-12-18
 

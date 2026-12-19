@@ -678,7 +678,8 @@ pub enum EngineEvent {
         dismissed_by: WidgetId,
     },
     /// A menu (or any other pop-up) opened with `WidgetCache::open_popup`: it is shown in the
-    /// overlay layer above every other `Widget`, and receives the keys until it closes.
+    /// overlay layer above every other `Widget`, and receives the keys until it closes (unless it
+    /// is passive, see `WidgetCache::open_passive_popup`).
     MenuOpened {
         /// The pop-up that opened.
         id: WidgetId,
