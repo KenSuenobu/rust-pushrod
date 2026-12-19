@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to the Pushrod crates (`pushrod`, `pushrod-widgets`, and `pushrod-sdl2`) are
-recorded here. The three crates are released together with matching versions. The format follows
+All notable changes to the Pushrod crates (`pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and
+`pushrod-sdl3`) are recorded here. The crates are released together with matching versions. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
@@ -14,6 +14,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 0.5.0) are not recorded here.
 
 ## [Unreleased]
+
+## [1.0.44] - 2026-12-18
+
+### Added
+
+- [#135] SDL3 backend, pushrod-sdl3, with the same pixels as SDL2 [kenji]
 
 ## [1.0.43] - 2026-12-18
 

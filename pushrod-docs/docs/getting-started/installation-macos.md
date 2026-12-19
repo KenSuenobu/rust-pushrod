@@ -57,6 +57,14 @@ A window opens. Close it, and you're ready for the [Quick start](./quick-start.m
 
 To compile SDL2 instead of using Homebrew's, install CMake (`brew install cmake`), then enable the [`bundled` feature](./installation.md#building-sdl2-from-source-the-bundled-feature). You still need `sdl2_ttf` and `sdl2_image` from step 3 and `LIBRARY_PATH` from step 4. Homebrew's SDL2_ttf and SDL2_image load Homebrew's SDL2 at run time, so `bundled` doesn't yet remove the need for it.
 
+## Optional: run on SDL3
+
+The [`pushrod-sdl3` backend](./installation.md#sdl3-instead-of-sdl2) builds SDL3 itself, so it needs none of the SDL2 libraries above, only CMake and a C compiler:
+
+```bash
+cargo run -p pushrod-sdl3 --example contacts_sdl3
+```
+
 ## Troubleshooting
 
 | Error | Fix |

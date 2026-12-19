@@ -213,26 +213,48 @@ stateDiagram-v2
     Text --> Off: focus leaves
     note right of PasswordHidden
         no caret rectangle
-        input method off where SDL2 can
+        input method off where the platform can
         macOS secure event input on
     end note
 ```
 
 ### Platform by platform
 
-SDL2 has no password text input type, so `pushrod-sdl2` does what each platform allows. Each
-workaround is commented in `pushrod-sdl2/src/backend.rs` and replaced by the password text input
-type in `pushrod-sdl3` ([#135](https://github.com/KenSuenobu/rust-pushrod/issues/135)).
+SDL2 has no password text input type, so `pushrod-sdl2` does what each platform allows. SDL3 has
+one: `pushrod-sdl3` starts text input with `SDL_StartTextInputWithProperties` and these types, and
+starts it again when the purpose changes.
 
-| Platform | SDL2 result | How | SDL3 replacement |
-|---|---|---|---|
-| Windows | Input method off; keys type Latin letters directly. | `SDL_StopTextInput` detaches the input method from the window, then the `SDL_TEXTINPUT` event type is enabled again so each key's `WM_CHAR` still arrives as text. SDL2 re-attaches the input method when the window regains the focus, so the backend detaches it again then. | `SDL_StartTextInputWithProperties` with `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN`, or `..._VISIBLE` when revealed. |
-| macOS | Input method limited to Roman input sources while the password is hidden (secure event input); with the password revealed, or secure input turned off, the fallback applies. | Stopping text input would remove the field editor that turns keys into text, so text input stays on; `EnableSecureEventInput` (Carbon) limits typing to Roman input sources. | The same password text input types; check during #135 whether SDL3 also turns secure event input on, or keep the engine's call. |
-| Linux (X11 with IBus or Fcitx) | Fallback: the input method stays on, but the candidate window gets no caret position and the field shows no composition. | SDL2 sends keys through the input method whenever text events are on, so resetting or unfocusing the input context doesn't stop composition without also stopping typed text. | The same password text input types. |
+| Purpose | `SDL_PROP_TEXTINPUT_TYPE_NUMBER` |
+|---|---|
+| `Text` | `SDL_TEXTINPUT_TYPE_TEXT` |
+| `PasswordHidden` | `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_HIDDEN` |
+| `PasswordVisible` | `SDL_TEXTINPUT_TYPE_TEXT_PASSWORD_VISIBLE` |
+
+SDL3 passes the type to the input method on Wayland, and ignores it on Windows, macOS and X11. There
+`pushrod-sdl3` adds what the platform allows, so a password is never less private than under SDL2:
+
+| Platform | With `pushrod-sdl2` | With `pushrod-sdl3` |
+|---|---|---|
+| Windows | Input method off; keys type Latin letters directly. `SDL_StopTextInput` detaches the input method from the window, then the `SDL_TEXTINPUT` event type is enabled again so each key still arrives as text. Done again when the window regains the focus. | Input method off; keys type Latin letters directly. SDL3 ignores the type here, so Pushrod detaches the input method from the window (`ImmAssociateContext`) after text input starts, and again when the window regains the focus. |
+| macOS | While the password is hidden, secure event input (`EnableSecureEventInput`) limits typing to Roman input sources. With the password revealed, or secure input turned off, the input method stays on but gets no caret position. | The same. SDL3 ignores the type here and doesn't turn secure event input on itself, so the engine's call is the only one. |
+| Linux, Wayland | The input method stays on, but the candidate window gets no caret position and the field shows no composition. | The compositor and the input method are told that the text is a password, hidden and sensitive, through the text input protocol. Input methods that honor it stop composing and learning. |
+| Linux, X11 with IBus or Fcitx | The input method stays on, but the candidate window gets no caret position and the field shows no composition. SDL2 sends keys through the input method whenever text events are on, so composition can't stop without also stopping typed text. | The same: SDL3 has no way to tell these input methods about the type. |
+
+```mermaid
+flowchart TD
+    P[TextInputPurpose changes] --> S[SDL3: stop text input, start it with the new type]
+    S --> Q{Password?}
+    Q -- no --> C[Send the caret rectangle]
+    Q -- yes --> N[Never send the caret rectangle]
+    N --> W[Windows: detach the input method]
+    N --> M[macOS: the engine turns secure event input on]
+    N --> L[Wayland: SDL3 tells the input method it is a password]
+```
 
 The headless tests check what the engine sends (`tests/ime.rs` and
-`pushrod-widgets/tests/text_field_password_input.rs`). The table records how SDL2 behaves on each
-platform; confirm it by hand with a Japanese or Chinese input method on the Showcase **Text Field**
+`pushrod-widgets/tests/text_field_password_input.rs`), and `pushrod-sdl3/tests/text_input.rs` checks
+what SDL3 is asked for: when text input runs, that a password's caret is never sent, and that the
+clipboard is read once for each paste. The table records how each platform behaves; confirm it by hand with a Japanese or Chinese input method on the Showcase **Text Field**
 page, and update a row if a platform behaves differently.
 
 ### Secure event input on macOS
@@ -253,10 +275,10 @@ ignore the call.
 
 ## Backends
 
-`pushrod-sdl2` turns SDL's text-editing events into `InputEvent::Composition`, sets SDL's text-input
-rectangle from `set_text_input_rect`, and sets the `SDL_IME_SHOW_UI` hint so the platform draws its
-own candidate window. For password purposes it applies the
-[platform workarounds](#platform-by-platform). Another backend sends
+`pushrod-sdl2` and `pushrod-sdl3` turn SDL's text-editing events into `InputEvent::Composition`, give
+SDL the caret from `set_text_input_rect` (`SDL_SetTextInputRect` in SDL2, `SDL_SetTextInputArea` in
+SDL3), and let the platform draw its own candidate window. For password purposes they do what the
+[table above](#platform-by-platform) says. Another backend sends
 `InputEvent::Composition { text, start, length }`, implements `Backend::set_text_input(active,
 purpose)`, and may implement `Backend::set_text_input_rect` and `Backend::set_secure_input`; the
 defaults ignore them.
@@ -268,13 +290,14 @@ method switched on (for example Japanese Hiragana on macOS):
 
 ```bash
 cargo run -p pushrod-showcase
+cargo run -p pushrod-showcase --no-default-features --features sdl3   # the same on SDL3
 ```
 
 Type `nihon`: `にほん` appears underlined at the caret. Press Space to see candidates, Return to
 commit. The field's text changes only at the commit.
 
 Then click the **Password** field and type: no composition and no candidate window appear, only
-bullets (on Linux the input method stays on, but nothing is shown beside the field). Click **Name**
+bullets (on X11, and on Wayland with SDL2, the input method stays on, but nothing is shown beside the field). Click **Name**
 again and the input method is back. The **PIN** field keeps the input method
 (`masked_input_method` is `on`); select a password field and cycle **masked_input_method** in the
 property panel to switch it.

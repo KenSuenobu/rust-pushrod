@@ -89,6 +89,7 @@ Run it with:
 
 ```bash
 cargo test -p pushrod-sdl2 --test soak
+cargo test -p pushrod-sdl3 --test soak
 ```
 
 Set `PUSHROD_SOAK_ITERATIONS` to run fewer iterations while working on it, such as
@@ -108,7 +109,7 @@ job in CI runs on Ubuntu with nightly Rust:
 
 ```bash
 RUSTFLAGS=-Zsanitizer=address ASAN_OPTIONS=detect_leaks=0 \
-  xvfb-run -a cargo +nightly test -p pushrod-sdl2 --lib --tests --target x86_64-unknown-linux-gnu
+  xvfb-run -a cargo +nightly test -p pushrod-sdl2 -p pushrod-sdl3 --lib --tests --target x86_64-unknown-linux-gnu
 ```
 
 - The explicit `--target` keeps build scripts and procedural macros out of the sanitizer.
@@ -166,8 +167,8 @@ flowchart LR
 |---|---|---|
 | `pushrod-widgets`, `pushrod-extra-widgets` | No `unsafe` at all. | `#![forbid(unsafe_code)]` |
 | `pushrod` (core) | No `unsafe`. A future exception needs `#[allow(unsafe_code)]` on that one item and a `// SAFETY:` comment. | `#![deny(unsafe_code)]` |
-| `pushrod-sdl2` | Every `unsafe` block has a `// SAFETY:` comment that says why it is sound. | `clippy::undocumented_unsafe_blocks` (warnings fail CI) |
+| `pushrod-sdl2` and `pushrod-sdl3` | Every `unsafe` block has a `// SAFETY:` comment that says why it is sound. | `clippy::undocumented_unsafe_blocks` (warnings fail CI) |
 
-In `pushrod-sdl2`, free a texture with `crate::ledger::destroy`, and record a new one with
+In either backend crate, free a texture with `crate::ledger::destroy`, and record a new one with
 `crate::ledger::track`, so the ledger stays correct. A `// SAFETY:` comment on a `destroy`
 names why the renderer is still alive and why the texture cannot be freed again.

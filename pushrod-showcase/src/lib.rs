@@ -14,11 +14,13 @@
 
 //! The Pushrod Showcase: an interactive demo of every widget.
 //!
-//! Run it with `cargo run -p pushrod-showcase`.  The window has a searchable page list on the
+//! Run it with `cargo run -p pushrod-showcase`, or on SDL3 with
+//! `cargo run -p pushrod-showcase --no-default-features --features sdl3`.  The window has a searchable page list on the
 //! left and the selected page, with its title and description, on the right.  To add a page,
 //! implement [`page::Page`] in a new file under `pages/` and add one line to
 //! [`pages::register_all`].
 
+pub mod backend;
 pub mod event_log;
 pub mod extract;
 pub mod golden;

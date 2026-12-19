@@ -18,9 +18,9 @@
 //! The tolerance matches the one the widget goldens in `pushrod-sdl2` use, so a page that
 //! differs only by antialiasing noise still matches.
 
-use sdl2::image::{LoadSurface, SaveSurface};
-use sdl2::pixels::PixelFormatEnum;
-use sdl2::surface::Surface;
+use pushrod::image::Image;
+use std::fs::File;
+use std::io::BufReader;
 use std::path::Path;
 
 /// The most a color channel may differ from the golden and still count as the same pixel.
@@ -144,17 +144,9 @@ pub fn save_png(pixels: &Pixels, path: &Path) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
     }
 
-    let mut bytes = pixels.rgba.clone();
-    let surface = Surface::from_data(
-        &mut bytes,
-        pixels.w,
-        pixels.h,
-        pixels.w * 4,
-        PixelFormatEnum::ABGR8888,
-    )?;
-
-    surface
-        .save(path)
+    Image::new(pixels.w, pixels.h, pixels.rgba.clone())
+        .ok_or_else(|| format!("{}: wrong byte count", path.display()))?
+        .save_png(path)
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
@@ -168,17 +160,21 @@ pub fn save_png(pixels: &Pixels, path: &Path) -> Result<(), String> {
 ///
 /// The image, or `None` if the file does not exist or cannot be decoded.
 pub fn load_png(path: &Path) -> Option<Pixels> {
-    let surface = Surface::from_file(path).ok()?;
-    let surface = surface.convert_format(PixelFormatEnum::ABGR8888).ok()?;
-    let (w, h, pitch) = (surface.width(), surface.height(), surface.pitch() as usize);
-    let data = surface.without_lock()?;
-    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    let mut decoder = png::Decoder::new(BufReader::new(File::open(path).ok()?));
 
-    for row in 0..h as usize {
-        rgba.extend_from_slice(&data[row * pitch..row * pitch + (w * 4) as usize]);
-    }
+    decoder.set_transformations(
+        png::Transformations::normalize_to_color8() | png::Transformations::ALPHA,
+    );
 
-    Some(Pixels { w, h, rgba })
+    let mut reader = decoder.read_info().ok()?;
+    let mut rgba = vec![0; reader.output_buffer_size()?];
+    let info = reader.next_frame(&mut rgba).ok()?;
+
+    (info.color_type == png::ColorType::Rgba).then_some(Pixels {
+        w: info.width,
+        h: info.height,
+        rgba,
+    })
 }
 
 /// Writes the images that explain a mismatch: what was drawn, what was expected, and where they

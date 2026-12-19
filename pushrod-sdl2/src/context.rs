@@ -18,12 +18,12 @@
 //! watch.
 
 use crate::input::{InputContext, Wake, to_input_events, touch_device_type, types_to_disable};
-use crate::preferences::{PreferenceWatch, WATCH_INTERVAL, read_system_preferences};
 use pushrod::backend::Waker;
 use pushrod::event::EventMask;
 use pushrod::geometry::{Size, point};
 use pushrod::input::InputEvent;
 use pushrod::preferences::SystemPreferences;
+use pushrod::preferences::system::{PreferenceWatch, WATCH_INTERVAL, read_system_preferences};
 use sdl2::event::{Event, EventWatch, EventWatchCallback, WindowEvent};
 use sdl2::{EventPump, Sdl, VideoSubsystem};
 use std::any::Any;

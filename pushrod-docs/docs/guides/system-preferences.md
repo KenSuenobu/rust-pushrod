@@ -37,7 +37,7 @@ Changes apply while the application runs: there is nothing to restart. Every cha
 
 ## Where the preferences come from
 
-The backend reads them when the run loop starts and watches for changes. `pushrod-sdl2` asks each platform's own settings:
+The backend reads them when the run loop starts and watches for changes. `pushrod-sdl2` and `pushrod-sdl3` ask each platform's own settings:
 
 | Platform | Source |
 |---|---|
@@ -45,7 +45,7 @@ The backend reads them when the run loop starts and watches for changes. `pushro
 | Windows | Accessibility: *Contrast themes*, *Animation effects*, and *Text size*; Personalization ▸ Colors: *Dark*. |
 | Linux and BSD | The XDG desktop portal (`org.freedesktop.appearance`: color scheme, contrast, reduced motion) and GNOME's *Large text* and *Animations*, read with `gdbus`. |
 
-A setting that can't be read keeps its default: no high contrast, full motion, 100 percent text, light appearance. SDL3's system theme takes over part of this in the SDL3 backend.
+A setting that can't be read keeps its default: no high contrast, full motion, 100 percent text, light appearance. With `pushrod-sdl3`, light or dark comes from SDL3 (`SDL_GetSystemTheme`) wherever SDL3 knows it.
 
 ## Opting out
 

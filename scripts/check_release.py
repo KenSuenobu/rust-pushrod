@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Checks that the published crates are ready to release (issue #73).
 
-The crates `pushrod`, `pushrod-widgets`, and `pushrod-sdl2` are released together, so this
-script checks that:
+The crates `pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and `pushrod-sdl3` are released
+together, so this script checks that:
 
-1. All three have the same version.
+1. All four have the same version.
 2. Every dependency between them asks for that same version.
 3. Each one has the metadata crates.io and docs.rs need: description, license, repository,
    homepage (the documentation site), documentation, and a readme file that exists.
@@ -33,7 +33,7 @@ import subprocess
 import sys
 
 # The crates published to crates.io, in dependency order.
-PUBLISHED = ["pushrod", "pushrod-widgets", "pushrod-sdl2"]
+PUBLISHED = ["pushrod", "pushrod-widgets", "pushrod-sdl2", "pushrod-sdl3"]
 HOMEPAGE = "https://pushrod.nobudata.com"
 REPOSITORY = "https://github.com/KenSuenobu/rust-pushrod"
 # Changes only to these need no version bump.

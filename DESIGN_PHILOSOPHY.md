@@ -110,9 +110,9 @@ That's up to the application, or to another widget library, and Pushrod stays ou
 KISS applies to the whole library, not just to drawing:
 
 - **Few dependencies.** Nothing new at run time without a strong reason.
-- **Self-contained.** SDL2 for graphics and input; Pushrod draws everything else.
+- **Self-contained.** SDL2 or SDL3 for graphics and input; Pushrod draws everything else.
 - **Backends are crates.** The core and the widgets don't name SDL; a backend crate
-  (`pushrod-sdl2` today, `pushrod-sdl3` later) supplies windows, input, and textures, so moving
+  (`pushrod-sdl2` or `pushrod-sdl3`) supplies windows, input, and textures, so moving
   to a new SDL version doesn't touch applications or widget libraries.
 - **One event model.** Every internal action emits an event. Handle events with callbacks
   registered by widget ID, or with your own event loop; both use the same events.

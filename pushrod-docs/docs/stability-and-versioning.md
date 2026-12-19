@@ -70,15 +70,15 @@ A few traits are **sealed** (only Pushrod implements them): `ResourceKind`, `Ale
 implementations in 1.x.
 
 Crates whose types appear in Pushrod's API are re-exported: `pushrod::regex` (for
-`Rule::Pattern`), `pushrod::accesskit` (with the `accesskit` feature), and `pushrod_sdl2::sdl2`.
-Use them, and your types always match Pushrod's.
+`Rule::Pattern`), `pushrod::accesskit` (with the `accesskit` feature), `pushrod_sdl2::sdl2`,
+and `pushrod_sdl3::sdl3`. Use them, and your types always match Pushrod's.
 
 ## Backends
 
 The `Backend` trait grows only through methods with default implementations. A backend written
 for 1.0, which implements just the required methods, keeps compiling and working with every 1.x
-release; a new method's default does nothing or the closest safe equivalent. A later backend such
-as `pushrod-sdl3` arrives as its own crate. No windowing library's types appear in `pushrod` or
+release; a new method's default does nothing or the closest safe equivalent. A new backend arrives
+as its own crate, as `pushrod-sdl3` did. No windowing library's types appear in `pushrod` or
 `pushrod-widgets`.
 
 ```mermaid

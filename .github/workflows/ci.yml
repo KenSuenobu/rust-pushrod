@@ -30,9 +30,9 @@ jobs:
       SDL_DIR: ${{ github.workspace }}/sdl
     steps:
       - uses: actions/checkout@v7
-      - name: Install SDL2 (Linux)
+      - name: Install SDL2, and the headers the SDL3 build needs (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev
       - name: Install SDL2 (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -154,8 +154,8 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
       - uses: actions/checkout@v7
-      - name: Install SDL2
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libfontconfig1-dev
+      - name: Install SDL2, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev libfontconfig1-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
@@ -163,10 +163,14 @@ jobs:
           tool: cargo-hack
       - name: Each feature alone builds
         if: matrix.check == 'each-feature'
-        run: cargo hack --each-feature --no-dev-deps --exclude-features static-link check -p pushrod -p pushrod-widgets -p pushrod-sdl2
+        run: cargo hack --each-feature --no-dev-deps --exclude-features static-link check -p pushrod -p pushrod-widgets -p pushrod-sdl2 -p pushrod-sdl3
       - name: Every pair of features passes the tests
         if: matrix.check == 'powerset'
         run: cargo hack --feature-powerset --depth 2 --exclude-features bundled,static-link test -p pushrod -p pushrod-widgets -p pushrod-sdl2
+      # The runner has no SDL3 to link, so `bundled` is always on here.
+      - name: Every pair of features passes the tests on SDL3
+        if: matrix.check == 'powerset'
+        run: cargo hack --feature-powerset --depth 2 --features bundled --exclude-features default test -p pushrod-sdl3
 
   minimal-versions:
     # The lowest version each Cargo.toml requirement allows must still build, so a published crate
@@ -175,8 +179,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install SDL2
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libfontconfig1-dev
+      - name: Install SDL2, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev libfontconfig1-dev
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
       - name: Resolve this workspace's direct dependencies to their lowest allowed versions
@@ -184,7 +188,7 @@ jobs:
       - name: Check the workspace
         run: cargo check --workspace
       - name: Check the workspace with the optional parley and accesskit features
-        run: cargo check -p pushrod -p pushrod-widgets -p pushrod-sdl2 --features parley,accesskit
+        run: cargo check -p pushrod -p pushrod-widgets -p pushrod-sdl2 -p pushrod-sdl3 --features parley,accesskit
 
   docsrs:
     # The docs.rs build: the feature set from `[package.metadata.docs.rs]` and `--cfg docsrs`.
@@ -192,8 +196,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install SDL2
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libfontconfig1-dev
+      - name: Install SDL2, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev libfontconfig1-dev
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
       - name: Build the docs of each published crate with its docs.rs features
@@ -203,14 +207,15 @@ jobs:
           cargo +nightly doc --no-deps -p pushrod --features parley
           cargo +nightly doc --no-deps -p pushrod-widgets --features parley
           cargo +nightly doc --no-deps -p pushrod-sdl2 --features parley
+          cargo +nightly doc --no-deps -p pushrod-sdl3 --no-default-features --features parley
 
   golden:
     name: Golden-image rendering tests and showcase tour (Xvfb)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install SDL2 and Xvfb
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev xvfb
+      - name: Install SDL2, Xvfb, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev xvfb
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Render every widget and the contacts screens, and compare with tests/golden
@@ -219,6 +224,12 @@ jobs:
           PUSHROD_GOLDEN: "1"
           PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
         run: xvfb-run -a cargo test -p pushrod-sdl2 --test visual --test contacts
+      - name: The same images on SDL3
+        env:
+          SDL_VIDEODRIVER: x11
+          PUSHROD_GOLDEN: "1"
+          PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
+        run: xvfb-run -a cargo test -p pushrod-sdl3 --test visual --test contacts
       - name: Render the code editor's mockup states and compare with chassis-code-editor/tests/golden
         env:
           SDL_VIDEODRIVER: x11
@@ -239,6 +250,12 @@ jobs:
         run: |
           xvfb-run -a cargo run -p pushrod-showcase -- --tour
           xvfb-run -a cargo test -p pushrod-showcase --test tour
+      - name: The same tour on SDL3
+        env:
+          SDL_VIDEODRIVER: x11
+          PUSHROD_GOLDEN: "1"
+          PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
+        run: xvfb-run -a cargo run -p pushrod-showcase --no-default-features --features sdl3 -- --tour
       - name: Regenerate the Chassis Showcase's code with chassis generate; it must match what is checked in
         run: |
           cargo run -p chassis -- generate examples/chassis-showcase
@@ -253,7 +270,9 @@ jobs:
       - name: Soak test (texture count back at its baseline after 5,000 iterations)
         env:
           SDL_VIDEODRIVER: x11
-        run: xvfb-run -a cargo test -p pushrod-sdl2 --test soak
+        run: |
+          xvfb-run -a cargo test -p pushrod-sdl2 --test soak
+          xvfb-run -a cargo test -p pushrod-sdl3 --test soak
       - name: Upload diff images
         if: failure()
         uses: actions/upload-artifact@v7
@@ -272,8 +291,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install SDL2 and Xvfb
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev xvfb
+      - name: Install SDL2, Xvfb, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev xvfb
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
       - name: SDL tests and soak test under AddressSanitizer
@@ -282,7 +301,7 @@ jobs:
           ASAN_OPTIONS: detect_leaks=0
           SDL_VIDEODRIVER: x11
         # An explicit target keeps build scripts and proc macros out of the sanitizer.
-        run: xvfb-run -a cargo +nightly test -p pushrod-sdl2 --lib --tests --target x86_64-unknown-linux-gnu
+        run: xvfb-run -a cargo +nightly test -p pushrod-sdl2 -p pushrod-sdl3 --lib --tests --target x86_64-unknown-linux-gnu
 
   miri:
     # Undefined behavior in the core crate (issue #460): runs the core crate's tests under Miri,
@@ -324,10 +343,11 @@ jobs:
           if-no-files-found: ignore
 
   semver:
-    # The API freeze (issue #485): the three published crates are compared with their latest
+    # The API freeze (issue #485): the published crates are compared with their latest
     # release on crates.io. A breaking change fails unless the version in Cargo.toml allows it
     # (a new major version; in 0.x, a new minor version). See
-    # pushrod-docs/docs/stability-and-versioning.md.
+    # pushrod-docs/docs/stability-and-versioning.md. pushrod-sdl3 joins them after its first
+    # release: until then there is nothing to compare it with.
     name: Semver checks (against the latest published release)
     runs-on: ubuntu-24.04
     steps:
@@ -356,7 +376,7 @@ jobs:
 
   release:
     name: Release readiness (metadata, changelog, cargo publish --dry-run)
-    # Packages and builds the three published crates exactly as crates.io would receive them,
+    # Packages and builds the published crates exactly as crates.io would receive them,
     # without uploading anything. Publishing itself is .github/workflows/release.yml, when a version bump reaches main.
     runs-on: ubuntu-24.04
     steps:
@@ -364,8 +384,8 @@ jobs:
         with:
           # The version-bump check compares against the pull request's base commit.
           fetch-depth: 0
-      - name: Install SDL2
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - name: Install SDL2, and the headers the SDL3 build needs
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev
       - uses: actions/setup-python@v7
         with:
           python-version: "3.x"

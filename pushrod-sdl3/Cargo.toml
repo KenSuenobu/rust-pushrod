@@ -1,0 +1,53 @@
+[package]
+name = "pushrod-sdl3"
+version = "1.0.44"
+authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
+description = "SDL3 backend for the Pushrod UI library: window, input, GPU textures, and text"
+readme = "README.md"
+documentation = "https://docs.rs/pushrod-sdl3"
+keywords = ["sdl", "sdl3", "pushrod", "ui", "gui"]
+categories = ["gui", "graphics"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "pushrod_sdl3"
+path = "src/lib.rs"
+
+[dependencies]
+pushrod = { path = "..", version = "1.0.44" }
+log = "0.4.8"
+imagesize = "0.15.0"
+
+[dependencies.sdl3]
+version = "0.23"
+features = ["ttf", "image", "unsafe_textures"]
+
+[dev-dependencies]
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.44" }
+# The soak test opens popovers.  Path only: the crate is not published yet, and a path-only
+# dev-dependency is left out of the published package.
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets" }
+# The golden-image tests read PNGs.
+png = "0.18"
+
+[features]
+# An application that names this crate needs nothing installed but CMake and a C compiler.
+default = ["bundled"]
+# Build SDL3, SDL3_ttf, and SDL3_image from source, and link them into the executable.  Without it,
+# the system's shared libraries are used.
+bundled = ["sdl3/build-from-source-static"]
+# Lay out text with Parley and rasterize glyphs with swash.
+parley = ["pushrod/parley"]
+# Format numbers and dates for any locale with ICU4X; without it, English (US) formats are used.
+locale = ["pushrod/locale"]
+# Convert accessibility updates to AccessKit trees.
+accesskit = ["pushrod/accesskit"]
+
+# docs.rs documents the optional Parley text engine too (not `bundled`, which needs CMake).
+[package.metadata.docs.rs]
+no-default-features = true
+features = ["parley"]
