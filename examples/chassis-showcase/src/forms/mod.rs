@@ -5,6 +5,7 @@ pub mod boxed_label_page;
 pub mod button_page;
 pub mod check_box_page;
 pub mod choice_button_page;
+pub mod combo_box_page;
 pub mod contact_form;
 pub mod context_menu_page;
 pub mod design_mode_page;

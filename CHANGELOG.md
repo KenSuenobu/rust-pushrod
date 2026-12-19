@@ -15,6 +15,13 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.44] - 2026-12-19
+
+### Added
+
+- [#53] Combo box: a text field with a drop-down list of suggestions [kenji]
+- [#53] open_passive_popup, a pop-up that leaves keys with the focus [kenji]
+
 ## [1.0.43] - 2026-12-18
 
 ### Added

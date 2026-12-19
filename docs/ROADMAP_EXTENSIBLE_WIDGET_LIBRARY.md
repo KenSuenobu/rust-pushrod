@@ -78,7 +78,7 @@ The MVP stages above are complete (v0.1 and v0.2 closed; the crates are at 0.4.x
 - **Semver:** `cargo semver-checks` runs in CI from 1.0 on (7.18 (#485)). The minimum Rust version stays near the latest stable; raising it is allowed in a minor release.
 - **Accessibility:** the screen-reader adapters for each platform come in 1.x. The API freeze review (#485) confirms that the accessibility API (`AccessUpdate`, the `accesskit` feature) can take them without changing.
 
-**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53), spin box 4.2 (#49), animation 1.34 (#469, done), system preferences 8.3 (#470, done), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82, done), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
+**Deferred to 1.x** (each is an addition, so it doesn't break 1.0): combo box 4.6 (#53, done), spin box 4.2 (#49), animation 1.34 (#469, done), system preferences 8.3 (#470, done), right-to-left layout 5.11 (#471, done), gestures 9.12 (#472, done), rendering a widget to an image 1.35 (#473, done), the SDL3 backend 10.5 (#135), multiple windows 1.16 (#82, done), and the rest of the backlog. Animation, system preferences, right-to-left layout, gestures, and widget images are numbered before step 164 in the Order of Execution but are not part of 1.0. Logging 7.12 (#455), feature CI 7.14 (#459), Miri 7.15 (#460), Showcase pages (#458), platform key bindings 1.28 (#440), the Caps Lock indicator 2.25 (#441), and primary selection 1.29 (#442) were deferred too and are already done.
 
 ## Epics
 
@@ -1744,6 +1744,8 @@ Scrolling list with single/multiple selection, backed by a data source. **Widget
 **Dependencies.** Requires 1.6 (#22), 5.3 (#58), 5.2 (#57).
 
 ### 4.6 (#53): Combo box
+
+**Status:** done (#53). `pushrod_widgets::combo_box::{ComboBox, ComboBoxParts}`: a `Composite` of a `"field"` (`TextField`), a `"button"` (`GlyphButton`), and a `"list"` (`ListView`) that opens as a pop-up. Typing lists the items that start with the text, the arrow lists them all, and choosing one fills the field; `add_item`, `remove_item`, `text`, `selected`, `show_list`. Emits `TextChanged { id }` and `SelectionChanged { id }`. The core gained `open_passive_popup`, a pop-up that leaves the keys with the focused widget. Tests in `pushrod-widgets/tests/combo_box.rs`; a showcase page. Docs: `pushrod-docs/docs/widgets/combo-box.md`.
 
 Text field with a drop-down list of suggestions. **Widget roadmap:** [`docs/widgets/combo-box.md`](widgets/combo-box.md) (look, behavior, events, acceptance criteria).
 
