@@ -260,7 +260,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 158 | ✅ [#473](https://github.com/KenSuenobu/rust-pushrod/issues/473) | 1.35 · `pushrod` | ? | Render a widget to an image |
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 220 | ⬜ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) |
-| 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
+| 253 | ✅ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
 | 254 | ⬜ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ⬜ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
 
@@ -576,7 +576,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | # | Ticket | Code · area | Parallel | What and why |
 | --- | --- | --- | --- | --- |
 | 252 | ⬜ [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | 5.9 · `pushrod` | ? | Stack layout (one child visible at a time) |
-| 253 | ⬜ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
+| 253 | ✅ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | Spin box |
 | 254 | ⬜ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ⬜ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
 | 256 | ⬜ [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) | 2.1 · `extra-widgets` | ? | Menu button and split button |

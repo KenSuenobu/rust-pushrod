@@ -1723,6 +1723,8 @@ A bar showing how far along a task is; with no value it shows a busy animation (
 
 ### 4.2 (#49): Spin box
 
+**Status:** done (#49). `pushrod_widgets::spin_box::SpinBox`: `SpinBox::new(min, max)` with `step`, `decimals`, and `value`; a composite of a `TextField` (`field`) and two auto-repeating `GlyphButton`s (`up`, `down`), returned by `typed_parts()` as `SpinBoxParts`; arrows, Up/Down/Page keys, and the wheel adjust within the range, and typed text is clamped when editing finishes; it emits `ValueChanged`; the Showcase has a Spin Box page.
+
 Numeric field with up/down arrows, range, and step. **Widget roadmap:** [`docs/widgets/spin-box.md`](widgets/spin-box.md) (look, behavior, events, acceptance criteria).
 
 **Dependencies.** Requires 2.2 (#28), 2.6 (#32), 5.2 (#57).

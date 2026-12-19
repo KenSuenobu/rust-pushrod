@@ -102,6 +102,7 @@ mod sealed {
 pub mod separator;
 pub mod slider;
 mod smooth_scroll;
+pub mod spin_box;
 pub mod split_view;
 pub mod status_bar;
 pub mod strings;
