@@ -13,7 +13,10 @@ Run it with:
 
 ```sh
 cargo run -p pushrod-sdl2 --example contacts
+cargo run -p pushrod-sdl3 --example contacts_sdl3   # the same application on SDL3
 ```
+
+Both are built from the same files; only the `backend` module in `main.rs`, which names the backend crate, differs. See [Backends](../platforms/backends.md#sdl2-or-sdl3).
 
 All of its data is fictional (Jane Doe, `jane.doe@example.com`, Anytown, and telephone numbers in the `555-01xx` range).
 

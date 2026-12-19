@@ -1,12 +1,13 @@
-//! Golden-image comparison shared by the rendering tests (`visual.rs`, `contacts.rs`).
+//! Golden-image comparison shared by the rendering tests (`visual.rs`, `contacts.rs`) of
+//! `pushrod-sdl2` and `pushrod-sdl3`.  It uses no SDL, so it compiles for either.
 //!
 //! * `UPDATE_GOLDEN=1` rewrites a golden instead of comparing with it.
 //! * A mismatch writes `<name>.actual.png`, `<name>.expected.png` and `<name>.diff.png` to
 //!   `$PUSHROD_GOLDEN_DIFF_DIR` (default `target/golden-diff`); CI uploads that directory.
 
-use sdl2::image::{LoadSurface, SaveSurface};
-use sdl2::pixels::PixelFormatEnum;
-use sdl2::surface::Surface;
+use pushrod::image::Image;
+use std::fs::File;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
 /// The most a color channel may differ from the golden and still count as the same pixel.
@@ -111,17 +112,10 @@ pub fn diff_image(actual: &Pixels, golden: &Pixels) -> Pixels {
 pub fn save_png(pixels: &Pixels, path: &Path) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
 
-    let mut bytes = pixels.rgba.clone();
-    let surface = Surface::from_data(
-        &mut bytes,
-        pixels.w,
-        pixels.h,
-        pixels.w * 4,
-        PixelFormatEnum::ABGR8888,
-    )
-    .unwrap();
-
-    surface.save(path).unwrap();
+    Image::new(pixels.w, pixels.h, pixels.rgba.clone())
+        .unwrap()
+        .save_png(path)
+        .unwrap();
 }
 
 /// Reads a PNG.
@@ -134,26 +128,42 @@ pub fn save_png(pixels: &Pixels, path: &Path) {
 ///
 /// The image, or `None` if the file does not exist or cannot be decoded.
 pub fn load_png(path: &Path) -> Option<Pixels> {
-    let surface = Surface::from_file(path).ok()?;
-    let surface = surface.convert_format(PixelFormatEnum::ABGR8888).ok()?;
-    let (w, h, pitch) = (surface.width(), surface.height(), surface.pitch() as usize);
-    let data = surface.without_lock()?;
-    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+    let mut decoder = png::Decoder::new(BufReader::new(File::open(path).ok()?));
 
-    for row in 0..h as usize {
-        rgba.extend_from_slice(&data[row * pitch..row * pitch + (w * 4) as usize]);
-    }
+    decoder.set_transformations(
+        png::Transformations::normalize_to_color8() | png::Transformations::ALPHA,
+    );
 
-    Some(Pixels { w, h, rgba })
+    let mut reader = decoder.read_info().ok()?;
+    let mut rgba = vec![0; reader.output_buffer_size()?];
+    let info = reader.next_frame(&mut rgba).ok()?;
+
+    (info.color_type == png::ColorType::Rgba).then_some(Pixels {
+        w: info.width,
+        h: info.height,
+        rgba,
+    })
 }
 
 /// Where goldens live.
 ///
 /// # Returns
 ///
-/// The `tests/golden` directory of this crate.
+/// `$PUSHROD_GOLDEN_DIR`, or the `tests/golden` directory of this crate; `pushrod-sdl3` has none and
+/// compares with the goldens of `pushrod-sdl2`.
 pub fn golden_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden")
+    if let Some(dir) = std::env::var_os("PUSHROD_GOLDEN_DIR") {
+        return PathBuf::from(dir);
+    }
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let own = root.join("tests/golden");
+
+    if own.is_dir() {
+        own
+    } else {
+        root.join("../pushrod-sdl2/tests/golden")
+    }
 }
 
 /// Where diff images are written when a golden does not match.

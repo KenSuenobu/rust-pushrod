@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Pushrod is pre-1.0. Only the **latest 0.x minor release** of `pushrod`, `pushrod-widgets`, and
-`pushrod-sdl2` receives security fixes. The three crates are released together with matching versions.
+Pushrod is pre-1.0. Only the **latest 0.x minor release** of `pushrod`, `pushrod-widgets`,
+`pushrod-sdl2`, and `pushrod-sdl3` receives security fixes. The crates are released together with matching versions.
 
 | Version | Supported |
 |---|---|
@@ -36,7 +36,7 @@ repository's profile).
 ## How fixes are released
 
 1. The fix is developed in a private advisory fork, so the details stay private until it ships.
-2. A patch release of the latest 0.x minor is published to crates.io, with all three crates at
+2. A patch release of the latest 0.x minor is published to crates.io, with all the crates at
    matching versions.
 3. A GitHub security advisory is published, with a RustSec advisory request when the issue affects
    crates.io users, and the fix is listed in [`CHANGELOG.md`](CHANGELOG.md).

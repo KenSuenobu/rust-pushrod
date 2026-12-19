@@ -23,13 +23,18 @@
 //! * [`headless`] - [`HeadlessBackend`](headless::HeadlessBackend) and
 //!   [`RecordingPainter`](headless::RecordingPainter), in this crate: no window, records paint
 //!   calls, for tests.
-//! * `pushrod-sdl2` - the `SDL2` backend, in its own crate.
+//! * `pushrod-sdl2` and `pushrod-sdl3` - the `SDL2` and `SDL3` backends, each in its own crate.
+//!
+//! [`scale`] and [`preferences::system`](crate::preferences::system) are parts that every
+//! windowing backend needs and that depend on no windowing library.
 //!
 //! An application picks a backend by starting the loop with it, for example
-//! `pushrod_sdl2::run(engine, WindowSettings::new("App", size(400, 300)), state)`.
+//! `pushrod_sdl2::run(engine, WindowSettings::new("App", size(400, 300)), state)`.  With `SDL3` the
+//! call is the same, from `pushrod_sdl3`.
 
 pub mod headless;
 pub mod raster;
+pub mod scale;
 
 use crate::accessibility::AccessUpdate;
 use crate::color::Color;
@@ -80,7 +85,7 @@ pub type Waker = Arc<dyn Fn() + Send + Sync>;
 /// implements exactly those, so a required method added by mistake fails the build.
 ///
 /// No windowing library's types appear in this trait, the core, or `pushrod-widgets`: a backend
-/// such as `pushrod-sdl2` (or a later `pushrod-sdl3`) converts its own types at the edge.
+/// such as `pushrod-sdl2` or `pushrod-sdl3` converts its own types at the edge.
 pub trait Backend {
     /// Publishes accessibility changes to the platform's assistive technology.
     ///

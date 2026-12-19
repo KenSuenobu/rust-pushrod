@@ -12,7 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Opens the Pushrod Showcase window.  Run it with `cargo run -p pushrod-showcase`.
+//! Opens the Pushrod Showcase window.  Run it with `cargo run -p pushrod-showcase`; add
+//! `--no-default-features --features sdl3` to run it on SDL3 instead of SDL2.
 //!
 //! * `--tour` visits every page headless and compares it with its golden image.
 //! * `--tour --update-golden` rewrites the golden images.
@@ -20,7 +21,7 @@
 
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
-use pushrod_sdl2::WindowSettings;
+use pushrod_showcase::backend::{self, WindowSettings};
 use pushrod_showcase::shell::{self, ShowcaseState, WINDOW_H, WINDOW_W};
 use pushrod_showcase::tour::{self, Command};
 use std::process::ExitCode;
@@ -90,7 +91,7 @@ fn open_window() -> Result<(), pushrod::error::Error> {
 
     let state = shell::build(&mut engine, pushrod_showcase::settings::default_path());
 
-    pushrod_sdl2::run(engine, settings, state)?;
+    backend::run(engine, settings, state)?;
 
     Ok(())
 }

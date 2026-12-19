@@ -25,19 +25,19 @@ The design layer decides how things look by default.
 ## Rules
 
 1. **The core depends on no backend and no widget library.** `pushrod` has no `sdl2`,
-   `pushrod-sdl2`, or `pushrod-widgets` dependency, and its code never names them.
+   `sdl3`, `pushrod-sdl2`, `pushrod-sdl3`, or `pushrod-widgets` dependency, and its code never names them.
 2. **The engine modules never use the design layer.** `engine`, `cache`, `event`, `input`,
    `timer`, and `backend` do not reference `appearance`. Only `widget` (which stores the
    `Appearance` on `WidgetCore`) connects the two.
 3. **The standard widgets depend on the core only.** `pushrod-widgets` uses the public API of
    `pushrod`, so any other widget library can do everything it does, and it never reaches a
    backend.
-4. **Backends implement `Backend`.** A backend crate (such as `pushrod-sdl2`) depends on the core
+4. **Backends implement `Backend`.** A backend crate (`pushrod-sdl2`, `pushrod-sdl3`) depends on the core
    and implements `Backend` and `Painter`; the engine never knows which one it runs on.
 
 ```text
 application ──> pushrod-widgets ──> pushrod (engine + design data)
-      └────────> pushrod-sdl2 ─────> pushrod
+      └────────> pushrod-sdl2 or pushrod-sdl3 ─────> pushrod
 ```
 
 Conformance tests: `tests/conformance/boundaries.rs` reads the manifests and sources and fails

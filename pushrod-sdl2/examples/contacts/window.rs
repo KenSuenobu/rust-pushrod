@@ -19,6 +19,7 @@
 //! the window is being built and inside callbacks.  [`render_screen`] draws one of the
 //! [`Screen`]s into an image, for the documentation and the golden-image tests.
 
+use crate::backend::{SdlBackend, WindowSettings};
 use crate::key_relay::KeyRelay;
 use crate::model::{
     Contact, ContactBook, EmailValidator, MAX_CONTACTS, PHONE_MASK, Reach, RequiredValidator,
@@ -38,7 +39,6 @@ use pushrod::layout::{
 };
 use pushrod::paint::TextJustify;
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetId};
-use pushrod_sdl2::{Sdl2Backend, WindowSettings};
 use pushrod_widgets::alert::{AlertExt, AlertKind};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
@@ -1019,7 +1019,7 @@ pub fn act_out(engine: &mut Engine<App>, app: &mut App, ids: Ids, screen: Screen
 pub fn render_screen(screen: Screen, path: &str) -> Result<(), pushrod::error::Error> {
     let mut app = App::new(ContactBook::default());
     let (mut engine, ids) = build(screen.window(), &app);
-    let mut backend = Sdl2Backend::new(&WindowSettings::new(TITLE, screen.window()))?;
+    let mut backend = SdlBackend::new(&WindowSettings::new(TITLE, screen.window()))?;
 
     // Without the run loop, nothing reports the display's scale; tell the engine as it would.
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut app);
