@@ -2,7 +2,7 @@
 //! form and the strings of the button captions.
 //!
 //! ```sh
-//! cargo run -p chassis-stopwatch --example make_resources
+//! cargo run -p chassis-stopwatch --example make_stopwatch_resources
 //! cargo run -p chassis -- generate examples/chassis/stopwatch
 //! ```
 //!
