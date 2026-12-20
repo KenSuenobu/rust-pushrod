@@ -140,6 +140,37 @@ It exercises modal dialogs, default and cancel buttons, check boxes (including t
 
 CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-settings-dialog`. The test opens the dialog, changes values, and presses the buttons and keys through `Engine::dispatch` on the headless backend.
 
+## Image viewer
+
+`examples/chassis/image-viewer/` browses a set of pictures stored in the resource file. One form, `Main`, has a toolbar row with **Previous**, **Next**, and a caption label, and the picture below it in a scrollable container.
+
+```mermaid
+flowchart LR
+    A[Next clicked, or N] --> B[on_next_clicked]
+    C[Previous clicked, or P] --> D[on_previous_clicked]
+    B --> E[step through ids::images]
+    D --> E
+    E --> F[image widget: new picture]
+    E --> G[container: content size, scroll to top]
+    E --> H[caption: string resource and place in set]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| Images | `HILLS`, `STREET`, `HARBOR` (600 by 520, 600 by 640, and 640 by 480 pixels, drawn for the project, so they carry no license) |
+| Strings | `CAPTION_HILLS`, `CAPTION_STREET`, `CAPTION_HARBOR` |
+| Handlers | `on_previous_clicked` and `on_next_clicked`, in `src/forms/main.rs` |
+| Keys | **P** for Previous, **N** for Next |
+
+Run it with `cargo run -p chassis-image-viewer`, or open `examples/chassis/image-viewer/Cargo.toml` in Chassis and press **F5**.
+
+It exercises image resources by ID, string resources by ID, the `Image` widget, a scrollable `Container` for large images, and Previous and Next with keyboard shortcuts. The handlers step through `ids::images` in order and go round at either end. A `Container` is built in code, not on a form, so the form holds a black panel, `VIEWPORT`, and `app::build` puts the container inside it.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-image-viewer`. The test clicks **Previous** and **Next**, and presses **P** and **N**, through `Engine::dispatch` on the headless backend, and reads the caption, the picture shown, and the container's scroll position.
+
 ## Quiz
 
 `examples/chassis/quiz/` is a short multiple-choice quiz whose questions live in the resource file. One form, `Main`, holds the question number, a progress bar, the question, four answer radio buttons, and a **Next** button.

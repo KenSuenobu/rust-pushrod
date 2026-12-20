@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.54] - 2026-12-19
+
+### Added
+
+- [#212] Image viewer: pictures by ID in a scrollable container, with Previous and Next [kenji]
+
 ## [1.0.53] - 2026-12-19
 
 ### Added

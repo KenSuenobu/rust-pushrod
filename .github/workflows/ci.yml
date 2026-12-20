@@ -291,6 +291,12 @@ jobs:
           git diff --exit-code -- examples/chassis/settings-dialog/src/generated
           cargo run -p chassis -- check examples/chassis/settings-dialog
           cargo test -p chassis-settings-dialog
+      - name: Regenerate the Image viewer example's code with chassis generate; it must match what is checked in
+        run: |
+          cargo run -p chassis -- generate examples/chassis/image-viewer
+          git diff --exit-code -- examples/chassis/image-viewer/src/generated
+          cargo run -p chassis -- check examples/chassis/image-viewer
+          cargo test -p chassis-image-viewer
       - name: Tour every Chassis Showcase page and compare with pushrod-showcase/tests/golden
         env:
           SDL_VIDEODRIVER: x11
