@@ -62,3 +62,29 @@ It exercises strings and a file resource loaded by ID, answers re-labeled and cl
 ### How CI checks it
 
 CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-quiz`. The test answers every question through `Engine::dispatch` on the headless backend and checks the score alert.
+
+## Dice roller
+
+`examples/chassis/dice/` rolls one to four dice. The form `Main` has a **Roll** button, a slider for the number of dice, a Row of die faces, and the total. The faces are the icon resources `DIE_1` to `DIE_6`.
+
+```mermaid
+flowchart LR
+    A[Slider moved] --> B[on_dice_value_changed]
+    B --> C[show or hide faces in the Row]
+    D[Roll clicked] --> E[on_roll_clicked]
+    E --> F[pick faces, swap icons, update total]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| Icons | `DIE_1` to `DIE_6`, the six faces |
+| Handlers | `on_roll_clicked` and `on_dice_value_changed`, in `src/forms/main.rs` |
+
+Run it with `cargo run -p chassis-dice`, or open `examples/chassis/dice/Cargo.toml` in Chassis and press **F5**.
+
+It exercises icon resources by ID, the `Icon`, `Slider`, and `Button` widgets, a Row layout that skips hidden children, and the `on_click` and `on_value_change` handlers. `cargo test -p chassis-dice` drives it through `Engine::dispatch`.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-dice`. The test slides the slider and clicks Roll through `Engine::dispatch` on the headless backend and reads the labels and icons.
