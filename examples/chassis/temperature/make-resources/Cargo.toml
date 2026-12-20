@@ -1,0 +1,18 @@
+[package]
+name = "chassis-example-temperature-make-resources"
+version = "0.1.0"
+description = "Makes the first version of the Temperature converter's resource file"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "chassis-example-temperature-make-resources"
+path = "src/main.rs"
+
+[dependencies]
+pushrod = { path = "../../../..", version = "1.0.52" }
+pushrod-widgets = { path = "../../../../pushrod-widgets", version = "1.0.52" }

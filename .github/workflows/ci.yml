@@ -267,6 +267,18 @@ jobs:
           git diff --exit-code -- examples/chassis/hello/src/generated
           cargo run -p chassis -- check examples/chassis/hello
           cargo test -p chassis-hello
+      - name: Regenerate the Quiz example's code with chassis generate; it must match what is checked in
+        run: |
+          cargo run -p chassis -- generate examples/chassis/quiz
+          git diff --exit-code -- examples/chassis/quiz/src/generated
+          cargo run -p chassis -- check examples/chassis/quiz
+          cargo test -p chassis-quiz
+      - name: Regenerate the Dice example's code with chassis generate; it must match what is checked in
+        run: |
+          cargo run -p chassis -- generate examples/chassis/dice
+          git diff --exit-code -- examples/chassis/dice/src/generated
+          cargo run -p chassis -- check examples/chassis/dice
+          cargo test -p chassis-dice
       - name: Regenerate the Tip calculator example's code with chassis generate; it must match what is checked in
         run: |
           cargo run -p chassis -- generate examples/chassis/tip-calculator
@@ -279,6 +291,15 @@ jobs:
           PUSHROD_GOLDEN: "1"
           PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
         run: xvfb-run -a cargo test -p chassis-showcase --test tour
+      - name: Regenerate the Temperature converter example's code; build it, run its scripted test, and compare its golden screenshot
+        env:
+          SDL_VIDEODRIVER: x11
+          PUSHROD_GOLDEN: "1"
+        run: |
+          cargo run -p chassis -- generate examples/chassis/temperature
+          git diff --exit-code -- examples/chassis/temperature/src/generated
+          cargo run -p chassis -- check examples/chassis/temperature
+          xvfb-run -a cargo test -p chassis-example-temperature
       - name: Soak test (texture count back at its baseline after 5,000 iterations)
         env:
           SDL_VIDEODRIVER: x11
