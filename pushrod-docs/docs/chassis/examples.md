@@ -32,3 +32,36 @@ It exercises creating a project, dropping widgets, editing properties, the defau
 ### How CI checks it
 
 CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-hello`. The test clicks the button through `Engine::dispatch` on the headless backend and reads the label.
+
+## Stopwatch
+
+`examples/chassis/stopwatch/` is a stopwatch: a large time label, a progress bar for the current minute, **Start/Stop**, **Lap**, and **Reset** buttons, and labels for the last five laps.
+
+```mermaid
+flowchart LR
+    T[timer, every 10 ms] --> K[on_tick]
+    S[Start/Stop clicked] --> A[on_start_stop_clicked]
+    L[Lap clicked] --> B[on_lap_clicked]
+    R[Reset clicked] --> C[on_reset_clicked]
+    K --> F[refresh]
+    A --> F
+    B --> F
+    C --> F
+    F --> W[time, progress bar, captions, enabled buttons, lap labels]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| Strings | `START`, `STOP`, `LAP`, `RESET`, the button captions |
+| Handlers | `on_start_stop_clicked`, `on_lap_clicked`, `on_reset_clicked`, in `src/forms/main.rs`; `on_tick`, in `src/timer.rs` |
+
+Buttons are enabled by state: **Lap** only while the stopwatch runs, **Reset** only while it is stopped and has counted time or has laps. The progress bar shows the seconds into the current minute and starts over at each minute. A lap is the time since the previous lap.
+
+Run it with `cargo run -p chassis-stopwatch`, or open `examples/chassis/stopwatch/Cargo.toml` in Chassis and press **F5**.
+
+It exercises a repeating timer (`Engine::on_timer`), `ProgressBar`, enabling and disabling buttons, string resources by ID, and a list of labels updated from state.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-stopwatch`. The test clicks the buttons through `Engine::dispatch` and drives the timer through `Engine::advance` on the headless backend.

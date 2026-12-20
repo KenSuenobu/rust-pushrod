@@ -1,0 +1,30 @@
+[package]
+name = "chassis-stopwatch"
+version = "0.1.0"
+description = "Stopwatch: a Chassis example with timers, a progress bar, and buttons enabled by state"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "chassis_stopwatch"
+path = "src/lib.rs"
+
+[[bin]]
+name = "chassis-stopwatch"
+path = "src/main.rs"
+
+[dependencies]
+pushrod = { path = "../../..", version = "1.0.49" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.49" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.49" }
+
+[dev-dependencies]
+# `chassis check` as a test: the generated code is up to date.
+chassis = { path = "../../../chassis" }
+
+[package.metadata.chassis]
+resources = "stopwatch.prsc"
