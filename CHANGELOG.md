@@ -15,11 +15,17 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.49] - 2026-12-19
+## [1.0.50] - 2026-12-19
 
 ### Added
 
 - [#215] Dice roller: a Chassis example project with icon resources, a slider, and a Row of faces, in examples/chassis/dice [kenji]
+
+## [1.0.49] - 2026-12-19
+
+### Added
+
+- [#214] Quiz: a Chassis example project whose questions are a file resource, in examples/chassis/quiz [kenji]
 
 ## [1.0.48] - 2026-12-19
 

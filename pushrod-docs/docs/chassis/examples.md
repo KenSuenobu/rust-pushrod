@@ -29,6 +29,40 @@ Run it with `cargo run -p chassis-hello`, or open `examples/chassis/hello/Cargo.
 
 It exercises creating a project, dropping widgets, editing properties, the default handler for a button, a string resource by ID, `chassis generate`, and Run.
 
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-hello`. The test clicks the button through `Engine::dispatch` on the headless backend and reads the label.
+
+## Quiz
+
+`examples/chassis/quiz/` is a short multiple-choice quiz whose questions live in the resource file. One form, `Main`, holds the question number, a progress bar, the question, four answer radio buttons, and a **Next** button.
+
+```mermaid
+flowchart LR
+    A[Next clicked] --> B{Answer chosen?}
+    B -- no --> C[nothing happens]
+    B -- yes --> D[score the answer]
+    D --> E{Last question?}
+    E -- no --> F[next question, progress bar moves]
+    E -- yes --> G[score alert]
+    G --> H[Play again: start over]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| File | `QUESTIONS`, one question per line: `question\|correct\|answer 1\|answer 2\|answer 3\|answer 4` |
+| Strings | `NEXT`, `FINISH`, `PROGRESS`, `SCORE_TITLE`, `SCORE_MESSAGE`, `PLAY_AGAIN` |
+| Handler | `on_next_clicked`, in `src/forms/main.rs` |
+
+Run it with `cargo run -p chassis-quiz`, or open `examples/chassis/quiz/Cargo.toml` in Chassis and press **F5**.
+
+It exercises strings and a file resource loaded by ID, answers re-labeled and cleared for each question, a progress bar, and an alert at the end.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-quiz`. The test answers every question through `Engine::dispatch` on the headless backend and checks the score alert.
+
 ## Dice roller
 
 `examples/chassis/dice/` rolls one to four dice. The form `Main` has a **Roll** button, a slider for the number of dice, a Row of die faces, and the total. The faces are the icon resources `DIE_1` to `DIE_6`.
@@ -51,6 +85,6 @@ Run it with `cargo run -p chassis-dice`, or open `examples/chassis/dice/Cargo.to
 
 It exercises icon resources by ID, the `Icon`, `Slider`, and `Button` widgets, a Row layout that skips hidden children, and the `on_click` and `on_value_change` handlers. `cargo test -p chassis-dice` drives it through `Engine::dispatch`.
 
-### How CI checks them
+### How CI checks it
 
-CI regenerates each project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs the project's tests (`cargo test -p chassis-hello`, `cargo test -p chassis-dice`). The tests click and slide through `Engine::dispatch` on the headless backend and read the labels and icons.
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-dice`. The test slides the slider and clicks Roll through `Engine::dispatch` on the headless backend and reads the labels and icons.
