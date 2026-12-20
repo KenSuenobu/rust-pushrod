@@ -112,6 +112,34 @@ It exercises radio groups, sliders, group boxes, Column and Row layouts with a S
 
 CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-tip-calculator`. The test checks the arithmetic, then checks radio buttons, sliders and edits of the bill through `Engine::dispatch` on the headless backend and reads the result labels.
 
+## Settings dialog
+
+`examples/chassis/settings-dialog/` is a classic preferences dialog. The `Main` form has a **Settings** button that opens the `Settings` form as a modal dialog: **General** (two check boxes, the second one mixed), **Appearance** (a Small, Medium, Large radio group and a Line spacing slider), and **OK**, **Cancel**, and **Apply**.
+
+```mermaid
+flowchart LR
+    A[Settings clicked] --> B[on_settings_clicked]
+    B --> C[dialog shows AppState.settings]
+    C --> D{button}
+    D -->|Apply| E[on_apply_clicked: copy values]
+    D -->|OK| F[on_ok_clicked: copy values, close]
+    D -->|Cancel or Escape| G[close, discard]
+```
+
+| | |
+|---|---|
+| Forms | `Main`, `Settings` |
+| Strings | One for every label |
+| Handlers | `on_settings_clicked` in `src/forms/main.rs`; `on_ok_clicked` and `on_apply_clicked` in `src/forms/settings.rs` |
+
+Run it with `cargo run -p chassis-settings-dialog`, or open `examples/chassis/settings-dialog/Cargo.toml` in Chassis and press **F5**.
+
+It exercises modal dialogs, default and cancel buttons, check boxes (including the mixed state), radio groups in group boxes, a slider, string resources, and keyboard navigation and Tab order.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-settings-dialog`. The test opens the dialog, changes values, and presses the buttons and keys through `Engine::dispatch` on the headless backend.
+
 ## Quiz
 
 `examples/chassis/quiz/` is a short multiple-choice quiz whose questions live in the resource file. One form, `Main`, holds the question number, a progress bar, the question, four answer radio buttons, and a **Next** button.

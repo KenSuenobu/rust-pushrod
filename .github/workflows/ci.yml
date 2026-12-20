@@ -285,6 +285,12 @@ jobs:
           git diff --exit-code -- examples/chassis/tip-calculator/src/generated
           cargo run -p chassis -- check examples/chassis/tip-calculator
           cargo test -p chassis-tip-calculator
+      - name: Regenerate the Settings dialog example's code with chassis generate; it must match what is checked in
+        run: |
+          cargo run -p chassis -- generate examples/chassis/settings-dialog
+          git diff --exit-code -- examples/chassis/settings-dialog/src/generated
+          cargo run -p chassis -- check examples/chassis/settings-dialog
+          cargo test -p chassis-settings-dialog
       - name: Tour every Chassis Showcase page and compare with pushrod-showcase/tests/golden
         env:
           SDL_VIDEODRIVER: x11

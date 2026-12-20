@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.53] - 2026-12-19
+
+### Added
+
+- [#211] Settings dialog: a modal preferences dialog with OK, Cancel, and Apply, as a Chassis example project [kenji]
+
 ## [1.0.52] - 2026-12-19
 
 ### Added
