@@ -90,6 +90,7 @@
 
 use crate::action::ActionId;
 use crate::animation::{AnimationId, AnimationRequest, Easing};
+use crate::binding::BindingId;
 use crate::design::DesignChangeKind;
 use crate::dnd::DragPayload;
 use crate::drawing_mode::{DrawingMode, DrawingModeReason, DrawingModeState};
@@ -474,6 +475,10 @@ pub enum EngineEventKind {
     ReducedMotionChanged,
     /// See [`EngineEvent::TouchRecognized`].
     TouchRecognized,
+    /// See [`EngineEvent::BindingAdded`].
+    BindingAdded,
+    /// See [`EngineEvent::BindingRemoved`].
+    BindingRemoved,
     /// See [`EngineEvent::EventFilterAdded`].
     EventFilterAdded,
     /// See [`EngineEvent::EventFilterRemoved`].
@@ -1057,6 +1062,24 @@ pub enum EngineEvent {
         /// What the touch turned out to be.
         gesture: TouchGesture,
     },
+    /// A property binding was made with [`Engine::bind`](crate::engine::Engine::bind).  Each
+    /// value it copies is reported as [`EngineEvent::PropertyChanged`].  See the
+    /// [`binding`](crate::binding) module.
+    BindingAdded {
+        /// The new binding.
+        binding: BindingId,
+        /// The `Widget` whose property is followed.
+        source: WidgetId,
+        /// The `Widget` whose property follows.
+        target: WidgetId,
+    },
+    /// A property binding was taken out, with
+    /// [`Engine::unbind`](crate::engine::Engine::unbind) (or
+    /// [`Ui::unbind`](crate::engine::Ui::unbind)), or because one of its `Widget`s was removed.
+    BindingRemoved {
+        /// The binding.
+        binding: BindingId,
+    },
     /// An event filter was installed with
     /// [`Engine::add_event_filter`](crate::engine::Engine::add_event_filter).
     EventFilterAdded {
@@ -1254,6 +1277,8 @@ impl EngineEvent {
             EngineEvent::LayoutDirectionChanged { .. } => EngineEventKind::LayoutDirectionChanged,
             EngineEvent::ReducedMotionChanged { .. } => EngineEventKind::ReducedMotionChanged,
             EngineEvent::TouchRecognized { .. } => EngineEventKind::TouchRecognized,
+            EngineEvent::BindingAdded { .. } => EngineEventKind::BindingAdded,
+            EngineEvent::BindingRemoved { .. } => EngineEventKind::BindingRemoved,
             EngineEvent::EventFilterAdded { .. } => EngineEventKind::EventFilterAdded,
             EngineEvent::EventFilterRemoved { .. } => EngineEventKind::EventFilterRemoved,
             EngineEvent::EventFiltered { .. } => EngineEventKind::EventFiltered,

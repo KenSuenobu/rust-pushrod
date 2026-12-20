@@ -58,6 +58,7 @@ use crate::accessibility::{AccessAction, AccessTree, AccessUpdate, Role};
 use crate::action::{Action, ActionGroupId, ActionId, Actions};
 use crate::animation::{AnimationId, Easing};
 use crate::backend::{Backend, Waker};
+use crate::binding::{BindingBuilder, BindingId, Bindings};
 use crate::cache::WidgetCache;
 use crate::color::Color;
 use crate::design::DesignMode;
@@ -334,6 +335,7 @@ pub struct Ui<'a, S = ()> {
     modals: &'a mut Vec<(WidgetId, ModalCallback<S>)>,
     resources: &'a Resources,
     actions: &'a mut Actions,
+    bindings: &'a mut Bindings,
     undo: &'a mut UndoStack<S>,
     title: &'a mut WindowTitle,
     layout_state: &'a mut StateStore,
@@ -1178,6 +1180,20 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.set_property(id, name, value)
     }
 
+    /// Takes out a property binding made with [`Engine::bind`].  Both properties keep the
+    /// values they have.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The binding.
+    ///
+    /// # Returns
+    ///
+    /// The same as [`Engine::unbind`].
+    pub fn unbind(&mut self, id: BindingId) -> bool {
+        self.bindings.remove(self.widgets, id)
+    }
+
     /// Gives the keyboard focus to a `Widget`.  See [`WidgetCache::set_focus`].
     ///
     /// # Arguments
@@ -1530,6 +1546,8 @@ pub struct Engine<S = ()> {
     resource_strings: Vec<String>,
     /// The installed event filters; see [`Engine::add_event_filter`].
     filters: Filters<S>,
+    /// The property bindings; see [`Engine::bind`].
+    bindings: Bindings,
     /// The ID of the engine's window.
     window: WindowId,
     /// The application that owns the window, once it is opened in one.
@@ -1640,6 +1658,7 @@ impl<S> Engine<S> {
             locale_chosen: false,
             resource_strings: Vec::new(),
             filters: Filters::default(),
+            bindings: Bindings::default(),
             window: WindowId::next(),
             app: None,
         }
@@ -2287,6 +2306,7 @@ impl<S> Engine<S> {
                 modals: &mut self.modal_callbacks,
                 resources: &self.resources,
                 actions: &mut self.actions,
+                bindings: &mut self.bindings,
                 undo: &mut self.undo,
                 title: &mut self.title,
                 layout_state: &mut self.layout_state,
@@ -2326,6 +2346,7 @@ impl<S> Engine<S> {
             modals: &mut self.modal_callbacks,
             resources: &self.resources,
             actions: &mut self.actions,
+            bindings: &mut self.bindings,
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
@@ -3206,6 +3227,54 @@ impl<S> Engine<S> {
         value: &PropertyValue,
     ) -> Result<bool> {
         self.widget_cache.set_property(id, name, value)
+    }
+
+    /// Starts a property binding: from [`build`](BindingBuilder::build) on, the target property
+    /// follows the source property.  See the [`binding`](crate::binding) module.
+    ///
+    /// The binding is one-way and copies the value as it is, unless the builder's
+    /// [`transform`](BindingBuilder::transform), [`two_way`](BindingBuilder::two_way), or
+    /// [`transform_back`](BindingBuilder::transform_back) say otherwise.  It is taken out when
+    /// either `Widget` is removed.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - The `Widget` that is followed.
+    /// * `source_property` - The name of its property, such as `value`.
+    /// * `target` - The `Widget` that follows.
+    /// * `target_property` - The name of its property, such as `text`.
+    ///
+    /// # Returns
+    ///
+    /// The builder; nothing is bound until its `build` is called.
+    pub fn bind(
+        &mut self,
+        source: WidgetId,
+        source_property: &str,
+        target: WidgetId,
+        target_property: &str,
+    ) -> BindingBuilder<'_> {
+        BindingBuilder::new(
+            &mut self.bindings,
+            &mut self.widget_cache,
+            (source, source_property),
+            (target, target_property),
+        )
+    }
+
+    /// Takes out a property binding made with [`Engine::bind`].  Both properties keep the
+    /// values they have.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The binding.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it existed; `false` if it was already taken out.  Queues
+    /// [`EngineEvent::BindingRemoved`] when `true`.
+    pub fn unbind(&mut self, id: BindingId) -> bool {
+        self.bindings.remove(&mut self.widget_cache, id)
     }
 
     /// Stores a callback in the registry under `(id, kind)`.
@@ -4689,6 +4758,7 @@ impl<S> Engine<S> {
             modals: &mut self.modal_callbacks,
             resources: &self.resources,
             actions: &mut self.actions,
+            bindings: &mut self.bindings,
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
@@ -4866,6 +4936,7 @@ impl<S> Engine<S> {
                     modals: &mut self.modal_callbacks,
                     resources: &self.resources,
                     actions: &mut self.actions,
+                    bindings: &mut self.bindings,
                     undo: &mut self.undo,
                     title: &mut self.title,
                     layout_state: &mut self.layout_state,
@@ -4903,6 +4974,7 @@ impl<S> Engine<S> {
                     modals: &mut self.modal_callbacks,
                     resources: &self.resources,
                     actions: &mut self.actions,
+                    bindings: &mut self.bindings,
                     undo: &mut self.undo,
                     title: &mut self.title,
                     layout_state: &mut self.layout_state,
@@ -4962,6 +5034,7 @@ impl<S> Engine<S> {
             modals: &mut self.modal_callbacks,
             resources: &self.resources,
             actions: &mut self.actions,
+            bindings: &mut self.bindings,
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
@@ -5481,6 +5554,7 @@ impl<S> Engine<S> {
         self.run_modal_callback(event, state);
         self.run_action_hooks(event);
         self.run_undo_hooks(event, state);
+        self.bindings.handle_event(&mut self.widget_cache, event);
 
         self.offer_context_request(event);
 
@@ -5494,6 +5568,7 @@ impl<S> Engine<S> {
             modals: &mut self.modal_callbacks,
             resources: &self.resources,
             actions: &mut self.actions,
+            bindings: &mut self.bindings,
             undo: &mut self.undo,
             title: &mut self.title,
             layout_state: &mut self.layout_state,
@@ -6082,7 +6157,12 @@ impl<S> Engine<S> {
     /// The next event, or `None` once the window has been closed or [`shutdown`](Engine::shutdown)
     /// has been called.
     pub fn next_event(&mut self, events: &mut EventLoop) -> Option<Event> {
-        self.next_event_inner(events, None)
+        let event = self.next_event_inner(events, None)?;
+
+        // Bindings need no application state, so they work without callbacks too.
+        self.bindings.handle_event(&mut self.widget_cache, &event);
+
+        Some(event)
     }
 
     /// The loop behind [`Engine::next_event`] and [`Engine::next_event_with`].  Timers and idle

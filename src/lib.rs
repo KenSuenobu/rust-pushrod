@@ -77,6 +77,7 @@ pub mod action;
 pub mod animation;
 pub mod appearance;
 pub mod backend;
+pub mod binding;
 pub mod cache;
 pub mod color;
 pub mod composite;
