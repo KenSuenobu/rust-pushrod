@@ -53,7 +53,8 @@ Everything else in this roadmap follows the MVP.
 | 19 | [Preview and safety nets](#epic-19-preview-and-safety-nets) | See a form at several sizes, scales, and languages at once, and never lose work to a crash. | 5 | 0 |
 | 20 | [Extensibility and onboarding](#epic-20-extensibility-and-onboarding) | Plugins that add commands, panels, generators, and checks, and a first-run experience that teaches Chassis by doing. | 4 | 0 |
 | 21 | [Code editor tier 2](#epic-21-code-editor-tier-2) | Folding, multiple cursors, a minimap, project-wide replace, a diff view, and snippets in `chassis-code-editor`. | 5 | 0 |
-| | **Total** | | **64** | **18** |
+| 22 | [RAD ease: the Visual Basic and Delphi feel](#epic-22-rad-ease-the-visual-basic-and-delphi-feel) | The 60-second test, an image list and icon set, behaviors without code, forms from structs, handler recipes, sample data at design time, and the Showcase in the browser. **Pulled forward into Chassis v2.** | 10 | 0 |
+| | **Total** | | **74** | **18** |
 
 ```mermaid
 flowchart TB
@@ -70,6 +71,8 @@ flowchart TB
   E13 --> E20["20 Extensibility and onboarding"]
   E12 --> E20
   E20 -.-> E21["21 Code editor tier 2 (optional)"]
+  V2 --> E22["22 RAD ease (pulled into v2)"]
+  E22 -.-> E14
 ```
 
 ## Epic 10: Debug in your IDE and inspect live
@@ -1188,6 +1191,7 @@ SELECT id, name, email FROM contacts WHERE name ILIKE $1    [▶ Run]  $1 = '%na
 - **Current row:** each data source has a cursor; selecting a row in a bound list moves it, and bound fields follow.
 - **Master–detail:** bind a detail query's parameter to the master's current row; changing the master reloads the detail.
 - **Saving:** edits are kept as pending changes with Save and Revert (actions, 13.4); validation errors from the database show on the field.
+- **Live rows at design time:** a bound list, table or tree shows rows from its data source in the designer, replacing the sample data of 22.8 ([#628](https://github.com/KenSuenobu/rust-pushrod/issues/628)), with a switch back to sample data.
 
 **Acceptance Criteria.**
 
@@ -2686,6 +2690,279 @@ Work in this order. Items in the same phase can run in parallel when their depen
 - [21.4](#214-find-and-replace-across-the-project-with-regular-expressions) Find and replace across the project, with regular expressions
 - [21.5](#215-snippets) Snippets
 
+## Epic 22: RAD ease: the Visual Basic and Delphi feel
+
+Added 2026-12-20. **Pulled forward into Chassis v2:** each issue is in the Chassis v2 milestone and in the Order of Execution's Chassis v2 part (steps 324 to 333).
+
+**Problem.** The other epics give Chassis Delphi's feature list. What made Visual Basic and Delphi loved was how little it took to get a working program: one loop (drop a button, double-click, type a line, F5), no code for common behaviors, forms straight from data, real-looking forms while designing, and icons that made every program look finished.
+
+**Scope.** Measure the loop and fix what slows it (22.1); an image list and a bundled icon set (22.2, 22.3); behaviors chosen in the inspector, with a "Convert to code" that teaches Rust (22.4); forms from Rust structs, in code and in the designer (22.5, 22.6); task-sized handler recipes (22.7); sample data at design time, with live data once 14.4 exists (22.8); and the Showcase in the browser, so anyone can try Pushrod in seconds (22.9, 22.10). Issues 22.2, 22.5, 22.9 and 22.10 change Pushrod and are filed with the `pushrod:` prefix.
+
+```mermaid
+flowchart LR
+  T["22.1 the 60-second test"] --> F["frictions filed as issues"]
+  IL["22.2 image list and icons"] --> IP["22.3 icon picker"]
+  D["22.5 derive(Form)"] --> NF["22.6 new form from struct"]
+  A["#67 actions by name"] & B["#222 bindings in the inspector"] --> BH["22.4 behaviors without code"]
+  SD["22.8 sample data"] -.-> L["14.4 live data"]
+  W["22.9 web Showcase"] --> P["22.10 published on the docs site"]
+```
+
+| Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
+|---|---|---|---|---|---|---|---|---|
+| [22.1](#221-the-60-second-test-from-a-new-project-to-a-running-click-in-under-a-minute) ([#621](https://github.com/KenSuenobu/rust-pushrod/issues/621)) | The 60-second test: from a new project to a running click in under a minute | A timed, scripted walkthrough of the Visual Basic loop, checked in CI, with every friction it finds filed and fixed. | `chassis`, `chassis-v2`, `usability`, `size/S` | N | N | V2 | S | `chassis/tests/sixty_seconds.rs (new), pushrod-docs` |
+| [22.2](#222-image-list-and-a-bundled-icon-set) ([#622](https://github.com/KenSuenobu/rust-pushrod/issues/622)) | Image list and a bundled icon set | A non-visual image list resource that buttons, menus, toolbars, lists and trees take icons from by name, and a permissively licensed icon set bundled with Pushrod. | `widget`, `resources`, `size/M` | Y | N | V2 | M | `src/resources/image_list.rs (new), pushrod-icons (new crate), pushrod-showcase, pushrod-docs` |
+| [22.3](#223-icon-picker-in-the-inspector) ([#623](https://github.com/KenSuenobu/rust-pushrod/issues/623)) | Icon picker in the inspector | Choose an icon for a button, menu item or toolbar item from the bundled set or the project's image lists, with search, in the inspector. | `chassis`, `chassis-v2`, `inspector`, `usability`, `size/S` | N | N | V2 | S | `chassis/src/inspector/icon_picker.rs (new), docs/mockups, pushrod-docs` |
+| [22.4](#224-behaviors-without-code-common-actions-chosen-in-the-inspector) ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)) | Behaviors without code: common actions chosen in the inspector | Give an event a behavior from a short list (show a form, close, show a message, set a property, run an action) without writing code; Chassis generates readable Rust for it. | `chassis`, `chassis-v2`, `inspector`, `events`, `usability`, `size/M` | N | N | V2 | M | `chassis/src/inspector/behaviors.rs (new), chassis/src/code/generate.rs, docs/mockups, pushrod-docs` |
+| [22.5](#225-deriveform-a-form-from-a-rust-struct) ([#625](https://github.com/KenSuenobu/rust-pushrod/issues/625)) | `#[derive(Form)]`: a form from a Rust struct | Derive an edit form from a struct: a labelled field per member chosen from its type, validation from the type, and two-way binding to the value. | `forms`, `codegen`, `size/M` | Y | N | V2 | M | `pushrod-derive (new crate), examples/derive_form.rs (new), pushrod-docs` |
+| [22.6](#226-new-form-from-a-struct) ([#626](https://github.com/KenSuenobu/rust-pushrod/issues/626)) | New form from a struct | File → New form from struct… lists the project's structs and lays out an editable form for the one chosen, the designer's version of `#[derive(Form)]`. | `chassis`, `chassis-v2`, `designer`, `codegen`, `size/S` | N | N | V2 | S | `chassis/src/designer/from_struct.rs (new), docs/mockups, pushrod-docs` |
+| [22.7](#227-handler-recipes-in-the-code-tab) ([#627](https://github.com/KenSuenobu/rust-pushrod/issues/627)) | Handler recipes in the Code tab | A searchable library of task-sized handler recipes (open a file and load it, fill a list, start a timer, confirm before closing), inserted with the widget names filled in. | `chassis`, `chassis-v2`, `code`, `usability`, `size/S` | Y | N | V2 | S | `chassis/src/code/recipes.rs (new), chassis/recipes/ (new), docs/mockups, pushrod-docs` |
+| [22.8](#228-sample-data-at-design-time) ([#628](https://github.com/KenSuenobu/rust-pushrod/issues/628)) | Sample data at design time | Lists, tables and trees show rows in the designer from a sample-data file, so a form looks real while it is designed; live rows from a data source follow when data-aware binding (14.4) exists. | `chassis`, `chassis-v2`, `designer`, `size/S` | Y | N | V2 | S | `chassis/src/designer/sample_data.rs (new), docs/mockups, pushrod-docs` |
+| [22.9](#229-the-showcase-in-the-browser-an-experimental-webassembly-build) ([#629](https://github.com/KenSuenobu/rust-pushrod/issues/629)) | The Showcase in the browser: an experimental WebAssembly build | Build the Pushrod Showcase for the web with SDL through Emscripten, so anyone can try Pushrod in a browser tab; experimental, and documented as such. | `showcase`, `portability`, `size/M` | Y | N | V2 | M | `pushrod-showcase, pushrod-sdl2, .github/workflows, pushrod-docs` |
+| [22.10](#2210-try-pushrod-in-your-browser-the-web-showcase-on-the-docs-site) ([#630](https://github.com/KenSuenobu/rust-pushrod/issues/630)) | Try Pushrod in your browser: the web Showcase on the docs site | Publish the web Showcase (22.9) on the documentation site, link it from the README, and keep it current with each release. | `showcase`, `documentation`, `size/S` | N | N | V2 | S | `pushrod-docs, README.md, .github/workflows` |
+
+### 22.1: The 60-second test: from a new project to a running click in under a minute
+
+**Issue:** [#621](https://github.com/KenSuenobu/rust-pushrod/issues/621) · `chassis:` · Complexity **S** · Parallel **N**
+
+**Problem Statement.** What made Visual Basic and Delphi feel magical was one loop: drop a button, double-click it, type one line, press F5, and it runs. Chassis has every piece of that loop (designer, inspector, handlers, build and run), but nothing measures whether the loop is fast and obvious as a whole.
+
+**Solution / Scope.**
+
+- Write the loop down as the test, in `pushrod-docs/docs/chassis/sixty-seconds.md`: **New project → drop a button and a label → double-click the button → type `label.set_text("Hello")` → F5 → the window runs and the click works**, under 60 seconds, with no terminal.
+- A UI-driven test in `chassis/tests/` that performs the loop through the command catalog and design-mode hooks, builds and runs the project, clicks the button in the running app, and checks the label. It records the time for each stage (create, place, handler, build, run).
+- A first build may take longer than a minute; the test separates *build time* (reported, cached by CI) from *the user's steps*, which must stay under 60 seconds of input.
+- Every friction found (an extra dialog, an unclear default, a slow first build, a missing shortcut) is filed as its own issue, labelled `usability`, and listed in the page.
+- A video of the loop, side by side: the first attempt and the result after the fixes.
+
+**Acceptance Criteria.**
+
+- The loop is written down as the test on the docs site
+- The UI test runs in CI and reports the time of each stage
+- The user's steps take under 60 seconds; build time is reported separately
+- Every friction found is filed as an issue and listed
+
+**Parallelism / Dependencies.** None. First in the group.
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.2: Image list and a bundled icon set
+
+**Issue:** [#622](https://github.com/KenSuenobu/rust-pushrod/issues/622) · `pushrod:` · Complexity **M** · Parallel **Y**
+
+**Problem Statement.** Visual Basic and Delphi both had an image list: one component holding a form's icons, which buttons, menus, toolbars and tree views referred to by index. Pushrod has images and icons in the resource file, but no shared list for a form, and no icon set, so every application draws or finds its own icons and most demos look unfinished.
+
+**Solution / Scope.**
+
+- An `ImageList` resource: a named, ordered set of icons at one logical size with 1x and 2x images, stored in the resource file and loaded by typed ID.
+- Buttons, menu items, toolbar items, list rows and tree nodes take an icon from an image list by name (`icon("save")`), in addition to an image.
+- A bundled icon set in its own crate, `pushrod-icons`, with a permissive license (MIT, Apache-2.0 or ISC; the license file included and checked by `cargo-deny`): the common actions (new, open, save, cut, copy, paste, undo, redo, find, settings, add, remove, edit, refresh, info, warning, error, help) and arrows, at 16 and 24 logical pixels.
+- Monochrome icons follow the widget's text color, so they work in light and dark themes and in disabled states.
+- Showcase page: the image list and the icon set, with every icon and its name.
+
+**Acceptance Criteria.**
+
+- An image list loads from the resource file and supplies icons by name to buttons, menus, toolbars, lists and trees
+- The icon set's license is included and passes `cargo-deny`
+- Icons follow the text color in light, dark and disabled states
+- A Showcase page lists every icon by name
+
+**Parallelism / Dependencies.** None.
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.3: Icon picker in the inspector
+
+**Issue:** [#623](https://github.com/KenSuenobu/rust-pushrod/issues/623) · `chassis:` · Complexity **S** · Parallel **N**
+
+**Problem Statement.** With an image list and an icon set (22.2), choosing an icon should take one click, not typing a name.
+
+**Solution / Scope.**
+
+- Mockup first, in `docs/mockups/`.
+- Every `icon` property in the inspector opens a picker: a searchable grid of the bundled set and the project's image lists, with names shown on hover.
+- Choosing an icon from the bundled set adds it to the form's image list (creating one if needed), so the project carries only the icons it uses.
+- The design surface shows the chosen icon at once.
+
+**Acceptance Criteria.**
+
+- Picking an icon sets the property and shows it on the design surface
+- Search finds icons by name
+- Only the icons used are added to the project's image list
+- The picker matches its mockup
+
+**Parallelism / Dependencies.** After 22.2 ([#622](https://github.com/KenSuenobu/rust-pushrod/issues/622)).
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.4: Behaviors without code: common actions chosen in the inspector
+
+**Issue:** [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) · `chassis:` · Complexity **M** · Parallel **N**
+
+**Problem Statement.** Visual Basic succeeded partly because its language was easy. Rust isn't, and a beginner who wants a button to open a second form shouldn't have to learn closures and ownership first. Delphi's actions and LiveBindings showed that the common cases need no code at all.
+
+**Solution / Scope.**
+
+- Mockup first, in `docs/mockups/`.
+- In the Events tab, an event can take a **behavior** instead of a handler: show a form (modal or not), close this form, show a message, set a property of a widget (to a value or another property), run an action from the action list, or open a URL.
+- Behaviors are stored in the resource file and set up at load time through actions by name (#67) and property bindings (#98, #222).
+- **Show the code:** each behavior has a "Convert to code" command that writes the equivalent handler in plain, commented Rust and switches the event to it, so the behavior teaches the language.
+- The code indicator on the design surface marks behaviors differently from handlers.
+
+**Acceptance Criteria.**
+
+- A button opens a second form, and another closes it, with no code written
+- Behaviors round-trip through the resource file
+- "Convert to code" produces a working, commented handler that replaces the behavior
+- Behaviors and handlers are told apart on the design surface and in the Events tab
+
+**Parallelism / Dependencies.** After Pushrod 6.8 (#67, bind actions by name) and Chassis 4.6 (#222, data bindings in the inspector).
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.5: `#[derive(Form)]`: a form from a Rust struct
+
+**Issue:** [#625](https://github.com/KenSuenobu/rust-pushrod/issues/625) · `pushrod:` · Complexity **M** · Parallel **Y**
+
+**Problem Statement.** Delphi's database form wizard made an edit form from a table in one step. Rust programs keep their data in structs, and writing the matching form by hand (a label, a field, a validator and a binding for every member) is the most repetitive code in a GUI application.
+
+**Solution / Scope.**
+
+- A `pushrod-derive` crate with `#[derive(Form)]` for structs with named fields.
+- The field chosen from the type: `String` → text field; integers and floats → number field (with `#[form(min, max)]`); `bool` → check box; an enum with unit variants → choice button; `Option<T>` → the field for `T` with an empty state; `chrono` dates (feature) → date field when the extra widgets provide one.
+- Attributes: `#[form(label = "...", help = "...", skip, read_only, multiline, password)]`.
+- The generated form lays the fields out in Pushrod's Form layout, validates with Pushrod form validation (#466), and binds two ways to a `&mut` value: `Person::form(&mut person)`.
+- Errors at compile time name the field and the unsupported type.
+- Documentation page and an example.
+
+**Acceptance Criteria.**
+
+- A struct with text, number, bool, enum and optional members gets a working edit form with one derive
+- Edits update the value; invalid input shows field errors and keeps OK disabled
+- Unsupported types fail at compile time with a clear message
+- Example and documentation page published
+
+**Parallelism / Dependencies.** None (form validation #466 is done).
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.6: New form from a struct
+
+**Issue:** [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) · `chassis:` · Complexity **S** · Parallel **N**
+
+**Problem Statement.** The derive (22.5) makes a fixed form in code. In Chassis, the same starting point should become a normal form that can then be rearranged and styled in the designer.
+
+**Solution / Scope.**
+
+- Mockup first, in `docs/mockups/`.
+- File → **New form from struct…** lists the project's structs with named fields (found by parsing the crate with `syn`), with a preview.
+- Choosing one creates a form with the same fields, labels and validation as `#[derive(Form)]` (22.5), placed in a Form layout and bound to the struct, which the designer can then change like any other form.
+- Members of unsupported types are listed and skipped, not guessed.
+
+**Acceptance Criteria.**
+
+- A struct in the project becomes an editable form in two clicks
+- The form builds, runs and edits the struct's value
+- Unsupported members are listed and skipped
+- The dialog matches its mockup
+
+**Parallelism / Dependencies.** After 22.5 ([#625](https://github.com/KenSuenobu/rust-pushrod/issues/625)).
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.7: Handler recipes in the Code tab
+
+**Issue:** [#627](https://github.com/KenSuenobu/rust-pushrod/issues/627) · `chassis:` · Complexity **S** · Parallel **Y**
+
+**Problem Statement.** Beginners know what they want a handler to do, not how to say it in Rust and Pushrod. Snippets (21.5) are keystroke shortcuts for people who already know the code; recipes are the next step up: whole small tasks, explained.
+
+**Solution / Scope.**
+
+- Mockup first, in `docs/mockups/`.
+- A **Recipes** button in the Code tab opens a searchable list. Each recipe has a title, a one-line explanation, and code with placeholders for the form's widgets, which are filled in from the current form (a choice when there are several).
+- The first set (about 20): show a message; ask a yes/no question; open a file and load its text into a text area; save a text area to a file; fill a list or table from a `Vec`; start and stop a timer; validate fields before OK; enable a button when fields are filled; confirm before closing; copy to the clipboard; open a URL; switch pages in a tab view.
+- Recipes are plain files in `chassis/recipes/`, so adding one is a pull request; the AI assistant (Epic 9) can use them as examples.
+
+**Acceptance Criteria.**
+
+- A recipe inserts compiling code with the form's widget names filled in
+- Search finds recipes by words in the title and explanation
+- The first set of about 20 recipes builds in CI against a test form
+- The recipes browser matches its mockup
+
+**Parallelism / Dependencies.** None (the code view is done).
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.8: Sample data at design time
+
+**Issue:** [#628](https://github.com/KenSuenobu/rust-pushrod/issues/628) · `chassis:` · Complexity **S** · Parallel **Y**
+
+**Problem Statement.** Delphi's grids showed real rows while the form was being designed. In Chassis, a list or table is empty until the application runs, so column widths, row heights and layouts are guessed.
+
+**Solution / Scope.**
+
+- Mockup first, in `docs/mockups/`.
+- A list, table or tree can name a sample-data file (CSV or JSON) in the inspector; the designer fills it from that file. The file is a project resource and is not shipped unless the project says so.
+- The inspector offers "Generate sample data" for a table's columns: fictional placeholder values (CONTRIBUTING.md's sample-data rules), never real names.
+- When data-aware binding (Chassis v3, 14.4) exists, a bound widget shows live rows from its data source instead, with a switch back to sample data.
+
+**Acceptance Criteria.**
+
+- A table shows rows from a sample-data file in the designer
+- Generated sample data is fictional and passes `scripts/check_sample_data.py`
+- Sample data isn't shipped in the built application unless chosen
+- The inspector setting matches its mockup
+
+**Parallelism / Dependencies.** None now; 14.4 (Chassis v3) adds live rows later.
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.9: The Showcase in the browser: an experimental WebAssembly build
+
+**Issue:** [#629](https://github.com/KenSuenobu/rust-pushrod/issues/629) · `pushrod:` · Complexity **M** · Parallel **Y**
+
+**Problem Statement.** The quickest way for someone to see what Pushrod does is to try it, and today that means installing Rust and SDL. A browser build of the Showcase makes that ten seconds from the README.
+
+**Solution / Scope.**
+
+- Build `pushrod-showcase` for `wasm32-unknown-emscripten` with the SDL2 backend (SDL2 supports Emscripten), behind a `web` feature; no change to Pushrod's public API.
+- Note what differs in the browser (no native file chooser or multiple OS windows; clipboard through the browser) and degrade those pages gracefully.
+- A CI job builds the web Showcase and keeps the artifact.
+- WebAssembly stays **experimental** in the target catalog; this ticket proves the path, it doesn't promise support.
+
+**Acceptance Criteria.**
+
+- The Showcase builds for the web in CI
+- It runs in current Chrome, Firefox and Safari, with the differences listed on its pages
+- No change to the public API (`cargo semver-checks` passes)
+
+**Parallelism / Dependencies.** None.
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
+### 22.10: Try Pushrod in your browser: the web Showcase on the docs site
+
+**Issue:** [#630](https://github.com/KenSuenobu/rust-pushrod/issues/630) · `pushrod:` · Complexity **S** · Parallel **N**
+
+**Problem Statement.** A browser build helps only if people find it.
+
+**Solution / Scope.**
+
+- The docs site deploy includes the web Showcase at `/showcase/`, built from the release tag.
+- The README and the docs home page link to it at the top: "Try Pushrod in your browser".
+- The page says plainly that the web build is experimental, and links to installing Pushrod for real.
+
+**Acceptance Criteria.**
+
+- The web Showcase is published with the docs site from the release tag
+- The README and docs home link to it
+- The experimental note and install link are on the page
+
+**Parallelism / Dependencies.** After 22.9 ([#629](https://github.com/KenSuenobu/rust-pushrod/issues/629)).
+
+**Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
+
 ## Action Plan
 
 ```mermaid
@@ -2705,6 +2982,7 @@ flowchart LR
 - **V3.2 Teams and components** (the MVP's second half): the text form format, git diff and merge, `chassis check`, the diff view, the design host, frames, and the design-time API. Demo: two branches change a form and merge cleanly; a third-party widget is placed from the palette.
 - **V3.3 Data and testing:** background work, data sources, the query designer, data-aware binding, reports, the test explorer, and the UI test recorder. Demo: a master–detail database form with a recorded UI test and a PDF report.
 - **V3.4 Integration, IDE bridges, polish, and extensibility:** existing projects, Rust tooling, the VS Code and RustRover bridges, running and packaging other targets, the CI workflow, preview variants, autosave, plugins, and the tutorial. Demo: adopt an existing crate, jump between RustRover and the designer, then release packages for every target.
+- **Epic 22, RAD ease** is not a V3 phase: it was pulled forward into Chassis v2 on 2026-12-20 (Order of Execution steps 324 to 333).
 - **V3.5 Optional: code editor tier 2:** folding, multiple cursors, a minimap, project-wide find and replace, and snippets, for developers who prefer to stay in Chassis. It is last because most developers will edit code in their IDE.
 
 Each phase ends with a checkpoint video, like the Order of Execution's other phases. Issues 10.4, 11.2, 13.3, 13.4, 13.5, 14.1 change the Pushrod crates, so they are filed with the `pushrod:` title prefix in the Pushrod project, and must land before the Chassis issues that use them.
