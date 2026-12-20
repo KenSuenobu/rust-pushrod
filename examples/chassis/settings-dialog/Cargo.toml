@@ -1,0 +1,30 @@
+[package]
+name = "chassis-settings-dialog"
+version = "0.1.0"
+description = "Settings dialog: a modal preferences dialog with OK, Cancel, and Apply"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "chassis_settings_dialog"
+path = "src/lib.rs"
+
+[[bin]]
+name = "chassis-settings-dialog"
+path = "src/main.rs"
+
+[dependencies]
+pushrod = { path = "../../..", version = "1.0.55" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.55" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.55" }
+
+[dev-dependencies]
+# `chassis check` as a test: the generated code is up to date.
+chassis = { path = "../../../chassis" }
+
+[package.metadata.chassis]
+resources = "settings.prsc"
