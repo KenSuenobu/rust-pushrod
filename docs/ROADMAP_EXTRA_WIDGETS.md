@@ -127,7 +127,7 @@ The same pass added behaviors to the core and standard widgets rather than new w
 
 | Widget | Why not |
 |---|---|
-| Print and page-setup dialogs (GEM, Mac OS, GTK, Qt, KDE, Win32) | Pushrod has no printing support; revisit if printing is added. |
+| Print and page-setup dialogs (GEM, Mac OS, GTK, Qt, KDE, Win32) | **Reopened 2026-12-20** as 7.14 ([#788](https://github.com/KenSuenobu/rust-pushrod/issues/788)): Chassis v3 14.6 adds printing. |
 | Screen-mode requester (AmigaOS), MDI areas (Qt, Win32) | Pushrod windows are separate OS windows, each with its own engine. |
 | Toast notifications (libadwaita, Android-style) | Ruled out: the message bar (Pushrod 2.20) covers non-blocking notices. |
 | LCD / numeric display (Qt QLCDNumber) | Shelved earlier; a boxed label with a large font covers it. |
@@ -156,6 +156,7 @@ The same pass added behaviors to the core and standard widgets rather than new w
 | 4 ([#249](https://github.com/KenSuenobu/rust-pushrod/issues/249)) | Data views | Tree view, column browser, icon grid, data grid, property grid, check list, editable list, dual list, breadcrumb bar, filter field, rule editor, image viewer, charts. | 16 | 8 |
 | 5 ([#250](https://github.com/KenSuenobu/rust-pushrod/issues/250)) | Panels and navigation | Drawer, accordion, sidebar, document tabs, dock layout. | 5 | 3 |
 | 6 ([#251](https://github.com/KenSuenobu/rust-pushrod/issues/251)) | Dialogs and assistants | Input, progress, and task dialogs, wizard, settings and about dialogs, find bar, shortcuts editor, toasts. | 11 | 6 |
+| 7 ([#774](https://github.com/KenSuenobu/rust-pushrod/issues/774)) | Application widgets | Terminal view, hex view, activity list, diff view, record navigator, help view, rich text editor, scheduler, timeline, node graph editor, waveform view, on-screen keyboard, gauge, and the print dialogs. | 14 | 0 |
 
 ## Epic 1: Crate and foundations ([#246](https://github.com/KenSuenobu/rust-pushrod/issues/246))
 
@@ -2228,6 +2229,359 @@ Like every Pushrod widget, it can also receive application-defined custom events
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/toasts.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
+## Epic 7: Application widgets ([#774](https://github.com/KenSuenobu/rust-pushrod/issues/774))
+
+Added 2026-12-20. Widgets the planned applications (the Desktop App Suite, File Transfer, Remote Terminal) and the Delphi-style direction of Chassis need. Phase **X4: application widgets**, after Extra widgets 3; 7.14 is parked until printing exists.
+
+**Problem.** The suite apps would each build a terminal view, a job list or a diff view of their own, and Chassis's data-aware forms, help and reports need standard widgets that no epic covers yet.
+
+**Scope.** Fourteen widgets, each with a mockup, a gallery page and golden images. Four of them are large (7.1, 7.7, 7.8 and 7.10) and are split before they are built.
+
+```mermaid
+flowchart LR
+  RT["4.15 rich text view"] --> HV["7.6 help view"] & RE["7.7 rich text editor"]
+  CV["4.14 canvas view"] --> NG["7.10 node graph"]
+  CAL["3.1 calendar"] --> SC["7.8 scheduler"]
+  DIAL["2.4 dial"] --> GA["7.13 gauge"]
+  TV["7.1 terminal view"] --> S94["Suite 9.4, Remote Terminal 2.1"]
+  DV["7.4 diff view"] --> C127["Chassis v3 12.7, File Transfer 4.2"]
+  PR["Chassis v3 14.6 printing"] -.-> PD["7.14 print dialogs"]
+```
+
+| Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
+|---|---|---|---|---|---|---|---|---|
+| 7.1 ([#775](https://github.com/KenSuenobu/rust-pushrod/issues/775)) | Terminal view (cell grid, cursor, selection, scrollback) | The cell grid of a terminal drawn through the glyph atlas: colors, attributes, cursor styles, selection, scrollback and wide characters, fed by any emulator. | `extra-widgets`, `performance`, `size/L`, `widget` | N | N | X4 | L | `pushrod-extra-widgets/src/terminal_view.rs (new)`, `pushrod-docs` |
+| 7.2 ([#776](https://github.com/KenSuenobu/rust-pushrod/issues/776)) | Hex view and hex editor | Offset, hex and text columns with selection, find, go to offset, and optional editing. | `extra-widgets`, `parallelizable`, `size/M`, `widget` | Y | N | X4 | M | `pushrod-extra-widgets/src/hex_view.rs (new)`, `pushrod-docs` |
+| 7.3 ([#777](https://github.com/KenSuenobu/rust-pushrod/issues/777)) | Activity list (jobs with progress) | Rows of running jobs, each with progress, speed, time left, and pause, cancel and retry. | `extra-widgets`, `parallelizable`, `size/M`, `widget` | Y | N | X4 | M | `pushrod-extra-widgets/src/activity_list.rs (new)`, `pushrod-docs` |
+| 7.4 ([#778](https://github.com/KenSuenobu/rust-pushrod/issues/778)) | Diff view (text and folders) | Side-by-side and inline comparison of two texts, and of two folders, with change markers and navigation. | `extra-widgets`, `parallelizable`, `size/M`, `widget` | Y | N | X4 | M | `pushrod-extra-widgets/src/diff_view.rs (new)`, `pushrod-docs` |
+| 7.5 ([#779](https://github.com/KenSuenobu/rust-pushrod/issues/779)) | Record navigator | First, previous, next, last, add, delete, save and cancel for a data source, as Delphi's data navigator did. | `extra-widgets`, `parallelizable`, `size/S`, `widget` | Y | N | X4 | S | `pushrod-extra-widgets/src/record_navigator.rs (new)`, `pushrod-docs` |
+| 7.6 ([#780](https://github.com/KenSuenobu/rust-pushrod/issues/780)) | Help and Markdown view | Formatted help pages from Markdown, with links, headings, a table of contents, and search. | `extra-widgets`, `parallelizable`, `size/M`, `widget` | Y | N | X4 | M | `pushrod-extra-widgets/src/help_view.rs (new)`, `pushrod-docs` |
+| 7.7 ([#781](https://github.com/KenSuenobu/rust-pushrod/issues/781)) | Rich text editor | An editable rich text area: bold, italic, underline, fonts and sizes, colors, lists, links, images, with undo. | `extra-widgets`, `parallelizable`, `size/L`, `widget` | Y | N | X4 | L | `pushrod-extra-widgets/src/rich_text_editor.rs (new)`, `pushrod-docs` |
+| 7.8 ([#782](https://github.com/KenSuenobu/rust-pushrod/issues/782)) | Scheduler (day, week, month) | Events on a day, week or month grid, created, moved and resized by dragging. | `extra-widgets`, `parallelizable`, `size/L`, `widget` | Y | N | X4 | L | `pushrod-extra-widgets/src/scheduler.rs (new)`, `pushrod-docs` |
+| 7.9 ([#783](https://github.com/KenSuenobu/rust-pushrod/issues/783)) | Timeline and Gantt chart | Bars over time with dependencies, milestones and progress, on a zoomable time axis. | `extra-widgets`, `parallelizable`, `size/M`, `widget` | Y | N | X4 | M | `pushrod-extra-widgets/src/timeline.rs (new)`, `pushrod-docs` |
+| 7.10 ([#784](https://github.com/KenSuenobu/rust-pushrod/issues/784)) | Node graph editor | Nodes with input and output ports, connected by wires, on the canvas view. | `extra-widgets`, `parallelizable`, `size/L`, `widget` | Y | N | X4 | L | `pushrod-extra-widgets/src/node_graph.rs (new)`, `pushrod-docs` |
+| 7.11 ([#785](https://github.com/KenSuenobu/rust-pushrod/issues/785)) | Waveform view and transport bar | Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls. | `extra-widgets`, `media`, `parallelizable`, `size/M`, `widget` | Y | N | X4 | M | `pushrod-extra-widgets/src/waveform.rs (new)`, `pushrod-docs` |
+| 7.12 ([#786](https://github.com/KenSuenobu/rust-pushrod/issues/786)) | On-screen keyboard and numeric keypad | Touch keyboards for kiosks and embedded panels: a full keyboard and a numeric keypad. | `extra-widgets`, `input`, `parallelizable`, `size/M`, `widget` | Y | N | X4 | M | `pushrod-extra-widgets/src/onscreen_keyboard.rs (new)`, `pushrod-docs` |
+| 7.13 ([#787](https://github.com/KenSuenobu/rust-pushrod/issues/787)) | Gauge: a read-only style of the dial | An analog dial readout with scale, ranges and a needle, for dashboards and instrument panels. | `extra-widgets`, `parallelizable`, `size/S`, `widget` | Y | N | X4 | S | `pushrod-extra-widgets/src/dial.rs`, `pushrod-docs` |
+| 7.14 ([#788](https://github.com/KenSuenobu/rust-pushrod/issues/788)) | Print preview, page setup and print dialogs | Preview pages, choose paper and margins, and print, once Pushrod can print. | `extra-widgets`, `printing`, `size/M`, `widget` | N | N | Parked | M | `pushrod-extra-widgets/src/print/ (new)`, `pushrod-docs` |
+
+### 7.1 ([#775](https://github.com/KenSuenobu/rust-pushrod/issues/775)): Terminal view (cell grid, cursor, selection, scrollback)
+
+**Problem Statement.** The suite plans a terminal view inside its Terminal app (Suite 9.4). Remote Terminal needs the same view, and Chassis's build output would gain colors from it.
+
+**Solution / Scope.**
+
+- A widget that draws a grid of cells (character, foreground and background colors, bold, italic, underline, inverse, dim) through Pushrod's glyph atlas, redrawing only changed rows.
+- Cursor styles (block, bar, underline, blinking), mouse selection by character, word and line, and copy.
+- Scrollback with the scroll bar; wide (CJK) characters and combining marks.
+- It takes cell updates from any emulator (an adapter for `alacritty_terminal` as an example); it does no parsing itself.
+- Suite 9.4 uses this widget instead of its own. **Size L: split into grid and drawing, then selection and scrollback, before building.**
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- A 200×60 grid redraws at 60 fps under heavy output
+- Selection by character, word and line copies the right text
+- Wide characters and combining marks draw correctly
+- Showcase page with a demo feed
+
+**Parallelism / Dependencies.** Not parallelizable. None. Suite 9.4 and Remote Terminal 2.1 build on it.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.2 ([#776](https://github.com/KenSuenobu/rust-pushrod/issues/776)): Hex view and hex editor
+
+**Problem Statement.** Binary data (serial and raw sessions, file previews, debugging) is read in hex.
+
+**Solution / Scope.**
+
+- Offset, hex bytes and printable text columns, bytes per row adjustable; selection synchronised between columns.
+- Find bytes or text, go to offset, copy as hex or text.
+- Optional editing (overwrite, insert) with undo; large data loaded in pages.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- A 1 GB file scrolls smoothly (paged)
+- Find and go to offset work
+- Edits undo and redo
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.3 ([#777](https://github.com/KenSuenobu/rust-pushrod/issues/777)): Activity list (jobs with progress)
+
+**Problem Statement.** Transfer queues, file operations and builds all need a list of jobs with live progress, and each app would build its own.
+
+**Solution / Scope.**
+
+- Rows with an icon, a title, a detail line, a progress bar (determinate or busy), speed and time left, and Pause, Resume, Cancel and Retry buttons as the job allows.
+- Grouped by state (running, waiting, done, failed); finished rows can be cleared.
+- Driven by a model the app updates from any thread through the background-work bridge.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- 1,000 rows update live without stutter
+- Each button reaches the app's job model
+- Failed jobs show their reason and offer Retry
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.4 ([#778](https://github.com/KenSuenobu/rust-pushrod/issues/778)): Diff view (text and folders)
+
+**Problem Statement.** Chassis plans a diff view (v3 12.7), File Transfer compares folders, and any app with versions needs one. Built once as a widget, it serves all of them.
+
+**Solution / Scope.**
+
+- Text: side by side or inline, changed lines and changed words marked, next and previous change, a minimap of changes; computed with a standard diff algorithm (Myers or patience).
+- Folders: two trees with new, changed and missing entries marked.
+- Chassis v3 12.7 and File Transfer 4.2 use this widget.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Side-by-side and inline views mark lines and words correctly
+- Next and previous change navigate
+- A folder comparison marks every difference in a test tree
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.5 ([#779](https://github.com/KenSuenobu/rust-pushrod/issues/779)): Record navigator
+
+**Problem Statement.** Forms bound to data (Chassis v3 14.4) need a standard way to move between records and save or cancel edits.
+
+**Solution / Scope.**
+
+- A bar of glyph buttons with tooltips, enabled and disabled from the data source's state (at first or last record, edits pending).
+- Works with any model that implements a small navigation trait; Chassis's data sources implement it.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Buttons enable and disable from the model's state
+- Each button calls the model
+
+**Parallelism / Dependencies.** Parallelizable. None; Chassis v3 14.4 uses it.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.6 ([#780](https://github.com/KenSuenobu/rust-pushrod/issues/780)): Help and Markdown view
+
+**Problem Statement.** F1 help (Chassis v3 16.4), About boxes, release notes and in-app guides need formatted, linked text.
+
+**Solution / Scope.**
+
+- Render CommonMark (`pulldown-cmark`): headings, paragraphs, lists, code blocks, tables, images from resources, links (internal and external).
+- A table of contents and find; Back and Forward between pages.
+- Built on the rich text view (4.15).
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- A Markdown guide renders with headings, lists, code, tables and images
+- Internal links navigate with Back and Forward
+- Find highlights matches
+
+**Parallelism / Dependencies.** Parallelizable. After 4.15 (#308).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.7 ([#781](https://github.com/KenSuenobu/rust-pushrod/issues/781)): Rich text editor
+
+**Problem Statement.** Notes, mail and document apps need formatted editing; the rich text view is read-only.
+
+**Solution / Scope.**
+
+- Editing on the rich text view's document model: character styles, paragraph styles (headings, lists, alignment), links, images.
+- Undo and redo, clipboard with formatting and plain text, and import and export of Markdown and HTML subsets.
+- **Size L: split into the document model and editing, then formatting, then clipboard and import and export.**
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Styles, lists and links can be applied and undone
+- Copy and paste keep formatting between two editors
+- Markdown round-trips for the supported subset
+
+**Parallelism / Dependencies.** Parallelizable. After 4.15 (#308).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.8 ([#782](https://github.com/KenSuenobu/rust-pushrod/issues/782)): Scheduler (day, week, month)
+
+**Problem Statement.** Planning and calendar apps need more than a month picker.
+
+**Solution / Scope.**
+
+- Day and week views with time slots; a month view with event chips; all-day events.
+- Create by dragging, move and resize by dragging, with snapping; overlapping events side by side.
+- A model the app owns; time zones and locale from Pushrod's locale support.
+- **Size L: split into the views, then editing by dragging.**
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Each view shows the same events correctly
+- Dragging creates, moves and resizes with snapping
+- Overlaps are laid out side by side
+
+**Parallelism / Dependencies.** Parallelizable. After 3.1 (#260).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.9 ([#783](https://github.com/KenSuenobu/rust-pushrod/issues/783)): Timeline and Gantt chart
+
+**Problem Statement.** Project tools show work over time and what depends on what.
+
+**Solution / Scope.**
+
+- Rows with bars (start, end, progress), milestones, and dependency arrows; a time axis zoomable from hours to years; today marked.
+- Drag to move and resize bars (optional); a row list on the left shares scrolling.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Bars, milestones and arrows draw correctly at every zoom level
+- Dragging moves and resizes when enabled
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.10 ([#784](https://github.com/KenSuenobu/rust-pushrod/issues/784)): Node graph editor
+
+**Problem Statement.** Workflow, audio and shader tools, and later a visual way to wire up behaviors in Chassis, need a node editor.
+
+**Solution / Scope.**
+
+- Nodes with a title and typed ports; wires drawn as curves; connect by dragging from port to port, with type checks.
+- Select, move, delete, copy and paste nodes; pan and zoom from the canvas view (4.14); a minimap.
+- The app owns the graph model; the widget reports edits.
+- **Size L: split into drawing and selection, then wiring and editing.**
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Wires connect only compatible ports
+- Editing undoes and redoes
+- A 500-node graph pans and zooms smoothly
+
+**Parallelism / Dependencies.** Parallelizable. After 4.14 (#304).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.11 ([#785](https://github.com/KenSuenobu/rust-pushrod/issues/785)): Waveform view and transport bar
+
+**Problem Statement.** Audio editing, sound-library and media apps need to see and select audio.
+
+**Solution / Scope.**
+
+- Waveform from sample data (mono or stereo), with peak caching for long files; zoom and scroll; selection; markers; a playhead.
+- A transport bar (play, pause, stop, loop, time display); playback through SDL audio in an example.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- A one-hour file zooms from overview to samples smoothly
+- Selection and markers report times
+- The example plays the selection
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.12 ([#786](https://github.com/KenSuenobu/rust-pushrod/issues/786)): On-screen keyboard and numeric keypad
+
+**Problem Statement.** Touch kiosks and embedded panels have no physical keyboard.
+
+**Solution / Scope.**
+
+- A full keyboard (layouts from data, starting with US English), shift and symbols pages; a numeric keypad.
+- Keys send text and key events to the focused widget, as a physical keyboard would; shows and hides with focus in a text field when enabled.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Typing on the keyboard enters text in the focused field
+- The keypad enters numbers
+- It shows and hides with focus when enabled
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.13 ([#787](https://github.com/KenSuenobu/rust-pushrod/issues/787)): Gauge: a read-only style of the dial
+
+**Problem Statement.** Dashboards show values on analog gauges; the dial (2.4) is an input.
+
+**Solution / Scope.**
+
+- A read-only style of the dial: scale with ticks and labels, colored ranges (normal, warning, danger), a needle with optional smoothing, and the value as text.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- The gauge shows values and ranges correctly
+- It is read-only and announces its value to screen readers
+
+**Parallelism / Dependencies.** Parallelizable. After 2.4 (#127).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
+
+### 7.14 ([#788](https://github.com/KenSuenobu/rust-pushrod/issues/788)): Print preview, page setup and print dialogs
+
+**Problem Statement.** These were turned down because Pushrod had no printing. Chassis v3 14.6 adds printing (report output), so the dialogs are now needed.
+
+**Solution / Scope.**
+
+- A print preview (pages, zoom, page navigation), a page setup dialog (paper size, orientation, margins), and a print dialog (printer, copies, range).
+- The native print dialog where a platform offers one through SDL or the operating system; Pushrod's own elsewhere.
+- Mockup first in `docs/mockups/`, and a page in the extra widgets gallery and Showcase.
+
+**Acceptance Criteria.**
+
+- Preview shows the pages the report will print
+- Page setup changes are reflected in the preview
+- Printing works on Linux, macOS and Windows
+
+**Parallelism / Dependencies.** Not parallelizable. After Chassis v3 14.6 (printing).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ## Work Order
 
