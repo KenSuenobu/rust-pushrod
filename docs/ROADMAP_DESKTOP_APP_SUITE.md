@@ -2367,6 +2367,16 @@ flowchart LR
 
 ---
 
+## App candidates
+
+Apps proposed for the suite but not yet scheduled (label `app-candidate`). Each has its own roadmap; none is in the Order of Execution yet.
+
+| Candidate | Roadmap | Builds on |
+|---|---|---|
+| [#633](https://github.com/KenSuenobu/rust-pushrod/issues/633) pushrod-ssh, the shared SSH layer | [ROADMAP_PUSHROD_SSH.md](ROADMAP_PUSHROD_SSH.md) | Pushrod's background-work bridge (Chassis v3 14.1, pulled forward) |
+| [#634](https://github.com/KenSuenobu/rust-pushrod/issues/634) File Transfer, an SFTP client | [ROADMAP_FILE_TRANSFER.md](ROADMAP_FILE_TRANSFER.md) | Epic 1 (shell), Epic 3 (packaging), pushrod-ssh; shares its file list with Files (Epic 6) |
+| [#635](https://github.com/KenSuenobu/rust-pushrod/issues/635) Remote Terminal, SSH, Telnet and serial | [ROADMAP_REMOTE_TERMINAL.md](ROADMAP_REMOTE_TERMINAL.md) | Epic 1, Epic 3, Epic 9 (Terminal core), pushrod-ssh |
+
 ## Work to be done in order
 
 The order assumes Pushrod 1.0 and the Chassis MVP are released ([Release plan](roadmaps/ORDER_OF_EXECUTION.md)). GUIdelines pages (Epic 2) are written alongside, each when the matching shell issue lands, and published with Pushrod v2.
