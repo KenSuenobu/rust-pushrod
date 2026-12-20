@@ -440,6 +440,16 @@ pub static PAGES: &[PageInfo] = &[
         setup
     ),
     page!(
+        link_label_page,
+        link_label_page_wiring,
+        LINK_LABEL_PAGE,
+        "Link Label",
+        Standard,
+        ["pushrod.link_label"],
+        "Underlined text in the link color: click, Return, or Space activates it, and a URL target opens the browser.",
+        setup
+    ),
+    page!(
         image_page,
         image_page_wiring,
         IMAGE_PAGE,

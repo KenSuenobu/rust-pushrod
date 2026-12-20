@@ -52,9 +52,9 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Click, Return, and Space activate
-- [ ] URL targets open the system browser unless the callback cancels
-- [ ] Hover cursor and focus outline
+- [x] Click, Return, and Space activate
+- [x] URL targets open the system browser unless the callback cancels
+- [x] Hover cursor and focus outline
 
 ## Depends on
 

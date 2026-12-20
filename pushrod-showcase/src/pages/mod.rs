@@ -44,6 +44,7 @@ mod icon_widget;
 mod image_button;
 mod image_widget;
 mod layers;
+mod link_label;
 mod list_view;
 mod localization;
 mod menu;
@@ -106,6 +107,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(expander::ExpanderPage);
     registry.register(menu::MenuPage);
     registry.register(image_button::ImageButtonPage);
+    registry.register(link_label::LinkLabelPage);
     registry.register(image_widget::ImageWidgetPage);
     registry.register(panel::PanelPage);
     registry.register(row_and_column::RowAndColumnPage);

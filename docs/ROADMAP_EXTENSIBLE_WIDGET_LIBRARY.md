@@ -1453,6 +1453,8 @@ A button that shows an image, or an image with a text label, with the full butto
 
 Clickable text that looks like a link and opens a URL or runs a callback. **Widget roadmap:** [`docs/widgets/link-label.md`](widgets/link-label.md) (look, behavior, events, acceptance criteria).
 
+**Status:** done (#126). `pushrod_widgets::link_label::LinkLabel`: `LinkLabel::new(text)` or `LinkLabel::with_target(text, url)`; underlined text in the link color (visited color once activated, `track_visited(false)` to opt out), the `PointerShape::Link` hand on hover, a dotted focus outline, and activation by click, Return, or Space, which emits `Activated`. A URL target is opened with the backend's `open_url` after the `on_activate` callbacks have run, through the new `EventCtx::request_open_url`; a callback stops it with the new `Ui::cancel_open_url`. Registered as `pushrod.link_label`. Tests in `pushrod-widgets/tests/link_label.rs`; a showcase page. Docs: `pushrod-docs/docs/widgets/link-label.md`.
+
 **Dependencies.** Requires 1.4 (#20), 1.6 (#22).
 
 ### 2.23 (#291): Selectable label text

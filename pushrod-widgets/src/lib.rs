@@ -81,6 +81,7 @@ pub mod icon_widget;
 pub mod image_button;
 pub mod image_widget;
 mod indicator;
+pub mod link_label;
 pub mod list_view;
 pub mod menu;
 pub mod panel;

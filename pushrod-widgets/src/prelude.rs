@@ -39,6 +39,7 @@ pub use crate::group_box::GroupBox;
 pub use crate::icon_widget::IconWidget;
 pub use crate::image_button::{ImageButton, ImageButtonParts, ImagePosition};
 pub use crate::image_widget::{FitMode, ImageWidget};
+pub use crate::link_label::LinkLabel;
 pub use crate::list_view::{
     ListModel, ListView, ListViewParts, ModelChange, RowStyle, SelectionMode, VecModel,
 };

@@ -25,6 +25,7 @@ pub mod icon_page;
 pub mod image_button_page;
 pub mod image_page;
 pub mod layers_page;
+pub mod link_label_page;
 pub mod list_view_page;
 pub mod localization_page;
 pub mod main_window;
