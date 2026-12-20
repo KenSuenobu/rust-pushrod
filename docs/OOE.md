@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v2 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**349 steps:** 334 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**428 steps:** 408 issues and 20 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -32,11 +32,12 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22), plus fixes 322 and 323 | Property inspector, events menu and indicators, handler creation, and the code view. |
 | [Part 11: Chassis M5: build, run, and release (MVP)](#part-11-chassis-m5-build-run-and-release-mvp) | 199 to 204 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
 | [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
-| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38), plus 324 to 333 (10) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
+| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38), plus 324 to 333 (10) and 353 to 355 (3) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
 | [Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-14-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 252 to 282 (31) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
 | [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 283 to 303 (21), plus 339 to 351 (13) | Specialized views and assistants in `pushrod-extra-widgets`. |
 | [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17), plus 334 to 338 (5) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
-| [Part 17: Research backlog](#part-17-research-backlog) | 321, 352 (2) | Parked ideas with a stated reopening condition: the Atari ST backend. |
+| [Part 17: Chassis v3](#part-17-chassis-v3) | 356 to 428 (73) | Debugging in your IDE, hot reload, team-friendly files, components, data and reports, testing, Rust integration, IDE bridges, targets, safety nets, extensibility, code editor tier 2, plus reactive state, embedding and kiosks. |
+| [Part 18: Research backlog](#part-18-research-backlog) | 321, 352 (2) | Parked ideas with a stated reopening condition: the Atari ST backend. |
 
 ## Release plan: Pushrod 1.0, then the Chassis MVP
 
@@ -580,6 +581,9 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 248 | ⬜ [#488](https://github.com/KenSuenobu/rust-pushrod/issues/488) | 2.27 · `pushrod` | ? | File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else |
 | 249 | ⬜ [#489](https://github.com/KenSuenobu/rust-pushrod/issues/489) | 6.7 · `chassis` | ? | Project setting: file chooser (Pushrod, or native on Windows and macOS) |
 | 250 | ⬜ [#490](https://github.com/KenSuenobu/rust-pushrod/issues/490) | 7.5 · `chassis` | ? | Package apps as Flatpak with justified filesystem permissions |
+| 353 | ⬜ [#796](https://github.com/KenSuenobu/rust-pushrod/issues/796) | 13.1 · `pushrod` | Y | Platform conformance, tested and published (*competitive readiness*) |
+| 354 | ⬜ [#797](https://github.com/KenSuenobu/rust-pushrod/issues/797) | 13.2 · `pushrod` | Y | The survey task: Pushrod's answer to the standard Rust GUI comparison (*competitive readiness*) |
+| 355 | ⬜ [#801](https://github.com/KenSuenobu/rust-pushrod/issues/801) | 13.6 · `pushrod` | Y | Published benchmarks against egui, iced and Slint (*competitive readiness*) |
 
 **248** · checkpoint · **Chassis v2 released**
 
@@ -680,6 +684,108 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 338 | ⬜ [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) | 10.13 · `pushrod` | Y | 3D on SDL2: offscreen rendering copied into the canvas |
 | 319 | ⬜ [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | 8.1 · `pushrod` | ? | Theme for colors and metrics (future) |
 | 320 | ⬜ [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) | 8.2 · `pushrod` | ? | Skins: image-based widget rendering (future) |
+
+### Chassis v3 (milestone **Chassis v3**)
+
+Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's competitive-readiness work where it fits (reactive state before data in V3.3; embedding and kiosks in V3.4). Steps 356 to 428.
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 356 | ⬜ [#815](https://github.com/KenSuenobu/rust-pushrod/issues/815) | 10.1 · `chassis` | Y | Debug configurations for VS Code and RustRover |
+| 357 | ⬜ [#816](https://github.com/KenSuenobu/rust-pushrod/issues/816) | 10.2 · `chassis` | Y | Open in your IDE: jump to a file and line, and start debugging there |
+| 358 | ⬜ [#817](https://github.com/KenSuenobu/rust-pushrod/issues/817) | 10.3 · `chassis` | Y | Event breakpoints in the generated debug configurations |
+| 359 | ⬜ [#818](https://github.com/KenSuenobu/rust-pushrod/issues/818) | 10.4 · `pushrod` | N | Pushrod devtools agent: a debug-only channel into a running application |
+| 360 | ⬜ [#819](https://github.com/KenSuenobu/rust-pushrod/issues/819) | 10.5 · `chassis` | Y | Live inspector: the running application's widgets in Chassis |
+| 361 | ⬜ [#820](https://github.com/KenSuenobu/rust-pushrod/issues/820) | 10.6 · `chassis` | Y | Performance overlay: frame time, invalidations, and texture memory |
+| 362 | ⬜ [#821](https://github.com/KenSuenobu/rust-pushrod/issues/821) | 11.1 · `chassis` | N | Development resource loading: read the resource file from disk in debug builds |
+| 363 | ⬜ [#822](https://github.com/KenSuenobu/rust-pushrod/issues/822) | 11.2 · `pushrod` | N | Reload a form in place, keeping widget state |
+| 364 | ⬜ [#823](https://github.com/KenSuenobu/rust-pushrod/issues/823) | 11.3 · `chassis` | N | Save to the running app: hot reload from Chassis |
+| 365 | ⬜ [#824](https://github.com/KenSuenobu/rust-pushrod/issues/824) | 11.4 · `chassis` | Y | Fast restart: rebuild and return to the same form |
+| 366 | ⬜ [#858](https://github.com/KenSuenobu/rust-pushrod/issues/858) | 18.1 · `chassis` | Y | Target catalog: the platforms SDL supports, per backend |
+| 367 | ⬜ [#859](https://github.com/KenSuenobu/rust-pushrod/issues/859) | 18.2 · `chassis` | Y | Project targets: choose where the application runs |
+| 368 | ⬜ [#860](https://github.com/KenSuenobu/rust-pushrod/issues/860) | 18.3 · `chassis` | Y | Toolchain doctor |
+| 369 | ⬜ [#861](https://github.com/KenSuenobu/rust-pushrod/issues/861) | 18.4 · `chassis` | N | Build for every target |
+
+**370** · checkpoint · **Chassis v3: V3.1 Debug, reload, and targets**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 371 | ⬜ [#825](https://github.com/KenSuenobu/rust-pushrod/issues/825) | 12.1 · `chassis` | N | Canonical text rendering of form and resource files |
+| 372 | ⬜ [#826](https://github.com/KenSuenobu/rust-pushrod/issues/826) | 12.2 · `chassis` | Y | Git diff driver for resource files |
+| 373 | ⬜ [#827](https://github.com/KenSuenobu/rust-pushrod/issues/827) | 12.3 · `chassis` | N | Three-way structural merge of resource files |
+| 374 | ⬜ [#828](https://github.com/KenSuenobu/rust-pushrod/issues/828) | 12.4 · `chassis` | Y | Conflict editor in Chassis |
+| 375 | ⬜ [#829](https://github.com/KenSuenobu/rust-pushrod/issues/829) | 12.5 · `chassis` | Y | `chassis check`: validate a project in CI |
+| 376 | ⬜ [#830](https://github.com/KenSuenobu/rust-pushrod/issues/830) | 12.6 · `chassis` | Y | Visual diff: compare two versions of a form |
+| 377 | ⬜ [#831](https://github.com/KenSuenobu/rust-pushrod/issues/831) | 12.7 · `chassis` | Y | Diff view |
+| 378 | ⬜ [#832](https://github.com/KenSuenobu/rust-pushrod/issues/832) | 13.1 · `chassis` | N | Design host: draw the project's own widget libraries on the canvas |
+| 379 | ⬜ [#833](https://github.com/KenSuenobu/rust-pushrod/issues/833) | 13.2 · `chassis` | N | Frames: reusable form fragments |
+| 380 | ⬜ [#834](https://github.com/KenSuenobu/rust-pushrod/issues/834) | 13.3 · `pushrod` | N | Non-visual components and the component tray |
+| 381 | ⬜ [#835](https://github.com/KenSuenobu/rust-pushrod/issues/835) | 13.4 · `pushrod` | Y | Standard non-visual components |
+| 382 | ⬜ [#836](https://github.com/KenSuenobu/rust-pushrod/issues/836) | 13.5 · `pushrod` | Y | Design-time API for widget libraries |
+| 383 | ⬜ [#837](https://github.com/KenSuenobu/rust-pushrod/issues/837) | 13.6 · `chassis` | Y | Custom property editors and component editors |
+| 384 | ⬜ [#838](https://github.com/KenSuenobu/rust-pushrod/issues/838) | 13.7 · `chassis` | Y | Component manager: add widget libraries from crates.io |
+| 385 | ⬜ [#851](https://github.com/KenSuenobu/rust-pushrod/issues/851) | 16.2 · `chassis` | Y | Cargo.toml editor: dependencies and features |
+
+**386** · checkpoint · **Chassis v3: V3.2 Teams and components**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 387 | ⬜ [#798](https://github.com/KenSuenobu/rust-pushrod/issues/798) | 13.3 · `pushrod` | Y | Reactive state: signals and computed values (*competitive readiness*) |
+| 388 | ⬜ [#799](https://github.com/KenSuenobu/rust-pushrod/issues/799) | 13.4 · `pushrod` | Y | Observable lists bound to list, table and tree views (*competitive readiness*) |
+| 389 | ⬜ [#839](https://github.com/KenSuenobu/rust-pushrod/issues/839) | 14.1 · `pushrod` | N | Background work bridge: run tasks off the UI thread and post results back |
+| 390 | ⬜ [#840](https://github.com/KenSuenobu/rust-pushrod/issues/840) | 14.2 · `chassis` | N | Data source components: databases and files |
+| 391 | ⬜ [#841](https://github.com/KenSuenobu/rust-pushrod/issues/841) | 14.3 · `chassis` | Y | Query designer: SQL to typed Rust |
+| 392 | ⬜ [#842](https://github.com/KenSuenobu/rust-pushrod/issues/842) | 14.4 · `chassis` | N | Data-aware binding: lists, tables, the data grid, and fields |
+| 393 | ⬜ [#843](https://github.com/KenSuenobu/rust-pushrod/issues/843) | 14.5 · `chassis` | Y | Report designer: banded reports |
+| 394 | ⬜ [#844](https://github.com/KenSuenobu/rust-pushrod/issues/844) | 14.6 · `chassis` | Y | Report output: PDF export and printing |
+| 395 | ⬜ [#845](https://github.com/KenSuenobu/rust-pushrod/issues/845) | 15.1 · `chassis` | N | Test explorer |
+| 396 | ⬜ [#846](https://github.com/KenSuenobu/rust-pushrod/issues/846) | 15.2 · `chassis` | N | UI test recorder |
+| 397 | ⬜ [#847](https://github.com/KenSuenobu/rust-pushrod/issues/847) | 15.3 · `chassis` | Y | Checks while recording: properties and golden screenshots |
+| 398 | ⬜ [#848](https://github.com/KenSuenobu/rust-pushrod/issues/848) | 15.4 · `chassis` | Y | Golden image review |
+| 399 | ⬜ [#849](https://github.com/KenSuenobu/rust-pushrod/issues/849) | 15.5 · `chassis` | Y | Code coverage in the gutter |
+
+**400** · checkpoint · **Chassis v3: V3.3 Data and testing**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 401 | ⬜ [#800](https://github.com/KenSuenobu/rust-pushrod/issues/800) | 13.5 · `pushrod` | Y | Embed Pushrod in an existing SDL application (*competitive readiness*) |
+| 402 | ⬜ [#802](https://github.com/KenSuenobu/rust-pushrod/issues/802) | 13.7 · `pushrod` | Y | Kiosks and single-board computers without a desktop (*competitive readiness*) |
+| 403 | ⬜ [#850](https://github.com/KenSuenobu/rust-pushrod/issues/850) | 16.1 · `chassis` | N | Open existing Cargo crates and workspaces |
+| 404 | ⬜ [#852](https://github.com/KenSuenobu/rust-pushrod/issues/852) | 16.3 · `chassis` | Y | rustfmt and Clippy |
+| 405 | ⬜ [#853](https://github.com/KenSuenobu/rust-pushrod/issues/853) | 16.4 · `chassis` | Y | F1 help: widget documentation and Rust docs |
+| 406 | ⬜ [#854](https://github.com/KenSuenobu/rust-pushrod/issues/854) | 16.5 · `chassis` | Y | Run configurations |
+| 407 | ⬜ [#855](https://github.com/KenSuenobu/rust-pushrod/issues/855) | 17.1 · `chassis` | N | Bridge protocol: Chassis commands for other editors |
+| 408 | ⬜ [#856](https://github.com/KenSuenobu/rust-pushrod/issues/856) | 17.2 · `chassis` | Y | VS Code extension |
+| 409 | ⬜ [#857](https://github.com/KenSuenobu/rust-pushrod/issues/857) | 17.3 · `chassis` | Y | IntelliJ and RustRover plugin |
+| 410 | ⬜ [#862](https://github.com/KenSuenobu/rust-pushrod/issues/862) | 18.5 · `chassis` | Y | Run on another target: Wine, QEMU, or a device |
+| 411 | ⬜ [#863](https://github.com/KenSuenobu/rust-pushrod/issues/863) | 18.6 · `chassis` | Y | Package for each target |
+| 412 | ⬜ [#864](https://github.com/KenSuenobu/rust-pushrod/issues/864) | 18.7 · `chassis` | Y | CI workflow generator |
+| 413 | ⬜ [#865](https://github.com/KenSuenobu/rust-pushrod/issues/865) | 19.1 · `chassis` | Y | Preview variants: several sizes and scale factors at once |
+| 414 | ⬜ [#866](https://github.com/KenSuenobu/rust-pushrod/issues/866) | 19.2 · `chassis` | Y | Pseudo-localization and language preview |
+| 415 | ⬜ [#867](https://github.com/KenSuenobu/rust-pushrod/issues/867) | 19.3 · `chassis` | Y | Theme preview |
+| 416 | ⬜ [#868](https://github.com/KenSuenobu/rust-pushrod/issues/868) | 19.4 · `chassis` | N | Autosave and crash recovery |
+| 417 | ⬜ [#869](https://github.com/KenSuenobu/rust-pushrod/issues/869) | 19.5 · `chassis` | Y | Local history |
+| 418 | ⬜ [#870](https://github.com/KenSuenobu/rust-pushrod/issues/870) | 20.1 · `chassis` | N | Plugin API: commands, panels, generators, and checks |
+| 419 | ⬜ [#871](https://github.com/KenSuenobu/rust-pushrod/issues/871) | 20.2 · `chassis` | Y | Plugin manager and permissions |
+| 420 | ⬜ [#872](https://github.com/KenSuenobu/rust-pushrod/issues/872) | 20.3 · `chassis` | Y | Start page |
+| 421 | ⬜ [#873](https://github.com/KenSuenobu/rust-pushrod/issues/873) | 20.4 · `chassis` | Y | Interactive tutorial: build your first form |
+
+**422** · checkpoint · **Chassis v3: V3.4 Integration, IDE bridges, polish, and extensibility**
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
+| 423 | ⬜ [#874](https://github.com/KenSuenobu/rust-pushrod/issues/874) | 21.1 · `chassis` | Y | Code folding |
+| 424 | ⬜ [#875](https://github.com/KenSuenobu/rust-pushrod/issues/875) | 21.2 · `chassis` | Y | Multiple cursors and column selection |
+| 425 | ⬜ [#876](https://github.com/KenSuenobu/rust-pushrod/issues/876) | 21.3 · `chassis` | Y | Minimap |
+| 426 | ⬜ [#877](https://github.com/KenSuenobu/rust-pushrod/issues/877) | 21.4 · `chassis` | Y | Find and replace across the project, with regular expressions |
+| 427 | ⬜ [#878](https://github.com/KenSuenobu/rust-pushrod/issues/878) | 21.5 · `chassis` | Y | Snippets |
+
+**428** · checkpoint · **Chassis v3: V3.5 Optional: code editor tier 2**
+
+**Research backlog** (parked)
+
+| # | Ticket | Code · area | Parallel | What and why |
+| --- | --- | --- | --- | --- |
 | 321 | ⬜ [#108](https://github.com/KenSuenobu/rust-pushrod/issues/108) | 10.4 · `pushrod` | ? | Research: Atari ST / TOS backend |
 | 352 | ⬜ [#788](https://github.com/KenSuenobu/rust-pushrod/issues/788) | 7.14 · `extra-widgets` | N | Print preview, page setup and print dialogs |
 
@@ -4669,9 +4775,54 @@ From [Chassis v3 Epic 22](../ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-b
 - [ ] The Pushrod chooser opens files in the home folder with the default permission
 - [ ] Choosing no filesystem access warns when the project opens or saves files
 
+#### Competitive readiness (Pushrod Epic 13, added 2026-12-20)
+
+Prove Pushrod's case in public before v2 ships: the conformance table, the survey task, and published benchmarks.
+
+### Step 353: Platform conformance, tested and published
+
+**Issue:** [#796](https://github.com/KenSuenobu/rust-pushrod/issues/796) `pushrod: [13.1] Platform conformance, tested and published`
+
+**Delivers:** A table of what Pushrod supports on each platform (screen readers, input methods, high-DPI, right-to-left, Wayland, X11), each cell backed by a test in CI.
+
+**Builds on:** Pushrod 1.0 (step 164).
+
+**Show on video:**
+
+- [ ] The table is generated from tests in CI
+- [ ] Every "yes" links to a test or a dated hand check
+- [ ] A deliberate regression shows in the pull request
+
+### Step 354: The survey task: Pushrod's answer to the standard Rust GUI comparison
+
+**Issue:** [#797](https://github.com/KenSuenobu/rust-pushrod/issues/797) `pushrod: [13.2] The survey task: Pushrod's answer to the standard Rust GUI comparison`
+
+**Delivers:** Build the small app that Rust GUI surveys use to compare libraries, in Pushrod and in Chassis, and publish the result.
+
+**Builds on:** step 353.
+
+**Show on video:**
+
+- [ ] The example passes each of the survey's checks
+- [ ] The page and the listing are published
+
+### Step 355: Published benchmarks against egui, iced and Slint
+
+**Issue:** [#801](https://github.com/KenSuenobu/rust-pushrod/issues/801) `pushrod: [13.6] Published benchmarks against egui, iced and Slint`
+
+**Delivers:** The same small app in each library, measured for startup time, memory, binary size and frame time, in CI, with results published.
+
+**Builds on:** step 354.
+
+**Show on video:**
+
+- [ ] All four apps build and run in CI
+- [ ] The page shows each measure with method and versions
+- [ ] Results regenerate on each release
+
 ### Step 251: Checkpoint: Chassis v2 released
 
-**Video:** Run the 60-second test, then show the v2 features, including switching a project between the SDL2 and SDL3 backends, the file chooser setting, and a Flatpak build.
+**Video:** Run the 60-second test, show the conformance table and the benchmark results, then show the v2 features, including switching a project between the SDL2 and SDL3 backends, the file chooser setting, and a Flatpak build.
 
 ## Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)
 
@@ -6011,7 +6162,1008 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 **Show on video:**
 
 - [ ] (Future) sample skin renders the gallery
-## Part 17: Research backlog
+## Part 17: Chassis v3
+
+The third release, in the five phases of [the Chassis v3 roadmap](../ROADMAP_CHASSIS_V3.md#action-plan): debugging and hot reload, team-friendly files and components, data, reports and testing, integration and extensibility, and the optional code editor tier 2. Pushrod's competitive-readiness work is placed where Chassis needs it. Issues 10.4, 11.2, 13.3, 13.4, 13.5 and 14.1 change the Pushrod crates (`pushrod:` titles). The background-work bridge (14.1) is also needed by pushrod-ssh (#704): pull it forward if that app starts first.
+
+### Step 356: Debug configurations for VS Code and RustRover
+
+**Issue:** [#815](https://github.com/KenSuenobu/rust-pushrod/issues/815) `chassis: [10.1] Debug configurations for VS Code and RustRover`
+
+**Delivers:** Generate and keep up to date the IDE's debug configurations for the project, so debugging starts with one click in the developer's own IDE.
+
+**Builds on:** Parallelizable. Depends on: Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run; Chassis 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)) Project model; Chassis 1.5 ([#200](https://github.com/KenSuenobu/rust-pushrod/issues/200)) Workspace settings.
+
+**Show on video:**
+
+- [ ] A new project gets a `launch.json` that starts the app under CodeLLDB in VS Code with one click
+- [ ] The same project gets a shared run configuration that RustRover shows in its run menu and can debug
+- [ ] Changing the run arguments in Chassis updates both files
+- [ ] Entries written by hand are never changed
+- [ ] Generation can be turned off per IDE
+
+### Step 357: Open in your IDE: jump to a file and line, and start debugging there
+
+**Issue:** [#816](https://github.com/KenSuenobu/rust-pushrod/issues/816) `chassis: [10.2] Open in your IDE: jump to a file and line, and start debugging there`
+
+**Delivers:** From the Code tab, the error list, tests, and the debug button, open the right file at the right line in the preferred IDE.
+
+**Builds on:** Parallelizable. Depends on: Chassis [10.1](#101-debug-configurations-for-vs-code-and-rustrover) Debug configurations for VS Code and RustRover; Chassis 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189)) Code view; Chassis 5.1 ([#192](https://github.com/KenSuenobu/rust-pushrod/issues/192)) Events context menu.
+
+**Show on video:**
+
+- [ ] Open in IDE opens VS Code and RustRover at the same file, line, and column
+- [ ] Debug in VS Code opens the project with the Chassis configuration selected
+- [ ] Go to handler in IDE works from the design surface
+- [ ] Without a preferred IDE, the buttons are hidden
+
+### Step 358: Event breakpoints in the generated debug configurations
+
+**Issue:** [#817](https://github.com/KenSuenobu/rust-pushrod/issues/817) `chassis: [10.3] Event breakpoints in the generated debug configurations`
+
+**Delivers:** From the Events tab or the design surface, ask the IDE's debugger to stop when a chosen widget's event runs its handler.
+
+**Builds on:** Parallelizable. Depends on: Chassis [10.1](#101-debug-configurations-for-vs-code-and-rustrover) Debug configurations for VS Code and RustRover; Chassis 5.1 ([#192](https://github.com/KenSuenobu/rust-pushrod/issues/192)) Events context menu; Chassis 5.2 ([#193](https://github.com/KenSuenobu/rust-pushrod/issues/193)) Inspector Events tab; Chassis 5.5 ([#194](https://github.com/KenSuenobu/rust-pushrod/issues/194)) Code indicator on the design surface.
+
+**Show on video:**
+
+- [ ] Turning on "Break on this event" for a button's click makes VS Code stop in its handler when it's clicked
+- [ ] The design surface and Events tab show which events have event breakpoints
+- [ ] For RustRover, the function name is copied and the steps are shown
+- [ ] Events without a handler explain why they can't have one
+
+### Step 359: Pushrod devtools agent: a debug-only channel into a running application
+
+**Issue:** [#818](https://github.com/KenSuenobu/rust-pushrod/issues/818) `pushrod: [10.4] Pushrod devtools agent: a debug-only channel into a running application`
+
+**Delivers:** An opt-in Pushrod feature that lets a tool on the same computer read the widget tree, properties, events, and frame statistics of a running app.
+
+**Builds on:** Not parallelizable. Depends on: Pushrod 6.1 [#60](https://github.com/KenSuenobu/rust-pushrod/issues/60) Widget registry and factory; Pushrod 6.2 [#61](https://github.com/KenSuenobu/rust-pushrod/issues/61) Property introspection: list, get, and set widget properties; Chassis 6.1 ([#165](https://github.com/KenSuenobu/rust-pushrod/issues/165)) Code generation rules.
+
+**Show on video:**
+
+- [ ] A debug build of a generated project starts the agent, and a release build has no agent code (checked with a symbol search in CI)
+- [ ] A test client gets the widget tree, reads and sets a property, and receives click events
+- [ ] Requests without the token are refused
+- [ ] Frame statistics are reported
+
+### Step 360: Live inspector: the running application's widgets in Chassis
+
+**Issue:** [#819](https://github.com/KenSuenobu/rust-pushrod/issues/819) `chassis: [10.5] Live inspector: the running application's widgets in Chassis`
+
+**Delivers:** Browse the running app's widget tree, pick a widget on screen, see and temporarily change its properties, and watch its events.
+
+**Builds on:** Parallelizable. Depends on: Chassis [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Extra widgets 4.1 [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) Tree view (outline); Extra widgets 4.5 [#255](https://github.com/KenSuenobu/rust-pushrod/issues/255) Property grid (name and value inspector).
+
+**Show on video:**
+
+- [ ] The live tree matches the running app and updates when widgets are added or removed
+- [ ] Picking a widget in the app selects it in Chassis
+- [ ] A live property edit changes the app immediately and can be applied to the form
+- [ ] The selected widget's events stream into the log
+
+### Step 361: Performance overlay: frame time, invalidations, and texture memory
+
+**Issue:** [#820](https://github.com/KenSuenobu/rust-pushrod/issues/820) `chassis: [10.6] Performance overlay: frame time, invalidations, and texture memory`
+
+**Delivers:** Show what the running app spends on each frame, which widgets repaint, and how much texture memory it holds.
+
+**Builds on:** Parallelizable. Depends on: Chassis [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Pushrod 1.20 [#113](https://github.com/KenSuenobu/rust-pushrod/issues/113) Layers and invalidation: cache hints, texture memory budget, incremental pipeline.
+
+**Show on video:**
+
+- [ ] Frame time, repaint counts, and texture memory appear while the app runs
+- [ ] The repaint overlay shows which widgets repaint
+- [ ] The hot list selects widgets in the live inspector
+
+### Step 362: Development resource loading: read the resource file from disk in debug builds
+
+**Issue:** [#821](https://github.com/KenSuenobu/rust-pushrod/issues/821) `chassis: [11.1] Development resource loading: read the resource file from disk in debug builds`
+
+**Delivers:** Generated code loads the project's `.prsc` from disk in debug builds and embeds it in release builds.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 6.1 ([#165](https://github.com/KenSuenobu/rust-pushrod/issues/165)) Code generation rules; Pushrod 6.4 [#63](https://github.com/KenSuenobu/rust-pushrod/issues/63) Form loader: build a form from a form file.
+
+**Show on video:**
+
+- [ ] A debug build reads the resource file from disk; a release build doesn't touch the disk
+- [ ] With the file missing, the embedded copy is used and a warning is logged
+- [ ] `PUSHROD_RESOURCES` overrides the path
+
+### Step 363: Reload a form in place, keeping widget state
+
+**Issue:** [#822](https://github.com/KenSuenobu/rust-pushrod/issues/822) `pushrod: [11.2] Reload a form in place, keeping widget state`
+
+**Delivers:** The running app swaps in a changed form, matching widgets by name and keeping their values, focus, and scroll positions.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [11.1](#111-development-resource-loading-read-the-resource-file-from-disk-in-debug-builds) Development resource loading: read the resource file from disk in debug builds; Chassis [10.4](#104-pushrod-devtools-agent-a-debug-only-channel-into-a-running-application) Pushrod devtools agent: a debug-only channel into a running application; Pushrod 6.4 [#63](https://github.com/KenSuenobu/rust-pushrod/issues/63) Form loader: build a form from a form file; Chassis 5.7 ([#166](https://github.com/KenSuenobu/rust-pushrod/issues/166)) Event wiring generation.
+
+**Show on video:**
+
+- [ ] Changing a label's text or a layout's spacing in the form file updates the running app in under 200 ms, with text typed into fields kept
+- [ ] Adding a widget shows it; removing one removes it and moves focus sensibly
+- [ ] A broken form file leaves the app unchanged and reports the error
+- [ ] Tests cover kept, added, removed, and renamed widgets with the headless backend
+
+### Step 364: Save to the running app: hot reload from Chassis
+
+**Issue:** [#823](https://github.com/KenSuenobu/rust-pushrod/issues/823) `chassis: [11.3] Save to the running app: hot reload from Chassis`
+
+**Delivers:** When the app is running, saving a form or resource reloads it in the app, or offers a fast rebuild when code must change.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [11.2](#112-reload-a-form-in-place-keeping-widget-state) Reload a form in place, keeping widget state; Chassis 1.5 ([#200](https://github.com/KenSuenobu/rust-pushrod/issues/200)) Workspace settings.
+
+**Show on video:**
+
+- [ ] Saving a property change updates the running app with no rebuild
+- [ ] Adding a handler shows "Rebuild needed" and rebuilds on one click
+- [ ] With hot reload off, nothing is sent
+- [ ] The setting for live reload on every edit works and can be turned off
+
+### Step 365: Fast restart: rebuild and return to the same form
+
+**Issue:** [#824](https://github.com/KenSuenobu/rust-pushrod/issues/824) `chassis: [11.4] Fast restart: rebuild and return to the same form`
+
+**Delivers:** When code must change, rebuild and relaunch the app with the same form open and the window where it was.
+
+**Builds on:** Parallelizable. Depends on: Chassis [11.3](#113-save-to-the-running-app-hot-reload-from-chassis) Save to the running app: hot reload from Chassis; Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run.
+
+**Show on video:**
+
+- [ ] After a rebuild, the app reopens on the same form, at the same window position, with field values restored
+- [ ] The setting turns it off
+
+### Step 366: Target catalog: the platforms SDL supports, per backend
+
+**Issue:** [#858](https://github.com/KenSuenobu/rust-pushrod/issues/858) `chassis: [18.1] Target catalog: the platforms SDL supports, per backend`
+
+**Delivers:** A data file of the targets Chassis offers, keyed by backend, with a support level and the effective minimum OS for each.
+
+**Builds on:** Parallelizable. Depends on: Chassis 6.6 ([#224](https://github.com/KenSuenobu/rust-pushrod/issues/224)) Backend choice: SDL2 or SDL3.
+
+**Show on video:**
+
+- [ ] The catalog lists different targets for SDL2 and SDL3
+- [ ] Each target shows its level, minimum OS, and how it is built and run
+- [ ] A Supported target missing from Pushrod's CI matrix fails a check
+- [ ] Consoles and the Atari ST are not offered
+
+### Step 367: Project targets: choose where the application runs
+
+**Issue:** [#859](https://github.com/KenSuenobu/rust-pushrod/issues/859) `chassis: [18.2] Project targets: choose where the application runs`
+
+**Delivers:** A per-project list of targets, the host by default, shown next to Run and saved with the project.
+
+**Builds on:** Parallelizable. Depends on: Chassis [18.1](#181-target-catalog-the-platforms-sdl-supports-per-backend) Target catalog: the platforms SDL supports, per backend; Chassis 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)) Project model.
+
+**Show on video:**
+
+- [ ] A new project has only the host target
+- [ ] Checking Windows ARM64 and Linux ARM64 saves them with the project
+- [ ] The active target shows next to Run
+- [ ] Switching backend lists the targets it would drop
+
+### Step 368: Toolchain doctor
+
+**Issue:** [#860](https://github.com/KenSuenobu/rust-pushrod/issues/860) `chassis: [18.3] Toolchain doctor`
+
+**Delivers:** Check what each chosen target needs, explain what's missing, and install it with one click where possible.
+
+**Builds on:** Parallelizable. Depends on: Chassis [18.2](#182-project-targets-choose-where-the-application-runs) Project targets: choose where the application runs.
+
+**Show on video:**
+
+- [ ] Each chosen target shows ready, fixable, or not possible here, with the reason
+- [ ] Fix installs a missing `rustup` target and `cargo-zigbuild`
+- [ ] On Linux, macOS targets are marked not possible here and suggest CI
+- [ ] `chassis doctor` prints the same checklist and exits non-zero if a target isn't ready
+
+### Step 369: Build for every target
+
+**Issue:** [#861](https://github.com/KenSuenobu/rust-pushrod/issues/861) `chassis: [18.4] Build for every target`
+
+**Delivers:** Build the application for each ready target, with SDL bundled and linked statically, into `dist/<target>/`.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [18.3](#183-toolchain-doctor) Toolchain doctor; Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run.
+
+**Show on video:**
+
+- [ ] Build all produces a running Windows x64 binary from Linux
+- [ ] Each target's output is in `dist/<target>/` with no system SDL needed
+- [ ] A failing target is reported and the others still build
+- [ ] `chassis build --all-targets` does the same from a script
+
+### Step 370: Checkpoint: Chassis v3 V3.1: Debug, reload, and targets
+
+**Video:** Show everything in phase V3.1 working together.
+
+### Step 371: Canonical text rendering of form and resource files
+
+**Issue:** [#825](https://github.com/KenSuenobu/rust-pushrod/issues/825) `chassis: [12.1] Canonical text rendering of form and resource files`
+
+**Delivers:** `chassis dump` turns a resource file into stable, sorted, line-oriented text, and back.
+
+**Builds on:** Not parallelizable. Depends on: Pushrod 6.3 [#62](https://github.com/KenSuenobu/rust-pushrod/issues/62) Form file format (binary, versioned); Pushrod 6.5 [#64](https://github.com/KenSuenobu/rust-pushrod/issues/64) Form writer: save a widget subtree as a form file; Chassis 6.5 ([#167](https://github.com/KenSuenobu/rust-pushrod/issues/167)) Command-line generator.
+
+**Show on video:**
+
+- [ ] Dumping the same file twice gives identical text
+- [ ] Changing one property changes exactly one line
+- [ ] Dump and undump round-trip every test fixture exactly
+- [ ] The fuzz targets from Pushrod #461 cover the text format too
+
+### Step 372: Git diff driver for resource files
+
+**Issue:** [#826](https://github.com/KenSuenobu/rust-pushrod/issues/826) `chassis: [12.2] Git diff driver for resource files`
+
+**Delivers:** `git diff` and `git log -p` show form changes as text, set up in one step.
+
+**Builds on:** Parallelizable. Depends on: Chassis [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files; Chassis 2.10 ([#219](https://github.com/KenSuenobu/rust-pushrod/issues/219)) Source control status.
+
+**Show on video:**
+
+- [ ] After `chassis git-setup`, `git diff` on a changed resource file shows text
+- [ ] New projects get the `.gitattributes` line
+- [ ] `--print` shows the commands without changing anything
+
+### Step 373: Three-way structural merge of resource files
+
+**Issue:** [#827](https://github.com/KenSuenobu/rust-pushrod/issues/827) `chassis: [12.3] Three-way structural merge of resource files`
+
+**Delivers:** `chassis merge` merges two branches' changes to a resource file widget by widget, and records real conflicts.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files.
+
+**Show on video:**
+
+- [ ] Two branches changing different properties of the same widget merge cleanly
+- [ ] Two branches adding different widgets to the same layout merge with both kept
+- [ ] Conflicting edits are recorded and git reports a conflict
+- [ ] Merging is tested on generated pairs of changes (property, add, delete, move, reorder) for both orders of the branches
+
+### Step 374: Conflict editor in Chassis
+
+**Issue:** [#828](https://github.com/KenSuenobu/rust-pushrod/issues/828) `chassis: [12.4] Conflict editor in Chassis`
+
+**Delivers:** Open a conflicted resource file and resolve each conflict by picking ours, theirs, or a value, with the form shown on both sides.
+
+**Builds on:** Parallelizable. Depends on: Chassis [12.3](#123-three-way-structural-merge-of-resource-files) Three-way structural merge of resource files; Chassis 2.10 ([#219](https://github.com/KenSuenobu/rust-pushrod/issues/219)) Source control status.
+
+**Show on video:**
+
+- [ ] A merge conflict from 12.3 opens in the conflict view
+- [ ] Every kind of conflict can be resolved
+- [ ] Finishing leaves a valid file and no sidecar, and the file is marked resolved
+
+### Step 375: `chassis check`: validate a project in CI
+
+**Issue:** [#829](https://github.com/KenSuenobu/rust-pushrod/issues/829) `chassis: [12.5] `chassis check`: validate a project in CI`
+
+**Delivers:** A command-line check of forms, resources, handlers, accessibility, and translations, with machine-readable output for CI.
+
+**Builds on:** Parallelizable. Depends on: Chassis [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files; Chassis 3.11 ([#221](https://github.com/KenSuenobu/rust-pushrod/issues/221)) Accessibility and usability checks; Chassis 2.9 ([#218](https://github.com/KenSuenobu/rust-pushrod/issues/218)) Localization; Chassis 6.3 ([#204](https://github.com/KenSuenobu/rust-pushrod/issues/204)) Error list.
+
+**Show on video:**
+
+- [ ] A missing handler, a dangling ID, and an untranslated string are each reported with the file and widget
+- [ ] `--format github` produces annotations
+- [ ] Each check can be disabled or downgraded in `chassis.toml`
+- [ ] The documented CI job runs on the sample project
+
+### Step 376: Visual diff: compare two versions of a form
+
+**Issue:** [#830](https://github.com/KenSuenobu/rust-pushrod/issues/830) `chassis: [12.6] Visual diff: compare two versions of a form`
+
+**Delivers:** Show a form as it was at another commit beside how it is now, with changed widgets marked.
+
+**Builds on:** Parallelizable. Depends on: Chassis [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files; Chassis 2.10 ([#219](https://github.com/KenSuenobu/rust-pushrod/issues/219)) Source control status.
+
+**Show on video:**
+
+- [ ] Comparing with the last commit shows both versions and marks added, removed, and changed widgets
+- [ ] Clicking a change selects the widget
+- [ ] The CLI writes a PNG
+
+### Step 377: Diff view
+
+**Issue:** [#831](https://github.com/KenSuenobu/rust-pushrod/issues/831) `chassis: [12.7] Diff view`
+
+**Delivers:** A side-by-side and inline diff of two texts, used for source control, merges, and generated-code changes.
+
+**Builds on:** Parallelizable. Depends on: Pushrod 11.2 [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) Chassis: Code editor view: gutter, visible-line rendering, caret.
+
+**Show on video:**
+
+- [ ] Side-by-side and inline views show line and word changes
+- [ ] Scrolling stays in sync
+- [ ] Next and previous change navigate
+
+### Step 378: Design host: draw the project's own widget libraries on the canvas
+
+**Issue:** [#832](https://github.com/KenSuenobu/rust-pushrod/issues/832) `chassis: [13.1] Design host: draw the project's own widget libraries on the canvas`
+
+**Delivers:** Chassis builds and runs a per-project design host that links the project's widget libraries, so their widgets appear in the palette and on the canvas.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 3.2 ([#179](https://github.com/KenSuenobu/rust-pushrod/issues/179)) Widget palette; Pushrod 1.22 [#131](https://github.com/KenSuenobu/rust-pushrod/issues/131) Widget libraries: extend or replace pushrod-widgets; Pushrod 6.1 [#60](https://github.com/KenSuenobu/rust-pushrod/issues/60) Widget registry and factory.
+
+**Show on video:**
+
+- [ ] Adding a widget library crate to the project makes its widgets appear in the palette after the host builds
+- [ ] A third-party widget can be placed, moved, resized, and edited like a built-in one, and renders correctly
+- [ ] A host build failure is reported and the form opens with placeholders
+- [ ] The host is rebuilt only when the project's dependencies change
+
+### Step 379: Frames: reusable form fragments
+
+**Issue:** [#833](https://github.com/KenSuenobu/rust-pushrod/issues/833) `chassis: [13.2] Frames: reusable form fragments`
+
+**Delivers:** Design a group of widgets once as a frame and place it on any form; Chassis generates it as a composite widget.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [13.1](#131-design-host-draw-the-projects-own-widget-libraries-on-the-canvas) Design host: draw the project's own widget libraries on the canvas; Chassis 3.10 ([#220](https://github.com/KenSuenobu/rust-pushrod/issues/220)) Visual form inheritance; Chassis 6.1 ([#165](https://github.com/KenSuenobu/rust-pushrod/issues/165)) Code generation rules; Pushrod 6.3 [#62](https://github.com/KenSuenobu/rust-pushrod/issues/62) Form file format (binary, versioned).
+
+**Show on video:**
+
+- [ ] A frame designed once can be placed on two forms, and a change to the frame appears in both
+- [ ] Instance overrides are kept, marked, and resettable
+- [ ] Recursive nesting is refused
+- [ ] Generated code compiles and each instance's handlers receive the right instance
+
+### Step 380: Non-visual components and the component tray
+
+**Issue:** [#834](https://github.com/KenSuenobu/rust-pushrod/issues/834) `pushrod: [13.3] Non-visual components and the component tray`
+
+**Delivers:** Place components that have no visual part on a form, shown in a tray under the design surface and configured in the inspector.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [13.1](#131-design-host-draw-the-projects-own-widget-libraries-on-the-canvas) Design host: draw the project's own widget libraries on the canvas; Pushrod 6.1 [#60](https://github.com/KenSuenobu/rust-pushrod/issues/60) Widget registry and factory; Pushrod 6.3 [#62](https://github.com/KenSuenobu/rust-pushrod/issues/62) Form file format (binary, versioned).
+
+**Show on video:**
+
+- [ ] A component placed on a form appears in the tray and the inspector
+- [ ] Its events get handlers like a widget's
+- [ ] Components are saved in the form and created at load time
+- [ ] Third-party components work through the design host
+
+### Step 381: Standard non-visual components
+
+**Issue:** [#835](https://github.com/KenSuenobu/rust-pushrod/issues/835) `pushrod: [13.4] Standard non-visual components`
+
+**Delivers:** Timer, action list, file and message dialogs, and a settings store, ready to place on any form.
+
+**Builds on:** Parallelizable. Depends on: Chassis [13.3](#133-non-visual-components-and-the-component-tray) Non-visual components and the component tray; Pushrod #97 (actions).
+
+**Show on video:**
+
+- [ ] Each component can be placed, configured, and used from handlers in the sample project
+- [ ] Action list entries bind to buttons and menu items and enable or disable them together
+- [ ] Each has a Showcase page
+
+### Step 382: Design-time API for widget libraries
+
+**Issue:** [#836](https://github.com/KenSuenobu/rust-pushrod/issues/836) `pushrod: [13.5] Design-time API for widget libraries`
+
+**Delivers:** Widget authors describe how Chassis should present their widgets: palette icon and category, default size, property categories, help, and context-menu commands.
+
+**Builds on:** Parallelizable. Depends on: Chassis [13.1](#131-design-host-draw-the-projects-own-widget-libraries-on-the-canvas) Design host: draw the project's own widget libraries on the canvas; Pushrod 6.2 [#61](https://github.com/KenSuenobu/rust-pushrod/issues/61) Property introspection: list, get, and set widget properties.
+
+**Show on video:**
+
+- [ ] A third-party widget's icon, category, default size, and property grouping appear in Chassis
+- [ ] Verbs appear in the widget's context menu and run
+- [ ] Widgets without `DesignInfo` still work with defaults
+- [ ] All built-in widgets provide `DesignInfo`
+
+### Step 383: Custom property editors and component editors
+
+**Issue:** [#837](https://github.com/KenSuenobu/rust-pushrod/issues/837) `chassis: [13.6] Custom property editors and component editors`
+
+**Delivers:** Widget libraries can supply their own inspector editors for a property and an editor dialog for the whole widget.
+
+**Builds on:** Parallelizable. Depends on: Chassis [13.5](#135-design-time-api-for-widget-libraries) Design-time API for widget libraries; Extra widgets 1.3 [#254](https://github.com/KenSuenobu/rust-pushrod/issues/254) Popover: a floating panel anchored to a control; Chassis 4.3 ([#188](https://github.com/KenSuenobu/rust-pushrod/issues/188)) Typed property editors.
+
+**Show on video:**
+
+- [ ] A sample widget library's custom color-band editor works in the inspector
+- [ ] A component editor dialog opens on double-click, and its changes undo as one step
+- [ ] A crashing editor doesn't crash Chassis
+
+### Step 384: Component manager: add widget libraries from crates.io
+
+**Issue:** [#838](https://github.com/KenSuenobu/rust-pushrod/issues/838) `chassis: [13.7] Component manager: add widget libraries from crates.io`
+
+**Delivers:** Search for Pushrod widget libraries, add, update, or remove them, and see them in the palette.
+
+**Builds on:** Parallelizable. Depends on: Chassis [13.1](#131-design-host-draw-the-projects-own-widget-libraries-on-the-canvas) Design host: draw the project's own widget libraries on the canvas; Chassis [16.2](#162-cargotoml-editor-dependencies-and-features) Cargo.toml editor: dependencies and features.
+
+**Show on video:**
+
+- [ ] Searching finds crates with the keyword
+- [ ] Adding one updates `Cargo.toml`, rebuilds the host, and adds its widgets to the palette
+- [ ] The trust prompt appears before a new crate is added
+- [ ] Works offline for installed libraries
+
+### Step 385: Cargo.toml editor: dependencies and features
+
+**Issue:** [#851](https://github.com/KenSuenobu/rust-pushrod/issues/851) `chassis: [16.2] Cargo.toml editor: dependencies and features`
+
+**Delivers:** Add, update, and remove dependencies and features from a form-based editor, with versions from crates.io.
+
+**Builds on:** Parallelizable. Depends on: Chassis 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)) Project model.
+
+**Show on video:**
+
+- [ ] Adding and removing a dependency works and keeps comments
+- [ ] Outdated dependencies are marked with the latest version
+- [ ] Features can be turned on and off
+
+### Step 386: Checkpoint: Chassis v3 V3.2: Teams and components
+
+**Video:** Show everything in phase V3.2 working together.
+
+### Step 387: Reactive state: signals and computed values
+
+**Issue:** [#798](https://github.com/KenSuenobu/rust-pushrod/issues/798) `pushrod: [13.3] Reactive state: signals and computed values`
+
+**Delivers:** Optional signals and computed values that update bound widget properties automatically, on top of property bindings.
+
+**Builds on:** step 214.
+
+**Show on video:**
+
+- [ ] A counter, a form with computed totals, and an enabled-when rule need no callbacks
+- [ ] Many changes in one handler repaint once
+- [ ] Cycles are reported, not looped
+
+### Step 388: Observable lists bound to list, table and tree views
+
+**Issue:** [#799](https://github.com/KenSuenobu/rust-pushrod/issues/799) `pushrod: [13.4] Observable lists bound to list, table and tree views`
+
+**Delivers:** A model whose inserts, removes and moves update list, table and tree views by themselves.
+
+**Builds on:** step 387.
+
+**Show on video:**
+
+- [ ] Inserts, removes and moves update the views without a full reload
+- [ ] Selection and scroll position survive changes
+- [ ] 10,000 changes in a batch stay responsive
+
+### Step 389: Background work bridge: run tasks off the UI thread and post results back
+
+**Issue:** [#839](https://github.com/KenSuenobu/rust-pushrod/issues/839) `pushrod: [14.1] Background work bridge: run tasks off the UI thread and post results back`
+
+**Delivers:** A Pushrod API for running work on another thread and delivering results to the UI thread safely.
+
+**Builds on:** Not parallelizable. Depends on: none.
+
+**Show on video:**
+
+- [ ] A handler starts a slow task, the UI stays responsive, and `on_done` runs on the UI thread
+- [ ] Cancelling drops the result
+- [ ] Progress updates arrive in order
+- [ ] Works with and without the `tokio` feature
+
+### Step 390: Data source components: databases and files
+
+**Issue:** [#840](https://github.com/KenSuenobu/rust-pushrod/issues/840) `chassis: [14.2] Data source components: databases and files`
+
+**Delivers:** Components that connect to SQLite, PostgreSQL, or MySQL through `sqlx`, or read and write JSON, TOML, or CSV through serde.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [14.1](#141-background-work-bridge-run-tasks-off-the-ui-thread-and-post-results-back) Background work bridge: run tasks off the UI thread and post results back; Chassis [13.3](#133-non-visual-components-and-the-component-tray) Non-visual components and the component tray.
+
+**Show on video:**
+
+- [ ] A SQLite and a PostgreSQL source can be placed, configured, and tested from Chassis
+- [ ] A JSON file source loads into a typed `Vec<T>`
+- [ ] A password typed into a connection string triggers a warning and isn't saved by default
+
+### Step 391: Query designer: SQL to typed Rust
+
+**Issue:** [#841](https://github.com/KenSuenobu/rust-pushrod/issues/841) `chassis: [14.3] Query designer: SQL to typed Rust`
+
+**Delivers:** Write a query, run it against the database, and generate a typed row struct and query function.
+
+**Builds on:** Parallelizable. Depends on: Chassis [14.2](#142-data-source-components-databases-and-files) Data source components: databases and files; Extra widgets 4.4 [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276) Data grid (editable table).
+
+**Show on video:**
+
+- [ ] Running a query shows its results and column types
+- [ ] The generated struct and function compile and return the same rows
+- [ ] Editing the query regenerates the code
+
+### Step 392: Data-aware binding: lists, tables, the data grid, and fields
+
+**Issue:** [#842](https://github.com/KenSuenobu/rust-pushrod/issues/842) `chassis: [14.4] Data-aware binding: lists, tables, the data grid, and fields`
+
+**Delivers:** Bind a list, table, data grid, or a set of fields to a data source; edits write back; master–detail forms are one setting.
+
+**Builds on:** Not parallelizable. Depends on: Chassis [14.3](#143-query-designer-sql-to-typed-rust) Query designer: SQL to typed Rust; Chassis 4.6 ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)) Data bindings in the inspector; Extra widgets 4.4 [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276) Data grid (editable table).
+
+**Show on video:**
+
+- [ ] A table bound to a query shows its rows; a data grid edits and saves them
+- [ ] Fields follow the selected row
+- [ ] A master–detail form reloads the detail when the master changes
+- [ ] Database errors appear on the right field and nothing is lost
+
+### Step 393: Report designer: banded reports
+
+**Issue:** [#843](https://github.com/KenSuenobu/rust-pushrod/issues/843) `chassis: [14.5] Report designer: banded reports`
+
+**Delivers:** Design printable reports with header, group, detail, and footer bands, bound to a data source, with a preview.
+
+**Builds on:** Parallelizable. Depends on: Chassis [14.2](#142-data-source-components-databases-and-files) Data source components: databases and files.
+
+**Show on video:**
+
+- [ ] A grouped report with totals can be designed and previewed from the sample database
+- [ ] Page headers, footers, and page numbers work across pages
+- [ ] The report renders from code with new data
+
+### Step 394: Report output: PDF export and printing
+
+**Issue:** [#844](https://github.com/KenSuenobu/rust-pushrod/issues/844) `chassis: [14.6] Report output: PDF export and printing`
+
+**Delivers:** Export a report to PDF, and print it through the operating system.
+
+**Builds on:** Parallelizable. Depends on: Chassis [14.5](#145-report-designer-banded-reports) Report designer: banded reports.
+
+**Show on video:**
+
+- [ ] A report exports to a PDF with selectable text that matches the preview
+- [ ] Print opens the platform's print path with the PDF
+- [ ] Large reports (10,000 rows) export in under 5 s
+
+### Step 395: Test explorer
+
+**Issue:** [#845](https://github.com/KenSuenobu/rust-pushrod/issues/845) `chassis: [15.1] Test explorer`
+
+**Delivers:** Find, run, and rerun the project's tests from Chassis, with results in a tree and failures linked to source.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run; Extra widgets 4.1 [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) Tree view (outline); Extra widgets 4.10 [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277) Filter field (live filter for lists, tables, and trees).
+
+**Show on video:**
+
+- [ ] Tests are listed and run, with results in the tree
+- [ ] Clicking a failure opens the source at the assertion
+- [ ] Debug runs one test under the debugger
+- [ ] Works with and without nextest
+
+### Step 396: UI test recorder
+
+**Issue:** [#846](https://github.com/KenSuenobu/rust-pushrod/issues/846) `chassis: [15.2] UI test recorder`
+
+**Delivers:** Click and type through a form in the preview and get a headless Pushrod test that replays it.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 3.9 ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)) Form preview; Chassis [15.1](#151-test-explorer) Test explorer; Pushrod 7.2 [#70](https://github.com/KenSuenobu/rust-pushrod/issues/70) Golden-image rendering tests.
+
+**Show on video:**
+
+- [ ] Recording a short session produces a test that passes when run
+- [ ] Tests refer to widgets by name and survive layout changes
+- [ ] The `pushrod::testing` helpers are documented and usable by hand
+
+### Step 397: Checks while recording: properties and golden screenshots
+
+**Issue:** [#847](https://github.com/KenSuenobu/rust-pushrod/issues/847) `chassis: [15.3] Checks while recording: properties and golden screenshots`
+
+**Delivers:** While recording, add checks on a widget's text or state, or a golden screenshot of the form.
+
+**Builds on:** Parallelizable. Depends on: Chassis [15.2](#152-ui-test-recorder) UI test recorder.
+
+**Show on video:**
+
+- [ ] Checks added while recording appear in the generated test and pass
+- [ ] A screenshot check creates a golden image and fails when the form changes
+
+### Step 398: Golden image review
+
+**Issue:** [#848](https://github.com/KenSuenobu/rust-pushrod/issues/848) `chassis: [15.4] Golden image review`
+
+**Delivers:** When a golden test fails, compare the expected and actual images and accept the new one with a click.
+
+**Builds on:** Parallelizable. Depends on: Chassis [15.1](#151-test-explorer) Test explorer; Pushrod 7.2 [#70](https://github.com/KenSuenobu/rust-pushrod/issues/70) Golden-image rendering tests.
+
+**Show on video:**
+
+- [ ] A failing golden test shows expected, actual, and differences
+- [ ] Accepting updates the golden file and the test passes on rerun
+
+### Step 399: Code coverage in the gutter
+
+**Issue:** [#849](https://github.com/KenSuenobu/rust-pushrod/issues/849) `chassis: [15.5] Code coverage in the gutter`
+
+**Delivers:** Run tests with coverage and show which lines ran.
+
+**Builds on:** Parallelizable. Depends on: Chassis [15.1](#151-test-explorer) Test explorer.
+
+**Show on video:**
+
+- [ ] Running with coverage marks covered and uncovered lines
+- [ ] Percentages appear per file
+- [ ] Without `cargo-llvm-cov`, Chassis explains how to install it
+
+### Step 400: Checkpoint: Chassis v3 V3.3: Data and testing
+
+**Video:** Show everything in phase V3.3 working together.
+
+### Step 401: Embed Pushrod in an existing SDL application
+
+**Issue:** [#800](https://github.com/KenSuenobu/rust-pushrod/issues/800) `pushrod: [13.5] Embed Pushrod in an existing SDL application`
+
+**Delivers:** Draw Pushrod widgets into a renderer and window the application already owns, and feed it the application's events.
+
+**Builds on:** step 220.
+
+**Show on video:**
+
+- [ ] The example game draws Pushrod menus inside its own loop on SDL2 and SDL3
+- [ ] Input goes to Pushrod only when it should (focus and capture rules)
+- [ ] Pushrod never presents or polls in embedded mode
+
+### Step 402: Kiosks and single-board computers without a desktop
+
+**Issue:** [#802](https://github.com/KenSuenobu/rust-pushrod/issues/802) `pushrod: [13.7] Kiosks and single-board computers without a desktop`
+
+**Delivers:** Run Pushrod full screen on Linux with no desktop (SDL's KMSDRM), documented for Raspberry Pi and similar boards.
+
+**Builds on:** step 353, step 350.
+
+**Show on video:**
+
+- [ ] An example runs full screen on a Raspberry Pi with no desktop
+- [ ] Touch and the on-screen keyboard work
+- [ ] The guide is published
+
+### Step 403: Open existing Cargo crates and workspaces
+
+**Issue:** [#850](https://github.com/KenSuenobu/rust-pushrod/issues/850) `chassis: [16.1] Open existing Cargo crates and workspaces`
+
+**Delivers:** Add Chassis forms to an existing crate, or to one package of a workspace, without moving any files.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)) Project model; Chassis 6.1 ([#165](https://github.com/KenSuenobu/rust-pushrod/issues/165)) Code generation rules.
+
+**Show on video:**
+
+- [ ] An existing binary crate can be adopted, with the changes previewed first
+- [ ] One package in a multi-package workspace can be adopted
+- [ ] The rest of the code is untouched and still builds
+
+### Step 404: rustfmt and Clippy
+
+**Issue:** [#852](https://github.com/KenSuenobu/rust-pushrod/issues/852) `chassis: [16.3] rustfmt and Clippy`
+
+**Delivers:** Format on save with rustfmt and show Clippy findings in the error list and the code view.
+
+**Builds on:** Parallelizable. Depends on: Chassis 6.3 ([#204](https://github.com/KenSuenobu/rust-pushrod/issues/204)) Error list; Chassis 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189)) Code view.
+
+**Show on video:**
+
+- [ ] Saving formats the file with the project's settings
+- [ ] Clippy findings appear in the error list and the code view
+- [ ] Suggested fixes apply with one click
+
+### Step 405: F1 help: widget documentation and Rust docs
+
+**Issue:** [#853](https://github.com/KenSuenobu/rust-pushrod/issues/853) `chassis: [16.4] F1 help: widget documentation and Rust docs`
+
+**Delivers:** F1 on a widget, a property, or a Rust symbol opens its documentation.
+
+**Builds on:** Parallelizable. Depends on: Chassis 5.8 ([#223](https://github.com/KenSuenobu/rust-pushrod/issues/223)) Code intelligence with rust-analyzer; Chassis [13.5](#135-design-time-api-for-widget-libraries) Design-time API for widget libraries.
+
+**Show on video:**
+
+- [ ] F1 on a button opens the button page
+- [ ] F1 on a property opens its section
+- [ ] F1 on a `Vec` method opens its docs
+
+### Step 406: Run configurations
+
+**Issue:** [#854](https://github.com/KenSuenobu/rust-pushrod/issues/854) `chassis: [16.5] Run configurations`
+
+**Delivers:** Named ways to run the app: profile, features, arguments, environment, and working directory.
+
+**Builds on:** Parallelizable. Depends on: Chassis 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)) Build and run; Chassis 1.5 ([#200](https://github.com/KenSuenobu/rust-pushrod/issues/200)) Workspace settings; Chassis 6.6 ([#224](https://github.com/KenSuenobu/rust-pushrod/issues/224)) Build targets, including the Atari ST.
+
+**Show on video:**
+
+- [ ] Several configurations can be created and switched
+- [ ] Run and Debug use the active configuration
+- [ ] Environment variables from `.env` are applied
+
+### Step 407: Bridge protocol: Chassis commands for other editors
+
+**Issue:** [#855](https://github.com/KenSuenobu/rust-pushrod/issues/855) `chassis: [17.1] Bridge protocol: Chassis commands for other editors`
+
+**Delivers:** A versioned local protocol through which an IDE extension finds a running Chassis, opens a project or form, and calls designer commands.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)) Command catalog: every designer command by name, with typed arguments; Chassis 9.2 ([#313](https://github.com/KenSuenobu/rust-pushrod/issues/313)) MCP server inside Chassis.
+
+**Show on video:**
+
+- [ ] A test client discovers a running Chassis, opens a form, and selects a widget
+- [ ] `handlersForFile` returns each handler's widget, event, and line
+- [ ] Requests without the token are refused
+- [ ] An older client is told which methods are missing
+
+### Step 408: VS Code extension
+
+**Issue:** [#856](https://github.com/KenSuenobu/rust-pushrod/issues/856) `chassis: [17.2] VS Code extension`
+
+**Delivers:** Open in Chassis, code lenses on handlers, Show in designer, handler sync, and Debug from Chassis's configuration.
+
+**Builds on:** Parallelizable. Depends on: Chassis [17.1](#171-bridge-protocol-chassis-commands-for-other-editors) Bridge protocol: Chassis commands for other editors; Chassis [10.1](#101-debug-configurations-for-vs-code-and-rustrover) Debug configurations for VS Code and RustRover.
+
+**Show on video:**
+
+- [ ] Open in Chassis opens the form in the designer
+- [ ] Each handler shows a code lens naming its widget and event, and Show in designer selects the widget
+- [ ] Generating a handler in Chassis updates the lenses without a reload
+- [ ] Debug in VS Code from Chassis starts a debug session
+- [ ] The extension works without Chassis running and says how to start it
+
+### Step 409: IntelliJ and RustRover plugin
+
+**Issue:** [#857](https://github.com/KenSuenobu/rust-pushrod/issues/857) `chassis: [17.3] IntelliJ and RustRover plugin`
+
+**Delivers:** The same features as the VS Code extension for RustRover and IntelliJ IDEA with the Rust plugin, plus event breakpoints.
+
+**Builds on:** Parallelizable. Depends on: Chassis [17.1](#171-bridge-protocol-chassis-commands-for-other-editors) Bridge protocol: Chassis commands for other editors; Chassis [10.3](#103-event-breakpoints-in-the-generated-debug-configurations) Event breakpoints in the generated debug configurations.
+
+**Show on video:**
+
+- [ ] Open in Chassis and Show in designer work in RustRover
+- [ ] Turning on an event breakpoint in Chassis adds a breakpoint on the handler in RustRover
+- [ ] Debug from Chassis starts RustRover's run configuration from 10.1
+
+### Step 410: Run on another target: Wine, QEMU, or a device
+
+**Issue:** [#862](https://github.com/KenSuenobu/rust-pushrod/issues/862) `chassis: [18.5] Run on another target: Wine, QEMU, or a device`
+
+**Delivers:** Run the active target's build where the computer can: natively, under Wine, under QEMU through `cross`, or copied to a device.
+
+**Builds on:** Parallelizable. Depends on: Chassis [18.4](#184-build-for-every-target) Build for every target; Chassis [16.5](#165-run-configurations) Run configurations.
+
+**Show on video:**
+
+- [ ] A Windows build runs under Wine from Chassis on Linux
+- [ ] A Linux ARM64 build runs under QEMU through `cross run`
+- [ ] Copy to device runs the app on a Raspberry Pi and streams its output
+- [ ] Targets that can't run here say how to run them
+
+### Step 411: Package for each target
+
+**Issue:** [#863](https://github.com/KenSuenobu/rust-pushrod/issues/863) `chassis: [18.6] Package for each target`
+
+**Delivers:** Use Chassis's packaging (7.4) for every target: installers or archives per operating system.
+
+**Builds on:** Parallelizable. Depends on: Chassis [18.4](#184-build-for-every-target) Build for every target; Chassis 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)) Packaging and releases.
+
+**Show on video:**
+
+- [ ] Package all produces one package per ready target
+- [ ] Package names include version and target
+- [ ] A checksum file lists every package
+
+### Step 412: CI workflow generator
+
+**Issue:** [#864](https://github.com/KenSuenobu/rust-pushrod/issues/864) `chassis: [18.7] CI workflow generator`
+
+**Delivers:** Write a GitHub Actions workflow that builds, checks, and packages every project target on the right runner.
+
+**Builds on:** Parallelizable. Depends on: Chassis [18.4](#184-build-for-every-target) Build for every target; Chassis [12.5](#125-chassis-check-validate-a-project-in-ci) `chassis check`: validate a project in CI.
+
+**Show on video:**
+
+- [ ] The generated workflow builds every project target, including macOS on a macOS runner
+- [ ] It runs `chassis check` and uploads the packages
+- [ ] Changing targets updates the matrix and keeps hand edits
+
+### Step 413: Preview variants: several sizes and scale factors at once
+
+**Issue:** [#865](https://github.com/KenSuenobu/rust-pushrod/issues/865) `chassis: [19.1] Preview variants: several sizes and scale factors at once`
+
+**Delivers:** Show a form at several window sizes and scale factors side by side, updating as it's edited.
+
+**Builds on:** Parallelizable. Depends on: Chassis 3.9 ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)) Form preview; Chassis 3.11 ([#221](https://github.com/KenSuenobu/rust-pushrod/issues/221)) Accessibility and usability checks.
+
+**Show on video:**
+
+- [ ] Three variants render side by side and update with edits
+- [ ] Clipped text and overlaps are marked
+- [ ] Variants are remembered per form
+
+### Step 414: Pseudo-localization and language preview
+
+**Issue:** [#866](https://github.com/KenSuenobu/rust-pushrod/issues/866) `chassis: [19.2] Pseudo-localization and language preview`
+
+**Delivers:** Preview a form in each language, and in a pseudo-locale that lengthens and accents every string to find truncation early.
+
+**Builds on:** Parallelizable. Depends on: Chassis [19.1](#191-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once; Chassis 2.9 ([#218](https://github.com/KenSuenobu/rust-pushrod/issues/218)) Localization.
+
+**Show on video:**
+
+- [ ] Switching language shows the translated form
+- [ ] The pseudo-locale lengthens every resource string and reveals hard-coded ones
+- [ ] Truncation is marked
+
+### Step 415: Theme preview
+
+**Issue:** [#867](https://github.com/KenSuenobu/rust-pushrod/issues/867) `chassis: [19.3] Theme preview`
+
+**Delivers:** Preview forms with each theme once Pushrod theming exists.
+
+**Builds on:** Parallelizable. Depends on: Chassis [19.1](#191-preview-variants-several-sizes-and-scale-factors-at-once) Preview variants: several sizes and scale factors at once; Pushrod 8.1 [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) Theme for colors and metrics (future).
+
+**Show on video:**
+
+- [ ] Each theme renders as a variant
+- [ ] Contrast problems are reported per theme
+
+### Step 416: Autosave and crash recovery
+
+**Issue:** [#868](https://github.com/KenSuenobu/rust-pushrod/issues/868) `chassis: [19.4] Autosave and crash recovery`
+
+**Delivers:** Chassis keeps a journal of unsaved changes and offers to restore them after a crash.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 2.2 ([#172](https://github.com/KenSuenobu/rust-pushrod/issues/172)) New, open, and save; Chassis [12.7](#127-diff-view) Diff view.
+
+**Show on video:**
+
+- [ ] Killing Chassis with unsaved edits and reopening offers to restore them
+- [ ] Restored edits are identical to what was unsaved
+- [ ] The journal is cleared on a normal save and exit
+
+### Step 417: Local history
+
+**Issue:** [#869](https://github.com/KenSuenobu/rust-pushrod/issues/869) `chassis: [19.5] Local history`
+
+**Delivers:** Every save keeps a snapshot, so earlier versions of a form or file can be compared and restored without source control.
+
+**Builds on:** Parallelizable. Depends on: Chassis [19.4](#194-autosave-and-crash-recovery) Autosave and crash recovery; Chassis [12.1](#121-canonical-text-rendering-of-form-and-resource-files) Canonical text rendering of form and resource files; Chassis [12.7](#127-diff-view) Diff view; Chassis [12.6](#126-visual-diff-compare-two-versions-of-a-form) Visual diff: compare two versions of a form.
+
+**Show on video:**
+
+- [ ] Each save creates a snapshot
+- [ ] Comparing and restoring a snapshot works
+- [ ] Old snapshots are pruned by the settings
+
+### Step 418: Plugin API: commands, panels, generators, and checks
+
+**Issue:** [#870](https://github.com/KenSuenobu/rust-pushrod/issues/870) `chassis: [20.1] Plugin API: commands, panels, generators, and checks`
+
+**Delivers:** Plugins run as separate processes, call the command catalog, add commands and menu items, show panels built from form files, and add project checks.
+
+**Builds on:** Not parallelizable. Depends on: Chassis 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)) Command catalog: every designer command by name, with typed arguments; Chassis [12.5](#125-chassis-check-validate-a-project-in-ci) `chassis check`: validate a project in CI.
+
+**Show on video:**
+
+- [ ] A sample plugin adds a command, a panel, and a check, written with `chassis-plugin`
+- [ ] The panel's form is drawn by Chassis and its buttons call back into the plugin
+- [ ] Plugin commands undo through Chassis
+- [ ] A crashing plugin doesn't affect Chassis
+
+### Step 419: Plugin manager and permissions
+
+**Issue:** [#871](https://github.com/KenSuenobu/rust-pushrod/issues/871) `chassis: [20.2] Plugin manager and permissions`
+
+**Delivers:** Install, enable, disable, and update plugins, and grant each only the permissions it needs.
+
+**Builds on:** Parallelizable. Depends on: Chassis [20.1](#201-plugin-api-commands-panels-generators-and-checks) Plugin API: commands, panels, generators, and checks; Chassis 9.7 ([#318](https://github.com/KenSuenobu/rust-pushrod/issues/318)) Assistant activity, review mode, and safety.
+
+**Show on video:**
+
+- [ ] Installing a plugin shows its permissions and requires confirmation
+- [ ] Calls outside granted permissions are refused
+- [ ] Plugins can be enabled per project and disabled
+
+### Step 420: Start page
+
+**Issue:** [#872](https://github.com/KenSuenobu/rust-pushrod/issues/872) `chassis: [20.3] Start page`
+
+**Delivers:** A first screen with recent projects, new-project templates, the example projects, and what's new.
+
+**Builds on:** Parallelizable. Depends on: Chassis 6.4 ([#205](https://github.com/KenSuenobu/rust-pushrod/issues/205)) Project templates; Chassis [16.1](#161-open-existing-cargo-crates-and-workspaces) Open existing Cargo crates and workspaces.
+
+**Show on video:**
+
+- [ ] The start page shows recent projects, templates, examples, and the tutorial
+- [ ] Opening an example copies it and opens it
+- [ ] It can be turned off
+
+### Step 421: Interactive tutorial: build your first form
+
+**Issue:** [#873](https://github.com/KenSuenobu/rust-pushrod/issues/873) `chassis: [20.4] Interactive tutorial: build your first form`
+
+**Delivers:** A guided tour that has the user build a small working app in Chassis, one highlighted step at a time.
+
+**Builds on:** Parallelizable. Depends on: Chassis [20.3](#203-start-page) Start page; Extra widgets 1.3 [#254](https://github.com/KenSuenobu/rust-pushrod/issues/254) Popover: a floating panel anchored to a control; Chassis 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)) Command catalog: every designer command by name, with typed arguments.
+
+**Show on video:**
+
+- [ ] A new user can complete the tutorial and run the resulting app
+- [ ] Each step detects completion and moves on
+- [ ] The tour can be skipped, resumed, and restarted
+
+### Step 422: Checkpoint: Chassis v3 V3.4: Integration, IDE bridges, polish, and extensibility
+
+**Video:** Show everything in phase V3.4 working together.
+
+### Step 423: Code folding
+
+**Issue:** [#874](https://github.com/KenSuenobu/rust-pushrod/issues/874) `chassis: [21.1] Code folding`
+
+**Delivers:** Fold functions, blocks, `impl`s, modules, comments, and `use` groups.
+
+**Builds on:** Parallelizable. Depends on: Pushrod 11.5 [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) Chassis: Code editor syntax highlighting with tree-sitter.
+
+**Show on video:**
+
+- [ ] Functions, impls, modules, comments, and use groups fold
+- [ ] Folds survive edits elsewhere in the file
+- [ ] Find unfolds a match inside a fold
+
+### Step 424: Multiple cursors and column selection
+
+**Issue:** [#875](https://github.com/KenSuenobu/rust-pushrod/issues/875) `chassis: [21.2] Multiple cursors and column selection`
+
+**Delivers:** Edit in several places at once: add cursors with Alt+click or Ctrl+D, and select columns with Alt+drag.
+
+**Builds on:** Parallelizable. Depends on: Pushrod 11.1 [#142](https://github.com/KenSuenobu/rust-pushrod/issues/142) Chassis: Code editor crate and editing core; Pushrod 11.4 [#145](https://github.com/KenSuenobu/rust-pushrod/issues/145) Chassis: Code editor undo and redo.
+
+**Show on video:**
+
+- [ ] Typing, deleting, and pasting work at every cursor
+- [ ] Ctrl+D and Ctrl+Shift+L add cursors at matches
+- [ ] Column selection works
+- [ ] Each multi-cursor edit undoes as one step
+
+### Step 425: Minimap
+
+**Issue:** [#876](https://github.com/KenSuenobu/rust-pushrod/issues/876) `chassis: [21.3] Minimap`
+
+**Delivers:** A narrow overview of the whole file at the right edge, for navigation.
+
+**Builds on:** Parallelizable. Depends on: Pushrod 11.2 [#143](https://github.com/KenSuenobu/rust-pushrod/issues/143) Chassis: Code editor view: gutter, visible-line rendering, caret.
+
+**Show on video:**
+
+- [ ] The minimap shows the file and the visible region
+- [ ] Clicking scrolls there
+- [ ] Error and search markers appear
+
+### Step 426: Find and replace across the project, with regular expressions
+
+**Issue:** [#877](https://github.com/KenSuenobu/rust-pushrod/issues/877) `chassis: [21.4] Find and replace across the project, with regular expressions`
+
+**Delivers:** Search and replace in all files, with regex, case, and whole-word options and a preview.
+
+**Builds on:** Parallelizable. Depends on: Chassis 1.6 ([#216](https://github.com/KenSuenobu/rust-pushrod/issues/216)) Find in project.
+
+**Show on video:**
+
+- [ ] Replacing across files shows a preview and applies only checked matches
+- [ ] Regex capture groups work
+- [ ] Strings in the resource file are replaced through undoable edits
+
+### Step 427: Snippets
+
+**Issue:** [#878](https://github.com/KenSuenobu/rust-pushrod/issues/878) `chassis: [21.5] Snippets`
+
+**Delivers:** Insert common code with a few keystrokes: handler bodies, dialog calls, task spawns, with tab stops.
+
+**Builds on:** Parallelizable. Depends on: Pushrod 11.3 [#144](https://github.com/KenSuenobu/rust-pushrod/issues/144) Chassis: Code editor input: keyboard, mouse selection, clipboard, input methods.
+
+**Show on video:**
+
+- [ ] Typing a prefix and Tab inserts the snippet with tab stops
+- [ ] Built-in Pushrod snippets compile once filled in
+- [ ] User snippets can be added
+
+### Step 428: Checkpoint: Chassis v3 V3.5: Optional: code editor tier 2
+
+**Video:** Show everything in phase V3.5 working together, and release Chassis v3.
+
+## Part 18: Research backlog
 
 Ideas that are not scheduled. Each issue says what would have to change before it is reopened. Nothing above depends on them.
 
