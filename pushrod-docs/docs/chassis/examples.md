@@ -32,3 +32,33 @@ It exercises creating a project, dropping widgets, editing properties, the defau
 ### How CI checks it
 
 CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-hello`. The test clicks the button through `Engine::dispatch` on the headless backend and reads the label.
+
+## Quiz
+
+`examples/chassis/quiz/` is a short multiple-choice quiz whose questions live in the resource file. One form, `Main`, holds the question number, a progress bar, the question, four answer radio buttons, and a **Next** button.
+
+```mermaid
+flowchart LR
+    A[Next clicked] --> B{Answer chosen?}
+    B -- no --> C[nothing happens]
+    B -- yes --> D[score the answer]
+    D --> E{Last question?}
+    E -- no --> F[next question, progress bar moves]
+    E -- yes --> G[score alert]
+    G --> H[Play again: start over]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| File | `QUESTIONS`, one question per line: `question\|correct\|answer 1\|answer 2\|answer 3\|answer 4` |
+| Strings | `NEXT`, `FINISH`, `PROGRESS`, `SCORE_TITLE`, `SCORE_MESSAGE`, `PLAY_AGAIN` |
+| Handler | `on_next_clicked`, in `src/forms/main.rs` |
+
+Run it with `cargo run -p chassis-quiz`, or open `examples/chassis/quiz/Cargo.toml` in Chassis and press **F5**.
+
+It exercises strings and a file resource loaded by ID, answers re-labeled and cleared for each question, a progress bar, and an alert at the end.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-quiz`. The test answers every question through `Engine::dispatch` on the headless backend and checks the score alert.
