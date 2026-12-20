@@ -1704,10 +1704,10 @@ Built entirely in Chassis; lives in `examples/chassis/temperature/` with its `.p
 
 **Acceptance Criteria.**
 
-- Created and maintained in Chassis (no hand-edited generated code)
-- CI regenerates with `chassis generate`, builds, and runs a scripted test through `Engine::dispatch` on the headless backend
-- Golden screenshots match the mockup
-- README lists the Chassis and Pushrod features it exercises
+- [x] Created and maintained in Chassis (no hand-edited generated code)
+- [x] CI regenerates with `chassis generate`, builds, and runs a scripted test through `Engine::dispatch` on the headless backend
+- [x] Golden screenshots match the mockup
+- [x] README lists the Chassis and Pushrod features it exercises
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)), 6.5 ([#167](https://github.com/KenSuenobu/rust-pushrod/issues/167)), 7.1 ([#197](https://github.com/KenSuenobu/rust-pushrod/issues/197)); Pushrod: Pushrod 2.6 [#32](https://github.com/KenSuenobu/rust-pushrod/issues/32) Text field: single-line entry with input masks, validation, and numeric mode, Pushrod 3.2 [#40](https://github.com/KenSuenobu/rust-pushrod/issues/40) Slider, Pushrod 5.7 [#118](https://github.com/KenSuenobu/rust-pushrod/issues/118) Form layout: aligned label and field rows
 

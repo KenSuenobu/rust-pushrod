@@ -8,6 +8,8 @@ description: The example projects built with Chassis in examples/chassis, what e
 
 `examples/chassis/` holds small applications built with Chassis, for you to learn from and to test against. Each one has its resource file, handler files, generated code, and a README that lists the Chassis and Pushrod features it exercises. All data is fictional.
 
+For a large project, see [the Chassis Showcase](./sample-project.md).
+
 ## Hello, Chassis
 
 `examples/chassis/hello/` is the smallest Chassis application: one form, `Main`, with a greeting label, a label that shows the click count, and a **Click Me** button.
@@ -32,6 +34,83 @@ It exercises creating a project, dropping widgets, editing properties, the defau
 ### How CI checks it
 
 CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-hello`. The test clicks the button through `Engine::dispatch` on the headless backend and reads the label.
+
+## Temperature converter
+
+`examples/chassis/temperature/`: two linked fields that convert between Celsius and Fahrenheit as you type.
+
+![The Temperature converter: Celsius 21.5, Fahrenheit 70.7, and a slider from -40 to 100](/img/screenshots/chassis-example-temperature.png)
+
+**Open, build, and run it**
+
+1. **Choose File ▸ Open** in Chassis and pick the folder `examples/chassis/temperature`, then **press F5**.
+2. Or, from the repository's root, run `cargo run -p chassis-example-temperature`.
+
+**Try it**
+
+- **Type `100` in Celsius**: Fahrenheit shows `212.0` and the slider goes to its right end.
+- **Type `-40` in Fahrenheit**: Celsius shows `-40.0` and the slider goes to its left end.
+- **Drag the slider**: both fields follow.
+- **Type `warm`**: the note under the slider says `Enter a number, like 21.5`.
+
+### How it is built
+
+The window is the form `MAIN`: a Form layout with a **Celsius** row and a **Fahrenheit** row, a slider from -40 to 100 with its two end labels, and a note label. The widgets the code needs have names (`CELSIUS`, `FAHRENHEIT`, `SLIDER`, `NOTE`), and the strings `CELSIUS_LABEL`, `FAHRENHEIT_LABEL`, and `INVALID_NUMBER` are in the resource file.
+
+| Event | Handler (`src/forms/main.rs`) | What it does |
+|---|---|---|
+| `TextChanged` on `CELSIUS` | `on_celsius_text_changed` | Shows Fahrenheit and moves the slider |
+| `TextChanged` on `FAHRENHEIT` | `on_fahrenheit_text_changed` | Shows Celsius and moves the slider |
+| `ValueChanged` on `SLIDER` | `on_slider_value_changed` | Shows both fields |
+
+```mermaid
+flowchart LR
+    C["Celsius field"] -- "TextChanged" --> HC["on_celsius_text_changed"]
+    F["Fahrenheit field"] -- "TextChanged" --> HF["on_fahrenheit_text_changed"]
+    S["Slider"] -- "ValueChanged" --> HS["on_slider_value_changed"]
+    HC -- "set_text, set_value" --> F
+    HC --> S
+    HF -- "set_text, set_value" --> C
+    HF --> S
+    HS -- "set_text" --> C
+    HS --> F
+```
+
+The handlers never loop: `TextField::set_text` and `Slider::set_value` change what a widget shows without emitting an event, so writing the other two widgets does not call their handlers. Text that is not a number (including an empty field) leaves the other widgets as they are; a non-empty one shows the `INVALID_NUMBER` string in the note.
+
+### Tests
+
+- A scripted test in `tests/script.rs` types into the fields and clicks the slider through `Engine::dispatch` on the headless backend.
+- `chassis check` runs as a test, and in CI after `chassis generate`, which must leave `src/generated/` unchanged.
+- A golden screenshot, `golden/temperature.png`, is compared where `PUSHROD_GOLDEN=1` is set.
+
+## Tip calculator
+
+`examples/chassis/tip-calculator/` takes a bill, a tip percentage, and a number of people, and shows the tip, the total, and each person's share. One form, `Main`: a **Column** holds a **Row** (the bill), a **Row** of two group boxes (**Tip**, a radio group of 10%, 15%, 20% and Custom, and **Split**, a slider for the number of people), a divider, and a **Row** of results. A **Spacer** keeps the bill row's label and field at the left. Checking **Custom** shows a second slider for the percentage; it is hidden otherwise, so the window matches the mockup.
+
+```mermaid
+flowchart LR
+    A[Bill edited] --> D[refresh]
+    B[Radio button checked] --> D
+    C[Slider moved] --> D
+    D --> E[calculate: tip, total, each]
+    E --> F[format_amount with CURRENCY_FORMAT]
+    F --> G[result labels]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| Strings | `BILL_LABEL`, `TIP_TITLE`, `SPLIT_TITLE`, `TIP_NAME`, `TOTAL_NAME`, `EACH_NAME`, and the formats `CURRENCY_FORMAT`, `PEOPLE_FORMAT`, `CUSTOM_FORMAT` |
+| Handlers | `on_bill_field_text_changed`, `on_tip_10_toggled`, `on_tip_15_toggled`, `on_tip_20_toggled`, `on_tip_custom_toggled`, `on_people_slider_value_changed`, `on_custom_slider_value_changed`, in `src/forms/main.rs` |
+
+Run it with `cargo run -p chassis-tip-calculator`, or open `examples/chassis/tip-calculator/Cargo.toml` in Chassis and press **F5**. With the starting values (a bill of 48.60, 20%, 3 people) the results are 9.72, 58.32, and 19.44.
+
+It exercises radio groups, sliders, group boxes, Column and Row layouts with a Spacer, number formatting from a string resource, and value, toggle and text handlers.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-tip-calculator`. The test checks the arithmetic, then checks radio buttons, sliders and edits of the bill through `Engine::dispatch` on the headless backend and reads the result labels.
 
 ## Settings dialog
 
@@ -60,3 +139,59 @@ It exercises modal dialogs, default and cancel buttons, check boxes (including t
 ### How CI checks it
 
 CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-settings-dialog`. The test opens the dialog, changes values, and presses the buttons and keys through `Engine::dispatch` on the headless backend.
+
+## Quiz
+
+`examples/chassis/quiz/` is a short multiple-choice quiz whose questions live in the resource file. One form, `Main`, holds the question number, a progress bar, the question, four answer radio buttons, and a **Next** button.
+
+```mermaid
+flowchart LR
+    A[Next clicked] --> B{Answer chosen?}
+    B -- no --> C[nothing happens]
+    B -- yes --> D[score the answer]
+    D --> E{Last question?}
+    E -- no --> F[next question, progress bar moves]
+    E -- yes --> G[score alert]
+    G --> H[Play again: start over]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| File | `QUESTIONS`, one question per line: `question\|correct\|answer 1\|answer 2\|answer 3\|answer 4` |
+| Strings | `NEXT`, `FINISH`, `PROGRESS`, `SCORE_TITLE`, `SCORE_MESSAGE`, `PLAY_AGAIN` |
+| Handler | `on_next_clicked`, in `src/forms/main.rs` |
+
+Run it with `cargo run -p chassis-quiz`, or open `examples/chassis/quiz/Cargo.toml` in Chassis and press **F5**.
+
+It exercises strings and a file resource loaded by ID, answers re-labeled and cleared for each question, a progress bar, and an alert at the end.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-quiz`. The test answers every question through `Engine::dispatch` on the headless backend and checks the score alert.
+
+## Dice roller
+
+`examples/chassis/dice/` rolls one to four dice. The form `Main` has a **Roll** button, a slider for the number of dice, a Row of die faces, and the total. The faces are the icon resources `DIE_1` to `DIE_6`.
+
+```mermaid
+flowchart LR
+    A[Slider moved] --> B[on_dice_value_changed]
+    B --> C[show or hide faces in the Row]
+    D[Roll clicked] --> E[on_roll_clicked]
+    E --> F[pick faces, swap icons, update total]
+```
+
+| | |
+|---|---|
+| Form | `Main` |
+| Icons | `DIE_1` to `DIE_6`, the six faces |
+| Handlers | `on_roll_clicked` and `on_dice_value_changed`, in `src/forms/main.rs` |
+
+Run it with `cargo run -p chassis-dice`, or open `examples/chassis/dice/Cargo.toml` in Chassis and press **F5**.
+
+It exercises icon resources by ID, the `Icon`, `Slider`, and `Button` widgets, a Row layout that skips hidden children, and the `on_click` and `on_value_change` handlers. `cargo test -p chassis-dice` drives it through `Engine::dispatch`.
+
+### How CI checks it
+
+CI regenerates the project with `chassis generate`, fails if `src/generated/` changed, runs `chassis check`, then runs `cargo test -p chassis-dice`. The test slides the slider and clicks Roll through `Engine::dispatch` on the headless backend and reads the labels and icons.
