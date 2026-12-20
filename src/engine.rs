@@ -1227,6 +1227,14 @@ impl<'a, S> Ui<'a, S> {
         *self.running = false;
     }
 
+    /// Cancels the URL a link `Widget` asked to open, so the system browser is not started.
+    ///
+    /// Call it from the callback of the link's `Activated` event; the URL is opened only after the
+    /// callbacks have run.  It does nothing when no URL is waiting.
+    pub fn cancel_open_url(&mut self) {
+        self.widgets.take_open_url();
+    }
+
     /// Ends the application at once, bypassing the [`Engine::on_close_request`] callbacks.  Call
     /// it when the application has decided to quit, for example after the user chose *Don't
     /// Save*.
@@ -2524,6 +2532,7 @@ impl<S> Engine<S> {
         }
 
         self.flush_clipboard(backend);
+        self.flush_open_url(backend);
         self.widget_cache.set_caps_lock(backend.caps_lock());
         self.sync_pointer(backend);
     }
@@ -2714,6 +2723,21 @@ impl<S> Engine<S> {
         self.custom_pointers.insert(image, pointer);
         // The backend is asked again, in case this shape is showing.
         self.applied_pointer = None;
+    }
+
+    /// Opens the URL a link `Widget` asked for, unless a callback cancelled it.  Called after the
+    /// callbacks of the event that asked have run.  A failure is logged as a warning, as a
+    /// link that cannot open is not an error the application can act on.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that opens the URL.
+    fn flush_open_url(&mut self, backend: &mut dyn Backend) {
+        if let Some(url) = self.widget_cache.take_open_url()
+            && let Err(error) = backend.open_url(&url)
+        {
+            log::warn!("[Engine::flush_open_url] Could not open {url}: {error}");
+        }
     }
 
     /// Writes a pending copy, then answers pending paste requests, so a paste sees the clipboard
@@ -5749,6 +5773,7 @@ impl<S> Engine<S> {
             self.dispatch(event, state);
             self.flush_clipboard(backend);
             self.flush_pending(state);
+            self.flush_open_url(backend);
         }
     }
 

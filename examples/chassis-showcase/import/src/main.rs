@@ -259,6 +259,7 @@ fn symbols(form: &str) -> &'static [(&'static [usize], &'static str)] {
             (&[8], "PRESSED"),
             (&[12], "ON_PRESS"),
         ],
+        "LinkLabelPage" => &[(&[6], "NOT_TRACKED")],
         "SplitViewPage" => &[
             (&[1], "MAIL_HOST"),
             (&[3], "STACKED_HOST"),
@@ -414,6 +415,7 @@ fn form_types() -> HashSet<TypeId> {
         TypeId::of::<ImageWidget>(),
         TypeId::of::<IconWidget>(),
         TypeId::of::<ImageButton>(),
+        TypeId::of::<LinkLabel>(),
         TypeId::of::<ProgressBar>(),
         TypeId::of::<Slider>(),
         TypeId::of::<Separator>(),

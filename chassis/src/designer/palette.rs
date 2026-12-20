@@ -164,6 +164,7 @@ pub const STANDARD: &[StandardType] = &[
     ),
     ("image", "Image", Category::Basic, "image"),
     ("icon", "Icon", Category::Basic, "icon"),
+    ("link_label", "Link Label", Category::Basic, "link_label"),
     (
         "validation_summary",
         "Validation Summary",

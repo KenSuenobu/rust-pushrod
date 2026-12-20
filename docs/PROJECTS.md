@@ -294,7 +294,6 @@ Everything in pushrod-extra-widgets not already in the Chassis MVP project (the 
 | 7 | [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | pushrod: [5.9] Stack layout (one child visible at a time) |
 | 8 | [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | pushrod: [4.2] Spin box |
 | 9 | [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | pushrod: [4.6] Combo box |
-| 10 | [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | pushrod: [2.22] Link label |
 
 ### Extra widgets 1 - crate and Chassis widgets (1)
 

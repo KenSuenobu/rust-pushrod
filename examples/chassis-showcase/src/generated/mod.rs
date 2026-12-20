@@ -26,6 +26,7 @@ pub mod ids;
 pub mod image_button_page_wiring;
 pub mod image_page_wiring;
 pub mod layers_page_wiring;
+pub mod link_label_page_wiring;
 pub mod list_view_page_wiring;
 pub mod localization_page_wiring;
 pub mod main_window_wiring;

@@ -30,6 +30,7 @@
 //! | `pushrod.image` | `path` |
 //! | `pushrod.icon` | `path`, `text` (the caption, optional), `selected_image` (optional) |
 //! | `pushrod.image_button` | `image` (path), `text` (optional) |
+//! | `pushrod.link_label` | `text`, `target` (a URL, optional), `visited` |
 //! | `pushrod.progress_bar` | `max` (default 100), `value` |
 //! | `pushrod.slider` | `min` (default 0), `max` (default 100), `step`, `value`, `vertical` |
 //! | `pushrod.spin_box` | `min` (default 0), `max` (default 100), `step` (default 1), `decimals` (default 0), `value` |
@@ -44,7 +45,7 @@
 //! | `pushrod.validation_summary` | `title` (optional) |
 //!
 //! Each type also declares its events (see [`WidgetRegistry::events`]): `Clicked` for `button`,
-//! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
+//! `glyph_button` and `image_button`; `Clicked` and `Activated` for `icon`; `Activated` for `link_label`; `Toggled` for `check_box` and `radio_button`; `ValueChanged` and
 //! `EditingFinished` for `slider`; `ValueChanged` for `spin_box`; `TextChanged` and `EditingFinished` for `text_field`.  The
 //! others (`image` is display only when built from properties) only receive the shared pointer, key, and focus events.
 //!
@@ -100,6 +101,16 @@ const ICON_EVENTS: &[EventInfo] = &[
     )
     .with_callback("on_activate"),
 ];
+
+/// The `Activated` event of a link label.
+const ACTIVATED: &[EventInfo] = &[EventInfo::new(
+    "Activated",
+    "The link was clicked, or Return or Space was pressed while it had focus.",
+    EventKind::Activated,
+    &[],
+)
+.default_event()
+.with_callback("on_activate")];
 
 /// The `Toggled` event of a check box or radio button.
 const TOGGLED: &[EventInfo] = &[EventInfo::new(
@@ -354,6 +365,17 @@ pub fn register(registry: &mut WidgetRegistry) {
             p.get_text("text").unwrap_or_default(),
         ))
     });
+    registry.register_with_events("pushrod.link_label", ACTIVATED, |p| {
+        let mut link = LinkLabel::new(text(p, "text")?);
+
+        if let Some(target) = p.get_text("target") {
+            link.set_target(Some(target.to_string()));
+        }
+
+        link.set_visited(p.get_bool("visited").unwrap_or(false));
+
+        done(link)
+    });
     registry.register("pushrod.image", |p| {
         done(ImageWidget::new(text(p, "path")?))
     });
@@ -523,6 +545,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<ImageWidget>("pushrod.image");
     writer.register_type::<IconWidget>("pushrod.icon");
     writer.register_type::<ImageButton>("pushrod.image_button");
+    writer.register_type::<LinkLabel>("pushrod.link_label");
     writer.register_type::<ProgressBar>("pushrod.progress_bar");
     writer.register_type::<Slider>("pushrod.slider");
     writer.register_type::<SpinBox>("pushrod.spin_box");

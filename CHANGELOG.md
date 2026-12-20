@@ -15,6 +15,13 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.56] - 2026-12-20
+
+### Added
+
+- [#126] LinkLabel: underlined link text that activates on click, Return, or Space and can open a URL [kenji]
+- [#126] EventCtx::request_open_url and Ui::cancel_open_url let a widget open a URL unless a callback cancels [kenji]
+
 ## [1.0.55] - 2026-12-19
 
 ### Added
