@@ -1,6 +1,6 @@
 # Roadmap: File Transfer, an SFTP client
 
-> App candidate [#634](https://github.com/KenSuenobu/rust-pushrod/issues/634). Written 2026-12-20; its issues are not created yet. A Desktop App Suite app ([`ROADMAP_DESKTOP_APP_SUITE.md`](ROADMAP_DESKTOP_APP_SUITE.md)), built on [pushrod-ssh](ROADMAP_PUSHROD_SSH.md); not yet in the Order of Execution.
+> App candidate [#634](https://github.com/KenSuenobu/rust-pushrod/issues/634). Written 2026-12-20; **its issues were created on 2026-12-20** (epics and tickets linked below, status: open). A Desktop App Suite app ([`ROADMAP_DESKTOP_APP_SUITE.md`](ROADMAP_DESKTOP_APP_SUITE.md)), built on [pushrod-ssh](ROADMAP_PUSHROD_SSH.md); not yet in the Order of Execution.
 
 ## Description
 
@@ -69,18 +69,18 @@ The MVP is the first release of File Transfer, for Linux first (Pop!_OS and othe
 
 | Epic | Name | Goal | Issues | MVP issues |
 |---|---|---|---|---|
-| 1 | [The app and its sessions](#epic-1-the-app-and-its-sessions) | The app on the suite shell, the connect dialog and session list, and the Flatpak. | 3 | 3 |
-| 2 | [Browsing](#epic-2-browsing) | Local and remote folders side by side, sharing one file list with the Files app. | 5 | 3 |
-| 3 | [Transfers](#epic-3-transfers) | A queue that finishes what it starts. | 4 | 3 |
-| 4 | [Working on the server](#epic-4-working-on-the-server) | Edit remote files and keep folders in sync. | 3 | 0 |
-| 5 | [Quality and release](#epic-5-quality-and-release) | Tests against a real server, documentation and the first release. | 2 | 2 |
+| 1 | [The app and its sessions](#epic-1-the-app-and-its-sessions-722) | The app on the suite shell, the connect dialog and session list, and the Flatpak. | 3 | 3 |
+| 2 | [Browsing](#epic-2-browsing-726) | Local and remote folders side by side, sharing one file list with the Files app. | 5 | 3 |
+| 3 | [Transfers](#epic-3-transfers-732) | A queue that finishes what it starts. | 4 | 3 |
+| 4 | [Working on the server](#epic-4-working-on-the-server-737) | Edit remote files and keep folders in sync. | 3 | 0 |
+| 5 | [Quality and release](#epic-5-quality-and-release-741) | Tests against a real server, documentation and the first release. | 2 | 2 |
 | | **Total** | | **17** | **11** |
 
-Issue titles follow `file-transfer: [<epic>.<issue>] <title>`. Every issue also carries the `app` label; the roadmap's issues are created with `/create-issues` once it's approved. Sizes: S about a day, M two to three days, L about a week (split before building).
+Issue titles follow `file-transfer: [<epic>.<issue>] <title>`. Every issue also carries the `app` label; the roadmap's issues were created on 2026-12-20. Sizes: S about a day, M two to three days, L about a week (split before building).
 
 ---
 
-## Epic 1: The app and its sessions
+## Epic 1: The app and its sessions ([#722](https://github.com/KenSuenobu/rust-pushrod/issues/722))
 
 The app on the suite shell, the connect dialog and session list, and the Flatpak.
 
@@ -88,11 +88,11 @@ The app on the suite shell, the connect dialog and session list, and the Flatpak
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [1.1](#11-project-and-window-on-the-shell) | Project and window on the shell | The app in the suite workspace: a main window on the shell with its menus, status bar and settings. | `app`, `app-candidate`, `chassis`, `size/S` | N | Y | S | `pushrod-apps/file-transfer/` |
-| [1.2](#12-connect-dialog-and-session-list) | Connect dialog and session list | Connect to a saved session, a `~/.ssh/config` host, or a quick host; save and organize sessions. | `app`, `app-candidate`, `usability`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/sessions/` |
-| [1.3](#13-flatpak-for-popos-and-other-linux-systems) | Flatpak for Pop!_OS and other Linux systems | Package the app as a Flatpak with the permissions it needs and no more. | `app`, `app-candidate`, `packaging`, `size/S` | Y | Y | S | `pushrod-apps/file-transfer/flatpak/` |
+| [1.1](#11-project-and-window-on-the-shell-723) ([#723](https://github.com/KenSuenobu/rust-pushrod/issues/723)) | Project and window on the shell | The app in the suite workspace: a main window on the shell with its menus, status bar and settings. | `app`, `app-candidate`, `chassis`, `size/S` | N | Y | S | `pushrod-apps/file-transfer/` |
+| [1.2](#12-connect-dialog-and-session-list-724) ([#724](https://github.com/KenSuenobu/rust-pushrod/issues/724)) | Connect dialog and session list | Connect to a saved session, a `~/.ssh/config` host, or a quick host; save and organize sessions. | `app`, `app-candidate`, `usability`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/sessions/` |
+| [1.3](#13-flatpak-for-popos-and-other-linux-systems-725) ([#725](https://github.com/KenSuenobu/rust-pushrod/issues/725)) | Flatpak for Pop!_OS and other Linux systems | Package the app as a Flatpak with the permissions it needs and no more. | `app`, `app-candidate`, `packaging`, `size/S` | Y | Y | S | `pushrod-apps/file-transfer/flatpak/` |
 
-### 1.1: Project and window on the shell
+### 1.1: Project and window on the shell ([#723](https://github.com/KenSuenobu/rust-pushrod/issues/723))
 
 **Problem Statement.** The app needs its place in the suite.
 
@@ -112,7 +112,7 @@ The app on the suite shell, the connect dialog and session list, and the Flatpak
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 1.2: Connect dialog and session list
+### 1.2: Connect dialog and session list ([#724](https://github.com/KenSuenobu/rust-pushrod/issues/724))
 
 **Problem Statement.** Connecting is the first thing every user does.
 
@@ -136,7 +136,7 @@ The app on the suite shell, the connect dialog and session list, and the Flatpak
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 1.3: Flatpak for Pop!_OS and other Linux systems
+### 1.3: Flatpak for Pop!_OS and other Linux systems ([#725](https://github.com/KenSuenobu/rust-pushrod/issues/725))
 
 **Problem Statement.** Pop!_OS installs apps from Flathub through the COSMIC Store.
 
@@ -160,7 +160,7 @@ The app on the suite shell, the connect dialog and session list, and the Flatpak
 
 ---
 
-## Epic 2: Browsing
+## Epic 2: Browsing ([#726](https://github.com/KenSuenobu/rust-pushrod/issues/726))
 
 Local and remote folders side by side, sharing one file list with the Files app.
 
@@ -168,13 +168,13 @@ Local and remote folders side by side, sharing one file list with the Files app.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [2.1](#21-file-system-provider-and-the-shared-file-list) | File-system provider and the shared file list | One interface for local and remote folders, and the file list both apps draw from it. | `app`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-apps/shared/fs/ (new)` |
-| [2.2](#22-two-panes-local-and-remote) | Two panes: local and remote | The local and remote panes side by side, each with its own path and history. | `app`, `app-candidate`, `usability`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/panes/` |
-| [2.3](#23-folder-tree) | Folder tree | An optional tree of folders beside each pane. | `app`, `app-candidate`, `usability`, `size/S` | Y | N | S | `pushrod-apps/file-transfer/src/panes/tree.rs` |
-| [2.4](#24-path-bar-and-bookmarks) | Path bar and bookmarks | Type or pick a path, and bookmark folders per session. | `app`, `app-candidate`, `usability`, `size/S` | Y | N | S | `pushrod-apps/file-transfer/src/panes/path.rs` |
-| [2.5](#25-file-operations) | File operations | Rename, delete, new folder, permissions and properties, on either side. | `app`, `app-candidate`, `usability`, `size/M` | Y | Y | M | `pushrod-apps/file-transfer/src/ops/` |
+| [2.1](#21-file-system-provider-and-the-shared-file-list-727) ([#727](https://github.com/KenSuenobu/rust-pushrod/issues/727)) | File-system provider and the shared file list | One interface for local and remote folders, and the file list both apps draw from it. | `app`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-apps/shared/fs/ (new)` |
+| [2.2](#22-two-panes-local-and-remote-728) ([#728](https://github.com/KenSuenobu/rust-pushrod/issues/728)) | Two panes: local and remote | The local and remote panes side by side, each with its own path and history. | `app`, `app-candidate`, `usability`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/panes/` |
+| [2.3](#23-folder-tree-729) ([#729](https://github.com/KenSuenobu/rust-pushrod/issues/729)) | Folder tree | An optional tree of folders beside each pane. | `app`, `app-candidate`, `usability`, `size/S` | Y | N | S | `pushrod-apps/file-transfer/src/panes/tree.rs` |
+| [2.4](#24-path-bar-and-bookmarks-730) ([#730](https://github.com/KenSuenobu/rust-pushrod/issues/730)) | Path bar and bookmarks | Type or pick a path, and bookmark folders per session. | `app`, `app-candidate`, `usability`, `size/S` | Y | N | S | `pushrod-apps/file-transfer/src/panes/path.rs` |
+| [2.5](#25-file-operations-731) ([#731](https://github.com/KenSuenobu/rust-pushrod/issues/731)) | File operations | Rename, delete, new folder, permissions and properties, on either side. | `app`, `app-candidate`, `usability`, `size/M` | Y | Y | M | `pushrod-apps/file-transfer/src/ops/` |
 
-### 2.1: File-system provider and the shared file list
+### 2.1: File-system provider and the shared file list ([#727](https://github.com/KenSuenobu/rust-pushrod/issues/727))
 
 **Problem Statement.** File Transfer and Files both list, sort and act on files; written twice, they would diverge.
 
@@ -196,7 +196,7 @@ Local and remote folders side by side, sharing one file list with the Files app.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 2.2: Two panes: local and remote
+### 2.2: Two panes: local and remote ([#728](https://github.com/KenSuenobu/rust-pushrod/issues/728))
 
 **Problem Statement.** The two-pane view is the reason people choose this kind of client.
 
@@ -218,7 +218,7 @@ Local and remote folders side by side, sharing one file list with the Files app.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 2.3: Folder tree
+### 2.3: Folder tree ([#729](https://github.com/KenSuenobu/rust-pushrod/issues/729))
 
 **Problem Statement.** Deep server folders are easier to reach in a tree.
 
@@ -237,7 +237,7 @@ Local and remote folders side by side, sharing one file list with the Files app.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 2.4: Path bar and bookmarks
+### 2.4: Path bar and bookmarks ([#730](https://github.com/KenSuenobu/rust-pushrod/issues/730))
 
 **Problem Statement.** Users jump to the same server folders again and again.
 
@@ -256,7 +256,7 @@ Local and remote folders side by side, sharing one file list with the Files app.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 2.5: File operations
+### 2.5: File operations ([#731](https://github.com/KenSuenobu/rust-pushrod/issues/731))
 
 **Problem Statement.** Managing files on the server is half the job.
 
@@ -279,7 +279,7 @@ Local and remote folders side by side, sharing one file list with the Files app.
 
 ---
 
-## Epic 3: Transfers
+## Epic 3: Transfers ([#732](https://github.com/KenSuenobu/rust-pushrod/issues/732))
 
 A queue that finishes what it starts.
 
@@ -287,12 +287,12 @@ A queue that finishes what it starts.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [3.1](#31-transfer-queue-with-progress) | Transfer queue with progress | Uploads and downloads in a queue with per-file and total progress, speed and time left. | `app`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/queue/` |
-| [3.2](#32-resume-and-retry) | Resume and retry | Resume an interrupted transfer where it stopped, and retry on network errors. | `app`, `app-candidate`, `reliability`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/queue/resume.rs` |
-| [3.3](#33-conflicts) | Conflicts | Ask what to do when a file exists, with rules the user can apply to all. | `app`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-apps/file-transfer/src/queue/conflicts.rs` |
-| [3.4](#34-drag-and-drop) | Drag and drop | Drag between panes and between File Transfer and other apps. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/file-transfer/src/dnd.rs` |
+| [3.1](#31-transfer-queue-with-progress-733) ([#733](https://github.com/KenSuenobu/rust-pushrod/issues/733)) | Transfer queue with progress | Uploads and downloads in a queue with per-file and total progress, speed and time left. | `app`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/queue/` |
+| [3.2](#32-resume-and-retry-734) ([#734](https://github.com/KenSuenobu/rust-pushrod/issues/734)) | Resume and retry | Resume an interrupted transfer where it stopped, and retry on network errors. | `app`, `app-candidate`, `reliability`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/src/queue/resume.rs` |
+| [3.3](#33-conflicts-735) ([#735](https://github.com/KenSuenobu/rust-pushrod/issues/735)) | Conflicts | Ask what to do when a file exists, with rules the user can apply to all. | `app`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-apps/file-transfer/src/queue/conflicts.rs` |
+| [3.4](#34-drag-and-drop-736) ([#736](https://github.com/KenSuenobu/rust-pushrod/issues/736)) | Drag and drop | Drag between panes and between File Transfer and other apps. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/file-transfer/src/dnd.rs` |
 
-### 3.1: Transfer queue with progress
+### 3.1: Transfer queue with progress ([#733](https://github.com/KenSuenobu/rust-pushrod/issues/733))
 
 **Problem Statement.** Transfers of many files need to be visible and controllable.
 
@@ -315,7 +315,7 @@ A queue that finishes what it starts.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 3.2: Resume and retry
+### 3.2: Resume and retry ([#734](https://github.com/KenSuenobu/rust-pushrod/issues/734))
 
 **Problem Statement.** A dropped connection in the middle of a large file shouldn't mean starting over.
 
@@ -336,7 +336,7 @@ A queue that finishes what it starts.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 3.3: Conflicts
+### 3.3: Conflicts ([#735](https://github.com/KenSuenobu/rust-pushrod/issues/735))
 
 **Problem Statement.** Silent overwrites lose work.
 
@@ -356,7 +356,7 @@ A queue that finishes what it starts.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 3.4: Drag and drop
+### 3.4: Drag and drop ([#736](https://github.com/KenSuenobu/rust-pushrod/issues/736))
 
 **Problem Statement.** Dragging is the most natural way to move a file.
 
@@ -378,7 +378,7 @@ A queue that finishes what it starts.
 
 ---
 
-## Epic 4: Working on the server
+## Epic 4: Working on the server ([#737](https://github.com/KenSuenobu/rust-pushrod/issues/737))
 
 Edit remote files and keep folders in sync.
 
@@ -386,11 +386,11 @@ Edit remote files and keep folders in sync.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [4.1](#41-edit-a-remote-file-locally) | Edit a remote file locally | Open a remote file in a local editor; saving uploads it. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/file-transfer/src/edit.rs` |
-| [4.2](#42-compare-folders) | Compare folders | Show which files differ between a local and a remote folder. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/file-transfer/src/compare.rs` |
-| [4.3](#43-synchronize-with-a-preview) | Synchronize with a preview | Make one side match the other, after showing exactly what will change. | `app`, `app-candidate`, `usability`, `reliability`, `size/M` | N | N | M | `pushrod-apps/file-transfer/src/sync.rs` |
+| [4.1](#41-edit-a-remote-file-locally-738) ([#738](https://github.com/KenSuenobu/rust-pushrod/issues/738)) | Edit a remote file locally | Open a remote file in a local editor; saving uploads it. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/file-transfer/src/edit.rs` |
+| [4.2](#42-compare-folders-739) ([#739](https://github.com/KenSuenobu/rust-pushrod/issues/739)) | Compare folders | Show which files differ between a local and a remote folder. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/file-transfer/src/compare.rs` |
+| [4.3](#43-synchronize-with-a-preview-740) ([#740](https://github.com/KenSuenobu/rust-pushrod/issues/740)) | Synchronize with a preview | Make one side match the other, after showing exactly what will change. | `app`, `app-candidate`, `usability`, `reliability`, `size/M` | N | N | M | `pushrod-apps/file-transfer/src/sync.rs` |
 
-### 4.1: Edit a remote file locally
+### 4.1: Edit a remote file locally ([#738](https://github.com/KenSuenobu/rust-pushrod/issues/738))
 
 **Problem Statement.** Downloading, editing and uploading by hand is slow and error-prone.
 
@@ -409,7 +409,7 @@ Edit remote files and keep folders in sync.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 4.2: Compare folders
+### 4.2: Compare folders ([#739](https://github.com/KenSuenobu/rust-pushrod/issues/739))
 
 **Problem Statement.** Before deploying or backing up, users want to see the differences.
 
@@ -428,7 +428,7 @@ Edit remote files and keep folders in sync.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 4.3: Synchronize with a preview
+### 4.3: Synchronize with a preview ([#740](https://github.com/KenSuenobu/rust-pushrod/issues/740))
 
 **Problem Statement.** Sync is powerful and dangerous; a preview makes it safe.
 
@@ -450,7 +450,7 @@ Edit remote files and keep folders in sync.
 
 ---
 
-## Epic 5: Quality and release
+## Epic 5: Quality and release ([#741](https://github.com/KenSuenobu/rust-pushrod/issues/741))
 
 Tests against a real server, documentation and the first release.
 
@@ -458,10 +458,10 @@ Tests against a real server, documentation and the first release.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [5.1](#51-tests-against-a-real-server) | Tests against a real server | End-to-end tests against the CI OpenSSH server, including interrupted transfers. | `app`, `app-candidate`, `test`, `ci`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/tests/` |
-| [5.2](#52-documentation-and-the-first-release) | Documentation and the first release | The guide, screenshots, and the first Flatpak release. | `app`, `app-candidate`, `documentation`, `release`, `size/S` | N | Y | S | `pushrod-docs/docs/apps/file-transfer/` |
+| [5.1](#51-tests-against-a-real-server-742) ([#742](https://github.com/KenSuenobu/rust-pushrod/issues/742)) | Tests against a real server | End-to-end tests against the CI OpenSSH server, including interrupted transfers. | `app`, `app-candidate`, `test`, `ci`, `size/M` | N | Y | M | `pushrod-apps/file-transfer/tests/` |
+| [5.2](#52-documentation-and-the-first-release-743) ([#743](https://github.com/KenSuenobu/rust-pushrod/issues/743)) | Documentation and the first release | The guide, screenshots, and the first Flatpak release. | `app`, `app-candidate`, `documentation`, `release`, `size/S` | N | Y | S | `pushrod-docs/docs/apps/file-transfer/` |
 
-### 5.1: Tests against a real server
+### 5.1: Tests against a real server ([#742](https://github.com/KenSuenobu/rust-pushrod/issues/742))
 
 **Problem Statement.** Transfers and conflicts need testing end to end.
 
@@ -481,7 +481,7 @@ Tests against a real server, documentation and the first release.
 
 **Documentation.** The File Transfer guide in `pushrod-docs/docs/apps/file-transfer/`, with screenshots.
 
-### 5.2: Documentation and the first release
+### 5.2: Documentation and the first release ([#743](https://github.com/KenSuenobu/rust-pushrod/issues/743))
 
 **Problem Statement.** Users need to know how to connect safely and what each choice means.
 

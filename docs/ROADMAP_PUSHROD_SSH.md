@@ -1,6 +1,6 @@
 # Roadmap: pushrod-ssh, the shared SSH layer
 
-> App candidate [#633](https://github.com/KenSuenobu/rust-pushrod/issues/633). Written 2026-12-20; its issues are not created yet. It is built before the [File Transfer](ROADMAP_FILE_TRANSFER.md) and [Remote Terminal](ROADMAP_REMOTE_TERMINAL.md) apps, which both use it, and is not yet in the Order of Execution.
+> App candidate [#633](https://github.com/KenSuenobu/rust-pushrod/issues/633). Written 2026-12-20; **its issues were created on 2026-12-20** (epics and tickets linked below, status: open). It is built before the [File Transfer](ROADMAP_FILE_TRANSFER.md) and [Remote Terminal](ROADMAP_REMOTE_TERMINAL.md) apps, which both use it, and is not yet in the Order of Execution.
 
 ## Description
 
@@ -63,17 +63,17 @@ Remote Terminal adds the shell channel (3.1), forwarding (3.3, 3.4), key files (
 
 | Epic | Name | Goal | Issues | MVP issues |
 |---|---|---|---|---|
-| 1 | [Connect and sign in](#epic-1-connect-and-sign-in) | Open a connection off the UI thread, check the host key, and sign in the way OpenSSH users expect. | 4 | 4 |
-| 2 | [Sessions and secrets](#epic-2-sessions-and-secrets) | Saved sessions, secrets kept only in the system keyring, and key files. | 3 | 2 |
-| 3 | [Channels](#epic-3-channels) | A shell for terminals, an SFTP provider for file browsers, and port forwarding. | 5 | 1 |
-| 4 | [Quality](#epic-4-quality) | A real server in CI, fuzzing, and documentation. | 3 | 2 |
+| 1 | [Connect and sign in](#epic-1-connect-and-sign-in-703) | Open a connection off the UI thread, check the host key, and sign in the way OpenSSH users expect. | 4 | 4 |
+| 2 | [Sessions and secrets](#epic-2-sessions-and-secrets-708) | Saved sessions, secrets kept only in the system keyring, and key files. | 3 | 2 |
+| 3 | [Channels](#epic-3-channels-712) | A shell for terminals, an SFTP provider for file browsers, and port forwarding. | 5 | 1 |
+| 4 | [Quality](#epic-4-quality-718) | A real server in CI, fuzzing, and documentation. | 3 | 2 |
 | | **Total** | | **15** | **9** |
 
-Issue titles follow `pushrod-ssh: [<epic>.<issue>] <title>`. Every issue also carries the `app` label; the roadmap's issues are created with `/create-issues` once it's approved. Sizes: S about a day, M two to three days, L about a week (split before building).
+Issue titles follow `pushrod-ssh: [<epic>.<issue>] <title>`. Every issue also carries the `app` label; the roadmap's issues were created on 2026-12-20. Sizes: S about a day, M two to three days, L about a week (split before building).
 
 ---
 
-## Epic 1: Connect and sign in
+## Epic 1: Connect and sign in ([#703](https://github.com/KenSuenobu/rust-pushrod/issues/703))
 
 Open a connection off the UI thread, check the host key, and sign in the way OpenSSH users expect.
 
@@ -81,12 +81,12 @@ Open a connection off the UI thread, check the host key, and sign in the way Ope
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [1.1](#11-crate-runtime-and-the-ui-bridge) | Crate, runtime and the UI bridge | The `pushrod-ssh` crate, a Tokio runtime on a worker thread, and results posted to the UI thread as Pushrod events. | `pushrod-ssh`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-ssh/ (new)` |
-| [1.2](#12-connections-and-host-key-verification) | Connections and host-key verification | Open and close a connection with progress events, and check the server's key against `known_hosts`, strictly. | `pushrod-ssh`, `app-candidate`, `security`, `size/M` | N | Y | M | `pushrod-ssh/src/connect.rs`, `pushrod-ssh/src/host_keys.rs` |
-| [1.3](#13-sign-in-keys-agent-password-keyboard-interactive) | Sign in: keys, agent, password, keyboard-interactive | Every common sign-in method, in OpenSSH's order, with prompts sent to the app as events. | `pushrod-ssh`, `app-candidate`, `security`, `size/M` | Y | Y | M | `pushrod-ssh/src/auth.rs` |
-| [1.4](#14-sshconfig-aliases-users-ports-identities-proxyjump) | `~/.ssh/config`: aliases, users, ports, identities, ProxyJump | Read the OpenSSH client config so a host alias works the same as in a terminal. | `pushrod-ssh`, `app-candidate`, `usability`, `size/M` | Y | Y | M | `pushrod-ssh/src/config.rs` |
+| [1.1](#11-crate-runtime-and-the-ui-bridge-704) ([#704](https://github.com/KenSuenobu/rust-pushrod/issues/704)) | Crate, runtime and the UI bridge | The `pushrod-ssh` crate, a Tokio runtime on a worker thread, and results posted to the UI thread as Pushrod events. | `pushrod-ssh`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-ssh/ (new)` |
+| [1.2](#12-connections-and-host-key-verification-705) ([#705](https://github.com/KenSuenobu/rust-pushrod/issues/705)) | Connections and host-key verification | Open and close a connection with progress events, and check the server's key against `known_hosts`, strictly. | `pushrod-ssh`, `app-candidate`, `security`, `size/M` | N | Y | M | `pushrod-ssh/src/connect.rs`, `pushrod-ssh/src/host_keys.rs` |
+| [1.3](#13-sign-in-keys-agent-password-keyboard-interactive-706) ([#706](https://github.com/KenSuenobu/rust-pushrod/issues/706)) | Sign in: keys, agent, password, keyboard-interactive | Every common sign-in method, in OpenSSH's order, with prompts sent to the app as events. | `pushrod-ssh`, `app-candidate`, `security`, `size/M` | Y | Y | M | `pushrod-ssh/src/auth.rs` |
+| [1.4](#14-sshconfig-aliases-users-ports-identities-proxyjump-707) ([#707](https://github.com/KenSuenobu/rust-pushrod/issues/707)) | `~/.ssh/config`: aliases, users, ports, identities, ProxyJump | Read the OpenSSH client config so a host alias works the same as in a terminal. | `pushrod-ssh`, `app-candidate`, `usability`, `size/M` | Y | Y | M | `pushrod-ssh/src/config.rs` |
 
-### 1.1: Crate, runtime and the UI bridge
+### 1.1: Crate, runtime and the UI bridge ([#704](https://github.com/KenSuenobu/rust-pushrod/issues/704))
 
 **Problem Statement.** SSH is asynchronous and slow; Pushrod is single-threaded and must never wait.
 
@@ -109,7 +109,7 @@ Open a connection off the UI thread, check the host key, and sign in the way Ope
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 1.2: Connections and host-key verification
+### 1.2: Connections and host-key verification ([#705](https://github.com/KenSuenobu/rust-pushrod/issues/705))
 
 **Problem Statement.** A connection is the start of everything, and an unchecked host key is the classic SSH mistake.
 
@@ -131,7 +131,7 @@ Open a connection off the UI thread, check the host key, and sign in the way Ope
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 1.3: Sign in: keys, agent, password, keyboard-interactive
+### 1.3: Sign in: keys, agent, password, keyboard-interactive ([#706](https://github.com/KenSuenobu/rust-pushrod/issues/706))
 
 **Problem Statement.** Users sign in with keys, an agent, passwords or one-time codes, and expect them tried in a sensible order.
 
@@ -153,7 +153,7 @@ Open a connection off the UI thread, check the host key, and sign in the way Ope
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 1.4: `~/.ssh/config`: aliases, users, ports, identities, ProxyJump
+### 1.4: `~/.ssh/config`: aliases, users, ports, identities, ProxyJump ([#707](https://github.com/KenSuenobu/rust-pushrod/issues/707))
 
 **Problem Statement.** People keep their hosts in `~/.ssh/config`; an app that ignores it feels broken.
 
@@ -177,7 +177,7 @@ Open a connection off the UI thread, check the host key, and sign in the way Ope
 
 ---
 
-## Epic 2: Sessions and secrets
+## Epic 2: Sessions and secrets ([#708](https://github.com/KenSuenobu/rust-pushrod/issues/708))
 
 Saved sessions, secrets kept only in the system keyring, and key files.
 
@@ -185,11 +185,11 @@ Saved sessions, secrets kept only in the system keyring, and key files.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [2.1](#21-session-store) | Session store | Saved sessions (host, user, port, method, options, folder) in the app's config directory, shared by both apps. | `pushrod-ssh`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-ssh/src/sessions.rs` |
-| [2.2](#22-secrets-in-the-system-keyring) | Secrets in the system keyring | Remember passwords and passphrases only in the system keyring, if the user asks. | `pushrod-ssh`, `app-candidate`, `security`, `size/S` | Y | Y | S | `pushrod-ssh/src/secrets.rs` |
-| [2.3](#23-key-files-openssh-ppk-import-generation) | Key files: OpenSSH, PPK import, generation | Read OpenSSH keys, import PuTTY `.ppk` keys, and generate new keys. | `pushrod-ssh`, `app-candidate`, `security`, `size/M` | Y | N | M | `pushrod-ssh/src/keys.rs` |
+| [2.1](#21-session-store-709) ([#709](https://github.com/KenSuenobu/rust-pushrod/issues/709)) | Session store | Saved sessions (host, user, port, method, options, folder) in the app's config directory, shared by both apps. | `pushrod-ssh`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-ssh/src/sessions.rs` |
+| [2.2](#22-secrets-in-the-system-keyring-710) ([#710](https://github.com/KenSuenobu/rust-pushrod/issues/710)) | Secrets in the system keyring | Remember passwords and passphrases only in the system keyring, if the user asks. | `pushrod-ssh`, `app-candidate`, `security`, `size/S` | Y | Y | S | `pushrod-ssh/src/secrets.rs` |
+| [2.3](#23-key-files-openssh-ppk-import-generation-711) ([#711](https://github.com/KenSuenobu/rust-pushrod/issues/711)) | Key files: OpenSSH, PPK import, generation | Read OpenSSH keys, import PuTTY `.ppk` keys, and generate new keys. | `pushrod-ssh`, `app-candidate`, `security`, `size/M` | Y | N | M | `pushrod-ssh/src/keys.rs` |
 
-### 2.1: Session store
+### 2.1: Session store ([#709](https://github.com/KenSuenobu/rust-pushrod/issues/709))
 
 **Problem Statement.** A session list is the front door of both apps.
 
@@ -211,7 +211,7 @@ Saved sessions, secrets kept only in the system keyring, and key files.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 2.2: Secrets in the system keyring
+### 2.2: Secrets in the system keyring ([#710](https://github.com/KenSuenobu/rust-pushrod/issues/710))
 
 **Problem Statement.** Users want to save passwords; files are the wrong place.
 
@@ -234,7 +234,7 @@ Saved sessions, secrets kept only in the system keyring, and key files.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 2.3: Key files: OpenSSH, PPK import, generation
+### 2.3: Key files: OpenSSH, PPK import, generation ([#711](https://github.com/KenSuenobu/rust-pushrod/issues/711))
 
 **Problem Statement.** People moving from PuTTY bring `.ppk` keys; new users need a key generated.
 
@@ -258,7 +258,7 @@ Saved sessions, secrets kept only in the system keyring, and key files.
 
 ---
 
-## Epic 3: Channels
+## Epic 3: Channels ([#712](https://github.com/KenSuenobu/rust-pushrod/issues/712))
 
 A shell for terminals, an SFTP provider for file browsers, and port forwarding.
 
@@ -266,13 +266,13 @@ A shell for terminals, an SFTP provider for file browsers, and port forwarding.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [3.1](#31-shell-channel-with-a-pty) | Shell channel with a PTY | Open an interactive shell with a terminal type and size, as a byte stream with resize. | `pushrod-ssh`, `app-candidate`, `core`, `size/S` | Y | N | S | `pushrod-ssh/src/shell.rs` |
-| [3.2](#32-sftp-file-system-provider) | SFTP file-system provider | Folders, file metadata and streamed reads and writes over SFTP, behind a file-system provider interface. | `pushrod-ssh`, `app-candidate`, `core`, `size/M` | Y | Y | M | `pushrod-ssh/src/sftp.rs` |
-| [3.3](#33-port-forwarding-local-remote-dynamic) | Port forwarding: local, remote, dynamic | Forward ports through a connection, with each forward's status as events. | `pushrod-ssh`, `app-candidate`, `networking`, `size/M` | Y | N | M | `pushrod-ssh/src/forward.rs` |
-| [3.4](#34-agent-and-x11-forwarding) | Agent and X11 forwarding | Forward the SSH agent and X11, both off by default, per session. | `pushrod-ssh`, `app-candidate`, `security`, `networking`, `size/S` | Y | N | S | `pushrod-ssh/src/forward.rs` |
-| [3.5](#35-keepalives-reconnect-and-status) | Keepalives, reconnect and status | Keep idle connections open, notice dead ones, and offer to reconnect. | `pushrod-ssh`, `app-candidate`, `reliability`, `size/S` | Y | N | S | `pushrod-ssh/src/connect.rs` |
+| [3.1](#31-shell-channel-with-a-pty-713) ([#713](https://github.com/KenSuenobu/rust-pushrod/issues/713)) | Shell channel with a PTY | Open an interactive shell with a terminal type and size, as a byte stream with resize. | `pushrod-ssh`, `app-candidate`, `core`, `size/S` | Y | N | S | `pushrod-ssh/src/shell.rs` |
+| [3.2](#32-sftp-file-system-provider-714) ([#714](https://github.com/KenSuenobu/rust-pushrod/issues/714)) | SFTP file-system provider | Folders, file metadata and streamed reads and writes over SFTP, behind a file-system provider interface. | `pushrod-ssh`, `app-candidate`, `core`, `size/M` | Y | Y | M | `pushrod-ssh/src/sftp.rs` |
+| [3.3](#33-port-forwarding-local-remote-dynamic-715) ([#715](https://github.com/KenSuenobu/rust-pushrod/issues/715)) | Port forwarding: local, remote, dynamic | Forward ports through a connection, with each forward's status as events. | `pushrod-ssh`, `app-candidate`, `networking`, `size/M` | Y | N | M | `pushrod-ssh/src/forward.rs` |
+| [3.4](#34-agent-and-x11-forwarding-716) ([#716](https://github.com/KenSuenobu/rust-pushrod/issues/716)) | Agent and X11 forwarding | Forward the SSH agent and X11, both off by default, per session. | `pushrod-ssh`, `app-candidate`, `security`, `networking`, `size/S` | Y | N | S | `pushrod-ssh/src/forward.rs` |
+| [3.5](#35-keepalives-reconnect-and-status-717) ([#717](https://github.com/KenSuenobu/rust-pushrod/issues/717)) | Keepalives, reconnect and status | Keep idle connections open, notice dead ones, and offer to reconnect. | `pushrod-ssh`, `app-candidate`, `reliability`, `size/S` | Y | N | S | `pushrod-ssh/src/connect.rs` |
 
-### 3.1: Shell channel with a PTY
+### 3.1: Shell channel with a PTY ([#713](https://github.com/KenSuenobu/rust-pushrod/issues/713))
 
 **Problem Statement.** Remote Terminal needs a byte stream it can feed to the terminal emulator.
 
@@ -292,7 +292,7 @@ A shell for terminals, an SFTP provider for file browsers, and port forwarding.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 3.2: SFTP file-system provider
+### 3.2: SFTP file-system provider ([#714](https://github.com/KenSuenobu/rust-pushrod/issues/714))
 
 **Problem Statement.** File Transfer, and later Files, need remote folders that look like local ones.
 
@@ -314,7 +314,7 @@ A shell for terminals, an SFTP provider for file browsers, and port forwarding.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 3.3: Port forwarding: local, remote, dynamic
+### 3.3: Port forwarding: local, remote, dynamic ([#715](https://github.com/KenSuenobu/rust-pushrod/issues/715))
 
 **Problem Statement.** Port forwarding is one of the most used features of PuTTY-style clients.
 
@@ -336,7 +336,7 @@ A shell for terminals, an SFTP provider for file browsers, and port forwarding.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 3.4: Agent and X11 forwarding
+### 3.4: Agent and X11 forwarding ([#716](https://github.com/KenSuenobu/rust-pushrod/issues/716))
 
 **Problem Statement.** Some users need them; both are risky on untrusted servers.
 
@@ -355,7 +355,7 @@ A shell for terminals, an SFTP provider for file browsers, and port forwarding.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 3.5: Keepalives, reconnect and status
+### 3.5: Keepalives, reconnect and status ([#717](https://github.com/KenSuenobu/rust-pushrod/issues/717))
 
 **Problem Statement.** Idle connections drop behind firewalls, and users want to know why.
 
@@ -378,7 +378,7 @@ A shell for terminals, an SFTP provider for file browsers, and port forwarding.
 
 ---
 
-## Epic 4: Quality
+## Epic 4: Quality ([#718](https://github.com/KenSuenobu/rust-pushrod/issues/718))
 
 A real server in CI, fuzzing, and documentation.
 
@@ -386,11 +386,11 @@ A real server in CI, fuzzing, and documentation.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [4.1](#41-a-real-openssh-server-in-ci) | A real OpenSSH server in CI | Run OpenSSH in a container in CI with test users, keys, a jump host, and SFTP. | `pushrod-ssh`, `app-candidate`, `ci`, `test`, `size/M` | Y | Y | M | `.github/workflows/ssh.yml`, `pushrod-ssh/tests/` |
-| [4.2](#42-fuzzing-and-a-security-review) | Fuzzing and a security review | Fuzz every parser and write down the security model. | `pushrod-ssh`, `app-candidate`, `security`, `test`, `size/M` | Y | N | M | `fuzz/`, `pushrod-ssh/SECURITY.md` |
-| [4.3](#43-documentation-and-an-example) | Documentation and an example | The `pushrod-ssh` guide and a small example app. | `pushrod-ssh`, `app-candidate`, `documentation`, `size/S` | N | Y | S | `pushrod-docs/docs/ssh/`, `examples/ssh_list.rs` |
+| [4.1](#41-a-real-openssh-server-in-ci-719) ([#719](https://github.com/KenSuenobu/rust-pushrod/issues/719)) | A real OpenSSH server in CI | Run OpenSSH in a container in CI with test users, keys, a jump host, and SFTP. | `pushrod-ssh`, `app-candidate`, `ci`, `test`, `size/M` | Y | Y | M | `.github/workflows/ssh.yml`, `pushrod-ssh/tests/` |
+| [4.2](#42-fuzzing-and-a-security-review-720) ([#720](https://github.com/KenSuenobu/rust-pushrod/issues/720)) | Fuzzing and a security review | Fuzz every parser and write down the security model. | `pushrod-ssh`, `app-candidate`, `security`, `test`, `size/M` | Y | N | M | `fuzz/`, `pushrod-ssh/SECURITY.md` |
+| [4.3](#43-documentation-and-an-example-721) ([#721](https://github.com/KenSuenobu/rust-pushrod/issues/721)) | Documentation and an example | The `pushrod-ssh` guide and a small example app. | `pushrod-ssh`, `app-candidate`, `documentation`, `size/S` | N | Y | S | `pushrod-docs/docs/ssh/`, `examples/ssh_list.rs` |
 
-### 4.1: A real OpenSSH server in CI
+### 4.1: A real OpenSSH server in CI ([#719](https://github.com/KenSuenobu/rust-pushrod/issues/719))
 
 **Problem Statement.** Unit tests can't prove interoperability.
 
@@ -411,7 +411,7 @@ A real server in CI, fuzzing, and documentation.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 4.2: Fuzzing and a security review
+### 4.2: Fuzzing and a security review ([#720](https://github.com/KenSuenobu/rust-pushrod/issues/720))
 
 **Problem Statement.** Config files, `known_hosts`, keys and server data are untrusted input.
 
@@ -433,7 +433,7 @@ A real server in CI, fuzzing, and documentation.
 
 **Documentation.** The `pushrod-ssh` guide in `pushrod-docs/docs/ssh/`.
 
-### 4.3: Documentation and an example
+### 4.3: Documentation and an example ([#721](https://github.com/KenSuenobu/rust-pushrod/issues/721))
 
 **Problem Statement.** Developers need to see the API in use.
 

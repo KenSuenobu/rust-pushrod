@@ -1,6 +1,6 @@
 # Roadmap: Remote Terminal, a session-first SSH, Telnet and serial client
 
-> App candidate [#635](https://github.com/KenSuenobu/rust-pushrod/issues/635). Written 2026-12-20; its issues are not created yet. A Desktop App Suite app ([`ROADMAP_DESKTOP_APP_SUITE.md`](ROADMAP_DESKTOP_APP_SUITE.md)), built on the suite's Terminal core (Suite Epic 9) and [pushrod-ssh](ROADMAP_PUSHROD_SSH.md); not yet in the Order of Execution.
+> App candidate [#635](https://github.com/KenSuenobu/rust-pushrod/issues/635). Written 2026-12-20; **its issues were created on 2026-12-20** (epics and tickets linked below, status: open). A Desktop App Suite app ([`ROADMAP_DESKTOP_APP_SUITE.md`](ROADMAP_DESKTOP_APP_SUITE.md)), built on the suite's Terminal core (Suite Epic 9) and [pushrod-ssh](ROADMAP_PUSHROD_SSH.md); not yet in the Order of Execution.
 
 ## Description
 
@@ -68,19 +68,19 @@ The MVP is the first release, Linux first:
 
 | Epic | Name | Goal | Issues | MVP issues |
 |---|---|---|---|---|
-| 1 | [The app and its sessions](#epic-1-the-app-and-its-sessions) | The window, the session manager, tabs, and the Flatpak. | 5 | 5 |
-| 2 | [The terminal](#epic-2-the-terminal) | The suite's terminal core on any byte stream, with per-session settings and logging. | 3 | 2 |
-| 3 | [Connections](#epic-3-connections) | SSH, Telnet, raw TCP, serial and local shells, all as byte streams. | 5 | 2 |
-| 4 | [Forwarding and keys](#epic-4-forwarding-and-keys) | Port forwarding with visible status, risky forwards explained, and key tools. | 3 | 1 |
-| 5 | [Later](#epic-5-later) | Features after the first release. | 1 | 0 |
-| 6 | [Quality and release](#epic-6-quality-and-release) | Conformance tests, documentation and the first release. | 2 | 2 |
+| 1 | [The app and its sessions](#epic-1-the-app-and-its-sessions-744) | The window, the session manager, tabs, and the Flatpak. | 5 | 5 |
+| 2 | [The terminal](#epic-2-the-terminal-750) | The suite's terminal core on any byte stream, with per-session settings and logging. | 3 | 2 |
+| 3 | [Connections](#epic-3-connections-754) | SSH, Telnet, raw TCP, serial and local shells, all as byte streams. | 5 | 2 |
+| 4 | [Forwarding and keys](#epic-4-forwarding-and-keys-760) | Port forwarding with visible status, risky forwards explained, and key tools. | 3 | 1 |
+| 5 | [Later](#epic-5-later-764) | Features after the first release. | 1 | 0 |
+| 6 | [Quality and release](#epic-6-quality-and-release-766) | Conformance tests, documentation and the first release. | 2 | 2 |
 | | **Total** | | **19** | **12** |
 
-Issue titles follow `remote-terminal: [<epic>.<issue>] <title>`. Every issue also carries the `app` label; the roadmap's issues are created with `/create-issues` once it's approved. Sizes: S about a day, M two to three days, L about a week (split before building).
+Issue titles follow `remote-terminal: [<epic>.<issue>] <title>`. Every issue also carries the `app` label; the roadmap's issues were created on 2026-12-20. Sizes: S about a day, M two to three days, L about a week (split before building).
 
 ---
 
-## Epic 1: The app and its sessions
+## Epic 1: The app and its sessions ([#744](https://github.com/KenSuenobu/rust-pushrod/issues/744))
 
 The window, the session manager, tabs, and the Flatpak.
 
@@ -88,13 +88,13 @@ The window, the session manager, tabs, and the Flatpak.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [1.1](#11-project-and-window-on-the-shell) | Project and window on the shell | The app in the suite workspace: a window on the shell with a session sidebar, tabs and a status bar. | `app`, `app-candidate`, `chassis`, `size/S` | N | Y | S | `pushrod-apps/remote-terminal/` |
-| [1.2](#12-session-manager) | Session manager | Create, edit, organize and search sessions of every kind. | `app`, `app-candidate`, `usability`, `size/M` | N | Y | M | `pushrod-apps/remote-terminal/src/sessions/` |
-| [1.3](#13-import-hosts-from-sshconfig) | Import hosts from `~/.ssh/config` | Show `~/.ssh/config` hosts as sessions, and import PuTTY sessions from a `.reg` export. | `app`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-apps/remote-terminal/src/sessions/import.rs` |
-| [1.4](#14-tabs-and-windows) | Tabs and windows | Several sessions per window in tabs, with clear connection state. | `app`, `app-candidate`, `usability`, `size/S` | N | Y | S | `pushrod-apps/remote-terminal/src/tabs.rs` |
-| [1.5](#15-flatpak) | Flatpak | Package with network, `~/.ssh`, the agent socket, the keyring and serial access, each justified. | `app`, `app-candidate`, `packaging`, `size/S` | Y | Y | S | `pushrod-apps/remote-terminal/flatpak/` |
+| [1.1](#11-project-and-window-on-the-shell-745) ([#745](https://github.com/KenSuenobu/rust-pushrod/issues/745)) | Project and window on the shell | The app in the suite workspace: a window on the shell with a session sidebar, tabs and a status bar. | `app`, `app-candidate`, `chassis`, `size/S` | N | Y | S | `pushrod-apps/remote-terminal/` |
+| [1.2](#12-session-manager-746) ([#746](https://github.com/KenSuenobu/rust-pushrod/issues/746)) | Session manager | Create, edit, organize and search sessions of every kind. | `app`, `app-candidate`, `usability`, `size/M` | N | Y | M | `pushrod-apps/remote-terminal/src/sessions/` |
+| [1.3](#13-import-hosts-from-sshconfig-747) ([#747](https://github.com/KenSuenobu/rust-pushrod/issues/747)) | Import hosts from `~/.ssh/config` | Show `~/.ssh/config` hosts as sessions, and import PuTTY sessions from a `.reg` export. | `app`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-apps/remote-terminal/src/sessions/import.rs` |
+| [1.4](#14-tabs-and-windows-748) ([#748](https://github.com/KenSuenobu/rust-pushrod/issues/748)) | Tabs and windows | Several sessions per window in tabs, with clear connection state. | `app`, `app-candidate`, `usability`, `size/S` | N | Y | S | `pushrod-apps/remote-terminal/src/tabs.rs` |
+| [1.5](#15-flatpak-749) ([#749](https://github.com/KenSuenobu/rust-pushrod/issues/749)) | Flatpak | Package with network, `~/.ssh`, the agent socket, the keyring and serial access, each justified. | `app`, `app-candidate`, `packaging`, `size/S` | Y | Y | S | `pushrod-apps/remote-terminal/flatpak/` |
 
-### 1.1: Project and window on the shell
+### 1.1: Project and window on the shell ([#745](https://github.com/KenSuenobu/rust-pushrod/issues/745))
 
 **Problem Statement.** The app needs its place in the suite.
 
@@ -114,7 +114,7 @@ The window, the session manager, tabs, and the Flatpak.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 1.2: Session manager
+### 1.2: Session manager ([#746](https://github.com/KenSuenobu/rust-pushrod/issues/746))
 
 **Problem Statement.** PuTTY's session list is its best-known feature and its most dated one.
 
@@ -137,7 +137,7 @@ The window, the session manager, tabs, and the Flatpak.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 1.3: Import hosts from `~/.ssh/config`
+### 1.3: Import hosts from `~/.ssh/config` ([#747](https://github.com/KenSuenobu/rust-pushrod/issues/747))
 
 **Problem Statement.** Users already have their hosts somewhere.
 
@@ -157,7 +157,7 @@ The window, the session manager, tabs, and the Flatpak.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 1.4: Tabs and windows
+### 1.4: Tabs and windows ([#748](https://github.com/KenSuenobu/rust-pushrod/issues/748))
 
 **Problem Statement.** Tabs are the most requested missing feature in PuTTY-style clients.
 
@@ -176,7 +176,7 @@ The window, the session manager, tabs, and the Flatpak.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 1.5: Flatpak
+### 1.5: Flatpak ([#749](https://github.com/KenSuenobu/rust-pushrod/issues/749))
 
 **Problem Statement.** Pop!_OS installs from Flathub.
 
@@ -198,7 +198,7 @@ The window, the session manager, tabs, and the Flatpak.
 
 ---
 
-## Epic 2: The terminal
+## Epic 2: The terminal ([#750](https://github.com/KenSuenobu/rust-pushrod/issues/750))
 
 The suite's terminal core on any byte stream, with per-session settings and logging.
 
@@ -206,11 +206,11 @@ The suite's terminal core on any byte stream, with per-session settings and logg
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [2.1](#21-the-terminal-core-over-a-byte-stream) | The terminal core over a byte stream | Connect the suite's terminal emulation, view and keyboard input to any connection, not only a local PTY. | `app`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-apps/remote-terminal/src/stream.rs` |
-| [2.2](#22-per-session-terminal-settings) | Per-session terminal settings | Terminal type, character set, colors, font, bell, backspace and scrollback per session. | `app`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-apps/remote-terminal/src/settings.rs` |
-| [2.3](#23-session-logging) | Session logging | Log a session's output, or all traffic, to a file. | `app`, `app-candidate`, `usability`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/log.rs` |
+| [2.1](#21-the-terminal-core-over-a-byte-stream-751) ([#751](https://github.com/KenSuenobu/rust-pushrod/issues/751)) | The terminal core over a byte stream | Connect the suite's terminal emulation, view and keyboard input to any connection, not only a local PTY. | `app`, `app-candidate`, `core`, `size/M` | N | Y | M | `pushrod-apps/remote-terminal/src/stream.rs` |
+| [2.2](#22-per-session-terminal-settings-752) ([#752](https://github.com/KenSuenobu/rust-pushrod/issues/752)) | Per-session terminal settings | Terminal type, character set, colors, font, bell, backspace and scrollback per session. | `app`, `app-candidate`, `usability`, `size/S` | Y | Y | S | `pushrod-apps/remote-terminal/src/settings.rs` |
+| [2.3](#23-session-logging-753) ([#753](https://github.com/KenSuenobu/rust-pushrod/issues/753)) | Session logging | Log a session's output, or all traffic, to a file. | `app`, `app-candidate`, `usability`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/log.rs` |
 
-### 2.1: The terminal core over a byte stream
+### 2.1: The terminal core over a byte stream ([#751](https://github.com/KenSuenobu/rust-pushrod/issues/751))
 
 **Problem Statement.** Remote sessions are byte streams with a size, not processes.
 
@@ -230,7 +230,7 @@ The suite's terminal core on any byte stream, with per-session settings and logg
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 2.2: Per-session terminal settings
+### 2.2: Per-session terminal settings ([#752](https://github.com/KenSuenobu/rust-pushrod/issues/752))
 
 **Problem Statement.** Old switches and routers need different settings from a modern server.
 
@@ -249,7 +249,7 @@ The suite's terminal core on any byte stream, with per-session settings and logg
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 2.3: Session logging
+### 2.3: Session logging ([#753](https://github.com/KenSuenobu/rust-pushrod/issues/753))
 
 **Problem Statement.** Logs are how people record what they did on a device.
 
@@ -270,7 +270,7 @@ The suite's terminal core on any byte stream, with per-session settings and logg
 
 ---
 
-## Epic 3: Connections
+## Epic 3: Connections ([#754](https://github.com/KenSuenobu/rust-pushrod/issues/754))
 
 SSH, Telnet, raw TCP, serial and local shells, all as byte streams.
 
@@ -278,13 +278,13 @@ SSH, Telnet, raw TCP, serial and local shells, all as byte streams.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [3.1](#31-ssh-sessions) | SSH sessions | SSH through `pushrod-ssh`: shell, host keys, sign-in, keepalives. | `app`, `app-candidate`, `networking`, `size/S` | N | Y | S | `pushrod-apps/remote-terminal/src/conn/ssh.rs` |
-| [3.2](#32-telnet-sessions) | Telnet sessions | Telnet with the common options: echo, suppress go-ahead, terminal type, window size. | `app`, `app-candidate`, `networking`, `size/M` | Y | N | M | `pushrod-apps/remote-terminal/src/conn/telnet.rs` |
-| [3.3](#33-raw-tcp-sessions) | Raw TCP sessions | A plain TCP connection, for devices and debugging. | `app`, `app-candidate`, `networking`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/conn/raw.rs` |
-| [3.4](#34-serial-sessions) | Serial sessions | Serial ports with speed, data bits, parity, stop bits and flow control. | `app`, `app-candidate`, `hardware`, `size/M` | Y | Y | M | `pushrod-apps/remote-terminal/src/conn/serial.rs` |
-| [3.5](#35-local-shell-sessions) | Local shell sessions | A local shell in a tab, through the suite's PTY layer. | `app`, `app-candidate`, `core`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/conn/local.rs` |
+| [3.1](#31-ssh-sessions-755) ([#755](https://github.com/KenSuenobu/rust-pushrod/issues/755)) | SSH sessions | SSH through `pushrod-ssh`: shell, host keys, sign-in, keepalives. | `app`, `app-candidate`, `networking`, `size/S` | N | Y | S | `pushrod-apps/remote-terminal/src/conn/ssh.rs` |
+| [3.2](#32-telnet-sessions-756) ([#756](https://github.com/KenSuenobu/rust-pushrod/issues/756)) | Telnet sessions | Telnet with the common options: echo, suppress go-ahead, terminal type, window size. | `app`, `app-candidate`, `networking`, `size/M` | Y | N | M | `pushrod-apps/remote-terminal/src/conn/telnet.rs` |
+| [3.3](#33-raw-tcp-sessions-757) ([#757](https://github.com/KenSuenobu/rust-pushrod/issues/757)) | Raw TCP sessions | A plain TCP connection, for devices and debugging. | `app`, `app-candidate`, `networking`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/conn/raw.rs` |
+| [3.4](#34-serial-sessions-758) ([#758](https://github.com/KenSuenobu/rust-pushrod/issues/758)) | Serial sessions | Serial ports with speed, data bits, parity, stop bits and flow control. | `app`, `app-candidate`, `hardware`, `size/M` | Y | Y | M | `pushrod-apps/remote-terminal/src/conn/serial.rs` |
+| [3.5](#35-local-shell-sessions-759) ([#759](https://github.com/KenSuenobu/rust-pushrod/issues/759)) | Local shell sessions | A local shell in a tab, through the suite's PTY layer. | `app`, `app-candidate`, `core`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/conn/local.rs` |
 
-### 3.1: SSH sessions
+### 3.1: SSH sessions ([#755](https://github.com/KenSuenobu/rust-pushrod/issues/755))
 
 **Problem Statement.** SSH is the main use.
 
@@ -303,7 +303,7 @@ SSH, Telnet, raw TCP, serial and local shells, all as byte streams.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 3.2: Telnet sessions
+### 3.2: Telnet sessions ([#756](https://github.com/KenSuenobu/rust-pushrod/issues/756))
 
 **Problem Statement.** Network gear and old systems still speak Telnet.
 
@@ -324,7 +324,7 @@ SSH, Telnet, raw TCP, serial and local shells, all as byte streams.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 3.3: Raw TCP sessions
+### 3.3: Raw TCP sessions ([#757](https://github.com/KenSuenobu/rust-pushrod/issues/757))
 
 **Problem Statement.** Some devices expose a raw console port.
 
@@ -343,7 +343,7 @@ SSH, Telnet, raw TCP, serial and local shells, all as byte streams.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 3.4: Serial sessions
+### 3.4: Serial sessions ([#758](https://github.com/KenSuenobu/rust-pushrod/issues/758))
 
 **Problem Statement.** Serial consoles (routers, boards, embedded devices) are a core use of these clients.
 
@@ -363,7 +363,7 @@ SSH, Telnet, raw TCP, serial and local shells, all as byte streams.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 3.5: Local shell sessions
+### 3.5: Local shell sessions ([#759](https://github.com/KenSuenobu/rust-pushrod/issues/759))
 
 **Problem Statement.** Users want a local tab beside their remote ones.
 
@@ -383,7 +383,7 @@ SSH, Telnet, raw TCP, serial and local shells, all as byte streams.
 
 ---
 
-## Epic 4: Forwarding and keys
+## Epic 4: Forwarding and keys ([#760](https://github.com/KenSuenobu/rust-pushrod/issues/760))
 
 Port forwarding with visible status, risky forwards explained, and key tools.
 
@@ -391,11 +391,11 @@ Port forwarding with visible status, risky forwards explained, and key tools.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [4.1](#41-port-forwarding) | Port forwarding | Local, remote and dynamic forwards per session, with live status. | `app`, `app-candidate`, `networking`, `size/M` | Y | Y | M | `pushrod-apps/remote-terminal/src/forward.rs` |
-| [4.2](#42-agent-and-x11-forwarding-settings) | Agent and X11 forwarding settings | Per-session switches, off by default, with the risk in plain words. | `app`, `app-candidate`, `security`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/forward.rs` |
-| [4.3](#43-key-generator-and-key-conversion) | Key generator and key conversion | Generate keys, show public keys and fingerprints, and convert `.ppk` keys to OpenSSH. | `app`, `app-candidate`, `security`, `size/M` | Y | N | M | `pushrod-apps/remote-terminal/src/keys/` |
+| [4.1](#41-port-forwarding-761) ([#761](https://github.com/KenSuenobu/rust-pushrod/issues/761)) | Port forwarding | Local, remote and dynamic forwards per session, with live status. | `app`, `app-candidate`, `networking`, `size/M` | Y | Y | M | `pushrod-apps/remote-terminal/src/forward.rs` |
+| [4.2](#42-agent-and-x11-forwarding-settings-762) ([#762](https://github.com/KenSuenobu/rust-pushrod/issues/762)) | Agent and X11 forwarding settings | Per-session switches, off by default, with the risk in plain words. | `app`, `app-candidate`, `security`, `size/S` | Y | N | S | `pushrod-apps/remote-terminal/src/forward.rs` |
+| [4.3](#43-key-generator-and-key-conversion-763) ([#763](https://github.com/KenSuenobu/rust-pushrod/issues/763)) | Key generator and key conversion | Generate keys, show public keys and fingerprints, and convert `.ppk` keys to OpenSSH. | `app`, `app-candidate`, `security`, `size/M` | Y | N | M | `pushrod-apps/remote-terminal/src/keys/` |
 
-### 4.1: Port forwarding
+### 4.1: Port forwarding ([#761](https://github.com/KenSuenobu/rust-pushrod/issues/761))
 
 **Problem Statement.** Port forwarding needs to be easy to set up and easy to see.
 
@@ -416,7 +416,7 @@ Port forwarding with visible status, risky forwards explained, and key tools.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 4.2: Agent and X11 forwarding settings
+### 4.2: Agent and X11 forwarding settings ([#762](https://github.com/KenSuenobu/rust-pushrod/issues/762))
 
 **Problem Statement.** Both are useful and both are risky on servers you don't control.
 
@@ -435,7 +435,7 @@ Port forwarding with visible status, risky forwards explained, and key tools.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 4.3: Key generator and key conversion
+### 4.3: Key generator and key conversion ([#763](https://github.com/KenSuenobu/rust-pushrod/issues/763))
 
 **Problem Statement.** PuTTY users rely on its key generator; people moving keys need conversion.
 
@@ -459,7 +459,7 @@ Port forwarding with visible status, risky forwards explained, and key tools.
 
 ---
 
-## Epic 5: Later
+## Epic 5: Later ([#764](https://github.com/KenSuenobu/rust-pushrod/issues/764))
 
 Features after the first release.
 
@@ -467,9 +467,9 @@ Features after the first release.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [5.1](#51-sftp-side-panel) | SFTP side panel | Browse and transfer files on the session's server from a panel beside the terminal. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/remote-terminal/src/sftp_panel.rs` |
+| [5.1](#51-sftp-side-panel-765) ([#765](https://github.com/KenSuenobu/rust-pushrod/issues/765)) | SFTP side panel | Browse and transfer files on the session's server from a panel beside the terminal. | `app`, `app-candidate`, `usability`, `size/M` | Y | N | M | `pushrod-apps/remote-terminal/src/sftp_panel.rs` |
 
-### 5.1: SFTP side panel
+### 5.1: SFTP side panel ([#765](https://github.com/KenSuenobu/rust-pushrod/issues/765))
 
 **Problem Statement.** MobaXterm-style clients show the server's files beside the shell.
 
@@ -490,7 +490,7 @@ Features after the first release.
 
 ---
 
-## Epic 6: Quality and release
+## Epic 6: Quality and release ([#766](https://github.com/KenSuenobu/rust-pushrod/issues/766))
 
 Conformance tests, documentation and the first release.
 
@@ -498,10 +498,10 @@ Conformance tests, documentation and the first release.
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|
-| [6.1](#61-tests-vttest-connections-and-forwarding) | Tests: vttest, connections and forwarding | vttest screens, connection tests for each kind, and forwarding tests in CI. | `app`, `app-candidate`, `test`, `ci`, `size/M` | N | Y | M | `pushrod-apps/remote-terminal/tests/` |
-| [6.2](#62-documentation-and-the-first-release) | Documentation and the first release | The guide, screenshots, and the first Flatpak release. | `app`, `app-candidate`, `documentation`, `release`, `size/S` | N | Y | S | `pushrod-docs/docs/apps/remote-terminal/` |
+| [6.1](#61-tests-vttest-connections-and-forwarding-767) ([#767](https://github.com/KenSuenobu/rust-pushrod/issues/767)) | Tests: vttest, connections and forwarding | vttest screens, connection tests for each kind, and forwarding tests in CI. | `app`, `app-candidate`, `test`, `ci`, `size/M` | N | Y | M | `pushrod-apps/remote-terminal/tests/` |
+| [6.2](#62-documentation-and-the-first-release-768) ([#768](https://github.com/KenSuenobu/rust-pushrod/issues/768)) | Documentation and the first release | The guide, screenshots, and the first Flatpak release. | `app`, `app-candidate`, `documentation`, `release`, `size/S` | N | Y | S | `pushrod-docs/docs/apps/remote-terminal/` |
 
-### 6.1: Tests: vttest, connections and forwarding
+### 6.1: Tests: vttest, connections and forwarding ([#767](https://github.com/KenSuenobu/rust-pushrod/issues/767))
 
 **Problem Statement.** Each connection kind and the emulation need proof.
 
@@ -520,7 +520,7 @@ Conformance tests, documentation and the first release.
 
 **Documentation.** The Remote Terminal guide in `pushrod-docs/docs/apps/remote-terminal/`, with screenshots.
 
-### 6.2: Documentation and the first release
+### 6.2: Documentation and the first release ([#768](https://github.com/KenSuenobu/rust-pushrod/issues/768))
 
 **Problem Statement.** Users need to know each connection kind, forwarding, and what the risky options mean.
 
