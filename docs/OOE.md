@@ -537,7 +537,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 215 | ✅ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area |
 | 216 | ⬜ [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | 2.22 · `pushrod` | ? | Link label |
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
-| 218 | ⬜ [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | 6.8 · `pushrod` | ? | Bind actions by name from form files |
+| 218 | ✅ [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | 6.8 · `pushrod` | ? | Bind actions by name from form files |
 | 219 | ⬜ [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) | 10.3 · `pushrod` | ? | no_std + alloc core crate (dropped: closed as not planned) |
 | 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
 | 221 | ⬜ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | Rich text view (formatted, read-only) |
@@ -4019,8 +4019,8 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 **Show on video:**
 
-- [ ] Actions bind at load time
-- [ ] Missing actions reported
+- [x] Actions bind at load time
+- [x] Missing actions reported
 
 ### Step 219: no_std + alloc core crate
 

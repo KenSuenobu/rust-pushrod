@@ -91,6 +91,8 @@ pub struct FormHandle {
     ids: HashMap<u32, WidgetId>,
     names: HashMap<String, u32>,
     actions: HashMap<String, u32>,
+    action_names: Vec<(WidgetId, String)>,
+    unbound_actions: Vec<String>,
 }
 
 impl FormHandle {
@@ -162,6 +164,36 @@ impl FormHandle {
     /// The action number, or `None` if there is no such action.
     pub fn action(&self, name: &str) -> Option<u32> {
         self.actions.get(name).copied()
+    }
+
+    /// Returns the action names the form's widgets carry in their `action` property.
+    ///
+    /// `Engine::load_form` binds each to the registered action of the same name.
+    ///
+    /// # Returns
+    ///
+    /// The widget and action name pairs, in the order the widgets were loaded.
+    pub fn action_names(&self) -> &[(WidgetId, String)] {
+        &self.action_names
+    }
+
+    /// Returns the action names no registered action had when the form loaded.
+    ///
+    /// # Returns
+    ///
+    /// Each unknown name once, in the order first met.  Empty until `Engine::load_form` has
+    /// bound the form's actions.
+    pub fn unbound_actions(&self) -> &[String] {
+        &self.unbound_actions
+    }
+
+    /// Records the action names no registered action had.
+    ///
+    /// # Arguments
+    ///
+    /// * `names` - The unknown names, each once.
+    pub(crate) fn set_unbound_actions(&mut self, names: Vec<String>) {
+        self.unbound_actions = names;
     }
 
     /// Records a widget added to the form after it was loaded, such as one a form designer
@@ -1002,6 +1034,22 @@ pub fn load(
         }
     }
 
+    // A widget's `action` property names the action it is bound to.
+    let action_names: Vec<(WidgetId, String)> = order
+        .iter()
+        .filter_map(|&number| {
+            file.objects[number as usize]
+                .properties
+                .iter()
+                .find_map(|property| match property {
+                    Property::Named {
+                        name,
+                        value: FormValue::Text(text),
+                    } if name == "action" && !text.is_empty() => Some((ids[&number], text.clone())),
+                    _ => None,
+                })
+        })
+        .collect();
     let mut names = HashMap::new();
     let mut actions = HashMap::new();
 
@@ -1033,6 +1081,8 @@ pub fn load(
         ids,
         names,
         actions,
+        action_names,
+        unbound_actions: Vec::new(),
     };
 
     if let Some(mut validation) = validation {

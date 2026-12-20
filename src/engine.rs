@@ -3022,7 +3022,7 @@ impl<S> Engine<S> {
         file: &FormFile,
         name: &str,
     ) -> Result<FormHandle> {
-        let handle = crate::form::loader::load(
+        let mut handle = crate::form::loader::load(
             &mut self.widget_cache,
             &self.widget_registry,
             parent,
@@ -3030,12 +3030,55 @@ impl<S> Engine<S> {
             name,
         )?;
 
+        self.bind_form_actions(&mut handle);
+
         // The form's stored validation may name string resources.
         self.widget_cache.resolve_validation(&self.resources);
 
         self.restore_logged(Some(&handle.widget_ids()));
 
         Ok(handle)
+    }
+
+    /// Binds each `Widget` of a loaded form that has an `action` name to the registered action
+    /// of that name.  Queues [`EngineEvent::FormActionBound`] for each, and
+    /// [`EngineEvent::FormActionUnbound`] once for each name no action has.
+    ///
+    /// # Arguments
+    ///
+    /// * `handle` - The loaded form; its unbound names are recorded on it.
+    fn bind_form_actions(&mut self, handle: &mut crate::form::loader::FormHandle) {
+        let mut unbound: Vec<String> = Vec::new();
+
+        for (widget, action_name) in handle.action_names().to_vec() {
+            let bound = self
+                .actions
+                .find_by_name(&action_name)
+                .filter(|&id| self.actions.bind(&mut self.widget_cache, id, widget));
+
+            match bound {
+                Some(action) => {
+                    self.widget_cache
+                        .queue_event(Event::Engine(EngineEvent::FormActionBound {
+                            form: handle.name().to_string(),
+                            widget,
+                            action,
+                        }))
+                }
+                None if !unbound.contains(&action_name) => unbound.push(action_name),
+                None => {}
+            }
+        }
+
+        for action_name in &unbound {
+            self.widget_cache
+                .queue_event(Event::Engine(EngineEvent::FormActionUnbound {
+                    form: handle.name().to_string(),
+                    name: action_name.clone(),
+                }));
+        }
+
+        handle.set_unbound_actions(unbound);
     }
 
     /// Validates a form: from now on its fields are checked as the user edits them, invalid

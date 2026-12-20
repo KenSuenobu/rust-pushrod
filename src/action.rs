@@ -232,6 +232,8 @@ pub struct Action {
     pub enabled: bool,
     /// The exclusive group the action belongs to, if any.
     pub group: Option<ActionGroupId>,
+    /// The name a form file refers to the action by (see [`Action::named`]), if any.
+    pub name: Option<String>,
 }
 
 impl Action {
@@ -257,7 +259,23 @@ impl Action {
             checked: false,
             enabled: true,
             group: None,
+            name: None,
         }
+    }
+
+    /// Sets the name a form file binds to: a `Widget` whose `action` property is this name is
+    /// bound to the action when the form loads.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The action's name, such as `save`.
+    ///
+    /// # Returns
+    ///
+    /// The action, for chaining.
+    pub fn named(mut self, name: &str) -> Self {
+        self.name = Some(name.to_string());
+        self
     }
 
     /// Sets the icon resource name.
@@ -499,6 +517,22 @@ impl Actions {
     /// Returns whether a group is exclusive.
     fn is_exclusive(&self, group: ActionGroupId) -> bool {
         self.groups.iter().any(|g| g.id == group && g.exclusive)
+    }
+
+    /// Finds a registered action by the name set with [`Action::named`].
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The action's name.
+    ///
+    /// # Returns
+    ///
+    /// The ID of the first action with that name, or `None` if there is none.
+    pub fn find_by_name(&self, name: &str) -> Option<ActionId> {
+        self.actions
+            .iter()
+            .find(|a| a.name.as_deref() == Some(name))
+            .map(|a| a.id)
     }
 
     /// Returns the action a `Widget` is bound to.

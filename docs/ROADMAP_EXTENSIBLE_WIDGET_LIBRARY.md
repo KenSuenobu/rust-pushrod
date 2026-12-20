@@ -2337,14 +2337,16 @@ Widget registry, property introspection, a binary form file format, loader and w
 
 ### 6.8 (#67): Bind actions by name from form files
 
+**Status:** done (#67). A form object's `action` property (text) names an action. `Action::named("save")` gives a registered action its name; `Engine::load_form` binds each such widget to the action of that name (`FormHandle::action_names`), queues `EngineEvent::FormActionBound { form, widget, action }`, and reports each unknown name once with `EngineEvent::FormActionUnbound { form, name }` and `FormHandle::unbound_actions`. Actions registered after the load are not bound. Tests in `pushrod-widgets/tests/form_actions.rs`; the `form` example binds one. Docs: `pushrod-docs/docs/forms/bind-actions-by-name-from-form-files.md`.
+
 **Problem Statement.** A designer should be able to connect a button to 'save' without code changes.
 
 **Solution / Scope.** Any widget may carry an `action` name; loading a form binds it to the named action (9.5 (#97)). Unbound names are reported once.
 
 **Acceptance Criteria.**
 
-- Actions bind at load time
-- Missing actions reported
+- [x] Actions bind at load time
+- [x] Missing actions reported
 
 **Parallelism / Dependencies.** Parallelizable. Requires 6.4 (#63), 9.5 (#97).
 
