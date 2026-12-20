@@ -267,6 +267,12 @@ jobs:
           git diff --exit-code -- examples/chassis/hello/src/generated
           cargo run -p chassis -- check examples/chassis/hello
           cargo test -p chassis-hello
+      - name: Regenerate the Dice example's code with chassis generate; it must match what is checked in
+        run: |
+          cargo run -p chassis -- generate examples/chassis/dice
+          git diff --exit-code -- examples/chassis/dice/src/generated
+          cargo run -p chassis -- check examples/chassis/dice
+          cargo test -p chassis-dice
       - name: Tour every Chassis Showcase page and compare with pushrod-showcase/tests/golden
         env:
           SDL_VIDEODRIVER: x11
