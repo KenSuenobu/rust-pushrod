@@ -1,0 +1,32 @@
+[package]
+name = "chassis-example-temperature"
+version = "0.1.0"
+description = "A Chassis example: two linked fields and a slider that convert between Celsius and Fahrenheit"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "chassis_example_temperature"
+path = "src/lib.rs"
+
+[[bin]]
+name = "chassis-example-temperature"
+path = "src/main.rs"
+
+[dependencies]
+pushrod = { path = "../../..", version = "1.0.54" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.54" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.54" }
+
+[dev-dependencies]
+# `chassis check` as a test: the generated code is up to date.
+chassis = { path = "../../../chassis" }
+# Reads the golden screenshot.
+png = "0.18"
+
+[package.metadata.chassis]
+resources = "temperature.prsc"

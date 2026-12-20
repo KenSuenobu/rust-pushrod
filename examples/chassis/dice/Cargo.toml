@@ -1,0 +1,30 @@
+[package]
+name = "chassis-dice"
+version = "0.1.0"
+description = "Dice roller: icon resources for die faces, a slider for the number of dice, and a Row of faces"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "chassis_dice"
+path = "src/lib.rs"
+
+[[bin]]
+name = "chassis-dice"
+path = "src/main.rs"
+
+[dependencies]
+pushrod = { path = "../../..", version = "1.0.54" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.54" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.54" }
+
+[dev-dependencies]
+# `chassis check` as a test: the generated code is up to date.
+chassis = { path = "../../../chassis" }
+
+[package.metadata.chassis]
+resources = "dice.prsc"

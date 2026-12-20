@@ -18,9 +18,9 @@ name = "chassis-hello"
 path = "src/main.rs"
 
 [dependencies]
-pushrod = { path = "../../..", version = "1.0.49" }
-pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.49" }
-pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.49" }
+pushrod = { path = "../../..", version = "1.0.54" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.54" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.54" }
 
 [dev-dependencies]
 # `chassis check` as a test: the generated code is up to date.
