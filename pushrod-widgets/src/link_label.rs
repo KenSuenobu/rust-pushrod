@@ -257,6 +257,16 @@ impl Widget for LinkLabel {
     /// [`Propagation::Stop`] for the pointer events and the keys it handles; otherwise
     /// [`Propagation::Continue`].
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
+        // The form's default action or a screen reader's click activated this link.  The
+        // `Activated` event was already emitted for the application, so only follow the link.
+        if let Event::Activated { id } = event {
+            if *id == self.get_id() {
+                self.follow(ctx);
+            }
+
+            return Propagation::Continue;
+        }
+
         if is_activation_key(event, self.get_id(), self.behavior()) {
             self.activate(ctx);
             return Propagation::Stop;
@@ -504,7 +514,15 @@ impl LinkLabel {
     /// * `ctx` - The context used to emit the event and to request the URL.
     pub fn activate(&mut self, ctx: &mut EventCtx) {
         ctx.emit(Event::Activated { id: self.get_id() });
+        self.follow(ctx);
+    }
 
+    /// Requests the target's URL, when there is one, and marks the link visited.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The context used to ask for the URL to be opened.
+    fn follow(&mut self, ctx: &mut EventCtx) {
         if let Some(url) = &self.target {
             ctx.request_open_url(url.clone());
         }

@@ -1,6 +1,7 @@
 // LinkLabel tests: painting goes to a RecordingPainter, input through the WidgetCache or a
 // headless engine, so no window is opened.
 
+use pushrod::accessibility::AccessAction;
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::cache::WidgetCache;
 use pushrod::engine::Engine;
@@ -266,4 +267,34 @@ fn the_focus_outline_surrounds_the_painted_text() {
     assert!(link.focus_rect().is_none());
     painted(&link);
     assert!(link.focus_rect().is_some());
+}
+
+#[test]
+fn a_screen_reader_click_opens_the_target_and_runs_the_callback_once() {
+    let mut engine: Engine<u32> = Engine::new(size(300, 200), 60);
+    let mut backend = HeadlessBackend::new(size(300, 200));
+    let id = engine.add_widget(LinkLabel::with_target("Learn more", URL).at(10, 10));
+
+    engine.on_activate(id, |count, _ui| *count += 1);
+    backend.push_event(InputEvent::AccessAction {
+        id,
+        action: AccessAction::Click,
+    });
+
+    let count = engine.run(&mut backend, 0);
+
+    assert_eq!(count, 1);
+    assert_eq!(backend.opened_urls, vec![URL.to_string()]);
+}
+
+#[test]
+fn return_opens_the_target_when_the_link_is_the_forms_default_action() {
+    let mut link = LinkLabel::with_target("Learn more", URL);
+
+    link.set_behavior(link.behavior() | Behavior::DEFAULT_ACTION);
+
+    let (urls, count) = run(link, vec![key(Key::Return, false)], true, false);
+
+    assert_eq!(count, 1);
+    assert_eq!(urls, vec![URL.to_string()]);
 }
