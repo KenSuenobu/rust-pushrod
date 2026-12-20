@@ -136,6 +136,16 @@ Pointer events also set `HOVERED` and `PRESSED` on the widget, so you can change
 
 A callback only runs for events the widget actually emits. `Button` emits `Clicked`, `PointerPressed`, `PointerReleased`, `PointerEntered` and `PointerExited`, so `on_click`, `on_press`, `on_release` and `on_hover` work on buttons; the other methods run for widgets that emit their event (value controls, text fields, lists). Every `on_*` method fires only for its widget and event kind, after the widget has updated itself, and returns a `CallbackId`. Several callbacks can be registered for the same widget; they run in the order they were registered, and `on_event` callbacks run after the widget-specific ones and the engine-event ones. Pushrod's own actions (such as a mask change or a widget being added) arrive as [engine events](../events/engine-events.md).
 
+## Bindings
+
+When a callback would only copy one value to another (a slider's value to a label, a check box's state to a field's `enabled`), declare a **property binding** instead:
+
+```rust
+engine.bind(check_box, "checked", field, "enabled").build();
+```
+
+The copy is made before the callbacks for the same event run. See [Property bindings](../events/property-bindings.md).
+
 ## The `Ui` handle
 
 | Method | Does |
@@ -143,6 +153,7 @@ A callback only runs for events the widget actually emits. `Button` emits `Click
 | `ui.get::<T>(id)` | Returns `Option<&T>` for the widget with that ID, if it is a `T`. |
 | `ui.get_mut::<T>(id)` | Returns `Option<&mut T>`; use it to change a widget (`set_text`, `set_color`, ...). |
 | `ui.widgets()` | The whole `WidgetCache`: add widgets, or reach a widget without knowing its type (`get_mut(id)`). |
+| `ui.unbind(id)` | Takes out a [property binding](../events/property-bindings.md). |
 | `ui.shutdown()` | Stops the engine after the current frame. |
 | `ui.set_window_title(title)` | Changes the window's title; `ui.window_title()` returns the last one set. `engine.set_window_title` does the same before the run starts. |
 

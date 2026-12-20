@@ -45,7 +45,7 @@ flowchart TD
 | `ModalClosed { root, dismissed_by }` | A modal dialog closed because `dismissed_by` was chosen. Its root is hidden again and its `open_modal` callback has run. |
 | `MenuOpened { id, owner }` | A [menu](../widgets/menu-bar-and-menus.md) or other pop-up opened with `open_popup`, `open_modal_popup`, or `open_passive_popup`. It is drawn above every other widget and receives the keys, unless it is passive. `owner` is the widget that opened it (a menu bar, or the menu a submenu belongs to). |
 | `MenuClosed { id }` | A menu or other pop-up closed and is hidden again: an item was chosen, Escape was pressed, the mouse was pressed outside it (not for a modal pop-up), its owner was hidden, or `close_popup` was called. |
-| `PropertyChanged { id, name }` | A widget's property was changed by name with `set_widget_property` and the value really changed. See [Property introspection](../forms/property-introspection.md). |
+| `PropertyChanged { id, name }` | A widget's property was changed by name with `set_widget_property`, or by a [property binding](./property-bindings.md), and the value really changed. See [Property introspection](../forms/property-introspection.md). |
 | `TimerFired { id, repeat }` | A timer's callback ran. See [Timers and idle callbacks](../concepts/timers-and-idle-callbacks.md). |
 | `TimerCancelled { id }` | A waiting timer was cancelled with `cancel_timer`. |
 | `AnimationTicked { recipients, elapsed }` | `Tick` was delivered to the `recipients` widgets that asked for animation. |
@@ -102,6 +102,7 @@ flowchart TD
 | `DesignChanged { id, kind }` | A `DesignEdit` was applied to the widget `id`, by the pointer in design mode, by the application, or by an undo or redo. `kind` is `Moved`, `Resized`, `Reparented`, `Restacked`, `Property`, `Layout`, or `LayoutParams`. |
 | `DesignActivated { id }` | The user double-clicked the widget `id` of the designed form in design mode, without dragging it. A designer opens its code. |
 | `TouchRecognized { target, gesture }` | The engine decided what a touch on a touch screen is, once per touch: `Tap` (also delivered as a left click), `Drag` (one finger moved, so the widget under it scrolls instead of selecting), or `MultiFinger` (a pinch, rotation, or two-finger pan). `target` is the widget the touches go to. See [Gestures](./gestures.md). |
+| `BindingAdded { binding, source, target }` / `BindingRemoved { binding }` | A [property binding](./property-bindings.md) from a property of the widget `source` to one of `target` was made, or taken out (also when either widget was removed). |
 | `EventFilterAdded { filter, target }` / `EventFilterRemoved { filter }` | An [event filter](./event-filters.md) was installed, or removed (also when the widget it watched was removed). |
 | `EventFiltered { filter, target, kind }` | An [event filter](./event-filters.md) swallowed an input event of `kind` meant for the widget `target`. `filter` is `DESIGN_FILTER` when [design mode](../forms/design-mode-hooks-for-chassis.md) swallowed it. |
 | `Error { error }` | Something failed while the loop was running (a font would not load, a texture could not be created). The loop keeps going. See [Errors](../guides/creating-an-application.md#errors). |
