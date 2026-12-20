@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.59] - 2026-12-20
+
+### Added
+
+- [#621] The 60-second test: a timed UI test of new project, place, handler, F5, and a running click, with each stage reported [kenji]
+
 ## [1.0.58] - 2026-12-20
 
 ### Added
