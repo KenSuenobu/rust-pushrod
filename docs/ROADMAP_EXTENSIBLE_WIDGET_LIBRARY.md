@@ -3238,15 +3238,17 @@ SystemEvent(id, sdl_event) ->  PointerPressed / PointerReleased / PointerMoved {
 
 ### 9.6 (#98): Property bindings: keep two properties in sync
 
+**Status:** done (#98). `src/binding.rs`: `Engine::bind(source, property, target, property)` returns a `BindingBuilder` with `transform`, `two_way`, `transform_back`, and `build() -> BindingId`; `Engine::unbind` and `Ui::unbind` take a binding out, as does removing either widget. Building copies the source's value at once. Values follow `PropertyChanged` and the events widgets emit when the user changes them. Engine events: `BindingAdded`, `BindingRemoved`. Example: `pushrod-sdl2/examples/bindings.rs`. Tests: `pushrod-widgets/tests/bindings.rs`.
+
 **Problem Statement.** Much callback code only copies one value to another ('slider value shows in the label', 'check box enables the field'). Bindings declare that once.
 
 **Solution / Scope.** `engine.bind(source_id, "value", target_id, "text").transform(|v| ..).two_way().build() -> BindingId`. Implemented on `PropertyChanged` (6.2 (#61)); values are only propagated when they actually change (avoids loops). `ui.unbind(id)`.
 
 **Acceptance Criteria.**
 
-- One-way and two-way bindings with transforms
-- No infinite loops
-- Unbind
+- [x] One-way and two-way bindings with transforms
+- [x] No infinite loops
+- [x] Unbind
 
 **Parallelism / Dependencies.** Parallelizable. Requires 6.2 (#61).
 

@@ -101,6 +101,8 @@ engine.on_engine_event_filtered(&[EngineEventKind::PropertyChanged], |state, ui,
 });
 ```
 
+To make one property follow another without writing a callback, use a [property binding](../events/property-bindings.md).
+
 ## Errors
 
 | Error | When |

@@ -140,7 +140,7 @@ record structs are `#[non_exhaustive]` above, so a 1.x record can carry a new op
 | Spin box (#49) | Yes | Shipped as a new widget type and registry name; `PropertyValue` is `#[non_exhaustive]` |
 | Event filters (#95) | Yes | Shipped; `FilterTarget` is `#[non_exhaustive]` |
 | Callback handles (#99) | Yes | `CallbackId` exists; new `Engine` methods are additions; `EventInfo` is `#[non_exhaustive]` |
-| Bindings (#98) | Yes | `Action` and `PropertyValue` are `#[non_exhaustive]` |
+| Bindings (#98) | Yes | Shipped as new `Engine` and `Ui` methods; `Action` and `PropertyValue` are `#[non_exhaustive]` |
 | Layers and texture budget (#113) | Yes | `CacheHint` was `#[non_exhaustive]`; `ImageLimits` now is; `Backend::release_widget` has a default |
 | Form validation (#466) | Yes | `Rule`, `When`, `Message`, `ValidationError`, `FieldValidation` and the validator records are `#[non_exhaustive]` |
 | Right-to-left layout (#471) | Yes | `LayoutDirection` exists; `Align` and `ChildLayout` are `#[non_exhaustive]` |
