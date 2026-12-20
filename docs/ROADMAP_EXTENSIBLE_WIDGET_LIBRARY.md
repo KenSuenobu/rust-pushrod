@@ -4129,6 +4129,178 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 **Documentation.** Docusaurus page: `pushrod-docs/docs/guides/showcase.md` ("The Pushrod Showcase", Guides, update). Guides: update the guide or concept page covering: Contributing (CI), Writing documentation (screenshots). Rustdoc: n/a. Examples: n/a. Screenshots: all widget screenshots.
 
+## Epic 13: Competitive readiness (#795)
+
+Added 2026-12-20. Make Pushrod's case against egui, iced and Slint in public, and close the gaps they win on.
+
+**Problem.** egui is the easiest to learn and runs on the web; iced has a clear state model; Slint has live preview, a stable API and embedded reach. Reviews check accessibility and input methods first. Pushrod has a visual designer none of them has, but nothing proves its platform support in one place, its state model is callbacks and bindings, and there are no published numbers.
+
+**Scope.** Prove (13.1 conformance, 13.2 the survey task, 13.6 benchmarks) in Chassis v2; then a reactive state layer (13.3, 13.4) before Chassis v3's data epic, and embedding in existing SDL apps (13.5) and kiosks without a desktop (13.7) in v3's integration phase. Not pursued: microcontrollers (Slint's ground; SDL can't go there).
+
+| Issue | Title | Summary | Labels | Parallel | MVP | Complexity | Affected modules |
+|---|---|---|---|---|---|---|---|
+| 13.1 (#796) | Platform conformance, tested and published | A table of what Pushrod supports on each platform (screen readers, input methods, high-DPI, right-to-left, Wayland, X11), each cell backed by a test in CI. | `accessibility`, `enhancement`, `parallelizable`, `quality`, `size/M` | Y | N | M | `docs/conformance/ (new)`, `scripts/conformance.py (new)`, `pushrod-docs` |
+| 13.2 (#797) | The survey task: Pushrod's answer to the standard Rust GUI comparison | Build the small app that Rust GUI surveys use to compare libraries, in Pushrod and in Chassis, and publish the result. | `documentation`, `enhancement`, `parallelizable`, `size/S` | Y | N | S | `examples/survey_task.rs (new)`, `pushrod-docs` |
+| 13.3 (#798) | Reactive state: signals and computed values | Optional signals and computed values that update bound widget properties automatically, on top of property bindings. | `core`, `enhancement`, `parallelizable`, `size/M` | Y | N | M | `src/state/ (new)`, `pushrod-docs` |
+| 13.4 (#799) | Observable lists bound to list, table and tree views | A model whose inserts, removes and moves update list, table and tree views by themselves. | `core`, `enhancement`, `parallelizable`, `size/M` | Y | N | M | `src/state/list.rs (new)`, `pushrod-widgets`, `pushrod-extra-widgets` |
+| 13.5 (#800) | Embed Pushrod in an existing SDL application | Draw Pushrod widgets into a renderer and window the application already owns, and feed it the application's events. | `enhancement`, `parallelizable`, `rendering`, `size/M` | Y | N | M | `pushrod-sdl2/src/embed.rs (new)`, `pushrod-sdl3/src/embed.rs (new)`, `examples/embedded_menu.rs (new)` |
+| 13.6 (#801) | Published benchmarks against egui, iced and Slint | The same small app in each library, measured for startup time, memory, binary size and frame time, in CI, with results published. | `enhancement`, `parallelizable`, `performance`, `size/M` | Y | N | M | `benches/compare/ (new)`, `pushrod-docs` |
+| 13.7 (#802) | Kiosks and single-board computers without a desktop | Run Pushrod full screen on Linux with no desktop (SDL's KMSDRM), documented for Raspberry Pi and similar boards. | `enhancement`, `parallelizable`, `platform`, `portability`, `size/M` | Y | N | M | `pushrod-docs`, `.github/workflows` |
+
+### 13.1 (#796): Platform conformance, tested and published
+
+**Problem Statement.** Reviews of Rust GUI libraries check accessibility and input methods first. Pushrod has the features (accessibility, input methods, high-DPI, right-to-left), but nothing proves them in one place.
+
+**Solution / Scope.**
+
+- A conformance page in the docs: rows (screen reader exposure, Narrator, VoiceOver, Orca; input methods for Japanese, Chinese, Korean; high-DPI and fractional scaling; right-to-left layout; Wayland and X11; keyboard-only use) and columns (Linux, macOS, Windows).
+- Each cell links to the test that proves it (headless tests, golden images, accessibility-tree snapshots) or is marked "checked by hand" with the date and version.
+- CI regenerates the table; a regression turns a cell red in the pull request.
+
+**Acceptance Criteria.**
+
+- The table is generated from tests in CI
+- Every "yes" links to a test or a dated hand check
+- A deliberate regression shows in the pull request
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** The page or guide for the feature in `pushrod-docs/`.
+
+### 13.2 (#797): The survey task: Pushrod's answer to the standard Rust GUI comparison
+
+**Problem Statement.** People choosing a Rust GUI library read surveys that build the same small app in each one. Pushrod should be there, passing.
+
+**Solution / Scope.**
+
+- Build the survey's standard task (a small form with text input, a list and a button, with accessibility and input-method checks) as an example, once by hand and once in Chassis.
+- A docs page with screenshots, the code, and how it meets each check; submit a pull request to areweguiyet.com's listing with a link.
+
+**Acceptance Criteria.**
+
+- The example passes each of the survey's checks
+- The page and the listing are published
+
+**Parallelism / Dependencies.** Parallelizable. After 13.1 (#796).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** The page or guide for the feature in `pushrod-docs/`.
+
+### 13.3 (#798): Reactive state: signals and computed values
+
+**Problem Statement.** State-heavy apps in Pushrod are written with callbacks and bindings. iced and Slint win developers with a clear state model; Pushrod needs an equally clear, optional one.
+
+**Solution / Scope.**
+
+- `Signal<T>` (read, set, update), `Computed<T>` (derived from other signals, recalculated on change), and effects; all on the UI thread, no runtime.
+- Bind a signal to any widget property (two-way where it makes sense) through the existing bindings (9.6, #98).
+- Batching so many changes repaint once; no cycles (detected and reported).
+- Opt-in: callbacks keep working unchanged.
+
+**Acceptance Criteria.**
+
+- A counter, a form with computed totals, and an enabled-when rule need no callbacks
+- Many changes in one handler repaint once
+- Cycles are reported, not looped
+
+**Parallelism / Dependencies.** Parallelizable. After property bindings (9.6, #98).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** The page or guide for the feature in `pushrod-docs/`.
+
+### 13.4 (#799): Observable lists bound to list, table and tree views
+
+**Problem Statement.** Keeping a list view in step with a `Vec` by hand is the most common state bug in GUI code.
+
+**Solution / Scope.**
+
+- `ObservableVec<T>` and a tree equivalent, emitting insert, remove, move and update changes.
+- List, table, tree and data grid views take one as their model and apply changes incrementally, keeping selection and scroll position.
+- Sorting and filtering as views on the model.
+
+**Acceptance Criteria.**
+
+- Inserts, removes and moves update the views without a full reload
+- Selection and scroll position survive changes
+- 10,000 changes in a batch stay responsive
+
+**Parallelism / Dependencies.** Parallelizable. After 13.3 (#798).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** The page or guide for the feature in `pushrod-docs/`.
+
+### 13.5 (#800): Embed Pushrod in an existing SDL application
+
+**Problem Statement.** Games and media apps built on SDL want menus, inventories, editors and tools without giving up their own window and loop. The other Rust GUI libraries want to own the window.
+
+**Solution / Scope.**
+
+- An embedding API in `pushrod-sdl2` and `pushrod-sdl3`: create an engine on the app's window and renderer, pass it the app's SDL events, and call `draw` inside the app's frame (with a target rectangle, over or under the app's own drawing).
+- Pushrod never polls events or presents frames itself in this mode.
+- An example: a small SDL game with a Pushrod pause menu and settings dialog.
+
+**Acceptance Criteria.**
+
+- The example game draws Pushrod menus inside its own loop on SDL2 and SDL3
+- Input goes to Pushrod only when it should (focus and capture rules)
+- Pushrod never presents or polls in embedded mode
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** The page or guide for the feature in `pushrod-docs/`.
+
+### 13.6 (#801): Published benchmarks against egui, iced and Slint
+
+**Problem Statement.** Claims of being light and fast persuade no one without numbers measured the same way for everyone.
+
+**Solution / Scope.**
+
+- A benchmark app (the survey task plus a 10,000-row list and an animated view) written in Pushrod, egui, iced and Slint, in a separate repository folder that doesn't ship.
+- Measures: cold start to first frame, resident memory, release binary size, frame time while scrolling and animating; on Linux in CI, macOS and Windows by hand.
+- A results page regenerated from CI, with the method and the versions; Pushrod's weak spots shown as plainly as its strong ones.
+
+**Acceptance Criteria.**
+
+- All four apps build and run in CI
+- The page shows each measure with method and versions
+- Results regenerate on each release
+
+**Parallelism / Dependencies.** Parallelizable. After 13.2 (#797).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** The page or guide for the feature in `pushrod-docs/`.
+
+### 13.7 (#802): Kiosks and single-board computers without a desktop
+
+**Problem Statement.** Kiosks, instrument panels and appliances run one app on a small Linux board, often with no desktop. SDL supports this; Pushrod should document and test it.
+
+**Solution / Scope.**
+
+- Run with SDL's KMSDRM video driver (no X11 or Wayland), touch input, and the on-screen keyboard (extra widgets 7.12).
+- A guide for Raspberry Pi OS Lite: install, autostart with systemd, screen rotation, touch calibration, hiding the pointer.
+- A CI build for `aarch64` Linux, and a checked-by-hand entry in the conformance table (13.1).
+
+**Acceptance Criteria.**
+
+- An example runs full screen on a Raspberry Pi with no desktop
+- Touch and the on-screen keyboard work
+- The guide is published
+
+**Parallelism / Dependencies.** Parallelizable. After 13.1 (#796) and extra widgets 7.12 (#786).
+
+**Technical Stack.** Rust, Pushrod
+
+**Documentation.** The page or guide for the feature in `pushrod-docs/`.
+
+
 ## Work Order
 
 Work in this order. Items in the same step can be done in parallel unless their dependencies say otherwise.
