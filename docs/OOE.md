@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v2 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**330 steps:** 315 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**349 steps:** 334 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -34,9 +34,9 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
 | [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38), plus 324 to 333 (10) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
 | [Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-14-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 252 to 282 (31) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
-| [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 283 to 303 (21) | Specialized views and assistants in `pushrod-extra-widgets`. |
-| [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
-| [Part 17: Research backlog](#part-17-research-backlog) | 321 to 321 (1) | Parked ideas with a stated reopening condition: the Atari ST backend. |
+| [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 283 to 303 (21), plus 339 to 351 (13) | Specialized views and assistants in `pushrod-extra-widgets`. |
+| [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17), plus 334 to 338 (5) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
+| [Part 17: Research backlog](#part-17-research-backlog) | 321, 352 (2) | Parked ideas with a stated reopening condition: the Atari ST backend. |
 
 ## Release plan: Pushrod 1.0, then the Chassis MVP
 
@@ -640,6 +640,19 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 300 | ⬜ [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | 6.8 · `extra-widgets` | ? | Keyboard shortcuts editor |
 | 301 | ⬜ [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474) | 4.16 · `extra-widgets` | ? | Charts: line, bar, area, and donut |
 | 302 | ⬜ [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | 5.5 · `extra-widgets` | ? | Dock layout: tabbed panes that can be rearranged and pulled out |
+| 339 | ⬜ [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) | 7.1 · `extra-widgets` | N | Terminal view (cell grid, cursor, selection, scrollback) |
+| 340 | ⬜ [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) | 7.2 · `extra-widgets` | Y | Hex view and hex editor |
+| 341 | ⬜ [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | 7.3 · `extra-widgets` | Y | Activity list (jobs with progress) |
+| 342 | ⬜ [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) | 7.4 · `extra-widgets` | Y | Diff view (text and folders) |
+| 343 | ⬜ [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | 7.5 · `extra-widgets` | Y | Record navigator |
+| 344 | ⬜ [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | 7.6 · `extra-widgets` | Y | Help and Markdown view |
+| 345 | ⬜ [#781](https://github.com/KenSuenobu/rust-pushrod/issues/781) | 7.7 · `extra-widgets` | Y | Rich text editor |
+| 346 | ⬜ [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | 7.8 · `extra-widgets` | Y | Scheduler (day, week, month) |
+| 347 | ⬜ [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | 7.9 · `extra-widgets` | Y | Timeline and Gantt chart |
+| 348 | ⬜ [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784) | 7.10 · `extra-widgets` | Y | Node graph editor |
+| 349 | ⬜ [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | 7.11 · `extra-widgets` | Y | Waveform view and transport bar |
+| 350 | ⬜ [#786](https://github.com/KenSuenobu/rust-pushrod/issues/786) | 7.12 · `extra-widgets` | Y | On-screen keyboard and numeric keypad |
+| 351 | ⬜ [#787](https://github.com/KenSuenobu/rust-pushrod/issues/787) | 7.13 · `extra-widgets` | Y | Gauge: a read-only style of the dial |
 
 **300** · checkpoint · **Extra widgets 3 released**
 
@@ -660,9 +673,15 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 316 | ✅ [#150](https://github.com/KenSuenobu/rust-pushrod/issues/150) | 11.9 · `pushrod` | ? | Chassis: Code editor documentation, example, and tests |
 | 317 | ⬜ [#481](https://github.com/KenSuenobu/rust-pushrod/issues/481) | 10.7 · `pushrod` | ? | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) |
 | 318 | ⬜ [#482](https://github.com/KenSuenobu/rust-pushrod/issues/482) | 10.8 · `pushrod` | ? | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't |
+| 334 | ⬜ [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) | 10.9 · `pushrod` | Y | Mesh primitive in the painter |
+| 335 | ⬜ [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) | 10.10 · `pushrod` | Y | SDL canvas: draw with the SDL renderer inside a widget |
+| 336 | ⬜ [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) | 10.11 · `pushrod` | Y | pushrod-egui: egui inside a Pushrod widget |
+| 337 | ⬜ [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) | 10.12 · `pushrod` | Y | GPU canvas: 3D through SDL3's GPU API |
+| 338 | ⬜ [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) | 10.13 · `pushrod` | Y | 3D on SDL2: offscreen rendering copied into the canvas |
 | 319 | ⬜ [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) | 8.1 · `pushrod` | ? | Theme for colors and metrics (future) |
 | 320 | ⬜ [#75](https://github.com/KenSuenobu/rust-pushrod/issues/75) | 8.2 · `pushrod` | ? | Skins: image-based widget rendering (future) |
 | 321 | ⬜ [#108](https://github.com/KenSuenobu/rust-pushrod/issues/108) | 10.4 · `pushrod` | ? | Research: Atari ST / TOS backend |
+| 352 | ⬜ [#788](https://github.com/KenSuenobu/rust-pushrod/issues/788) | 7.14 · `extra-widgets` | N | Print preview, page setup and print dialogs |
 
 ## Part 1: Pushrod v0.1, dialog applications
 
@@ -5472,6 +5491,190 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 - [ ] The layout is restored on the next launch
 - [ ] Every pane can be reached and moved with the keyboard
 
+#### Application widgets (Epic 7, added 2026-12-20)
+
+Widgets the suite apps and Chassis's data, help and report features need. Steps 339 to 351; the print dialogs (352) are parked until printing exists.
+
+### Step 339: Terminal view (cell grid, cursor, selection, scrollback)
+
+**Issue:** [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) `extra-widgets: [7.1] Terminal view (cell grid, cursor, selection, scrollback)`
+
+**Delivers:** The cell grid of a terminal drawn through the glyph atlas: colors, attributes, cursor styles, selection, scrollback and wide characters, fed by any emulator.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] A 200×60 grid redraws at 60 fps under heavy output
+- [ ] Selection by character, word and line copies the right text
+- [ ] Wide characters and combining marks draw correctly
+- [ ] Showcase page with a demo feed
+
+### Step 340: Hex view and hex editor
+
+**Issue:** [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) `extra-widgets: [7.2] Hex view and hex editor`
+
+**Delivers:** Offset, hex and text columns with selection, find, go to offset, and optional editing.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] A 1 GB file scrolls smoothly (paged)
+- [ ] Find and go to offset work
+- [ ] Edits undo and redo
+
+### Step 341: Activity list (jobs with progress)
+
+**Issue:** [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) `extra-widgets: [7.3] Activity list (jobs with progress)`
+
+**Delivers:** Rows of running jobs, each with progress, speed, time left, and pause, cancel and retry.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] 1,000 rows update live without stutter
+- [ ] Each button reaches the app's job model
+- [ ] Failed jobs show their reason and offer Retry
+
+### Step 342: Diff view (text and folders)
+
+**Issue:** [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) `extra-widgets: [7.4] Diff view (text and folders)`
+
+**Delivers:** Side-by-side and inline comparison of two texts, and of two folders, with change markers and navigation.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] Side-by-side and inline views mark lines and words correctly
+- [ ] Next and previous change navigate
+- [ ] A folder comparison marks every difference in a test tree
+
+### Step 343: Record navigator
+
+**Issue:** [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) `extra-widgets: [7.5] Record navigator`
+
+**Delivers:** First, previous, next, last, add, delete, save and cancel for a data source, as Delphi's data navigator did.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] Buttons enable and disable from the model's state
+- [ ] Each button calls the model
+
+### Step 344: Help and Markdown view
+
+**Issue:** [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) `extra-widgets: [7.6] Help and Markdown view`
+
+**Delivers:** Formatted help pages from Markdown, with links, headings, a table of contents, and search.
+
+**Builds on:** step 221.
+
+**Show on video:**
+
+- [ ] A Markdown guide renders with headings, lists, code, tables and images
+- [ ] Internal links navigate with Back and Forward
+- [ ] Find highlights matches
+
+### Step 345: Rich text editor
+
+**Issue:** [#781](https://github.com/KenSuenobu/rust-pushrod/issues/781) `extra-widgets: [7.7] Rich text editor`
+
+**Delivers:** An editable rich text area: bold, italic, underline, fonts and sizes, colors, lists, links, images, with undo.
+
+**Builds on:** step 221.
+
+**Show on video:**
+
+- [ ] Styles, lists and links can be applied and undone
+- [ ] Copy and paste keep formatting between two editors
+- [ ] Markdown round-trips for the supported subset
+
+### Step 346: Scheduler (day, week, month)
+
+**Issue:** [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) `extra-widgets: [7.8] Scheduler (day, week, month)`
+
+**Delivers:** Events on a day, week or month grid, created, moved and resized by dragging.
+
+**Builds on:** step 262.
+
+**Show on video:**
+
+- [ ] Each view shows the same events correctly
+- [ ] Dragging creates, moves and resizes with snapping
+- [ ] Overlaps are laid out side by side
+
+### Step 347: Timeline and Gantt chart
+
+**Issue:** [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) `extra-widgets: [7.9] Timeline and Gantt chart`
+
+**Delivers:** Bars over time with dependencies, milestones and progress, on a zoomable time axis.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] Bars, milestones and arrows draw correctly at every zoom level
+- [ ] Dragging moves and resizes when enabled
+
+### Step 348: Node graph editor
+
+**Issue:** [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784) `extra-widgets: [7.10] Node graph editor`
+
+**Delivers:** Nodes with input and output ports, connected by wires, on the canvas view.
+
+**Builds on:** step 167.
+
+**Show on video:**
+
+- [ ] Wires connect only compatible ports
+- [ ] Editing undoes and redoes
+- [ ] A 500-node graph pans and zooms smoothly
+
+### Step 349: Waveform view and transport bar
+
+**Issue:** [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) `extra-widgets: [7.11] Waveform view and transport bar`
+
+**Delivers:** Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] A one-hour file zooms from overview to samples smoothly
+- [ ] Selection and markers report times
+- [ ] The example plays the selection
+
+### Step 350: On-screen keyboard and numeric keypad
+
+**Issue:** [#786](https://github.com/KenSuenobu/rust-pushrod/issues/786) `extra-widgets: [7.12] On-screen keyboard and numeric keypad`
+
+**Delivers:** Touch keyboards for kiosks and embedded panels: a full keyboard and a numeric keypad.
+
+**Builds on:** step 255.
+
+**Show on video:**
+
+- [ ] Typing on the keyboard enters text in the focused field
+- [ ] The keypad enters numbers
+- [ ] It shows and hides with focus when enabled
+
+### Step 351: Gauge: a read-only style of the dial
+
+**Issue:** [#787](https://github.com/KenSuenobu/rust-pushrod/issues/787) `extra-widgets: [7.13] Gauge: a read-only style of the dial`
+
+**Delivers:** An analog dial readout with scale, ranges and a needle, for dashboards and instrument panels.
+
+**Builds on:** step 259.
+
+**Show on video:**
+
+- [ ] The gauge shows values and ranges correctly
+- [ ] It is read-only and announces its value to screen readers
+
 ### Step 303: Checkpoint: Extra widgets 3 released
 
 **Video:** Tour the specialized widgets: column browser, icon grid, data grid, rule editor, wizard, settings dialog, find bar, and shortcuts editor.
@@ -5714,6 +5917,77 @@ Pushrod issues not needed by Chassis, in roadmap order, including the future tra
 - [ ] A setting forces toasts only or system notifications only
 - [ ] Without the `notifications` feature, `notify` falls back to toasts
 
+#### Canvases for other libraries and 3D (Epic 10, added 2026-12-20)
+
+A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API, and offscreen on SDL2. Steps 334 to 338.
+
+### Step 334: Mesh primitive in the painter
+
+**Issue:** [#789](https://github.com/KenSuenobu/rust-pushrod/issues/789) `pushrod: [10.9] Mesh primitive in the painter`
+
+**Delivers:** Draw triangles with colors and an optional texture through the backend-neutral painter, on SDL2, SDL3 and the headless backend.
+
+**Builds on:** step 5, step 220.
+
+**Show on video:**
+
+- [ ] The same mesh draws identically on SDL2, SDL3 and headless (golden images)
+- [ ] Clipping to the widget holds
+
+### Step 335: SDL canvas: draw with the SDL renderer inside a widget
+
+**Issue:** [#790](https://github.com/KenSuenobu/rust-pushrod/issues/790) `pushrod: [10.10] SDL canvas: draw with the SDL renderer inside a widget`
+
+**Delivers:** A widget in each backend crate that hands code the SDL renderer, aimed at the widget's texture and clipped to it.
+
+**Builds on:** step 334, step 220.
+
+**Show on video:**
+
+- [ ] SDL drawing code renders inside the widget on both backends
+- [ ] Continuous mode animates at the display rate
+- [ ] Input and focus behave like other widgets
+
+### Step 336: pushrod-egui: egui inside a Pushrod widget
+
+**Issue:** [#791](https://github.com/KenSuenobu/rust-pushrod/issues/791) `pushrod: [10.11] pushrod-egui: egui inside a Pushrod widget`
+
+**Delivers:** An adapter crate that runs an egui context in a widget, drawing through the mesh primitive and translating Pushrod input to egui.
+
+**Builds on:** step 334.
+
+**Show on video:**
+
+- [ ] An egui demo window works inside a Pushrod widget, with text input and clipboard
+- [ ] It looks the same on SDL2 and SDL3
+
+### Step 337: GPU canvas: 3D through SDL3's GPU API
+
+**Issue:** [#792](https://github.com/KenSuenobu/rust-pushrod/issues/792) `pushrod: [10.12] GPU canvas: 3D through SDL3's GPU API`
+
+**Delivers:** A widget that renders 3D with SDL3's GPU API into its own texture, composed with the rest of the window without a copy.
+
+**Builds on:** step 335, step 220.
+
+**Show on video:**
+
+- [ ] A spinning textured cube renders inside the widget on Linux, macOS and Windows
+- [ ] Resizing and high-DPI work
+- [ ] Other widgets draw over and around it correctly
+
+### Step 338: 3D on SDL2: offscreen rendering copied into the canvas
+
+**Issue:** [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) `pushrod: [10.13] 3D on SDL2: offscreen rendering copied into the canvas`
+
+**Delivers:** On SDL2, render 3D offscreen (OpenGL or wgpu) and copy each frame into the widget, slower but safe.
+
+**Builds on:** step 335.
+
+**Show on video:**
+
+- [ ] The cube example runs on SDL2 through the fallback
+- [ ] Frame time is measured and documented
+
 ### Step 319: Theme for colors and metrics (future)
 
 **Issue:** [#74](https://github.com/KenSuenobu/rust-pushrod/issues/74) `pushrod: [8.1] Theme for colors and metrics (future)`
@@ -5754,4 +6028,18 @@ Ideas that are not scheduled. Each issue says what would have to change before i
 - [ ] A Pushrod form with a button and callback runs in the Hatari emulator
 - [ ] Size and speed measured and documented
 - [ ] Runs on real ST hardware
+
+### Step 352: Print preview, page setup and print dialogs
+
+**Issue:** [#788](https://github.com/KenSuenobu/rust-pushrod/issues/788) `extra-widgets: [7.14] Print preview, page setup and print dialogs`
+
+**Delivers:** Preview pages, choose paper and margins, and print, once Pushrod can print.
+
+**Reopens when:** printing exists. **Builds on:** Chassis v3 14.6 (printing), not yet in this document.
+
+**Show on video:**
+
+- [ ] Preview shows the pages the report will print
+- [ ] Page setup changes are reflected in the preview
+- [ ] Printing works on Linux, macOS and Windows
 

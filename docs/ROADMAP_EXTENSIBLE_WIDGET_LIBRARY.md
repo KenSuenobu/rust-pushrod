@@ -3482,6 +3482,11 @@ Backend crates (SDL2 now, SDL3 later) with no SDL in the core, a backend-neutral
 | 10.5 (#135) | SDL3 backend (pushrod-sdl3) | A second backend crate on SDL3, a drop-in replacement for pushrod-sdl2. | `enhancement`, `parallelizable`, `platform`, `rendering`, `size/M` | Y | N | M | `pushrod-sdl3/ (new crate)` |
 | 10.7 (#481) | Tray icon with Pushrod's own artwork and a Pushrod-drawn menu (SDL3) | A tray icon with Pushrod's artwork and a Pushrod-drawn menu, on the SDL3 backend. | `enhancement`, `future`, `platform`, `size/M` | Y | N | M | `src/desktop/tray.rs` (new), `pushrod-sdl3/src/tray.rs` (new) |
 | 10.8 (#482) | System notifications: one notify call that uses a toast when the window is visible and the system's notification when it isn't | One `notify` call: a toast while the window is visible, the system's notification while it isn't. | `enhancement`, `future`, `platform`, `size/M` | Y | N | M | `src/desktop/notify.rs` (new), `pushrod-sdl3/src/notify.rs` (new) |
+| 10.9 (#789) | Mesh primitive in the painter | Draw triangles with colors and an optional texture through the backend-neutral painter, on SDL2, SDL3 and the headless backend. | `core`, `enhancement`, `parallelizable`, `rendering`, `size/M` | Y | N | M | `src/paint.rs`, `pushrod-sdl2/src/painter.rs`, `pushrod-sdl3/src/painter.rs`, `src/backend/headless.rs` |
+| 10.10 (#790) | SDL canvas: draw with the SDL renderer inside a widget | A widget in each backend crate that hands code the SDL renderer, aimed at the widget's texture and clipped to it. | `core`, `enhancement`, `parallelizable`, `rendering`, `size/M` | Y | N | M | `pushrod-sdl2/src/sdl_canvas.rs (new)`, `pushrod-sdl3/src/sdl_canvas.rs (new)` |
+| 10.11 (#791) | pushrod-egui: egui inside a Pushrod widget | An adapter crate that runs an egui context in a widget, drawing through the mesh primitive and translating Pushrod input to egui. | `core`, `enhancement`, `parallelizable`, `rendering`, `size/M` | Y | N | M | `pushrod-egui (new crate)`, `examples/egui_panel.rs (new)` |
+| 10.12 (#792) | GPU canvas: 3D through SDL3's GPU API | A widget that renders 3D with SDL3's GPU API into its own texture, composed with the rest of the window without a copy. | `core`, `enhancement`, `parallelizable`, `rendering`, `size/L` | Y | N | L | `pushrod-sdl3/src/gpu_canvas.rs (new)`, `examples/gpu_cube.rs (new)` |
+| 10.13 (#793) | 3D on SDL2: offscreen rendering copied into the canvas | On SDL2, render 3D offscreen (OpenGL or wgpu) and copy each frame into the widget, slower but safe. | `core`, `enhancement`, `parallelizable`, `rendering`, `size/M` | Y | N | M | `pushrod-sdl2/src/gl_canvas.rs (new)` |
 
 ### 10.1 (#105): Drawing modes: live or outline feedback while moving and resizing
 
@@ -3702,6 +3707,120 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 **Documentation.** Add `pushrod-docs/docs/guides/tray-and-notifications.md` ("Tray icon and notifications", in **Guides**)
 
+
+**Canvases for other libraries and 3D** (added 2026-12-20): a mesh primitive in the painter (10.9), an SDL canvas in both backend crates (10.10), an egui adapter crate (10.11), a 3D canvas on SDL3's GPU API (10.12), and an offscreen 3D fallback on SDL2 (10.13). The core stays free of SDL: the canvases live in the backend crates and in `pushrod-egui`.
+
+### 10.9 (#789): Mesh primitive in the painter
+
+**Problem Statement.** Libraries such as egui produce triangle meshes. A mesh primitive lets them draw inside a Pushrod widget on every backend, including the headless one used in tests.
+
+**Solution / Scope.**
+
+- `Painter::draw_mesh(vertices, indices, texture)`: positions, colors and texture coordinates, clipped to the widget.
+- SDL2 and SDL3 draw it with the renderer's geometry call; the headless backend rasterises it in software for golden tests.
+- Textures for meshes are created and updated through the painter.
+
+**Acceptance Criteria.**
+
+- The same mesh draws identically on SDL2, SDL3 and headless (golden images)
+- Clipping to the widget holds
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod, SDL2 or SDL3
+
+**Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+
+### 10.10 (#790): SDL canvas: draw with the SDL renderer inside a widget
+
+**Problem Statement.** Existing SDL drawing code, and libraries that draw with the SDL renderer, should work inside a Pushrod window.
+
+**Solution / Scope.**
+
+- `SdlCanvas` in `pushrod-sdl2` and `pushrod-sdl3`: a draw callback receives the renderer with the widget's texture as its target, its size and scale factor.
+- On-demand and continuous redraw (continuous opts out of texture caching while it runs).
+- Pointer, keyboard and text input reach the callback's owner like any widget's; focus and Tab order work.
+- The headless backend draws a labelled placeholder.
+
+**Acceptance Criteria.**
+
+- SDL drawing code renders inside the widget on both backends
+- Continuous mode animates at the display rate
+- Input and focus behave like other widgets
+
+**Parallelism / Dependencies.** Parallelizable. None.
+
+**Technical Stack.** Rust, Pushrod, SDL2 or SDL3
+
+**Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+
+### 10.11 (#791): pushrod-egui: egui inside a Pushrod widget
+
+**Problem Statement.** Developers with egui code, or who want an immediate-mode panel inside a Pushrod app, should not have to choose one library.
+
+**Solution / Scope.**
+
+- `pushrod-egui` crate: an `EguiWidget` that runs an `egui::Context` each frame, draws its meshes and textures through 10.9, and translates pointer, keys, text, scroll and clipboard both ways.
+- High-DPI scale passed to egui; the cursor shapes egui asks for mapped to Pushrod's pointer shapes.
+- An example: an egui panel beside Pushrod widgets.
+
+**Acceptance Criteria.**
+
+- An egui demo window works inside a Pushrod widget, with text input and clipboard
+- It looks the same on SDL2 and SDL3
+
+**Parallelism / Dependencies.** Parallelizable. After 10.9 (#789).
+
+**Technical Stack.** Rust, Pushrod, SDL2 or SDL3, egui
+
+**Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+
+### 10.12 (#792): GPU canvas: 3D through SDL3's GPU API
+
+**Problem Statement.** Viewers, editors and tools need 3D inside an application window.
+
+**Solution / Scope.**
+
+- On `pushrod-sdl3`, create the renderer on a GPU device and expose it to a `GpuCanvas` callback, which records its own passes into the widget's texture; flush the renderer before GPU drawing, as SDL requires.
+- Shaders: the app supplies them in the formats the device asks for (SPIR-V, MSL, DXIL); an example ships a small cross-compiled set.
+- Depth buffer, resize, scale factor, continuous and on-demand redraw; input as for 10.10.
+- **Size L: split into device and texture setup, then the drawing callback, then the example.**
+
+**Acceptance Criteria.**
+
+- A spinning textured cube renders inside the widget on Linux, macOS and Windows
+- Resizing and high-DPI work
+- Other widgets draw over and around it correctly
+
+**Parallelism / Dependencies.** Parallelizable. After 10.10 (#790) and the SDL3 backend (10.5, #135).
+
+**Technical Stack.** Rust, Pushrod, SDL2 or SDL3
+
+**Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
+
+
+### 10.13 (#793): 3D on SDL2: offscreen rendering copied into the canvas
+
+**Problem Statement.** SDL2 apps can't safely mix raw OpenGL with SDL's renderer, but some still need a 3D view.
+
+**Solution / Scope.**
+
+- A `GlCanvas` fallback: render into an offscreen OpenGL framebuffer (or a wgpu texture) on a separate context, read back, and upload into the widget's texture each frame.
+- Documented as slower than the SDL3 GPU canvas, with guidance on when to move to SDL3.
+
+**Acceptance Criteria.**
+
+- The cube example runs on SDL2 through the fallback
+- Frame time is measured and documented
+
+**Parallelism / Dependencies.** Parallelizable. After 10.10 (#790).
+
+**Technical Stack.** Rust, Pushrod, SDL2 or SDL3
+
+**Documentation.** Add `pushrod-docs/docs/guides/canvases.md` ("Canvases: SDL, egui and 3D", in **Guides**).
 
 ## Epic 11: Chassis: code editor (chassis-code-editor) (#141)
 
