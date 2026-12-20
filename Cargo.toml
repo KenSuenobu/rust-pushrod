@@ -1,6 +1,6 @@
 [package]
 name = "pushrod"
-version = "1.0.50"
+version = "1.0.51"
 authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 edition.workspace = true
 rust-version.workspace = true
@@ -21,7 +21,7 @@ include = [
 ]
 
 [workspace]
-members = ["pushrod-widgets", "pushrod-extra-widgets", "pushrod-sdl2", "pushrod-sdl3", "pushrod-doc-samples", "pushrod-showcase", "pushrod-extra-showcase", "chassis", "chassis-code-editor", "examples/widget-library", "examples/chassis-showcase", "examples/chassis-showcase/import", "examples/chassis/hello", "examples/chassis/quiz", "examples/chassis/dice"]
+members = ["pushrod-widgets", "pushrod-extra-widgets", "pushrod-sdl2", "pushrod-sdl3", "pushrod-doc-samples", "pushrod-showcase", "pushrod-extra-showcase", "chassis", "chassis-code-editor", "examples/widget-library", "examples/chassis-showcase", "examples/chassis-showcase/import", "examples/chassis/hello", "examples/chassis/temperature", "examples/chassis/temperature/make-resources", "examples/chassis/quiz", "examples/chassis/dice"]
 
 [workspace.package]
 edition = "2024"

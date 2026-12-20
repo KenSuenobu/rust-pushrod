@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.51] - 2026-12-19
+
+### Added
+
+- [#209] Chassis example: a Temperature converter with linked Celsius, Fahrenheit, and slider [kenji]
+
 ## [1.0.50] - 2026-12-19
 
 ### Added
