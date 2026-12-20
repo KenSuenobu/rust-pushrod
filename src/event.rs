@@ -429,6 +429,10 @@ pub enum EngineEventKind {
     ActionChanged,
     /// See [`EngineEvent::ActionInvoked`].
     ActionInvoked,
+    /// See [`EngineEvent::FormActionBound`].
+    FormActionBound,
+    /// See [`EngineEvent::FormActionUnbound`].
+    FormActionUnbound,
     /// See [`EngineEvent::DragStarted`].
     DragStarted,
     /// See [`EngineEvent::DragEnded`].
@@ -867,6 +871,24 @@ pub enum EngineEvent {
         /// The action that was triggered.
         action: ActionId,
     },
+    /// Loading a form bound a `Widget`'s `action` name to a registered action.  Sent after
+    /// [`EngineEvent::FormLoaded`].
+    FormActionBound {
+        /// The form's name.
+        form: String,
+        /// The `Widget` that was bound.
+        widget: WidgetId,
+        /// The action it was bound to.
+        action: ActionId,
+    },
+    /// Loading a form found an `action` name no registered action has.  Sent once per name,
+    /// however many widgets carry it.
+    FormActionUnbound {
+        /// The form's name.
+        form: String,
+        /// The unknown action name.
+        name: String,
+    },
     /// A drag began: the pointer moved past the threshold from a press on a drag source.
     DragStarted {
         /// The `Widget` registered as the drag source.
@@ -1249,6 +1271,8 @@ impl EngineEvent {
             EngineEvent::ActionAdded { .. } => EngineEventKind::ActionAdded,
             EngineEvent::ActionChanged { .. } => EngineEventKind::ActionChanged,
             EngineEvent::ActionInvoked { .. } => EngineEventKind::ActionInvoked,
+            EngineEvent::FormActionBound { .. } => EngineEventKind::FormActionBound,
+            EngineEvent::FormActionUnbound { .. } => EngineEventKind::FormActionUnbound,
             EngineEvent::DragStarted { .. } => EngineEventKind::DragStarted,
             EngineEvent::DragMoved { .. } => EngineEventKind::DragMoved,
             EngineEvent::DragEnded { .. } => EngineEventKind::DragEnded,

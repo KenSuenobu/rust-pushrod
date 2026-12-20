@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.58] - 2026-12-20
+
+### Added
+
+- [#67] Bind actions by name from form files: an `action` property binds at load, unknown names are reported once [kenji]
+
 ## [1.0.57] - 2026-12-20
 
 ### Added

@@ -53,6 +53,8 @@ fn sample_file() -> FormFile {
     ok.height = 24;
     ok.properties
         .push(Property::named("text", FormValue::Text("OK".into())));
+    ok.properties
+        .push(Property::named("action", FormValue::Text("confirm".into())));
     let ok = file.add_object(Some(root), ok);
 
     file.add_form("main", root);

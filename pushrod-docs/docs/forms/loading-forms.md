@@ -73,6 +73,7 @@ The runnable version is `pushrod-widgets/examples/form.rs`: `cargo run -p pushro
 | `form.widget(main::OK_BUTTON)` | The widget for a generated [`FormIndex` constant](./generate-id-constants-from-a-form-file.md), or `None` |
 | `form.named("OK_BUTTON")` | The widget for a name in the file's symbol table, or `None` |
 | `form.action("save")` | The number of an action symbol, or `None` |
+| `form.action_names()`, `form.unbound_actions()` | The widgets with an `action` name, and the names no action had: see [Bind actions by name](./bind-actions-by-name-from-form-files.md) |
 | `form.name()`, `form.len()` | The form's name and how many widgets it created |
 
 `Engine::load_form_into(parent, &file, name)` loads the form as a child of another widget (a tab page, a container) instead of the window's root.
@@ -116,6 +117,8 @@ Loading is **all or nothing**: every widget is built before any is added, so a f
 ## Engine event
 
 A successful load queues `EngineEvent::FormLoaded { form, root, widgets }` after the `WidgetAdded` events of the form's widgets. See [Engine events](../events/engine-events.md).
+
+Widgets with an `action` property are bound to the registered action of that name, which queues `FormActionBound` (and `FormActionUnbound` once per unknown name); see [Bind actions by name](./bind-actions-by-name-from-form-files.md).
 
 ## See also
 

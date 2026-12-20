@@ -17,6 +17,7 @@
 //! with `pushrod::form::codegen::write_ids`; the example loads the form headlessly and clicks the
 //! OK button.  Run it with `cargo run -p pushrod-widgets --example form`.
 
+use pushrod::action::Action;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::event::EngineEvent;
@@ -47,6 +48,11 @@ fn main() {
             log.push(format!("loaded form {form} with {widgets} widgets"));
         }
     });
+
+    // The OK button's `action` property names `confirm`: loading binds it to this action.
+    let confirm = engine.add_action(Action::new("Confirm").named("confirm"));
+
+    engine.on_action(confirm, |log, _ui| log.push("confirm action ran".into()));
 
     let form = engine
         .load_form(&sample_file(), "main")

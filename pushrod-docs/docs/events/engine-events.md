@@ -62,6 +62,8 @@ flowchart TD
 | `AccessibilityChanged { active }` | Assistive technology (a screen reader) started (`true`) or stopped (`false`) using the window; the accessibility tree is built only while active. See [Accessibility](../concepts/accessibility.md). |
 | `AccessActionPerformed { id, action }` | An accessibility action (`Click`, `Focus`, `SetValue`, `SetText`) was performed on the widget `id`. |
 | `FormLoaded { form, root, widgets }` | A form was loaded with `Engine::load_form`; `root` is the widget made from the form's root object and `widgets` is how many widgets it created. See [Loading forms](../forms/loading-forms.md). |
+| `FormActionBound { form, widget, action }` | Loading a form bound the widget's `action` name to a registered action. See [Bind actions by name](../forms/bind-actions-by-name-from-form-files.md). |
+| `FormActionUnbound { form, name }` | Loading a form found an `action` name no registered action has; sent once per name. |
 | `ResourcesLoaded { sets }` | Resource sets were given to the engine with `Engine::set_resources`. See [Resources](../forms/resources.md). |
 | `ResourcesFreed { sets }` | The engine's resource sets were replaced or cleared. |
 | `ActionAdded { action }` | An [action](./actions-and-keyboard-shortcuts.md) was registered with `add_action`. |
