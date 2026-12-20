@@ -284,6 +284,10 @@ The Chassis MVP is a version in which a developer can:
 6. Manage the resource file's strings, images, icons, and files, and use them from widgets and code by
    typed ID.
 7. Save, build, and run the application from Chassis.
+8. Do all of that quickly: **the 60-second test** (new project → drop a button and a label → double-click
+   the button → type `label.set_text("Hello")` → F5 → the click works, in under a minute of the user's
+   steps, with no terminal). Added 2026-12-20 after the MVP shipped; measured and enforced in CI by
+   [V3 22.1](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basic-and-delphi-feel) ([#621](https://github.com/KenSuenobu/rust-pushrod/issues/621)).
 
 **Release.** Pushrod 1.0 ships first, on its own, and the Chassis MVP follows on Pushrod 1.1, which
 adds the standard widgets it needs (decided 2026-12-13, replacing the plan of 2026-12-09 to release

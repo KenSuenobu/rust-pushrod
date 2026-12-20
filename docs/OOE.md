@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v2 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**320 steps:** 305 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**330 steps:** 315 issues and 15 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -32,7 +32,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22), plus fixes 322 and 323 | Property inspector, events menu and indicators, handler creation, and the code view. |
 | [Part 11: Chassis M5: build, run, and release (MVP)](#part-11-chassis-m5-build-run-and-release-mvp) | 199 to 204 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
 | [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
-| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
+| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38), plus 324 to 333 (10) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
 | [Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-14-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 252 to 282 (31) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
 | [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 283 to 303 (21) | Specialized views and assistants in `pushrod-extra-widgets`. |
 | [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
@@ -264,7 +264,7 @@ Not needed by the core or the Chassis MVP. Each is an addition, so it ships in a
 | 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | Combo box |
 | 255 | ✅ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | Extra widgets gallery example |
 
-The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining backlog) is unchanged.
+The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining backlog) is unchanged, except that Chassis v2 now starts with **RAD ease** (steps 324 to 330, 332 and 333, then 331 after step 235): the 60-second test first, then the image list and icons, forms from structs, handler recipes, sample data at design time, and the Showcase in the browser.
 
 ## Step index
 
@@ -535,7 +535,16 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | --- | --- | --- | --- | --- |
 | 214 | ✅ [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98) | 9.6 · `pushrod` | ? | Property bindings: keep two properties in sync |
 | 215 | ✅ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area |
-| 216 | ⬜ [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | 2.22 · `pushrod` | ? | Link label |
+| 324 | ⬜ [#621](https://github.com/KenSuenobu/rust-pushrod/issues/621) | 22.1 · `chassis` | N | The 60-second test: from a new project to a running click in under a minute (*RAD ease*) |
+| 325 | ⬜ [#622](https://github.com/KenSuenobu/rust-pushrod/issues/622) | 22.2 · `pushrod` | Y | Image list and a bundled icon set (*RAD ease*) |
+| 326 | ⬜ [#623](https://github.com/KenSuenobu/rust-pushrod/issues/623) | 22.3 · `chassis` | N | Icon picker in the inspector (*RAD ease*) |
+| 327 | ⬜ [#625](https://github.com/KenSuenobu/rust-pushrod/issues/625) | 22.5 · `pushrod` | Y | `#[derive(Form)]`: a form from a Rust struct (*RAD ease*) |
+| 328 | ⬜ [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) | 22.6 · `chassis` | N | New form from a struct (*RAD ease*) |
+| 329 | ⬜ [#627](https://github.com/KenSuenobu/rust-pushrod/issues/627) | 22.7 · `chassis` | Y | Handler recipes in the Code tab (*RAD ease*) |
+| 330 | ⬜ [#628](https://github.com/KenSuenobu/rust-pushrod/issues/628) | 22.8 · `chassis` | Y | Sample data at design time (*RAD ease*) |
+| 332 | ⬜ [#629](https://github.com/KenSuenobu/rust-pushrod/issues/629) | 22.9 · `pushrod` | Y | The Showcase in the browser: an experimental WebAssembly build (*RAD ease*) |
+| 333 | ⬜ [#630](https://github.com/KenSuenobu/rust-pushrod/issues/630) | 22.10 · `pushrod` | N | Try Pushrod in your browser: the web Showcase on the docs site (*RAD ease*) |
+| 216 | ✅ [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | 2.22 · `pushrod` | ? | Link label |
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |
 | 218 | ✅ [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | 6.8 · `pushrod` | ? | Bind actions by name from form files |
 | 219 | ⬜ [#107](https://github.com/KenSuenobu/rust-pushrod/issues/107) | 10.3 · `pushrod` | ? | no_std + alloc core crate (dropped: closed as not planned) |
@@ -555,6 +564,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 233 | ⬜ [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) | 3.10 · `chassis` | ? | Visual form inheritance |
 | 234 | ⬜ [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) | 3.11 · `chassis` | ? | Accessibility and usability checks |
 | 235 | ⬜ [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) | 4.6 · `chassis` | ? | Data bindings in the inspector |
+| 331 | ⬜ [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) | 22.4 · `chassis` | N | Behaviors without code: common actions chosen in the inspector (*RAD ease*) |
 | 236 | ⬜ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | Code intelligence with rust-analyzer |
 | 237 | ⬜ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | Backend choice: SDL2 or SDL3 |
 | 238 | ⬜ [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | 9.1 · `chassis` | ? | Command catalog: every designer command by name, with typed arguments |
@@ -3978,6 +3988,143 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [x] Editing, selection, clipboard, undo
 - [x] Smooth with 10,000 lines
 
+#### RAD ease: the Visual Basic and Delphi feel (pulled forward, 2026-12-20)
+
+From [Chassis v3 Epic 22](../ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basic-and-delphi-feel). The 60-second test comes first: what it finds is fixed before the rest of v2. Step 331 (behaviors without code) comes after step 235, which it needs.
+
+### Step 324: The 60-second test: from a new project to a running click in under a minute
+
+**Issue:** [#621](https://github.com/KenSuenobu/rust-pushrod/issues/621) `chassis: [22.1] The 60-second test: from a new project to a running click in under a minute`
+
+**Delivers:** A timed, scripted walkthrough of the Visual Basic loop, checked in CI, with every friction it finds filed and fixed.
+
+**Builds on:** step 200, step 205, step 164.
+
+**Show on video:**
+
+- [ ] The loop is written down as the test on the docs site
+- [ ] The UI test runs in CI and reports the time of each stage
+- [ ] The user's steps take under 60 seconds; build time is reported separately
+- [ ] Every friction found is filed as an issue and listed
+
+### Step 325: Image list and a bundled icon set
+
+**Issue:** [#622](https://github.com/KenSuenobu/rust-pushrod/issues/622) `pushrod: [22.2] Image list and a bundled icon set`
+
+**Delivers:** A non-visual image list resource that buttons, menus, toolbars, lists and trees take icons from by name, and a permissively licensed icon set bundled with Pushrod.
+
+**Builds on:** step 31, step 67, step 69.
+
+**Show on video:**
+
+- [ ] An image list loads from the resource file and supplies icons by name to buttons, menus, toolbars, lists and trees
+- [ ] The icon set's license is included and passes `cargo-deny`
+- [ ] Icons follow the text color in light, dark and disabled states
+- [ ] A Showcase page lists every icon by name
+
+### Step 326: Icon picker in the inspector
+
+**Issue:** [#623](https://github.com/KenSuenobu/rust-pushrod/issues/623) `chassis: [22.3] Icon picker in the inspector`
+
+**Delivers:** Choose an icon for a button, menu item or toolbar item from the bundled set or the project's image lists, with search, in the inspector.
+
+**Builds on:** step 325, step 190.
+
+**Show on video:**
+
+- [ ] Picking an icon sets the property and shows it on the design surface
+- [ ] Search finds icons by name
+- [ ] Only the icons used are added to the project's image list
+- [ ] The picker matches its mockup
+
+### Step 327: `#[derive(Form)]`: a form from a Rust struct
+
+**Issue:** [#625](https://github.com/KenSuenobu/rust-pushrod/issues/625) `pushrod: [22.5] `#[derive(Form)]`: a form from a Rust struct`
+
+**Delivers:** Derive an edit form from a struct: a labelled field per member chosen from its type, validation from the type, and two-way binding to the value.
+
+**Builds on:** step 151.
+
+**Show on video:**
+
+- [ ] A struct with text, number, bool, enum and optional members gets a working edit form with one derive
+- [ ] Edits update the value; invalid input shows field errors and keeps OK disabled
+- [ ] Unsupported types fail at compile time with a clear message
+- [ ] Example and documentation page published
+
+### Step 328: New form from a struct
+
+**Issue:** [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) `chassis: [22.6] New form from a struct`
+
+**Delivers:** File → New form from struct… lists the project's structs and lays out an editable form for the one chosen, the designer's version of `#[derive(Form)]`.
+
+**Builds on:** step 327, step 168.
+
+**Show on video:**
+
+- [ ] A struct in the project becomes an editable form in two clicks
+- [ ] The form builds, runs and edits the struct's value
+- [ ] Unsupported members are listed and skipped
+- [ ] The dialog matches its mockup
+
+### Step 329: Handler recipes in the Code tab
+
+**Issue:** [#627](https://github.com/KenSuenobu/rust-pushrod/issues/627) `chassis: [22.7] Handler recipes in the Code tab`
+
+**Delivers:** A searchable library of task-sized handler recipes (open a file and load it, fill a list, start a timer, confirm before closing), inserted with the widget names filled in.
+
+**Builds on:** step 191.
+
+**Show on video:**
+
+- [ ] A recipe inserts compiling code with the form's widget names filled in
+- [ ] Search finds recipes by words in the title and explanation
+- [ ] The first set of about 20 recipes builds in CI against a test form
+- [ ] The recipes browser matches its mockup
+
+### Step 330: Sample data at design time
+
+**Issue:** [#628](https://github.com/KenSuenobu/rust-pushrod/issues/628) `chassis: [22.8] Sample data at design time`
+
+**Delivers:** Lists, tables and trees show rows in the designer from a sample-data file, so a form looks real while it is designed; live rows from a data source follow when data-aware binding (14.4) exists.
+
+**Builds on:** step 189, step 168.
+
+**Show on video:**
+
+- [ ] A table shows rows from a sample-data file in the designer
+- [ ] Generated sample data is fictional and passes `scripts/check_sample_data.py`
+- [ ] Sample data isn't shipped in the built application unless chosen
+- [ ] The inspector setting matches its mockup
+
+### Step 332: The Showcase in the browser: an experimental WebAssembly build
+
+**Issue:** [#629](https://github.com/KenSuenobu/rust-pushrod/issues/629) `pushrod: [22.9] The Showcase in the browser: an experimental WebAssembly build`
+
+**Delivers:** Build the Pushrod Showcase for the web with SDL through Emscripten, so anyone can try Pushrod in a browser tab; experimental, and documented as such.
+
+**Builds on:** step 78.
+
+**Show on video:**
+
+- [ ] The Showcase builds for the web in CI
+- [ ] It runs in current Chrome, Firefox and Safari, with the differences listed on its pages
+- [ ] No change to the public API (`cargo semver-checks` passes)
+
+### Step 333: Try Pushrod in your browser: the web Showcase on the docs site
+
+**Issue:** [#630](https://github.com/KenSuenobu/rust-pushrod/issues/630) `pushrod: [22.10] Try Pushrod in your browser: the web Showcase on the docs site`
+
+**Delivers:** Publish the web Showcase (22.9) on the documentation site, link it from the README, and keep it current with each release.
+
+**Builds on:** step 332, step 3.
+
+**Show on video:**
+
+- [ ] The web Showcase is published with the docs site from the release tag
+- [ ] The README and docs home link to it
+- [ ] The experimental note and install link are on the page
+
 ### Step 216: Link label
 
 **Issue:** [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) `pushrod: [2.22] Link label`
@@ -3990,9 +4137,9 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 **Show on video:**
 
-- [ ] Click, Return, and Space activate
-- [ ] URL targets open the system browser unless the callback cancels
-- [ ] Hover cursor and focus outline
+- [x] Click, Return, and Space activate
+- [x] URL targets open the system browser unless the callback cancels
+- [x] Hover cursor and focus outline
 
 ### Step 217: Multiple windows: separate OS windows, each with its own engine
 
@@ -4259,6 +4406,21 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 - [ ] Bindings round-trip through the resource file
 - [ ] Bound properties marked in the inspector
 
+### Step 331: Behaviors without code: common actions chosen in the inspector
+
+**Issue:** [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) `chassis: [22.4] Behaviors without code: common actions chosen in the inspector`
+
+**Delivers:** Give an event a behavior from a short list (show a form, close, show a message, set a property, run an action) without writing code; Chassis generates readable Rust for it.
+
+**Builds on:** step 218, step 235, step 195.
+
+**Show on video:**
+
+- [ ] A button opens a second form, and another closes it, with no code written
+- [ ] Behaviors round-trip through the resource file
+- [ ] "Convert to code" produces a working, commented handler that replaces the behavior
+- [ ] Behaviors and handlers are told apart on the design surface and in the Events tab
+
 ### Step 236: Code intelligence with rust-analyzer
 
 **Issue:** [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) `chassis: [5.8] Code intelligence with rust-analyzer`
@@ -4490,7 +4652,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 ### Step 251: Checkpoint: Chassis v2 released
 
-**Video:** Show the v2 features, including switching a project between the SDL2 and SDL3 backends, the file chooser setting, and a Flatpak build.
+**Video:** Run the 60-second test, then show the v2 features, including switching a project between the SDL2 and SDL3 backends, the file chooser setting, and a Flatpak build.
 
 ## Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)
 

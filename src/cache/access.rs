@@ -60,6 +60,9 @@ impl WidgetCache {
 
         match action {
             AccessAction::Click => {
+                // As `trigger_action` does: the application hears of the activation first, then
+                // the widget is told.
+                ctx.emit(Event::Activated { id });
                 self.send(id, &Event::Activated { id }, EventPhase::Target, &mut ctx);
             }
             AccessAction::Focus => {

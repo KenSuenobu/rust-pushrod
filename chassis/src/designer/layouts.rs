@@ -475,12 +475,13 @@ pub enum FormSlot {
 /// [`FormSlot::Pair`] for the rest, which are fields that need a label.
 pub fn form_slot(type_name: &str) -> FormSlot {
     const FIELD: [&str; 2] = ["pushrod.check_box", "pushrod.radio_button"];
-    const FULL: [&str; 11] = [
+    const FULL: [&str; 12] = [
         "pushrod.text",
         "pushrod.boxed_label",
         "pushrod.separator",
         "pushrod.button",
         "pushrod.image_button",
+        "pushrod.link_label",
         "pushrod.glyph_button",
         "pushrod.image",
         "pushrod.icon",

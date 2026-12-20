@@ -139,6 +139,8 @@ pub struct WidgetCache {
     /// Whether the clipboard held text when the engine last checked.
     clipboard_has_text: bool,
     clipboard_write: Option<String>,
+    /// The URL a `Widget` asked to open, until the engine opens it (or a callback cancels it).
+    open_url: Option<String>,
     primary_write: Option<String>,
     /// Whether Caps Lock is on, for [`EventCtx::caps_lock`].
     caps_lock: bool,
@@ -235,6 +237,7 @@ impl WidgetCache {
             clipboard_has_text: false,
             primary_requests: Vec::new(),
             clipboard_write: None,
+            open_url: None,
             primary_write: None,
             caps_lock: false,
             primary_selection: false,
@@ -480,6 +483,15 @@ impl WidgetCache {
     /// The text, or `None` if nothing was copied.
     pub fn take_clipboard_write(&mut self) -> Option<String> {
         self.clipboard_write.take()
+    }
+
+    /// Takes the URL a `Widget` asked to open since the last call.
+    ///
+    /// # Returns
+    ///
+    /// The URL, or `None` if none is waiting (or a callback cancelled it).
+    pub fn take_open_url(&mut self) -> Option<String> {
+        self.open_url.take()
     }
 
     /// Returns the cache policy of the backend the cache paints with.
@@ -1115,6 +1127,10 @@ impl WidgetCache {
 
         if let Some(text) = ctx.take_clipboard_write() {
             self.clipboard_write = Some(text);
+        }
+
+        if let Some(url) = ctx.take_open_url() {
+            self.open_url = Some(url);
         }
 
         if let Some(outline) = ctx.take_drag_outline() {
