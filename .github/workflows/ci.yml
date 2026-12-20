@@ -279,6 +279,12 @@ jobs:
           git diff --exit-code -- examples/chassis/dice/src/generated
           cargo run -p chassis -- check examples/chassis/dice
           cargo test -p chassis-dice
+      - name: Regenerate the Tip calculator example's code with chassis generate; it must match what is checked in
+        run: |
+          cargo run -p chassis -- generate examples/chassis/tip-calculator
+          git diff --exit-code -- examples/chassis/tip-calculator/src/generated
+          cargo run -p chassis -- check examples/chassis/tip-calculator
+          cargo test -p chassis-tip-calculator
       - name: Tour every Chassis Showcase page and compare with pushrod-showcase/tests/golden
         env:
           SDL_VIDEODRIVER: x11
