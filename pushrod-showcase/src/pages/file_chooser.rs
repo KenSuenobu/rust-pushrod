@@ -47,6 +47,10 @@ impl Page for FileChooserPage {
         "A modal Open or Save dialog drawn by Pushrod: browse folders, filter the list, and get the chosen path, or nothing on Cancel."
     }
 
+    fn browser_note(&self) -> Option<&'static str> {
+        Some(crate::web::FILES)
+    }
+
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 150));
 

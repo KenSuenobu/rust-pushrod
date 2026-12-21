@@ -111,6 +111,10 @@ impl Page for SystemPreferencesPage {
         "The system's high contrast, reduced motion, text size, and dark mode; each can be ignored."
     }
 
+    fn browser_note(&self) -> Option<&'static str> {
+        Some(crate::web::PREFERENCES)
+    }
+
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(
             ui,

@@ -543,7 +543,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 328 | ⬜ [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) | 22.6 · `chassis` | N | New form from a struct (*RAD ease*) |
 | 329 | ✅ [#627](https://github.com/KenSuenobu/rust-pushrod/issues/627) | 22.7 · `chassis` | Y | Handler recipes in the Code tab (*RAD ease*) |
 | 330 | ✅ [#628](https://github.com/KenSuenobu/rust-pushrod/issues/628) | 22.8 · `chassis` | Y | Sample data at design time (*RAD ease*) |
-| 332 | ⬜ [#629](https://github.com/KenSuenobu/rust-pushrod/issues/629) | 22.9 · `pushrod` | Y | The Showcase in the browser: an experimental WebAssembly build (*RAD ease*) |
+| 332 | ✅ [#629](https://github.com/KenSuenobu/rust-pushrod/issues/629) | 22.9 · `pushrod` | Y | The Showcase in the browser: an experimental WebAssembly build (*RAD ease*) |
 | 333 | ⬜ [#630](https://github.com/KenSuenobu/rust-pushrod/issues/630) | 22.10 · `pushrod` | N | Try Pushrod in your browser: the web Showcase on the docs site (*RAD ease*) |
 | 216 | ✅ [#126](https://github.com/KenSuenobu/rust-pushrod/issues/126) | 2.22 · `pushrod` | ? | Link label |
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | Multiple windows: separate OS windows, each with its own engine |

@@ -13,7 +13,9 @@
 // limitations under the License.
 
 //! Build script: reads each page's source file and writes the text of its `build` function
-//! to `$OUT_DIR/page_sources.rs`, so the source view shows code that cannot go stale.
+//! to `$OUT_DIR/page_sources.rs`, so the source view shows code that cannot go stale.  For the
+//! browser (`wasm32-unknown-emscripten`) it also tells the linker which Emscripten ports to use
+//! and which files to put in the page's file system.
 
 #[path = "src/extract.rs"]
 mod extract;
@@ -22,9 +24,52 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::{env, fs};
 
+/// The Emscripten linker settings of the browser build: the SDL2, SDL2_ttf and SDL2_image ports
+/// (PNG only), a heap that grows, and a stack large enough for the widget tree.
+const EMSCRIPTEN_LINK_ARGS: [&str; 6] = [
+    "-sUSE_SDL=2",
+    "-sUSE_SDL_TTF=2",
+    "-sUSE_SDL_IMAGE=2",
+    "-sSDL2_IMAGE_FORMATS=[\"png\"]",
+    "-sALLOW_MEMORY_GROWTH=1",
+    "-sSTACK_SIZE=5MB",
+];
+
+/// Links the browser build: the Emscripten ports, and the repository's `assets` folder embedded
+/// at the same path, where the pages that show pictures read them.  Embedded, not preloaded: Cargo
+/// keeps only the `.js` and `.wasm` files emcc writes, not a separate `.data` file.
+///
+/// # Arguments
+///
+/// * `manifest` - This crate's folder.
+fn link_for_the_browser(manifest: &Path) {
+    // The same path the pages name (`CARGO_MANIFEST_DIR/../assets/...`), with `..` taken off
+    // lexically as the browser's file system does; not canonicalized, as that may follow links.
+    let assets = manifest
+        .parent()
+        .expect("the repository's folder")
+        .join("assets");
+    let assets = assets.to_str().expect("assets path is UTF-8");
+
+    println!("cargo:rerun-if-changed={assets}");
+
+    for arg in EMSCRIPTEN_LINK_ARGS {
+        println!("cargo:rustc-link-arg-bins={arg}");
+    }
+
+    println!("cargo:rustc-link-arg-bins=--embed-file");
+    println!("cargo:rustc-link-arg-bins={assets}@{assets}");
+}
+
 fn main() {
-    let pages =
-        Path::new(&env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR")).join("src/pages");
+    let manifest =
+        Path::new(&env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR")).to_path_buf();
+
+    if env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "emscripten") {
+        link_for_the_browser(&manifest);
+    }
+
+    let pages = manifest.join("src/pages");
     let mut files: Vec<_> = fs::read_dir(&pages)
         .expect("src/pages")
         .filter_map(|entry| entry.ok().map(|e| e.path()))

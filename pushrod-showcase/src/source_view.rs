@@ -149,6 +149,7 @@ pub fn code_view(text: &str) -> CustomPaint<Code> {
                     'a' => code.selected = true,
                     'c' => {
                         ctx.set_clipboard_text(code.text.clone());
+                        crate::web::copy_to_browser_clipboard(&code.text);
                         ctx.emit(Event::Activated { id: *id });
                     }
                     _ => return Propagation::Continue,
@@ -223,6 +224,7 @@ pub fn copy_button() -> CustomPaint<CopyState> {
             ..
         } => {
             ctx.set_clipboard_text(state.text.clone());
+            crate::web::copy_to_browser_clipboard(&state.text);
             ctx.emit(Event::Activated { id: *id });
             state.copied = true;
             Propagation::Stop

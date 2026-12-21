@@ -20,6 +20,8 @@ Run it from the repository root:
 cargo run -p pushrod-showcase
 ```
 
+It also builds for the browser, as an experimental WebAssembly build: see [The Showcase in the browser](../platforms/web.md).
+
 ## Using it
 
 - **Click a page** in the list to open it. The selected page stays pressed.
@@ -243,6 +245,7 @@ registry.register(hello::HelloPage);
 | `name` | The button label in the list, and the key the last page is remembered by. Names must be unique; registering a duplicate panics. |
 | `group` | The heading the page is listed under. |
 | `description` | The line under the title. Search matches it too. |
+| `browser_note` | Optional. What differs on the page in the browser, shown under the description in the [web build](../platforms/web.md); the default is `None`. |
 | `build` | Adds the page's widgets and returns the root. Give the root a fixed size so the area knows how far to scroll. |
 | `handle_event` | Optional. Reacts to an event while the page is showing: a width slider, or a button that opens a dialog. |
 | `leave` | Optional. Runs just before the page's widgets are removed, so a page can give back what it borrowed. |

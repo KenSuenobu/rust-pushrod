@@ -18,10 +18,13 @@
 //! * `--tour` visits every page headless and compares it with its golden image.
 //! * `--tour --update-golden` rewrites the golden images.
 //! * `--screenshots <dir>` writes one image per page, for the documentation site.
+//!
+//! In the browser (`wasm32-unknown-emscripten` with the `web` feature) the window is the page's
+//! canvas, and its loop is handed to the browser (see `pushrod_showcase::web`).
 
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
-use pushrod_showcase::backend::{self, WindowSettings};
+use pushrod_showcase::backend::WindowSettings;
 use pushrod_showcase::shell::{self, ShowcaseState, WINDOW_H, WINDOW_W};
 use pushrod_showcase::tour::{self, Command};
 use std::process::ExitCode;
@@ -91,7 +94,12 @@ fn open_window() -> Result<(), pushrod::error::Error> {
 
     let state = shell::build(&mut engine, pushrod_showcase::settings::default_path());
 
-    backend::run(engine, settings, state)?;
+    // In the browser, `main` returns once the page's main loop is set up.
+    #[cfg(target_os = "emscripten")]
+    pushrod_showcase::web::run(engine, settings, state)?;
+
+    #[cfg(not(target_os = "emscripten"))]
+    pushrod_showcase::backend::run(engine, settings, state)?;
 
     Ok(())
 }

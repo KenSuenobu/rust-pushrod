@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.65] - 2026-12-21
+
+### Added
+
+- [#629] Experimental web build of the Showcase on SDL2 through Emscripten [kenji]
+
 ## [1.0.64] - 2026-12-20
 
 ### Added

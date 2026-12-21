@@ -453,6 +453,36 @@ jobs:
       - name: Package and build every published crate
         run: cargo publish --workspace --dry-run
 
+  web-showcase:
+    # The experimental browser build of the Showcase (issue #629): SDL2 through Emscripten, for
+    # wasm32-unknown-emscripten. It proves the path, it doesn't promise support; the page is kept
+    # as the `web-showcase` artifact. See pushrod-docs/docs/platforms/web.md.
+    name: Web Showcase (wasm32-unknown-emscripten, experimental)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SDL2 (the browser notes are tested on the desktop first)
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-emscripten
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web-showcase
+      - name: The pages' browser notes and the clipboard script, with the web feature on the desktop
+        run: cargo test -p pushrod-showcase --features web
+      - name: Build the Showcase for the browser and gather the page
+        run: scripts/build_web_showcase.sh web-showcase
+      - name: Upload the page
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-showcase
+          path: web-showcase/
+          if-no-files-found: error
+
   sample-data:
     name: Sample data (no real e-mail addresses or home paths)
     runs-on: ubuntu-24.04

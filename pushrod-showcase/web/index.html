@@ -1,0 +1,122 @@
+<!doctype html>
+<!--
+  Pushrod
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+  The page of the experimental browser build of the Pushrod Showcase (issue #629).
+  scripts/build_web_showcase.sh copies it next to pushrod-showcase.js and pushrod-showcase.wasm.
+  Drawn flat, as DESIGN_PHILOSOPHY.md asks: no bevels, gradients, shadows, or rounded corners.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pushrod Showcase (experimental web build)</title>
+    <style>
+      :root {
+        --page: #ececec;
+        --ink: #202020;
+        --muted: #646464;
+        --rule: #bebebe;
+        --note: #285aa0;
+        --gap: 8px;
+      }
+
+      body {
+        margin: 0;
+        padding: var(--gap);
+        background: var(--page);
+        color: var(--ink);
+        font-family: sans-serif;
+        font-size: 14px;
+      }
+
+      .heading {
+        margin: 0 0 var(--gap);
+        font-size: 18px;
+      }
+
+      .note {
+        margin: 0 0 var(--gap);
+        color: var(--note);
+      }
+
+      .status {
+        margin: 0 0 var(--gap);
+        color: var(--muted);
+      }
+
+      .canvas {
+        display: block;
+        border: 1px solid var(--rule);
+        background: #ffffff;
+      }
+
+      .differences {
+        margin: var(--gap) 0 0;
+        padding-left: calc(var(--gap) * 2);
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <h1 class="heading">Pushrod Showcase</h1>
+    <p class="note">
+      This is an <strong>experimental</strong> WebAssembly build: SDL2 through Emscripten.
+      To use Pushrod for real, install it on your computer:
+      <a href="https://pushrod.nobudata.com/getting-started/installation">Installation</a>.
+    </p>
+    <p class="status" id="status">Loading...</p>
+    <canvas class="canvas" id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+    <ul class="differences">
+      <li>Files: no native file chooser and no files from your computer.</li>
+      <li>Windows: one window, drawn in this canvas.</li>
+      <li>Clipboard: text fields use a clipboard inside the page; the Source view's Copy button also writes to the browser's clipboard.</li>
+      <li>System preferences: dark appearance, contrast, and reduced motion aren't passed on.</li>
+      <li>Remembered state: kept only until the page is reloaded.</li>
+    </ul>
+    <script>
+      // Emscripten reads this object before the program starts.
+      // Not `status`: that name is a property of the window.
+      var statusLine = document.getElementById("status");
+      var showcaseCanvas = document.getElementById("canvas");
+
+      // A click on the canvas gives it the keyboard.
+      showcaseCanvas.addEventListener("mousedown", function () { showcaseCanvas.focus(); });
+
+      var Module = {
+        canvas: showcaseCanvas,
+        // The build names its files after the program's hashed name; the page ships them
+        // under fixed names.
+        locateFile: function (path) {
+          if (path.endsWith(".wasm")) {
+            return "pushrod-showcase.wasm";
+          }
+
+          return path;
+        },
+        setStatus: function (text) {
+          statusLine.textContent = text || "Running. Click the Showcase to type into it.";
+        },
+        print: function (text) { console.log(text); },
+        printErr: function (text) { console.error(text); }
+      };
+
+      window.addEventListener("error", function () {
+        statusLine.textContent = "The Showcase stopped with an error; the browser's console has the details.";
+      });
+    </script>
+    <script src="pushrod-showcase.js"></script>
+  </body>
+</html>
