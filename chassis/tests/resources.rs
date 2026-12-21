@@ -21,7 +21,7 @@ use chassis::project::resources::{
     names, rename, validate_name,
 };
 use pushrod::form::codegen::generate_ids;
-use pushrod::form::resources::{AlertKind, AlertResource};
+use pushrod::form::resources::{AlertKind, AlertResource, ImageListIcon, ImageListResource};
 use pushrod::form::{FormFile, ObjectRecord, SymbolKind};
 
 /// The kinds that are resource tables (every kind but forms).
@@ -306,6 +306,54 @@ fn deleting_refuses_what_is_still_used() {
     delete(&mut file, ResourceKind::Icons, "APP_ICON").unwrap();
     delete(&mut file, ResourceKind::Images, "LOGO").unwrap();
     assert!(delete(&mut file, ResourceKind::Images, "LOGO").is_err());
+}
+
+#[test]
+fn deleting_refuses_an_image_an_image_list_uses() {
+    let mut file = file();
+
+    add(&mut file, ResourceKind::Images, "SAVE_2X").unwrap();
+
+    let logo = id_of(&file, ResourceKind::Images, "LOGO").unwrap();
+    let save_2x = id_of(&file, ResourceKind::Images, "SAVE_2X").unwrap();
+
+    file.resources
+        .image_lists
+        .add(
+            "EDIT_ICONS",
+            ImageListResource::new(16, true, vec![ImageListIcon::new("save", logo, None)]),
+        )
+        .unwrap();
+    file.resources
+        .image_lists
+        .add(
+            "HIDPI_ICONS",
+            ImageListResource::new(
+                16,
+                true,
+                vec![ImageListIcon::new("save", logo, Some(save_2x))],
+            ),
+        )
+        .unwrap();
+
+    assert_eq!(
+        resources::users(&file, ResourceKind::Images, "LOGO"),
+        ["image list EDIT_ICONS", "image list HIDPI_ICONS"]
+    );
+    assert_eq!(
+        resources::users(&file, ResourceKind::Images, "SAVE_2X"),
+        ["image list HIDPI_ICONS"]
+    );
+
+    let error = delete(&mut file, ResourceKind::Images, "SAVE_2X").unwrap_err();
+
+    assert_eq!(
+        error.0,
+        "SAVE_2X is used by image list HIDPI_ICONS; change or delete that first"
+    );
+    assert!(delete(&mut file, ResourceKind::Images, "LOGO").is_err());
+    assert!(names(&file, ResourceKind::Images).contains(&"LOGO".to_string()));
+    assert!(names(&file, ResourceKind::Images).contains(&"SAVE_2X".to_string()));
 }
 
 #[test]

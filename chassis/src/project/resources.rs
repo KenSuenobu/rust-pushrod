@@ -587,7 +587,7 @@ pub fn duplicate(
     Ok(copy)
 }
 
-/// Returns what uses a resource, so it cannot be deleted: the icons and widgets that show an
+/// Returns what uses a resource, so it cannot be deleted: the icons, image lists, and widgets that show an
 /// image ([`images::widget_users`](crate::editors::images::widget_users)), the widgets that show
 /// an icon ([`icons::widget_users`](crate::editors::icons::widget_users)), and the alerts whose
 /// title, message, or buttons are a string and the widgets whose properties refer to it
@@ -615,6 +615,17 @@ pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
             .iter()
             .filter(|e| [Some(e.value.image), e.value.mask, e.value.selected].contains(&Some(id)))
             .map(|e| format!("icon {}", e.name))
+            .chain(
+                res.image_lists
+                    .iter()
+                    .filter(|e| {
+                        e.value
+                            .icons
+                            .iter()
+                            .any(|i| i.image == id || i.image_2x == Some(id))
+                    })
+                    .map(|e| format!("image list {}", e.name)),
+            )
             .chain(crate::editors::images::widget_users(file, name))
             .collect(),
         ResourceKind::Icons => crate::editors::icons::widget_users(file, name),
@@ -647,7 +658,7 @@ pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// A [`ResourceError`] if there is no such resource, or an icon, alert, or widget still uses
+/// A [`ResourceError`] if there is no such resource, or an icon, image list, alert, or widget still uses
 /// it ([`users`]).
 pub fn delete(file: &mut FormFile, kind: ResourceKind, name: &str) -> Result<(), ResourceError> {
     let Some(id) = id_of(file, kind, name) else {
