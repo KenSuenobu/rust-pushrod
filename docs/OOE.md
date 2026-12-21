@@ -3852,8 +3852,8 @@ Property inspector, events menu and indicators, handler creation, and the code v
 
 **Show on video:**
 
-- [ ] Right-clicking a widget opens the menu at the pointer
-- [ ] The status bar and window layout stay put while the menu is open
+- [x] Right-clicking a widget opens the menu at the pointer
+- [x] The status bar and window layout stay put while the menu is open
 
 ### Step 198: Checkpoint: Chassis M4: inspector, events, and code complete
 
