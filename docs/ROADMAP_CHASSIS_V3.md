@@ -2949,6 +2949,8 @@ flowchart LR
 
 **Issue:** [#630](https://github.com/KenSuenobu/rust-pushrod/issues/630) · `pushrod:` · Complexity **S** · Parallel **N**
 
+**Status:** done (#630). `.github/workflows/docs.yml` builds the web Showcase from the newest release tag and publishes it at `/showcase/`; the README and the docs home page link to it. Docs: `pushrod-docs/docs/platforms/web.md`.
+
 **Problem Statement.** A browser build helps only if people find it.
 
 **Solution / Scope.**

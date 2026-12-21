@@ -8,11 +8,28 @@ description: An experimental WebAssembly build of the Pushrod Showcase, on SDL2 
 
 The [Pushrod Showcase](../guides/showcase.md) also builds for the web: `pushrod-showcase` compiled for `wasm32-unknown-emscripten` runs on the SDL2 backend through [Emscripten](https://emscripten.org), in a browser tab. It's the quickest way to try Pushrod without installing Rust or SDL.
 
+**[Try Pushrod in your browser](pathname:///showcase/)**
+
 :::warning Experimental
 
 WebAssembly is an **experimental** target. This build shows the path works; it isn't a promise of support. Applications are still built for the desktop: see [Installation](../getting-started/installation.md).
 
 :::
+
+## On the documentation site
+
+The documentation site serves the web build at [`/showcase/`](pathname:///showcase/). It is built from the newest release tag (`vX.Y.Z`), not from the latest commit, so it shows what has been released.
+
+The **Documentation site** workflow (`.github/workflows/docs.yml`) checks out that tag, runs `scripts/build_web_showcase.sh`, and copies the page into the site's `showcase/` folder. It runs on every push and pull request; only `main` publishes. A release is tagged after the run for its merge has started, so the **Release** workflow starts it once more after tagging. If the Showcase fails to build, the site isn't published and the previous one stays up.
+
+```mermaid
+flowchart LR
+    P[Push to main] --> D[Documentation site workflow]
+    R[Release workflow] -->|publishes, tags vX.Y.Z| T[Newest release tag]
+    R -->|starts again| D
+    T -->|build_web_showcase.sh| D
+    D --> I[pushrod-docs image: site, /api/, /showcase/]
+```
 
 ## What differs in the browser
 

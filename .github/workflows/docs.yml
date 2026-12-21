@@ -1,8 +1,9 @@
 name: Documentation site
 
-# Builds the Docusaurus site and the rustdoc API reference together, and publishes them as the
-# `pushrod-docs` Docker image from main.  Pull requests build only (a broken link fails the
-# build).  Needs the repository secrets DOCKER_REGISTRY (the registry host/namespace the image is
+# Builds the Docusaurus site, the rustdoc API reference, and the web Showcase together, and
+# publishes them as the `pushrod-docs` Docker image from main.  Pull requests build only (a broken
+# link fails the build).  The web Showcase (served at /showcase/) is built from the newest release
+# tag, not from the commit; the Release workflow starts this one again after it tags.  Needs the repository secrets DOCKER_REGISTRY (the registry host/namespace the image is
 # pushed under), DOCKER_USERNAME, and DOCKER_PASSWORD.
 on:
   push:
@@ -18,8 +19,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  showcase:
+    name: Build the web Showcase from the release tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check out the newest release tag
+        run: |
+          tag=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+          test -n "$tag"
+          echo "building the web Showcase from $tag"
+          git checkout --detach "$tag"
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-emscripten
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web-showcase-release
+      - name: Build the Showcase for the browser and gather the page
+        run: scripts/build_web_showcase.sh "$RUNNER_TEMP/showcase"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: showcase
+          path: ${{ runner.temp }}/showcase
+          if-no-files-found: error
+
   build:
     name: Build site and API reference
+    needs: showcase
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -41,6 +75,11 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       - name: Publish the API reference at /api/
         run: cp -r target/doc pushrod-docs/build/api
+      - name: Publish the web Showcase at /showcase/
+        uses: actions/download-artifact@v8
+        with:
+          name: showcase
+          path: pushrod-docs/build/showcase
       - uses: actions/upload-artifact@v7
         with:
           name: site
