@@ -36,7 +36,7 @@ flowchart LR
 ┌ File Transfer ─────────────────────────────────────────────────── ─ □ ✕ ┐
 │ File Transfer  Edit  View  Session  Transfer  Window  Help               │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ Session: web-01 (user@host.example.com) ● connected                       │
+│ Session: web-01 (user@example.com) ● connected                           │
 ├───────────────────────────────────┬──────────────────────────────────────┤
 │ /home/user/site            ▾      │ /var/www/site               ▾        │
 │ Name          Size   Modified     │ Name          Size   Modified  Perms  │
