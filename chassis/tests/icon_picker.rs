@@ -439,6 +439,62 @@ fn a_name_in_use_and_a_list_of_another_kind_are_left_alone() {
 }
 
 #[test]
+fn picking_the_name_a_property_already_holds_still_adds_the_icon() {
+    let mut resources = file();
+
+    // As pasted from another project: the reference, without the list that holds the icon.
+    resources.objects[SAVE as usize].properties = vec![Property::named(
+        "image",
+        FormValue::Text("icon:save".into()),
+    )];
+
+    let (mut engine, mut state) = start(resources);
+
+    pick(&mut engine, &mut state, "save (bundled)");
+
+    assert_eq!(stored(&state), Some(FormValue::Text("icon:save".into())));
+    assert_eq!(lists(&state), [(LIST_NAME.into(), vec!["save".into()])]);
+}
+
+#[test]
+fn an_icon_hidden_by_a_later_list_is_not_reused() {
+    let mut resources = file();
+
+    assert_eq!(
+        icon_picker::add_bundled(&mut resources, "save").unwrap(),
+        "save"
+    );
+    images::import_bytes(&mut resources, "LOGO", png()).unwrap();
+
+    let logo = resources
+        .resources
+        .images
+        .iter()
+        .find(|e| e.name == "LOGO")
+        .unwrap()
+        .id;
+
+    // `icon:save` now draws this list's picture, not the bundled one.
+    resources
+        .resources
+        .image_lists
+        .add(
+            "TOOLBAR",
+            ImageListResource::new(16, false, vec![ImageListIcon::new("save", logo, None)]),
+        )
+        .unwrap();
+
+    assert_eq!(
+        icon_picker::add_bundled(&mut resources, "save").unwrap(),
+        "save-2"
+    );
+    assert_eq!(
+        icon_picker::add_bundled(&mut resources, "save").unwrap(),
+        "save-2"
+    );
+}
+
+#[test]
 fn only_icon_properties_open_the_picker() {
     let text = |name: &str| Introspected::text(name, String::new());
 

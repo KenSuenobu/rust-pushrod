@@ -352,7 +352,13 @@ pub fn add_bundled(file: &mut FormFile, name: &str) -> Result<String, String> {
         .flat_map(|e| &e.value.icons)
         .collect();
 
-    if let Some(found) = taken.iter().find(|item| holds(file, item)) {
+    // `icon:NAME` draws the last list's icon of that name, so only that picture counts.
+    let drawn = |name: &str| taken.iter().rev().find(|item| item.name == name);
+
+    if let Some(found) = taken
+        .iter()
+        .find(|item| holds(file, item) && drawn(&item.name).is_some_and(|last| holds(file, last)))
+    {
         return Ok(found.name.clone());
     }
 
@@ -707,7 +713,8 @@ pub fn choose(
     };
     let new = PropertyValue::Text(value);
 
-    if old == new {
+    // The property may already name an icon the project has yet to be given.
+    if old == new && state.resources.as_ref() == Some(&file) {
         return;
     }
 
