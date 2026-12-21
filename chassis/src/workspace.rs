@@ -35,6 +35,11 @@
 //!   the output panel; double-clicking it again restores the pane.  The editor never collapses.
 //! * **F4** ([`INSPECTOR_KEY`]) shows or hides the inspector, as **View ▸ Toggle Inspector** does
 //!   ([`toggle_inspector`]).
+//! * **Scrolling:** the Project and Palette sections sit in a scroller: a [`Container`] whose
+//!   content a [`SectionStack`] lays out.  Its vertical scroll bar shows by itself whenever the
+//!   expanded sections are taller than the pane, and hides again once they fit.  The caption,
+//!   the file name, and the search field stay put above it.  The inspector's property grid
+//!   shows its own scroll bar the same way while its rows do not fit.
 //! * **Resizing** the window gives the extra width to the editor and the extra height to the
 //!   editor and the Palette; the drawer, the inspector, Project, and the output panel keep their
 //!   size.
@@ -54,12 +59,14 @@
 use pushrod::appearance::StateStyle;
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
+use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::font::Font;
-use pushrod::geometry::size;
+use pushrod::geometry::{Rect, Size, point, size};
 use pushrod::input::{Key, Modifiers};
-use pushrod::layout::{Align, Alignment, Column, LayoutParams, SizeHint};
+use pushrod::layout::{Align, Alignment, ChildInfo, Column, Layout, LayoutParams, SizeHint};
 use pushrod::widget::{VisualState, Widget, WidgetId};
+use pushrod_widgets::container::{Container, ContentSize};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::split_view::sizing::Pane;
 use pushrod_widgets::split_view::{DIVIDER_THICKNESS, SplitDirection, SplitView};
@@ -204,6 +211,123 @@ pub(crate) fn fill(widget: &mut dyn Widget) {
         alignment: Alignment::new(Align::Fill, Align::Fill),
         ..LayoutParams::default()
     });
+}
+
+/// The layout of a scroller's content: the sections stacked from the top, each as tall as it
+/// asks to be (only its header while collapsed), indented from the left edge so that their
+/// triangles line up with the pane's caption.  It measures as tall as the sections together,
+/// which is how the scroller knows when to show its scroll bar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SectionStack {
+    /// The space before each section, from the left edge of the content, in pixels.
+    indent: i32,
+}
+
+impl SectionStack {
+    /// Creates the layout.
+    ///
+    /// # Arguments
+    ///
+    /// * `indent` - The space before each section, from the left edge of the content, in
+    ///   pixels.
+    ///
+    /// # Returns
+    ///
+    /// The layout.
+    pub fn new(indent: i32) -> Self {
+        Self { indent }
+    }
+
+    /// Returns the space before each section.
+    ///
+    /// # Returns
+    ///
+    /// The indent in pixels.
+    pub fn indent(&self) -> i32 {
+        self.indent
+    }
+}
+
+impl Layout for SectionStack {
+    /// Measures the stack: as wide as it is given, and as tall as its sections together.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - The visible sections.
+    /// * `available` - The content's size.
+    ///
+    /// # Returns
+    ///
+    /// A size hint whose preferred height is the sections' total height.
+    fn measure(&self, children: &[ChildInfo], available: Size) -> SizeHint {
+        let h = children.iter().fold(0u32, |total, child| {
+            total.saturating_add(child.hint.preferred.h)
+        });
+
+        SizeHint::new(size(0, h), size(available.w, h), size(u32::MAX, h))
+    }
+
+    /// Stacks the sections from the top, indented.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - The visible sections.
+    /// * `bounds` - The content's area.
+    ///
+    /// # Returns
+    ///
+    /// One rectangle per section.
+    fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
+        let x = bounds.x + self.indent;
+        let w = bounds.w.saturating_sub(self.indent.max(0) as u32);
+        let mut y = bounds.y;
+
+        children
+            .iter()
+            .map(|child| {
+                let h = child.hint.preferred.h;
+                let rect = Rect::new(x, y, w, h);
+
+                y += h as i32;
+                rect
+            })
+            .collect()
+    }
+}
+
+/// Adds a scroller to a drawer pane: a [`Container`] whose content follows the pane's width,
+/// grows as tall as the sections in it, and shows a vertical scroll bar only while they are
+/// taller than the pane.  The pane's layout places the scroller.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `pane` - The pane.
+/// * `indent` - The space before each section, from the left edge of the pane, in pixels.
+///
+/// # Returns
+///
+/// The scroller and its content, to which the sections are added.
+pub(crate) fn add_scroller<S: 'static>(
+    engine: &mut Engine<S>,
+    pane: WidgetId,
+    indent: i32,
+) -> (WidgetId, WidgetId) {
+    let scroller = Container::new(point(0, 0), size(DRAWER_W, PALETTE_MIN), size(0, 0))
+        .content_mode(ContentSize::FollowWidth { fit_height: true });
+    let scroller = engine.add_child_widget(pane, scroller);
+    let content = engine
+        .widgets()
+        .get_as::<Container>(scroller)
+        .map_or(scroller, |c| c.typed_parts().content);
+
+    if let Some(content) = engine.widgets().get_mut(content) {
+        content.set_layout(Box::new(SectionStack::new(indent)));
+    }
+
+    paint_pane(engine.widgets(), content, PANE_COLOR);
+
+    (scroller, content)
 }
 
 /// Sets a pane's background color.

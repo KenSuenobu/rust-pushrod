@@ -447,3 +447,73 @@ fn dragging_a_type_out_of_the_palette_starts_a_drag() {
     settle(&mut engine, &mut state);
     assert!(!engine.widgets().is_dragging());
 }
+
+/// Whether the palette's scroller shows its vertical scroll bar.
+fn scroll_bar_shown(engine: &mut Engine<ChassisState>, state: &ChassisState) -> bool {
+    use pushrod::composite::TypedParts;
+    use pushrod_widgets::container::Container;
+
+    let bar = engine
+        .widgets()
+        .get_as::<Container>(state.widget_palette.scroller)
+        .unwrap()
+        .typed_parts()
+        .vertical;
+
+    !engine.widgets().get(bar).unwrap().is_hidden()
+}
+
+#[test]
+fn the_sections_scroll_when_they_are_taller_than_the_pane() {
+    let (mut engine, mut state) = start();
+    let expanders: Vec<WidgetId> = state
+        .widget_palette
+        .sections
+        .iter()
+        .map(|s| s.expander)
+        .collect();
+    let set_all = |engine: &mut Engine<ChassisState>, open: bool| {
+        for &expander in &expanders {
+            engine
+                .widgets()
+                .get_as_mut::<Expander>(expander)
+                .unwrap()
+                .set_expanded(open);
+        }
+    };
+
+    // Every section closed fits the pane: no scroll bar.
+    set_all(&mut engine, false);
+    settle(&mut engine, &mut state);
+    assert!(!scroll_bar_shown(&mut engine, &state));
+
+    // Every section open is far taller than the pane: the scroll bar shows by itself.
+    set_all(&mut engine, true);
+    settle(&mut engine, &mut state);
+    assert!(scroll_bar_shown(&mut engine, &state));
+
+    // The scroller sits under the search field and ends with the pane.
+    let pane = state.ids.workspace.palette;
+    let scroller = state.widget_palette.scroller;
+    let pane_bottom = engine.widgets().absolute_origin(pane).y
+        + engine.widgets().get(pane).unwrap().get_size().h as i32;
+    let search_bottom = engine
+        .widgets()
+        .absolute_origin(state.widget_palette.search_field)
+        .y
+        + engine
+            .widgets()
+            .get(state.widget_palette.search_field)
+            .unwrap()
+            .get_size()
+            .h as i32;
+    let top = engine.widgets().absolute_origin(scroller).y;
+    let bottom = top + engine.widgets().get(scroller).unwrap().get_size().h as i32;
+
+    assert!(search_bottom <= top);
+    assert_eq!(bottom, pane_bottom);
+
+    set_all(&mut engine, false);
+    settle(&mut engine, &mut state);
+    assert!(!scroll_bar_shown(&mut engine, &state));
+}

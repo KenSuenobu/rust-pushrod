@@ -212,6 +212,7 @@ Register it with `.with_editor("percent", Percent)`, and give a row `PropertyEdi
 | `scrubbing()` | The drag value being dragged and the value it shows. |
 | `register_editor(kind, editor)` | Adds a custom editor after the grid is made. |
 | `editor()` / `menu()` | The text field and menu parts. |
+| `scroll_bar_shown()` / `get_scroll()` | Whether the scroll bar (the `"scroll"` part, `SCROLL_PART`) is showing, and the first row shown. |
 
 Every [common widget method](../widgets) works too. A `background` or `font` set with `set_style` replaces the grid's fill or the font.
 
@@ -233,6 +234,7 @@ Every [common widget method](../widgets) works too. A `background` or `font` set
 | Space | Toggles a selected check box. |
 | Delete | Resets the selected property to its default. |
 | Wheel | Scrolls three rows a step. |
+| Drag or click the scroll bar | Scrolls the rows. The scroll bar shows by itself while there are more rows than fit, and hides once they fit. |
 
 A screen reader hears a group named "Properties", with the selected property and its value as its value.
 
