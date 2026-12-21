@@ -40,6 +40,7 @@ use pushrod::form::FormFile;
 
 use super::{HANDLERS_DIR, Ownership, Project, ProjectError, form_module};
 use crate::codegen::wiring::wiring_path;
+use crate::designer::from_struct::binding_path;
 
 /// The project-relative path of the module list of the handler files.
 pub const FORMS_MOD_FILE: &str = "src/forms/mod.rs";
@@ -241,7 +242,7 @@ impl Project {
     }
 }
 
-/// Returns the generated wiring files that the edited resource file no longer needs: those of
+/// Returns the generated wiring and binding files that the edited resource file no longer needs: those of
 /// renamed and deleted forms whose module is not used by a form that remains.
 ///
 /// # Arguments
@@ -261,6 +262,6 @@ pub fn stale_wiring(changes: &FormChanges, edited: &FormFile) -> Vec<PathBuf> {
         .map(|(old, _)| old)
         .chain(&changes.removed)
         .filter(|name| !live.contains(&form_module(name)))
-        .map(|name| wiring_path(name))
+        .flat_map(|name| [wiring_path(name), binding_path(name)])
         .collect()
 }

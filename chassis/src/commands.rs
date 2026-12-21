@@ -167,6 +167,8 @@ pub enum Command {
     OrphanedHandlers,
     /// Opens the searchable list of handler recipes, to insert one at the caret in the Code tab.
     Recipes,
+    /// Makes a form from one of the project's structs, chosen in a dialog.
+    NewFormFromStruct,
     /// Adds a form, asking for its name.
     AddForm,
     /// Adds a menu, asking for its name.
@@ -227,9 +229,10 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 51] = [
+    pub const ALL: [Command; 52] = [
         Command::New,
         Command::Open,
+        Command::NewFormFromStruct,
         Command::Save,
         Command::Undo,
         Command::Redo,
@@ -290,6 +293,7 @@ impl Command {
         match self {
             Command::New => "New",
             Command::Open => "Open",
+            Command::NewFormFromStruct => "New Form from Struct…",
             Command::Save => "Save",
             Command::Undo => "Undo",
             Command::Redo => "Redo",
@@ -383,7 +387,8 @@ impl Command {
             Command::RenameResource => {
                 return Some(Shortcut::new(RENAME_KEY, Modifiers::empty()));
             }
-            Command::AddForm
+            Command::NewFormFromStruct
+            | Command::AddForm
             | Command::AddMenu
             | Command::AddString
             | Command::AddImage
@@ -498,6 +503,7 @@ impl Command {
             Command::Save
             | Command::GenerateCode
             | Command::CheckProject
+            | Command::NewFormFromStruct
             | Command::AddForm
             | Command::AddMenu
             | Command::AddString
@@ -559,7 +565,10 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
     use MenuEntry::{Item, Separator};
 
     [
-        ("File", &[Item(New), Item(Open), Item(Save)]),
+        (
+            "File",
+            &[Item(New), Item(Open), Item(NewFormFromStruct), Item(Save)],
+        ),
         (
             "Edit",
             &[

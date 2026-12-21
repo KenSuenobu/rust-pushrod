@@ -41,6 +41,7 @@ pub mod io;
 mod manifest;
 pub mod resources;
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 use pushrod::form::FormFile;
@@ -107,6 +108,9 @@ pub struct Project {
     resources: Option<FormFile>,
     forms: Vec<FormInfo>,
     handlers: Vec<Handler>,
+    /// The structs that new forms are bound to and that no binding file records yet, by the
+    /// form's ID.
+    bindings: BTreeMap<u32, String>,
 }
 
 /// Turns a form name into the module name of its handler file, such as `MainWindow` into
@@ -193,6 +197,7 @@ impl Project {
             resources,
             forms,
             handlers,
+            bindings: BTreeMap::new(),
         })
     }
 
@@ -370,6 +375,30 @@ impl Project {
         }
 
         Ok(handlers)
+    }
+
+    /// Binds a form to a struct: the next generation writes its binding file (see
+    /// [`from_struct`](crate::designer::from_struct)).
+    ///
+    /// # Arguments
+    ///
+    /// * `form` - The form's ID.
+    /// * `path` - The struct's path, such as `crate::model::Member`.
+    pub fn bind(&mut self, form: u32, path: &str) {
+        self.bindings.insert(form, path.to_string());
+    }
+
+    /// Returns the structs the forms are bound to: those the binding files record, and those
+    /// bound since.
+    ///
+    /// # Returns
+    ///
+    /// The struct's path by the form's ID.
+    pub fn bindings(&self) -> BTreeMap<u32, String> {
+        let mut all = crate::designer::from_struct::read_bindings(&self.root);
+
+        all.extend(self.bindings.clone());
+        all
     }
 
     /// Returns the project directory.
