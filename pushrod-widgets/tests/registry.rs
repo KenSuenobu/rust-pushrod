@@ -40,7 +40,7 @@ fn all_built_ins_are_registered_and_build() {
         .with_text("path", "missing.png")
         .with_text("image", "missing.png");
 
-    assert_eq!(registry.names().len(), 23);
+    assert_eq!(registry.names().len(), 24);
 
     for name in registry.names() {
         assert!(name.starts_with("pushrod."));
@@ -128,6 +128,9 @@ fn emitted_kinds(registry: &WidgetRegistry, name: &str) -> BTreeSet<String> {
         .with_text("image", "missing.png")
         .with_text("items", "One\nTwo\nThree")
         .with_text("pages", "One\nTwo")
+        // A table with next to no header, so the click lands on a row of the small box.
+        .with_text("sample_rows", "One\nTwo\nThree")
+        .with_int("header_height", 1)
         .with_bool("vertical", false)
         .with_int("width", 150)
         .with_int("height", 24);

@@ -2900,6 +2900,8 @@ flowchart LR
 
 **Issue:** [#628](https://github.com/KenSuenobu/rust-pushrod/issues/628) · `chassis:` · Complexity **S** · Parallel **Y**
 
+**Status:** done (#628). `chassis/src/designer/sample_data.rs` fills list views and table views on the design surface; `pushrod.table_view` is now registered, so a form can hold a table. There is no tree widget yet, so trees are not covered. Tests in `chassis/tests/sample_data.rs` and `pushrod-widgets/tests/registry_table.rs`. Docs: `pushrod-docs/docs/chassis/sample-data.md`.
+
 **Problem Statement.** Delphi's grids showed real rows while the form was being designed. In Chassis, a list or table is empty until the application runs, so column widths, row heights and layouts are guessed.
 
 **Solution / Scope.**

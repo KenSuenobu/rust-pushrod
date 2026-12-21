@@ -25,6 +25,10 @@ impl Page for TableViewPage {
         "Rows with several fields: click a header to sort, drag its edge to resize."
     }
 
+    fn widget_types(&self) -> &'static [&'static str] {
+        &["pushrod.table_view"]
+    }
+
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 250));
 

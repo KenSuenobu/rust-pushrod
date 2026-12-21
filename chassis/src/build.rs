@@ -63,6 +63,7 @@ use pushrod_extra_widgets::log_view::LogLevel;
 use serde_json::Value;
 
 use crate::app::{self, ChassisState};
+use crate::designer::sample_data;
 use crate::output_panel::{self, LOG_LINES};
 
 /// The program that builds projects, found through `PATH`.
@@ -608,7 +609,8 @@ pub fn connect(engine: &mut Engine<ChassisState>) {
     engine.on_custom::<BuildEvent, _>(|state, ui, _, event| handle(state, ui, event));
 }
 
-/// Runs **Run**: saves the unsaved changes, then builds the project and launches it, with the
+/// Runs **Run**: saves the unsaved changes and any shipped sample rows that differ from their
+/// files, then builds the project and launches it, with the
 /// output in the output panel, which opens.  Nothing is built if the save fails, which an alert
 /// reports.  While a build or the application is running, it does nothing.
 ///
@@ -621,7 +623,13 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         return;
     }
 
-    if state.status.modified && !app::save(state, ui) {
+    // A sample file edited outside Chassis leaves the shipped rows behind, with nothing unsaved.
+    let stale = matches!(
+        (&state.project, &state.resources),
+        (Some(project), Some(file)) if sample_data::shipped_is_stale(file, project.root())
+    );
+
+    if (state.status.modified || stale) && !app::save(state, ui) {
         return;
     }
 

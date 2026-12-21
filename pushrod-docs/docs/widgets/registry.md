@@ -49,7 +49,8 @@ Every type also accepts `x`, `y`, `width`, `height`, `hidden`, and `color`.
 | `pushrod.text_field` | none |
 | `pushrod.frame` | none |
 | `pushrod.panel` | none |
-| `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
+| `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height`, `sample_rows` (one row per line, cells separated by tabs; shown instead of `items`) |
+| `pushrod.table_view` | `columns` (titles separated by commas; default `Name, City, Email`), `selection_mode`, `row_height`, `header_height`, `sample_rows` |
 | `pushrod.tab_view` | `pages` (one tab title per line) |
 | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
 | `pushrod.validation_summary` | `title` (optional) |

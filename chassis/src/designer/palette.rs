@@ -185,6 +185,7 @@ pub const STANDARD: &[StandardType] = &[
     ("panel", "Panel", Category::Containers, "panel"),
     ("tab_view", "Tab View", Category::Containers, "tab_view"),
     ("list_view", "List View", Category::Lists, "list_view"),
+    ("table_view", "Table View", Category::Lists, "table_view"),
     ("spacer", "Spacer", Category::Layouts, "spacer"),
 ];
 
