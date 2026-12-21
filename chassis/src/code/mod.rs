@@ -22,9 +22,13 @@
 //! * [`sync`] keeps the handlers in step when widgets are deleted, and [`orphans`] is the dialog
 //!   that lists those left without a widget.
 //! * [`imports`] works out how the types in a handler's signature are written.
+//! * [`recipes`] reads the handler recipes and works out how to insert one, and
+//!   [`recipe_dialog`] is the searchable list the **Recipes…** button opens.
 
 pub mod handlers;
 pub mod imports;
 pub mod orphans;
+pub mod recipe_dialog;
+pub mod recipes;
 pub mod sync;
 pub mod view;

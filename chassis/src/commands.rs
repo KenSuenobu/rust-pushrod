@@ -165,6 +165,8 @@ pub enum Command {
     DistributeVertically,
     /// Lists the form's handlers that no widget has, to reattach or delete them.
     OrphanedHandlers,
+    /// Opens the searchable list of handler recipes, to insert one at the caret in the Code tab.
+    Recipes,
     /// Adds a form, asking for its name.
     AddForm,
     /// Adds a menu, asking for its name.
@@ -225,7 +227,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 50] = [
+    pub const ALL: [Command; 51] = [
         Command::New,
         Command::Open,
         Command::Save,
@@ -261,6 +263,7 @@ impl Command {
         Command::DistributeHorizontally,
         Command::DistributeVertically,
         Command::OrphanedHandlers,
+        Command::Recipes,
         Command::AddForm,
         Command::AddMenu,
         Command::AddString,
@@ -320,6 +323,7 @@ impl Command {
             Command::DistributeHorizontally => "Distribute Horizontally",
             Command::DistributeVertically => "Distribute Vertically",
             Command::OrphanedHandlers => "Orphaned Handlers…",
+            Command::Recipes => "Recipes…",
             Command::AddForm => "Add Form…",
             Command::AddMenu => "Add Menu…",
             Command::AddString => "Add String…",
@@ -410,6 +414,7 @@ impl Command {
             | Command::DistributeHorizontally
             | Command::DistributeVertically
             | Command::OrphanedHandlers
+            | Command::Recipes
             | Command::GenerateCode
             | Command::CheckProject
             | Command::About => return None,
@@ -512,6 +517,7 @@ impl Command {
             | Command::SmallerGrid
             | Command::TabOrder
             | Command::OrphanedHandlers
+            | Command::Recipes
             | Command::LayoutNone
             | Command::LayoutColumn
             | Command::LayoutRow
@@ -607,6 +613,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(DistributeVertically),
                 Separator,
                 Item(OrphanedHandlers),
+                Item(Recipes),
             ],
         ),
         (
