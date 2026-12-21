@@ -26,7 +26,7 @@ pushrod = { path = "..", version = "1.0.66" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.66" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.8" }
 syn = { version = "2", features = ["full"] }
-quote = "1"
+quote = "1.0.25"
 serde_json = { version = "1.0.150", features = ["preserve_order"] }
 toml_edit = "0.25"
 tree-sitter = "0.27"

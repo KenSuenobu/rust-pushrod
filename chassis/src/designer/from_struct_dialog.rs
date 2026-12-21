@@ -32,6 +32,7 @@ use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::engine::{Engine, Ui};
 use pushrod::geometry::{Rect, point};
+use pushrod::undo::Command as UndoCommand;
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_widgets::button::{Button, default_button_bounds};
 use pushrod_widgets::list_view::{ListView, VecModel};
@@ -43,7 +44,7 @@ use crate::app::{self, ChassisState};
 use crate::inspector::events::set_items;
 use crate::name_prompt::add_behavior;
 use crate::project::resources::ResourceKind;
-use crate::resource_commands;
+use crate::resource_commands::{self, ResourceEdit};
 
 /// The dialog's width, in pixels.
 pub const DIALOG_W: u32 = 720;
@@ -332,6 +333,56 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     });
 }
 
+/// Adding a form made from a struct, together with its binding: undoing takes both back, so a
+/// later form that gets the same ID is not bound.
+struct BoundForm {
+    /// The change to the resource file.
+    edit: ResourceEdit,
+    /// The new form's ID.
+    form: u32,
+    /// The struct's path.
+    path: String,
+}
+
+impl UndoCommand<ChassisState> for BoundForm {
+    /// Returns what the change was.
+    ///
+    /// # Returns
+    ///
+    /// The description.
+    fn description(&self) -> String {
+        self.edit.description()
+    }
+
+    /// Binds the form and adds it.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state.
+    /// * `ui` - The window.
+    fn apply(&mut self, state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+        if let Some(project) = state.project.as_mut() {
+            project.bind(self.form, &self.path);
+        }
+
+        self.edit.apply(state, ui);
+    }
+
+    /// Takes the form and its binding away.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state.
+    /// * `ui` - The window.
+    fn revert(&mut self, state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+        self.edit.revert(state, ui);
+
+        if let Some(project) = state.project.as_mut() {
+            project.unbind(self.form);
+        }
+    }
+}
+
 /// Makes the form of the selected struct, as one undo step, binds it, and opens it.
 ///
 /// # Arguments
@@ -348,17 +399,24 @@ pub fn create(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     match from_struct::add_form(&mut file, &info) {
         Ok((name, id)) => {
-            if let Some(project) = state.project.as_mut() {
-                project.bind(id, &info.path);
-            }
+            let Some(before) = state.resources.clone() else {
+                return;
+            };
+            let edit = BoundForm {
+                edit: ResourceEdit {
+                    description: format!("New form from {}", info.name),
+                    before,
+                    after: file,
+                    select: Some((ResourceKind::Forms, name.clone())),
+                    selected_before: state.drawer_selection.clone(),
+                },
+                form: id,
+                path: info.path,
+            };
 
-            resource_commands::push_edit(
-                state,
-                ui,
-                format!("New form from {}", info.name),
-                file,
-                Some((ResourceKind::Forms, name.clone())),
-            );
+            state.message.clear();
+            ui.push_command(edit, state);
+            resource_commands::sync_history(state, ui);
             app::open_resource(state, ui, ResourceKind::Forms, &name);
         }
         Err(error) => {

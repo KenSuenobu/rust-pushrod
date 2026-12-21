@@ -145,6 +145,8 @@ pub struct StructInfo {
 struct Found {
     /// The modules it is in, from the crate root.
     modules: Vec<String>,
+    /// Whether it is declared in the root of `lib.rs`, outside any module.
+    library_root: bool,
     /// The item.
     item: syn::ItemStruct,
 }
@@ -191,7 +193,15 @@ pub fn scan(root: &Path, package: &str) -> Vec<StructInfo> {
             declared.insert(name.to_string(), modules.collect());
         }
 
+        let first = found.len();
+
         collect(file.items, &modules_of(rel), &mut found, &mut choices);
+
+        if rel == Path::new("lib.rs") {
+            for item in found.iter_mut().skip(first) {
+                item.library_root = item.modules.is_empty();
+            }
+        }
     }
 
     let in_file = |file: &str, module: &str| declared.get(file).is_some_and(|d| d.contains(module));
@@ -200,9 +210,12 @@ pub fn scan(root: &Path, package: &str) -> Vec<StructInfo> {
         .into_iter()
         .map(|found| {
             let top = found.modules.first();
-            // The generated code is part of the program; a module only the library declares is
-            // reached through the library's name.
-            let in_library = top.is_some_and(|m| in_file("lib.rs", m) && !in_file("main.rs", m));
+            // The generated code is part of the program; what only the library declares (a module,
+            // or a struct in its root) is reached through the library's name.
+            let in_library = match top {
+                Some(m) => in_file("lib.rs", m) && !in_file("main.rs", m),
+                None => found.library_root,
+            };
             let base = if in_library { &library } else { "crate" };
 
             describe(found, base, in_library, &choices)
@@ -293,6 +306,7 @@ fn collect(
             {
                 found.push(Found {
                     modules: modules.to_vec(),
+                    library_root: false,
                     item,
                 });
             }
@@ -621,7 +635,8 @@ fn classify(
 }
 
 /// Returns the validators `#[derive(Form)]` gives a member, as a form file can hold them: a
-/// number field takes only numbers in range, and needs one unless the member is optional.
+/// number field takes only numbers in range, and needs one unless the member is optional.  A form
+/// file stores the number check by name; the generated `show` binds it (see [`check_code`]).
 ///
 /// # Arguments
 ///
@@ -635,27 +650,25 @@ fn validators(member: &Member) -> Vec<Validator> {
         return Vec::new();
     }
 
-    let (pattern, message, low, high) = match member.kind {
+    let message = match member.kind {
         MemberKind::Integer { min, max } => {
             let bounded = member.min.is_some() || member.max.is_some();
-            let message = if bounded || max.abs_diff(min) <= 65_535 {
+
+            if bounded || max.abs_diff(min) <= 65_535 {
                 format!("Enter a whole number from {min} to {max}")
             } else {
                 "Enter a whole number".to_string()
-            };
-
-            (r"\s*[+-]?[0-9]+\s*", message, min as f64, max as f64)
+            }
         }
         MemberKind::Number => {
             let low = member.min.unwrap_or(f64::MIN);
             let high = member.max.unwrap_or(f64::MAX);
-            let message = if member.min.is_some() || member.max.is_some() {
+
+            if member.min.is_some() || member.max.is_some() {
                 format!("Enter a number from {low} to {high}")
             } else {
                 "Enter a number".to_string()
-            };
-
-            (r".*", message, low, high)
+            }
         }
         MemberKind::Text | MemberKind::Bool => return Vec::new(),
     };
@@ -665,10 +678,66 @@ fn validators(member: &Member) -> Vec<Validator> {
         list.push(Validator::required(format!("{} is required", member.label)));
     }
 
-    // The patterns are constants, so they always compile.
-    list.extend(Validator::pattern(pattern, message.clone()).ok());
-    list.push(Validator::range(low, high, message));
+    // Until it is bound the check accepts anything.
+    list.push(Validator::custom(
+        &check_name(&member.name),
+        |_| true,
+        message,
+    ));
     list
+}
+
+/// Returns the name a member's number check is stored by.
+///
+/// # Arguments
+///
+/// * `member` - The member's name.
+///
+/// # Returns
+///
+/// Such as `chassis.member.age`.
+fn check_name(member: &str) -> String {
+    format!("chassis.member.{member}")
+}
+
+/// Writes the code that binds a number member's check: the value is read in the current locale,
+/// as `#[derive(Form)]` reads it, and must be in the member's range.
+///
+/// # Arguments
+///
+/// * `member` - The member.
+///
+/// # Returns
+///
+/// The function `show` calls and its body, or `None` when the member has no number check.
+fn check_code(member: &Member) -> Option<(&'static str, String)> {
+    if member.read_only {
+        return None;
+    }
+
+    let (parser, test) = match member.kind {
+        MemberKind::Integer { min, max } => (
+            "parse_integer",
+            format!("({min}i128..={max}i128).contains(&n)"),
+        ),
+        MemberKind::Number => (
+            "parse_number",
+            match (member.min, member.max) {
+                (Some(min), Some(max)) => format!("({min}f64..={max}f64).contains(&n)"),
+                (Some(min), None) => format!("n >= {min}f64"),
+                (None, Some(max)) => format!("n <= {max}f64"),
+                (None, None) => String::new(),
+            },
+        ),
+        MemberKind::Text | MemberKind::Bool => return None,
+    };
+    let body = if test.is_empty() {
+        format!("{parser}(text).is_some()")
+    } else {
+        format!("{parser}(text).is_some_and(|n| {test})")
+    };
+
+    Some((parser, body))
 }
 
 /// Returns a name for a new form of a struct that no other form has.
@@ -1125,6 +1194,8 @@ pub fn binding_source(
     };
     let mut show = String::new();
     let mut store = String::new();
+    let mut checks = String::new();
+    let mut parsers = std::collections::BTreeSet::new();
     let mut helpers = [false; 4];
 
     for member in &info.members {
@@ -1160,6 +1231,14 @@ pub fn binding_source(
 
         show.push_str("    }\n");
 
+        if let Some((parser, body)) = check_code(member) {
+            checks.push_str(&format!(
+                "        validation.bind_custom({:?}, |text| {body});\n",
+                check_name(&member.name)
+            ));
+            parsers.insert(parser);
+        }
+
         if let Some(help) = &member.help {
             show.push_str(&format!(
                 "    if let Some(widget) = form\n        .widget(super::ids::{module}::{constant})\n        .and_then(|id| cache.get_mut(id))\n    {{\n        widget.set_tooltip({help:?});\n    }}\n"
@@ -1188,6 +1267,12 @@ pub fn binding_source(
         return out;
     }
 
+    if !checks.is_empty() {
+        show.push_str(&format!(
+            "    if let Some(validation) = cache.validation_mut(form.root()) {{\n{checks}    }}\n"
+        ));
+    }
+
     out.push_str("\nuse pushrod::cache::WidgetCache;\nuse pushrod::form::FormHandle;\n");
 
     out.push_str("use pushrod::widget::WidgetId;\n");
@@ -1197,6 +1282,10 @@ pub fn binding_source(
     }
 
     out.push_str("use pushrod_widgets::struct_form::{FieldValue, FormField};\n");
+
+    for parser in parsers {
+        out.push_str(&format!("use pushrod_widgets::struct_form::{parser};\n"));
+    }
 
     if helpers[0] || helpers[1] {
         out.push_str("use pushrod_widgets::text_field::TextField;\n");

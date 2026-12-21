@@ -51,6 +51,8 @@ These members are listed as skipped:
 | A `multiline` or `password` text | A form file holds no text area or masked field yet |
 | A private member, or any member of a private struct, outside the crate root | The generated code cannot reach it; make it `pub` or `pub(crate)` |
 
+Numbers are read in the engine's locale, as a derived form reads them. A form file stores each number check by name, so `show` connects it: until `show` has run, the field checks only that a required number is filled in.
+
 Generic structs, tuple structs, and structs with no members are not listed. Structs in `src/bin` and `src/generated` are not read.
 
 ## Use the form in your program

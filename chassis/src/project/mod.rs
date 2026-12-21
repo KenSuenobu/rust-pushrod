@@ -108,8 +108,9 @@ pub struct Project {
     resources: Option<FormFile>,
     forms: Vec<FormInfo>,
     handlers: Vec<Handler>,
-    /// The structs that new forms are bound to and that no binding file records yet, by the
-    /// form's ID.
+    /// The structs that forms are bound to, by the form's ID: those the binding files recorded
+    /// when the project was loaded, and those bound since.  An entry outlives its file, so undoing
+    /// the delete of a form after a save keeps the binding.
     bindings: BTreeMap<u32, String>,
 }
 
@@ -190,6 +191,8 @@ impl Project {
         let forms = Self::forms_of(&root, resources.as_ref());
         let handlers = Self::read_handlers(&root, &forms)?;
 
+        let bindings = crate::designer::from_struct::read_bindings(&root);
+
         Ok(Project {
             root,
             package,
@@ -197,7 +200,7 @@ impl Project {
             resources,
             forms,
             handlers,
-            bindings: BTreeMap::new(),
+            bindings,
         })
     }
 
@@ -388,17 +391,24 @@ impl Project {
         self.bindings.insert(form, path.to_string());
     }
 
-    /// Returns the structs the forms are bound to: those the binding files record, and those
-    /// bound since.
+    /// Removes a form's binding, such as when undoing the form's creation: its ID may be given to
+    /// another form.
+    ///
+    /// # Arguments
+    ///
+    /// * `form` - The form's ID.
+    pub fn unbind(&mut self, form: u32) {
+        self.bindings.remove(&form);
+    }
+
+    /// Returns the structs the forms are bound to: those the binding files recorded when the
+    /// project was loaded, and those bound since.
     ///
     /// # Returns
     ///
     /// The struct's path by the form's ID.
     pub fn bindings(&self) -> BTreeMap<u32, String> {
-        let mut all = crate::designer::from_struct::read_bindings(&self.root);
-
-        all.extend(self.bindings.clone());
-        all
+        self.bindings.clone()
     }
 
     /// Returns the project directory.

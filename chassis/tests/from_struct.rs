@@ -153,6 +153,28 @@ fn paths_follow_modules_and_private_structs_are_refused() {
 }
 
 #[test]
+fn a_struct_in_the_librarys_root_is_named_through_the_library() {
+    let dir = TempDir::new().unwrap();
+    let root = dir.path().join("club");
+
+    new_project(&root, &app::registry()).unwrap();
+    fs::write(
+        root.join("src/lib.rs"),
+        "pub struct Member { pub name: String, hidden: u8 }\nstruct Secret { pub a: u8 }\n",
+    )
+    .unwrap();
+
+    let structs = from_struct::scan(&root, "club");
+    let member = structs.iter().find(|s| s.name == "Member").unwrap();
+    let secret = structs.iter().find(|s| s.name == "Secret").unwrap();
+
+    // The program cannot reach what the library keeps private.
+    assert_eq!(member.path, "club::Member");
+    assert_eq!(member.members.len(), 1);
+    assert!(secret.members.is_empty());
+}
+
+#[test]
 fn the_form_has_fields_labels_validation_and_buttons() {
     let (_dir, root) = project();
     let info = member(&root);
@@ -191,8 +213,8 @@ fn the_form_has_fields_labels_validation_and_buttons() {
             .count()
     };
 
-    assert_eq!(checks("age"), 3);
-    assert_eq!(checks("fee"), 2);
+    assert_eq!(checks("age"), 2);
+    assert_eq!(checks("fee"), 1);
     assert_eq!(checks("name"), 0);
     assert_eq!(checks("number"), 0);
     assert!(file.form_by_id(id).is_some());
@@ -268,6 +290,32 @@ fn the_binding_follows_the_form_and_the_struct() {
     let text = fs::read_to_string(root.join("src/generated/person_binding.rs")).unwrap();
 
     assert!(text.contains("crate::model::Member") && !text.contains("pub fn"));
+}
+
+#[test]
+fn a_reopened_project_keeps_the_binding_of_a_deleted_form() {
+    let (_dir, root) = project();
+    let info = member(&root);
+    let mut project = open_project(&root).unwrap();
+    let before = project.resource_file().unwrap().clone();
+    let mut file = before.clone();
+    let (_, id) = from_struct::add_form(&mut file, &info).unwrap();
+    let binding = root.join("src/generated/member_binding.rs");
+
+    project.bind(id, &info.path);
+    save_project(&mut project, file.clone(), &app::registry()).unwrap();
+
+    // Opened again, the form is deleted, saved, and brought back, as an undo does.
+    let mut project = open_project(&root).unwrap();
+
+    save_project(&mut project, before, &app::registry()).unwrap();
+    assert!(!binding.exists());
+    save_project(&mut project, file, &app::registry()).unwrap();
+    assert!(
+        fs::read_to_string(&binding)
+            .unwrap()
+            .contains("value: &crate::model::Member")
+    );
 }
 
 /// The window on a project.
@@ -416,6 +464,18 @@ fn two_clicks_make_an_editable_form_that_saves_bound_and_undoes() {
     window.engine.trigger_action(action);
     window.settle();
     assert!(!window.forms().contains(&"Member".to_string()));
+
+    // The binding went with the form: the next save removes its file, and a form that gets the
+    // same ID is not bound.
+    assert!(window.state.project.as_ref().unwrap().bindings().is_empty());
+    assert!(app_save(&mut window));
+    assert!(!root.join("src/generated/member_binding.rs").exists());
+
+    let action = window.state.action(Command::Redo).unwrap();
+
+    window.engine.trigger_action(action);
+    window.settle();
+    assert_eq!(window.state.project.as_ref().unwrap().bindings().len(), 1);
 }
 
 /// Saves the window's project through its Save command.
@@ -551,6 +611,35 @@ fn main() {
     assert!(member.newsletter);
     assert_eq!(member.trial, None);
     assert_eq!(member.number, 7);
+
+    let age = form.widget(ids::AGE).unwrap();
+    let fee = form.widget(ids::FEE).unwrap();
+
+    // The checks read numbers as the binding does, in the current locale.
+    engine.set_locale("de-DE").unwrap();
+    member.age = 40;
+    member.fee = Some(9.5);
+    generated::member_binding::show(engine.widgets(), &form, &member);
+    assert_eq!(engine.widgets().validate_form(form.root()).unwrap(), 0);
+
+    for (id, text) in [(age, "+40"), (fee, "nine")] {
+        engine
+            .widgets()
+            .get_as_mut::<TextField>(id)
+            .unwrap()
+            .set_text(text);
+    }
+
+    let cache = engine.widgets();
+
+    assert_eq!(cache.validate_form(form.root()).unwrap(), 2);
+    let failing: Vec<_> = cache
+        .validation_errors(form.root())
+        .iter()
+        .map(|error| error.id)
+        .collect();
+
+    assert_eq!(failing, [age, fee]);
 }
 "#;
 
