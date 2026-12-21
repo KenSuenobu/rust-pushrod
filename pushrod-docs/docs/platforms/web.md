@@ -54,8 +54,7 @@ and gathers the page in `target/web-showcase` (or the folder given as its argume
 | --- | --- |
 | `index.html` | The page, from `pushrod-showcase/web/index.html`: the canvas, the experimental note, and the list of differences. |
 | `pushrod-showcase.js` | Emscripten's loader. |
-| `pushrod-showcase.wasm` | The Showcase. |
-| `pushrod-showcase.data` | The repository's `assets` folder (the pictures some pages show), loaded into the page's file system. |
+| `pushrod-showcase.wasm` | The Showcase, with the repository's `assets` folder (the pictures some pages show) embedded in the page's file system. |
 
 Browsers don't run WebAssembly from a `file://` address, so serve the folder over HTTP to try it:
 
@@ -68,7 +67,7 @@ and open `http://localhost:8000` in Chrome, Firefox or Safari. **Click the Showc
 ## How it works
 
 - **The `web` feature** of `pushrod-showcase` turns on SDL2 and the browser notes (`pushrod-showcase/src/web.rs`). On the desktop, `cargo test -p pushrod-showcase --features web` tests the notes.
-- **The build script** (`pushrod-showcase/build.rs`) links the Emscripten ports of SDL2, SDL2_ttf and SDL2_image (`-sUSE_SDL=2`, `-sUSE_SDL_TTF=2`, `-sUSE_SDL_IMAGE=2`) when the target is Emscripten, and preloads the `assets` folder.
+- **The build script** (`pushrod-showcase/build.rs`) links the Emscripten ports of SDL2, SDL2_ttf and SDL2_image (`-sUSE_SDL=2`, `-sUSE_SDL_TTF=2`, `-sUSE_SDL_IMAGE=2`) when the target is Emscripten, and embeds the `assets` folder.
 - **The loop.** A browser tab can't block: while Rust waits for input, the tab draws nothing and takes no input. So in the browser, `main` opens the window and hands it to the browser's main loop with `emscripten_set_main_loop_arg`, which calls `Application::step` once per animation frame. On Emscripten, a pass of `step` only polls for input and never sleeps; elsewhere it's unchanged. Pushrod's public API doesn't change.
 - **The clipboard.** SDL2's Emscripten port keeps the clipboard inside the page. The Source view's **Copy** button also calls the browser's `navigator.clipboard.writeText` through `emscripten_run_script`, with the code escaped as a JavaScript string.
 

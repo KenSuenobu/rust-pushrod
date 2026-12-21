@@ -15,7 +15,7 @@
   limitations under the License.
 
   The page of the experimental browser build of the Pushrod Showcase (issue #629).
-  scripts/build_web_showcase.sh copies it next to pushrod-showcase.js, .wasm and .data.
+  scripts/build_web_showcase.sh copies it next to pushrod-showcase.js and pushrod-showcase.wasm.
   Drawn flat, as DESIGN_PHILOSOPHY.md asks: no bevels, gradients, shadows, or rounded corners.
 -->
 <html lang="en">
@@ -102,10 +102,6 @@
         locateFile: function (path) {
           if (path.endsWith(".wasm")) {
             return "pushrod-showcase.wasm";
-          }
-
-          if (path.endsWith(".data")) {
-            return "pushrod-showcase.data";
           }
 
           return path;

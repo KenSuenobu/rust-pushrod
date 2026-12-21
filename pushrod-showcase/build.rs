@@ -35,8 +35,9 @@ const EMSCRIPTEN_LINK_ARGS: [&str; 6] = [
     "-sSTACK_SIZE=5MB",
 ];
 
-/// Links the browser build: the Emscripten ports, and the repository's `assets` folder preloaded
-/// at the same path, where the pages that show pictures read them.
+/// Links the browser build: the Emscripten ports, and the repository's `assets` folder embedded
+/// at the same path, where the pages that show pictures read them.  Embedded, not preloaded: Cargo
+/// keeps only the `.js` and `.wasm` files emcc writes, not a separate `.data` file.
 ///
 /// # Arguments
 ///
@@ -56,7 +57,7 @@ fn link_for_the_browser(manifest: &Path) {
         println!("cargo:rustc-link-arg-bins={arg}");
     }
 
-    println!("cargo:rustc-link-arg-bins=--preload-file");
+    println!("cargo:rustc-link-arg-bins=--embed-file");
     println!("cargo:rustc-link-arg-bins={assets}@{assets}");
 }
 

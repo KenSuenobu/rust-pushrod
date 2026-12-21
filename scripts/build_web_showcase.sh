@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
 # Builds the experimental browser version of the Pushrod Showcase (issue #629) and gathers the
-# page into one folder: index.html, pushrod-showcase.js, pushrod-showcase.wasm and
-# pushrod-showcase.data.
+# page into one folder: index.html, pushrod-showcase.js and pushrod-showcase.wasm.
 #
 # Needs the Emscripten SDK on the PATH (emcc; see https://emscripten.org/docs/getting_started/)
 # and the Rust target: rustup target add wasm32-unknown-emscripten
@@ -40,12 +39,11 @@ newest() {
 }
 js="$(newest js)"
 wasm="$(newest wasm)"
-data="$(newest data)"
 
-for file in "$js" "$wasm" "$data"; do
+for file in "$js" "$wasm"; do
   if [[ -z "$file" ]]; then
     echo "missing build output; found:" >&2
-    find "$release" -maxdepth 2 -type f \( -name '*.js' -o -name '*.wasm' -o -name '*.data' \) >&2
+    find "$release" -maxdepth 2 -type f \( -name '*.js' -o -name '*.wasm' \) >&2
     exit 1
   fi
 done
@@ -53,7 +51,6 @@ done
 mkdir -p "$out"
 cp "$js" "$out/pushrod-showcase.js"
 cp "$wasm" "$out/pushrod-showcase.wasm"
-cp "$data" "$out/pushrod-showcase.data"
 cp pushrod-showcase/web/index.html "$out/index.html"
 
 echo "web showcase: $out"
