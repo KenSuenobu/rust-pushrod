@@ -110,6 +110,7 @@ use pushrod_widgets::status_bar::{STATUS_BAR_HEIGHT, StatusBar};
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
+use pushrod_widgets::tooltip::TooltipExt;
 
 use crate::build::{self, BuildState};
 use crate::code::handlers;
@@ -135,6 +136,7 @@ use crate::editors::images::{self, ImagesEditor, ImagesEditorIds};
 use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
 use crate::editors::table;
 use crate::inspector;
+use crate::inspector::icon_picker::{self, IconPicker, IconPickerIds};
 use crate::name_prompt::{self, NamePromptIds};
 use crate::output_panel::{self, OutputPanelIds};
 use crate::project::{Project, ProjectError, new_project, open_project, save_project_with_code};
@@ -355,6 +357,8 @@ pub struct WindowIds {
     pub orphans: OrphanDialogIds,
     /// The dialog **Recipes…** opens, hidden until then.
     pub recipes: RecipeDialogIds,
+    /// The icon picker the inspector opens, hidden until then.
+    pub icon_picker: IconPickerIds,
 }
 
 /// Chassis's application state.
@@ -427,6 +431,8 @@ pub struct ChassisState {
     pub recipe_dialog: RecipeDialogState,
     /// Run: whether a build or the application is running.
     pub build: BuildState,
+    /// What the open icon picker shows.
+    pub icon_picker: IconPicker,
 }
 
 impl ChassisState {
@@ -637,8 +643,17 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let orphan_dialog = orphans::build(engine);
     let recipes = recipe_dialog::build(engine);
 
+    let icon_picker = icon_picker::build(engine);
+    // The icon picker names each icon in a tooltip.  Without one it is still usable.
+    let _ = engine.enable_tooltips();
+
     // The dialogs are placed when they open, not by the window's column.
-    for dialog in [name_prompt.root, orphan_dialog.root, recipes.root] {
+    for dialog in [
+        name_prompt.root,
+        orphan_dialog.root,
+        recipes.root,
+        icon_picker.root,
+    ] {
         if let Some(dialog) = engine.widgets().get_mut(dialog) {
             dialog.set_layout_params(LayoutParams {
                 stretch: FLOATING,
@@ -671,6 +686,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             name_prompt,
             orphans: orphan_dialog,
             recipes,
+            icon_picker,
         },
         actions,
         palette_action,
@@ -703,6 +719,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         images: ImagesEditor::default(),
         icons: IconsEditor::default(),
         files: FilesEditor::default(),
+        icon_picker: IconPicker::default(),
     };
 
     refresh(engine, &state);
@@ -713,6 +730,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         state.ids.inspector.event_list,
     );
     inspector::grid::connect(engine, state.ids.inspector.grid);
+    icon_picker::connect(engine, state.ids.icon_picker);
     selection::connect(engine);
     structure::connect(engine);
     // After the selection's, so a change is in the resource file before the layouts read it.

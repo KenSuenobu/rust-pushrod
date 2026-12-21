@@ -538,7 +538,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 215 | ✅ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area |
 | 324 | ✅ [#621](https://github.com/KenSuenobu/rust-pushrod/issues/621) | 22.1 · `chassis` | N | The 60-second test: from a new project to a running click in under a minute (*RAD ease*) |
 | 325 | ✅ [#622](https://github.com/KenSuenobu/rust-pushrod/issues/622) | 22.2 · `pushrod` | Y | Image list and a bundled icon set (*RAD ease*) |
-| 326 | ⬜ [#623](https://github.com/KenSuenobu/rust-pushrod/issues/623) | 22.3 · `chassis` | N | Icon picker in the inspector (*RAD ease*) |
+| 326 | ✅ [#623](https://github.com/KenSuenobu/rust-pushrod/issues/623) | 22.3 · `chassis` | N | Icon picker in the inspector (*RAD ease*) |
 | 327 | ⬜ [#625](https://github.com/KenSuenobu/rust-pushrod/issues/625) | 22.5 · `pushrod` | Y | `#[derive(Form)]`: a form from a Rust struct (*RAD ease*) |
 | 328 | ⬜ [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) | 22.6 · `chassis` | N | New form from a struct (*RAD ease*) |
 | 329 | ✅ [#627](https://github.com/KenSuenobu/rust-pushrod/issues/627) | 22.7 · `chassis` | Y | Handler recipes in the Code tab (*RAD ease*) |

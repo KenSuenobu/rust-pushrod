@@ -213,6 +213,16 @@ pub const PROPERTY_GRID_EVENTS: &[EventInfo] = &[
         ],
     )
     .with_callback("on_property_refused"),
+    EventInfo::new(
+        "PropertyPickRequested",
+        "A value with a picker editor was clicked: the application shows its picker.",
+        EventKind::Custom,
+        &[
+            PayloadField::new("id", "WidgetId"),
+            PayloadField::new("name", "String"),
+        ],
+    )
+    .with_callback("on_property_pick"),
 ];
 
 /// Payload of the custom event posted when a value is committed and applied to the source.
@@ -243,6 +253,17 @@ pub struct PropertyRefused {
     pub name: String,
     /// The text that was typed, or the refused value as text.
     pub text: String,
+}
+
+/// Payload of the custom event posted when a [`PropertyEditor::Picker`] value is activated.
+/// The application shows its own picker and applies the choice, for example with
+/// [`PropertyGrid::set_value`].  Receive it with [`PropertyGridCallbacks::on_property_pick`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PropertyPickRequested {
+    /// The property grid.
+    pub id: WidgetId,
+    /// The property's name.
+    pub name: String,
 }
 
 /// How a property's value is shown and edited.
@@ -281,6 +302,9 @@ pub enum PropertyEditor {
     Font,
     /// An editor the application registered with [`PropertyGrid::register_editor`], by kind name.
     Custom(String),
+    /// A value chosen in a picker the application shows: the value is drawn with an ellipsis
+    /// (`...`), and a click or Return posts [`PropertyPickRequested`].
+    Picker,
 }
 
 impl PropertyEditor {
@@ -328,9 +352,10 @@ impl PropertyEditor {
     ///
     /// # Returns
     ///
-    /// `false` for [`PropertyEditor::Bool`] and [`PropertyEditor::Choice`].
+    /// `false` for [`PropertyEditor::Bool`], [`PropertyEditor::Choice`], and
+    /// [`PropertyEditor::Picker`].
     pub fn is_typed(&self) -> bool {
-        !matches!(self, Self::Bool | Self::Choice(_))
+        !matches!(self, Self::Bool | Self::Choice(_) | Self::Picker)
     }
 }
 
@@ -959,6 +984,8 @@ enum Request {
     Cancel,
     /// Apply a value to a property.
     Set(String, PropertyValue),
+    /// Ask the application to show its picker for a property.
+    Pick(String),
 }
 
 /// A name and value inspector.  See the [module documentation](self).
@@ -1535,7 +1562,7 @@ impl PropertyGrid {
                 .custom
                 .get(kind)
                 .and_then(|editor| editor.parse(text, &property.value)),
-            PropertyEditor::Bool | PropertyEditor::Choice(_) => None,
+            PropertyEditor::Bool | PropertyEditor::Choice(_) | PropertyEditor::Picker => None,
         }
     }
 
@@ -1764,6 +1791,7 @@ impl PropertyGrid {
                 self.ask(Request::Choose(name.to_string()));
             }
             (PropertyEditor::Choice(_), _) => {}
+            (PropertyEditor::Picker, _) => self.ask(Request::Pick(name.to_string())),
             _ => {
                 if let Some(index) = self.visible_index_of(name) {
                     self.scroll_to(index);
@@ -2247,6 +2275,20 @@ impl PropertyGrid {
                 let text = format_value(&property.value);
 
                 paint::text(p, text_in(left + 20, 0), &style, ink, &text, Truncate::End);
+            }
+            (PropertyEditor::Picker, _) => {
+                let text = self.display_text(property);
+                let mark = cell.x + cell.w as i32 - ARROW_SPACE as i32;
+
+                paint::text(
+                    p,
+                    text_in(left, ARROW_SPACE),
+                    &style,
+                    ink,
+                    &text,
+                    Truncate::End,
+                );
+                paint::text(p, text_in(mark, 0), &style, ink, "...", Truncate::End);
             }
             (PropertyEditor::Choice(_), _) => {
                 let text = self.display_text(property);
@@ -2822,6 +2864,13 @@ impl Composite for PropertyGrid {
                 }
                 Request::Cancel => self.close_editor(cache, editor),
                 Request::Set(name, value) => self.apply(cache, ctx, &name, value),
+                Request::Pick(name) => ctx.post(
+                    EventTarget::ApplicationOnly,
+                    PropertyPickRequested {
+                        id: self.get_id(),
+                        name,
+                    },
+                ),
             }
         }
 
@@ -2861,6 +2910,17 @@ pub trait PropertyGridCallbacks<S> {
     fn on_property_refused<F>(&mut self, id: WidgetId, callback: F)
     where
         F: FnMut(&mut S, &mut Ui<S>, WidgetId, &PropertyRefused) + 'static;
+
+    /// Registers a callback that runs each time a [`PropertyEditor::Picker`] value is activated.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The grid.
+    /// * `callback` - Called with the application state, a [`Ui`] handle, the grid's ID, and
+    ///   the property's name.
+    fn on_property_pick<F>(&mut self, id: WidgetId, callback: F)
+    where
+        F: FnMut(&mut S, &mut Ui<S>, WidgetId, &PropertyPickRequested) + 'static;
 }
 
 impl<S: 'static> PropertyGridCallbacks<S> for Engine<S> {
@@ -2896,6 +2956,24 @@ impl<S: 'static> PropertyGridCallbacks<S> for Engine<S> {
         self.on_custom::<PropertyRefused, _>(move |state, ui, _source, refused| {
             if refused.id == id {
                 callback(state, ui, id, refused);
+            }
+        });
+    }
+
+    /// See [`PropertyGridCallbacks::on_property_pick`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The grid.
+    /// * `callback` - Called with the application state, a [`Ui`] handle, the grid's ID, and
+    ///   the request.
+    fn on_property_pick<F>(&mut self, id: WidgetId, mut callback: F)
+    where
+        F: FnMut(&mut S, &mut Ui<S>, WidgetId, &PropertyPickRequested) + 'static,
+    {
+        self.on_custom::<PropertyPickRequested, _>(move |state, ui, _source, request| {
+            if request.id == id {
+                callback(state, ui, id, request);
             }
         });
     }

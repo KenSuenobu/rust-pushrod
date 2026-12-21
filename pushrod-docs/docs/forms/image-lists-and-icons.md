@@ -64,6 +64,8 @@ When the widget paints, the reference is resolved:
 
 A name that no installed list has draws nothing; the widget's text still shows. Installing a list again, or another list with an icon of the same name, replaces that name.
 
+Loading a form (`Engine::load_form`, `loader::load`) installs every image list of its file, so a property saved as `icon:save` draws with no code. `pushrod::form::loader::install_image_lists(&file)` does the same without loading a form. In Chassis, the [icon picker](../chassis/inspector.md#the-icon-picker) adds bundled icons to a list for you.
+
 ## Image lists in the resource file
 
 The `image_lists` table of `FormFile::resources` holds `ImageListResource` entries: the logical size (1 to 256 pixels), whether the icons are monochrome, and the icons in order, each an `ImageListIcon` with a name and the IDs of its 1x and 2x images in the image table. The format is in [Form file format](form-file-format.md).
