@@ -18,9 +18,9 @@ name = "chassis-stopwatch"
 path = "src/main.rs"
 
 [dependencies]
-pushrod = { path = "../../..", version = "1.0.62" }
-pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.62" }
-pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.62" }
+pushrod = { path = "../../..", version = "1.0.63" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.63" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.63" }
 
 [dev-dependencies]
 # `chassis check` as a test: the generated code is up to date.
