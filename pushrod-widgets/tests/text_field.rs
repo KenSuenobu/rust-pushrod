@@ -1943,3 +1943,33 @@ fn the_paste_settings_are_properties() {
             .is_err()
     );
 }
+
+#[test]
+fn a_long_text_paints_only_the_part_in_view() {
+    // A whole log pasted into one field: measuring every prefix of it would never finish.
+    let text = "0123456789 ".repeat(25_000);
+    let (mut cache, id) = focused(TextField::new().size(200, 30).with_text(&text));
+    let drawn: Vec<String> = painted(get(&cache, id))
+        .into_iter()
+        .filter_map(|call| match call {
+            PaintCall::Text(_, msg, _) => Some(msg),
+            _ => None,
+        })
+        .collect();
+
+    // The caret is at the end, so the end of the text shows, and only a field's width of it.
+    assert_eq!(drawn.len(), 1, "drew {drawn:?}");
+    assert!(drawn[0].len() < 60, "drew {} characters", drawn[0].len());
+    assert!(text.ends_with(&drawn[0]));
+
+    // A click in view still finds its character: one near the end of the long text.
+    cache.handle_event(down(12 + 10 * glyph(), 20, 1));
+    cache.handle_event(up(12 + 10 * glyph(), 20));
+
+    let caret = get(&cache, id).caret();
+
+    assert!(
+        caret > text.len() - 60 && caret < text.len(),
+        "the caret went to {caret}"
+    );
+}

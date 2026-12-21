@@ -23,6 +23,8 @@ use pushrod_showcase::property_panel::EditorKind;
 use pushrod_showcase::shell::{self, ShowcaseState, WINDOW_H, WINDOW_W};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
+use pushrod_widgets::text::Text;
+use pushrod_widgets::text_area::TextArea;
 use pushrod_widgets::text_field::TextField;
 use std::time::Instant;
 
@@ -390,4 +392,45 @@ fn the_panel_follows_the_mockup_layout() {
         assert!(origin.x >= list.x + 100, "{} too far left", editor.name);
         assert!(origin.x + extent.w as i32 <= right_edge, "{}", editor.name);
     }
+}
+
+#[test]
+fn a_long_log_is_summarized_not_edited() {
+    // Selecting the Text Area page's 10,000-line log once froze the showcase: the panel put the
+    // whole log into a one-line text field.
+    let (mut engine, mut state) = start("Text Area");
+    let root = state.page_root.unwrap();
+    let log = engine
+        .widgets()
+        .children_of(root)
+        .to_vec()
+        .into_iter()
+        .find(|id| {
+            engine
+                .widgets()
+                .get_as::<TextArea>(*id)
+                .is_some_and(TextArea::is_read_only)
+        })
+        .unwrap();
+
+    click(&mut engine, &mut state, log);
+
+    assert_eq!(state.panel.selected, Some(log));
+
+    let text = state
+        .panel
+        .editors
+        .iter()
+        .find(|e| e.name == "text")
+        .unwrap();
+
+    assert_eq!(text.kind, EditorKind::Summary);
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<Text>(text.id)
+            .map(Text::get_text)
+            .as_deref(),
+        Some("10,000 lines")
+    );
 }

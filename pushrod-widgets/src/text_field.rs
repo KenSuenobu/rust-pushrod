@@ -120,6 +120,7 @@ use pushrod::text::boundaries;
 use pushrod::text::{BackspaceUnit, EditCommand, KeyBindings};
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, VisualState, Widget, WidgetCore, WidgetId};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::time::Duration;
 
 pub mod glyphs;
@@ -157,6 +158,11 @@ const MESSAGE_ROOM: u32 = 16;
 
 /// How much smaller than the field's font the validation message is, in points.
 const MESSAGE_SHRINK: u16 = 3;
+
+/// The longest text, in `char`s, whose every prefix is measured.  Longer text adds up the widths
+/// of its characters (clusters) and draws only the part in view, so a long text (such as a whole
+/// log pasted in) paints in time proportional to its length instead of its length squared.
+const EXACT_WIDTHS: usize = 256;
 
 /// The `key_bindings` property value for a field that uses the application's bindings.
 /// The name of the context menu part.
@@ -738,13 +744,7 @@ impl Widget for TextField {
             shown.splice(insert_at..insert_at, preedit.chars.iter().copied());
         }
 
-        let widths: Vec<u32> = (0..=shown.len())
-            .map(|n| {
-                let prefix: String = shown[..n].iter().collect();
-
-                p.text_width(font, &prefix)
-            })
-            .collect();
+        let widths = prefix_widths(p, font, &shown);
         let line_height = p.line_height(font);
         let total = widths.last().copied().unwrap_or(0) as i32;
         let room = layout.text.w as i32;
@@ -793,14 +793,26 @@ impl Widget for TextField {
                 );
             }
         } else {
-            let line = Rect::new(origin, layout.text.y, total as u32 + 2, layout.text.h);
+            // Short text is drawn whole; long text only from the cluster before the left edge to
+            // the one after the right edge.
+            let (first, last) = if shown.len() > EXACT_WIDTHS {
+                visible_span(&shown, &widths, scroll - shift, room)
+            } else {
+                (0, shown.len())
+            };
+            let line = Rect::new(
+                origin + widths[first] as i32,
+                layout.text.y,
+                widths[last] - widths[first] + 2,
+                layout.text.h,
+            );
 
             paint::text(
                 p,
                 line,
                 font,
                 text_color,
-                &shown.iter().collect::<String>(),
+                &shown[first..last].iter().collect::<String>(),
                 Truncate::None,
             );
 
@@ -829,7 +841,8 @@ impl Widget for TextField {
                         ink,
                     );
                 }
-            } else if from != to {
+            } else if from.max(first) < to.min(last) {
+                let (from, to) = (from.max(first), to.min(last));
                 let left = origin + widths[from] as i32;
                 let width = widths[to] - widths[from];
                 let chosen: String = shown[from..to].iter().collect();
@@ -2894,4 +2907,79 @@ impl NumberField {
     pub fn range(min: f64, max: f64, decimals: usize) -> TextField {
         TextField::new().with_validator(NumberValidator::new(min, max, decimals))
     }
+}
+
+/// Returns the width of each prefix of the text: one entry per `char`, and one more for the
+/// whole text.
+///
+/// Up to [`EXACT_WIDTHS`] characters, every prefix is measured, so kerning is exact.  Past that,
+/// each cluster is measured once and the widths are added up: a `char` inside a cluster gets the
+/// width before the cluster.
+///
+/// # Arguments
+///
+/// * `p` - The painter that measures.
+/// * `font` - The font.
+/// * `chars` - The text.
+///
+/// # Returns
+///
+/// `chars.len() + 1` widths, `0` first.
+fn prefix_widths(p: &mut dyn Painter, font: &TextStyle, chars: &[char]) -> Vec<u32> {
+    if chars.len() <= EXACT_WIDTHS {
+        return (0..=chars.len())
+            .map(|n| p.text_width(font, &chars[..n].iter().collect::<String>()))
+            .collect();
+    }
+
+    let mut measured: HashMap<String, u32> = HashMap::new();
+    let mut widths = Vec::with_capacity(chars.len() + 1);
+    let mut x = 0u32;
+
+    widths.push(0);
+
+    for pair in boundaries::cluster_boundaries(chars).windows(2) {
+        let (start, end) = (pair[0], pair[1]);
+        let cluster: String = chars[start..end].iter().collect();
+        let width = match measured.get(&cluster) {
+            Some(width) => *width,
+            None => {
+                let width = p.text_width(font, &cluster);
+
+                measured.insert(cluster, width);
+                width
+            }
+        };
+
+        widths.extend(std::iter::repeat_n(x, end - start - 1));
+        x = x.saturating_add(width);
+        widths.push(x);
+    }
+
+    widths
+}
+
+/// Returns the characters of a long text that show in a field: from the start of the cluster
+/// that crosses the left edge to the end of the one that crosses the right edge.
+///
+/// # Arguments
+///
+/// * `chars` - The text.
+/// * `widths` - The width of each prefix, as [`prefix_widths`] returns them.
+/// * `left` - The left edge of the view, in pixels from the start of the text.
+/// * `room` - The width of the view, in pixels.
+///
+/// # Returns
+///
+/// The first `char` to draw and the one after the last, both on cluster boundaries.
+fn visible_span(chars: &[char], widths: &[u32], left: i32, room: i32) -> (usize, usize) {
+    let stops = boundaries::cluster_boundaries(chars);
+    let starts_before = |edge: i32| stops.partition_point(|&at| (widths[at] as i32) <= edge);
+    let first = stops[starts_before(left).saturating_sub(1)];
+    let last = stops
+        .get(starts_before(left + room))
+        .copied()
+        .unwrap_or(chars.len());
+
+    (first, last)
 }

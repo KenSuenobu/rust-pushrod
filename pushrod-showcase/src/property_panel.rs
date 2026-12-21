@@ -19,7 +19,9 @@
 //! through introspection, so it works for any registered widget with no per-widget code.  Each
 //! property gets an editor chosen from its kind: a check box for true or false, a text field for
 //! numbers, text, and colors (`#rrggbb` or `#rrggbbaa`), and a button that cycles through the
-//! choices for the alignments and a text field's paste settings.  Edits apply at once through
+//! choices for the alignments and a text field's paste settings.  Text of more than one line, or
+//! longer than [`LONG_TEXT`] characters (a text area's whole log, say), is not edited: the panel
+//! shows how many lines (or, for one long line, characters) it has.  Edits apply at once through
 //! [`Ui::set_widget_property`](pushrod::engine::Ui::set_widget_property), which emits a
 //! `PropertyChanged` engine event.  **Reset** rebuilds the page.
 
@@ -52,6 +54,9 @@ const FIELD_H: u32 = 26;
 const NAME_W: u32 = 110;
 /// The width of a property's editor, in pixels.
 const EDITOR_W: u32 = 160;
+/// The longest text, in characters, the panel edits; longer text, and text of more than one line,
+/// is summarized instead.
+pub const LONG_TEXT: usize = 200;
 /// The thickness of the selection outline, in pixels.
 const OUTLINE: u32 = 1;
 /// The gap between the selected widget and its outline, in pixels.
@@ -75,6 +80,8 @@ pub enum EditorKind {
     Field(PropertyKind),
     /// A button that cycles through fixed choices.
     Cycle,
+    /// Text too long to edit, or of more than one line: a read-only summary of its size.
+    Summary,
 }
 
 /// One editor in the panel.
@@ -230,8 +237,62 @@ pub fn editor_for(property: &Property) -> EditorKind {
     match property.kind {
         PropertyKind::Bool => EditorKind::Check,
         PropertyKind::Text if choices_for(&property.name).is_some() => EditorKind::Cycle,
+        PropertyKind::Text if summary_of(&property.value).is_some() => EditorKind::Summary,
         kind => EditorKind::Field(kind),
     }
+}
+
+/// Summarizes text too long to show whole: more than one line, or more than [`LONG_TEXT`]
+/// characters.
+///
+/// # Arguments
+///
+/// * `value` - The value.
+///
+/// # Returns
+///
+/// How many lines the text has, such as `10,000 lines`, or for one long line how many characters,
+/// such as `201 characters`; `None` for short text of one line, and for a value that is not
+/// text.
+pub fn summary_of(value: &PropertyValue) -> Option<String> {
+    let PropertyValue::Text(text) = value else {
+        return None;
+    };
+    let lines = text.split('\n').count();
+    let chars = text.chars().count();
+
+    if lines == 1 && chars <= LONG_TEXT {
+        return None;
+    }
+
+    let (count, unit) = if lines > 1 {
+        (lines, "lines")
+    } else {
+        (chars, "characters")
+    };
+    let mut digits = count.to_string();
+    let mut at = digits.len();
+
+    while at > 3 {
+        at -= 3;
+        digits.insert(at, ',');
+    }
+
+    Some(format!("{digits} {unit}"))
+}
+
+/// Describes a value for the panel and the event log: [`summary_of`] for long text, else
+/// [`format_value`].
+///
+/// # Arguments
+///
+/// * `value` - The value.
+///
+/// # Returns
+///
+/// The description.
+pub fn describe_value(value: &PropertyValue) -> String {
+    summary_of(value).unwrap_or_else(|| format_value(value))
 }
 
 /// Formats a value for its text field.
@@ -529,6 +590,10 @@ fn add_row(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>, property: &Proper
             row,
             Box::new(Button::new(format_value(&property.value)).size(EDITOR_W, ROW_H)),
         ),
+        EditorKind::Summary => cache.add_child(
+            row,
+            Box::new(Text::new(describe_value(&property.value)).size(EDITOR_W, 20)),
+        ),
         EditorKind::Field(_) => {
             let mut field = TextField::new().size(EDITOR_W, FIELD_H);
 
@@ -763,5 +828,25 @@ mod tests {
         assert_eq!(editor_for(&bool_p), EditorKind::Check);
         assert_eq!(editor_for(&text_p), EditorKind::Field(PropertyKind::Text));
         assert_eq!(editor_for(&align), EditorKind::Cycle);
+    }
+
+    #[test]
+    fn long_and_multi_line_text_is_summarized() {
+        let short = PropertyValue::Text("Job 1 finished".into());
+        let lines = PropertyValue::Text("one\ntwo".into());
+        let long = PropertyValue::Text("x".repeat(LONG_TEXT + 1));
+        let log = PropertyValue::Text(vec!["08:00:01 Job 1 finished"; 10_000].join("\n"));
+
+        assert_eq!(summary_of(&short), None);
+        assert_eq!(summary_of(&PropertyValue::Int(3)), None);
+        assert_eq!(summary_of(&lines).as_deref(), Some("2 lines"));
+        assert_eq!(summary_of(&long).as_deref(), Some("201 characters"));
+        assert_eq!(summary_of(&log).as_deref(), Some("10,000 lines"));
+        assert_eq!(describe_value(&short), "Job 1 finished");
+        assert_eq!(editor_for(&Property::new("text", log)), EditorKind::Summary);
+        assert_eq!(
+            editor_for(&Property::new("text", short)),
+            EditorKind::Field(PropertyKind::Text)
+        );
     }
 }

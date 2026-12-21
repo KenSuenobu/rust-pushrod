@@ -44,6 +44,7 @@ On the right of the window is the **Properties** panel, a column with the headin
 | True or false (`enabled`, `hidden`) | A check box. |
 | Whole or fractional number (`x`, `width`, `value`) | A text field. The widget changes as soon as the text is a valid number; half-typed text such as `-` is ignored until it is. |
 | Text (`tooltip`) | A text field. |
+| Text of more than one line, or longer than 200 characters (a [text area](../widgets/text-area.md)'s `text`) | A read-only summary of its size, such as `10,000 lines` or `250 characters`. The panel does not edit it. |
 | Color (`color`) | A text field holding `#rrggbb` or `#rrggbbaa`. |
 | A choice (`align_horizontal`, `align_vertical`) | A button; each click shows the next of `start`, `center`, `end`, `fill`. |
 | A text field's paste settings (`paste_line_breaks`, `paste_overflow`) | A button; each click shows the next of `space`, `first_line`, `remove`, or of `truncate`, `reject`. |

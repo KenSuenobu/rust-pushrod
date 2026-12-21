@@ -18,9 +18,9 @@ name = "chassis-tip-calculator"
 path = "src/main.rs"
 
 [dependencies]
-pushrod = { path = "../../..", version = "1.0.67" }
-pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.67" }
-pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.67" }
+pushrod = { path = "../../..", version = "1.0.68" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.68" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.68" }
 
 [dev-dependencies]
 # `chassis check` as a test: the generated code is up to date.
