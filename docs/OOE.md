@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v2 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**428 steps:** 408 issues and 20 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**429 steps:** 409 issues and 20 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -32,7 +32,7 @@ Sources: [Pushrod roadmap](../ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis ro
 | [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22), plus fixes 322 and 323 | Property inspector, events menu and indicators, handler creation, and the code view. |
 | [Part 11: Chassis M5: build, run, and release (MVP)](#part-11-chassis-m5-build-run-and-release-mvp) | 199 to 204 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
 | [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
-| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38), plus 324 to 333 (10) and 353 to 355 (3) | The second release: settings, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
+| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (38), plus 324 to 333 (10), 353 to 355 (3) and 429 (1) | The second release: settings, editor themes, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, and an AI assistant through MCP. |
 | [Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-14-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 252 to 282 (31) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
 | [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 283 to 303 (21), plus 339 to 351 (13) | Specialized views and assistants in `pushrod-extra-widgets`. |
 | [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17), plus 334 to 338 (5) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
@@ -567,6 +567,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 235 | ⬜ [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) | 4.6 · `chassis` | ? | Data bindings in the inspector |
 | 331 | ⬜ [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) | 22.4 · `chassis` | N | Behaviors without code: common actions chosen in the inspector (*RAD ease*) |
 | 236 | ⬜ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | Code intelligence with rust-analyzer |
+| 429 | ⬜ [#887](https://github.com/KenSuenobu/rust-pushrod/issues/887) | 5.9 · `chassis` | Y | Editor themes in the Code tab: Light, Dark, High contrast, and standard themes from VS Code and IntelliJ |
 | 237 | ⬜ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | Backend choice: SDL2 or SDL3 |
 | 238 | ⬜ [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | 9.1 · `chassis` | ? | Command catalog: every designer command by name, with typed arguments |
 | 239 | ⬜ [#313](https://github.com/KenSuenobu/rust-pushrod/issues/313) | 9.2 · `chassis` | ? | MCP server inside Chassis |
@@ -4559,6 +4560,24 @@ From [Chassis v3 Epic 22](../ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-b
 - [ ] Completion and hover work in handler files
 - [ ] Errors appear inline while typing
 - [ ] Chassis works when rust-analyzer is absent
+
+### Step 429: Editor themes in the Code tab
+
+**Issue:** [#887](https://github.com/KenSuenobu/rust-pushrod/issues/887) `chassis: [5.9] Editor themes in the Code tab`
+
+**Delivers:** Choose the Code tab editor's colors from View ▸ Editor Theme: Light (today's colors, the default), Dark, High contrast, or a standard theme from VS Code (Dark+, Light+, Monokai, Solarized Dark, Solarized Light) or IntelliJ (Darcula, IntelliJ Light), covering syntax colors, background, gutter, selection, caret, and find matches, and remembered between sessions.
+
+**Builds on:** step 191, step 184, step 185. Added 2026-12-21, after the numbering was fixed, so it keeps the next free number.
+
+**Show on video:**
+
+- [ ] View ▸ Editor Theme switches the Code tab between every built-in theme, and every open Code tab changes at once
+- [ ] Dark+, Light+, Monokai, Solarized Dark, Solarized Light, Darcula and IntelliJ Light show the same Rust file in the same colors as their source editor (side-by-side screenshots)
+- [ ] Light reproduces today's colors (the code editor goldens don't change)
+- [ ] The chosen theme is restored after restarting Chassis, and nothing is written to the project
+- [ ] Text, line numbers, selection and find matches meet WCAG AA contrast in Light, Dark and High contrast; the editor-derived themes keep their source colors, and any that fall short are marked in the menu
+- [ ] The origin and license of each editor-derived theme are recorded in the third-party notices
+- [ ] The menu and each theme match their mockups
 
 ### Step 237: Backend choice: SDL2 or SDL3
 
