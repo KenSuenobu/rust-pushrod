@@ -2487,6 +2487,50 @@ def chassis_icon_picker():
             ("Hover shows a name", dialog(count=24, hover=2, tip="save (bundled)"), None),
             ("Search narrows the grid", dialog(search="arrow", count=4), "a click sets the property")]
 
+@sb("chassis-sample-data", 1)
+def chassis_sample_data():
+    """Sample data at design time (#628): a table filled from a file, set in the inspector."""
+    rows = [("Jane Doe", "Springfield", "jane.doe@example.com"),
+            ("John Doe", "Anytown", "john.doe@example.com"),
+            ("Customer 3", "Springfield", "customer3@example.com"),
+            ("Customer 4", "Anytown", "customer4@example.com")]
+
+    def frame(filled, ship):
+        c = C(640, 300, bg=WHITE)
+        c.rect(0, 0, 369, 300, fill=(226, 226, 226), outline=None)
+        c.rect(14, 20, 342, 168, fill=PANEL)
+        c.rect(14, 20, 342, 24, fill=WHITE); c.ctext(14, 20, 342, 24, "Contacts", BLACK, 13)
+        c.rect(24, 56, 322, 122, fill=WHITE)
+        for i, title in enumerate(["Name", "City", "Email"]):
+            x = 25 + i * 100
+            c.text(x + 6, 60, title, BLACK, 12); c.line(x + 100, 57, x + 100, 80, BLACK)
+        c.line(24, 80, 345, 80, BLACK)
+        if filled:
+            for n, row in enumerate(rows):
+                for i, cell in enumerate(row):
+                    text = cell if i < 2 else cell[:12] + "..."
+                    c.text(31 + i * 100, 85 + n * 20, text, BLACK, 12)
+        c.rect(21, 53, 328, 128, fill=None, outline=BLACK)
+
+        c.line(369, 0, 369, 300, GRAY)
+        x = 370
+        c.text(x + 10, 8, "TableView1", BLACK, 17)
+        y = _ch_head(c, x, 38, 270, "TABLE VIEW")
+        y = _prop(c, x, y, 270, "columns", "Name, City, Email")
+        y = _prop(c, x, y, 270, "row_height", "20")
+        y = _prop(c, x, y, 270, "header_height", "24")
+        y = _ch_head(c, x, y + 2, 270, "SAMPLE DATA")
+        y = _prop(c, x, y, 270, "Sample file", "sample-data/table.csv" if filled else "")
+        c.text(x + 10, y + 3, "Ship with app", DARK, 12)
+        c.checkbox(x + 98, y + 1, "", state="on" if ship else "off"); y += 28
+        c.text(x + 10, y + 3, "Data", DARK, 12)
+        c.rect(x + 98, y, 162, 22, fill=WHITE); c.text(x + 104, y + 3, "Generate sample...", BLACK, 13)
+        return c
+
+    return [("No sample file: the table is empty, as when designed before", frame(False, False), None),
+            ("Generate: a fictional file is written and shown; not shipped", frame(True, False), None),
+            ("Ship with app: the rows are also saved into the form", frame(True, True), None)]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

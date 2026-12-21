@@ -69,6 +69,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use pushrod::cache::WidgetCache;
@@ -92,6 +93,7 @@ use crate::app::{self, ChassisState};
 use crate::designer::layouts::{self, LayoutKind};
 use crate::designer::palette::PaletteEntry;
 use crate::designer::placement;
+use crate::designer::sample_data;
 use crate::designer::selection::object_of;
 use crate::editors::references::widget_name;
 use crate::inspector::InspectorTarget;
@@ -155,6 +157,18 @@ pub const LABEL_ALIGN: &str = "Label align";
 /// The width below which a Form layout puts its labels above their fields, its fifth parameter.
 pub const WRAP_BELOW: &str = "Wrap below";
 
+/// The header of a list's or table's sample-data settings.
+pub const SAMPLE_DATA: &str = "Sample Data";
+
+/// The row naming the sample-data file.
+pub const SAMPLE_FILE: &str = "Sample file";
+
+/// The row that says the application ships the sample rows.
+pub const SAMPLE_SHIP: &str = "Ship with app";
+
+/// The row whose button writes a sample-data file.
+pub const SAMPLE_GENERATE: &str = "Data";
+
 /// The rows of an **In** section, in order.
 pub const IN_LAYOUT_ROWS: [&str; 5] = [STRETCH, ALIGN, MARGIN, CELL_COLUMN, CELL_SPAN];
 
@@ -211,6 +225,19 @@ pub struct Snapshot {
     pub references: BTreeMap<String, String>,
     /// The names of the resource file's strings, images, and icons.
     pub names: ResourceNames,
+    /// Its sample-data settings; `None` for a widget that cannot show sample data.
+    pub sample: Option<SampleSettings>,
+}
+
+/// The sample-data settings of a list or table, as the grid shows them.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SampleSettings {
+    /// The file, relative to the project folder; empty for none.
+    pub file: String,
+    /// Whether the application ships the rows.
+    pub ship: bool,
+    /// The project folder, which a typed file is checked against.
+    pub root: Option<PathBuf>,
 }
 
 /// The application's handle on what the property grid shows.
@@ -904,6 +931,25 @@ impl PropertySource for DesignedProperties {
             rows.push(row);
         }
 
+        if let Some(sample) = &snap.sample {
+            rows.extend([
+                GridProperty::new(
+                    SAMPLE_DATA,
+                    SAMPLE_FILE,
+                    PropertyValue::Text(sample.file.clone()),
+                )
+                .editor(PropertyEditor::Text),
+                GridProperty::new(SAMPLE_DATA, SAMPLE_SHIP, PropertyValue::Bool(sample.ship))
+                    .editor(PropertyEditor::Bool),
+                GridProperty::new(
+                    SAMPLE_DATA,
+                    SAMPLE_GENERATE,
+                    PropertyValue::Text("Generate sample".to_string()),
+                )
+                .editor(PropertyEditor::Picker),
+            ]);
+        }
+
         if let Some((kind, spec)) = &snap.own {
             rows.extend(layout_rows(*kind, spec));
         }
@@ -956,6 +1002,30 @@ impl PropertySource for DesignedProperties {
             names::check_name(text, &snap.taken)
                 .map_err(|reason| Error::property(name, reason.to_string()))?;
             snap.name = text.clone();
+            return Ok(());
+        }
+
+        if name == SAMPLE_FILE || name == SAMPLE_SHIP {
+            let sample = snap
+                .sample
+                .as_mut()
+                .ok_or_else(|| Error::property(name, "takes no sample data"))?;
+
+            match value {
+                PropertyValue::Bool(on) if name == SAMPLE_SHIP => sample.ship = *on,
+                PropertyValue::Text(file) if name == SAMPLE_FILE => {
+                    let file = file.trim();
+
+                    if let (false, Some(root)) = (file.is_empty(), sample.root.as_deref()) {
+                        sample_data::load(root, file)
+                            .map_err(|reason| Error::property(name, reason))?;
+                    }
+
+                    sample.file = file.to_string();
+                }
+                _ => return Err(Error::property(name, "a value of the wrong kind")),
+            }
+
             return Ok(());
         }
 
@@ -1120,6 +1190,14 @@ pub fn snapshot_for(
         bounds,
         references: editors::references_of(file, record),
         names: ResourceNames::of(file),
+        sample: sample_data::supports(&record.type_name).then(|| SampleSettings {
+            file: sample_data::file_of(record).to_string(),
+            ship: sample_data::ships(record),
+            root: state
+                .project
+                .as_ref()
+                .map(|project| project.root().to_path_buf()),
+        }),
     }
 }
 
@@ -1225,7 +1303,20 @@ impl InspectorEdit {
         let before = state.resources.clone()?;
         let snap = state.properties.snapshot();
         let widget = snap.widget?;
+        let name = stored_name(name);
         edit_record(&mut after, snap.object, snap.parent, name, new).ok()?;
+
+        // Shipped rows follow the file, the choice to ship, and a table's columns.  A file
+        // that cannot be read now is reported when the widget is filled.
+        if changes_rows(name)
+            && let (Some(project), Some(record)) = (
+                state.project.as_ref(),
+                after.objects.get_mut(snap.object as usize),
+            )
+            && sample_data::supports(&record.type_name)
+        {
+            let _ = sample_data::sync_object(record, project.root());
+        }
 
         Some(Self {
             description: format!("{name} on {}", snap.name),
@@ -1278,6 +1369,19 @@ impl InspectorEdit {
             {
                 // The grid only offers values the widget accepted when they were committed.
                 let _ = cache.set_property(self.widget, &property, &value);
+            }
+
+            if changes_rows(&self.name)
+                && let Some(root) = state.designer.project_root()
+                && let Err(problem) = sample_data::fill_widget(
+                    ui.widgets(),
+                    self.widget,
+                    &file.objects[self.object as usize],
+                    root,
+                )
+            {
+                state.message = problem;
+                app::refresh_status(ui.widgets(), state);
             }
         }
 
@@ -1388,7 +1492,11 @@ pub fn build<S: 'static>(
 /// * `grid` - The property grid.
 pub fn connect(engine: &mut Engine<ChassisState>, grid: WidgetId) {
     engine.on_property_pick(grid, |state: &mut ChassisState, ui, _id, request| {
-        icon_picker::open(state, ui, &request.name);
+        if request.name == SAMPLE_GENERATE {
+            generate_sample(state, ui);
+        } else {
+            icon_picker::open(state, ui, &request.name);
+        }
     });
     engine.on_property_refused(grid, |state: &mut ChassisState, ui, _id, refused| {
         if refused.name == NAME
@@ -1413,4 +1521,84 @@ pub fn connect(engine: &mut Engine<ChassisState>, grid: WidgetId) {
             resource_commands::sync_history(state, ui);
         }
     });
+}
+
+/// Returns the property a grid row is stored as.
+///
+/// # Arguments
+///
+/// * `row` - The row's name.
+///
+/// # Returns
+///
+/// The sample-data property of [`SAMPLE_FILE`] and [`SAMPLE_SHIP`]; otherwise the row's own
+/// name.
+fn stored_name(row: &str) -> &str {
+    match row {
+        SAMPLE_FILE => sample_data::FILE_PROPERTY,
+        SAMPLE_SHIP => sample_data::SHIP_PROPERTY,
+        other => other,
+    }
+}
+
+/// Returns whether changing a property changes the sample rows a widget shows.
+///
+/// # Arguments
+///
+/// * `property` - The stored property's name.
+///
+/// # Returns
+///
+/// `true` for the sample-data settings and a table's columns.
+fn changes_rows(property: &str) -> bool {
+    [
+        sample_data::FILE_PROPERTY,
+        sample_data::SHIP_PROPERTY,
+        "columns",
+    ]
+    .contains(&property)
+}
+
+/// Writes a new file of fictional sample data for the inspected list or table and names it in
+/// the object, as one undo step.  The file stays on disk when the step is undone.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+pub fn generate_sample(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    let snap = state.properties.snapshot();
+    let written = match (
+        state.project.as_ref(),
+        state
+            .resources
+            .as_ref()
+            .and_then(|file| file.objects.get(snap.object as usize)),
+    ) {
+        (Some(project), Some(record)) if snap.sample.is_some() => {
+            sample_data::write_generated(project.root(), &snap.name, record)
+        }
+        _ => return,
+    };
+    let file = match written {
+        Ok(file) => file,
+        Err(problem) => {
+            state.message = problem;
+            app::refresh_status(ui.widgets(), state);
+            return;
+        }
+    };
+    let old = snap.sample.map(|sample| sample.file).unwrap_or_default();
+
+    if let Some(edit) = InspectorEdit::new(
+        state,
+        SAMPLE_FILE,
+        &PropertyValue::Text(old),
+        &PropertyValue::Text(file.clone()),
+    ) {
+        ui.push_command(edit, state);
+        resource_commands::sync_history(state, ui);
+        state.message = format!("Wrote {file}");
+        app::refresh_status(ui.widgets(), state);
+    }
 }

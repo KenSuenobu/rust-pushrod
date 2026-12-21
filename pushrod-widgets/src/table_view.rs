@@ -146,6 +146,30 @@ pub struct ColumnResized {
     pub width: u32,
 }
 
+/// Splits the `columns` property of a table into column titles: separated by commas, trimmed,
+/// with empty titles skipped.  A title therefore cannot contain a comma.
+///
+/// # Arguments
+///
+/// * `text` - The list, such as `Name, City, Email`.
+///
+/// # Returns
+///
+/// The titles, in order.
+///
+/// ```
+/// use pushrod_widgets::table_view::column_titles;
+///
+/// assert_eq!(column_titles("Name, City,"), ["Name", "City"]);
+/// ```
+pub fn column_titles(text: &str) -> Vec<String> {
+    text.split(',')
+        .map(str::trim)
+        .filter(|title| !title.is_empty())
+        .map(String::from)
+        .collect()
+}
+
 /// The data behind a [`TableView`].
 ///
 /// The view asks for only the cells it shows, so `cell` must be cheap.  A model that changes
@@ -1127,15 +1151,17 @@ impl Widget for TableView {
         false
     }
 
-    /// Lists the widget's properties: the core properties, then `row_height` and
-    /// `header_height`.
+    /// Lists the widget's properties: the core properties, then `columns` (the titles, separated
+    /// by commas), `row_height`, and `header_height`.
     ///
     /// # Returns
     ///
     /// The properties.
     fn properties(&self) -> Vec<Property> {
         let mut list = core_properties(self);
+        let titles: Vec<&str> = self.columns.iter().map(|c| c.title.as_str()).collect();
 
+        list.push(Property::text("columns", titles.join(", ")));
         list.push(Property::int("row_height", i64::from(self.row_height)));
         list.push(Property::int(
             "header_height",
@@ -1144,7 +1170,9 @@ impl Widget for TableView {
         list
     }
 
-    /// Sets a property by name; `row_height`, `header_height`, or else a core property.
+    /// Sets a property by name; `columns`, `row_height`, `header_height`, or else a core property.
+    /// Setting `columns` (see [`column_titles`]) replaces every column whose title differs: a
+    /// column keeps its width and alignment while its place in the list stays.
     ///
     /// # Arguments
     ///
@@ -1161,6 +1189,7 @@ impl Widget for TableView {
     /// property, or a value of the wrong kind.
     fn set_property(&mut self, name: &str, value: &PropertyValue) -> Result<bool> {
         match (name, value) {
+            ("columns", PropertyValue::Text(text)) => Ok(self.set_column_titles(text)),
             ("row_height", PropertyValue::Int(n)) if (1..=i64::from(u16::MAX)).contains(n) => {
                 track(self, |w| w.set_row_height(*n as u32))
             }
@@ -1930,6 +1959,38 @@ impl TableView {
     /// * `width` - The width in pixels.
     pub fn set_column_width(&mut self, index: usize, width: u32) {
         self.apply_width(index, width);
+    }
+
+    /// Makes the columns carry the titles in a comma-separated list, adding columns of
+    /// [`DEFAULT_COLUMN_WIDTH`] and removing those past the end of the list.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The titles, as [`column_titles`] reads them.
+    ///
+    /// # Returns
+    ///
+    /// `true` if anything changed.
+    fn set_column_titles(&mut self, text: &str) -> bool {
+        let titles = column_titles(text);
+        let mut changed = false;
+
+        while self.columns.len() > titles.len() {
+            changed |= self.remove_column(self.columns.len() - 1).is_some();
+        }
+
+        for (index, title) in titles.into_iter().enumerate() {
+            match self.columns.get(index) {
+                Some(column) if column.title == title => {}
+                Some(_) => {
+                    self.set_column_title(index, title);
+                    changed = true;
+                }
+                None => changed |= self.add_column(TableColumn::new(title, DEFAULT_COLUMN_WIDTH)),
+            }
+        }
+
+        changed
     }
 
     /// Returns the column the table is sorted by, and the direction.

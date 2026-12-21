@@ -124,6 +124,7 @@ use crate::designer::history::{self, Clipboard};
 use crate::designer::layouts::{self, LayoutState};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::placement::{self, PlacementState};
+use crate::designer::sample_data;
 use crate::designer::selection::{self, InspectorIds};
 use crate::designer::snap;
 use crate::designer::structure::{self, TabOrderState};
@@ -1114,6 +1115,13 @@ pub fn set_open_form(
 fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
     let name = state.status.form.as_ref().map(|form| form.name.clone());
 
+    state.designer.set_project_root(
+        state
+            .project
+            .as_ref()
+            .map(|project| project.root().to_path_buf()),
+    );
+
     if let Err(error) = surface::open(
         host.widgets(),
         &state.ids.surface,
@@ -1122,6 +1130,8 @@ fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
         name.as_deref(),
     ) {
         state.message = format!("{}: {error}", name.unwrap_or_default());
+    } else if let Some(problem) = state.designer.sample_problems().first() {
+        state.message = problem.clone();
     }
 
     state.layouts = LayoutState::default();
@@ -1570,6 +1580,11 @@ pub fn set_modified(state: &mut ChassisState, host: &mut impl CommandHost, modif
 ///
 /// `true` if the project was saved.
 pub fn save(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> bool {
+    // Shipped sample rows follow their files.
+    let unread = match (state.project.as_ref(), state.resources.as_mut()) {
+        (Some(project), Some(file)) => sample_data::sync_shipped(file, project.root()),
+        _ => Vec::new(),
+    };
     let (Some(project), Some(file)) = (state.project.as_mut(), state.resources.clone()) else {
         state.message = "Save: no project is open".to_string();
         refresh_status(ui.widgets(), state);
@@ -1583,6 +1598,11 @@ pub fn save(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> bool {
                 "Saved {}",
                 state.status.resource_file.clone().unwrap_or_default()
             );
+
+            if let Some(problem) = unread.first() {
+                state.message = format!("{}; old sample rows kept: {problem}", state.message);
+            }
+
             set_modified(state, ui, false);
             true
         }
