@@ -141,6 +141,7 @@ In a form file, `extra.property_grid` takes the common properties and `divider` 
 | `Color` | A swatch and `#RRGGBB` (`#RRGGBBAA` when not opaque) | Typing hex |
 | `Font` | The font's text, such as `Open Sans 13` | Typing |
 | `Custom(kind)` | What the registered `CustomEditor`'s `format` gives | Typing, read back by its `parse` |
+| `Picker` | The text and `...` | Your own picker: a click or Return posts `PropertyPickRequested`; apply the choice with `set_value` |
 
 Typed text that is not a valid value (`many` for a number, `blue` for a color) is not applied: the value stays as it was, and the row is **marked** with a red bar at its left and its name in red (`INVALID_COLOR`) until it is edited again. After **Return** the text field stays open on the text so it can be corrected; **Escape** gives up and clears the mark. A value the source refuses is marked the same way. `invalid()` names the marked property.
 
@@ -241,8 +242,9 @@ A screen reader hears a group named "Properties", with the selected property and
 |---|---|---|
 | `PropertyChanged { id, name, old, new }` | A value is committed: typed, chosen, toggled, reset, or set with `set_value` | `on_property_change(id, \|state, ui, id, change\| ..)` |
 | `PropertyRefused { id, name, text }` | A value is not applied: the typed text is not valid, or the source refuses it | `on_property_refused(id, \|state, ui, id, refused\| ..)` |
+| `PropertyPickRequested { id, name }` | A `Picker` value is clicked, or Return is pressed on it | `on_property_pick(id, \|state, ui, id, request\| ..)` |
 
-Both are [custom events](../events/custom-events.md) whose payloads are the structs `property_grid::PropertyChanged` and `property_grid::PropertyRefused`; `old` and `new` are `PropertyValue`s, so recording undo steps needs nothing else. Nothing is posted when the new value equals the old one. Use `PropertyRefused` to tell the user why a value was refused; `text` is what was typed. The callbacks come from the `PropertyGridCallbacks` trait, implemented for `Engine`. With a `WidgetProperties` source the core's own `EngineEvent::PropertyChanged` is emitted too.
+All three are [custom events](../events/custom-events.md) whose payloads are the structs `property_grid::PropertyChanged`, `property_grid::PropertyRefused`, and `property_grid::PropertyPickRequested`; `old` and `new` are `PropertyValue`s, so recording undo steps needs nothing else. Nothing is posted when the new value equals the old one. Use `PropertyRefused` to tell the user why a value was refused; `text` is what was typed. The callbacks come from the `PropertyGridCallbacks` trait, implemented for `Engine`. With a `WidgetProperties` source the core's own `EngineEvent::PropertyChanged` is emitted too.
 
 Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own, and its parts emit the usual engine events (`MenuOpened`, `MenuClosed`, and the text field's own).
 

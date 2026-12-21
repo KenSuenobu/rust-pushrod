@@ -27,7 +27,8 @@
 //! | Enumerations | choice button | the listed names ([`cursor_choices`], alignments) |
 //! | Color | swatch and hex field | `#RRGGBB` or `#RRGGBBAA` |
 //! | Font | choice button ([`font_choices`]) | a registered font at a listed size |
-//! | Image and icon | choice button ([`image_choices`]) | `@images.NAME` or `@icons.NAME` |
+//! | Image | choice button ([`image_choices`]) | `@images.NAME` or `@icons.NAME` |
+//! | Icon | the [icon picker](crate::inspector::icon_picker) | `icon:NAME`, `@images.NAME`, or `@icons.NAME` |
 //!
 //! A property that refers to a resource is stored in the resource file by the resource's ID
 //! ([`FormValue::String`], [`FormValue::ImageResource`], [`FormValue::IconResource`]); the grid

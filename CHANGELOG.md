@@ -15,11 +15,17 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.61] - 2026-12-20
+## [1.0.62] - 2026-12-20
 
 ### Added
 
 - [#625] `#[derive(Form)]` in the new pushrod-derive crate makes an edit form from a struct [kenji]
+
+## [1.0.61] - 2026-12-20
+
+### Added
+
+- [#623] Chassis icon properties open a searchable picker that adds chosen icons [kenji]
 
 ## [1.0.60] - 2026-12-20
 

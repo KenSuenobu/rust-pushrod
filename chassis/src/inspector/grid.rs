@@ -47,7 +47,7 @@
 //!   resource file ([`record_change`]) and is one step for **Undo** and **Redo**.
 //! * **Typed editors.**  Each row's editor accepts only valid values ([`editors`]): drag values
 //!   for the position and size, the behavior flags as grouped check boxes, choice buttons for
-//!   enumerations, fonts, images, and icons, and text that may refer to a string resource
+//!   enumerations, fonts, and images, the icon picker, and text that may refer to a string resource
 //!   (`@strings.NAME`).  A value that is not valid is marked and not applied.
 //! * **Position and size inside a layout are read-only**, as the layout sets them; so is the
 //!   form's own position, which the design surface sets.
@@ -98,6 +98,7 @@ use crate::inspector::InspectorTarget;
 use crate::inspector::editors::{
     self, BEHAVIOR_PROPERTY, Reference, ResourceNames, ResourceTextEditor, TEXT_EDITOR,
 };
+use crate::inspector::icon_picker;
 use crate::inspector::names::{self, NAME_EDITOR, NameEditor};
 use crate::resource_commands;
 
@@ -887,7 +888,13 @@ impl PropertySource for DesignedProperties {
                 ),
             };
             let mut row = GridProperty::new(category, name, value)
-                .editor(editors::editor_of(&property, &snap.names, &fonts))
+                .editor(
+                    if icon_picker::is_icon_property(&snap.type_name, &property) {
+                        PropertyEditor::Picker
+                    } else {
+                        editors::editor_of(&property, &snap.names, &fonts)
+                    },
+                )
                 .read_only(locked);
 
             if let Some(default) = snap.defaults.get(name) {
@@ -1191,10 +1198,33 @@ impl InspectorEdit {
         old: &PropertyValue,
         new: &PropertyValue,
     ) -> Option<Self> {
+        Self::with_file(state, state.resources.clone()?, name, old, new)
+    }
+
+    /// Describes a change that also changes other resources, such as an icon added to an image
+    /// list, as one step: the row is written on top of `after`.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state, its resource file still as before the change.
+    /// * `after` - The resource file with the other changes already made.
+    /// * `name` - The row.
+    /// * `old` - The value before.
+    /// * `new` - The value after.
+    ///
+    /// # Returns
+    ///
+    /// The command to push, as [`InspectorEdit::new`] returns it.
+    pub fn with_file(
+        state: &ChassisState,
+        mut after: FormFile,
+        name: &str,
+        old: &PropertyValue,
+        new: &PropertyValue,
+    ) -> Option<Self> {
         let before = state.resources.clone()?;
         let snap = state.properties.snapshot();
         let widget = snap.widget?;
-        let mut after = before.clone();
         edit_record(&mut after, snap.object, snap.parent, name, new).ok()?;
 
         Some(Self {
@@ -1224,6 +1254,8 @@ impl InspectorEdit {
         };
 
         state.resources = Some(file.clone());
+        // An icon added by the change must be installed before the widget is given its name.
+        loader::install_image_lists(file);
 
         if let Some(form) = state.designer.form() {
             let cache = ui.widgets();
@@ -1355,6 +1387,9 @@ pub fn build<S: 'static>(
 /// * `engine` - The engine.
 /// * `grid` - The property grid.
 pub fn connect(engine: &mut Engine<ChassisState>, grid: WidgetId) {
+    engine.on_property_pick(grid, |state: &mut ChassisState, ui, _id, request| {
+        icon_picker::open(state, ui, &request.name);
+    });
     engine.on_property_refused(grid, |state: &mut ChassisState, ui, _id, refused| {
         if refused.name == NAME
             && let Err(reason) =
