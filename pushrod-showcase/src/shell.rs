@@ -21,6 +21,7 @@ use crate::property_panel::{self, PickRequest, PropertyPanel};
 use crate::registry::Registry;
 use crate::settings;
 use crate::source_view::{self, CopyState};
+use crate::web;
 use pushrod::cache::WidgetCache;
 use pushrod::color::{Color, FontStyle};
 use pushrod::composite::TypedParts;
@@ -32,6 +33,7 @@ use pushrod::geometry::{point, size};
 use pushrod::layout::{
     Align, Alignment, ChildInfo, Column, Layout, LayoutParams, Margin, Row, SizeHint,
 };
+use pushrod::paint::Wrap;
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::container::{Container, ContentSize};
@@ -48,6 +50,9 @@ pub const WINDOW_H: u32 = 640;
 
 /// The width of the page list, in pixels.
 const LIST_W: u32 = 240;
+
+/// The color of the browser note under a page's description, the blue of the Showcase's notes.
+const NOTE_COLOR: Color = Color::RGB(40, 90, 160);
 
 /// The callback handle type pages are built with.
 pub type ShowcaseUi<'a> = Ui<'a, ShowcaseState>;
@@ -126,6 +131,9 @@ pub struct Shell {
     pub title: WidgetId,
     /// The selected page's one-line description.
     pub description: WidgetId,
+    /// The line under the description that says what differs in the browser; only in a build
+    /// with the `web` feature (see [`crate::web`]).
+    pub browser_note: Option<WidgetId>,
     /// The **Source** toggle that swaps the page for its code.
     pub source: WidgetId,
     /// The **Copy** button, shown while the code is.
@@ -361,8 +369,18 @@ pub fn build_with(
     }
 
     let description = cache.add_child(right, Box::new(Text::new("").size(400, 20)));
+    // Two lines high: a note is longer than the description.
+    let browser_note = web::BROWSER.then(|| {
+        let mut note = Text::new("").size(400, 36).font_color(NOTE_COLOR);
 
-    for id in [title, description] {
+        note.set_wrap(Wrap::Word);
+        cache.add_child(right, Box::new(note))
+    });
+
+    for id in [Some(title), Some(description), browser_note]
+        .into_iter()
+        .flatten()
+    {
         if let Some(widget) = cache.get_mut(id) {
             widget.set_layout_params(fill_width());
         }
@@ -390,6 +408,7 @@ pub fn build_with(
         list,
         title,
         description,
+        browser_note,
         source,
         copy,
         page_area,
@@ -613,6 +632,15 @@ pub fn select_page(state: &mut ShowcaseState, ui: &mut ShowcaseUi<'_>, index: us
 
     if let Some(text) = ui.get_mut::<Text>(state.shell.description) {
         text.set_text(page.description().to_string());
+    }
+
+    if let Some(note) = state.shell.browser_note {
+        let text = web::note_for(page);
+
+        if let Some(widget) = ui.get_mut::<Text>(note) {
+            widget.set_text(text.unwrap_or_default().to_string());
+            widget.set_hidden(text.is_none());
+        }
     }
 
     for (id, button_index) in &state.buttons {

@@ -19,6 +19,8 @@
 //! left and the selected page, with its title and description, on the right.  To add a page,
 //! implement [`page::Page`] in a new file under `pages/` and add one line to
 //! [`pages::register_all`].
+//!
+//! An **experimental** browser build runs on SDL2 through Emscripten: see [`web`].
 
 pub mod backend;
 pub mod event_log;
@@ -33,3 +35,4 @@ pub mod settings;
 pub mod shell;
 pub mod source_view;
 pub mod tour;
+pub mod web;

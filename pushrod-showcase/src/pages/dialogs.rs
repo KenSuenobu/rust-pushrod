@@ -66,6 +66,10 @@ impl Page for DialogsPage {
         "Modal alerts: the window behind goes inert until a button, Return, or Escape closes it."
     }
 
+    fn browser_note(&self) -> Option<&'static str> {
+        Some(crate::web::WINDOWS)
+    }
+
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 150));
 

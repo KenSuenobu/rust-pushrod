@@ -59,6 +59,10 @@ impl Page for TextFieldPage {
         "A single-line field for typing text. Right-click for Cut, Copy, Paste, Delete and Select All. A paste is one edit: one TextChanged, one undo step. On X11 and Wayland, select to copy and middle-click to paste."
     }
 
+    fn browser_note(&self) -> Option<&'static str> {
+        Some(crate::web::CLIPBOARD)
+    }
+
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 440));
 

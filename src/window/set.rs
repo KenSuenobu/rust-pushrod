@@ -384,7 +384,8 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
     /// Runs one pass of the callback-style loop: opens and closes the windows that were asked
     /// for, waits for input if every window is idle, dispatches it, and draws each window whose
     /// next frame is due.  [`WindowSet::run`] calls it until it returns `false`; a test calls it
-    /// directly to look at the windows in between.
+    /// directly to look at the windows in between.  In a browser (the `wasm32-unknown-emscripten`
+    /// target) a pass never waits or sleeps, so the page can call it once per animation frame.
     ///
     /// # Returns
     ///
@@ -406,7 +407,7 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             );
         }
 
-        let wait = self.wait_time();
+        let wait = self.step_wait();
         let windows = &mut self.windows;
         let state = &mut self.state;
         let quit = self.system.collect(wait, &mut |id, events| {
@@ -612,6 +613,23 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             .try_fold(NO_WINDOW_WAIT, |shortest, wait| {
                 wait.map(|wait| wait.min(shortest))
             })
+    }
+
+    /// Returns how long one pass of [`WindowSet::step`] waits for input.
+    ///
+    /// In a browser (the `wasm32-unknown-emscripten` target) a pass never blocks: the page calls
+    /// `step` once per animation frame, and the tab stops drawing and taking input while Rust
+    /// waits or sleeps.  There a pass only polls, and the browser paces the frames.
+    ///
+    /// # Returns
+    ///
+    /// No wait in a browser; elsewhere, [`WindowSet::wait_time`].
+    fn step_wait(&self) -> Option<Duration> {
+        if cfg!(target_os = "emscripten") {
+            Some(Duration::ZERO)
+        } else {
+            self.wait_time()
+        }
     }
 
     /// Returns the frame time of the fastest window, at least a millisecond.

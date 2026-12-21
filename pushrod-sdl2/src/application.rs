@@ -237,6 +237,11 @@ impl<S> Application<S> {
     /// Runs one pass of the callback-style loop, for an application that has work of its own
     /// between passes.  [`Application::run`] calls it until it returns `false`.
     ///
+    /// In a browser (the `wasm32-unknown-emscripten` target) [`Application::run`] would never give
+    /// the tab back, so the page calls `step` once per animation frame instead, from
+    /// `emscripten_set_main_loop_arg`; there a pass never waits or sleeps.  The Pushrod Showcase's
+    /// web build does this (`pushrod-showcase/src/web.rs`).
+    ///
     /// # Returns
     ///
     /// `false` once the application has ended.

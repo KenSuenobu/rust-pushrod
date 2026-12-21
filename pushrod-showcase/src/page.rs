@@ -95,6 +95,16 @@ pub trait Page {
     /// The description.
     fn description(&self) -> &'static str;
 
+    /// Returns what differs on this page in the browser, shown under the description when the
+    /// Showcase is built with the `web` feature (see [`crate::web`]).
+    ///
+    /// # Returns
+    ///
+    /// One sentence, or `None` (the default) when the page works as on the desktop.
+    fn browser_note(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Builds the page's widgets.
     ///
     /// The returned widget is the page's root; the shell moves it into the scrolling area and

@@ -42,6 +42,10 @@ impl Page for TextAreaPage {
         "Multi-line text: notes to edit, and a read-only log written with append."
     }
 
+    fn browser_note(&self) -> Option<&'static str> {
+        Some(crate::web::CLIPBOARD)
+    }
+
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 330));
 

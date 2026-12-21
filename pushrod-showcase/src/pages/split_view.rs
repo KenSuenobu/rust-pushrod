@@ -43,6 +43,10 @@ impl Page for SplitViewPage {
         "Panes with draggable dividers: drag to resize within each pane's limits, double-click to collapse the smaller pane."
     }
 
+    fn browser_note(&self) -> Option<&'static str> {
+        Some(crate::web::REMEMBERED)
+    }
+
     fn build(&self, ui: &mut ShowcaseUi<'_>) -> WidgetId {
         let root = page_root(ui, size(520, 280));
 
