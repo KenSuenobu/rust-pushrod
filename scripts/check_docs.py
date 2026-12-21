@@ -18,7 +18,7 @@ import pathlib
 import re
 import sys
 
-ROOTS = ["src", "pushrod-widgets/src", "pushrod-extra-widgets/src", "chassis/src", "chassis-code-editor/src"]
+ROOTS = ["src", "pushrod-widgets/src", "pushrod-extra-widgets/src", "pushrod-derive/src", "chassis/src", "chassis-code-editor/src"]
 ITEM = re.compile(
     r"^\s*pub(\([^)]*\))?\s+(?:const\s+|unsafe\s+|async\s+|extern\s+\"[^\"]*\"\s+)*"
     r"(fn|struct|enum|trait|type|const|static|union)\b"

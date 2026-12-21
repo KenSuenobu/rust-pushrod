@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.62] - 2026-12-20
+
+### Added
+
+- [#625] `#[derive(Form)]` in the new pushrod-derive crate makes an edit form from a struct [kenji]
+
 ## [1.0.61] - 2026-12-20
 
 ### Added

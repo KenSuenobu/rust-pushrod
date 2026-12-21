@@ -108,6 +108,7 @@ pub mod spin_box;
 pub mod split_view;
 pub mod status_bar;
 pub mod strings;
+pub mod struct_form;
 pub mod tab_view;
 pub mod table_view;
 pub mod text;
