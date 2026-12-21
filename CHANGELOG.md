@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.60] - 2026-12-20
+
+### Added
+
+- [#622] Image lists in the resource file supply icons by name, plus the bundled pushrod-icons set [kenji]
+
 ## [1.0.59] - 2026-12-20
 
 ### Added

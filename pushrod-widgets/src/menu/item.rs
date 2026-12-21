@@ -29,6 +29,7 @@ use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
+use pushrod::resource::image_list;
 use pushrod::widget::{VisualState, Widget, WidgetCore, WidgetId};
 
 /// The height of a menu item, in pixels.
@@ -54,6 +55,9 @@ const TITLE_PADDING: u32 = 10;
 
 /// The color of a separator's line.
 const SEPARATOR_COLOR: Color = Color::RGB(150, 150, 150);
+
+/// The width and height of an item's icon, drawn in the gutter, in pixels.
+pub const MENU_ICON_SIZE: u32 = 16;
 
 /// What a [`MenuItem`] is and does when chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -83,9 +87,14 @@ pub enum MenuItemKind {
 /// ```text
 ///   ┌──────────────────────────────┐
 ///   │ ✓  Word wrap          Ctrl+W │   check mark, label, shortcut text
+///   │ ▣  Save               Ctrl+S │   icon in the gutter
 ///   │    Recent                  ▶ │   submenu arrow
 ///   └──────────────────────────────┘
 /// ```
+///
+/// An item may show an icon in the gutter where a check mark goes ([`MenuItem::icon`]): an image
+/// file, or an image list icon by name (`icon("save")`, see
+/// [`pushrod::resource::image_list`]), drawn in the item's text color when monochrome.
 ///
 /// A `_` before a letter of the label marks the item's mnemonic: the letter is underlined, and
 /// pressing it while the menu is open chooses the item.
@@ -112,6 +121,8 @@ pub struct MenuItem {
     checked: bool,
     highlighted: bool,
     action: Option<String>,
+    /// The icon drawn in the gutter: an image path or icon reference; empty for none.
+    icon: String,
     /// The submenu given with [`MenuItem::submenu`], until the item is added to a menu.
     pending_submenu: Option<Box<Menu>>,
     /// The submenu's ID, once the item is in a menu.
@@ -328,6 +339,7 @@ impl MenuItem {
             checked: false,
             highlighted: false,
             action: None,
+            icon: String::new(),
             pending_submenu: None,
             submenu: None,
         };
@@ -409,9 +421,46 @@ impl MenuItem {
             item.checked = action.checked;
         }
 
+        item.icon = action.icon.clone().unwrap_or_default();
         item.set_tooltip(&action.tooltip);
         item.set_enabled(action.enabled);
         item
+    }
+
+    /// Sets the icon drawn in the gutter, where a check mark goes.  A checked item shows its
+    /// mark instead.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - An image file, an `image_data` key, or an icon reference such as
+    ///   `icon("save")`; drawn [`MENU_ICON_SIZE`] pixels square.
+    ///
+    /// # Returns
+    ///
+    /// The item, for chaining.
+    #[must_use]
+    pub fn icon(mut self, path: impl Into<String>) -> Self {
+        self.icon = path.into();
+        self
+    }
+
+    /// Returns the icon drawn in the gutter.
+    ///
+    /// # Returns
+    ///
+    /// The image path or icon reference; empty if the item has none.
+    pub fn get_icon(&self) -> &str {
+        &self.icon
+    }
+
+    /// Sets the icon drawn in the gutter, and invalidates the item.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - An image file, an `image_data` key, or an icon reference; empty for none.
+    pub fn set_icon(&mut self, path: impl Into<String>) {
+        self.icon = path.into();
+        self.set_invalidated(true);
     }
 
     /// Sets the shortcut text shown at the right of the item, such as `"Ctrl+S"`.  The text is
@@ -806,6 +855,14 @@ impl MenuItem {
                 MenuItemKind::Radio => p.fill_rect(place(Rect::new(8, middle - 3, 6, 6)), color),
                 _ => {}
             }
+        } else if !self.icon.is_empty() {
+            let side = MENU_ICON_SIZE.min(bounds.h);
+            let gap = (GUTTER.saturating_sub(side) / 2) as i32;
+            let area = place(Rect::new(gap, middle - (side / 2) as i32, side, side));
+
+            // A missing icon leaves the gutter empty; a monochrome one takes the text color, so
+            // it inverts with the highlighted row.
+            let _ = image_list::draw(p, &self.icon, area, color, self.highlighted);
         }
 
         let right = if self.kind == MenuItemKind::Submenu {

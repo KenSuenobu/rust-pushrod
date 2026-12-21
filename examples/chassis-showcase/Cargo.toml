@@ -1,6 +1,6 @@
 [package]
 name = "chassis-showcase"
-version = "0.1.1"
+version = "0.1.2"
 description = "The Pushrod Showcase, rebuilt as a Chassis project: every page is a form"
 publish = false
 edition.workspace = true
@@ -19,9 +19,11 @@ path = "src/main.rs"
 
 [dependencies]
 # The Localization page shows real number and date formats, which need ICU4X.
-pushrod = { path = "../..", version = "1.0.59", features = ["locale"] }
-pushrod-widgets = { path = "../../pushrod-widgets", version = "1.0.59" }
-pushrod-sdl2 = { path = "../../pushrod-sdl2", version = "1.0.59" }
+pushrod = { path = "../..", version = "1.0.60", features = ["locale"] }
+pushrod-widgets = { path = "../../pushrod-widgets", version = "1.0.60" }
+pushrod-sdl2 = { path = "../../pushrod-sdl2", version = "1.0.60" }
+# The bundled icon set, shown on the Image List and Icons page.
+pushrod-icons = { path = "../../pushrod-icons", version = "0.1.0" }
 # Installs a logger so `RUST_LOG=pushrod=debug` shows what Pushrod is doing.
 env_logger = { version = "0.11", default-features = false }
 # Logs a window state file that cannot be read or written.

@@ -37,9 +37,9 @@
 //!
 //! Resources get the same treatment with typed IDs (see [`crate::resource`]): a `forms` module holds
 //! one [`FormId`](crate::resource::FormId) per form (its stable ID, which is never reused), and
-//! `strings`, `images`, `icons`, `files`, `menus`, and `alerts` modules hold one constant per
-//! resource of that kind, such as `strings::SAVE_FAILED: StringId`.  A kind with no resources has no
-//! module, and a form cannot take one of these seven names.
+//! `strings`, `images`, `icons`, `files`, `menus`, `alerts`, and `image_lists` modules hold one
+//! constant per resource of that kind, such as `strings::SAVE_FAILED: StringId`.  A kind with no
+//! resources has no module, and a form cannot take one of these eight names.
 //!
 //! The output is deterministic (forms in file order, constants by object number) and already
 //! formatted the way `rustfmt` formats it, so regenerating an unchanged file changes nothing.
@@ -62,7 +62,14 @@ const KEYWORDS: &[&str] = &[
 
 /// The module names of the generated resource modules; a form cannot be named like one.
 const RESERVED_MODULES: &[&str] = &[
-    "forms", "strings", "images", "icons", "files", "menus", "alerts",
+    "forms",
+    "strings",
+    "images",
+    "icons",
+    "files",
+    "menus",
+    "alerts",
+    "image_lists",
 ];
 
 /// Splits a name into lowercase words at every character that is not a letter or digit and at
@@ -184,7 +191,7 @@ pub fn constant_name(name: &str) -> std::result::Result<String, FormError> {
 ///
 /// [`FormError::Invalid`] if the name has no letters or digits, starts with a digit, is a Rust
 /// keyword, or is named like a generated resource module (`forms`, `strings`, `images`, `icons`,
-/// `files`, `menus`, or `alerts`).
+/// `files`, `menus`, `alerts`, or `image_lists`).
 ///
 /// # Examples
 ///
@@ -323,7 +330,7 @@ fn write_table<T>(
 /// The source text: a `forms` module of [`FormId`](crate::resource::FormId) constants; one
 /// `pub mod` per form, holding one `pub const NAME: FormIndex` per ID symbol of an object in that
 /// form; and one module per non-empty resource kind (`strings`, `images`, `icons`, `files`,
-/// `menus`, `alerts`) of typed constants.  Symbols that name no object of any form are left out.
+/// `menus`, `alerts`, `image_lists`) of typed constants.  Symbols that name no object of any form are left out.
 ///
 /// # Errors
 ///
@@ -416,6 +423,13 @@ pub fn generate_ids(file: &FormFile) -> std::result::Result<String, FormError> {
     write_table(&mut out, "files", "FileId", "file", &resources.files)?;
     write_table(&mut out, "menus", "MenuId", "menu", &resources.menus)?;
     write_table(&mut out, "alerts", "AlertId", "alert", &resources.alerts)?;
+    write_table(
+        &mut out,
+        "image_lists",
+        "ImageListId",
+        "image list",
+        &resources.image_lists,
+    )?;
     Ok(out)
 }
 

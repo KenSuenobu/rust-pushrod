@@ -537,7 +537,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 214 | ✅ [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98) | 9.6 · `pushrod` | ? | Property bindings: keep two properties in sync |
 | 215 | ✅ [#87](https://github.com/KenSuenobu/rust-pushrod/issues/87) | 2.18 · `pushrod` | ? | Multi-line text area |
 | 324 | ✅ [#621](https://github.com/KenSuenobu/rust-pushrod/issues/621) | 22.1 · `chassis` | N | The 60-second test: from a new project to a running click in under a minute (*RAD ease*) |
-| 325 | ⬜ [#622](https://github.com/KenSuenobu/rust-pushrod/issues/622) | 22.2 · `pushrod` | Y | Image list and a bundled icon set (*RAD ease*) |
+| 325 | ✅ [#622](https://github.com/KenSuenobu/rust-pushrod/issues/622) | 22.2 · `pushrod` | Y | Image list and a bundled icon set (*RAD ease*) |
 | 326 | ⬜ [#623](https://github.com/KenSuenobu/rust-pushrod/issues/623) | 22.3 · `chassis` | N | Icon picker in the inspector (*RAD ease*) |
 | 327 | ⬜ [#625](https://github.com/KenSuenobu/rust-pushrod/issues/625) | 22.5 · `pushrod` | Y | `#[derive(Form)]`: a form from a Rust struct (*RAD ease*) |
 | 328 | ⬜ [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) | 22.6 · `chassis` | N | New form from a struct (*RAD ease*) |
@@ -4142,10 +4142,10 @@ From [Chassis v3 Epic 22](../ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-b
 
 **Show on video:**
 
-- [ ] An image list loads from the resource file and supplies icons by name to buttons, menus, toolbars, lists and trees
-- [ ] The icon set's license is included and passes `cargo-deny`
-- [ ] Icons follow the text color in light, dark and disabled states
-- [ ] A Showcase page lists every icon by name
+- [x] An image list loads from the resource file and supplies icons by name to buttons, menus, toolbars, lists and trees
+- [x] The icon set's license is included and passes `cargo-deny`
+- [x] Icons follow the text color in light, dark and disabled states
+- [x] A Showcase page lists every icon by name
 
 ### Step 326: Icon picker in the inspector
 

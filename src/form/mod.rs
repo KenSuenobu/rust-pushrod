@@ -46,8 +46,9 @@ pub use format::{
 };
 pub use loader::FormHandle;
 pub use resources::{
-    AlertKind, AlertResource, FileResource, IconResource, MAX_MENU_DEPTH, MenuItem, MenuKind,
-    MenuResource, ResourceEntry, ResourceTable, Resources,
+    AlertKind, AlertResource, FileResource, IconResource, ImageListIcon, ImageListResource,
+    MAX_IMAGE_LIST_SIZE, MAX_MENU_DEPTH, MenuItem, MenuKind, MenuResource, ResourceEntry,
+    ResourceTable, Resources,
 };
 pub use validation::{FormValidation, ValidationError, Validator, When};
 pub use writer::FormWriter;

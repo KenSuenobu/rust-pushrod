@@ -112,4 +112,17 @@ pub struct MenuId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AlertId(pub u32);
 
-id_impls!(FormId, StringId, ImageId, IconId, FileId, MenuId, AlertId);
+/// The ID of an image list resource.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ImageListId(pub u32);
+
+id_impls!(
+    FormId,
+    StringId,
+    ImageId,
+    IconId,
+    FileId,
+    MenuId,
+    AlertId,
+    ImageListId
+);

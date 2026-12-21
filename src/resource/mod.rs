@@ -17,7 +17,8 @@
 //! The runtime resource manager.  A [`Resources`] holds one or more loaded resource files
 //! ([`ResourceSet`]s) and gets forms, strings, images, icons, files, menus, and alerts out of
 //! them by typed ID ([`id`]): an ID of one kind cannot be used as another, so asking for an image
-//! with a string's ID does not compile.
+//! with a string's ID does not compile.  Image lists ([`image_list`]) are named sets of icons that
+//! buttons, menus, toolbars and lists take icons from by name.
 //!
 //! Sets stack: [`Resources::with_fallback`] adds a lower-priority set, and every lookup searches
 //! the sets in order, so an application set overrides defaults shipped by a library set.
@@ -41,9 +42,11 @@
 //! with [`Engine::load_resource_form`](crate::engine::Engine::load_resource_form).
 
 pub mod id;
+pub mod image_list;
 pub mod set;
 
-pub use id::{AlertId, FileId, FormId, FormIndex, IconId, ImageId, MenuId, StringId};
+pub use id::{AlertId, FileId, FormId, FormIndex, IconId, ImageId, ImageListId, MenuId, StringId};
+pub use image_list::{ImageList, ListIcon, icon};
 pub use set::{IconHandle, ImageHandle, ResourceSet};
 
 use crate::error::Result;
@@ -108,6 +111,7 @@ kind_by_name!(
     FileId => files,
     MenuId => menus,
     AlertId => alerts,
+    ImageListId => image_lists,
 );
 
 impl sealed::Sealed for FormId {}
@@ -271,6 +275,20 @@ impl Resources {
     /// The icon from the first set that has it, or `None`.
     pub fn icon(&self, id: IconId) -> Option<IconHandle> {
         self.sets.iter().find_map(|set| set.icon(id))
+    }
+
+    /// Returns an image list.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The image list's ID.
+    ///
+    /// # Returns
+    ///
+    /// The list from the first set that has it, or `None`.  Call
+    /// [`ImageList::install`] to make its icons available to [`icon`] references.
+    pub fn image_list(&self, id: ImageListId) -> Option<&ImageList> {
+        self.sets.iter().find_map(|set| set.image_list(id))
     }
 
     /// Returns a file's bytes.

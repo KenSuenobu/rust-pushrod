@@ -1,6 +1,6 @@
 [package]
 name = "chassis-showcase-import"
-version = "0.1.1"
+version = "0.1.2"
 description = "Makes the Chassis Showcase's resource file from the hand-written Pushrod Showcase"
 publish = false
 edition.workspace = true
@@ -14,8 +14,8 @@ name = "chassis-showcase-import"
 path = "src/main.rs"
 
 [dependencies]
-pushrod = { path = "../../..", version = "1.0.59", features = ["locale"] }
-pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.59" }
+pushrod = { path = "../../..", version = "1.0.60", features = ["locale"] }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.60" }
 # The hand-written Showcase, whose window and pages are saved as forms.
 pushrod-showcase = { path = "../../../pushrod-showcase" }
 # The starter handler files and the form module names, as Chassis writes them.

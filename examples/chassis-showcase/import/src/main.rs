@@ -115,6 +115,11 @@ fn symbols(form: &str) -> &'static [(&'static [usize], &'static str)] {
             (&[5], "NARROW_HOST"),
         ],
         "MenuBarAndMenusPage" => &[(&[1], "MENU_BAR_HOST")],
+        "ImageListAndIconsPage" => &[
+            (&[1], "TOOLBAR_HOST"),
+            (&[2], "MENU_BAR_HOST"),
+            (&[8], "TREE"),
+        ],
         "FlowLayoutPage" => &[(&[1], "WIDE"), (&[3], "NARROW"), (&[5], "WIDTH")],
         "TextFieldPage" => &[
             (&[1], "NAME"),

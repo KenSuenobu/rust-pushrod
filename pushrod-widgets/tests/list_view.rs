@@ -808,3 +808,49 @@ fn a_tap_on_a_row_selects_it() {
     assert_eq!(f.selected(), vec![1]);
     assert_eq!(f.list().top_row(), 0);
 }
+
+#[test]
+fn an_image_list_icon_takes_the_row_text_color_and_is_not_inverted() {
+    use pushrod::image::Image;
+    use pushrod::resource::icon;
+    use pushrod::resource::image_list::{ImageList, resolve};
+
+    let mask = Image::new(16, 16, vec![255; 16 * 16 * 4])
+        .unwrap()
+        .encode_png()
+        .unwrap();
+    let mut list = ImageList::new("rows-622", 16, true);
+
+    list.push("rows622-folder", mask, None).unwrap();
+    list.install();
+
+    let model = VecModel::new(["Projects", "Notes"]);
+    let mut f = Fixture::new(
+        ListView::new(model)
+            .at(10, 10)
+            .size(200, 102)
+            .row_style(|_| {
+                RowStyle::default()
+                    .with_indent(18)
+                    .with_icon(icon("rows622-folder"))
+            }),
+    );
+    let place = Rect::new(18, 2, ICON_SIZE, ICON_SIZE);
+    let key = |color| resolve(&icon("rows622-folder"), color, 1.0).unwrap().key;
+
+    f.frame();
+    assert!(paint_row(&mut f, 0).contains(&PaintCall::Image(key(Color::BLACK), place)));
+
+    // A selected row is white on black: the icon is drawn white, not inverted.
+    f.list().select(0);
+    f.frame();
+
+    let selected = paint_row(&mut f, 0);
+
+    assert!(selected.contains(&PaintCall::Image(key(Color::WHITE), place)));
+    assert!(
+        !selected
+            .iter()
+            .any(|c| matches!(c, PaintCall::ImageInverted(..)))
+    );
+}

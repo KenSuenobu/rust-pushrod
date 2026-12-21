@@ -108,7 +108,7 @@ mod item;
 pub use bar::{BAR_HEIGHT, MenuBar, MenuBarParts};
 pub use context::{ContextMenus, open_context_menu};
 pub use drop_down::{Menu, MenuParts};
-pub use item::{ITEM_HEIGHT, MenuItem, MenuItemKind, SEPARATOR_HEIGHT};
+pub use item::{ITEM_HEIGHT, MENU_ICON_SIZE, MenuItem, MenuItemKind, SEPARATOR_HEIGHT};
 
 use pushrod::action::Shortcut;
 use pushrod::cache::WidgetCache;
