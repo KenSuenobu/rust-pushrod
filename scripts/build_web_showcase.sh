@@ -23,29 +23,37 @@ if ! command -v emcc >/dev/null 2>&1; then
   exit 1
 fi
 
-# Build Emscripten's ports before Cargo links: built on demand during the link, SDL2_ttf's port
-# asks for FreeType while the link holds the port cache, and emcc stops ("attempt to lock the cache
-# while a parent process is holding the lock").  FreeType and HarfBuzz first, then a one-line
-# program linked with the Showcase's settings (pushrod-showcase/build.rs) builds the SDL2 ports.
+# Build FreeType and HarfBuzz before Cargo links: built on demand during the link, SDL2_ttf's port
+# asks for them while the link holds Emscripten's cache, and emcc stops ("attempt to lock the
+# cache while a parent process is holding the lock").
 embuilder build freetype harfbuzz
-warm="$(mktemp -d)"
-echo 'int main(void) { return 0; }' > "$warm/warm.c"
-emcc "$warm/warm.c" -o "$warm/warm.js" -sUSE_SDL=2 -sUSE_SDL_TTF=2 -sUSE_SDL_IMAGE=2 \
-  '-sSDL2_IMAGE_FORMATS=["png"]'
-rm -rf "$warm"
 
 cargo build -p pushrod-showcase --release --target "$target" --no-default-features --features web
 
-# Emscripten writes the program under its hashed name next to Cargo's other outputs; take the
-# newest build of it.
-deps="target/$target/release/deps"
-js="$(ls -t "$deps"/pushrod_showcase-*.js | head -n 1)"
-stem="${js%.js}"
+# Where emcc puts the files depends on the Cargo and Rust versions (the release folder or `deps`,
+# with or without a hash, `-` or `_`): take the newest of each kind.  The page finds them under
+# fixed names (Module.locateFile in index.html).
+release="target/$target/release"
+newest() {
+  find "$release" -maxdepth 2 -type f -name "pushrod[-_]showcase*.$1" -print0 |
+    xargs -0 -r ls -t | head -n 1
+}
+js="$(newest js)"
+wasm="$(newest wasm)"
+data="$(newest data)"
+
+for file in "$js" "$wasm" "$data"; do
+  if [[ -z "$file" ]]; then
+    echo "missing build output; found:" >&2
+    find "$release" -maxdepth 2 -type f \( -name '*.js' -o -name '*.wasm' -o -name '*.data' \) >&2
+    exit 1
+  fi
+done
 
 mkdir -p "$out"
-cp "$stem.js" "$out/pushrod-showcase.js"
-cp "$stem.wasm" "$out/pushrod-showcase.wasm"
-cp "$stem.data" "$out/pushrod-showcase.data"
+cp "$js" "$out/pushrod-showcase.js"
+cp "$wasm" "$out/pushrod-showcase.wasm"
+cp "$data" "$out/pushrod-showcase.data"
 cp pushrod-showcase/web/index.html "$out/index.html"
 
 echo "web showcase: $out"

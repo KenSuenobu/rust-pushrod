@@ -42,7 +42,7 @@ Then, from the repository root:
 scripts/build_web_showcase.sh
 ```
 
-The script first builds Emscripten's FreeType, HarfBuzz, SDL2, SDL2_ttf and SDL2_image ports (built during the link instead, SDL2_ttf's port can stop on Emscripten's cache lock), then runs
+The script first builds Emscripten's FreeType and HarfBuzz ports (built during the link instead, SDL2_ttf's port can stop on Emscripten's cache lock), then runs
 
 ```sh
 cargo build -p pushrod-showcase --release --target wasm32-unknown-emscripten --no-default-features --features web
