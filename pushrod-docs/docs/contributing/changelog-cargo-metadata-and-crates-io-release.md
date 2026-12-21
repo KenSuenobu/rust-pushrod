@@ -118,7 +118,8 @@ flowchart TD
    If it does (any merge that leaves the version alone), the workflow stops. If not, it runs
    `check_release.py --tag vX.Y.Z`, which stops the release unless the changelog has an
    `## [X.Y.Z]` section, then the tests and the dry run, then `cargo publish --workspace`, and
-   finally tags the commit `vX.Y.Z`. It can also be started by hand (**Run workflow**), which
+   finally tags the commit `vX.Y.Z` and starts the documentation site workflow again, so the
+   [web Showcase](../platforms/web.md#on-the-documentation-site) is rebuilt from that tag. It can also be started by hand (**Run workflow**), which
    retries a release that failed.
 5. **Check** that each crate's page on crates.io shows the new version, and that docs.rs has
    finished building its API reference (usually within an hour).

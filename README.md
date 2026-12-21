@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/KenSuenobu/rust-pushrod/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KenSuenobu/rust-pushrod/actions/workflows/ci.yml)
 
+**[Try Pushrod in your browser](https://pushrod.nobudata.com/showcase/)** (an experimental web build of the Showcase). To use Pushrod for real, [install it](https://pushrod.nobudata.com/getting-started/installation).
+
 Pushrod is a library that uses the SDL2 or SDL3 library to interact with the operating system, and uses
 OpenGL for the drawing layer.
 

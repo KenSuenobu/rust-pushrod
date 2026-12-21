@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Documentation and project
+
+- [#630] Publish the web Showcase at /showcase/ and link it from the README [kenji]
+
 ## [1.0.66] - 2026-12-21
 
 ### Added

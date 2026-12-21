@@ -25,7 +25,12 @@ A change cannot merge while any job fails. The badge at the top of the
 | **Sample data** | Ubuntu | `python3 scripts/check_sample_data.py` |
 | **Release readiness** | Ubuntu | `python3 scripts/test_check_release.py`, `python3 scripts/check_release.py` (matching versions, crates.io metadata, an `Unreleased` changelog section), on pull requests `check_release.py --base` (a change to code bumps the version), and `cargo publish --workspace --dry-run` (see [Changelog, Cargo metadata, and crates.io release](changelog-cargo-metadata-and-crates-io-release.md)) |
 
-A second workflow, [`.github/workflows/fuzz.yml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/fuzz.yml),
+[`.github/workflows/docs.yml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/docs.yml)
+also runs on pull requests and pushes to `main`. It builds the documentation site, the API
+reference, and the [web Showcase](../platforms/web.md#on-the-documentation-site) from the newest
+release tag, and publishes them from `main`.
+
+Another workflow, [`.github/workflows/fuzz.yml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/fuzz.yml),
 runs every night and on demand, not on pull requests:
 
 | Job | Where | What it checks |

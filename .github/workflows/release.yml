@@ -4,7 +4,8 @@ name: Release
 # main carries a crate version that is not on crates.io yet, which is what merging a semver bump
 # does. Pushes that leave the version alone do nothing. Needs the repository secret CARGO_REGISTRY_TOKEN. A
 # published version can be yanked but never replaced, so the release checks run first and nothing
-# uploads unless they pass. After publishing, the commit is tagged vX.Y.Z. See the documentation
+# uploads unless they pass. After publishing, the commit is tagged vX.Y.Z, and the documentation
+# site workflow is started again so its web Showcase is built from that tag. See the documentation
 # site's "Changelog, Cargo metadata, and crates.io release" page.
 on:
   push:
@@ -13,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 env:
   CARGO_TERM_COLOR: always
@@ -64,3 +66,8 @@ jobs:
         run: |
           git tag "v${{ steps.version.outputs.version }}"
           git push origin "v${{ steps.version.outputs.version }}"
+      - name: Rebuild the documentation site with the released web Showcase
+        if: steps.version.outputs.publish == 'true'
+        run: gh workflow run docs.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

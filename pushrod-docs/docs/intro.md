@@ -6,6 +6,8 @@ title: Introduction
 
 # Pushrod
 
+**[Try Pushrod in your browser](pathname:///showcase/)**: the Pushrod Showcase as an **experimental** web build. To use Pushrod for real, [install it](./getting-started/installation.md). See [what differs in the browser](./platforms/web.md).
+
 Pushrod is a small, simple GUI library for Rust. It uses SDL2 or SDL3 for graphics and input, draws every widget itself into a GPU texture (its own, or its parent's for small widgets that rarely change), and composes each frame by copying those textures to the screen.
 
 ![A Pushrod window with a label and a button](/img/screenshots/quick-start.png)
