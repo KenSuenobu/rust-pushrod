@@ -26,6 +26,7 @@ use chassis::project::new_project;
 use chassis::workspace::{EDITOR_MIN_H, OUTPUT, OUTPUT_H};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
+use pushrod::form::{FormValue, ObjectRecord, Property};
 use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
@@ -255,6 +256,34 @@ fn run_saves_unsaved_changes_first() {
     assert!(!window.state.status.modified);
     assert_ne!(fs::read(&file).unwrap(), before);
     window.wait_idle();
+}
+
+#[test]
+fn run_saves_shipped_sample_rows_that_are_out_of_date() {
+    let mut window = Window::open("fn main() {}\n");
+    let file = window.root.join("hello.prsc");
+    let mut table = ObjectRecord::new("pushrod.table_view");
+
+    table.properties.extend([
+        Property::named("sample_data", FormValue::Text("people.csv".into())),
+        Property::named("ship_sample_data", FormValue::Bool(true)),
+    ]);
+    window
+        .state
+        .resources
+        .as_mut()
+        .unwrap()
+        .add_object(None, table);
+    fs::write(window.root.join("people.csv"), "Name\nJane Doe\n").unwrap();
+
+    // Nothing is marked unsaved: the rows alone make Run save.
+    assert!(!window.state.status.modified);
+    window.press(Key::F(5), Modifiers::empty());
+    window.wait_idle();
+
+    let saved = String::from_utf8_lossy(&fs::read(&file).unwrap()).into_owned();
+
+    assert!(saved.contains("Jane Doe"));
 }
 
 #[test]

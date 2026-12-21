@@ -242,6 +242,36 @@ fn json_and_csv_files_load() {
 }
 
 #[test]
+fn json_keys_keep_the_order_of_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+
+    put(
+        dir.path(),
+        "o.json",
+        r#"[{"Name": "Jane Doe", "Email": "jane.doe@example.com"}, {"City": "Anytown"}]"#,
+    );
+
+    let sample = sample_data::load(dir.path(), "o.json").unwrap();
+
+    assert_eq!(sample.header, ["Name", "Email", "City"]);
+    assert_eq!(sample.rows[0], ["Jane Doe", "jane.doe@example.com", ""]);
+}
+
+#[test]
+fn only_whole_words_make_a_generated_column_numeric() {
+    let titles = ["Country", "Paid", "Width", "Message", "Stage"];
+    let columns: Vec<String> = titles.iter().map(|t| (*t).to_string()).collect();
+    let rows = sample_data::parse_csv(&sample_data::generate(&columns, 1));
+
+    assert_eq!(rows[1], titles.map(|t| format!("{t} 1")));
+
+    let columns = ["Qty", "Order ID", "item_count", "Age"].map(String::from);
+    let rows = sample_data::parse_csv(&sample_data::generate(&columns, 1));
+
+    assert_eq!(rows[1], ["1", "1", "1", "1"]);
+}
+
+#[test]
 fn only_data_files_inside_the_project_are_read() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("project");
@@ -405,9 +435,23 @@ fn generate_then_ship_from_the_inspector() {
         Some(FormValue::Text(rows)) if rows.starts_with("Jane Doe\t")
     ));
 
-    // Save reads the file again, and the built form shows its rows with no file at all.
-    put(&root, "sample-data/peopletable.csv", "Name\nCustomer 9\n");
+    // A file edited outside Chassis leaves the shipped rows stale, which Run saves first.
+    let stale = |state: &ChassisState| {
+        sample_data::shipped_is_stale(
+            state.resources.as_ref().unwrap(),
+            state.project.as_ref().unwrap().root(),
+        )
+    };
+
     run(&mut engine, &mut state, Command::Save);
+    assert!(!stale(&state));
+    put(&root, "sample-data/peopletable.csv", "Name\nCustomer 9\n");
+    assert!(!state.status.modified);
+    assert!(stale(&state));
+
+    // Save reads the file again, and the built form shows its rows with no file at all.
+    run(&mut engine, &mut state, Command::Save);
+    assert!(!stale(&state));
 
     let resources = state.resources.clone().unwrap();
     let mut running: Engine<()> = Engine::new(size(500, 400), 30);

@@ -944,7 +944,7 @@ impl PropertySource for DesignedProperties {
                 GridProperty::new(
                     SAMPLE_DATA,
                     SAMPLE_GENERATE,
-                    PropertyValue::Text("Generate sample".to_string()),
+                    PropertyValue::Text("Generate sample...".to_string()),
                 )
                 .editor(PropertyEditor::Picker),
             ]);

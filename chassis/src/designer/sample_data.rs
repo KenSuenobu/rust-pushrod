@@ -29,7 +29,8 @@
 //!   [`FILE_PROPERTY`] property.  The running application ignores it.
 //! * The file is **not** shipped: the built application embeds only the resource file.  With
 //!   [`SHIP_PROPERTY`] set, the rows are copied into the object's [`ROWS_PROPERTY`], which the
-//!   widgets read; [`sync_shipped`] copies them again on every save.
+//!   widgets read; [`sync_shipped`] copies them again on every save, and **Run** saves first
+//!   when they are out of date.
 //! * A CSV file's first line is a header.  A JSON file is an array of objects (keys are the
 //!   column titles), of arrays, or of plain values.  When the header names every column of the
 //!   table, cells go to their column by title; otherwise by position.  A list shows the first
@@ -571,6 +572,25 @@ pub fn sync_shipped(file: &mut FormFile, root: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Returns whether [`sync_shipped`] would change the resource file: shipped rows that no longer
+/// match their files.  **Run** saves first when they do.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `root` - The project folder.
+///
+/// # Returns
+///
+/// `true` if any object's shipped rows are out of date.  A file that cannot be read changes
+/// nothing, as its earlier rows are kept.
+pub fn shipped_is_stale(file: &FormFile, root: &Path) -> bool {
+    let mut synced = file.clone();
+
+    sync_shipped(&mut synced, root);
+    synced != *file
+}
+
 /// Returns a fictional value for a cell, chosen by what its column's title suggests.
 ///
 /// # Arguments
@@ -612,7 +632,11 @@ fn placeholder(title: &str, row: usize) -> String {
         format!("2026-01-{:02}", row % 28 + 1)
     } else if has(&["amount", "price", "total", "cost"]) {
         format!("{}.00", number * 25)
-    } else if has(&["qty", "quantity", "count", "number", "id", "age"]) {
+    } else if lower
+        // Whole words only: `Country`, `Paid`, and `Message` are not numbers.
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|w| matches!(w, "qty" | "quantity" | "count" | "number" | "id" | "age"))
+    {
         number.to_string()
     } else {
         format!("{title} {number}")
