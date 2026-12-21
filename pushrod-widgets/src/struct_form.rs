@@ -54,6 +54,7 @@ use crate::choice_button::ChoiceButton;
 use crate::panel::Panel;
 use crate::text::Text;
 use crate::text_area::TextArea;
+use crate::text_field::validate::{Validator as TextValidator, Validity};
 use crate::text_field::{IntegerField, NumberField, TextField};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -102,12 +103,13 @@ pub const DEFAULT_DECIMALS: usize = 2;
 pub enum FieldKind {
     /// A line of text, or several with `multiline`.
     Text,
-    /// A whole number from `min` to `max`.
+    /// A whole number from `min` to `max`.  The bounds are `i128`, so every `i64`, `u64` and
+    /// `i128` fits; a `u128` field stops at `i128::MAX`.
     Integer {
         /// The smallest value.
-        min: i64,
+        min: i128,
         /// The largest value.
-        max: i64,
+        max: i128,
     },
     /// A decimal number from `min` to `max`.
     Number {
@@ -357,7 +359,7 @@ pub fn integer_in_range(value: &FieldValue, kind: &FieldKind) -> Option<i128> {
         return None;
     };
 
-    parse_integer(text).filter(|n| *n >= i128::from(*min) && *n <= i128::from(*max))
+    parse_integer(text).filter(|n| n >= min && n <= max)
 }
 
 /// Reads a member's decimal number from its field, checking the field's range.
@@ -378,12 +380,107 @@ pub fn number_in_range(value: &FieldValue, kind: &FieldKind) -> Option<f64> {
     parse_number(text).filter(|n| n >= min && n <= max)
 }
 
+/// Writes a number's text, made with `.` as its decimal point, with the current locale's
+/// decimal separator.
+///
+/// # Arguments
+///
+/// * `text` - The number, such as `1.5`.
+///
+/// # Returns
+///
+/// The text, such as `1,5` in `de-DE`.
+fn with_decimal_separator(text: &str) -> String {
+    let separator = locale::current().decimal_separator();
+
+    if separator == '.' {
+        text.to_string()
+    } else {
+        text.replace('.', &separator.to_string())
+    }
+}
+
+/// Writes a decimal number rounded to a field's decimals, without trailing zeros, with the
+/// current locale's decimal separator: `1.723456` with two decimals is `1.72`.
+///
+/// # Arguments
+///
+/// * `number` - The number.
+/// * `decimals` - The most digits after the decimal point.
+///
+/// # Returns
+///
+/// The text.
+fn rounded_number(number: f64, decimals: usize) -> String {
+    let mut text = format!("{number:.decimals$}");
+
+    if text.contains('.') {
+        let kept = text.trim_end_matches('0').trim_end_matches('.').len();
+
+        text.truncate(kept);
+    }
+
+    if text == "-0" {
+        text.remove(0);
+    }
+
+    with_decimal_separator(&text)
+}
+
+/// Accepts whole numbers from `min` to `max` where a bound is outside the `i64` range, which
+/// [`IntegerField`] can't hold: a `u64` above `i64::MAX`, or an `i128`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct WideIntegerValidator {
+    /// The smallest value.
+    min: i128,
+    /// The largest value.
+    max: i128,
+}
+
+impl TextValidator for WideIntegerValidator {
+    /// Judges an integer: digits, after a `-` when the range has negatives, may be grouped with
+    /// the current locale's grouping separator.
+    ///
+    /// # Arguments
+    ///
+    /// * `text` - The text as it would be after the edit.
+    ///
+    /// # Returns
+    ///
+    /// The validity; empty text and a lone `-` are `Intermediate`, and so is a number that more
+    /// digits could still bring into the range.
+    fn validate(&self, text: &str) -> Validity {
+        let Some(plain) = locale::current().normalize_number(text) else {
+            return Validity::Invalid;
+        };
+        let digits = plain.strip_prefix('-').unwrap_or(&plain);
+        let negative = digits.len() != plain.len();
+
+        if (negative && self.min >= 0) || !digits.chars().all(|c| c.is_ascii_digit()) {
+            return Validity::Invalid;
+        }
+
+        if digits.is_empty() {
+            return Validity::Intermediate;
+        }
+
+        match plain.parse::<i128>() {
+            Ok(value) if value >= self.min && value <= self.max => Validity::Valid,
+            Ok(value) if (value > self.max && value > 0) || (value < self.min && value < 0) => {
+                Validity::Invalid
+            }
+            Ok(_) => Validity::Intermediate,
+            Err(_) => Validity::Invalid,
+        }
+    }
+}
+
 /// Implements [`FormField`] for integer types.
 macro_rules! integer_fields {
     ($($t:ty),*) => {$(
         impl FormField for $t {
             /// Returns a whole number field limited to the type's range, or to the member's
-            /// `min` and `max` when they are narrower.
+            /// `min` and `max` when they are narrower.  A `u128` field stops at `i128::MAX`.
             ///
             /// # Arguments
             ///
@@ -393,10 +490,10 @@ macro_rules! integer_fields {
             ///
             /// [`FieldKind::Integer`].
             fn kind(options: &FieldOptions) -> FieldKind {
-                let low = i64::try_from(<$t>::MIN).unwrap_or(i64::MIN);
-                let high = i64::try_from(<$t>::MAX).unwrap_or(i64::MAX);
-                let min = options.min.map_or(low, |m| (m.ceil() as i64).clamp(low, high));
-                let max = options.max.map_or(high, |m| (m.floor() as i64).clamp(low, high));
+                let low = i128::try_from(<$t>::MIN).unwrap_or(i128::MIN);
+                let high = i128::try_from(<$t>::MAX).unwrap_or(i128::MAX);
+                let min = options.min.map_or(low, |m| (m.ceil() as i128).clamp(low, high));
+                let max = options.max.map_or(high, |m| (m.floor() as i128).clamp(low, high));
 
                 FieldKind::Integer { min, max }
             }
@@ -453,13 +550,15 @@ macro_rules! number_fields {
                 }
             }
 
-            /// Writes the number in its shortest exact form.
+            /// Writes the number in its shortest exact form, with the current locale's decimal
+            /// separator (`1.5` in `en-US`, `1,5` in `de-DE`), so the field reads it back as
+            /// the same number.
             ///
             /// # Returns
             ///
             /// [`FieldValue::Text`].
             fn to_field(&self) -> FieldValue {
-                FieldValue::Text(self.to_string())
+                FieldValue::Text(with_decimal_separator(&self.to_string()))
             }
 
             /// Reads the number, if it is one and in range.
@@ -878,7 +977,9 @@ impl<'a, T: Form> StructForm<'a, T> {
     }
 
     /// Shows the value's members in the fields again, such as after the program changed the
-    /// value.  Does nothing before [`StructForm::build`].
+    /// value or before a dialog opens again.  Errors the fields showed are cleared, and OK is
+    /// enabled again, since the fields now hold the value's members.  A decimal number is shown
+    /// rounded to its field's decimals.  Does nothing before [`StructForm::build`].
     ///
     /// # Arguments
     ///
@@ -888,11 +989,15 @@ impl<'a, T: Form> StructForm<'a, T> {
             return;
         };
 
+        if let Some(validation) = cache.remove_validation(widgets.root) {
+            cache.set_validation(validation);
+        }
+
         for (index, spec) in self.specs.iter().enumerate() {
             if let (Some(value), Some((_, field))) =
                 (self.value.form_value(index), widgets.fields.get(index))
             {
-                write_field(cache, *field, spec, &value);
+                write_field(cache, *field, spec, &shown(spec, value));
             }
         }
     }
@@ -922,7 +1027,8 @@ impl<'a, T: Form> StructForm<'a, T> {
 
     /// Writes every field the user changed, that holds a valid value, to its member: call it
     /// when OK is pressed.  A field that shows what its member already holds is left alone, so
-    /// an untouched float keeps every digit.
+    /// an untouched float keeps every digit, and untouched text keeps characters its field
+    /// can't show (a tab or a line break in a one-line field).
     ///
     /// # Arguments
     ///
@@ -963,7 +1069,11 @@ impl<'a, T: Form> StructForm<'a, T> {
             return false;
         };
 
-        if self.value.form_value(index).as_ref() == Some(&value) {
+        if self
+            .value
+            .form_value(index)
+            .is_some_and(|member| shown(spec, member) == value)
+        {
             return false;
         }
 
@@ -984,7 +1094,7 @@ impl<'a, T: Form> StructForm<'a, T> {
 fn field_widget(spec: &FieldSpec, width: u32) -> (Box<dyn Widget>, u32) {
     let options = &spec.options;
     let (mut widget, height): (Box<dyn Widget>, u32) = match &spec.kind {
-        FieldKind::Text if options.multiline => (
+        FieldKind::Text if is_multiline(spec) => (
             Box::new(
                 TextArea::new()
                     .size(width, MULTILINE_HEIGHT)
@@ -1000,10 +1110,17 @@ fn field_widget(spec: &FieldSpec, width: u32) -> (Box<dyn Widget>, u32) {
             Box::new(TextField::new().size(width, FIELD_HEIGHT)),
             FIELD_HEIGHT,
         ),
-        FieldKind::Integer { min, max } => (
-            Box::new(IntegerField::range(*min, *max).size(width, FIELD_HEIGHT)),
-            FIELD_HEIGHT,
-        ),
+        FieldKind::Integer { min, max } => {
+            let field = match (i64::try_from(*min), i64::try_from(*max)) {
+                (Ok(min), Ok(max)) => IntegerField::range(min, max),
+                _ => TextField::new().with_validator(WideIntegerValidator {
+                    min: *min,
+                    max: *max,
+                }),
+            };
+
+            (Box::new(field.size(width, FIELD_HEIGHT)), FIELD_HEIGHT)
+        }
         FieldKind::Number { min, max, decimals } => (
             Box::new(NumberField::range(*min, *max, *decimals).size(width, FIELD_HEIGHT)),
             FIELD_HEIGHT,
@@ -1027,7 +1144,7 @@ fn field_widget(spec: &FieldSpec, width: u32) -> (Box<dyn Widget>, u32) {
         widget.set_tooltip(help);
     }
 
-    if options.read_only && !options.multiline {
+    if options.read_only && !is_multiline(spec) {
         widget.set_enabled(false);
     }
 
@@ -1057,7 +1174,7 @@ fn validators(spec: &FieldSpec) -> Vec<Validator> {
 
     match spec.kind {
         FieldKind::Integer { min, max } => {
-            let message = if bounded || i128::from(max) - i128::from(min) <= 65_535 {
+            let message = if bounded || max.abs_diff(min) <= 65_535 {
                 format!("Enter a whole number from {min} to {max}")
             } else {
                 "Enter a whole number".to_string()
@@ -1065,10 +1182,7 @@ fn validators(spec: &FieldSpec) -> Vec<Validator> {
 
             list.push(Validator::custom(
                 "pushrod.form.integer",
-                move |text| {
-                    parse_integer(text)
-                        .is_some_and(|n| n >= i128::from(min) && n <= i128::from(max))
-                },
+                move |text| parse_integer(text).is_some_and(|n| n >= min && n <= max),
                 message,
             ));
         }
@@ -1111,7 +1225,7 @@ fn validators(spec: &FieldSpec) -> Vec<Validator> {
 /// The value, or `None` when the widget is missing or is not the kind the field makes.
 fn read_field(cache: &WidgetCache, id: WidgetId, spec: &FieldSpec) -> Option<FieldValue> {
     match &spec.kind {
-        FieldKind::Text if spec.options.multiline => cache
+        FieldKind::Text if is_multiline(spec) => cache
             .get_as::<TextArea>(id)
             .map(|area| FieldValue::Text(area.text())),
         FieldKind::Text | FieldKind::Integer { .. } | FieldKind::Number { .. } => cache
@@ -1142,7 +1256,7 @@ fn read_field(cache: &WidgetCache, id: WidgetId, spec: &FieldSpec) -> Option<Fie
 /// * `value` - What to show.
 fn write_field(cache: &mut WidgetCache, id: WidgetId, spec: &FieldSpec, value: &FieldValue) {
     match value {
-        FieldValue::Text(text) if spec.options.multiline => {
+        FieldValue::Text(text) if is_multiline(spec) => {
             if let Some(area) = cache.get_as_mut::<TextArea>(id) {
                 area.set_text(text);
             }
@@ -1173,6 +1287,57 @@ fn write_field(cache: &mut WidgetCache, id: WidgetId, spec: &FieldSpec, value: &
 
                 choice.set_selected(selected);
             }
+        }
+    }
+}
+
+/// Returns whether a member is edited in a multi-line text area: a text member marked
+/// `multiline`.  `multiline` on any other member changes nothing.
+///
+/// # Arguments
+///
+/// * `spec` - The member's field.
+///
+/// # Returns
+///
+/// `true` for a multi-line text member.
+fn is_multiline(spec: &FieldSpec) -> bool {
+    spec.kind == FieldKind::Text && spec.options.multiline
+}
+
+/// Returns what a member's field shows for a value: a decimal number rounded to the field's
+/// decimals, and text as its widget keeps it (a one-line field drops control characters such as
+/// tabs and line breaks).  [`StructForm::refresh`] shows it, and [`StructForm::update`] leaves a
+/// member alone while its field still shows it.
+///
+/// # Arguments
+///
+/// * `spec` - The member's field.
+/// * `value` - The member's value, from [`FormField::to_field`].
+///
+/// # Returns
+///
+/// The value the field shows.
+fn shown(spec: &FieldSpec, value: FieldValue) -> FieldValue {
+    let FieldValue::Text(text) = value else {
+        return value;
+    };
+
+    match spec.kind {
+        FieldKind::Number { decimals, .. } => FieldValue::Text(
+            parse_number(&text).map_or(text, |number| rounded_number(number, decimals)),
+        ),
+        FieldKind::Text if is_multiline(spec) => {
+            let mut area = TextArea::new();
+
+            area.set_text(&text);
+            FieldValue::Text(area.text())
+        }
+        _ => {
+            let mut field = TextField::new();
+
+            field.set_text(&text);
+            FieldValue::Text(field.text())
         }
     }
 }
@@ -1262,8 +1427,174 @@ mod tests {
             u64::kind(&FieldOptions::new("Big")),
             FieldKind::Integer {
                 min: 0,
-                max: i64::MAX
+                max: i128::from(u64::MAX)
             }
+        );
+    }
+
+    #[test]
+    fn integers_beyond_i64_round_trip_and_validate() {
+        let kind = u64::kind(&FieldOptions::new("ID"));
+
+        assert_eq!(u64::from_field(&u64::MAX.to_field(), &kind), Some(u64::MAX));
+
+        let kind = i128::kind(&FieldOptions::new("Wide"));
+
+        assert_eq!(
+            i128::from_field(&i128::MIN.to_field(), &kind),
+            Some(i128::MIN)
+        );
+        assert_eq!(
+            u128::kind(&FieldOptions::new("Huge")),
+            FieldKind::Integer {
+                min: 0,
+                max: i128::MAX
+            }
+        );
+
+        let spec = FieldSpec {
+            name: "id",
+            options: FieldOptions::new("ID"),
+            kind: u64::kind(&FieldOptions::new("ID")),
+            optional: false,
+        };
+        let list = validators(&spec);
+
+        assert!(list[1].rule().accepts(&u64::MAX.to_string(), None));
+        assert!(!list[1].rule().accepts("18446744073709551616", None));
+
+        // The field's own rules take the whole range too.
+        let wide = WideIntegerValidator {
+            min: 0,
+            max: i128::from(u64::MAX),
+        };
+
+        assert_eq!(wide.validate("18446744073709551615"), Validity::Valid);
+        assert_eq!(wide.validate("18446744073709551616"), Validity::Invalid);
+        assert_eq!(wide.validate("-1"), Validity::Invalid);
+        assert_eq!(wide.validate(""), Validity::Intermediate);
+    }
+
+    #[test]
+    fn numbers_use_the_locale_decimal_separator() {
+        let mut engine: pushrod::engine::Engine =
+            pushrod::engine::Engine::new(pushrod::geometry::size(10, 10), 30);
+
+        engine.set_locale("de-DE").unwrap();
+
+        let separator = locale::current().decimal_separator();
+        let mut options = FieldOptions::new("Height");
+
+        options.min = Some(0.0);
+        options.max = Some(3.0);
+
+        let kind = f64::kind(&options);
+        let shown_value = 1.72f64.to_field();
+
+        assert_eq!(shown_value, FieldValue::Text(format!("1{separator}72")));
+        assert_eq!(f64::from_field(&shown_value, &kind), Some(1.72));
+        assert_eq!(
+            f64::from_field(&FieldValue::Text(format!("1{separator}73")), &kind),
+            Some(1.73)
+        );
+
+        engine.set_locale("en-US").unwrap();
+    }
+
+    #[test]
+    fn numbers_are_shown_rounded_to_their_decimals() {
+        let spec = FieldSpec {
+            name: "height",
+            options: FieldOptions::new("Height"),
+            kind: FieldKind::Number {
+                min: 0.0,
+                max: 10.0,
+                decimals: 2,
+            },
+            optional: false,
+        };
+
+        assert_eq!(
+            shown(&spec, 1.723456f64.to_field()),
+            FieldValue::Text("1.72".into())
+        );
+        assert_eq!(
+            shown(&spec, (0.1f64 + 0.2).to_field()),
+            FieldValue::Text("0.3".into())
+        );
+        assert_eq!(
+            shown(&spec, 2.0f64.to_field()),
+            FieldValue::Text("2".into())
+        );
+        assert_eq!(
+            shown(&spec, (-0.001f64).to_field()),
+            FieldValue::Text("0".into())
+        );
+        assert_eq!(
+            shown(&spec, FieldValue::Text(String::new())),
+            FieldValue::Text(String::new())
+        );
+    }
+
+    #[test]
+    fn text_is_compared_as_its_field_shows_it() {
+        let line = FieldSpec {
+            name: "name",
+            options: FieldOptions::new("Name"),
+            kind: FieldKind::Text,
+            optional: false,
+        };
+
+        assert_eq!(
+            shown(&line, FieldValue::Text("a\nb\tc".into())),
+            FieldValue::Text("abc".into())
+        );
+
+        let mut options = FieldOptions::new("Notes");
+
+        options.multiline = true;
+
+        let area = FieldSpec {
+            options,
+            ..line.clone()
+        };
+
+        assert_eq!(
+            shown(&area, FieldValue::Text("a\nb".into())),
+            FieldValue::Text("a\nb".into())
+        );
+    }
+
+    #[test]
+    fn multiline_only_changes_text_members() {
+        let mut options = FieldOptions::new("Age");
+
+        options.multiline = true;
+        options.read_only = true;
+
+        let age = FieldSpec {
+            name: "age",
+            options,
+            kind: FieldKind::Integer { min: 0, max: 120 },
+            optional: false,
+        };
+
+        assert!(!is_multiline(&age));
+
+        let (widget, height) = field_widget(&age, FIELD_WIDTH);
+
+        assert_eq!(height, FIELD_HEIGHT);
+        assert!(!widget.is_enabled());
+
+        let mut cache = WidgetCache::new();
+        let root = cache.add(Box::new(Panel::new().size(100, 100)));
+        let id = cache.add_child(root, widget);
+
+        write_field(&mut cache, id, &age, &FieldValue::Text("42".into()));
+
+        assert_eq!(
+            read_field(&cache, id, &age),
+            Some(FieldValue::Text("42".into()))
         );
     }
 

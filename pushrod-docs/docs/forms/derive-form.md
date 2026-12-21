@@ -50,8 +50,8 @@ pushrod-derive = { path = "../pushrod-derive" }
 | Member type | Field |
 | --- | --- |
 | `String` | Text field; a text area with `multiline`; masked with `password` |
-| `i8` to `i128`, `u8` to `u128`, `isize`, `usize` | Whole number field, limited to the type's range, or to `min` and `max` |
-| `f32`, `f64` | Decimal number field, limited to `min` and `max`, with `decimals` digits after the point (2 by default) |
+| `i8` to `i128`, `u8` to `u128`, `isize`, `usize` | Whole number field, limited to the type's range, or to `min` and `max`; a `u128` field stops at `i128::MAX` |
+| `f32`, `f64` | Decimal number field, limited to `min` and `max`, with `decimals` digits after the point (2 by default); the member is shown rounded to them, with the locale's decimal separator |
 | `bool` | Check box, labelled with the member's label |
 | An enum with `#[derive(FormChoice)]` | Choice button, one option per variant |
 | `Option<T>` | The field for `T`, with an empty state: empty text, an empty first option, or a check box in its mixed state |
@@ -70,7 +70,7 @@ On a member:
 | `help = "..."` | The tooltip of the label and the field |
 | `skip` | No field; the member keeps its value |
 | `read_only` | The field shows the member, disabled, and is never written back |
-| `multiline` | A `String` is edited in a text area |
+| `multiline` | A `String` is edited in a text area; other members ignore it |
 | `password` | A `String` is masked |
 | `min = N`, `max = N` | The range of a number field; the error message names it |
 | `decimals = N` | The digits a decimal field accepts after the point |
@@ -134,11 +134,11 @@ fn main() {
 | Method | Direction | When |
 | --- | --- | --- |
 | `build(cache, parent)` | value → widgets | Once: adds the widgets and their validation |
-| `refresh(cache)` | value → widgets | Before showing the form again, or after the program changed the value |
+| `refresh(cache)` | value → widgets | Before showing the form again, or after the program changed the value; it clears the errors the fields showed |
 | `handle_event(cache, event)` | widgets → value | On every event: the field that sent it is written, if it is valid |
 | `update(cache)` | widgets → value | When OK is pressed: every changed, valid field is written |
 
-A field that holds an invalid value is never written: the member keeps its last valid value. A field that shows what its member already holds is left alone, so an untouched `f64` keeps every digit.
+A field that holds an invalid value is never written: the member keeps its last valid value. A field that shows what its member already holds is left alone, so an untouched `f64` keeps every digit, and an untouched `String` keeps a tab or line break its one-line field can't show.
 
 ```rust
 // Edit person...: show the current values, then run the dialog until OK or Cancel.

@@ -162,7 +162,8 @@ fn the_type_picks_the_field() {
             .get_as::<TextField>(field(&widgets, 2))
             .unwrap()
             .text(),
-        "1.75"
+        // Shown rounded to the field's one decimal; the member keeps 1.75 until edited.
+        "1.8"
     );
     assert_eq!(
         cache.get_as::<TextArea>(field(&widgets, 9)).unwrap().text(),
@@ -373,13 +374,90 @@ fn invalid_input_shows_errors_keeps_ok_disabled_and_is_not_written() {
 
     // Fixing both turns OK back on.
     replace(&mut cache, field(&widgets, 1), "19");
-    replace(&mut cache, field(&widgets, 2), "1.8");
+    replace(&mut cache, field(&widgets, 2), "1.9");
     cache.set_focus(field(&widgets, 0));
     cache.take_pending_events();
 
     assert!(cache.get(widgets.ok).unwrap().is_enabled());
     assert_eq!(Person::form(&mut person).attach(&widgets).update(&cache), 2);
-    assert_eq!((person.age, person.height), (19, 1.8));
+    assert_eq!((person.age, person.height), (19, 1.9));
+}
+
+#[test]
+fn refresh_clears_the_errors_of_a_cancelled_edit() {
+    let mut person = sample();
+    let (mut cache, root) = window();
+    let widgets = Person::form(&mut person).build(&mut cache, root);
+
+    cache.open_modal(widgets.root).unwrap();
+    replace(&mut cache, field(&widgets, 1), "12");
+    cache.set_focus(field(&widgets, 0));
+    cache.take_pending_events();
+
+    assert!(!cache.get(widgets.ok).unwrap().is_enabled());
+
+    // Cancel, then show the value again as the dialog reopens.
+    Person::form(&mut person)
+        .attach(&widgets)
+        .refresh(&mut cache);
+
+    let age = cache.get_as::<TextField>(field(&widgets, 1)).unwrap();
+
+    assert_eq!(age.text(), "30");
+    assert_eq!(age.validation_message(), None);
+    assert!(cache.get(widgets.ok).unwrap().is_enabled());
+    assert!(cache.validation(widgets.root).is_some());
+}
+
+#[test]
+fn untouched_members_are_not_written() {
+    let mut person = sample();
+
+    person.name = "Tab\there".into();
+    person.height = 1.723456;
+    person.member_id = 7;
+
+    let (mut cache, root) = window();
+    let widgets = Person::form(&mut person).build(&mut cache, root);
+
+    assert_eq!(
+        cache
+            .get_as::<TextField>(field(&widgets, 0))
+            .unwrap()
+            .text(),
+        "Tabhere"
+    );
+    assert_eq!(Person::form(&mut person).attach(&widgets).update(&cache), 0);
+    assert_eq!(person.name, "Tab\there");
+    assert_eq!(person.height, 1.723456);
+}
+
+#[test]
+fn a_u64_above_i64_max_is_valid() {
+    #[derive(Form)]
+    struct Record {
+        id: u64,
+    }
+
+    let mut record = Record { id: u64::MAX };
+    let (mut cache, root) = window();
+    let widgets = Record::form(&mut record).build(&mut cache, root);
+
+    cache.open_modal(widgets.root).unwrap();
+    cache.set_focus(field(&widgets, 0));
+    cache.set_focus(widgets.ok);
+    cache.take_pending_events();
+
+    let id = cache.get_as::<TextField>(field(&widgets, 0)).unwrap();
+
+    assert_eq!(id.text(), u64::MAX.to_string());
+    assert_eq!(id.validation_message(), None);
+    assert!(cache.get(widgets.ok).unwrap().is_enabled());
+
+    replace(&mut cache, field(&widgets, 0), "18446744073709551614");
+
+    assert_eq!(Record::form(&mut record).attach(&widgets).update(&cache), 1);
+    assert_eq!(record.id, u64::MAX - 1);
 }
 
 #[test]
