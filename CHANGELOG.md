@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.68] - 2026-12-21
+
+### Fixed
+
+- [0] Selecting the Showcase's 10,000-line log no longer freezes it: the property panel summarizes long text, and a text field paints long text in linear time [kenji]
+
 ## [1.0.67] - 2026-12-21
 
 ### Fixed

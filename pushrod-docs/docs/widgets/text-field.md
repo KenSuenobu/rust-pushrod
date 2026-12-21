@@ -507,6 +507,7 @@ sequenceDiagram
     E->>F: Event::PasteText { id, text }
     F->>F: insert at the caret, TextChanged
 ```
+- **Long text** paints in time proportional to its length. Up to 256 characters, the field measures every prefix of its text, so the caret and the selection follow the font's kerning exactly. Past that, it measures each character (cluster) once, adds the widths up, and draws only the part in view, so a whole log pasted into a field stays responsive.
 - Positions are counted in characters, not bytes. Input-method composition arrives with [1.19](https://github.com/KenSuenobu/rust-pushrod/issues/112); plain typing works now.
 - Colors set with `set_style` override the edit area's background, the border, accessories and Caps Lock indicator (`border_color`), and the text (`foreground`). The field draws its own focus ring in the border color, so it has no [dotted focus outline](../concepts/widget-behavior-flags-and-visual-states.md#the-focus-outline); the dimmed look of a disabled field is drawn by the core.
 - `Event::AccessoryClicked` and `AccessorySide` are part of the core event vocabulary (see the [event reference](../events/event-reference.md)).

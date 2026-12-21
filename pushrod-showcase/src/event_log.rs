@@ -531,7 +531,7 @@ pub fn record(
         payload = format!(
             "{}: {}",
             property.name,
-            property_panel::format_value(&property.value)
+            property_panel::describe_value(&property.value)
         );
     }
 
