@@ -36,6 +36,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Make Same Width, Make Same Height | Form | | | | two or more widgets are selected |
 | Distribute Horizontally, Distribute Vertically | Form | | | | three or more widgets are selected |
 | Orphaned Handlers… | Form | | | | a form is open ([Orphaned handlers](./events-and-code.md#orphaned-handlers)) |
+| Recipes… | Form | | | | a form is open; also the **Recipes…** button on the Code tab ([Handler recipes](./handler-recipes.md)) |
 | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | Project | | | | a project is open |
 | Rename… | Project | | **F2** | **F2** | a resource is selected in the project drawer |
 | Duplicate, Delete Resource…, Copy ID Constant | Project | | | | a resource is selected in the project drawer |

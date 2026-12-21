@@ -2445,6 +2445,139 @@ def system_notifications():
     b.text(112, 50, "Sync Tool", DARK, 12); b.text(112, 70, "Sync finished", BLACK, 13); b.text(112, 108, "drawn by the operating system", WHITE, 11)
     return [("Window visible: ui.notify() shows a toast", a, "ToastShown"), ("Window hidden: the same call uses the system's notification", b, "NotificationSent")]
 
+# ---- Chassis 22.7: handler recipes in the Code tab ------------------------------------------
+def _recipes_button(c, x0):
+    """The Recipes… button on the tab strip, after the Designer and Code tabs."""
+    x = x0 + 10
+    for t in ["Designer", "Code"]:
+        x += int(c.tw(t, 13)) + 28 + 4
+    c.rect(x + 10, TOP + 3, 84, 22, fill=PANEL, outline=BLACK)
+    c.ctext(x + 10, TOP + 3, 84, 22, "Recipes\u2026", BLACK, 13)
+    return x + 10
+
+RECIPE_LINES = [
+    [("if ", KW), ("let ", KW), ("Some(label) = widget_named(ui.widgets(), ", BLACK), ("\"StatusLabel\"", STR), (")", BLACK)],
+    [("    .and_then(|id| ui.get_mut::<Text>(id))", BLACK)],
+    [("{", BLACK)],
+    [("    label.set_text(", BLACK), ("\"Ready\"", STR), (".to_string());", BLACK)],
+    [("}", BLACK)],
+]
+
+def _clip_code(lines, n):
+    """Cuts each line of code to n characters, as an editor scrolled to its left edge shows it."""
+    out = []
+    for toks in lines:
+        row, left = [], n
+        for t, color in toks:
+            if left <= 0: break
+            row.append((t[:left], color)); left -= len(t)
+        out.append(row or [("", BLACK)])
+    return out
+
+def _recipes_dialog(c, x, y, query, rows, selected, title, summary, code, slots, message, insert=True):
+    """The Recipes dialog, 720 x 460, at x, y."""
+    W, H = 720, 460
+    c.rect(x - 3, y - 3, W + 6, H + 6, fill=None, outline=BLACK, width=1)
+    c.rect(x, y, W, H, fill=WHITE)
+    c.text(x + 16, y + 12, title, BLACK, 13)
+    c.field(x + 16, y + 40, 250, "      " + query, caret=len(query) + 6 if query else None, focused=True, h=24)
+    _magnifier(c, x + 22, y + 46)
+    if query: _clear_x(c, x + 250, y + 46)
+    c.rect(x + 16, y + 74, 250, 312, fill=WHITE)
+    for n, r in enumerate(rows):
+        ry = y + 75 + n * 20
+        if n == selected:
+            c.rect(x + 17, ry, 248, 20, fill=BLACK, outline=None); c.text(x + 22, ry, r, WHITE, 13)
+        else:
+            c.text(x + 22, ry, r, BLACK, 13)
+    dx, dw = x + 282, 422
+    if selected is not None:
+        c.text(dx, y + 40, rows[selected], BLACK, 16)
+        for n, line in enumerate(summary): c.text(dx, y + 66 + n * 20, line, BLACK, 13)
+        _code(c, dx, y + 110, dw, 196, lines=_clip_code(code, 46), guarded=tuple(range(1, len(code) + 1)), focused=False)
+        c.rect(dx, y + 110, dw, 196, fill=None, outline=BLACK)
+        for n, (label, value) in enumerate(slots):
+            sy = y + 316 + n * 32
+            c.text(dx, sy + 2, label, BLACK, 13); _choice(c, dx + 80, sy, 300, value)
+    c.text(x + 16, y + H - 74, message, BLACK, 13)
+    c.button(x + W - 16 - 84 - 8 - 84, y + H - 44, 84, 28, "Insert", default=True, disabled=not insert)
+    c.button(x + W - 16 - 84, y + H - 44, 84, 28, "Cancel")
+
+@sb("22.7", 1)
+def chassis_recipes_button():
+    ev = [("Clicked", "on_ok_button_clicked"), ("FocusGained", None), ("FocusLost", None),
+          ("PointerEntered", None), ("PointerExited", None), ("KeyPressed", None)]
+    c, (x0, y0, w, h) = _chassis_window(tab="Code", right_tab="Events", events=ev,
+        status=["contacts.prsc", "contact_dialog.rs", "Ln 7, Col 5", "Rust", "Generated lines are read-only"])
+    lines = [
+        [("//! The handlers of the `ContactDialog` form.  Chassis adds a", COM)],
+        [("//! function here for each event you handle.", COM)],
+        [("", BLACK)],
+        [("use ", KW), ("crate::AppState;", BLACK)],
+        [("use ", KW), ("pushrod::engine::Ui;", BLACK)],
+        [("", BLACK)],
+        [("pub fn ", KW), ("on_ok_button_clicked", FN_), ("(state: &", BLACK), ("mut ", KW), ("AppState, ui: &", BLACK), ("mut ", KW), ("Ui<'_, AppState>) {", BLACK)],
+        [("    ", BLACK)],
+        [("}", BLACK)],
+    ]
+    c.rect(x0, y0, w, h, fill=WHITE, outline=None)
+    _recipes_button(c, x0)
+    _code(c, x0 + 1, y0 + 1, w - 2, h - 2, lines=lines, current=8, caret=(8, 4), guarded=(1, 2, 7, 9))
+    return [("Code tab: Recipes\u2026 follows the tabs (and is Form > Recipes\u2026); it shows only with the Code tab", c, "Command::Recipes")]
+
+@sb("22.7", 2)
+def chassis_recipes_dialog():
+    all_rows = ["Ask a yes or no question", "Check the fields before OK", "Clear the fields", "Close the window",
+                "Confirm before closing", "Copy to the clipboard", "Enable a button when a field is filled",
+                "Enable a widget with a check box", "Fill a list from a Vec", "Fill a table from a Vec",
+                "Open a URL", "Open a file into a text area", "Put the cursor in a field"]
+    a = C(752, 492, bg=MID)
+    _recipes_dialog(a, 16, 16, "", all_rows, 3, "Recipes for ContactDialog",
+                    ["Closes the window at once and ends the application, as a Quit button", "does."],
+                    [[("ui.quit();", BLACK)]], [], "Insert puts the code in the handler at the caret.")
+    b = C(752, 492, bg=MID)
+    _recipes_dialog(b, 16, 16, "label", ["Ask a yes or no question", "Show text in a label", "Use the selected row of a list",
+                    "Use what was typed in a field"], 1, "Recipes for ContactDialog",
+                    ["Changes what a label says."], RECIPE_LINES, [("Label", "StatusLabel")],
+                    "Insert puts the code in the handler at the caret.")
+    d = C(752, 492, bg=MID)
+    _recipes_dialog(d, 16, 16, "text area", ["Open a file into a text area", "Save a text area to a file"], 0,
+                    "Recipes for ContactDialog",
+                    ["Asks for a text file, then loads its text into a text area to read or", "edit."],
+                    [[("ui.file_chooser(FileChooserMode::Open, ", BLACK), ("\".\"", STR), (", ", BLACK), ("\"*.txt\"", STR), (", |_state, ui, path| {", BLACK)],
+                     [("    ", BLACK), ("let ", KW), ("Some(path) = path ", BLACK), ("else ", KW), ("{", BLACK)],
+                     [("        ", BLACK), ("return", KW), (";", BLACK)],
+                     [("    };", BLACK)]],
+                    [("Area", "NotesArea (not on this form)")], "Insert puts the code in the handler at the caret.")
+    e = C(752, 492, bg=MID)
+    _recipes_dialog(e, 16, 16, "", all_rows, 0, "Recipes for ContactDialog",
+                    ["Asks a question with Yes and No buttons, and shows the answer in a", "label."],
+                    [[("ui.alert(", BLACK)], [("    AlertKind::Question,", BLACK)]], [("Label", "StatusLabel")],
+                    "Put the caret inside a handler, then insert the recipe", insert=False)
+    return [("1. Opened: every recipe by title; the search field has the keyboard", a, None),
+            ("2. Search \"label\": title and summary words; the form's labels offered", b, "TextChanged \u2192 search"),
+            ("3. No text area on the form: the fallback name is used", d, None),
+            ("4. Caret outside every function: Insert is off, and the dialog says why", e, None)]
+
+@sb("22.7", 3)
+def chassis_recipes_inserted():
+    lines = [
+        [("use ", KW), ("crate::AppState;", BLACK)],
+        [("use ", KW), ("pushrod::engine::Ui;", BLACK)],
+        [("use ", KW), ("pushrod_widgets::text::Text;", BLACK)],
+        [("use ", KW), ("pushrod::cache::WidgetCache;", BLACK)],
+        [("", BLACK)],
+        [("pub fn ", KW), ("on_ok_button_clicked", FN_), ("(state: &", BLACK), ("mut ", KW), ("AppState, ui: &", BLACK), ("mut ", KW), ("Ui<'_, AppState>) {", BLACK)],
+    ] + [[("    ", BLACK)] + l for l in RECIPE_LINES] + [
+        [("}", BLACK)],
+        [("", BLACK)],
+        [("/// Finds a widget of the window by its name: the name the form gives it, such as `OkButton`.", COM)],
+        [("fn ", KW), ("widget_named", FN_), ("(widgets: &WidgetCache, name: &str) -> Option<WidgetId> {", BLACK)],
+    ]
+    a = C(860, 4 + len(lines) * LH + 6 + 28)
+    _code(a, 14, 14, 832, 4 + len(lines) * LH + 6, lines=lines, first=4, current=10, caret=(10, 4), guarded=(9, 15))
+    return [("Insert: the code at the caret, its use lines at the top, and the helper it calls once at the end; one undo step", a, "insert_recipe")]
+
 @sb("chassis-icon-picker", 1)
 def chassis_icon_picker():
     """The inspector's icon picker (#623): search, a flat grid of icons, names on hover."""

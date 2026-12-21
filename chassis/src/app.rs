@@ -115,6 +115,7 @@ use pushrod_widgets::tooltip::TooltipExt;
 use crate::build::{self, BuildState};
 use crate::code::handlers;
 use crate::code::orphans::{self, OrphanDialogIds, OrphanDialogState};
+use crate::code::recipe_dialog::{self, RecipeDialogIds, RecipeDialogState};
 use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
@@ -355,6 +356,8 @@ pub struct WindowIds {
     pub name_prompt: NamePromptIds,
     /// The dialog **Orphaned Handlers…** opens, hidden until then.
     pub orphans: OrphanDialogIds,
+    /// The dialog **Recipes…** opens, hidden until then.
+    pub recipes: RecipeDialogIds,
     /// The icon picker the inspector opens, hidden until then.
     pub icon_picker: IconPickerIds,
 }
@@ -425,6 +428,8 @@ pub struct ChassisState {
     pub context_object: Option<u32>,
     /// What the Orphaned Handlers dialog lists.
     pub orphans: OrphanDialogState,
+    /// What the Recipes dialog lists.
+    pub recipe_dialog: RecipeDialogState,
     /// Run: whether a build or the application is running.
     pub build: BuildState,
     /// What the open icon picker shows.
@@ -620,6 +625,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         engine.bind_widget(stop, output.stop);
     }
 
+    if let Some(recipes) = action_of(Command::Recipes) {
+        engine.bind_widget(recipes, editor_tabs.recipes);
+    }
+
     let mut status = StatusBar::new().size(width, STATUS_BAR_HEIGHT);
 
     for _ in 0..=STATUS_FIELDS {
@@ -633,13 +642,19 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let (palette, palette_action) = add_palette(engine, &actions);
     let name_prompt = name_prompt::build(engine);
     let orphan_dialog = orphans::build(engine);
+    let recipes = recipe_dialog::build(engine);
 
     let icon_picker = icon_picker::build(engine);
     // The icon picker names each icon in a tooltip.  Without one it is still usable.
     let _ = engine.enable_tooltips();
 
     // The dialogs are placed when they open, not by the window's column.
-    for dialog in [name_prompt.root, orphan_dialog.root, icon_picker.root] {
+    for dialog in [
+        name_prompt.root,
+        orphan_dialog.root,
+        recipes.root,
+        icon_picker.root,
+    ] {
         if let Some(dialog) = engine.widgets().get_mut(dialog) {
             dialog.set_layout_params(LayoutParams {
                 stretch: FLOATING,
@@ -671,6 +686,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             palette,
             name_prompt,
             orphans: orphan_dialog,
+            recipes,
             icon_picker,
         },
         actions,
@@ -696,6 +712,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         properties,
         context_object: None,
         orphans: OrphanDialogState::default(),
+        recipe_dialog: RecipeDialogState::default(),
         build: BuildState::new(engine.sender()),
         name_request: None,
         drawer_selection: None,
@@ -722,6 +739,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     code_view::connect(engine, state.ids.code);
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
+    recipe_dialog::connect(engine, state.ids.recipes);
     build::connect(engine);
     context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
@@ -770,6 +788,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::OrphanedHandlers => {
                 state.last_command = Some(command);
                 orphans::open(state, ui);
+            }
+            Command::Recipes => {
+                state.last_command = Some(command);
+                recipe_dialog::open(state, ui);
             }
             Command::New => {
                 state.last_command = Some(command);
@@ -1343,6 +1365,12 @@ pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
 
     table::set_hidden(host.widgets(), state.ids.editor_tabs.tabs, editor_open);
     table::set_hidden(host.widgets(), state.ids.editor_tabs.label, editor_open);
+    // The Recipes button belongs to the Code tab.
+    table::set_hidden(
+        host.widgets(),
+        state.ids.editor_tabs.recipes,
+        !code_view::is_active(state),
+    );
     strings::show(host.widgets(), &state.ids.strings, &state.strings, file);
     images::show(
         host.widgets(),

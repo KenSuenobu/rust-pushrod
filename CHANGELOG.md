@@ -15,11 +15,17 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.63] - 2026-12-20
+## [1.0.64] - 2026-12-20
 
 ### Added
 
 - [#628] Chassis fills lists and tables from sample-data files at design time [kenji]
+
+## [1.0.63] - 2026-12-20
+
+### Added
+
+- [#627] Chassis Code tab gets a searchable Recipes dialog of handler recipes [kenji]
 
 ## [1.0.62] - 2026-12-20
 

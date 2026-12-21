@@ -16,14 +16,17 @@
 //!
 //! The editor shows the open form in one of two tabs: **Designer**, the form as it looks, and
 //! **Code**, its handler file.  A strip above the editor holds the two tabs on the left and, on
-//! the right, the form's name and a reminder that **F12** switches.
+//! the right, the form's name and a reminder that **F12** switches.  While the Code tab shows,
+//! a **Recipes…** button follows the tabs; it opens the
+//! [Recipes dialog](crate::code::recipe_dialog).
 //!
 //! ```text
 //!   editor pane
 //!    ├── TabView           [Designer] [Code]
 //!    │    ├── page 0       the Designer page
 //!    │    └── page 1       the Code page
-//!    └── Text              ContactDialog   F12 switches     (right of the tabs)
+//!    ├── Text              ContactDialog   F12 switches     (right of the tabs)
+//!    └── Button            Recipes…                         (after the tabs, Code tab only)
 //! ```
 //!
 //! * **Clicking** a tab, **F12**, or **View ▸ Switch Tab** switches between them.
@@ -77,6 +80,13 @@ pub const LABEL_H: u32 = STRIP_H - 2;
 
 /// The space between the label and the right-hand edge of the editor, in pixels.
 pub const LABEL_INSET: u32 = 12;
+
+/// The left edge of the **Recipes…** button, from the editor's left edge, in pixels: a little
+/// after the Designer and Code tabs.
+pub const RECIPES_X: i32 = 152;
+
+/// The width of the **Recipes…** button, in pixels.
+pub const RECIPES_W: u32 = 84;
 
 /// The gray of the form's name and the reminder.
 pub const LABEL_COLOR: Color = Color::RGB(150, 150, 150);
@@ -331,10 +341,12 @@ pub struct EditorTabIds {
     pub code: WidgetId,
     /// The form's name and the reminder, on the right of the strip.
     pub label: WidgetId,
+    /// The **Recipes…** button after the tabs, shown with the Code tab.
+    pub recipes: WidgetId,
 }
 
-/// The editor pane's layout: the tab view fills the pane, and the label sits on the right of
-/// the tab strip, on top of it.
+/// The editor pane's layout: the tab view fills the pane, the label sits on the right of the tab
+/// strip, on top of it, and the **Recipes…** button after the tabs.
 #[derive(Debug)]
 pub struct EditorLayout;
 
@@ -357,7 +369,7 @@ impl Layout for EditorLayout {
     ///
     /// # Arguments
     ///
-    /// * `children` - The tab view, then the label.
+    /// * `children` - The tab view, then the label, then the **Recipes…** button.
     /// * `bounds` - The pane's area.
     ///
     /// # Returns
@@ -370,13 +382,11 @@ impl Layout for EditorLayout {
         children
             .iter()
             .enumerate()
-            .map(|(i, _)| {
-                if i == 0 {
-                    bounds
-                } else {
-                    // Above the line under the tabs, which the label must not cover.
-                    Rect::new(label_x, bounds.y, label_w, LABEL_H)
-                }
+            .map(|(i, _)| match i {
+                0 => bounds,
+                // Above the line under the tabs, which neither may cover.
+                1 => Rect::new(label_x, bounds.y, label_w, LABEL_H),
+                _ => Rect::new(bounds.x + RECIPES_X, bounds.y + 1, RECIPES_W, LABEL_H - 1),
             })
             .collect()
     }
@@ -422,6 +432,18 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> EditorTabIds
     label.set_color(STRIP_COLOR);
 
     let label = engine.add_child_widget(pane, label);
+    let mut recipes = Button::new("Recipes…").size(RECIPES_W, LABEL_H - 1);
+
+    // Flat on the strip, as the tabs are; hidden until the Code tab shows.
+    recipes.set_style(
+        VisualState::empty(),
+        StateStyle::default()
+            .with_background(STRIP_COLOR)
+            .with_foreground(Color::BLACK),
+    );
+    recipes.set_hidden(true);
+
+    let recipes = engine.add_child_widget(pane, recipes);
     let (buttons, pages) = engine
         .widgets()
         .get_as::<TabView>(tabs)
@@ -467,6 +489,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> EditorTabIds
         designer: page(EditorTab::Designer),
         code: page(EditorTab::Code),
         label,
+        recipes,
     }
 }
 
