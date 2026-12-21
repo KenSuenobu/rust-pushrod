@@ -65,6 +65,8 @@
 //!     grid --> canvas
 //! ```
 
+use std::path::{Path, PathBuf};
+
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::composite::Composite;
@@ -84,6 +86,7 @@ use pushrod_widgets::container::Container;
 use crate::app;
 use crate::designer::breadcrumb::{self, STRIP_H};
 use crate::designer::layouts::LayoutLayer;
+use crate::designer::sample_data;
 use crate::designer::structure::{self, TabOrderLayer};
 use crate::workspace;
 
@@ -133,6 +136,10 @@ pub struct DesignSurface {
     grid_visible: bool,
     /// The form built on the surface; `None` when no form is shown.
     form: Option<FormHandle>,
+    /// The open project's folder, where sample-data files are read from.
+    project_root: Option<PathBuf>,
+    /// Why sample-data files of the form just built could not be read.
+    sample_problems: Vec<String>,
 }
 
 impl Default for DesignSurface {
@@ -146,6 +153,8 @@ impl Default for DesignSurface {
             grid: DEFAULT_GRID,
             grid_visible: true,
             form: None,
+            project_root: None,
+            sample_problems: Vec::new(),
         }
     }
 }
@@ -158,6 +167,33 @@ impl DesignSurface {
     /// The surface.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Sets the folder sample-data files are read from when a form is next built.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The project folder; `None` when no project is open.
+    pub fn set_project_root(&mut self, root: Option<PathBuf>) {
+        self.project_root = root;
+    }
+
+    /// Returns the folder sample-data files are read from.
+    ///
+    /// # Returns
+    ///
+    /// The project folder, if one was set.
+    pub fn project_root(&self) -> Option<&Path> {
+        self.project_root.as_deref()
+    }
+
+    /// Returns why sample-data files of the form last built could not be read.
+    ///
+    /// # Returns
+    ///
+    /// One message per file; empty when all were read.
+    pub fn sample_problems(&self) -> &[String] {
+        &self.sample_problems
     }
 
     /// Returns the grid's spacing.
@@ -705,6 +741,10 @@ pub fn open(
     }
 
     structure::mark_containers(cache, file, &handle);
+    surface.sample_problems = match surface.project_root() {
+        Some(folder) => sample_data::fill_form(cache, file, &handle, folder),
+        None => Vec::new(),
+    };
     surface.form = Some(handle);
     fit(cache, ids, surface);
 

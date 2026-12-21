@@ -376,7 +376,7 @@ pub static PAGES: &[PageInfo] = &[
         TABLE_VIEW_PAGE,
         "Table View",
         Standard,
-        [],
+        ["pushrod.table_view"],
         "Rows with several fields: click a header to sort, drag its edge to resize.",
         setup
     ),

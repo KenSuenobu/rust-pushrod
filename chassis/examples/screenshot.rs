@@ -34,6 +34,9 @@
 //! search for `label`.  `--tutorial` shows the window after a step of the documentation's
 //! tutorial (`create`, `design`, or `code`), or the application it builds (`run`).
 //!
+//! `--sample-data` shows a table on the design surface filled from a generated sample-data
+//! file, with its settings in the inspector.
+//!
 //! ```text
 //! cargo run -p chassis --example screenshot -- chassis-window.png
 //! cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
@@ -57,6 +60,7 @@
 //! cargo run -p chassis --example screenshot -- chassis-dragging.png --dragging
 //! cargo run -p chassis --example screenshot -- chassis-layout.png --layout
 //! cargo run -p chassis --example screenshot -- chassis-layout-insert.png --inserting
+//! cargo run -p chassis --example screenshot -- chassis-sample-data.png --sample-data
 //! cargo run -p chassis --example screenshot -- chassis-tutorial-create.png --tutorial create
 //! cargo run -p chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
 //! cargo run -p chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
@@ -65,6 +69,7 @@
 
 mod designing;
 mod sample;
+mod sample_data_view;
 mod tutorial;
 
 use std::path::Path;
@@ -249,7 +254,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] \
-             [--dragging] [--layout] [--inserting] \
+             [--dragging] [--layout] [--inserting] [--sample-data] \
              [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
@@ -287,6 +292,9 @@ fn main() -> ExitCode {
     let has = |flag: &str| args.iter().any(|a| a == flag);
     let result = if let Some(step) = tutorial {
         render_tutorial(path, step)
+    } else if has("--sample-data") {
+        use_software_drivers();
+        sample_data_view::render(path)
     } else if has("--dragging") {
         render_designing(path, designing::dragging)
     } else if has("--layout") {

@@ -36,6 +36,7 @@ pub mod layouts;
 pub mod overlay;
 pub mod palette;
 pub mod placement;
+pub mod sample_data;
 pub mod selection;
 pub mod snap;
 pub mod structure;

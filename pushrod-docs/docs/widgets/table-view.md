@@ -331,6 +331,10 @@ The header and row widgets are recycled or bound to a column: a header you resty
 - **Model changes are read before the next frame.** Change a `VecTable` through `model_mut`, or call `apply_change` for a model that cannot report its own changes.
 - Shift-click and Ctrl-click need the backend to report the modifier keys (see [Backends](../platforms/backends.md)); the SDL2 backend does.
 
+## In form files and Chassis
+
+The table is registered as `pushrod.table_view`, so a form file can hold one and the Chassis palette lists it under **Lists**. Its [properties](../forms/property-introspection.md) include `columns`, the titles separated by commas (a title cannot contain a comma). A column added this way is 100 pixels wide. The rows come from your code (`model_mut::<VecTable>()`); while you design, Chassis can show [sample data](../chassis/sample-data.md).
+
 ## Try it
 
 `cargo run -p pushrod-widgets --example table_view` drives a 10,000-row table headlessly and prints what it does. The Pushrod Showcase has a Table View page: `cargo run -p pushrod-showcase`.

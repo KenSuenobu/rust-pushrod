@@ -39,7 +39,8 @@
 //! | `pushrod.frame` | none |
 //! | `pushrod.panel` | none |
 //! | `pushrod.spacer` | none: an invisible [`Spacer`] that takes the extra space in a row or column (stretch `1`); its `width` and `height` are its minimum size |
-//! | `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height` |
+//! | `pushrod.list_view` | `items` (one row per line), `selection_mode` (`single`, `range`, or `multiple`), `row_height`, `sample_rows` |
+//! | `pushrod.table_view` | `columns` (titles separated by commas, default [`DEFAULT_TABLE_COLUMNS`]), `selection_mode`, `row_height`, `header_height`, `sample_rows` |
 //! | `pushrod.tab_view` | `pages` (one tab title per line) |
 //! | `pushrod.scroll_bar` | `vertical` (default `true`), `value`, `page_size`, `step` |
 //! | `pushrod.validation_summary` | `title` (optional) |
@@ -50,6 +51,9 @@
 //! others (`image` is display only when built from properties) only receive the shared pointer, key, and focus events.
 //!
 //! [`register_form_types`] teaches a [`FormWriter`] the same names, so saved forms load again.
+//!
+//! `sample_rows` holds the sample data a designer such as Chassis was told to ship: one row per
+//! line, its cells separated by tabs.  A list shows each row's first cell, instead of `items`.
 //!
 //! Widgets that need code, not data (`CustomPaint`), or that are built from other widgets
 //! (`Container`, `Alert`) are not registered.  [`UNREGISTERED`] lists every public widget type
@@ -70,6 +74,7 @@
 //! ```
 
 use crate::prelude::*;
+use crate::table_view::{DEFAULT_COLUMN_WIDTH, column_titles};
 use pushrod::error::{Error, Result};
 use pushrod::event::EventKind;
 use pushrod::form::FormWriter;
@@ -277,15 +282,78 @@ pub const UNREGISTERED: &[(&str, &str)] = &[
     ("StatusBar", "built from sections in code"),
     ("TableRow", "a part of TableView, never created on its own"),
     (
-        "TableView",
-        "needs a model and columns, which properties cannot supply",
-    ),
-    (
         "TextArea",
         "a multi-line editor created in code; forms do not save it yet",
     ),
     ("Toolbar", "built from tool items in code"),
 ];
+
+/// The columns of a `pushrod.table_view` made without a `columns` property.
+pub const DEFAULT_TABLE_COLUMNS: &str = "Name, City, Email";
+
+/// Reads the `selection_mode` property.
+///
+/// # Arguments
+///
+/// * `props` - The properties.
+///
+/// # Returns
+///
+/// The mode; [`SelectionMode::Single`] when the property is missing.
+///
+/// # Errors
+///
+/// Returns [`Error::Property`] for a value other than `single`, `range`, or `multiple`.
+fn selection_mode(props: &Properties) -> Result<SelectionMode> {
+    match props.get_text("selection_mode") {
+        None | Some("single") => Ok(SelectionMode::Single),
+        Some("range") => Ok(SelectionMode::Range),
+        Some("multiple") => Ok(SelectionMode::Multiple),
+        Some(_) => Err(Error::property(
+            "selection_mode",
+            "must be single, range, or multiple",
+        )),
+    }
+}
+
+/// Reads an optional height property.
+///
+/// # Arguments
+///
+/// * `props` - The properties.
+/// * `name` - The property name.
+///
+/// # Returns
+///
+/// The height in pixels, or `None` when the property is missing.
+///
+/// # Errors
+///
+/// Returns [`Error::Property`] if the height is not a positive number.
+fn height(props: &Properties, name: &str) -> Result<Option<u32>> {
+    props
+        .get_int(name)
+        .map(|value| match u32::try_from(value) {
+            Ok(pixels) if pixels > 0 => Ok(pixels),
+            _ => Err(Error::property(name, "must be a positive number")),
+        })
+        .transpose()
+}
+
+/// Splits the `sample_rows` property into rows of cells.
+///
+/// # Arguments
+///
+/// * `text` - One row per line, its cells separated by tabs.
+///
+/// # Returns
+///
+/// The rows, in order.
+fn sample_rows(text: &str) -> Vec<Vec<String>> {
+    text.lines()
+        .map(|line| line.split('\t').map(String::from).collect())
+        .collect()
+}
 
 /// Returns a required text property.
 ///
@@ -455,27 +523,39 @@ pub fn register(registry: &mut WidgetRegistry) {
     registry.register("pushrod.panel", |_| done(Panel::new()));
     registry.register("pushrod.spacer", |_| done(Spacer::stretch()));
     registry.register_with_events("pushrod.list_view", LIST_VIEW_EVENTS, |p| {
-        let mut w = ListView::new(VecModel::new(lines(
-            p.get_text("items").unwrap_or_default(),
-        )));
+        let rows = match p.get_text("sample_rows") {
+            Some(text) => sample_rows(text)
+                .into_iter()
+                .map(|cells| cells.into_iter().next().unwrap_or_default())
+                .collect(),
+            None => lines(p.get_text("items").unwrap_or_default()),
+        };
+        let mut w = ListView::new(VecModel::new(rows));
 
-        match p.get_text("selection_mode") {
-            None | Some("single") => {}
-            Some("range") => w.set_selection_mode(SelectionMode::Range),
-            Some("multiple") => w.set_selection_mode(SelectionMode::Multiple),
-            Some(_) => {
-                return Err(Error::property(
-                    "selection_mode",
-                    "must be single, range, or multiple",
-                ));
-            }
+        w.set_selection_mode(selection_mode(p)?);
+
+        if let Some(pixels) = height(p, "row_height")? {
+            w.set_row_height(pixels);
         }
 
-        if let Some(height) = p.get_int("row_height") {
-            match u32::try_from(height) {
-                Ok(pixels) if pixels > 0 => w.set_row_height(pixels),
-                _ => return Err(Error::property("row_height", "must be a positive number")),
-            }
+        done(w)
+    });
+    registry.register_with_events("pushrod.table_view", LIST_VIEW_EVENTS, |p| {
+        let rows = sample_rows(p.get_text("sample_rows").unwrap_or_default());
+        let mut w = TableView::new(VecTable::new(rows));
+
+        for title in column_titles(p.get_text("columns").unwrap_or(DEFAULT_TABLE_COLUMNS)) {
+            w.add_column(TableColumn::new(title, DEFAULT_COLUMN_WIDTH));
+        }
+
+        w.set_selection_mode(selection_mode(p)?);
+
+        if let Some(pixels) = height(p, "row_height")? {
+            w.set_row_height(pixels);
+        }
+
+        if let Some(pixels) = height(p, "header_height")? {
+            w.set_header_height(pixels);
         }
 
         done(w)
@@ -555,6 +635,7 @@ pub fn register_form_types(writer: &mut FormWriter) {
     writer.register_type::<Panel>("pushrod.panel");
     writer.register_type::<Spacer>("pushrod.spacer");
     writer.register_type::<ListView>("pushrod.list_view");
+    writer.register_type::<TableView>("pushrod.table_view");
     writer.register_type::<TabView>("pushrod.tab_view");
     writer.register_type::<ScrollBar>("pushrod.scroll_bar");
     writer.register_type::<ValidationSummary>("pushrod.validation_summary");

@@ -18,6 +18,8 @@ From the top:
 2. Its **type**, **ID**, and **registry type name**, such as `Button · ID 11 · pushrod.button`.
 3. Two tabs, **Properties** and **Events**. Properties holds the property grid (below); Events lists every event of the selected widget with its handler (see [Events and code](./events-and-code.md#the-events-tab)), and names the handler the Code tab's caret is in.
 
+A selected List View or Table View also has a **Sample Data** section: see [Sample data](./sample-data.md).
+
 ## What it follows
 
 | You are in | The inspector shows |
