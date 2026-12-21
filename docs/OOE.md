@@ -541,7 +541,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 326 | ⬜ [#623](https://github.com/KenSuenobu/rust-pushrod/issues/623) | 22.3 · `chassis` | N | Icon picker in the inspector (*RAD ease*) |
 | 327 | ⬜ [#625](https://github.com/KenSuenobu/rust-pushrod/issues/625) | 22.5 · `pushrod` | Y | `#[derive(Form)]`: a form from a Rust struct (*RAD ease*) |
 | 328 | ⬜ [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) | 22.6 · `chassis` | N | New form from a struct (*RAD ease*) |
-| 329 | ⬜ [#627](https://github.com/KenSuenobu/rust-pushrod/issues/627) | 22.7 · `chassis` | Y | Handler recipes in the Code tab (*RAD ease*) |
+| 329 | ✅ [#627](https://github.com/KenSuenobu/rust-pushrod/issues/627) | 22.7 · `chassis` | Y | Handler recipes in the Code tab (*RAD ease*) |
 | 330 | ⬜ [#628](https://github.com/KenSuenobu/rust-pushrod/issues/628) | 22.8 · `chassis` | Y | Sample data at design time (*RAD ease*) |
 | 332 | ⬜ [#629](https://github.com/KenSuenobu/rust-pushrod/issues/629) | 22.9 · `pushrod` | Y | The Showcase in the browser: an experimental WebAssembly build (*RAD ease*) |
 | 333 | ⬜ [#630](https://github.com/KenSuenobu/rust-pushrod/issues/630) | 22.10 · `pushrod` | N | Try Pushrod in your browser: the web Showcase on the docs site (*RAD ease*) |
@@ -4202,10 +4202,10 @@ From [Chassis v3 Epic 22](../ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-b
 
 **Show on video:**
 
-- [ ] A recipe inserts compiling code with the form's widget names filled in
-- [ ] Search finds recipes by words in the title and explanation
-- [ ] The first set of about 20 recipes builds in CI against a test form
-- [ ] The recipes browser matches its mockup
+- [x] A recipe inserts compiling code with the form's widget names filled in
+- [x] Search finds recipes by words in the title and explanation
+- [x] The first set of about 20 recipes builds in CI against a test form
+- [x] The recipes browser matches its mockup
 
 ### Step 330: Sample data at design time
 

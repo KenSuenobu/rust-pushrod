@@ -30,7 +30,8 @@
 //! in the Orphaned Handlers dialog.  `--output` shows the output panel with a failed build (its
 //! text is fictional; nothing is built).  `--dragging` shows a text field being dragged from the
 //! palette, `--layout` the dialog built with layouts, and `--inserting` a text field being dragged
-//! into its Form layout.  `--tutorial` shows the window after a step of the documentation's
+//! into its Form layout.  `--recipes` shows the Code tab with the Recipes dialog open on a
+//! search for `label`.  `--tutorial` shows the window after a step of the documentation's
 //! tutorial (`create`, `design`, or `code`), or the application it builds (`run`).
 //!
 //! ```text
@@ -52,6 +53,7 @@
 //! cargo run -p chassis --example screenshot -- chassis-keep-handlers.png --delete
 //! cargo run -p chassis --example screenshot -- chassis-orphaned-handlers.png --orphans
 //! cargo run -p chassis --example screenshot -- chassis-output.png --code --output
+//! cargo run -p chassis --example screenshot -- chassis-recipes.png --recipes
 //! cargo run -p chassis --example screenshot -- chassis-dragging.png --dragging
 //! cargo run -p chassis --example screenshot -- chassis-layout.png --layout
 //! cargo run -p chassis --example screenshot -- chassis-layout-insert.png --inserting
@@ -231,6 +233,8 @@ struct Extras {
     orphans: bool,
     /// Open the output panel with a failed build.
     output: bool,
+    /// Show the Code tab with the Recipes dialog open on a search.
+    recipes: bool,
 }
 
 /// Renders the window and saves it.
@@ -244,7 +248,7 @@ fn main() -> ExitCode {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
-             [--name] [--delete] [--orphans] [--output] \
+             [--name] [--delete] [--orphans] [--output] [--recipes] \
              [--dragging] [--layout] [--inserting] \
              [--tutorial create|design|code|run]"
         );
@@ -273,6 +277,7 @@ fn main() -> ExitCode {
         delete: args.iter().any(|a| a == "--delete"),
         orphans: args.iter().any(|a| a == "--orphans"),
         output: args.iter().any(|a| a == "--output"),
+        recipes: args.iter().any(|a| a == "--recipes"),
     };
 
     let tutorial = args
@@ -334,8 +339,10 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         delete,
         orphans,
         output,
+        recipes,
     } = extras;
     let delete = delete || orphans;
+    let code = code || recipes;
 
     use_software_drivers();
 
@@ -460,6 +467,21 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
 
     for _ in 0..3 {
         engine.widgets().draw_loop(&mut backend);
+    }
+
+    if recipes {
+        // The Recipes dialog, searching for recipes that change a label.
+        if let Some(action) = state.action(Command::Recipes) {
+            engine.trigger_action(action);
+        }
+
+        engine.run_idle(&mut state);
+        engine.dispatch(InputEvent::Text("label".to_string()), &mut state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+            engine.run_idle(&mut state);
+        }
     }
 
     if let Some(index) = menu {

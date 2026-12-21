@@ -66,6 +66,8 @@ flowchart TD
     can -->|no| why[The status bar says why]
 ```
 
+To insert a whole small task into a handler, such as showing a message or filling a list, use the **Recipes…** button on the Code tab; see [Handler recipes](./handler-recipes.md).
+
 ## The widget context menu
 
 **Right-click a widget** in the Designer. Chassis selects it and opens a menu with its **events** first, then the commands that act on it.

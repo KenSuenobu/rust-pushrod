@@ -90,9 +90,9 @@ The Designer tab shows the open form on the design surface (see [Designing forms
 
 ## Designer and Code tabs
 
-Each form has a visual side and a code side. A strip of tabs above the editor shows them: **Designer** (the form as it looks) and **Code** (its handler file). On the right of the strip are the open form's name and the reminder **F12 switches**.
+Each form has a visual side and a code side. A strip of tabs above the editor shows them: **Designer** (the form as it looks) and **Code** (its handler file). On the right of the strip are the open form's name and the reminder **F12 switches**. While the Code tab shows, a **Recipes…** button follows the tabs (see [Handler recipes](./handler-recipes.md)).
 
-![The Code tab shown: the Code tab is white and raised, the Designer tab gray beside it, ContactDialog F12 switches on the right of the strip, and below them the handler file with its generated lines shaded](/img/screenshots/chassis-code-tab.png)
+![The Code tab shown: the Code tab is white and raised, the Designer tab gray beside it, the Recipes… button after them, ContactDialog F12 switches on the right of the strip, and below them the handler file with its generated lines shaded](/img/screenshots/chassis-code-tab.png)
 
 - **Click a tab**, **press F12** (as in Delphi), or choose **View ▸ Switch Tab** to switch between Designer and Code. F12 and the menu need an open form.
 - **Double-click a widget** in the Designer to go to the handler of its default event in the Code tab (see [Events and code](./events-and-code.md#create-or-open-a-handler)).
@@ -131,7 +131,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **File** | New, Open, Save |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
-| **Form** | Bring to Front, Send to Back, Tab Order, Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers… |
+| **Form** | Bring to Front, Send to Back, Tab Order, Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
 | **Project** | Generate Code, Check Project |
 | **Run** | Run, Stop |
 | **Help** | About Chassis |
