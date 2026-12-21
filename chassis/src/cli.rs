@@ -38,6 +38,7 @@ use pushrod::registry::WidgetRegistry;
 
 use crate::codegen::wiring::{match_handlers, wiring_path};
 use crate::codegen::{format_source, write_generated};
+use crate::designer::from_struct;
 use crate::project::{Project, ProjectError, form_module};
 
 /// The exit code when everything is fine.
@@ -170,6 +171,28 @@ pub fn render(
 
         out.push((wiring_path(&form.name), format_source(&source)?));
         modules.push(format!("{}_wiring", form_module(&form.name)));
+    }
+
+    // The forms made from structs, bound to them.
+    let bindings = project.bindings();
+    let structs = if bindings.is_empty() {
+        Vec::new()
+    } else {
+        from_struct::scan(project.root(), &project.package().name)
+    };
+
+    for (&id, path) in &bindings {
+        let Some(form) = file.form_by_id(id) else {
+            continue;
+        };
+        let info = structs.iter().find(|s| &s.path == path);
+        let source = from_struct::binding_source(file, &form.name, id, path, info);
+
+        out.push((
+            from_struct::binding_path(&form.name),
+            format_source(&source)?,
+        ));
+        modules.push(format!("{}_binding", form_module(&form.name)));
     }
 
     modules.sort();

@@ -2664,6 +2664,49 @@ def chassis_sample_data():
             ("Generate: a fictional file is written and shown; not shipped", frame(True, False), None),
             ("Ship with app: the rows are also saved into the form", frame(True, True), None)]
 
+def _from_struct_dialog(c, x, y, rows, selected, preview, message, ready=True):
+    """The New Form from Struct dialog, 720 x 400, at x, y."""
+    W, H = 720, 400
+    c.rect(x - 3, y - 3, W + 6, H + 6, fill=None, outline=BLACK, width=1)
+    c.rect(x, y, W, H, fill=WHITE)
+    c.text(x + 16, y + 12, "New form from struct", BLACK, 13)
+    for lx, lw, items, hot in ((16, 250, rows, selected), (282, 422, preview, None)):
+        c.rect(x + lx, y + 40, lw, 272, fill=WHITE)
+        for n, r in enumerate(items):
+            ry = y + 41 + n * 20
+            if n == hot:
+                c.rect(x + lx + 1, ry, lw - 2, 20, fill=BLACK, outline=None); c.text(x + lx + 6, ry, r, WHITE, 13)
+            else:
+                c.text(x + lx + 6, ry, r, BLACK, 13)
+    c.text(x + 16, y + 320, message, BLACK, 13)
+    c.button(x + W - 16 - 84 - 8 - 84, y + H - 44, 84, 28, "Create", default=True, disabled=not ready)
+    c.button(x + W - 16 - 84, y + H - 44, 84, 28, "Cancel")
+
+@sb("22.6", 1)
+def chassis_from_struct():
+    """New form from a struct (#626): File, then the dialog listing the project's structs."""
+    rows = ["Member (crate::model::Member)", "Order (crate::shop::Order)"]
+    a = C(752, 432, bg=MID)
+    _from_struct_dialog(a, 16, 16, rows, 0,
+                        ["Name: text field", "Age: whole number field", "Newsletter: check box",
+                         "Skipped tags (Vec<String>): no form field for this type"],
+                        "Create adds a form bound to crate::model::Member.")
+    b = C(752, 432, bg=MID)
+    _from_struct_dialog(b, 16, 16, ["Secret (crate::model::Secret)"], 0,
+                        ["Skipped key (u8): the struct is private; make it pub"],
+                        "This struct has no member a form can edit.", ready=False)
+    d = C(392, 224, bg=MID)
+    d.rect(16, 16, 360, 192, fill=WHITE)
+    for n, (label, value) in enumerate([("Name", "Sample Person"), ("Age", "30")]):
+        y = 28 + n * 34
+        d.text(28, y + 4, label, BLACK, 13); d.field(104, y, 260, value, h=26)
+    d.checkbox(104, 100, "Newsletter")
+    d.button(180, 166, 90, 26, "Cancel")
+    d.button(274, 166, 90, 26, "OK", default=True)
+    return [("1. File > New Form from Struct...: the structs, the fields and the members skipped", a, "Command::NewFormFromStruct"),
+            ("2. A struct with no editable member: Create is off", b, None),
+            ("3. Create or Return: an ordinary form in a Form layout, opened in the designer", d, "one undo step")]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

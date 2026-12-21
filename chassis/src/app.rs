@@ -121,6 +121,8 @@ use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::designer::breadcrumb;
 use crate::designer::context_menu;
+use crate::designer::from_struct::StructInfo;
+use crate::designer::from_struct_dialog::{self, FromStructIds};
 use crate::designer::history::{self, Clipboard};
 use crate::designer::layouts::{self, LayoutState};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
@@ -358,6 +360,8 @@ pub struct WindowIds {
     pub orphans: OrphanDialogIds,
     /// The dialog **Recipes…** opens, hidden until then.
     pub recipes: RecipeDialogIds,
+    /// The dialog **New Form from Struct…** opens, hidden until then.
+    pub from_struct: FromStructIds,
     /// The icon picker the inspector opens, hidden until then.
     pub icon_picker: IconPickerIds,
 }
@@ -430,6 +434,8 @@ pub struct ChassisState {
     pub orphans: OrphanDialogState,
     /// What the Recipes dialog lists.
     pub recipe_dialog: RecipeDialogState,
+    /// The structs the New Form from Struct dialog lists.
+    pub structs: Vec<StructInfo>,
     /// Run: whether a build or the application is running.
     pub build: BuildState,
     /// What the open icon picker shows.
@@ -643,6 +649,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let name_prompt = name_prompt::build(engine);
     let orphan_dialog = orphans::build(engine);
     let recipes = recipe_dialog::build(engine);
+    let from_struct = from_struct_dialog::build(engine);
 
     let icon_picker = icon_picker::build(engine);
     // The icon picker names each icon in a tooltip.  Without one it is still usable.
@@ -653,6 +660,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         name_prompt.root,
         orphan_dialog.root,
         recipes.root,
+        from_struct.root,
         icon_picker.root,
     ] {
         if let Some(dialog) = engine.widgets().get_mut(dialog) {
@@ -687,6 +695,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             name_prompt,
             orphans: orphan_dialog,
             recipes,
+            from_struct,
             icon_picker,
         },
         actions,
@@ -713,6 +722,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         context_object: None,
         orphans: OrphanDialogState::default(),
         recipe_dialog: RecipeDialogState::default(),
+        structs: Vec::new(),
         build: BuildState::new(engine.sender()),
         name_request: None,
         drawer_selection: None,
@@ -740,6 +750,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
+    from_struct_dialog::connect(engine, state.ids.from_struct);
     build::connect(engine);
     context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
@@ -792,6 +803,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::Recipes => {
                 state.last_command = Some(command);
                 recipe_dialog::open(state, ui);
+            }
+            Command::NewFormFromStruct => {
+                state.last_command = Some(command);
+                from_struct_dialog::open(state, ui);
             }
             Command::New => {
                 state.last_command = Some(command);

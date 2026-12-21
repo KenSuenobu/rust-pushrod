@@ -128,7 +128,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 
 | Menu | Items |
 |---|---|
-| **File** | New, Open, Save |
+| **File** | New, Open, [New Form from Struct…](./form-from-struct.md), Save |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
 | **Form** | Bring to Front, Send to Back, Tab Order, Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |

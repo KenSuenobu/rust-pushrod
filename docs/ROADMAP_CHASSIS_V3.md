@@ -2852,6 +2852,8 @@ flowchart LR
 
 **Issue:** [#626](https://github.com/KenSuenobu/rust-pushrod/issues/626) · `chassis:` · Complexity **S** · Parallel **N**
 
+**Status:** done (#626). `chassis/src/designer/from_struct.rs` finds the structs, makes the form, and generates its binding. `FormChoice` enums and `multiline` and `password` texts are listed and skipped, since a form file cannot hold their widgets yet. Tests in `chassis/tests/from_struct.rs`. Docs: `pushrod-docs/docs/chassis/form-from-struct.md`.
+
 **Problem Statement.** The derive (22.5) makes a fixed form in code. In Chassis, the same starting point should become a normal form that can then be rearranged and styled in the designer.
 
 **Solution / Scope.**

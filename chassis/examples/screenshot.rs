@@ -34,6 +34,8 @@
 //! search for `label`.  `--tutorial` shows the window after a step of the documentation's
 //! tutorial (`create`, `design`, or `code`), or the application it builds (`run`).
 //!
+//! `--from-struct` shows the New Form from Struct dialog on a fictional model.
+//!
 //! `--sample-data` shows a table on the design surface filled from a generated sample-data
 //! file, with its settings in the inspector.
 //!
@@ -61,6 +63,7 @@
 //! cargo run -p chassis --example screenshot -- chassis-layout.png --layout
 //! cargo run -p chassis --example screenshot -- chassis-layout-insert.png --inserting
 //! cargo run -p chassis --example screenshot -- chassis-sample-data.png --sample-data
+//! cargo run -p chassis --example screenshot -- chassis-from-struct.png --from-struct
 //! cargo run -p chassis --example screenshot -- chassis-tutorial-create.png --tutorial create
 //! cargo run -p chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
 //! cargo run -p chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
@@ -254,7 +257,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] \
-             [--dragging] [--layout] [--inserting] [--sample-data] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] \
              [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
@@ -295,6 +298,9 @@ fn main() -> ExitCode {
     } else if has("--sample-data") {
         use_software_drivers();
         sample_data_view::render(path)
+    } else if has("--from-struct") {
+        use_software_drivers();
+        render_from_struct(path)
     } else if has("--dragging") {
         render_designing(path, designing::dragging)
     } else if has("--layout") {
@@ -693,6 +699,49 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
     engine.widgets().invalidate_all();
     engine.widgets().draw_loop(&mut backend);
     backend.save_screenshot(path).map_err(|e| e.to_string())
+}
+
+/// The fictional model the New Form from Struct screenshot lists.
+const SAMPLE_MODEL: &str = "pub struct Member {\n    pub name: String,\n    pub age: u8,\n    \
+    pub fee: Option<f64>,\n    pub newsletter: bool,\n    pub tags: Vec<String>,\n}\n\n\
+    pub struct Order {\n    pub total: u32,\n}\n";
+
+/// Creates a project in a temporary folder with [`SAMPLE_MODEL`], opens the New Form from Struct
+/// dialog on it, and saves the window.
+///
+/// # Arguments
+///
+/// * `path` - Where to save the PNG.
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// A message if the project, the window, or the file fails.
+fn render_from_struct(path: &str) -> Result<(), String> {
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let root = folder.path().join("club");
+
+    chassis::project::new_project(&root, &app::registry()).map_err(|e| e.to_string())?;
+    std::fs::write(root.join("src/model.rs"), SAMPLE_MODEL).map_err(|e| e.to_string())?;
+
+    let project = chassis::project::open_project(&root).map_err(|e| e.to_string())?;
+    let mut window = open_window(folder.path())?;
+
+    app::set_project(&mut window.state, &mut window.engine, project);
+
+    if let Some(action) = window.state.action(Command::NewFormFromStruct) {
+        window.engine.trigger_action(action);
+    }
+
+    for _ in 0..3 {
+        window.engine.widgets().draw_loop(&mut window.backend);
+        window.engine.run_idle(&mut window.state);
+    }
+
+    save_window(&mut window, path)
 }
 
 /// Runs SDL without a display and with its software renderer, unless the environment names others.
