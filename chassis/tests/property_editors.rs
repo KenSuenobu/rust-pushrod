@@ -476,10 +476,8 @@ fn an_image_is_chosen_from_the_files_images_and_icons() {
 
     let image = row(&mut engine, &state, "image");
 
-    assert_eq!(
-        image.editor,
-        PropertyEditor::choice(["@images.LOGO", "@icons.SAVE"])
-    );
+    // An image button's picture is chosen in the icon picker (#623), which also offers these.
+    assert_eq!(image.editor, PropertyEditor::Picker);
 
     edit(
         &mut engine,

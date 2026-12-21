@@ -16,14 +16,19 @@
 //! typed ID, installing for `icon("name")` references, and generated constants.  Sample data is
 //! fictional.
 
+use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
 use pushrod::form::codegen::generate_ids;
+use pushrod::form::loader::load;
 use pushrod::form::{
     FormError, FormFile, ImageListIcon, ImageListResource, MAX_IMAGE_LIST_SIZE, ObjectRecord,
 };
+use pushrod::geometry::size;
 use pushrod::image::Image;
+use pushrod::registry::WidgetRegistry;
 use pushrod::resource::image_list::resolve;
 use pushrod::resource::{ImageListId, Resources, icon};
+use pushrod::root_widget::RootWidget;
 
 /// Encodes a white, opaque square PNG.
 ///
@@ -165,4 +170,22 @@ fn codegen_writes_image_list_constants() {
 
     assert!(source.contains("pub mod image_lists {"));
     assert!(source.contains("pub const TOOLBAR: ImageListId = ImageListId(1);"));
+}
+
+#[test]
+fn loading_a_form_installs_its_image_lists() {
+    let file = sample("load-save", "load-open");
+    let mut registry = WidgetRegistry::new();
+
+    registry.register("pushrod.panel", |_| {
+        Ok(Box::new(RootWidget::new(size(40, 20))))
+    });
+
+    let mut cache = WidgetCache::new();
+    let window = cache.add(Box::new(RootWidget::new(size(320, 200))));
+
+    assert!(resolve(&icon("load-save"), Color::BLACK, 1.0).is_none());
+    load(&mut cache, &registry, window, &file, "main").unwrap();
+    assert!(resolve(&icon("load-save"), Color::BLACK, 2.0).is_some());
+    assert!(resolve(&icon("load-open"), Color::BLACK, 1.0).is_some());
 }

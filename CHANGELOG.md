@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.61] - 2026-12-20
+
+### Added
+
+- [#623] Chassis icon properties open a searchable picker that adds chosen icons [kenji]
+
 ## [1.0.60] - 2026-12-20
 
 ### Added

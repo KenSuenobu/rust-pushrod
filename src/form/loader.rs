@@ -77,6 +77,7 @@ use crate::layout::{
     Align, Alignment, Anchors, Column, FormLayout, Layout, LayoutParams, Margin, Row,
 };
 use crate::registry::{Properties, PropertyValue, WidgetRegistry};
+use crate::resource::image_list::ImageList;
 use crate::widget::{Behavior, VisualState, Widget, WidgetId};
 use std::collections::HashMap;
 
@@ -328,6 +329,32 @@ fn image_key(file: &FormFile, id: u32) -> Option<String> {
     let image = file.resources.images.get(id)?;
 
     Some(crate::image_data::register(image.value.as_slice()))
+}
+
+/// Installs every image list of a form file, so `icon:NAME` references (see
+/// [`crate::resource::image_list`]) draw its icons.  [`load`] calls this; a form designer calls
+/// it again after it changes the file's image lists.
+///
+/// Installed icons live for the life of the process, and a name installed again is replaced.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+pub fn install_image_lists(file: &FormFile) {
+    for entry in &file.resources.image_lists {
+        let list = &entry.value;
+        let mut built = ImageList::new(entry.name.clone(), list.size, list.monochrome);
+
+        for icon in &list.icons {
+            // An icon with no image or a repeated name is left out; validation refuses both.
+            if let Some(image) = image_key(file, icon.image) {
+                let sharp = icon.image_2x.and_then(|id| image_key(file, id));
+                let _ = built.push_keys(&icon.name, image, sharp);
+            }
+        }
+
+        built.install();
+    }
 }
 
 /// Returns the extra properties an icon resource gives the widget that shows it: its caption as
@@ -966,7 +993,8 @@ pub fn load_object(
 ///
 /// # Returns
 ///
-/// The [`FormHandle`] for the new widgets.  Installs the validation stored with the form
+/// The [`FormHandle`] for the new widgets.  Installs the file's image lists
+/// ([`install_image_lists`]) and the validation stored with the form
 /// (`WidgetCache::set_validation`) and queues [`EngineEvent::FormLoaded`].
 ///
 /// # Errors
@@ -1007,6 +1035,8 @@ pub fn load(
     if cache.get(parent).is_none() {
         return Err(Error::UnknownWidget { id: parent });
     }
+
+    install_image_lists(file);
 
     let mut ids = HashMap::new();
 

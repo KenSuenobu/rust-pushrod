@@ -540,6 +540,39 @@ fn the_keyboard_selects_edits_toggles_and_resets() {
 }
 
 #[test]
+fn a_picker_value_asks_the_application_and_opens_no_editor() {
+    let mut fixture = Fixture::mockup();
+    let grid = fixture.grid;
+
+    fixture
+        .grid()
+        .set_source(PropertyList::new([GridProperty::new(
+            "Appearance",
+            "Icon",
+            PropertyValue::Text("icon:save".into()),
+        )
+        .editor(PropertyEditor::Picker)]));
+    fixture
+        .engine
+        .on_property_pick(grid, |log: &mut Vec<String>, _ui, _id, request| {
+            log.push(format!("pick {}", request.name));
+        });
+    fixture.frame();
+    fixture.click_value("Icon");
+    fixture.frame();
+    fixture.key(Key::Return);
+    fixture.frame();
+
+    assert_eq!(fixture.log, ["pick Icon", "pick Icon"]);
+    assert!(!fixture.editor_shown());
+    assert_eq!(
+        fixture.value("Icon"),
+        PropertyValue::Text("icon:save".into())
+    );
+    assert!(!PropertyEditor::Picker.is_typed());
+}
+
+#[test]
 fn set_value_applies_and_reports_for_undo() {
     let mut fixture = Fixture::mockup();
 
