@@ -27,10 +27,13 @@
 //! [`layouts`] module gives the form and its containers layout managers, places widgets into
 //! them at an insertion bar, and shows them; and the [`breadcrumb`] module shows the path to
 //! the selection above the surface, and selects the parent on Escape; and the [`context_menu`]
-//! module opens the widget menu, with its events and commands, on a right click.
+//! module opens the widget menu, with its events and commands, on a right click; and the
+//! [`from_struct`] module makes a form for one of the project's structs.
 
 pub mod breadcrumb;
 pub mod context_menu;
+pub mod from_struct;
+pub mod from_struct_dialog;
 pub mod history;
 pub mod layouts;
 pub mod overlay;

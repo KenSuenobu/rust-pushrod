@@ -41,6 +41,7 @@ pub mod io;
 mod manifest;
 pub mod resources;
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 
 use pushrod::form::FormFile;
@@ -107,6 +108,10 @@ pub struct Project {
     resources: Option<FormFile>,
     forms: Vec<FormInfo>,
     handlers: Vec<Handler>,
+    /// The structs that forms are bound to, by the form's ID: those the binding files recorded
+    /// when the project was loaded, and those bound since.  An entry outlives its file, so undoing
+    /// the delete of a form after a save keeps the binding.
+    bindings: BTreeMap<u32, String>,
 }
 
 /// Turns a form name into the module name of its handler file, such as `MainWindow` into
@@ -186,6 +191,8 @@ impl Project {
         let forms = Self::forms_of(&root, resources.as_ref());
         let handlers = Self::read_handlers(&root, &forms)?;
 
+        let bindings = crate::designer::from_struct::read_bindings(&root);
+
         Ok(Project {
             root,
             package,
@@ -193,6 +200,7 @@ impl Project {
             resources,
             forms,
             handlers,
+            bindings,
         })
     }
 
@@ -370,6 +378,37 @@ impl Project {
         }
 
         Ok(handlers)
+    }
+
+    /// Binds a form to a struct: the next generation writes its binding file (see
+    /// [`from_struct`](crate::designer::from_struct)).
+    ///
+    /// # Arguments
+    ///
+    /// * `form` - The form's ID.
+    /// * `path` - The struct's path, such as `crate::model::Member`.
+    pub fn bind(&mut self, form: u32, path: &str) {
+        self.bindings.insert(form, path.to_string());
+    }
+
+    /// Removes a form's binding, such as when undoing the form's creation: its ID may be given to
+    /// another form.
+    ///
+    /// # Arguments
+    ///
+    /// * `form` - The form's ID.
+    pub fn unbind(&mut self, form: u32) {
+        self.bindings.remove(&form);
+    }
+
+    /// Returns the structs the forms are bound to: those the binding files recorded when the
+    /// project was loaded, and those bound since.
+    ///
+    /// # Returns
+    ///
+    /// The struct's path by the form's ID.
+    pub fn bindings(&self) -> BTreeMap<u32, String> {
+        self.bindings.clone()
     }
 
     /// Returns the project directory.

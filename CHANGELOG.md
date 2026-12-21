@@ -19,6 +19,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#630] Publish the web Showcase at /showcase/ and link it from the README [kenji]
 
+## [1.0.66] - 2026-12-21
+
+### Added
+
+- [#626] Chassis makes an editable form, bound to it, from a struct in the project [kenji]
+
 ## [1.0.65] - 2026-12-21
 
 ### Added
