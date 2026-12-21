@@ -42,6 +42,7 @@ mod glyph_button;
 mod group_box;
 mod icon_widget;
 mod image_button;
+mod image_list;
 mod image_widget;
 mod layers;
 mod link_label;
@@ -117,6 +118,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(resource_form::ResourceFormPage);
     registry.register(form_validation::FormValidationPage);
     registry.register(resources_by_id::ResourcesByIdPage);
+    registry.register(image_list::ImageListPage);
     registry.register(design_mode::DesignModePage);
     registry.register(text_field::TextFieldPage);
     registry.register(text_area::TextAreaPage);

@@ -58,6 +58,7 @@ One typed getter per kind. Each returns `None` when no set has that ID.
 | `file(FileId)` | `&[u8]` |
 | `menu(MenuId)` | `&MenuResource` |
 | `alert(AlertId)` | `&AlertResource` |
+| `image_list(ImageListId)` | `&ImageList`: icons by name at one size; see [Image lists and icons](./image-lists-and-icons.md) |
 | `form(FormId)` | the set and form name; build it with `Engine::load_resource_form(FormId)` |
 
 IDs are [typed per kind](./generate-id-constants-from-a-form-file.md), so `resources.image(strings::HELLO)` does not compile.

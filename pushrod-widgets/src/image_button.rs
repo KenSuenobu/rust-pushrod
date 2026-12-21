@@ -17,8 +17,10 @@
 //!
 //! A button that shows a picture, or a picture next to a text label: for toolbars, palettes, and
 //! compact dialogs.  The picture comes from an image file (loaded once and cached by the
-//! backend, like [`ImageWidget`]); [`ImagePosition`] says where
-//! it goes relative to the label.
+//! backend, like [`ImageWidget`]), or from an installed image list by name
+//! (`ImageButton::new(icon("save"), "Save")`, see [`pushrod::resource::image_list`]): a
+//! monochrome icon is drawn in the button's text color.  [`ImagePosition`] says where it goes
+//! relative to the label.
 //!
 //! It behaves exactly like [`Button`](crate::button::Button): `Clicked { id, button, count }`
 //! when released inside (or pressed, with [`ImageButton::activate_on_press`]), `Toggled { id,
@@ -59,6 +61,7 @@ use pushrod::properties::{
     Property, core_properties, expect_bool, expect_text, set_core_property, track,
 };
 use pushrod::registry::PropertyValue;
+use pushrod::resource::image_list;
 use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 
 use crate::image_widget::ImageWidget;
@@ -409,7 +412,7 @@ impl Widget for ImageButton {
         let font = style.font.as_ref().unwrap_or(&self.style);
         let (plain, _) = paint::parse_mnemonic(&self.label);
         let (path, invert) = self.image_for(down);
-        let image = p.image_size(path).unwrap_or(size(0, 0));
+        let image = image_list::image_size(p, path).unwrap_or(size(0, 0));
         let label = if plain.is_empty() {
             size(0, 0)
         } else {
@@ -420,12 +423,9 @@ impl Widget for ImageButton {
         paint::fill(p, background);
 
         if image_rect.w > 0 {
-            // A picture that cannot be loaded leaves a gap; the label still draws.
-            let _ = if invert {
-                p.image_inverted(path, image_rect)
-            } else {
-                p.image(path, image_rect)
-            };
+            // A picture that cannot be loaded leaves a gap; the label still draws.  A monochrome
+            // icon takes the text color, so it is inverted with the label when pressed.
+            let _ = image_list::draw(p, path, image_rect, foreground, invert);
         }
 
         if label_rect.w > 0 {

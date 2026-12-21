@@ -178,7 +178,7 @@ action number a program binds to by name.
 ## Resource section
 
 Resources are the data a program ships next to its forms: strings, images, icons, files, menus,
-and alerts. The section is a list of **tables** in tag-length-value form: `tag: u16`,
+alerts, and image lists. The section is a list of **tables** in tag-length-value form: `tag: u16`,
 `length: u32`, then `length` bytes. A reader skips a tag it does not know, so tables added later
 do not break older readers. A table that is empty is not written, and a known tag may appear once.
 
@@ -190,6 +190,7 @@ do not break older readers. A table that is empty is not written, and a known ta
 | 4 | Files | `mime`, `data` |
 | 5 | Menus | `kind: u8` (`0` menu bar, `1` context menu), then an item list |
 | 6 | Alerts | `kind: u8` (`0` info, `1` warning, `2` error, `3` question), `title: u32`, `message: u32`, `count: u32`, then `count` button `u32`s (all string IDs) |
+| 8 | Image lists | `size: u32` (logical pixels, `1` to `256`), `monochrome: u8` (`1`: drawn in the widget's text color), `count: u32`, then per icon `name`, `image: u32`, and `image_2x: u32` (image IDs; `image_2x` is `0` for none). Icon names are non-empty and unique within the list |
 | 7 | Form IDs | not a resource table: `next_id: u32`, `count: u32` (the number of forms), then one `id: u32` per form in form table order. A reader rejects `0`, a repeated ID, an ID at or above `next_id`, and a count that differs from the form table's |
 
 Here `text`, `mime`, and names are a `u32` length and that many UTF-8 bytes (stored inline, not in
@@ -223,7 +224,7 @@ Menus nest at most 16 levels; a reader and a writer reject deeper ones.
 
 ### References
 
-An icon's image IDs name entries of the image table, and an alert's title, message, and button IDs
+An icon's image IDs and an image list icon's image IDs name entries of the image table, and an alert's title, message, and button IDs
 name entries of the string table, as does a widget property of the String kind. A reader and a
 writer reject an ID that names nothing. Alerts and String properties
 refer to strings, rather than holding text, so a string table per language can replace the strings

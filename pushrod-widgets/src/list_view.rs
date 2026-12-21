@@ -48,7 +48,10 @@
 //!   while motion is reduced.
 //! * **Icons:** a [`ListView::row_style`] callback can give a row an indent and an icon, an
 //!   image drawn [`ICON_SIZE`] pixels square before the text and inverted when the row is
-//!   selected ([`RowStyle::icon`], [`RowStyle::indent`]).
+//!   selected ([`RowStyle::icon`], [`RowStyle::indent`]).  An indent and an icon per level make
+//!   a tree's rows.  The icon may be an image list icon by name
+//!   (`RowStyle::default().with_icon(icon("open"))`, see [`pushrod::resource::image_list`]);
+//!   a monochrome one is drawn in the row's text color.
 //!
 //! It emits `SelectionChanged { id }` when the selection changes (read it with
 //! [`ListView::selected_rows`]), `Activated { id }` for a double-click or Return, and
@@ -78,6 +81,7 @@ use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
 use pushrod::properties::{Property, core_properties, set_core_property, track};
 use pushrod::registry::PropertyValue;
+use pushrod::resource::image_list;
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 use std::any::Any;
 use std::collections::BTreeSet;
@@ -351,7 +355,8 @@ pub struct RowStyle {
     pub background: Option<Color>,
     /// The path of an image drawn before the text, [`ICON_SIZE`] pixels square; `None` for no
     /// icon.  It is drawn inverted when the row is selected, so black line art stays visible on
-    /// the black selection.
+    /// the black selection.  An icon reference (`icon("save")`) names an installed image list
+    /// icon; a monochrome one is drawn in the row's text color instead of inverted.
     pub icon: Option<String>,
     /// The space before the icon (or the text, without an icon), in pixels; `None` for the
     /// default four pixels.  Indents rows, for example under an expander's title.
@@ -405,7 +410,8 @@ impl RowStyle {
     ///
     /// # Arguments
     ///
-    /// * `path` - The value to use.
+    /// * `path` - An image file, an `image_data` key, or an icon reference such as
+    ///   `icon("save")`.
     ///
     /// # Returns
     ///
@@ -625,12 +631,9 @@ impl Widget for ListRow {
             let side = ICON_SIZE.min(bounds.h);
             let place = Rect::new(left, (bounds.h - side) as i32 / 2, side, side);
 
-            // A missing image draws nothing: the row still shows its text.
-            let _ = if self.selected {
-                p.image_inverted(icon, place)
-            } else {
-                p.image(icon, place)
-            };
+            // A missing image draws nothing: the row still shows its text.  A monochrome icon
+            // from an image list takes the row's text color instead of being inverted.
+            let _ = image_list::draw(p, icon, place, foreground, self.selected);
 
             left += side as i32 + ICON_GAP;
         }

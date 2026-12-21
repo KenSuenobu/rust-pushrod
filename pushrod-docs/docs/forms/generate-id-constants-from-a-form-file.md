@@ -44,7 +44,7 @@ An unusable name is an error rather than a silent rename: a name with no letters
 
 ## Resource constants
 
-Forms and every kind of resource get constants of their own type, so an ID of one kind cannot be used as another. The types live in `pushrod::resource`: `FormId`, `StringId`, `ImageId`, `IconId`, `FileId`, `MenuId`, and `AlertId` (`FormIndex` is re-exported there).
+Forms and every kind of resource get constants of their own type, so an ID of one kind cannot be used as another. The types live in `pushrod::resource`: `FormId`, `StringId`, `ImageId`, `IconId`, `FileId`, `MenuId`, `AlertId`, and `ImageListId` (`FormIndex` is re-exported there).
 
 ```rust
 #[allow(dead_code)]
@@ -67,9 +67,9 @@ pub mod strings {
 | Module | Type | Number |
 | --- | --- | --- |
 | `forms` | `FormId` | The form's stable ID: given when the form is added, from 1, and never reused or renumbered. |
-| `strings`, `images`, `icons`, `files`, `menus`, `alerts` | `StringId`, `ImageId`, `IconId`, `FileId`, `MenuId`, `AlertId` | The resource's stable ID. |
+| `strings`, `images`, `icons`, `files`, `menus`, `alerts`, `image_lists` | `StringId`, `ImageId`, `IconId`, `FileId`, `MenuId`, `AlertId`, `ImageListId` | The resource's stable ID. |
 
-A kind with no resources has no module. Names are converted to `SHOUTING_CASE` (`app icon` becomes `APP_ICON`), constants are ordered by number, and two resources of a kind that become the same constant are an error. A form cannot be named `forms`, `strings`, `images`, `icons`, `files`, `menus`, or `alerts`, because its module would collide with the generated one.
+A kind with no resources has no module. Names are converted to `SHOUTING_CASE` (`app icon` becomes `APP_ICON`), constants are ordered by number, and two resources of a kind that become the same constant are an error. A form cannot be named `forms`, `strings`, `images`, `icons`, `files`, `menus`, `alerts`, or `image_lists`, because its module would collide with the generated one.
 
 Mixing kinds is a compile error:
 

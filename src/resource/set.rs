@@ -28,7 +28,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::error::{Error, Result};
 use crate::form::{AlertResource, FormFile, MenuResource};
 
-use super::id::{AlertId, FileId, FormId, IconId, ImageId, MenuId, StringId};
+use super::id::{AlertId, FileId, FormId, IconId, ImageId, ImageListId, MenuId, StringId};
+use super::image_list::ImageList;
 
 /// Numbers sets as they load, so image keys from different sets never collide.
 static NEXT_SET: AtomicU64 = AtomicU64::new(1);
@@ -94,6 +95,7 @@ pub struct ResourceSet {
     file: FormFile,
     images: HashMap<u32, ImageHandle>,
     icons: HashMap<u32, IconHandle>,
+    image_lists: HashMap<u32, ImageList>,
 }
 
 impl ResourceSet {
@@ -193,11 +195,31 @@ impl ResourceSet {
                 Some((entry.id, handle))
             })
             .collect();
+        let image_lists = file
+            .resources
+            .image_lists
+            .iter()
+            .map(|entry| {
+                let list = &entry.value;
+                let mut built = ImageList::new(entry.name.clone(), list.size, list.monochrome);
+                let key = |id: u32| images.get(&id).map(|h| h.key().to_string());
+
+                // The file was validated: names are unique and every image exists.
+                for icon in &list.icons {
+                    if let Some(image) = key(icon.image) {
+                        let _ = built.push_keys(&icon.name, image, icon.image_2x.and_then(key));
+                    }
+                }
+
+                (entry.id, built)
+            })
+            .collect();
 
         Ok(Self {
             file,
             images,
             icons,
+            image_lists,
         })
     }
 
@@ -264,6 +286,19 @@ impl ResourceSet {
     /// The icon, or `None` if the set has no such icon.
     pub fn icon(&self, id: IconId) -> Option<IconHandle> {
         self.icons.get(&id.get()).cloned()
+    }
+
+    /// Returns an image list.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The image list's ID.
+    ///
+    /// # Returns
+    ///
+    /// The list, or `None` if the set has no such image list.
+    pub fn image_list(&self, id: ImageListId) -> Option<&ImageList> {
+        self.image_lists.get(&id.get())
     }
 
     /// Returns a file's bytes.

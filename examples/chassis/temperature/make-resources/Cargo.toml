@@ -14,5 +14,5 @@ name = "chassis-example-temperature-make-resources"
 path = "src/main.rs"
 
 [dependencies]
-pushrod = { path = "../../../..", version = "1.0.59" }
-pushrod-widgets = { path = "../../../../pushrod-widgets", version = "1.0.59" }
+pushrod = { path = "../../../..", version = "1.0.60" }
+pushrod-widgets = { path = "../../../../pushrod-widgets", version = "1.0.60" }

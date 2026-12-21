@@ -29,7 +29,7 @@ use pushrod_widgets::custom_paint::CustomPaint;
 use pushrod_widgets::text::Text;
 
 /// A window tall enough to show every page button without scrolling the list.
-const TALL_H: u32 = 1600;
+const TALL_H: u32 = 1700;
 
 /// Builds the shell headlessly and runs the first idle pass.
 fn start(settings_path: Option<std::path::PathBuf>) -> (Engine<ShowcaseState>, ShowcaseState) {

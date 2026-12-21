@@ -23,6 +23,7 @@ pub mod glyph_button_page;
 pub mod group_box_page;
 pub mod icon_page;
 pub mod image_button_page;
+pub mod image_list_and_icons_page;
 pub mod image_page;
 pub mod layers_page;
 pub mod link_label_page;

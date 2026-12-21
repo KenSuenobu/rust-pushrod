@@ -537,6 +537,16 @@ pub static PAGES: &[PageInfo] = &[
         setup
     ),
     page!(
+        image_list_and_icons_page,
+        image_list_and_icons_page_wiring,
+        IMAGE_LIST_AND_ICONS_PAGE,
+        "Image List and Icons",
+        Forms,
+        [],
+        "An image list loaded from a resource file supplies icons by name to a toolbar, a menu, buttons, and a tree; below, every icon of the bundled pushrod-icons set and its name.",
+        setup
+    ),
+    page!(
         design_mode_page,
         design_mode_page_wiring,
         DESIGN_MODE_PAGE,

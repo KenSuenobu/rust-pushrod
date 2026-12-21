@@ -214,7 +214,8 @@ pub struct Action {
     pub id: ActionId,
     /// The text shown on bound controls.
     pub label: String,
-    /// The name of the icon resource for bound controls, if any.
+    /// The icon for bound controls, if any: an image path, or an image list icon reference such
+    /// as [`icon("save")`](crate::resource::image_list::icon).
     pub icon: Option<String>,
     /// The keyboard shortcut, if any.
     pub shortcut: Option<Shortcut>,
@@ -278,11 +279,12 @@ impl Action {
         self
     }
 
-    /// Sets the icon resource name.
+    /// Sets the icon shown by toolbar buttons and menu items made from the action.
     ///
     /// # Arguments
     ///
-    /// * `icon` - The icon name.
+    /// * `icon` - An image path, or an image list icon reference such as
+    ///   `&icon("save")` ([`crate::resource::image_list::icon`]).
     ///
     /// # Returns
     ///

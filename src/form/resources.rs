@@ -14,8 +14,8 @@
 
 //! # Resource kinds
 //!
-//! Besides forms, a form file carries **resources**: strings, images, icons, files, menus, and
-//! alerts.  Each kind is a [`ResourceTable`] whose entries have a stable numeric ID and a name.
+//! Besides forms, a form file carries **resources**: strings, images, icons, files, menus,
+//! alerts, and image lists.  Each kind is a [`ResourceTable`] whose entries have a stable numeric ID and a name.
 //! An ID is assigned once, starting at 1, and is never reused or renumbered: removing or
 //! reordering entries leaves every other ID alone, so code and saved settings that hold an ID
 //! stay valid.
@@ -57,6 +57,8 @@ pub(super) mod table_tag {
     /// The stable IDs of the forms, in form table order.  Written only when they are not
     /// simply 1, 2, 3, ...
     pub const FORM_IDS: u16 = 7;
+    /// The image list table.
+    pub const IMAGE_LISTS: u16 = 8;
 }
 
 /// The deepest a menu may nest submenus; deeper menus are rejected when read or written.
@@ -357,6 +359,80 @@ impl IconResource {
     }
 }
 
+/// The largest logical size, in pixels, of an image list's icons.
+pub const MAX_IMAGE_LIST_SIZE: u32 = 256;
+
+/// One icon of an [`ImageListResource`]: its name and its images at 1x and 2x.
+///
+/// The images are IDs in the image table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ImageListIcon {
+    /// The icon's name, unique within its list, such as `save`.
+    pub name: String,
+    /// The image drawn on a standard display: the list's size in pixels (an image ID).
+    pub image: u32,
+    /// The image drawn on a 2x (high-DPI) display: twice the list's size (an image ID), if any.
+    pub image_2x: Option<u32>,
+}
+
+impl ImageListIcon {
+    /// Builds an image list icon.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The icon's name, unique within its list, such as `save`.
+    /// * `image` - The 1x image (an image ID).
+    /// * `image_2x` - The 2x image (an image ID), if any.
+    ///
+    /// # Returns
+    ///
+    /// The icon.
+    pub fn new(name: &str, image: u32, image_2x: Option<u32>) -> Self {
+        Self {
+            name: name.to_string(),
+            image,
+            image_2x,
+        }
+    }
+}
+
+/// An image list: a named, ordered set of icons at one logical size, as Visual Basic and Delphi
+/// forms had.  Buttons, menus, toolbars and lists take an icon from it by name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ImageListResource {
+    /// The width and height of every icon, in logical pixels, such as `16`.
+    pub size: u32,
+    /// Whether the icons are monochrome masks: drawn in the text color of the widget showing
+    /// them, so they suit light and dark themes and the disabled look.
+    pub monochrome: bool,
+    /// The icons, in order; an icon's index is its position here.
+    pub icons: Vec<ImageListIcon>,
+}
+
+impl ImageListResource {
+    /// Builds an image list.  Fields added in a later 1.x release take their defaults.
+    ///
+    /// # Arguments
+    ///
+    /// * `size` - The logical width and height of every icon, from 1 to
+    ///   [`MAX_IMAGE_LIST_SIZE`].
+    /// * `monochrome` - Whether the icons are drawn in the widget's text color.
+    /// * `icons` - The icons, in order.
+    ///
+    /// # Returns
+    ///
+    /// The image list.
+    pub fn new(size: u32, monochrome: bool, icons: Vec<ImageListIcon>) -> Self {
+        Self {
+            size,
+            monochrome,
+            icons,
+        }
+    }
+}
+
 /// A named blob of bytes with a MIME type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -585,6 +661,8 @@ pub struct Resources {
     pub menus: ResourceTable<MenuResource>,
     /// Alerts.
     pub alerts: ResourceTable<AlertResource>,
+    /// Image lists: named, ordered sets of icons at one size.
+    pub image_lists: ResourceTable<ImageListResource>,
 }
 
 impl Resources {
@@ -600,10 +678,12 @@ impl Resources {
             && self.files.is_empty()
             && self.menus.is_empty()
             && self.alerts.is_empty()
+            && self.image_lists.is_empty()
     }
 
-    /// Checks IDs and names, that icons name existing images, that alerts name existing strings,
-    /// and that menus nest no deeper than [`MAX_MENU_DEPTH`].
+    /// Checks IDs and names, that icons and image lists name existing images, that alerts name
+    /// existing strings, that menus nest no deeper than [`MAX_MENU_DEPTH`], and that each image
+    /// list has a size from 1 to [`MAX_IMAGE_LIST_SIZE`] and unique, non-empty icon names.
     ///
     /// # Errors
     ///
@@ -619,6 +699,7 @@ impl Resources {
         self.files.validate("file")?;
         self.menus.validate("menu")?;
         self.alerts.validate("alert")?;
+        self.image_lists.validate("image list")?;
         for e in &self.icons {
             let refs = [Some(e.value.image), e.value.mask, e.value.selected];
             if let Some(n) = refs
@@ -650,6 +731,51 @@ impl Resources {
                 return Err(FormError::invalid(format!(
                     "menu \"{}\" nests deeper than {MAX_MENU_DEPTH} levels",
                     e.name
+                )));
+            }
+        }
+        for e in &self.image_lists {
+            self.validate_image_list(&e.name, &e.value)?;
+        }
+        Ok(())
+    }
+
+    /// Checks one image list: its size, its icon names, and that its images exist.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The list's name, for the error message.
+    /// * `list` - The list.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` when the list is consistent.
+    ///
+    /// # Errors
+    ///
+    /// [`FormError::Invalid`] naming the first problem.
+    fn validate_image_list(&self, name: &str, list: &ImageListResource) -> Result<(), FormError> {
+        if list.size == 0 || list.size > MAX_IMAGE_LIST_SIZE {
+            return Err(FormError::invalid(format!(
+                "image list \"{name}\" has size {}, not 1 to {MAX_IMAGE_LIST_SIZE}",
+                list.size
+            )));
+        }
+        for (i, icon) in list.icons.iter().enumerate() {
+            if icon.name.is_empty() || list.icons[..i].iter().any(|p| p.name == icon.name) {
+                return Err(FormError::invalid(format!(
+                    "image list \"{name}\" has an empty or repeated icon name \"{}\"",
+                    icon.name
+                )));
+            }
+            if let Some(n) = [Some(icon.image), icon.image_2x]
+                .into_iter()
+                .flatten()
+                .find(|n| self.images.get(*n).is_none())
+            {
+                return Err(FormError::invalid(format!(
+                    "image list \"{name}\" icon \"{}\" uses missing image {n}",
+                    icon.name
                 )));
             }
         }
@@ -707,6 +833,22 @@ impl Resources {
             }
             Ok(())
         })?;
+        write_table(
+            &mut out,
+            table_tag::IMAGE_LISTS,
+            &self.image_lists,
+            |o, v| {
+                put_u32(o, v.size);
+                o.push(u8::from(v.monochrome));
+                put_u32(o, to_u32(v.icons.len(), "image list icons")?);
+                for icon in &v.icons {
+                    write_str(o, &icon.name)?;
+                    put_u32(o, icon.image);
+                    put_u32(o, icon.image_2x.unwrap_or(0));
+                }
+                Ok(())
+            },
+        )?;
         Ok(out)
     }
 
@@ -731,7 +873,9 @@ impl Resources {
             let tag = r.u16()?;
             let len = r.u32()? as usize;
             let body = r.take(len)?;
-            if (table_tag::STRINGS..=table_tag::ALERTS).contains(&tag) {
+            if (table_tag::STRINGS..=table_tag::ALERTS).contains(&tag)
+                || tag == table_tag::IMAGE_LISTS
+            {
                 if seen.contains(&tag) {
                     return Err(FormError::invalid(format!(
                         "resource table {tag} appears twice"
@@ -808,12 +952,51 @@ impl Resources {
                         })
                     })?;
                 }
+                table_tag::IMAGE_LISTS => res.image_lists = read_table(body, read_image_list)?,
                 _ => {} // An unknown table: its length was consumed, so it is skipped.
             }
         }
         res.validate()?;
         Ok(res)
     }
+}
+
+/// Reads one image list: its size, its monochrome flag, and its icons.
+///
+/// # Arguments
+///
+/// * `r` - The reader, at the start of the list's value.
+///
+/// # Returns
+///
+/// The image list.
+///
+/// # Errors
+///
+/// A [`FormError`] when the value is truncated or a name is not UTF-8.
+fn read_image_list(r: &mut Reader<'_>) -> Result<ImageListResource, FormError> {
+    let size = r.u32()?;
+    let monochrome = r.u8()? != 0;
+    // Each icon is at least a name length and two image IDs.
+    let count = r.count(12)?;
+    let mut icons = Vec::with_capacity(count);
+
+    for _ in 0..count {
+        let name = read_str(r)?;
+        let image = r.u32()?;
+        let image_2x = r.u32()?;
+
+        icons.push(ImageListIcon {
+            name,
+            image,
+            image_2x: (image_2x != 0).then_some(image_2x),
+        });
+    }
+    Ok(ImageListResource {
+        size,
+        monochrome,
+        icons,
+    })
 }
 
 /// Item kinds inside a menu.

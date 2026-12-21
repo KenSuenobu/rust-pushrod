@@ -84,6 +84,7 @@ Besides forms, a file carries **resources**: the data an application ships with 
 | Files | `resources.files` | A MIME type and opaque bytes (license text, templates, sample files) |
 | Menus | `resources.menus` | A menu bar or context menu: commands (label, action name, shortcut, enabled), separators, and submenus |
 | Alerts | `resources.alerts` | A kind (info, warning, error, question) and string IDs for the title, the message, and the buttons |
+| Image lists | `resources.image_lists` | A logical size, whether the icons are monochrome, and named icons with 1x and 2x image IDs (see [Image lists and icons](image-lists-and-icons.md)) |
 
 **IDs never change.** They start at 1, are assigned once, and are never reused or renumbered. Removing or reordering entries leaves every other ID alone, and the table saves its next ID so a removed ID stays retired. Code and saved settings that hold an ID stay valid.
 
@@ -147,7 +148,7 @@ fn main() {
 }
 ```
 
-Names are unique within a table, an icon's image IDs and an alert's string IDs must exist, and menus nest at most 16 levels; `FormFile::to_bytes` and `FormFile::from_bytes` reject a file that breaks any of these. The `form_format` example prints the resources it writes.
+Names are unique within a table, an icon's and an image list's image IDs and an alert's string IDs must exist, an image list's size is 1 to 256 with unique icon names, and menus nest at most 16 levels; `FormFile::to_bytes` and `FormFile::from_bytes` reject a file that breaks any of these. The `form_format` example prints the resources it writes.
 
 ## Versions and unknown properties
 

@@ -1,0 +1,27 @@
+[package]
+name = "pushrod-icons"
+version = "0.1.0"
+authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
+description = "A bundled icon set for the Pushrod UI library: common actions and arrows, drawn flat, at 16 and 24 logical pixels"
+readme = "README.md"
+documentation = "https://docs.rs/pushrod-icons"
+keywords = ["pushrod", "ui", "gui", "icons"]
+categories = ["gui", "graphics"]
+edition.workspace = true
+rust-version.workspace = true
+# The icons are original drawings, under the workspace's Apache-2.0 license (LICENSE in this
+# directory); cargo-deny checks it with every other crate.
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+include = ["**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+# Built, tested, and documented in the workspace only until it is released with the Chassis.
+publish = false
+
+[lib]
+name = "pushrod_icons"
+path = "src/lib.rs"
+
+# Only the public APIs of the core; never a backend.
+[dependencies]
+pushrod = { path = "..", version = "1.0.60" }
