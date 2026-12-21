@@ -626,3 +626,72 @@ fn headings_editors_and_entries() {
         );
     }
 }
+
+/// Whether the drawer's scroller shows its vertical scroll bar.
+fn scroll_bar_shown(engine: &mut Engine<ChassisState>, state: &ChassisState) -> bool {
+    use pushrod_widgets::container::Container;
+
+    let scroller = state.ids.project_drawer.scroller;
+    let bar = engine
+        .widgets()
+        .get_as::<Container>(scroller)
+        .unwrap()
+        .typed_parts()
+        .vertical;
+
+    !engine.widgets().get(bar).unwrap().is_hidden()
+}
+
+#[test]
+fn the_sections_scroll_when_they_are_taller_than_the_pane() {
+    use pushrod_widgets::container::Container;
+
+    let (mut engine, mut state) = start();
+    let dir = TempDir::new().unwrap();
+
+    open_contacts_with(&mut engine, &mut state, &dir, 12);
+
+    // Forms alone fits: no scroll bar.
+    assert!(!scroll_bar_shown(&mut engine, &state));
+
+    // Every section open is taller than the pane: the scroll bar shows by itself.
+    for kind in ResourceKind::ALL {
+        if !expanded(&mut engine, &state, kind) {
+            click_header(&mut engine, &mut state, kind);
+        }
+    }
+
+    settle(&mut engine, &mut state);
+    assert!(scroll_bar_shown(&mut engine, &state));
+
+    // The wheel over the sections scrolls them.
+    let scroller = state.ids.project_drawer.scroller;
+    let origin = engine.widgets().absolute_origin(scroller);
+    let position = point(origin.x + 4, origin.y + 4);
+
+    engine.dispatch(InputEvent::MouseMove { position }, &mut state);
+    engine.dispatch(InputEvent::wheel(point(0, -3)), &mut state);
+    settle(&mut engine, &mut state);
+
+    let offset = engine
+        .widgets()
+        .get_as::<Container>(scroller)
+        .unwrap()
+        .scroll_offset();
+
+    assert!(offset.y > 0, "the sections scrolled down: {offset:?}");
+
+    // Closing them again fits the pane, and the scroll bar hides.
+    for kind in ResourceKind::ALL {
+        if expanded(&mut engine, &state, kind) {
+            engine
+                .widgets()
+                .get_as_mut::<Expander>(section(&state, kind).expander)
+                .unwrap()
+                .set_expanded(false);
+        }
+    }
+
+    settle(&mut engine, &mut state);
+    assert!(!scroll_bar_shown(&mut engine, &state));
+}

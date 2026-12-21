@@ -38,6 +38,10 @@
 //!   numbers, colors (`#RRGGBB`), fonts, and custom editors (Return commits, Escape cancels, a
 //!   click elsewhere commits); a pop-up list for an enumeration; a click toggles a check box.
 //! - **Dragging the divider** between the columns resizes them.
+//! - **Scrolling:** while there are more rows than fit, a vertical scroll bar (the `"scroll"`
+//!   part, [`SCROLL_PART`]) shows along the right edge by itself, and the rows end at its left
+//!   edge; it hides again once they fit.  The wheel, the scroll bar, and moving the selection
+//!   scroll the rows.
 //! - **Keyboard**: Up and Down select, Left and Right collapse and expand the selected row's
 //!   category, Return or F2 edits, Space toggles a check box, and Delete resets the value to its
 //!   default.
@@ -110,6 +114,7 @@ use pushrod::properties::{Property, PropertyKind};
 use pushrod::registry::{EventInfo, PayloadField, PropertyValue};
 use pushrod::widget::{Behavior, ROOT_WIDGET_ID, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::menu::{Menu, MenuItem};
+use pushrod_widgets::scroll_bar::{DEFAULT_THICKNESS, ScrollBar};
 use pushrod_widgets::text_field::TextField;
 
 use crate::drag_value;
@@ -119,6 +124,9 @@ pub const EDITOR_PART: &str = "editor";
 
 /// The name of the enumeration menu part.
 pub const MENU_PART: &str = "menu";
+
+/// The name of the vertical scroll bar part, shown only while there are more rows than fit.
+pub const SCROLL_PART: &str = "scroll";
 
 /// The height of every row, in pixels.
 pub const ROW_HEIGHT: u32 = 20;
@@ -993,7 +1001,7 @@ enum Request {
 pub struct PropertyGrid {
     /// Position, size, flags, and state.
     core: WidgetCore,
-    /// The parts: `"editor"` and `"menu"`.
+    /// The parts: `"editor"`, `"menu"`, and `"scroll"`.
     parts: PartList,
     /// Where the properties come from.
     source: Box<dyn PropertySource>,
@@ -1011,6 +1019,8 @@ pub struct PropertyGrid {
     dragging: bool,
     /// The first row shown.
     scroll: usize,
+    /// Whether the user moved the scroll bar since the parts were last synced.
+    scroll_moved: bool,
     /// The selected property, by name.
     selected: Option<String>,
     /// The property the text editor is open on (or about to be), by name.
@@ -1081,6 +1091,7 @@ impl PropertyGrid {
             divider: DEFAULT_DIVIDER,
             dragging: false,
             scroll: 0,
+            scroll_moved: false,
             selected: None,
             editing: None,
             choosing: None,
@@ -1320,6 +1331,8 @@ impl PropertyGrid {
             }
 
             self.clamp_scroll();
+            // The number of rows changed, so the scroll bar may show, hide, or move.
+            self.request_arrange_parts();
             self.set_invalidated(true);
         }
     }
@@ -1448,7 +1461,7 @@ impl PropertyGrid {
     pub fn row_at(&self, at: Point) -> Option<GridRow> {
         let bounds = self.get_size();
 
-        if at.x < 0 || at.x >= bounds.w as i32 || at.y < 1 || at.y >= bounds.h as i32 - 1 {
+        if at.x < 0 || at.x > self.rows_width() as i32 || at.y < 1 || at.y >= bounds.h as i32 - 1 {
             return None;
         }
 
@@ -1475,12 +1488,7 @@ impl PropertyGrid {
 
         let y = 1 + ((index - self.scroll) as u32 * ROW_HEIGHT) as i32;
 
-        Some(Rect::new(
-            1,
-            y,
-            self.get_size().w.saturating_sub(2),
-            ROW_HEIGHT,
-        ))
+        Some(Rect::new(1, y, self.rows_width(), ROW_HEIGHT))
     }
 
     /// Returns the rectangle of a property's value cell, relative to the grid.
@@ -1631,11 +1639,18 @@ impl PropertyGrid {
         ((self.get_size().h.saturating_sub(2) / ROW_HEIGHT) as usize).max(1)
     }
 
+    /// Returns the furthest the rows can scroll: the rows that do not fit.
+    ///
+    /// # Returns
+    ///
+    /// The largest first row shown.
+    fn max_scroll(&self) -> usize {
+        self.rows().len().saturating_sub(self.rows_shown())
+    }
+
     /// Keeps the scroll position within the rows.
     fn clamp_scroll(&mut self) {
-        let last = self.rows().len().saturating_sub(self.rows_shown());
-
-        self.scroll = self.scroll.min(last);
+        self.scroll = self.scroll.min(self.max_scroll());
     }
 
     /// Scrolls just enough to show a row.
@@ -1645,11 +1660,76 @@ impl PropertyGrid {
     /// * `index` - The row's position in [`PropertyGrid::rows`].
     fn scroll_to(&mut self, index: usize) {
         let shown = self.rows_shown();
+        let before = self.scroll;
 
         if index < self.scroll {
             self.scroll = index;
         } else if index >= self.scroll + shown {
             self.scroll = index + 1 - shown;
+        }
+
+        if self.scroll != before {
+            self.request_arrange_parts();
+        }
+    }
+
+    /// Returns whether the scroll bar is shown.
+    ///
+    /// # Returns
+    ///
+    /// `true` while there are more rows than fit.
+    pub fn scroll_bar_shown(&self) -> bool {
+        self.rows().len() > self.rows_shown()
+    }
+
+    /// Returns the width of the rows: inside the one-pixel frame, and left of the scroll bar
+    /// while it is shown.
+    ///
+    /// # Returns
+    ///
+    /// The width in pixels.
+    fn rows_width(&self) -> u32 {
+        let w = self.get_size().w;
+
+        if self.scroll_bar_shown() {
+            w.saturating_sub(1 + DEFAULT_THICKNESS)
+        } else {
+            w.saturating_sub(2)
+        }
+    }
+
+    /// Shows or hides the scroll bar and sets its thumb from the first row shown.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the bar.
+    /// * `id` - The bar's ID.
+    fn update_scroll_bar(&self, cache: &mut WidgetCache, id: WidgetId) {
+        let shown = self.scroll_bar_shown();
+
+        if let Some(widget) = cache.get_mut(id)
+            && widget.is_hidden() == shown
+        {
+            widget.set_hidden(!shown);
+        }
+
+        let Some(bar) = cache.get_as_mut::<ScrollBar>(id) else {
+            return;
+        };
+        let max = self.max_scroll();
+
+        bar.set_proportion(self.rows_shown() as f64, self.rows().len().max(1) as f64);
+
+        if max == 0 {
+            bar.set_step(0.0);
+            bar.set_value(0.0);
+            return;
+        }
+
+        bar.set_step(1.0 / max as f64);
+
+        if (bar.get_value() * max as f64).round() as usize != self.scroll {
+            bar.set_value(self.scroll as f64 / max as f64);
         }
     }
 
@@ -2494,7 +2574,8 @@ impl Widget for PropertyGrid {
         let font = appearance.font.as_ref().map_or(&self.font, |s| &s.font);
         let name_style = TextStyle::new(font.clone(), INK, TextJustify::Left);
         let bounds = self.get_size();
-        let width = bounds.w as i32;
+        // The rows' right edge: the frame, or the scroll bar's left border while it is shown.
+        let width = self.rows_width() as i32 + 2;
         let divider = self.divider as i32;
 
         paint::fill(p, appearance.background.unwrap_or(self.get_color()));
@@ -2508,7 +2589,7 @@ impl Widget for PropertyGrid {
             .enumerate()
         {
             let y = 1 + (shown as u32 * ROW_HEIGHT) as i32;
-            let whole = Rect::new(1, y, bounds.w.saturating_sub(2), ROW_HEIGHT);
+            let whole = Rect::new(1, y, self.rows_width(), ROW_HEIGHT);
 
             match *row {
                 GridRow::Category(index) => {
@@ -2704,6 +2785,7 @@ impl Widget for PropertyGrid {
 
                 if self.scroll != before {
                     self.commit_editing();
+                    self.request_arrange_parts();
                     self.set_invalidated(true);
                 }
 
@@ -2747,7 +2829,7 @@ impl Widget for PropertyGrid {
 }
 
 impl Composite for PropertyGrid {
-    /// Creates the parts: the hidden text editor and the menu.
+    /// Creates the parts: the hidden text editor, the menu, and the hidden scroll bar.
     ///
     /// # Arguments
     ///
@@ -2758,13 +2840,18 @@ impl Composite for PropertyGrid {
         editor.set_hidden(true);
         parts.add(EDITOR_PART, editor);
         parts.add(MENU_PART, Menu::new(""));
+
+        let mut bar = ScrollBar::vertical();
+
+        bar.set_hidden(true);
+        parts.add(SCROLL_PART, bar);
     }
 
     /// Returns the parts.
     ///
     /// # Returns
     ///
-    /// The part list: `"editor"` and `"menu"`.
+    /// The part list: `"editor"`, `"menu"`, and `"scroll"`.
     fn part_list(&self) -> &PartList {
         &self.parts
     }
@@ -2778,19 +2865,46 @@ impl Composite for PropertyGrid {
         &mut self.parts
     }
 
-    /// Places the text editor over the value it edits.
+    /// Places the text editor over the value it edits, and the scroll bar along the right
+    /// edge.  The scroll bar is as tall as the grid, so its border shares the frame's top,
+    /// right, and bottom edges.
     ///
     /// # Returns
     ///
-    /// The editor's rectangle while a value is edited; nothing otherwise.
+    /// The scroll bar's rectangle, and the editor's while a value is edited.
     fn layout_parts(&self) -> Vec<(WidgetId, Rect)> {
-        let (Some(editor), Some(name)) = (self.editor(), self.editing.as_deref()) else {
-            return Vec::new();
-        };
+        let mut placed = Vec::with_capacity(2);
 
-        self.value_rect(name)
-            .map(|cell| vec![(editor, cell)])
-            .unwrap_or_default()
+        if let Some(bar) = self.parts.get(SCROLL_PART) {
+            let frame = self.get_size();
+            let x = frame.w.saturating_sub(DEFAULT_THICKNESS) as i32;
+
+            placed.push((bar, Rect::new(x, 0, DEFAULT_THICKNESS, frame.h)));
+        }
+
+        if let (Some(editor), Some(name)) = (self.editor(), self.editing.as_deref())
+            && let Some(cell) = self.value_rect(name)
+        {
+            placed.push((editor, cell));
+        }
+
+        placed
+    }
+
+    /// Notes that the user moved the scroll bar, so the next sync scrolls the rows to it.
+    ///
+    /// # Arguments
+    ///
+    /// * `part` - The part that emitted the event.
+    /// * `event` - The event.
+    /// * `_ctx` - Not used.
+    fn handle_part_event(&mut self, part: WidgetId, event: &Event, _ctx: &mut EventCtx) {
+        if matches!(event, Event::ValueChanged { .. })
+            && self.parts.name_of(part) == Some(SCROLL_PART)
+        {
+            self.scroll_moved = true;
+            self.request_arrange_parts();
+        }
     }
 
     /// Applies a choice made in a menu that has closed, then makes the changes asked for: lists
@@ -2804,6 +2918,22 @@ impl Composite for PropertyGrid {
         let (Some(editor), Some(menu)) = (self.editor(), self.menu()) else {
             return;
         };
+        let bar = self.parts.get(SCROLL_PART);
+
+        if std::mem::take(&mut self.scroll_moved)
+            && let Some(value) = bar
+                .and_then(|id| cache.get_as::<ScrollBar>(id))
+                .map(ScrollBar::get_value)
+        {
+            let before = self.scroll;
+
+            self.scroll = (value * self.max_scroll() as f64).round() as usize;
+            self.clamp_scroll();
+
+            if self.scroll != before {
+                self.commit_editing();
+            }
+        }
 
         if let Some(name) = self.choosing.clone()
             && !self.requests.contains(&Request::Choose(name.clone()))
@@ -2880,6 +3010,10 @@ impl Composite for PropertyGrid {
         {
             self.editing = None;
             self.close_editor(cache, editor);
+        }
+
+        if let Some(bar) = bar {
+            self.update_scroll_bar(cache, bar);
         }
 
         self.set_invalidated(true);

@@ -55,6 +55,8 @@ The **Properties** tab lists every property of the selected widget, label on the
 | **Row Layout**, **Column Layout**, **Form Layout** | A selected layout's own settings (see below) |
 | **In Row**, **In Column**, **In Form** | The selection's settings inside its parent's layout (see below) |
 
+When the rows are taller than the inspector, a scroll bar shows on the right of the grid by itself; the wheel and the scroll bar scroll the rows, and the scroll bar hides again once they fit.
+
 The rows come from Pushrod's property introspection, so any widget appears, including widgets from another library such as `acme.rating`. Values changed from the type's defaults are drawn in bold.
 
 ### Editing a value

@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.67] - 2026-12-21
+
+### Fixed
+
+- [0] Chassis scrolls the Project, Palette, and Inspector panes, and the property grid shows a scroll bar only while its rows do not fit [kenji]
+
 ### Documentation and project
 
 - [#630] Publish the web Showcase at /showcase/ and link it from the README [kenji]

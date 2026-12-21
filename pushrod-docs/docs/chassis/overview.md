@@ -83,6 +83,7 @@ flowchart LR
 - **Press F4**, or choose **View ▸ Toggle Inspector**, to hide the inspector; the editor takes its width. Press **F4** again to bring it back.
 - **Choose View ▸ Toggle Output** to open or collapse the [output panel](./getting-started.md#the-output-panel), which shows what a build and the running application print.
 - **Resize the window** and the editor takes the extra width and height, and the Palette the drawer's extra height; the drawer, the inspector, Project, and the output panel keep their size.
+- **Scroll Project, the Palette, or the inspector** when what they hold does not fit. A vertical scroll bar appears by itself as soon as the expanded sections (or, in the inspector, the property rows) are taller than the pane, and disappears once they fit again. The wheel and the scroll bar scroll them; the captions, the file name, the search field, and the inspector's tabs stay at the top.
 
 ![The Chassis window with the inspector hidden: the editor reaches the right-hand edge of the window](/img/screenshots/chassis-no-inspector.png)
 
@@ -170,6 +171,8 @@ The window is built by `chassis::app::build`, which returns the application stat
 Each command is a `chassis::commands::Command` with its own action (`ChassisState::action(command)`); see [Keyboard shortcuts](keyboard-shortcuts.md#for-developers).
 
 The workspace is built by `chassis::workspace::build`; its widgets are in `ChassisState::ids.workspace` (a `WorkspaceIds`: the outer `split`, the `drawer` split, and the `project`, `palette`, `editor`, and `inspector` panes, which later features add their widgets to). The panes' opening and narrowest sizes are the constants `DRAWER_W`, `DRAWER_MIN`, `EDITOR_MIN`, `INSPECTOR_W`, `INSPECTOR_MIN`, `PROJECT_H`, `PROJECT_MIN`, and `PALETTE_MIN`.
+
+The Project and Palette sections sit in a scroller: a `Container` (`ContentSize::FollowWidth { fit_height: true }`, `ScrollBars::Auto`) whose content is stacked by `workspace::SectionStack`. Its ID is `ProjectDrawerIds::scroller` and `WidgetPalette::scroller`.
 
 | Function | Does |
 |---|---|

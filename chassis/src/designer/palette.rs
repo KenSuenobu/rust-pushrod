@@ -22,12 +22,13 @@
 //!   Palette pane (PaletteLayout)
 //!    ├── "PALETTE"              the caption (added by the workspace)
 //!    ├── [Search widgets]       a text field that filters every section
-//!    ├── Expander  Basic       ─┐
-//!    ├── Expander  Values       │ one per category that has types, each holding a
-//!    ├── Expander  Containers   │ ToolPalette in its List layout and Drag mode
-//!    ├── Expander  Lists        │
-//!    ├── Expander  Layouts      │
-//!    └── Expander  Acme        ─┘ one per other widget library, by its type-name prefix
+//!    └── Container              the scroller: its content (SectionStack) holds the sections
+//!         ├── Expander  Basic       ─┐
+//!         ├── Expander  Values       │ one per category that has types, each holding a
+//!         ├── Expander  Containers   │ ToolPalette in its List layout and Drag mode
+//!         ├── Expander  Lists        │
+//!         ├── Expander  Layouts      │
+//!         └── Expander  Acme        ─┘ one per other widget library, by its type-name prefix
 //! ```
 //!
 //! * **Sections** come from the registry ([`groups`]), with the designer's Column, Row, and Form
@@ -41,6 +42,9 @@
 //!   Sections without a match hide, the others open; clearing the search puts every section
 //!   back as it was.
 //! * **Basic** starts expanded and the others collapsed, as in the mockup.
+//! * **Scrolling:** when the shown sections are taller than the pane, a vertical scroll bar
+//!   shows by itself, and the wheel scrolls the sections; it hides again once they fit.  The
+//!   caption and the search field stay at the top.
 //! * Each section is an extra-widgets [`ToolPalette`] in Drag mode: pressing a type selects it,
 //!   and dragging it out carries a `ToolDrag` naming its display name.  Placing it on the form
 //!   is the designer's drag and drop (3.3).
@@ -384,6 +388,9 @@ pub struct PaletteSection {
 pub struct WidgetPalette {
     /// The search field.
     pub search_field: WidgetId,
+    /// The scroller holding the sections: a `Container` whose vertical scroll bar shows while
+    /// the sections are taller than the pane.
+    pub scroller: WidgetId,
     /// The sections, top to bottom.
     pub sections: Vec<PaletteSection>,
     /// The text searched for; empty shows every type.
@@ -428,8 +435,7 @@ impl WidgetPalette {
 }
 
 /// The Palette pane's layout: the caption at the upper left, the search field across the pane
-/// under it, and the sections stacked below, each as tall as it asks to be (only its header
-/// while collapsed).
+/// under it, and the scroller holding the sections filling the rest of the pane below.
 #[derive(Debug)]
 pub struct PaletteLayout;
 
@@ -448,11 +454,11 @@ impl Layout for PaletteLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Places the caption, the search field, and the shown sections.
+    /// Places the caption, the search field, and the scroller.
     ///
     /// # Arguments
     ///
-    /// * `children` - The caption, the search field, then the shown sections' expanders.
+    /// * `children` - The caption, the search field, then the scroller.
     /// * `bounds` - The pane's area.
     ///
     /// # Returns
@@ -461,12 +467,10 @@ impl Layout for PaletteLayout {
     fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
         let (inset_x, inset_y) = workspace::CAPTION_INSET;
         let inner_w = bounds.w.saturating_sub(2 * inset_x as u32);
-        let mut y = bounds.y + SEARCH_TOP + SEARCH_H as i32 + SEARCH_GAP;
+        let top = SEARCH_TOP + SEARCH_H as i32 + SEARCH_GAP;
 
-        children
-            .iter()
-            .enumerate()
-            .map(|(i, child)| match i {
+        (0..children.len())
+            .map(|i| match i {
                 0 => Rect::new(
                     bounds.x + inset_x,
                     bounds.y + inset_y,
@@ -474,18 +478,12 @@ impl Layout for PaletteLayout {
                     workspace::CAPTION_H,
                 ),
                 1 => Rect::new(bounds.x + inset_x, bounds.y + SEARCH_TOP, inner_w, SEARCH_H),
-                _ => {
-                    let h = child.hint.preferred.h;
-                    let rect = Rect::new(
-                        bounds.x + SECTION_X,
-                        y,
-                        bounds.w.saturating_sub(SECTION_X as u32),
-                        h,
-                    );
-
-                    y += h as i32;
-                    rect
-                }
+                _ => Rect::new(
+                    bounds.x,
+                    bounds.y + top,
+                    bounds.w,
+                    bounds.h.saturating_sub(top as u32),
+                ),
             })
             .collect()
     }
@@ -518,13 +516,15 @@ pub fn build<S: 'static>(
         .placeholder(SEARCH_PLACEHOLDER)
         .size(DRAWER_W - 2 * workspace::CAPTION_INSET.0 as u32, SEARCH_H);
     let search_field = engine.add_child_widget(pane, field);
+    let (scroller, content) = workspace::add_scroller(engine, pane, SECTION_X);
     let sections = groups(registry)
         .into_iter()
-        .map(|group| add_section(engine, pane, group, width))
+        .map(|group| add_section(engine, content, group, width))
         .collect();
 
     WidgetPalette {
         search_field,
+        scroller,
         sections,
         search: String::new(),
         expanded_before_search: None,
@@ -537,7 +537,7 @@ pub fn build<S: 'static>(
 /// # Arguments
 ///
 /// * `engine` - The engine.
-/// * `pane` - The Palette pane.
+/// * `parent` - The scroller's content, which stacks the sections.
 /// * `group` - The category and its types.
 /// * `width` - The section's width.
 ///
@@ -546,7 +546,7 @@ pub fn build<S: 'static>(
 /// The section.
 fn add_section<S: 'static>(
     engine: &mut Engine<S>,
-    pane: WidgetId,
+    parent: WidgetId,
     group: PaletteGroup,
     width: u32,
 ) -> PaletteSection {
@@ -560,7 +560,7 @@ fn add_section<S: 'static>(
         StateStyle::default().with_border_width(0),
     );
 
-    let expander = engine.add_child_widget(pane, expander);
+    let expander = engine.add_child_widget(parent, expander);
     let content = engine
         .widgets()
         .get_as::<Expander>(expander)

@@ -846,3 +846,94 @@ fn a_refresh_keeps_the_invalid_mark_on_a_row_still_listed() {
     fixture.frame();
     assert_eq!(fixture.grid().invalid(), Some("Tab order"));
 }
+
+/// Returns the grid's scroll bar part.
+fn scroll_bar(fixture: &mut Fixture) -> WidgetId {
+    use pushrod::composite::Composite;
+    use pushrod_extra_widgets::property_grid::SCROLL_PART;
+
+    fixture.grid().part_list().get(SCROLL_PART).unwrap()
+}
+
+/// Returns whether the grid's scroll bar is shown, and its value.
+fn bar_state(fixture: &mut Fixture) -> (bool, f64) {
+    use pushrod_widgets::scroll_bar::ScrollBar;
+
+    let bar = scroll_bar(fixture);
+    let widgets = fixture.engine.widgets();
+    let hidden = widgets.get(bar).unwrap().is_hidden();
+    let value = widgets.get_as::<ScrollBar>(bar).unwrap().get_value();
+
+    (!hidden, value)
+}
+
+#[test]
+fn the_scroll_bar_shows_only_while_the_rows_do_not_fit() {
+    // The mockup's twelve rows fit in the full-height grid: no scroll bar.
+    let mut fixture = Fixture::mockup();
+
+    assert!(!fixture.grid().scroll_bar_shown());
+    assert!(!bar_state(&mut fixture).0);
+
+    // Seven rows tall, the same rows do not fit: the scroll bar shows by itself, and the rows
+    // end at its left edge.
+    let mut fixture = Fixture::mockup();
+    let grid = fixture.grid;
+
+    fixture
+        .engine
+        .widgets()
+        .get_mut(grid)
+        .unwrap()
+        .set_size(size(266, 142));
+    fixture.engine.widgets().arrange_parts(grid).unwrap();
+    fixture.frame();
+
+    assert!(fixture.grid().scroll_bar_shown());
+    assert_eq!(bar_state(&mut fixture), (true, 0.0));
+
+    let row = fixture.grid().row_rect(GridRow::Category(0)).unwrap();
+    let bar = scroll_bar(&mut fixture);
+    let bar_x = fixture.engine.widgets().get(bar).unwrap().get_origin().x;
+
+    assert_eq!(row.x + row.w as i32, bar_x);
+
+    // The wheel scrolls the rows, and the thumb follows.
+    let middle = point(GRID_AT.x + 40, GRID_AT.y + 40);
+
+    fixture
+        .engine
+        .dispatch(InputEvent::MouseMove { position: middle }, &mut fixture.log);
+    fixture
+        .engine
+        .dispatch(InputEvent::wheel(point(0, -1)), &mut fixture.log);
+    fixture.frame();
+
+    assert!(fixture.grid().get_scroll() > 0);
+    assert!(bar_state(&mut fixture).1 > 0.0);
+
+    // Clicking the scroll bar's track below the thumb pages down, to the last rows.
+    let track = point(
+        GRID_AT.x + bar_x + 8,
+        GRID_AT.y + 142 - pushrod_widgets::scroll_bar::DEFAULT_THICKNESS as i32 - 4,
+    );
+
+    for _ in 0..4 {
+        fixture.click_at(track);
+    }
+
+    let last = fixture.grid().rows().len() - 7;
+
+    assert_eq!(fixture.grid().get_scroll(), last);
+    assert_eq!(bar_state(&mut fixture), (true, 1.0));
+
+    // Collapsing enough rows to fit hides the scroll bar again.
+    for category in ["Appearance", "Behavior"] {
+        fixture.grid().set_collapsed(category, true);
+    }
+
+    fixture.frame();
+
+    assert_eq!(fixture.grid().get_scroll(), 0);
+    assert!(!bar_state(&mut fixture).0);
+}

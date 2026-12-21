@@ -21,17 +21,21 @@
 //!   Project pane (ProjectLayout)
 //!    ├── "PROJECT"          the caption (added by the workspace)
 //!    ├── contacts.prsc      the resource file's name, on the right
-//!    ├── Expander  Forms (2)     ─┐
-//!    ├── Expander  Menus (1)      │ one per ResourceKind, stacked; each holds a
-//!    ├── Expander  Strings (12)   │ ListView of its entries, with an icon per entry
-//!    ├── Expander  Images (1)     │
-//!    ├── Expander  Icons (4)      │
-//!    └── Expander  Files (0)     ─┘
+//!    └── Container          the scroller: its content (SectionStack) holds the sections
+//!         ├── Expander  Forms (2)     ─┐
+//!         ├── Expander  Menus (1)      │ one per ResourceKind, stacked; each holds a
+//!         ├── Expander  Strings (12)   │ ListView of its entries, with an icon per entry
+//!         ├── Expander  Images (1)     │
+//!         ├── Expander  Icons (4)      │
+//!         └── Expander  Files (0)     ─┘
 //! ```
 //!
 //! * **Sections** expand and collapse with a click on their header; each title carries the
 //!   number of entries, such as `Strings (12)`.  Forms starts expanded.  A section shows at most
 //!   [`MAX_ROWS`] entries and scrolls the rest.
+//! * **Scrolling:** when the expanded sections are taller than the pane, a vertical scroll bar
+//!   shows by itself, and the wheel scrolls the sections; it hides again once they fit.  The
+//!   caption and the file name stay at the top.
 //! * **Double-click** (or Return) on an entry opens it: a form opens in the Designer, and the
 //!   other kinds name their editor in the status bar until it exists ([`ResourceKind::editor`]).
 //! * **Selection follows the open form**: opening a form, from the drawer or by opening a
@@ -165,6 +169,9 @@ pub struct Section {
 pub struct ProjectDrawerIds {
     /// The resource file's name, on the right of the caption.
     pub file_label: WidgetId,
+    /// The scroller holding the sections: a `Container` whose vertical scroll bar shows while
+    /// the sections are taller than the pane.
+    pub scroller: WidgetId,
     /// The sections, in [`ResourceKind::ALL`] order.
     pub sections: [Section; 6],
 }
@@ -198,8 +205,7 @@ impl ProjectDrawerIds {
 }
 
 /// The Project pane's layout: the caption at the upper left, the file name at the upper right,
-/// and the sections stacked below them, each as tall as it asks to be (only its header while
-/// collapsed).
+/// and the scroller holding the sections filling the rest of the pane below them.
 #[derive(Debug)]
 pub struct ProjectLayout;
 
@@ -218,11 +224,11 @@ impl Layout for ProjectLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Places the caption, the file name, and the sections.
+    /// Places the caption, the file name, and the scroller.
     ///
     /// # Arguments
     ///
-    /// * `children` - The caption, the file name, then the sections' expanders.
+    /// * `children` - The caption, the file name, then the scroller.
     /// * `bounds` - The pane's area.
     ///
     /// # Returns
@@ -231,12 +237,9 @@ impl Layout for ProjectLayout {
     fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
         let (inset_x, inset_y) = workspace::CAPTION_INSET;
         let half = bounds.w.saturating_sub(2 * inset_x as u32) / 2;
-        let mut y = bounds.y + SECTIONS_TOP;
 
-        children
-            .iter()
-            .enumerate()
-            .map(|(i, child)| match i {
+        (0..children.len())
+            .map(|i| match i {
                 0 => Rect::new(
                     bounds.x + inset_x,
                     bounds.y + inset_y,
@@ -249,18 +252,12 @@ impl Layout for ProjectLayout {
                     half,
                     workspace::CAPTION_H,
                 ),
-                _ => {
-                    let h = child.hint.preferred.h;
-                    let rect = Rect::new(
-                        bounds.x + SECTION_X,
-                        y,
-                        bounds.w.saturating_sub(SECTION_X as u32),
-                        h,
-                    );
-
-                    y += h as i32;
-                    rect
-                }
+                _ => Rect::new(
+                    bounds.x,
+                    bounds.y + SECTIONS_TOP,
+                    bounds.w,
+                    bounds.h.saturating_sub(SECTIONS_TOP as u32),
+                ),
             })
             .collect()
     }
@@ -293,10 +290,12 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> ProjectDrawe
     label.set_color(PANE_COLOR);
 
     let file_label = engine.add_child_widget(pane, label);
-    let sections = ResourceKind::ALL.map(|kind| add_section(engine, pane, kind, width));
+    let (scroller, content) = workspace::add_scroller(engine, pane, SECTION_X);
+    let sections = ResourceKind::ALL.map(|kind| add_section(engine, content, kind, width));
 
     ProjectDrawerIds {
         file_label,
+        scroller,
         sections,
     }
 }
@@ -307,7 +306,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> ProjectDrawe
 /// # Arguments
 ///
 /// * `engine` - The engine.
-/// * `pane` - The Project pane.
+/// * `parent` - The scroller's content, which stacks the sections.
 /// * `kind` - The kind of resource the section lists.
 /// * `width` - The section's width.
 ///
@@ -316,7 +315,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> ProjectDrawe
 /// The section's IDs.
 fn add_section<S: 'static>(
     engine: &mut Engine<S>,
-    pane: WidgetId,
+    parent: WidgetId,
     kind: ResourceKind,
     width: u32,
 ) -> Section {
@@ -330,7 +329,7 @@ fn add_section<S: 'static>(
         StateStyle::default().with_border_width(0),
     );
 
-    let expander = engine.add_child_widget(pane, expander);
+    let expander = engine.add_child_widget(parent, expander);
     let content = engine
         .widgets()
         .get_as::<Expander>(expander)
