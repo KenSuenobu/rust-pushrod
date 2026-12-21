@@ -63,6 +63,7 @@ use std::ops::Range;
 use std::sync::OnceLock;
 
 use pushrod::form::{FormFile, SymbolKind};
+use tree_sitter::Parser;
 
 use super::handlers::body_caret;
 use super::imports;
@@ -665,6 +666,55 @@ fn indentation(line: &str) -> &str {
     &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
 }
 
+/// Finds the innermost statement of a block that covers a line, so code inserted after it does
+/// not split a statement written over several lines.
+///
+/// # Arguments
+///
+/// * `source` - The source text.
+/// * `line_start` - The byte offset of the line's start.
+///
+/// # Returns
+///
+/// The byte offsets of the start of the statement's first line and of the end of its last line
+/// (before its newline); `None` when the line's first code is in no statement of a block.
+fn statement_lines(source: &str, line_start: usize) -> Option<(usize, usize)> {
+    let line_end = source[line_start..]
+        .find('\n')
+        .map_or(source.len(), |n| line_start + n);
+    let first = line_start + indentation(&source[line_start..line_end]).len();
+
+    if first >= line_end {
+        return None;
+    }
+
+    let mut parser = Parser::new();
+
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .ok()?;
+
+    let tree = parser.parse(source, None)?;
+    let mut node = tree.root_node().descendant_for_byte_range(first, first)?;
+
+    loop {
+        let parent = node.parent()?;
+
+        if parent.kind() == "block" && node.is_named() {
+            break;
+        }
+
+        node = parent;
+    }
+
+    let start = source[..node.start_byte()].rfind('\n').map_or(0, |n| n + 1);
+    let end = source[node.end_byte()..]
+        .find('\n')
+        .map_or(source.len(), |n| node.end_byte() + n);
+
+    Some((start, end))
+}
+
 /// Indents every line of some code that is not empty.
 ///
 /// # Arguments
@@ -693,8 +743,9 @@ fn indented(code: &str, indent: &str) -> String {
 /// caret is in, the helpers it calls that the file lacks at the end of the file, and the `use`
 /// lines the file lacks at the top.
 ///
-/// The code goes on new lines after the caret's line, at the caret's line's indentation; on an
-/// empty line, in place of it.  With the caret on a function's signature or closing brace, it
+/// The code goes on new lines after the statement the caret's line is in, at that statement's
+/// indentation, so a statement written over several lines is not split; on an empty line, in
+/// place of it.  With the caret on a function's signature or closing brace, it
 /// goes at the start of the body.
 ///
 /// # Arguments
@@ -712,7 +763,8 @@ fn indented(code: &str, indent: &str) -> String {
 ///
 /// # Errors
 ///
-/// A [`RecipeError`] when the file has syntax errors, or the caret is not in a function.
+/// A [`RecipeError`] when the file has syntax errors, the caret is not in a function, or the file
+/// uses the name of a type the recipe needs for something else.
 pub fn plan(
     source: &str,
     caret: usize,
@@ -783,11 +835,20 @@ pub fn plan(
                 caret,
             )
         } else {
-            let caret = line_end + 1 + indent.len();
+            // After the whole statement the caret's line is in, at its first line's indentation.
+            let (indent, end) = match statement_lines(source, line_start) {
+                Some((start, end)) => match indentation(&source[start..end]) {
+                    "" => (format!("{function_indent}    "), end),
+                    indent => (indent.to_string(), end),
+                },
+                None => (indent, line_end),
+            };
+            let lines = indented(&code, &indent);
+            let caret = end + 1 + indent.len();
 
             (
                 Edit {
-                    range: line_end..line_end,
+                    range: end..end,
                     text: format!("\n{lines}"),
                 },
                 caret,
@@ -855,6 +916,19 @@ pub fn plan(
     }
 
     let written = imports::written_as(source, &paths);
+
+    // The recipe's code names each type by its short name, so the file must not use that name
+    // for something else, or import the type under another name.
+    if let Some((path, _)) = paths
+        .iter()
+        .zip(&written)
+        .find(|(path, w)| path.rsplit("::").next() != Some(w.text.as_str()))
+    {
+        return Err(RecipeError(format!(
+            "{module}.rs already uses the name of {path} for something else"
+        )));
+    }
+
     let needed: Vec<&str> = paths
         .iter()
         .zip(&written)

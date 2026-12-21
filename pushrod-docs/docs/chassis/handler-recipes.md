@@ -16,12 +16,12 @@ You may know what a handler should do but not how to say it in Rust and Pushrod.
 2. **Click Recipes…** on the tab strip, after the **Designer** and **Code** tabs, or choose **Form ▸ Recipes…**. The button shows only while the Code tab does. The menu command works from the Designer too, and switches to the Code tab.
 3. **Type in the search field** to narrow the list. A recipe is found when every word you type is in its title or its one-line summary, in any case. For example, `browser` finds *Open a URL*, and `file save` finds *Save a text area to a file*.
 4. **Select a recipe** to see what it does and its code.
-5. **Choose the widgets** it works on. Each placeholder in the code has a choice listing the form's named widgets of the right type, such as its labels for *Label*. If the form has none, the choice shows the recipe's own name for the widget, marked *(not on this form)*. The code then uses that name, and you can rename it later.
+5. **Choose the widgets** it works on. Each placeholder in the code has a choice listing the form's named widgets of the right type, such as its labels for *Label*. If the form has none, the choice shows the recipe's own name for the widget, marked *(not on this form)*. The code then uses that name, and you can rename it later. When a recipe has two placeholders of the same type, such as two fields, they start on different widgets: the form's first and second.
 6. **Click Insert** or press **Return**. **Escape** empties the search field, then closes the dialog.
 
 Insert does three things, as **one undo step**:
 
-- It puts the code **on new lines after the caret's line**, at that line's indentation; on an empty line, the code replaces it. With the caret on a function's signature, the code goes at the start of its body.
+- It puts the code **on new lines after the statement the caret is in**, at that statement's indentation, so a statement written over several lines is never split; on an empty line, the code replaces it. With the caret on a function's signature, the code goes at the start of its body.
 - It adds the **`use` lines** the code needs and the file lacks, after the file's other `use` lines.
 - It adds the **helper functions** the code calls, such as `widget_named`, at the end of the file. A helper the file already has is not added again.
 
@@ -36,7 +36,7 @@ flowchart LR
     widgets --> insert[Insert: code, use lines, helpers; one undo step]
 ```
 
-When the caret is outside every function, **Insert** is off and the dialog says *Put the caret inside a handler, then insert the recipe*. When the file has syntax errors, the dialog says to fix them first.
+When the caret is outside every function, **Insert** is off and the dialog says *Put the caret inside a handler, then insert the recipe*. When the file has syntax errors, the dialog says to fix them first. When the file already uses the name of a type the recipe needs for something else, such as `use std::cmp::Ordering;` for a recipe that needs the atomic `Ordering`, Insert is refused and the dialog names that type.
 
 ## How the code finds your widgets
 

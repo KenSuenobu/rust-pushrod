@@ -458,8 +458,9 @@ fn list_recipes(state: &mut ChassisState, cache: &mut WidgetCache) {
 ///
 /// * `cache` - The widget cache.
 /// * `choice` - The choice button.
-/// * `options` - Its new options; the first is selected.
-fn set_options(cache: &mut WidgetCache, choice: WidgetId, options: &[String]) {
+/// * `options` - Its new options.
+/// * `preferred` - The option to select; the last when there are fewer.
+fn set_options(cache: &mut WidgetCache, choice: WidgetId, options: &[String], preferred: usize) {
     let same = cache
         .get_as::<ChoiceButton>(choice)
         .is_some_and(|button| button.texts() == options);
@@ -479,7 +480,7 @@ fn set_options(cache: &mut WidgetCache, choice: WidgetId, options: &[String]) {
     }
 
     if let Some(button) = cache.get_as_mut::<ChoiceButton>(choice) {
-        button.set_selected((!options.is_empty()).then_some(0));
+        button.set_selected((!options.is_empty()).then(|| preferred.min(options.len() - 1)));
     }
 }
 
@@ -540,7 +541,16 @@ fn show_recipe(state: &mut ChassisState, cache: &mut WidgetCache) {
             ids.labels[slot],
             &placeholder.map_or_else(String::new, |p| capitalized(&p.name)),
         );
-        set_options(cache, ids.choices[slot], &options);
+        // Placeholders of the same type start on different widgets, so that two fields are not
+        // both the form's first one.
+        let preferred = recipe.map_or(0, |r| {
+            r.widgets[..slot.min(r.widgets.len())]
+                .iter()
+                .filter(|w| placeholder.is_some_and(|p| p.type_name == w.type_name))
+                .count()
+        });
+
+        set_options(cache, ids.choices[slot], &options, preferred);
 
         for id in [ids.labels[slot], ids.choices[slot]] {
             if let Some(widget) = cache.get_mut(id) {

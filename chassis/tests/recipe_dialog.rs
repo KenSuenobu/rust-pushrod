@@ -362,6 +362,37 @@ fn placeholders_offer_the_forms_widgets_and_insert_fills_them_in() {
 }
 
 #[test]
+fn placeholders_of_the_same_type_start_on_different_widgets() {
+    let mut f = Fixture::new();
+
+    f.open_handler();
+    f.run(Command::Recipes);
+    f.pick("Clear the fields");
+
+    let ids = f.state.ids.recipes;
+
+    for (slot, &choice) in ids.choices.iter().enumerate().take(2) {
+        assert_eq!(f.options(slot), ["NameField", "EmailField"]);
+
+        let selected = f
+            .engine
+            .widgets()
+            .get_as::<ChoiceButton>(choice)
+            .unwrap()
+            .selected();
+
+        assert_eq!(selected, Some(slot));
+    }
+
+    let preview = f.code_of(ids.preview);
+
+    assert!(
+        preview.contains("[\"NameField\", \"EmailField\"]"),
+        "{preview}"
+    );
+}
+
+#[test]
 fn a_placeholder_with_no_widget_on_the_form_uses_its_fallback() {
     let mut f = Fixture::new();
 

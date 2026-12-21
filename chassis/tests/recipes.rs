@@ -401,6 +401,70 @@ fn a_recipe_goes_into_the_handler_at_the_caret() {
 }
 
 #[test]
+fn recipes_inserted_in_a_row_do_not_split_a_statement() {
+    let names = vec!["on_a_clicked".to_string()];
+    let message = recipe("show_message");
+    let label = recipe("set_label_text");
+    let choice = ["StatusLabel".to_string()];
+    let helpers = &library().helpers;
+    let mut source = stubs(&names);
+    let mut caret = body_caret(&source, "on_a_clicked").unwrap();
+
+    // Each insert leaves the caret on the first line of a statement over several lines.
+    for (recipe, choices) in [(message, &[][..]), (label, &choice[..]), (message, &[][..])] {
+        let made = plan(&source, caret, recipe, FORM, choices, helpers).unwrap();
+
+        source = apply(&source, &made);
+        caret = made.caret;
+    }
+
+    let mut parser = tree_sitter::Parser::new();
+
+    parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .unwrap();
+    assert!(
+        !parser.parse(&source, None).unwrap().root_node().has_error(),
+        "{source}"
+    );
+    assert_eq!(source.matches("ui.alert(").count(), 2);
+    assert_eq!(source.matches("label.set_text(\"Ready\"").count(), 1);
+
+    // On a later line of a statement, after the whole statement, at its indentation.
+    let quit = recipe("close_window");
+    let source = "fn f() {\n    let a = g(\n        1,\n    );\n    b();\n}\n";
+    let made = plan(source, source.find("1,").unwrap(), quit, FORM, &[], &[]).unwrap();
+
+    assert_eq!(
+        apply(source, &made),
+        "fn f() {\n    let a = g(\n        1,\n    );\n    ui.quit();\n    b();\n}\n"
+    );
+}
+
+#[test]
+fn a_recipe_whose_type_name_the_file_uses_otherwise_is_refused() {
+    let names = vec!["on_a_clicked".to_string()];
+    let source = stubs(&names).replace(
+        "use pushrod::engine::Ui;\n",
+        "use pushrod::engine::Ui;\nuse std::cmp::Ordering;\n",
+    );
+    let caret = body_caret(&source, "on_a_clicked").unwrap();
+    let timer = recipe("start_stop_timer");
+    let error = plan(&source, caret, timer, FORM, &[], &library().helpers).unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "test_form.rs already uses the name of std::sync::atomic::Ordering for something else"
+    );
+
+    // Imported already under its own name, it is fine.
+    let source = source.replace("std::cmp::Ordering", "std::sync::atomic::Ordering");
+    let caret = body_caret(&source, "on_a_clicked").unwrap();
+
+    assert!(plan(&source, caret, timer, FORM, &[], &library().helpers).is_ok());
+}
+
+#[test]
 fn use_lines_and_helpers_are_added_once() {
     let names = vec!["on_a_clicked".to_string(), "on_b_clicked".to_string()];
     let label = recipe("set_label_text");
