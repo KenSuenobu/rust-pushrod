@@ -2445,6 +2445,48 @@ def system_notifications():
     b.text(112, 50, "Sync Tool", DARK, 12); b.text(112, 70, "Sync finished", BLACK, 13); b.text(112, 108, "drawn by the operating system", WHITE, 11)
     return [("Window visible: ui.notify() shows a toast", a, "ToastShown"), ("Window hidden: the same call uses the system's notification", b, "NotificationSent")]
 
+@sb("chassis-icon-picker", 1)
+def chassis_icon_picker():
+    """The inspector's icon picker (#623): search, a flat grid of icons, names on hover."""
+    def mark(c, x, y, i):
+        # Stand-ins for the icons: one-weight lines and plain fills.
+        fx, fy = x + 12, y + 12
+        kind = i % 6
+        if kind == 0: c.rect(fx, fy, 16, 16, fill=None)
+        elif kind == 1: c.line(fx + 8, fy, fx + 8, fy + 16, width=2); c.line(fx, fy + 8, fx + 16, fy + 8, width=2)
+        elif kind == 2: c.tri(fx, fy, 16, "right")
+        elif kind == 3: c.ellipse(fx, fy, 16, 16, outline=BLACK, width=2)
+        elif kind == 4: c.line(fx, fy + 4, fx + 16, fy + 4, width=2); c.line(fx, fy + 12, fx + 16, fy + 12, width=2)
+        else: c.tri(fx, fy, 16, "down")
+
+    def dialog(search="", count=22, hover=None, tip=None, page="1 / 1"):
+        c = C(384, 352, bg=WHITE)
+        c.rect(0, 0, 384, 352, fill=WHITE)
+        c.text(16, 10, "Choose an icon for SaveButton")
+        c.field(16, 40, 352, search, placeholder="Search icons", h=26, focused=True)
+        for i in range(count):
+            x, y = 16 + (i % 8) * 44, 76 + (i // 8) * 44
+            c.rect(x, y, 40, 40, fill=WHITE)
+            mark(c, x, y, i)
+        if count == 0:
+            c.text(16, 80, "No icon matches", DARK, 13)
+        c.button(16, 308, 64, 28, "None")
+        c.button(108, 308, 32, 28, "<", disabled=page == "1 / 1")
+        c.ctext(144, 308, 64, 28, page, DARK, 13)
+        c.button(212, 308, 32, 28, ">", disabled=page == "1 / 1")
+        c.button(304, 308, 64, 28, "Cancel")
+        if hover is not None:
+            x, y = 16 + (hover % 8) * 44 + 24, 76 + (hover // 8) * 44 + 28
+            c.pointer(x, y)
+            w = int(c.tw(tip, 12)) + 12
+            c.rect(x + 8, y + 20, w, 20, fill=WHITE)
+            c.text(x + 14, y + 21, tip, BLACK, 12)
+        return c
+
+    return [("The picker: the bundled set and the project's lists", dialog(count=24, page="1 / 1"), None),
+            ("Hover shows a name", dialog(count=24, hover=2, tip="save (bundled)"), None),
+            ("Search narrows the grid", dialog(search="arrow", count=4), "a click sets the property")]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

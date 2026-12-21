@@ -49,6 +49,7 @@
 pub mod editors;
 pub mod events;
 pub mod grid;
+pub mod icon_picker;
 pub mod names;
 
 use pushrod::appearance::StateStyle;

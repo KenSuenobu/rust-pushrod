@@ -119,7 +119,8 @@ Each kind of property has its own editor, and only a valid value can be applied.
 | Enumerations (`cursor`, alignments) | A choice button | One of the listed names |
 | Colors | A swatch and a hex field | `#RRGGBB`, or `#RRGGBBAA` when not opaque |
 | Fonts (`font`) | A choice button | A registered font at a listed size, such as `Open Sans 14` |
-| Images and icons (`image`, `icon`, `path`, `selected_image`, ...) | A choice button | `@images.NAME` or `@icons.NAME`: the project's images, then its icons |
+| Icons (`icon`, a name ending in `_icon`, and an Image Button's `image`) | The [icon picker](#the-icon-picker) | `icon:NAME`, `@images.NAME`, `@icons.NAME`, or nothing |
+| Other images (`path`, `selected_image`, ...) | A choice button | `@images.NAME` or `@icons.NAME`: the project's images, then its icons |
 
 The behavior flags are the widget's `behavior` property, one check box per flag: **Default** is activated by Return, **Cancel** by Escape, **Toggle** stays pressed after a click, and so on.
 
@@ -128,7 +129,7 @@ The behavior flags are the widget's `behavior` property, one check box per flag:
 Text and images can refer to a project resource instead of holding a value:
 
 - Type `@strings.OK_TEXT` in a text value to use the string `OK_TEXT`. The form shows the string's text, and follows it when the string changes in the **Strings** editor. A name that isn't one of the project's strings is marked and not applied. Type plain text to stop using the string.
-- Choose `@images.LOGO` or `@icons.SAVE` for an image value to use that image or icon's picture.
+- Choose `@images.LOGO` or `@icons.SAVE` for an image value to use that image or icon's picture, from its list or in the icon picker.
 
 The resource file stores the resource's ID, so renaming the resource keeps the reference. The grid shows the reference (`@strings.OK_TEXT`), and the form shows what it refers to.
 
@@ -141,6 +142,30 @@ flowchart LR
     ref -->|plain value| value[Stored as the value]
     id --> surface[The form shows the string or picture]
     value --> surface
+```
+
+### The icon picker
+
+Click an icon property, such as an Image Button's `image`, to choose its picture from a grid. There is no name to type.
+
+![The icon picker open over the Chassis window: a search field above a grid of the bundled icons, the pointer on the save icon with the tooltip save (bundled), and the None, previous, next, and Cancel buttons](/img/screenshots/chassis-icon-picker.png)
+
+- The grid lists the icons of the project's [image lists](../forms/image-lists-and-icons.md), then the bundled `pushrod-icons` set, then the project's images and icons that have a picture. **Rest the pointer** on one to see its name.
+- **Search icons** narrows the grid to names that contain what you type, ignoring case. The `<` and `>` buttons turn the pages.
+- **Click an icon** to set the property. The form shows it at once.
+- **None** clears the property. **Cancel**, or Escape, changes nothing.
+
+Choosing a **bundled** icon adds it to the project's image list `ICONS` (16 pixels, monochrome), which is made if there is none, with its 1x and 2x images `ICON_SAVE` and `ICON_SAVE_2X`. Only the icons you choose are added, and choosing one again adds nothing. Choosing another icon leaves the earlier one in the list, because your code may name it. If `ICONS` is a list of another size or colors, `ICONS_2` is used; if a list already has a different `save`, the icon is added as `save-2`.
+
+The property holds `icon:save`, and the form loader installs the file's image lists, so your application shows the icon without any code. The pick is one step for **Undo** and **Redo**, including what it added to the project.
+
+```mermaid
+flowchart LR
+    click[Click the icon property] --> grid[Search the grid]
+    grid -->|bundled icon| list[Added to the ICONS image list]
+    grid -->|list icon, image, or None| set[Property set]
+    list --> set
+    set --> form[The form shows the icon]
 ```
 
 ### Layout sections
@@ -187,4 +212,4 @@ The property grid lives in `chassis::inspector::grid`, built on the extra-widget
 
 Names live in `chassis::inspector::names`. `check_name` says whether a widget can have a name, `NameEditor` is the text editor registered on the grid as `NAME_EDITOR`, and `rename` pushes a `RenameWidget`, the undo step that changes the ID symbol and the handlers.
 
-The typed editors live in `chassis::inspector::editors`. `editor_of` chooses each row's `PropertyEditor` from the property and the resource file's names (`ResourceNames`); `flag_rows` lists the behavior flags (`FLAGS`); `Reference` reads, checks, and stores `@strings.`, `@images.`, and `@icons.` references; and `ResourceTextEditor` is the text editor registered on the grid as `TEXT_EDITOR`. The grid itself marks values that aren't valid (`PropertyGrid::invalid`) and provides the drag value editor (`PropertyEditor::Drag`).
+The typed editors live in `chassis::inspector::editors`. `editor_of` chooses each row's `PropertyEditor` from the property and the resource file's names (`ResourceNames`); `flag_rows` lists the behavior flags (`FLAGS`); `Reference` reads, checks, and stores `@strings.`, `@images.`, and `@icons.` references; and `ResourceTextEditor` is the text editor registered on the grid as `TEXT_EDITOR`. Icon properties use the grid's `PropertyEditor::Picker` instead: `chassis::inspector::icon_picker` holds the dialog, `is_icon_property`, `choices`, and `add_bundled`. The grid itself marks values that aren't valid (`PropertyGrid::invalid`) and provides the drag value editor (`PropertyEditor::Drag`).
