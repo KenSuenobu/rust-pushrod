@@ -445,6 +445,8 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Documentation.** `pushrod-docs/docs/chassis/overview.md` ("Chassis overview", Chassis group, update).
 
+**Status:** done (#200). `chassis/src/settings.rs` saves `settings.json` in the user's configuration folder (`CHASSIS_CONFIG_DIR` overrides it): window size, pane sizes and collapsed state, the last project, the recent projects (**File ▸ Open Recent**, eight at most), and each project's open form and active tab. The window's position is not saved (Pushrod's backend opens windows centered). Tests in `chassis/tests/settings.rs`. Docs: `pushrod-docs/docs/chassis/overview.md`.
+
 ### 1.6: Find in project
 
 *Issue [#216](https://github.com/KenSuenobu/rust-pushrod/issues/216) · Chassis v2*

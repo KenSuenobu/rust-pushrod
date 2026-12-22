@@ -562,6 +562,9 @@ impl Command {
 pub enum MenuEntry {
     /// A command's item.
     Item(Command),
+    /// The **Open Recent** submenu, which lists the recent projects
+    /// ([`settings`](crate::settings)).
+    Recent,
     /// A separator line.
     Separator,
 }
@@ -569,7 +572,7 @@ pub enum MenuEntry {
 /// The menu bar: each menu's title and its entries, left to right.
 pub const MENUS: [(&str, &[MenuEntry]); 7] = {
     use Command::*;
-    use MenuEntry::{Item, Separator};
+    use MenuEntry::{Item, Recent, Separator};
 
     [
         (
@@ -577,6 +580,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
             &[
                 Item(New),
                 Item(Open),
+                Recent,
                 Item(NewFormFromStruct),
                 Item(Save),
                 Separator,
