@@ -48,12 +48,17 @@ fn main() {
 /// [`chassis::cli::EXIT_OK`], or [`chassis::cli::EXIT_FAILURE`] with the error printed if the
 /// window could not be opened.
 fn open_window() -> i32 {
-    let mut engine = Engine::new(chassis::app::window_size(), 30);
-    let mut window = WindowSettings::new(chassis::app::TITLE, chassis::app::window_size());
+    let settings = chassis::settings::Settings::load();
+    let window_size = chassis::settings::opening_size(&settings);
+    let mut engine = Engine::new(window_size, 30);
+    let mut window = WindowSettings::new(chassis::app::TITLE, window_size);
 
     window.resizable = true;
 
-    let state = chassis::app::build(&mut engine);
+    let mut state = chassis::app::build(&mut engine);
+
+    state.settings = settings;
+    chassis::app::restore_session(&mut state, &mut engine);
 
     match pushrod_sdl2::run(engine, window, state) {
         Ok(state) => {

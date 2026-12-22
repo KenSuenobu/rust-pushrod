@@ -374,7 +374,7 @@ fn the_form_menu_holds_the_align_size_and_distribute_commands() {
         .iter()
         .filter_map(|entry| match entry {
             chassis::commands::MenuEntry::Item(command) => Some(command.label()),
-            chassis::commands::MenuEntry::Separator => None,
+            chassis::commands::MenuEntry::Separator | chassis::commands::MenuEntry::Recent => None,
         })
         .collect();
 

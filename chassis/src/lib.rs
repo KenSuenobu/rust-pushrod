@@ -35,6 +35,7 @@ pub mod output_panel;
 pub mod project;
 pub mod project_drawer;
 pub mod resource_commands;
+pub mod settings;
 pub mod workspace;
 
 pub use project::{Handler, Ownership, Project, ProjectError};
