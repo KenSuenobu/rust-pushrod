@@ -10,7 +10,7 @@ Chassis's MVP, v2 and v3 make it a complete tool. Version 4 is what makes it a t
 
 **Interface** is the resource construction kit that Shift, a German software company, made for the Atari ST from 1991. It isn't an Atari product. This roadmap takes ideas from it, and from Visual Basic and Delphi, but no names or artwork.
 
-**Status:** proposed for review, 2026-12-22. No issues are filed yet. When approved, issues are filed as `<prefix>: [epic.issue] Title`, with the labels in each table plus a new `chassis-v4` label, in a new **Chassis v4** milestone. They come after Chassis v3 in the [Order of Execution](OOE.md). Phase V4.1 needs little from v3 (each issue names what it needs), so any of it can be moved forward.
+**Status:** approved 2026-12-22, and its issues were created the same day, with the label `chassis-v4` in the milestone **Chassis v4**. They are Part 18 of the [Order of Execution](OOE.md), after Chassis v3. **The form importers (27.1, 27.2, 27.3, 27.5) are part of Chassis v2**: they need only the finished form designer.
 
 ## Principles
 
@@ -24,12 +24,12 @@ Chassis's MVP, v2 and v3 make it a complete tool. Version 4 is what makes it a t
 
 ## MVP Definition
 
-With the Chassis v4 MVP (19 of 45 issues), a developer can:
+With the Chassis v4 MVP (21 of 46 issues), a developer can:
 
 1. Open a Visual Basic, Delphi, Lazarus or GEM form in Chassis and see what came across (27.1 to 27.3, 27.5).
 2. Rewind a running program and find the event that changed a value (26.1, 26.2).
 3. Give a command-line tool a window (27.6).
-4. Protect, sort, find and restyle widgets with one command each (23.1, 23.2, 23.5, 23.6, 23.8, 23.11).
+4. Protect, find and restyle widgets with one command each, and arrange them in an outline: what is on top, what is inside what, and where Tab goes (23.1, 23.2, 23.5, 23.6, 23.8, 23.10, 23.11, 23.14).
 5. See how the forms connect, and see a handler as a diagram (24.1, 25.3).
 6. Use a formula as a property (25.1, 25.2).
 7. Build with a tree table and a message list (28.1, 28.2).
@@ -40,48 +40,50 @@ Epic numbers carry on from Chassis v3.
 
 | Epic | Title | Issues | MVP issues |
 |---|---|---|---|
-| 23 | [Designer comforts: Interface, Visual Basic and Delphi](#epic-23-designer-comforts-interface-visual-basic-and-delphi) | 13 | 6 |
-| 24 | [Design the whole application](#epic-24-design-the-whole-application) | 3 | 1 |
-| 25 | [Logic without much code: formulas and flow](#epic-25-logic-without-much-code-formulas-and-flow) | 4 | 3 |
-| 26 | [Rewind: look back at what the program did](#epic-26-rewind-look-back-at-what-the-program-did) | 4 | 2 |
-| 27 | [Bring what you have](#epic-27-bring-what-you-have) | 7 | 5 |
-| 28 | [More widgets for real applications](#epic-28-more-widgets-for-real-applications) | 9 | 2 |
-| 29 | [Finished applications](#epic-29-finished-applications) | 5 | 0 |
-| | **Total** | **45** | **19** |
+| 23 | [Designer comforts: Interface, Visual Basic and Delphi](#epic-23-designer-comforts-interface-visual-basic-and-delphi-895) | 14 | 8 |
+| 24 | [Design the whole application](#epic-24-design-the-whole-application-896) | 3 | 1 |
+| 25 | [Logic without much code: formulas and flow](#epic-25-logic-without-much-code-formulas-and-flow-897) | 4 | 3 |
+| 26 | [Rewind: look back at what the program did](#epic-26-rewind-look-back-at-what-the-program-did-898) | 4 | 2 |
+| 27 | [Bring what you have](#epic-27-bring-what-you-have-899) | 7 | 5 |
+| 28 | [More widgets for real applications](#epic-28-more-widgets-for-real-applications-900) | 9 | 2 |
+| 29 | [Finished applications](#epic-29-finished-applications-901) | 5 | 0 |
+| | **Total** | **46** | **21** |
 
-## Epic 23: Designer comforts: Interface, Visual Basic and Delphi
+## Epic 23: Designer comforts: Interface, Visual Basic and Delphi ([#895](https://github.com/KenSuenobu/rust-pushrod/issues/895))
 
 **Problem.** Chassis already snaps, aligns, distributes, sizes alike and sets the Tab order. What the classic designers still do better is the small, constant work: protecting a finished layout, placing ten of the same thing, keeping your own widgets at hand, finding things, and drawing an icon without leaving the program.
 
-**Scope.** Thirteen small tools. Each one works alone, is one undo step, and adds a menu command rather than a new mode wherever it can.
+**Scope.** Fourteen small tools. Each one works alone, is one undo step, and adds a menu command rather than a new mode wherever it can.
 
 ```mermaid
 flowchart LR
   P["Place"] --> A["23.2 keep a tool"] & B["23.3 my palette"] & R["23.4 repeated widgets"]
   T["Tidy"] --> S["23.5 sort"] & K["23.6 copy the look"] & C["23.7 change type"]
   F["Find"] --> I["23.8 find"] & W["23.9 where used"] & O["23.10 outline"]
+  Z["Order"] --> TO["23.14 Tab order apart"] --> O
   G["Protect and finish"] --> LK["23.1 lock and hide"] & M["23.11 shortcut check"] & Q["23.12 start position"] & N["23.13 icon painter"]
 ```
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [23.1](#231-lock-and-hide-widgets-while-designing) | Lock and hide widgets while designing | Lock finished widgets so a stray drag can't move them, and hide a container to work on what is under it. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/selection.rs`, `structure.rs`, `context_menu.rs`, `docs/mockups`, `pushrod-docs` |
-| [23.2](#232-keep-a-palette-tool-to-place-several-widgets) | Keep a palette tool to place several widgets | Hold Shift while choosing a widget, and every click places another until Escape. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/palette.rs`, `placement.rs`, `docs/mockups`, `pushrod-docs` |
-| [23.3](#233-my-palette-save-widgets-as-a-template) | My palette: save widgets as a template | Select widgets you have set up, name them, and they appear in the palette for every project. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/M` | Y | N | V4.2 | M | `chassis/src/designer/palette.rs`, `templates.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [23.4](#234-repeated-widgets-with-one-handler) | Repeated widgets with one handler | Turn a widget into a row or grid of numbered copies that share one handler, which is told which one was used. | `chassis`, `chassis-v4`, `designer`, `events`, `codegen`, `size/M` | N | N | V4.2 | M | `chassis/src/designer/repeat.rs (new)`, `chassis/src/code/handlers.rs`, `docs/mockups`, `pushrod-docs` |
-| [23.5](#235-sort-widgets-by-position) | Sort widgets by position | Put a container's widgets in order, top to bottom or left to right, and take the Tab order from it. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/structure.rs`, `docs/mockups`, `pushrod-docs` |
-| [23.6](#236-copy-the-look-of-a-widget) | Copy the look of a widget | Copy one widget's appearance and paste it onto others, without touching their text, names or events. | `chassis`, `chassis-v4`, `designer`, `inspector`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/history.rs`, `chassis/src/inspector/grid.rs`, `docs/mockups`, `pushrod-docs` |
-| [23.7](#237-change-a-widget-into-another-type) | Change a widget into another type | Turn a combo box into a list, or a text field into a text area, and keep its name, place, events and matching properties. | `chassis`, `chassis-v4`, `designer`, `codegen`, `size/M` | Y | N | V4.2 | M | `chassis/src/designer/convert.rs (new)`, `chassis/src/code/sync.rs`, `docs/mockups`, `pushrod-docs` |
-| [23.8](#238-find-widgets-and-resources) | Find widgets and resources | One search box for widget names, text, handlers and resources in the whole project. | `chassis`, `chassis-v4`, `usability`, `resources`, `size/S` | Y | Y | V4.1 | S | `chassis/src/project_drawer.rs`, `find.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [23.9](#239-where-is-this-used) | Where is this used? | List everything that reads, sets or shows a widget or resource: handlers, bindings, behaviors and forms. | `chassis`, `chassis-v4`, `codegen`, `usability`, `size/M` | Y | N | V4.2 | M | `chassis/src/editors/references.rs`, `chassis/src/code/view.rs`, `docs/mockups`, `pushrod-docs` |
-| [23.10](#2310-form-outline) | Form outline | A tree of the form's containers and widgets, for selecting, reordering and moving them. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/M` | N | N | V4.2 | M | `chassis/src/designer/outline.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [23.11](#2311-shortcut-and-mnemonic-check) | Shortcut and mnemonic check | Warn when two menu items or buttons use the same key, and offer free ones. | `chassis`, `chassis-v4`, `designer`, `accessibility`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/shortcut_check.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [23.12](#2312-start-position-picker) | Start position picker | Drag a small picture of the window on a small picture of a screen to say where a form opens. | `chassis`, `chassis-v4`, `designer`, `inspector`, `usability`, `size/S` | Y | N | V4.2 | S | `chassis/src/inspector/start_position.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [23.13](#2313-icon-painter) | Icon painter | Draw and touch up icons inside Chassis: pencil, line, box, circle, fill, mirror, shift, and trim to size. | `chassis`, `chassis-v4`, `resources`, `ui`, `size/M` | Y | N | V4.3 | M | `chassis/src/editors/icon_painter.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [23.1](#231-lock-and-hide-widgets-while-designing) ([#902](https://github.com/KenSuenobu/rust-pushrod/issues/902)) | Lock and hide widgets while designing | Lock finished widgets so a stray drag can't move them, and hide a container to work on what is under it. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/selection.rs`, `structure.rs`, `context_menu.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.2](#232-keep-a-palette-tool-to-place-several-widgets) ([#903](https://github.com/KenSuenobu/rust-pushrod/issues/903)) | Keep a palette tool to place several widgets | Hold Shift while choosing a widget, and every click places another until Escape. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/palette.rs`, `placement.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.3](#233-my-palette-save-widgets-as-a-template) ([#904](https://github.com/KenSuenobu/rust-pushrod/issues/904)) | My palette: save widgets as a template | Select widgets you have set up, name them, and they appear in the palette for every project. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/M` | Y | N | V4.2 | M | `chassis/src/designer/palette.rs`, `templates.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [23.4](#234-repeated-widgets-with-one-handler) ([#905](https://github.com/KenSuenobu/rust-pushrod/issues/905)) | Repeated widgets with one handler | Turn a widget into a row or grid of numbered copies that share one handler, which is told which one was used. | `chassis`, `chassis-v4`, `designer`, `events`, `codegen`, `size/M` | N | N | V4.2 | M | `chassis/src/designer/repeat.rs (new)`, `chassis/src/code/handlers.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.5](#235-set-the-tab-order-from-widget-positions) ([#906](https://github.com/KenSuenobu/rust-pushrod/issues/906)) | Set the Tab order from widget positions | Set a container's Tab order from where its widgets are: top to bottom, or left to right. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/structure.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.6](#236-copy-the-look-of-a-widget) ([#907](https://github.com/KenSuenobu/rust-pushrod/issues/907)) | Copy the look of a widget | Copy one widget's appearance and paste it onto others, without touching their text, names or events. | `chassis`, `chassis-v4`, `designer`, `inspector`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/history.rs`, `chassis/src/inspector/grid.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.7](#237-change-a-widget-into-another-type) ([#908](https://github.com/KenSuenobu/rust-pushrod/issues/908)) | Change a widget into another type | Turn a combo box into a list, or a text field into a text area, and keep its name, place, events and matching properties. | `chassis`, `chassis-v4`, `designer`, `codegen`, `size/M` | Y | N | V4.2 | M | `chassis/src/designer/convert.rs (new)`, `chassis/src/code/sync.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.8](#238-find-widgets-and-resources) ([#909](https://github.com/KenSuenobu/rust-pushrod/issues/909)) | Find widgets and resources | One search box for widget names, text, handlers and resources in the whole project. | `chassis`, `chassis-v4`, `usability`, `resources`, `size/S` | Y | Y | V4.1 | S | `chassis/src/project_drawer.rs`, `find.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [23.9](#239-where-is-this-used) ([#910](https://github.com/KenSuenobu/rust-pushrod/issues/910)) | Where is this used? | List everything that reads, sets or shows a widget or resource: handlers, bindings, behaviors and forms. | `chassis`, `chassis-v4`, `codegen`, `usability`, `size/M` | Y | N | V4.2 | M | `chassis/src/editors/references.rs`, `chassis/src/code/view.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.10](#2310-form-outline-arrange-restack-and-nest-widgets) ([#911](https://github.com/KenSuenobu/rust-pushrod/issues/911)) | Form outline: arrange, restack and nest widgets | A tree of the form's containers and widgets, listed front to back: drag to change what is drawn on top, or to move a widget into another container. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/M` | N | Y | V4.1 | M | `chassis/src/designer/outline.rs (new)`, `structure.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.11](#2311-shortcut-and-mnemonic-check) ([#912](https://github.com/KenSuenobu/rust-pushrod/issues/912)) | Shortcut and mnemonic check | Warn when two menu items or buttons use the same key, and offer free ones. | `chassis`, `chassis-v4`, `designer`, `accessibility`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/shortcut_check.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [23.12](#2312-start-position-picker) ([#913](https://github.com/KenSuenobu/rust-pushrod/issues/913)) | Start position picker | Drag a small picture of the window on a small picture of a screen to say where a form opens. | `chassis`, `chassis-v4`, `designer`, `inspector`, `usability`, `size/S` | Y | N | V4.2 | S | `chassis/src/inspector/start_position.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [23.13](#2313-icon-painter) ([#914](https://github.com/KenSuenobu/rust-pushrod/issues/914)) | Icon painter | Draw and touch up icons inside Chassis: pencil, line, box, circle, fill, mirror, shift, and trim to size. | `chassis`, `chassis-v4`, `resources`, `ui`, `size/M` | Y | N | V4.3 | M | `chassis/src/editors/icon_painter.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [23.14](#2314-tab-order-separate-from-drawing-order) ([#915](https://github.com/KenSuenobu/rust-pushrod/issues/915)) | Tab order separate from drawing order | Let a form keep its Tab order apart from the order its widgets are drawn in, so restacking never moves the Tab key. | `chassis-v4`, `forms`, `core`, `accessibility`, `size/S` | Y | Y | V4.1 | S | `src/form/`, `src/focus.rs`, `docs/FORM_FORMAT.md`, `chassis/src/designer/structure.rs`, `docs/mockups`, `pushrod-docs` |
 
 ### 23.1: Lock and hide widgets while designing
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#902](https://github.com/KenSuenobu/rust-pushrod/issues/902) · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** One careless drag spoils a finished layout, and a widget under another can't be reached. Delphi's Lock Controls and the Hide and Unhide commands of Interface solve these.
 
@@ -105,7 +107,7 @@ flowchart LR
 
 ### 23.2: Keep a palette tool to place several widgets
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#903](https://github.com/KenSuenobu/rust-pushrod/issues/903) · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** A form with eight labels needs eight trips to the palette, because a placement ends after one widget.
 
@@ -129,7 +131,7 @@ flowchart LR
 
 ### 23.3: My palette: save widgets as a template
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
+**Issue:** [#904](https://github.com/KenSuenobu/rust-pushrod/issues/904) · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** People build the same address block or OK/Cancel row again and again. Interface let users add their own objects to its object box, and Delphi has component templates.
 
@@ -153,7 +155,7 @@ flowchart LR
 
 ### 23.4: Repeated widgets with one handler
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **N**
+**Issue:** [#905](https://github.com/KenSuenobu/rust-pushrod/issues/905) · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **N**
 
 **Problem Statement.** A calculator or a game board needs many near-identical buttons. Visual Basic's control arrays gave them one name, one handler and an index; in Chassis each needs its own handler.
 
@@ -175,25 +177,25 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-### 23.5: Sort widgets by position
+### 23.5: Set the Tab order from widget positions
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#906](https://github.com/KenSuenobu/rust-pushrod/issues/906) · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Widgets keep the order they were added in, so after moving things around the Tab order jumps about and has to be clicked in by hand. Interface has a Sort command for this.
 
 **Solution / Scope.**
 
-- **Form > Sort Children**: by rows (top to bottom, then left to right), by columns, and reversed. Clicking by hand stays available in Tab Order mode.
+- **Form > Tab Order by Position**: by rows (top to bottom, then left to right), by columns, and reversed. Clicking by hand stays available in Tab Order mode.
 - Shows the resulting numbers before applying them.
-- Overlapping widgets keep their front-to-back order.
+- Only the Tab order changes (23.14); what is drawn on top stays the same.
 
 **Acceptance Criteria.**
 
 - A shuffled two-column form gets the expected Tab order in one command
-- Overlapping widgets look the same afterwards
+- The drawing order doesn't change
 - One undo step
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: none.
+**Parallelism / Dependencies.** Parallelizable. Depends on: 23.14.
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -201,7 +203,7 @@ flowchart LR
 
 ### 23.6: Copy the look of a widget
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#907](https://github.com/KenSuenobu/rust-pushrod/issues/907) · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Making five buttons match means setting the same font, colors, border and size five times.
 
@@ -225,7 +227,7 @@ flowchart LR
 
 ### 23.7: Change a widget into another type
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
+**Issue:** [#908](https://github.com/KenSuenobu/rust-pushrod/issues/908) · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Changing your mind about a widget means deleting it and losing its name, properties, bindings and handlers.
 
@@ -250,7 +252,7 @@ flowchart LR
 
 ### 23.8: Find widgets and resources
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#909](https://github.com/KenSuenobu/rust-pushrod/issues/909) · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** In a project with twenty forms, there's no way to ask where the `Save` button is.
 
@@ -274,7 +276,7 @@ flowchart LR
 
 ### 23.9: Where is this used?
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
+**Issue:** [#910](https://github.com/KenSuenobu/rust-pushrod/issues/910) · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Renaming or deleting is a guess unless you can see what depends on it. Resources already list their uses; widgets don't.
 
@@ -296,25 +298,29 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-### 23.10: Form outline
+### 23.10: Form outline: arrange, restack and nest widgets
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **N**
+**Issue:** [#911](https://github.com/KenSuenobu/rust-pushrod/issues/911) · `chassis:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **N**
 
-**Problem Statement.** The breadcrumb shows the way to one widget. In a deeply nested form it doesn't show the whole, and moving a widget into another container by dragging on the surface is fiddly. Delphi's Structure view does both.
+**Problem Statement.** Bring to Front and Send to Back only go all the way, nothing shows which widget is on top, and a covered widget is hard to reach. The breadcrumb shows the way to one widget, not the whole form. Delphi's Structure view shows the nesting, and drawing programs show the stacking.
 
 **Solution / Scope.**
 
-- An optional panel, **off by default**, so the simple window stays simple. The breadcrumb stays.
-- Selection follows both ways. Dragging a row moves the widget to that container and position.
-- Rows show the lock and hide marks (23.1) and any problem found on the widget.
+- An optional panel, **closed by default**, so the simple window stays simple. The breadcrumb stays.
+- Each container lists its widgets **front to back**: the top row is drawn last, over the others. Dragging a row up or down restacks it; dragging it onto a container moves it inside, and it keeps its place on the form.
+- **Bring Forward** and **Send Backward**, one step at a time, join Bring to Front and Send to Back, in the outline and in the menus.
+- Selection follows both ways, so a covered widget can be selected here. Several rows can be selected and dragged together.
+- Each row shows the widget's type and name, its lock and hide marks (23.1), its position in the Tab order, and a mark when another widget covers it completely. F2 renames.
+- In a layout, order decides position, not stacking: there the rows are listed in layout order, and the panel says so.
 
 **Acceptance Criteria.**
 
-- Selecting in either place selects in the other
-- Dragging changes container and order in one undo step
-- Closed by default in a new workspace
+- Dragging a row changes what is drawn on top, and leaves the Tab order alone
+- Moving a widget to another container keeps its place on the form
+- A completely covered widget is marked and can be selected
+- Everything works from the keyboard, and each change is one undo step
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) Tree view, 23.1.
+**Parallelism / Dependencies.** Not parallelizable. Depends on: [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) Tree view, 23.1, 23.14.
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -322,7 +328,7 @@ flowchart LR
 
 ### 23.11: Shortcut and mnemonic check
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#912](https://github.com/KenSuenobu/rust-pushrod/issues/912) · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Two commands on Ctrl+D, or two buttons with the same underlined letter, only show up when a user complains. Interface flags duplicate shortcuts while you design.
 
@@ -346,7 +352,7 @@ flowchart LR
 
 ### 23.12: Start position picker
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.2** · MVP **N** · Parallel **Y**
+**Issue:** [#913](https://github.com/KenSuenobu/rust-pushrod/issues/913) · `chassis:` · Complexity **S** · Phase **V4.2** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Where a window opens is a pair of numbers in most tools. Visual Basic's Form Layout window made it a picture.
 
@@ -368,7 +374,7 @@ flowchart LR
 
 ### 23.13: Icon painter
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#914](https://github.com/KenSuenobu/rust-pushrod/issues/914) · `chassis:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** The icon page puts an icon together from images, but the images must be drawn elsewhere. A built-in icon editor was the showpiece of Interface, according to a 1991 review.
 
@@ -391,7 +397,32 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-## Epic 24: Design the whole application
+### 23.14: Tab order separate from drawing order
+
+**Issue:** [#915](https://github.com/KenSuenobu/rust-pushrod/issues/915) · `pushrod:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+
+**Problem Statement.** A form file keeps each container's widgets in one order, used both for drawing and for Tab. So Bring to Front also changes where Tab goes, and Tab Order mode can change what is drawn on top.
+
+**Solution / Scope.**
+
+- An optional Tab order table in the form file, allowed by the version 1 format's rules for additions. Without it, a form behaves exactly as today, and older readers still load the file.
+- The engine follows it when present; widgets not listed come after, in drawing order. A call sets it for forms built in code.
+- In Chassis, Tab Order mode writes this table, and restacking commands leave it alone. The table is first written when the two orders differ.
+- Screen readers follow the same order.
+
+**Acceptance Criteria.**
+
+- Bring to Front leaves the Tab order unchanged
+- Changing the Tab order leaves the drawing unchanged
+- The version 1 sample forms load and Tab exactly as before
+
+**Parallelism / Dependencies.** Parallelizable. Depends on: none.
+
+**Technical Stack.** Rust, Pushrod.
+
+**Documentation.** The API documentation, a page under `pushrod-docs/`, an example, and a release note.
+
+## Epic 24: Design the whole application ([#896](https://github.com/KenSuenobu/rust-pushrod/issues/896))
 
 **Problem.** Chassis designs one form at a time. How forms lead to each other, and what a form looks like while it loads or when it fails, lives only in code.
 
@@ -411,13 +442,13 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [24.1](#241-form-map) | Form map | A picture of every form and which one opens which; draw a line to connect two. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/M` | N | Y | V4.2 | M | `chassis/src/designer/form_map.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [24.2](#242-named-form-states) | Named form states | Give a form states such as `empty`, `loading` and `error`; each changes some properties, and one call switches between them. | `chassis-v4`, `forms`, `core`, `size/M` | Y | N | V4.2 | M | `src/form/states.rs (new)`, `src/form/loader.rs`, `docs/mockups`, `pushrod-docs` |
-| [24.3](#243-design-each-form-state) | Design each form state | Choose a state above the design surface, and your changes apply to that state only. | `chassis`, `chassis-v4`, `designer`, `inspector`, `size/M` | N | N | V4.3 | M | `chassis/src/designer/states.rs (new)`, `chassis/src/inspector/grid.rs`, `docs/mockups`, `pushrod-docs` |
+| [24.1](#241-form-map) ([#916](https://github.com/KenSuenobu/rust-pushrod/issues/916)) | Form map | A picture of every form and which one opens which; draw a line to connect two. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/M` | N | Y | V4.2 | M | `chassis/src/designer/form_map.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [24.2](#242-named-form-states) ([#917](https://github.com/KenSuenobu/rust-pushrod/issues/917)) | Named form states | Give a form states such as `empty`, `loading` and `error`; each changes some properties, and one call switches between them. | `chassis-v4`, `forms`, `core`, `size/M` | Y | N | V4.2 | M | `src/form/states.rs (new)`, `src/form/loader.rs`, `docs/mockups`, `pushrod-docs` |
+| [24.3](#243-design-each-form-state) ([#918](https://github.com/KenSuenobu/rust-pushrod/issues/918)) | Design each form state | Choose a state above the design surface, and your changes apply to that state only. | `chassis`, `chassis-v4`, `designer`, `inspector`, `size/M` | N | N | V4.3 | M | `chassis/src/designer/states.rs (new)`, `chassis/src/inspector/grid.rs`, `docs/mockups`, `pushrod-docs` |
 
 ### 24.1: Form map
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **N**
+**Issue:** [#916](https://github.com/KenSuenobu/rust-pushrod/issues/916) · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** After ten forms, nobody can see the shape of the program, and a form nothing opens goes unnoticed.
 
@@ -441,7 +472,7 @@ flowchart LR
 
 ### 24.2: Named form states
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
+**Issue:** [#917](https://github.com/KenSuenobu/rust-pushrod/issues/917) · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Showing a spinner, hiding a list and disabling three buttons is a dozen lines repeated in every handler, and one is always forgotten.
 
@@ -465,7 +496,7 @@ flowchart LR
 
 ### 24.3: Design each form state
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **N**
+**Issue:** [#918](https://github.com/KenSuenobu/rust-pushrod/issues/918) · `chassis:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **N**
 
 **Problem Statement.** States are only useful if you can see them.
 
@@ -487,7 +518,7 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-## Epic 25: Logic without much code: formulas and flow
+## Epic 25: Logic without much code: formulas and flow ([#897](https://github.com/KenSuenobu/rust-pushrod/issues/897))
 
 **Problem.** Small rules (a total, an enabled button) take a handler each. Behaviors ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)) cover one action per event, and nothing shows what a handler does without reading Rust.
 
@@ -505,14 +536,14 @@ flowchart TD
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [25.1](#251-formulas-for-properties) | Formulas for properties | Set a property from a formula such as `=price * quantity`, updated when its inputs change. | `chassis-v4`, `forms`, `core`, `size/M` | Y | Y | V4.2 | M | `src/formula/ (new)`, `src/binding.rs`, `docs/mockups`, `pushrod-docs` |
-| [25.2](#252-formula-editor-in-the-inspector) | Formula editor in the inspector | Type `=` in any property to write a formula, with name completion, the current result and plain-language errors. | `chassis`, `chassis-v4`, `inspector`, `usability`, `size/S` | N | Y | V4.2 | S | `chassis/src/inspector/formula.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [25.3](#253-flow-view-see-a-handler-as-a-diagram) | Flow view: see a handler as a diagram | A read-only flow diagram beside the code, drawn from the handler itself. | `chassis`, `chassis-v4`, `code`, `usability`, `size/M` | Y | Y | V4.3 | M | `chassis/src/code/flow.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [25.4](#254-flow-editor-for-behaviors) | Flow editor for behaviors | Build an event's behavior from a few connected steps: ask, set, show, run, wait, stop. | `chassis`, `chassis-v4`, `inspector`, `events`, `codegen`, `size/L` | N | N | V4.4 | L | `chassis/src/inspector/flow_editor.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [25.1](#251-formulas-for-properties) ([#919](https://github.com/KenSuenobu/rust-pushrod/issues/919)) | Formulas for properties | Set a property from a formula such as `=price * quantity`, updated when its inputs change. | `chassis-v4`, `forms`, `core`, `size/M` | Y | Y | V4.2 | M | `src/formula/ (new)`, `src/binding.rs`, `docs/mockups`, `pushrod-docs` |
+| [25.2](#252-formula-editor-in-the-inspector) ([#920](https://github.com/KenSuenobu/rust-pushrod/issues/920)) | Formula editor in the inspector | Type `=` in any property to write a formula, with name completion, the current result and plain-language errors. | `chassis`, `chassis-v4`, `inspector`, `usability`, `size/S` | N | Y | V4.2 | S | `chassis/src/inspector/formula.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [25.3](#253-flow-view-see-a-handler-as-a-diagram) ([#921](https://github.com/KenSuenobu/rust-pushrod/issues/921)) | Flow view: see a handler as a diagram | A read-only flow diagram beside the code, drawn from the handler itself. | `chassis`, `chassis-v4`, `code`, `usability`, `size/M` | Y | Y | V4.3 | M | `chassis/src/code/flow.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [25.4](#254-flow-editor-for-behaviors) ([#922](https://github.com/KenSuenobu/rust-pushrod/issues/922)) | Flow editor for behaviors | Build an event's behavior from a few connected steps: ask, set, show, run, wait, stop. | `chassis`, `chassis-v4`, `inspector`, `events`, `codegen`, `size/L` | N | N | V4.4 | L | `chassis/src/inspector/flow_editor.rs (new)`, `docs/mockups`, `pushrod-docs` |
 
 ### 25.1: Formulas for properties
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **Y**
+**Issue:** [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919) · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Bindings copy one value to one place. A total, or a button enabled only when two boxes are ticked, still needs code.
 
@@ -536,7 +567,7 @@ flowchart TD
 
 ### 25.2: Formula editor in the inspector
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.2** · MVP **Y** · Parallel **N**
+**Issue:** [#920](https://github.com/KenSuenobu/rust-pushrod/issues/920) · `chassis:` · Complexity **S** · Phase **V4.2** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** Formulas should feel like a spreadsheet cell.
 
@@ -560,7 +591,7 @@ flowchart TD
 
 ### 25.3: Flow view: see a handler as a diagram
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.3** · MVP **Y** · Parallel **Y**
+**Issue:** [#921](https://github.com/KenSuenobu/rust-pushrod/issues/921) · `chassis:` · Complexity **M** · Phase **V4.3** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** People new to Rust, and anyone returning to old code, find a picture easier to follow than nested `match` and `if`.
 
@@ -584,7 +615,7 @@ flowchart TD
 
 ### 25.4: Flow editor for behaviors
 
-**Issue:** not filed yet · `chassis:` · Complexity **L** · Phase **V4.4** · MVP **N** · Parallel **N**
+**Issue:** [#922](https://github.com/KenSuenobu/rust-pushrod/issues/922) · `chassis:` · Complexity **L** · Phase **V4.4** · MVP **N** · Parallel **N**
 
 **Problem Statement.** One behavior per event ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)) can't say "if valid, save and close; otherwise show a message".
 
@@ -607,7 +638,7 @@ flowchart TD
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-## Epic 26: Rewind: look back at what the program did
+## Epic 26: Rewind: look back at what the program did ([#898](https://github.com/KenSuenobu/rust-pushrod/issues/898))
 
 **Problem.** A bug is over by the time you see it. Live inspection ([#819](https://github.com/KenSuenobu/rust-pushrod/issues/819)) shows the program now, and says nothing about the click three seconds ago.
 
@@ -625,14 +656,14 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [26.1](#261-session-recorder) | Session recorder | Keep the last minute of events and widget changes in a debug build, within a fixed amount of memory. | `chassis-v4`, `core`, `devtools`, `performance`, `size/M` | Y | Y | V4.1 | M | `src/devtools/recorder.rs (new)`, `src/engine.rs`, `docs/mockups`, `pushrod-docs` |
-| [26.2](#262-rewind-timeline) | Rewind timeline | Drag a slider back through the recording and see the window, the widgets and the events at that moment. | `chassis`, `chassis-v4`, `devtools`, `debugger`, `ui`, `size/M` | N | Y | V4.2 | M | `chassis/src/devtools/timeline.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [26.3](#263-save-and-open-recordings) | Save and open recordings | Save a recording to a file, send it with a bug report, and open it in another Chassis. | `chassis`, `chassis-v4`, `devtools`, `testing`, `size/S` | N | N | V4.3 | S | `chassis/src/devtools/recording_file.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [26.4](#264-immediate-window) | Immediate window | Type at the running program: read a property, set one, run an action, or work out a formula. | `chassis`, `chassis-v4`, `devtools`, `debugger`, `usability`, `size/S` | N | N | V4.2 | S | `chassis/src/devtools/immediate.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [26.1](#261-session-recorder) ([#923](https://github.com/KenSuenobu/rust-pushrod/issues/923)) | Session recorder | Keep the last minute of events and widget changes in a debug build, within a fixed amount of memory. | `chassis-v4`, `core`, `devtools`, `performance`, `size/M` | Y | Y | V4.1 | M | `src/devtools/recorder.rs (new)`, `src/engine.rs`, `docs/mockups`, `pushrod-docs` |
+| [26.2](#262-rewind-timeline) ([#924](https://github.com/KenSuenobu/rust-pushrod/issues/924)) | Rewind timeline | Drag a slider back through the recording and see the window, the widgets and the events at that moment. | `chassis`, `chassis-v4`, `devtools`, `debugger`, `ui`, `size/M` | N | Y | V4.2 | M | `chassis/src/devtools/timeline.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [26.3](#263-save-and-open-recordings) ([#925](https://github.com/KenSuenobu/rust-pushrod/issues/925)) | Save and open recordings | Save a recording to a file, send it with a bug report, and open it in another Chassis. | `chassis`, `chassis-v4`, `devtools`, `testing`, `size/S` | N | N | V4.3 | S | `chassis/src/devtools/recording_file.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [26.4](#264-immediate-window) ([#926](https://github.com/KenSuenobu/rust-pushrod/issues/926)) | Immediate window | Type at the running program: read a property, set one, run an action, or work out a formula. | `chassis`, `chassis-v4`, `devtools`, `debugger`, `usability`, `size/S` | N | N | V4.2 | S | `chassis/src/devtools/immediate.rs (new)`, `docs/mockups`, `pushrod-docs` |
 
 ### 26.1: Session recorder
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#923](https://github.com/KenSuenobu/rust-pushrod/issues/923) · `pushrod:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Events and engine events pass by and are gone.
 
@@ -657,7 +688,7 @@ flowchart LR
 
 ### 26.2: Rewind timeline
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **N**
+**Issue:** [#924](https://github.com/KenSuenobu/rust-pushrod/issues/924) · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** The recording needs a face.
 
@@ -682,7 +713,7 @@ flowchart LR
 
 ### 26.3: Save and open recordings
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **N**
+**Issue:** [#925](https://github.com/KenSuenobu/rust-pushrod/issues/925) · `chassis:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **N**
 
 **Problem Statement.** "It broke when I clicked something" is not a bug report. A recording is.
 
@@ -705,7 +736,7 @@ flowchart LR
 
 ### 26.4: Immediate window
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.2** · MVP **N** · Parallel **N**
+**Issue:** [#926](https://github.com/KenSuenobu/rust-pushrod/issues/926) · `chassis:` · Complexity **S** · Phase **V4.2** · MVP **N** · Parallel **N**
 
 **Problem Statement.** Visual Basic's Immediate window answered a question in seconds. Now it takes a debug print and a rebuild.
 
@@ -727,7 +758,7 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-## Epic 27: Bring what you have
+## Epic 27: Bring what you have ([#899](https://github.com/KenSuenobu/rust-pushrod/issues/899))
 
 **Problem.** Thousands of finished forms sit in old projects, and the people who made them are the ones most likely to love Chassis. Others have a command-line tool, or only a drawing.
 
@@ -746,17 +777,17 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [27.1](#271-import-forms-the-shared-part) | Import forms: the shared part | File > Import Form…, a common model for imported forms, and a report of what came across. | `chassis`, `chassis-v4`, `resources`, `cli`, `size/M` | Y | Y | V4.1 | M | `chassis/src/import/ (new)`, `chassis/src/cli.rs`, `docs/mockups`, `pushrod-docs` |
-| [27.2](#272-import-visual-basic-forms) | Import Visual Basic forms | Read VB 3 to 6 `.frm` files: controls, menus, properties, pictures and event names. | `chassis`, `chassis-v4`, `resources`, `size/M` | Y | Y | V4.1 | M | `chassis/src/import/vb.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [27.3](#273-import-delphi-and-lazarus-forms) | Import Delphi and Lazarus forms | Read `.dfm` and `.lfm` files, text and binary, with their components and event names. | `chassis`, `chassis-v4`, `resources`, `size/M` | Y | Y | V4.1 | M | `chassis/src/import/delphi.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [27.4](#274-import-qt-designer-forms) | Import Qt Designer forms | Read Qt `.ui` files with their layouts, widgets and connections. | `chassis`, `chassis-v4`, `resources`, `size/S` | Y | N | V4.3 | S | `chassis/src/import/qt.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [27.5](#275-import-gem-resource-files) | Import GEM resource files | Read Atari and PC GEM `.rsc` files: dialogs, menus, icons and alerts, with names from their header file. | `chassis`, `chassis-v4`, `resources`, `gem`, `size/S` | Y | Y | V4.1 | S | `chassis/src/import/gem.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [27.6](#276-a-window-for-a-command-line-tool) | A window for a command-line tool | Give any program that uses `clap` a form for its options, with a Run button and live output. | `chassis-v4`, `forms`, `codegen`, `cli`, `size/M` | Y | Y | V4.2 | M | `pushrod-clap (new crate)`, `examples/clap_window.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [27.7](#277-form-from-a-sketch-or-screenshot) | Form from a sketch or screenshot | Give the assistant a picture, and it builds a draft form with real widgets and a layout. | `chassis`, `chassis-v4`, `assistant`, `designer`, `size/S` | N | N | V4.3 | S | `chassis/src/assistant/picture.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [27.1](#271-import-forms-the-shared-part) ([#927](https://github.com/KenSuenobu/rust-pushrod/issues/927)) | Import forms: the shared part | File > Import Form…, a common model for imported forms, and a report of what came across. | `chassis`, `chassis-v2`, `resources`, `cli`, `size/M` | Y | Y | V2 | M | `chassis/src/import/ (new)`, `chassis/src/cli.rs`, `docs/mockups`, `pushrod-docs` |
+| [27.2](#272-import-visual-basic-forms) ([#928](https://github.com/KenSuenobu/rust-pushrod/issues/928)) | Import Visual Basic forms | Read VB 3 to 6 `.frm` files: controls, menus, properties, pictures and event names. | `chassis`, `chassis-v2`, `resources`, `size/M` | Y | Y | V2 | M | `chassis/src/import/vb.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [27.3](#273-import-delphi-and-lazarus-forms) ([#929](https://github.com/KenSuenobu/rust-pushrod/issues/929)) | Import Delphi and Lazarus forms | Read `.dfm` and `.lfm` files, text and binary, with their components and event names. | `chassis`, `chassis-v2`, `resources`, `size/M` | Y | Y | V2 | M | `chassis/src/import/delphi.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [27.4](#274-import-qt-designer-forms) ([#930](https://github.com/KenSuenobu/rust-pushrod/issues/930)) | Import Qt Designer forms | Read Qt `.ui` files with their layouts, widgets and connections. | `chassis`, `chassis-v4`, `resources`, `size/S` | Y | N | V4.3 | S | `chassis/src/import/qt.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [27.5](#275-import-gem-resource-files) ([#931](https://github.com/KenSuenobu/rust-pushrod/issues/931)) | Import GEM resource files | Read Atari and PC GEM `.rsc` files: dialogs, menus, icons and alerts, with names from their header file. | `chassis`, `chassis-v2`, `resources`, `gem`, `size/S` | Y | Y | V2 | S | `chassis/src/import/gem.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [27.6](#276-a-window-for-a-command-line-tool) ([#932](https://github.com/KenSuenobu/rust-pushrod/issues/932)) | A window for a command-line tool | Give any program that uses `clap` a form for its options, with a Run button and live output. | `chassis-v4`, `forms`, `codegen`, `cli`, `size/M` | Y | Y | V4.2 | M | `pushrod-clap (new crate)`, `examples/clap_window.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [27.7](#277-form-from-a-sketch-or-screenshot) ([#933](https://github.com/KenSuenobu/rust-pushrod/issues/933)) | Form from a sketch or screenshot | Give the assistant a picture, and it builds a draft form with real widgets and a layout. | `chassis`, `chassis-v4`, `assistant`, `designer`, `size/S` | N | N | V4.3 | S | `chassis/src/assistant/picture.rs (new)`, `docs/mockups`, `pushrod-docs` |
 
 ### 27.1: Import forms: the shared part
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#927](https://github.com/KenSuenobu/rust-pushrod/issues/927) · `chassis:` · Complexity **M** · Phase **V2** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Every importer needs the same steps: read, match widgets, place, name, report.
 
@@ -781,7 +812,7 @@ flowchart LR
 
 ### 27.2: Import Visual Basic forms
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#928](https://github.com/KenSuenobu/rust-pushrod/issues/928) · `chassis:` · Complexity **M** · Phase **V2** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Visual Basic is the tool Chassis is most often compared with, and its forms are readable text.
 
@@ -805,7 +836,7 @@ flowchart LR
 
 ### 27.3: Import Delphi and Lazarus forms
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#929](https://github.com/KenSuenobu/rust-pushrod/issues/929) · `chassis:` · Complexity **M** · Phase **V2** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Delphi's forms are the closest thing to Chassis's own, and Lazarus still makes new ones.
 
@@ -829,7 +860,7 @@ flowchart LR
 
 ### 27.4: Import Qt Designer forms
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#930](https://github.com/KenSuenobu/rust-pushrod/issues/930) · `chassis:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Qt Designer files are XML, use real layouts, and are the largest set of forms still in active use.
 
@@ -852,7 +883,7 @@ flowchart LR
 
 ### 27.5: Import GEM resource files
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#931](https://github.com/KenSuenobu/rust-pushrod/issues/931) · `chassis:` · Complexity **S** · Phase **V2** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Pushrod's look comes from GEM. Opening a real 1980s resource file and seeing it run is both useful and a wonderful demonstration.
 
@@ -877,7 +908,7 @@ flowchart LR
 
 ### 27.6: A window for a command-line tool
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **Y**
+**Issue:** [#932](https://github.com/KenSuenobu/rust-pushrod/issues/932) · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Rust has thousands of good command-line tools whose users would rather have a window. `clap` already knows every option, its type and its help.
 
@@ -902,7 +933,7 @@ flowchart LR
 
 ### 27.7: Form from a sketch or screenshot
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **N**
+**Issue:** [#933](https://github.com/KenSuenobu/rust-pushrod/issues/933) · `chassis:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **N**
 
 **Problem Statement.** The first draft is often a drawing on paper or a screenshot.
 
@@ -924,7 +955,7 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-## Epic 28: More widgets for real applications
+## Epic 28: More widgets for real applications ([#900](https://github.com/KenSuenobu/rust-pushrod/issues/900))
 
 **Problem.** The extra-widgets roadmap covers the desktop classics. These nine come up in the applications people build now.
 
@@ -944,19 +975,19 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [28.1](#281-tree-table) | Tree table | A tree with sortable, resizable columns, for files, tasks and processes. | `extra-widgets`, `chassis-v4`, `widget`, `size/M` | N | Y | V4.1 | M | `pushrod-extra-widgets/src/tree_table.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [28.2](#282-message-list) | Message list | A conversation: messages of any height, text that arrives as it is written, and older ones loaded on scrolling up. | `extra-widgets`, `chassis-v4`, `widget`, `text`, `size/M` | Y | Y | V4.1 | M | `pushrod-extra-widgets/src/message_list.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [28.3](#283-sheet) | Sheet | A small spreadsheet: cells, formulas, ranges, and copy and paste with other programs. | `extra-widgets`, `chassis-v4`, `widget`, `data`, `size/L` | N | N | V4.4 | L | `pushrod-extra-widgets/src/sheet.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [28.4](#284-json-viewer) | JSON viewer | Browse JSON as a tree, with search, types, and copying a value or its path. | `extra-widgets`, `chassis-v4`, `widget`, `data`, `size/S` | N | N | V4.2 | S | `pushrod-extra-widgets/src/json_view.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [28.5](#285-card-board) | Card board | Columns of cards that can be dragged between them, for tasks and stages. | `extra-widgets`, `chassis-v4`, `widget`, `size/M` | Y | N | V4.3 | M | `pushrod-extra-widgets/src/card_board.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [28.6](#286-treemap) | Treemap | Nested boxes sized by value: what is taking up the space? | `extra-widgets`, `chassis-v4`, `widget`, `data`, `size/S` | Y | N | V4.3 | S | `pushrod-extra-widgets/src/treemap.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [28.7](#287-curve-editor) | Curve editor | Edit a line by dragging points and handles, for easing, volume and color curves. | `extra-widgets`, `chassis-v4`, `widget`, `media`, `size/M` | Y | N | V4.3 | M | `pushrod-extra-widgets/src/curve_editor.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [28.8](#288-pdf-view) | PDF view | Show a PDF: pages, zoom, search and selecting text. | `extra-widgets`, `chassis-v4`, `widget`, `text`, `size/L` | N | N | V4.4 | L | `pushrod-pdf (new crate)`, `docs/mockups`, `pushrod-docs` |
-| [28.9](#289-map-view) | Map view | A map that pans and zooms, with markers, lines and areas. | `extra-widgets`, `chassis-v4`, `widget`, `networking`, `size/M` | N | N | V4.4 | M | `pushrod-map (new crate)`, `docs/mockups`, `pushrod-docs` |
+| [28.1](#281-tree-table) ([#934](https://github.com/KenSuenobu/rust-pushrod/issues/934)) | Tree table | A tree with sortable, resizable columns, for files, tasks and processes. | `extra-widgets`, `chassis-v4`, `widget`, `size/M` | N | Y | V4.1 | M | `pushrod-extra-widgets/src/tree_table.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [28.2](#282-message-list) ([#935](https://github.com/KenSuenobu/rust-pushrod/issues/935)) | Message list | A conversation: messages of any height, text that arrives as it is written, and older ones loaded on scrolling up. | `extra-widgets`, `chassis-v4`, `widget`, `text`, `size/M` | Y | Y | V4.1 | M | `pushrod-extra-widgets/src/message_list.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [28.3](#283-sheet) ([#936](https://github.com/KenSuenobu/rust-pushrod/issues/936)) | Sheet | A small spreadsheet: cells, formulas, ranges, and copy and paste with other programs. | `extra-widgets`, `chassis-v4`, `widget`, `data`, `size/L` | N | N | V4.4 | L | `pushrod-extra-widgets/src/sheet.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [28.4](#284-json-viewer) ([#937](https://github.com/KenSuenobu/rust-pushrod/issues/937)) | JSON viewer | Browse JSON as a tree, with search, types, and copying a value or its path. | `extra-widgets`, `chassis-v4`, `widget`, `data`, `size/S` | N | N | V4.2 | S | `pushrod-extra-widgets/src/json_view.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [28.5](#285-card-board) ([#938](https://github.com/KenSuenobu/rust-pushrod/issues/938)) | Card board | Columns of cards that can be dragged between them, for tasks and stages. | `extra-widgets`, `chassis-v4`, `widget`, `size/M` | Y | N | V4.3 | M | `pushrod-extra-widgets/src/card_board.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [28.6](#286-treemap) ([#939](https://github.com/KenSuenobu/rust-pushrod/issues/939)) | Treemap | Nested boxes sized by value: what is taking up the space? | `extra-widgets`, `chassis-v4`, `widget`, `data`, `size/S` | Y | N | V4.3 | S | `pushrod-extra-widgets/src/treemap.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [28.7](#287-curve-editor) ([#940](https://github.com/KenSuenobu/rust-pushrod/issues/940)) | Curve editor | Edit a line by dragging points and handles, for easing, volume and color curves. | `extra-widgets`, `chassis-v4`, `widget`, `media`, `size/M` | Y | N | V4.3 | M | `pushrod-extra-widgets/src/curve_editor.rs (new)`, `docs/mockups`, `pushrod-docs` |
+| [28.8](#288-pdf-view) ([#941](https://github.com/KenSuenobu/rust-pushrod/issues/941)) | PDF view | Show a PDF: pages, zoom, search and selecting text. | `extra-widgets`, `chassis-v4`, `widget`, `text`, `size/L` | N | N | V4.4 | L | `pushrod-pdf (new crate)`, `docs/mockups`, `pushrod-docs` |
+| [28.9](#289-map-view) ([#942](https://github.com/KenSuenobu/rust-pushrod/issues/942)) | Map view | A map that pans and zooms, with markers, lines and areas. | `extra-widgets`, `chassis-v4`, `widget`, `networking`, `size/M` | N | N | V4.4 | M | `pushrod-map (new crate)`, `docs/mockups`, `pushrod-docs` |
 
 ### 28.1: Tree table
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **N**
+**Issue:** [#934](https://github.com/KenSuenobu/rust-pushrod/issues/934) · `extra-widgets:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** The tree view has no columns and the table has no levels. A file list with sizes, or a task list with owners, needs both.
 
@@ -979,7 +1010,7 @@ flowchart LR
 
 ### 28.2: Message list
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **Y**
+**Issue:** [#935](https://github.com/KenSuenobu/rust-pushrod/issues/935) · `extra-widgets:` · Complexity **M** · Phase **V4.1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Chat, support and AI applications all need this, and so does Chassis's own assistant drawer ([#320](https://github.com/KenSuenobu/rust-pushrod/issues/320)). A list view has rows of one height.
 
@@ -1003,7 +1034,7 @@ flowchart LR
 
 ### 28.3: Sheet
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **L** · Phase **V4.4** · MVP **N** · Parallel **N**
+**Issue:** [#936](https://github.com/KenSuenobu/rust-pushrod/issues/936) · `extra-widgets:` · Complexity **L** · Phase **V4.4** · MVP **N** · Parallel **N**
 
 **Problem Statement.** Budgets, estimates and settings tables often want a formula, and embedding a full spreadsheet isn't possible.
 
@@ -1027,7 +1058,7 @@ flowchart LR
 
 ### 28.4: JSON viewer
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **S** · Phase **V4.2** · MVP **N** · Parallel **N**
+**Issue:** [#937](https://github.com/KenSuenobu/rust-pushrod/issues/937) · `extra-widgets:` · Complexity **S** · Phase **V4.2** · MVP **N** · Parallel **N**
 
 **Problem Statement.** Every developer tool shows JSON sooner or later.
 
@@ -1050,7 +1081,7 @@ flowchart LR
 
 ### 28.5: Card board
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#938](https://github.com/KenSuenobu/rust-pushrod/issues/938) · `extra-widgets:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Task and sales applications are built around this, and drag and drop between scrolling columns is hard to write by hand.
 
@@ -1073,7 +1104,7 @@ flowchart LR
 
 ### 28.6: Treemap
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#939](https://github.com/KenSuenobu/rust-pushrod/issues/939) · `extra-widgets:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Disk usage, build size and spending are all easier to see as areas. Charts ([#474](https://github.com/KenSuenobu/rust-pushrod/issues/474)) don't include one.
 
@@ -1096,7 +1127,7 @@ flowchart LR
 
 ### 28.7: Curve editor
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#940](https://github.com/KenSuenobu/rust-pushrod/issues/940) · `extra-widgets:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Animation, audio and image tools all need one. Pushrod's own animation easing could be designed with it.
 
@@ -1119,7 +1150,7 @@ flowchart LR
 
 ### 28.8: PDF view
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **L** · Phase **V4.4** · MVP **N** · Parallel **N**
+**Issue:** [#941](https://github.com/KenSuenobu/rust-pushrod/issues/941) · `extra-widgets:` · Complexity **L** · Phase **V4.4** · MVP **N** · Parallel **N**
 
 **Problem Statement.** Invoices, manuals and reports arrive as PDF, and opening another program breaks the work.
 
@@ -1143,7 +1174,7 @@ flowchart LR
 
 ### 28.9: Map view
 
-**Issue:** not filed yet · `extra-widgets:` · Complexity **M** · Phase **V4.4** · MVP **N** · Parallel **N**
+**Issue:** [#942](https://github.com/KenSuenobu/rust-pushrod/issues/942) · `extra-widgets:` · Complexity **M** · Phase **V4.4** · MVP **N** · Parallel **N**
 
 **Problem Statement.** Delivery, travel and equipment applications need to show places.
 
@@ -1164,7 +1195,7 @@ flowchart LR
 
 **Documentation.** The widget's page and specification, its Showcase page, and a release note.
 
-## Epic 29: Finished applications
+## Epic 29: Finished applications ([#901](https://github.com/KenSuenobu/rust-pushrod/issues/901))
 
 **Problem.** A program that leaves the developer's computer needs updates, crash reports and other ways to be used. Each developer now builds these alone.
 
@@ -1180,15 +1211,15 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [29.1](#291-check-for-updates) | Check for updates | Tell users about a new version and install it, with signed downloads. | `chassis-v4`, `security`, `packaging`, `size/M` | Y | N | V4.3 | M | `pushrod-update (new crate)`, `docs/mockups`, `pushrod-docs` |
-| [29.2](#292-crash-reports-the-user-can-read) | Crash reports the user can read | After a crash, show what happened, let the user read the report, and send it only if they choose to. | `chassis-v4`, `reliability`, `security`, `size/M` | Y | N | V4.3 | M | `pushrod-crash (new crate)`, `docs/mockups`, `pushrod-docs` |
-| [29.3](#293-use-an-application-with-a-gamepad) | Use an application with a gamepad | Move between widgets, press, go back and scroll with a controller. | `chassis-v4`, `input`, `accessibility`, `size/S` | Y | N | V4.3 | S | `src/input/gamepad.rs (new)`, `pushrod-sdl2`, `pushrod-sdl3`, `docs/mockups`, `pushrod-docs` |
-| [29.4](#294-spell-check-in-text-fields) | Spell check in text fields | Underline misspelled words and suggest others, using the dictionaries already on the computer. | `chassis-v4`, `text`, `localization`, `size/M` | Y | N | V4.3 | M | `src/text/spelling.rs (new)`, `pushrod-widgets`, `docs/mockups`, `pushrod-docs` |
-| [29.5](#295-scripts-for-your-users) | Scripts for your users | Let users automate your program: the actions you allow, in a small safe language. | `chassis-v4`, `extensibility`, `security`, `size/M` | N | N | V4.4 | M | `pushrod-script (new crate)`, `docs/mockups`, `pushrod-docs` |
+| [29.1](#291-check-for-updates) ([#943](https://github.com/KenSuenobu/rust-pushrod/issues/943)) | Check for updates | Tell users about a new version and install it, with signed downloads. | `chassis-v4`, `security`, `packaging`, `size/M` | Y | N | V4.3 | M | `pushrod-update (new crate)`, `docs/mockups`, `pushrod-docs` |
+| [29.2](#292-crash-reports-the-user-can-read) ([#944](https://github.com/KenSuenobu/rust-pushrod/issues/944)) | Crash reports the user can read | After a crash, show what happened, let the user read the report, and send it only if they choose to. | `chassis-v4`, `reliability`, `security`, `size/M` | Y | N | V4.3 | M | `pushrod-crash (new crate)`, `docs/mockups`, `pushrod-docs` |
+| [29.3](#293-use-an-application-with-a-gamepad) ([#945](https://github.com/KenSuenobu/rust-pushrod/issues/945)) | Use an application with a gamepad | Move between widgets, press, go back and scroll with a controller. | `chassis-v4`, `input`, `accessibility`, `size/S` | Y | N | V4.3 | S | `src/input/gamepad.rs (new)`, `pushrod-sdl2`, `pushrod-sdl3`, `docs/mockups`, `pushrod-docs` |
+| [29.4](#294-spell-check-in-text-fields) ([#946](https://github.com/KenSuenobu/rust-pushrod/issues/946)) | Spell check in text fields | Underline misspelled words and suggest others, using the dictionaries already on the computer. | `chassis-v4`, `text`, `localization`, `size/M` | Y | N | V4.3 | M | `src/text/spelling.rs (new)`, `pushrod-widgets`, `docs/mockups`, `pushrod-docs` |
+| [29.5](#295-scripts-for-your-users) ([#947](https://github.com/KenSuenobu/rust-pushrod/issues/947)) | Scripts for your users | Let users automate your program: the actions you allow, in a small safe language. | `chassis-v4`, `extensibility`, `security`, `size/M` | N | N | V4.4 | M | `pushrod-script (new crate)`, `docs/mockups`, `pushrod-docs` |
 
 ### 29.1: Check for updates
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#943](https://github.com/KenSuenobu/rust-pushrod/issues/943) · `pushrod:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Without an updater, users stay on the version with the bug.
 
@@ -1212,7 +1243,7 @@ flowchart LR
 
 ### 29.2: Crash reports the user can read
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#944](https://github.com/KenSuenobu/rust-pushrod/issues/944) · `pushrod:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** A window that disappears tells the developer nothing.
 
@@ -1236,7 +1267,7 @@ flowchart LR
 
 ### 29.3: Use an application with a gamepad
 
-**Issue:** not filed yet · `pushrod:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#945](https://github.com/KenSuenobu/rust-pushrod/issues/945) · `pushrod:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Living-room programs, kiosks ([#802](https://github.com/KenSuenobu/rust-pushrod/issues/802)), handheld computers and game launchers have no keyboard, and SDL already reads the controller.
 
@@ -1260,7 +1291,7 @@ flowchart LR
 
 ### 29.4: Spell check in text fields
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
+**Issue:** [#946](https://github.com/KenSuenobu/rust-pushrod/issues/946) · `pushrod:` · Complexity **M** · Phase **V4.3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Users expect it wherever they write more than a line.
 
@@ -1284,7 +1315,7 @@ flowchart LR
 
 ### 29.5: Scripts for your users
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **V4.4** · MVP **N** · Parallel **N**
+**Issue:** [#947](https://github.com/KenSuenobu/rust-pushrod/issues/947) · `pushrod:` · Complexity **M** · Phase **V4.4** · MVP **N** · Parallel **N**
 
 **Problem Statement.** Good programs grow through what their users add: a macro, a batch job, a custom command.
 
@@ -1308,19 +1339,24 @@ flowchart LR
 
 ## Work Order
 
-### Phase V4.1: Quick comforts, the importers, the recorder, and two widgets
+### Phase V2: The importers, built in Chassis v2
 
-- 23.1 Lock and hide widgets while designing (S, MVP)
-- 23.2 Keep a palette tool to place several widgets (S, MVP)
-- 23.5 Sort widgets by position (S, MVP)
-- 23.6 Copy the look of a widget (S, MVP)
-- 23.8 Find widgets and resources (S, MVP)
-- 23.11 Shortcut and mnemonic check (S, MVP)
-- 26.1 Session recorder (M, MVP)
 - 27.1 Import forms: the shared part (M, MVP)
 - 27.2 Import Visual Basic forms (M, MVP)
 - 27.3 Import Delphi and Lazarus forms (M, MVP)
 - 27.5 Import GEM resource files (S, MVP)
+
+### Phase V4.1: Quick comforts, the outline, the recorder, and two widgets
+
+- 23.1 Lock and hide widgets while designing (S, MVP)
+- 23.2 Keep a palette tool to place several widgets (S, MVP)
+- 23.6 Copy the look of a widget (S, MVP)
+- 23.8 Find widgets and resources (S, MVP)
+- 23.11 Shortcut and mnemonic check (S, MVP)
+- 23.14 Tab order separate from drawing order (S, MVP)
+- 23.5 Set the Tab order from widget positions (S, MVP)
+- 23.10 Form outline: arrange, restack and nest widgets (M, MVP)
+- 26.1 Session recorder (M, MVP)
 - 28.1 Tree table (M, MVP)
 - 28.2 Message list (M, MVP)
 
@@ -1335,7 +1371,6 @@ flowchart LR
 - 23.4 Repeated widgets with one handler (M)
 - 23.7 Change a widget into another type (M)
 - 23.9 Where is this used? (M)
-- 23.10 Form outline (M)
 - 23.12 Start position picker (S)
 - 24.2 Named form states (M)
 - 26.4 Immediate window (S)
@@ -1375,10 +1410,10 @@ flowchart LR
 | Editing a form as text, as Delphi does | The canonical text form in Chassis v3 (epic 12) covers reading and comparing. |
 | Aligning, equal spacing, same size, Tab order | Already in Chassis. |
 
-## Open Questions
+## Decisions and open questions
 
-- **Form outline (23.10).** Chassis was designed without a tree view, on purpose: the breadcrumb shows where you are. The outline is proposed as an optional panel that is closed by default. If one way is enough, drop it.
-- **Importers first?** 27.1, 27.2, 27.3 and 27.5 need only the finished form designer, and would make a good announcement. They could move into Chassis v2.
+- **Form outline (23.10).** Decided: yes, for arranging widgets, their drawing order and their nesting. It is a panel that is closed by default, and the breadcrumb stays.
+- **Importers first.** Decided: Visual Basic, Delphi and GEM forms, with their shared part, move into Chassis v2. Qt stays in version 4.
 - **PDF and scripting libraries (28.8, 29.5).** Each starts with a comparison and a decision by the project owner.
 
 ## Sources
