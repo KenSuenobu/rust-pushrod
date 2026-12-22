@@ -3780,6 +3780,8 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 ### 10.12 (#792): GPU canvas: 3D through SDL3's GPU API
 
+> **Decide first:** a short `wgpu` trial comes before 10.12 and 10.13. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
+
 **Problem Statement.** Viewers, editors and tools need 3D inside an application window.
 
 **Solution / Scope.**
@@ -3803,6 +3805,8 @@ Notifications are drawn by the operating system, outside the window, so under th
 
 
 ### 10.13 (#793): 3D on SDL2: offscreen rendering copied into the canvas
+
+> **Decide first:** a short `wgpu` trial comes before 10.12 and 10.13. See [The GPU canvas](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building).
 
 **Problem Statement.** SDL2 apps can't safely mix raw OpenGL with SDL's renderer, but some still need a 3D view.
 
