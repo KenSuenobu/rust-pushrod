@@ -20,6 +20,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#202] Chassis previews the open form live in its own window with Ctrl+R [kenji]
+- 
+### Fixed
+
+- [0] Chassis built on Windows inserts recipes with the same line endings as the rest of the handler file [kenji]
+- [0] pushrod-derive and Chassis ask for the lowest proc-macro2 and quote versions they build with [kenji]
+- [0] The temperature example's screenshot test allows the tiny color differences between computers, as the other screenshot tests do [kenji]
 
 ## [1.0.72] - 2026-12-22
 
