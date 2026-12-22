@@ -92,7 +92,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Image viewer (zoom and pan)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/image-viewer.md) | An image in a scrollable view with zoom to fit, actual size, zoom by wheel, and drag to pan. | later |
 | [Log view](log-view.md) | A read-only, scrolling view of lines that follows the newest line, for build output and logs. Done. | first release |
 | [Canvas view (zoomable surface of items)](canvas-view.md) | A scrollable, zoomable surface holding positioned items, with selection, rubber band, and moving. Done. | first release |
-| [Rich text view (formatted, read-only)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/rich-text-view.md) | Read-only formatted text: headings, bold and italic, lists, code, and links, from Markdown or styled spans. | first release |
+| [Rich text view](rich-text-view.md) | Read-only formatted text: headings, bold and italic, lists, code, and links, from Markdown or styled spans. Done. | first release |
 
 ### Panels and navigation
 

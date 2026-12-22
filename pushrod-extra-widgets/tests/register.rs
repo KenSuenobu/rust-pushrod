@@ -27,6 +27,7 @@ use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
+use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 
 /// The prefix every extra widget's type name starts with.
@@ -129,6 +130,7 @@ fn register_adds_every_extra_widget() {
             "extra.log_view",
             "extra.popover",
             "extra.property_grid",
+            "extra.rich_text_view",
             "extra.tool_palette"
         ]
     );
@@ -173,6 +175,12 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         registry.default_event("extra.drag_value").map(|e| e.name),
         Some("ValueChanged")
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.rich_text_view")
+            .map(|e| e.name),
+        Some("LinkActivated")
     );
 }
 
@@ -434,4 +442,36 @@ fn a_form_using_a_log_view_loads_its_limit_wrapping_and_stamps() {
     assert_eq!(loaded.max_lines(), 5);
     assert!(loaded.get_wrap());
     assert!(loaded.get_timestamps());
+}
+
+#[test]
+fn the_registry_makes_a_rich_text_view_from_markdown() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.rich_text_view",
+            &Properties::new()
+                .with_text("markdown", "# Help\n\nPress **Save**.")
+                .with_bool("open_links", false),
+        )
+        .unwrap();
+    let view = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<RichTextView>()
+        .unwrap();
+
+    assert_eq!(view.text(), "Help\nPress Save.");
+    assert!(!view.get_open_links());
+
+    let empty = registry
+        .create("extra.rich_text_view", &Properties::new())
+        .unwrap();
+    let empty = (empty.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<RichTextView>()
+        .unwrap();
+
+    assert!(empty.get_blocks().is_empty());
+    assert!(empty.get_open_links());
 }

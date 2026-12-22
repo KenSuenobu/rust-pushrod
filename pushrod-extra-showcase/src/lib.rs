@@ -50,6 +50,7 @@ use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpande
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
 use pushrod_extra_widgets::property_grid::{PropertyChanged, PropertyRefused, format_value};
+use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -197,6 +198,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("LineActivated", activated.id, None);
 
         entry.payload = format!("line: {}", activated.line);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<LinkActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("LinkActivated", activated.id, None);
+
+        entry.payload = format!("url: {}", activated.url);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {

@@ -550,7 +550,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 217 | ✅ [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) | 1.16 · `pushrod` | ? | — | Multiple windows: separate OS windows, each with its own engine |
 | 218 | ✅ [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) | 6.8 · `pushrod` | ? | — | Bind actions by name from form files |
 | 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | — | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
-| 221 | ⬜ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | L | Rich text view (formatted, read-only) |
+| 221 | ✅ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | L | Rich text view (formatted, read-only) |
 | 222 | ⬜ [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | 1.5 · `chassis` | ? | S | Workspace settings |
 | 223 | ⬜ [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | 2.7 · `chassis` | ? | L | Menu editor |
 | 224 | ⬜ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
@@ -4327,9 +4327,9 @@ From [Chassis v3 Epic 22](../ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-b
 
 **Show on video:**
 
-- [ ] Headings, emphasis, lists, code, rules, and links render and wrap
-- [ ] Select and copy
-- [ ] Links emit an event or open in the browser
+- [x] Headings, emphasis, lists, code, rules, and links render and wrap
+- [x] Select and copy
+- [x] Links emit an event or open in the browser
 
 ### Step 222: Workspace settings
 

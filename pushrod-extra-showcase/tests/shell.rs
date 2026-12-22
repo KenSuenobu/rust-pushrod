@@ -19,8 +19,8 @@
 //! opens with Ctrl+Shift+P, runs a command, and logs it, the Tool Palette page selects,
 //! reflows, and drags its items, the Breadcrumb Bar page follows a clicked segment, and the
 //! Canvas View page selects, moves, zooms, and follows its check boxes, and the Property Grid
-//! page toggles a check box and logs the change, and the Log View page appends, clears, and
-//! reports lines.
+//! page toggles a check box and logs the change, the Log View page appends, clears, and
+//! reports lines, and the Rich Text View page reports clicked links and opens them on request.
 
 use std::time::{Duration, Instant};
 
@@ -38,6 +38,7 @@ use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
+use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -1239,5 +1240,48 @@ fn double_clicking_a_log_line_reports_it_in_the_event_log() {
         log(&state)
             .iter()
             .any(|line| line.contains("LineActivated") && line.contains("line: 1"))
+    );
+}
+
+#[test]
+fn clicking_a_rich_text_link_reports_it_and_opens_it_only_when_asked() {
+    let (mut engine, mut state) = start_on("Rich Text View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let view = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<RichTextView>(id).is_some())
+        .unwrap();
+    let open = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<CheckBox>(id).is_some())
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(view);
+    let link = {
+        let shown = engine.widgets().get_as::<RichTextView>(view).unwrap();
+        let extent = shown.get_size();
+
+        (0..extent.h as i32)
+            .flat_map(|y| (0..extent.w as i32).map(move |x| point(x, y)))
+            .find(|&at| shown.link_at(at).is_some())
+            .unwrap()
+    };
+    let position = point(origin.x + link.x + 2, origin.y + link.y + 2);
+
+    click_at(&mut engine, &mut state, position);
+
+    assert!(log(&state).iter().any(|line| {
+        line.contains("LinkActivated") && line.contains("url: https://example.com/upgrade")
+    }));
+    assert_eq!(engine.widgets().take_open_url(), None);
+
+    click(&mut engine, &mut state, open);
+    click_at(&mut engine, &mut state, position);
+
+    assert_eq!(
+        engine.widgets().take_open_url().as_deref(),
+        Some("https://example.com/upgrade")
     );
 }

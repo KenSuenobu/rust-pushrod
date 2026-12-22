@@ -23,6 +23,7 @@ pub mod drawer;
 pub mod log_view;
 pub mod popover;
 pub mod property_grid;
+pub mod rich_text_view;
 pub mod tool_palette;
 
 use pushrod::geometry::Size;
@@ -47,6 +48,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(tool_palette::ToolPalettePage);
     registry.register(breadcrumb_bar::BreadcrumbBarPage);
     registry.register(log_view::LogViewPage);
+    registry.register(rich_text_view::RichTextViewPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under
