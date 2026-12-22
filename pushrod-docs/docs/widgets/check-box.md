@@ -79,3 +79,7 @@ stateDiagram-v2
 ## Mnemonic
 
 A `_` before a character in the label (`CheckBox::new("_Remember me")`) underlines it, and Alt plus that letter toggles the box. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).
+
+## Design credits
+
+Inspired by: Check boxes on every system; tri-state check boxes in Qt, GTK, and Windows. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

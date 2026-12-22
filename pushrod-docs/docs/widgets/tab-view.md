@@ -178,3 +178,7 @@ A new view shows page 0 without reporting a change. The tabs are buttons, so the
 `cargo run -p pushrod-widgets --example tab_view` drives a three-tab view headlessly and prints what it does.
 
 The Pushrod Showcase has a Tab View page: `cargo run -p pushrod-showcase`, then choose **Tab View** in the page list. It is registered as `pushrod.tab_view`, so the property panel and the Chassis palette list it.
+
+## Design credits
+
+Inspired by: Tabbed pages in Motif, NeXTSTEP, Windows, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

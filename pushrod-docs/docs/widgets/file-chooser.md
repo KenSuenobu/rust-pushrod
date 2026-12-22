@@ -200,6 +200,10 @@ pub fn restyle<S>(ui: &mut Ui<S>, chooser: &FileChooserHandle) {
 - Pressing Return while the list has the focus acts on the selected row, not on the Name field.
 - The folder is read when the chooser opens, when the user goes to another folder, when the filter changes, and on `reload`; it is not watched for changes.
 
+## Design credits
+
+Inspired by: File selectors on TOS, Motif, AmigaOS, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - A Folder mode that returns a directory.

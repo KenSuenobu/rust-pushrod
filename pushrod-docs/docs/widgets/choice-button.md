@@ -167,6 +167,10 @@ pub fn restyle(cache: &mut WidgetCache, choice: WidgetId) -> Result<()> {
 - In cycle mode the list is never shown, but its rows are still the options, so `items()`, `add_item`, and `remove_item` work the same way.
 - The button is not in the [widget registry](registry.md): its options are given in code.
 
+## Design credits
+
+Inspired by: Pop-up buttons on NeXTSTEP and the Mac; option menus in Motif; cycle gadgets on AmigaOS; combo boxes in Qt and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Nothing yet.

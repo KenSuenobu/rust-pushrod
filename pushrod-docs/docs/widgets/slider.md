@@ -127,6 +127,10 @@ stateDiagram-v2
 - Colors set with `set_style` override the background, the frame and track (`border_color`), and the value text (`foreground`). The focus outline and the dimmed look of a disabled slider are drawn by the core.
 - Pointer positions arrive in window coordinates; the slider converts them with `EventCtx::origin()`, the window position of the widget handling the event.
 
+## Design credits
+
+Inspired by: Sliders on AmigaOS, Motif, NeXTSTEP, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 This widget does not declare a mnemonic yet. Put a `_` in a [Text](text.md) label beside it to give it one: Alt plus the letter focuses it. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).

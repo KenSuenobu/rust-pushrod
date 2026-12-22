@@ -11,6 +11,8 @@ Display a PNG/BMP image centered, stretched, scaled to fit, or tiled.
 
 There is no way to show a bitmap.
 
+*Ideas from:* Image objects in GEM; image views in Qt and GTK. Names and behavior are Pushrod's own.
+
 ## What it does
 
 `ImageWidget` loads an image once with SDL2_image into a shared GPU texture cache keyed by path and copies it with a fit mode: `Center`, `Stretch`, `Fit` (keep aspect), `Tile`. Missing files draw a crossed box instead of panicking.

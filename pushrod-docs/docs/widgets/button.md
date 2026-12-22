@@ -136,6 +136,10 @@ A `_` before a character in the label (`Button::new("_Save")`) underlines it, an
 
 A button whose label is data rather than a command, such as a resource name like `APP_LOGO`, calls `without_mnemonic()`: its label is drawn exactly as written, and it has no mnemonic.
 
+## Design credits
+
+Inspired by: Default and cancel buttons on the classic Mac, GEM, Motif, Windows, Qt, and GTK; toggle buttons everywhere. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Per-state colors are planned; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

@@ -154,6 +154,10 @@ pub fn log_job(cache: &mut WidgetCache, log: WidgetId, job: u32) {
 - The text area scrolls itself rather than relying on a [Container](container.md): a container holds its content's whole height in textures, which ten thousand lines would not fit. It can still be placed in a container like any widget.
 - The area is not in the [widget registry](registry.md) yet: create it in code.
 
+## Design credits
+
+Inspired by: Plain-text editors in Qt, GTK, the classic Mac, and Windows. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Saving and loading the area in forms (the widget registry).

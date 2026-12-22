@@ -55,6 +55,10 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 Drawn as `paint::fill` followed by `paint::border`.
 
+## Design credits
+
+Inspired by: Box objects in GEM; framed boxes in every toolkit. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 A titled group box is planned; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

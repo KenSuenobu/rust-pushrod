@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [0] The design philosophy lists where every widget's design came from, and each widget's documentation page credits its inspiration [kenji]
+
 ## [1.0.70] - 2026-12-21
 
 ### Added

@@ -156,6 +156,10 @@ An action's own label overwrites the button's text again the next time the actio
 - A button that was hidden by the overflow is still a part: `items()` lists it and you can still change it.
 - Actions are bound to the buttons with `Engine::bind_widget`; a toolbar that is not bound still draws the action's state as of when the button was made.
 
+## Design credits
+
+Inspired by: Toolbars in Windows, the Mac, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Vertical toolbars.

@@ -151,6 +151,10 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 Run `cargo run -p pushrod-extra-showcase` and pick **Log View**: see [The Extra Showcase](extra-showcase.md).
 
+## Design credits
+
+Inspired by: Output panels in VS Code and Qt Creator, Dear ImGui's console and log examples, plain-text log widgets in Qt. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Golden screenshots from the Showcase tour; until then the image above is the design mockup.

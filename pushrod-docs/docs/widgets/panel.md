@@ -47,6 +47,10 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 The window's root widget (ID `0`) is the core's `RootWidget`, not a `Panel`; change the window color with `engine.set_background(color)`. Add other widgets as its children with `engine.add_child_widget(panel_id, widget)` to group and move them together.
 
+## Design credits
+
+Inspired by: Filled and invisible boxes in GEM that hold other objects; panels in Qt and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Per-state appearance and behavior flags apply to every widget; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

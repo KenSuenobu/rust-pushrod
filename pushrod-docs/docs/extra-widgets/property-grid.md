@@ -254,6 +254,10 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 Run `cargo run -p pushrod-extra-showcase` and pick **Property Grid**: see [The Extra Showcase](extra-showcase.md).
 
+## Design credits
+
+Inspired by: Delphi's Object Inspector and TValueListEditor, the Qt property browser used by Qt Designer, NeXTSTEP Interface Builder inspectors, Visual Studio's property window. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - A color picker (extra widgets 3.4) and a font picker (3.5) as the color and font editors, once they exist; until then colors are typed as hex and fonts as text.

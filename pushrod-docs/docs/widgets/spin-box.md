@@ -132,6 +132,10 @@ The parts emit their own events too (`TextChanged` and `EditingFinished` from th
 - In a right-to-left layout the arrows move to the left edge.
 - The change is made, and `ValueChanged` sent, just before the next frame is drawn.
 
+## Design credits
+
+Inspired by: Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Arithmetic in the field (`2*3`) is planned separately.

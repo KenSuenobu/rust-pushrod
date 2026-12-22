@@ -145,6 +145,10 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 Run `cargo run -p pushrod-extra-showcase`, pick **Command Palette**, and press **Ctrl+Shift+P**: see [The Extra Showcase](extra-showcase.md).
 
+## Design credits
+
+Inspired by: The command palettes of VS Code and Sublime Text, Search Everywhere in JetBrains tools, Blender's operator search, the locator in Qt Creator. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Golden screenshots from the Showcase tour; until then the image above is the design mockup.

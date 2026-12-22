@@ -156,6 +156,10 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 Run `cargo run -p pushrod-extra-showcase` and pick **Popover**: see [The Extra Showcase](extra-showcase.md).
 
+## Design credits
+
+Inspired by: macOS NSPopover, GTK GtkPopover, MUI Popobject, and the pop-up panels of KDE's date and color buttons. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - A live page in the Pushrod Showcase, with golden screenshots from its tour: [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253).

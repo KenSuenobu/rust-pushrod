@@ -91,6 +91,10 @@ sequenceDiagram
   | Right | `→` U+2192, `▶` U+25B6, `▸` U+25B8 |
 - The fill is white until set with `set_color`.
 
+## Design credits
+
+Inspired by: Character boxes in GEM; arrow buttons in Motif. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Button behaviors shared with [Button](button.md) (default, cancel, toggle, dismiss dialog; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)).

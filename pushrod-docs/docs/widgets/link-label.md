@@ -72,6 +72,10 @@ With a target, the link asks the engine to open the URL in the system browser (t
 - A screen reader announces it as a button named by its text.
 - Registered as `pushrod.link_label` with properties `text`, `target` (optional), and `visited`.
 
+## Design credits
+
+Inspired by: Link labels in Windows, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Theming of the link colors (see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)).

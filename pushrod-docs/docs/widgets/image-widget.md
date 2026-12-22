@@ -104,6 +104,10 @@ backend.set_image_limits(
 
 The limits apply to images loaded after they are set; cached images stay as they are.
 
+## Design credits
+
+Inspired by: Image objects in GEM; image views in Qt and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Icons and image buttons build on this widget (see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)).

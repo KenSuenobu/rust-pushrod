@@ -338,3 +338,7 @@ The table is registered as `pushrod.table_view`, so a form file can hold one and
 ## Try it
 
 `cargo run -p pushrod-widgets --example table_view` drives a 10,000-row table headlessly and prints what it does. The Pushrod Showcase has a Table View page: `cargo run -p pushrod-showcase`.
+
+## Design credits
+
+Inspired by: Report-style lists in Windows; table views in Qt, GTK, and the Mac. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

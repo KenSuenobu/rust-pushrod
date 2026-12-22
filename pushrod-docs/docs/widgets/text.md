@@ -63,6 +63,10 @@ Text wraps at the widget's width and is centered vertically when it fits. Set th
 
 A `Text` draws every character as itself: `Text::new("SAVE_FAILED")` shows `SAVE_FAILED`. A label that names the field beside it can opt in to a mnemonic with `with_mnemonic()` (or `set_mnemonic(true)`, or the `mnemonic` property). Then a `_` before a character (`Text::new("_Name").with_mnemonic()`) underlines it, and Alt plus that letter moves focus to the next focusable widget, which makes the label a shortcut to its field. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).
 
+## Design credits
+
+Inspired by: String and text objects in GEM; labels in every toolkit. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Text layout with full international support and a boxed-label variant are planned; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

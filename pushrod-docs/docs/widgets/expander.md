@@ -105,3 +105,7 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 ## Try it
 
 `cargo run -p pushrod-widgets --example expander` drives a form with an expander headlessly and prints where the button under it ends up. The Pushrod Showcase has an Expander page: `cargo run -p pushrod-showcase`.
+
+## Design credits
+
+Inspired by: Disclosure triangles on the Mac; GTK expanders. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

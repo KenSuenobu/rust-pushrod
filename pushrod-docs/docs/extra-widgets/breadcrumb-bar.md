@@ -148,6 +148,10 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 Run `cargo run -p pushrod-extra-showcase` and pick **Breadcrumb Bar**: see [The Extra Showcase](extra-showcase.md).
 
+## Design credits
+
+Inspired by: macOS NSPathControl, KDE KUrlNavigator, the GTK file chooser's path bar, Windows Explorer's address bar. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Golden screenshots from the Showcase tour; until then the image above is the design mockup.

@@ -241,6 +241,10 @@ While a menu is open it receives every key; the keyboard focus does not move, an
 - **Changing a label.** After `MenuItem::set_text`, the menu (or the bar, for a title) takes its new width the next time it is arranged, which is when it next opens at the latest.
 - **Modal dialogs.** Opening a [modal dialog](../forms/modal-dialogs.md) closes every open menu.
 
+## Design credits
+
+Inspired by: Menus on every desktop system; shared actions from Qt. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Menus that would open past the edge of the window are not moved back inside it yet.

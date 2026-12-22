@@ -99,3 +99,7 @@ The parts are hidden: the button draws the picture and label itself so the whole
 - `ImagePosition::Only` hides the label. A picture-only button is named for screen readers by its tooltip.
 - The fill is white until set with `set_color`.
 - Registered as `pushrod.image_button` with properties `image` (the path) and `text` (optional).
+
+## Design credits
+
+Inspired by: Icon buttons in toolbars on every desktop system. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

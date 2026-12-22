@@ -192,6 +192,10 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 Run `cargo run -p pushrod-extra-showcase` and pick **Rich Text View**: see [The Extra Showcase](extra-showcase.md).
 
+## Design credits
+
+Inspired by: Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Golden screenshots from the Showcase tour; until then the image above is the design mockup.

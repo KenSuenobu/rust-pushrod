@@ -123,6 +123,125 @@ KISS applies to the whole library, not just to drawing:
 - **Fictional sample data.** Demos, examples, tests, mockups, and documentation never contain
   real names or personal information (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
+## Where the designs come from
+
+Pushrod's widgets are not invented from nothing, and credit belongs where it is due. The overall
+look and the object model come from Atari TOS 2.06 (GEM AES), NeXTSTEP, and Mac OS; the base
+widgets also draw on Motif, Intergraph workstations, classic Mac OS, and AmigaOS; and widgets,
+events, and callbacks draw on Qt, GTK, and other systems. Pushrod takes the *ideas* only: every
+widget is drawn in Pushrod's own flat style, under Pushrod's own names, with Pushrod's own
+behavior.
+
+The tables list each widget and the designs that inspired it. The same credit appears at the end
+of each widget's documentation page and in its roadmap file's *Ideas from* line. Every new
+widget adds its row here when it is added.
+
+### Standard widgets (`pushrod-widgets`)
+
+| Widget | Status | Inspired by |
+|---|---|---|
+| [Alert](docs/widgets/alert.md) | Shipped | Alerts on GEM, the classic Mac, Motif, Qt, and GTK. |
+| [Boxed Label](docs/widgets/boxed-label.md) | Shipped | Boxed text objects in GEM; framed labels in most toolkits. |
+| [Button](docs/widgets/button.md) | Shipped | Default and cancel buttons on the classic Mac, GEM, Motif, Windows, Qt, and GTK; toggle buttons everywhere. |
+| [Check Box](docs/widgets/check-box.md) | Shipped | Check boxes on every system; tri-state check boxes in Qt, GTK, and Windows. |
+| [Choice Button](docs/widgets/choice-button.md) | Shipped | Pop-up buttons on NeXTSTEP and the Mac; option menus in Motif; cycle gadgets on AmigaOS; combo boxes in Qt and GTK. |
+| [Combo Box](docs/widgets/combo-box.md) | Shipped | Combo boxes in Motif, Windows, Qt, and GTK. |
+| [Container](docs/widgets/container.md) | Shipped | Scrolling windows and panes on every desktop system; designed forms with their own 0,0 origin. |
+| [Context Menu](docs/widgets/context-menu.md) | Shipped | Contextual menus on the Mac, Windows, Qt, and GTK; fixed mouse-button roles on Intergraph workstations. |
+| [Custom Paint](docs/widgets/custom-paint.md) | Shipped | Program-drawn objects in GEM; paint callbacks in Qt and GTK drawing areas. |
+| [Expander](docs/widgets/expander.md) | Shipped | Disclosure triangles on the Mac; GTK expanders. |
+| [File Chooser](docs/widgets/file-chooser.md) | Shipped | File selectors on TOS, Motif, AmigaOS, Qt, and GTK. |
+| [Frame](pushrod-docs/docs/widgets/frame.md) | Shipped | Box objects in GEM; framed boxes in every toolkit. |
+| [Glyph Button](docs/widgets/glyph-button.md) | Shipped | Character boxes in GEM; arrow buttons in Motif. |
+| [Group Box](docs/widgets/group-box.md) | Shipped | Titled frames on NeXTSTEP, Motif, Windows, Qt, and GTK. |
+| [Icon](docs/widgets/icon.md) | Shipped | Desktop icons on TOS, the classic Mac Finder, AmigaOS Workbench, and Windows. |
+| [Image](docs/widgets/image.md) | Shipped | Image objects in GEM; image views in Qt and GTK. |
+| [Image Button](docs/widgets/image-button.md) | Shipped | Icon buttons in toolbars on every desktop system. |
+| [Link Label](docs/widgets/link-label.md) | Shipped | Link labels in Windows, Qt, and GTK. |
+| [List View](docs/widgets/list-view.md) | Shipped | Scrolling lists on AmigaOS, Motif, the Mac, Qt, and GTK; item models in Qt and GTK. |
+| [Menu Bar and Menus](docs/widgets/menu-bar-and-menus.md) | Shipped | Menus on every desktop system; shared actions from Qt. |
+| [Message Bar](docs/widgets/message-bar.md) | Planned | GTK info bars; inline notifications in modern applications. |
+| [Panel](pushrod-docs/docs/widgets/panel.md) | Shipped | Filled and invisible boxes in GEM that hold other objects; panels in Qt and GTK. |
+| [Progress Bar](docs/widgets/progress-bar.md) | Shipped | The HTML progress element; progress bars on every desktop system. |
+| [Radio Button](docs/widgets/radio-button.md) | Shipped | Radio button groups on every system. |
+| [Scroll Bar](docs/widgets/scroll-bar.md) | Shipped | Proportional scroll bars on AmigaOS, Motif, NeXTSTEP, and later the Mac. |
+| [Separator](docs/widgets/separator.md) | Shipped | Separators in Qt, GTK, Windows, and the classic Mac. |
+| [Slider](docs/widgets/slider.md) | Shipped | Sliders on AmigaOS, Motif, NeXTSTEP, Qt, and GTK. |
+| [Spin Box](docs/widgets/spin-box.md) | Shipped | Spin buttons in Motif, Windows, Qt, and GTK; little arrows on the Mac; numeric fields on AmigaOS. |
+| [Spinner](docs/widgets/spinner.md) | Planned | Busy spinners on the Mac, in Qt and GTK, and the indeterminate HTML progress element. |
+| [Split View](docs/widgets/split-view.md) | Shipped | Split views on NeXTSTEP and the Mac, paned windows in Motif, splitters in Qt and GTK. |
+| [Status Bar](docs/widgets/status-bar.md) | Shipped | Status bars in Windows, Qt, and GTK. |
+| [Switch](docs/widgets/switch.md) | Planned | GTK switches; mobile settings switches. |
+| [Tab View](docs/widgets/tab-view.md) | Shipped | Tabbed pages in Motif, NeXTSTEP, Windows, Qt, and GTK. |
+| [Table View](docs/widgets/table-view.md) | Shipped | Report-style lists in Windows; table views in Qt, GTK, and the Mac. |
+| [Text](pushrod-docs/docs/widgets/text.md) | Shipped | String and text objects in GEM; labels in every toolkit. |
+| [Text Area](docs/widgets/text-area.md) | Shipped | Plain-text editors in Qt, GTK, the classic Mac, and Windows. |
+| [Text Field](docs/widgets/text-field.md) | Shipped | Template-and-validation fields in GEM; numeric fields on AmigaOS; validators and input masks in Qt; combined label+field controls in Haiku. |
+| [Toolbar](docs/widgets/toolbar.md) | Shipped | Toolbars in Windows, the Mac, Qt, and GTK. |
+| [Tooltip](docs/widgets/tooltip.md) | Shipped | Balloon Help on the classic Mac; tooltips in Windows, Qt, and GTK. |
+| [Validation Summary](pushrod-docs/docs/widgets/validation-summary.md) | Shipped | The ASP.NET validation summary; error lists at the top of web forms. |
+
+### Extra widgets (`pushrod-extra-widgets`)
+
+| Widget | Status | Inspired by |
+|---|---|---|
+| [About dialog](docs/extra-widgets/about-dialog.md) | Planned | GTK GtkAboutDialog, KDE's About dialog, the macOS standard about panel, Qt's about box, the Atari and Amiga "About" requesters. |
+| [Accordion (one section open at a time)](docs/extra-widgets/accordion.md) | Planned | Qt QToolBox, Delphi TCategoryPanelGroup, MUI register-style groups, the side panels of many design tools. |
+| [Breadcrumb bar (path control)](docs/extra-widgets/breadcrumb-bar.md) | Shipped | macOS NSPathControl, KDE KUrlNavigator, the GTK file chooser's path bar, Windows Explorer's address bar. |
+| [Calendar (month view)](docs/extra-widgets/calendar.md) | Planned | GTK GtkCalendar, Qt QCalendarWidget, KDE KDatePicker, AmigaOS datebrowser.gadget, macOS graphical NSDatePicker, Win32 month calendar control. |
+| [Canvas view (zoomable surface of items)](docs/extra-widgets/canvas-view.md) | Shipped | Tk's Canvas, Qt's Graphics View, JavaFX's scene graph, the node canvases of egui and Dear ImGui add-ons. |
+| [Character picker](docs/extra-widgets/character-picker.md) | Planned | KDE KCharSelect, the Windows Character Map, the macOS character viewer, GTK's emoji chooser. |
+| [Charts: line, bar, area, and donut](docs/extra-widgets/charts.md) | Planned | Qt Charts, Swift Charts, Excel's chart types, Edward Tufte's data-ink guidance. |
+| [Check list](docs/extra-widgets/check-list.md) | Planned | Delphi TCheckListBox, Qt checkable list items, Win32 list views with check boxes, macOS tables with a check column, KDE settings lists. |
+| [Color well and color picker](docs/extra-widgets/color-picker.md) | Planned | macOS NSColorWell and the color panel, GTK GtkColorButton and GtkColorChooser, Qt QColorDialog, KDE KColorButton, AmigaOS colorwheel.gadget and getcolor.gadget, Motif XmColorSelector. |
+| [Column browser](docs/extra-widgets/column-browser.md) | Planned | NeXTSTEP NSBrowser, the macOS Finder's column view, Motif-era file managers. |
+| [Command palette](docs/extra-widgets/command-palette.md) | Shipped | The command palettes of VS Code and Sublime Text, Search Everywhere in JetBrains tools, Blender's operator search, the locator in Qt Creator. |
+| [Data grid (editable table)](docs/extra-widgets/data-grid.md) | Planned | Delphi TStringGrid and TDBGrid, Qt QTableView with item delegates, Win32 grid controls, GTK editable cell renderers. |
+| [Date picker](docs/extra-widgets/date-picker.md) | Planned | Qt QDateEdit, KDE KDateComboBox, Win32 date and time picker, GTK date entries, the Mac OS 8 clock control. |
+| [Dial (rotary knob)](docs/extra-widgets/dial.md) | Planned | Qt QDial, MUI Knob, macOS circular NSSlider, and audio software. |
+| [Dock layout: tabbed panes that can be rearranged and pulled out](docs/extra-widgets/dock-layout.md) | Planned | Qt dock widgets, Visual Studio and JetBrains tool windows, Delphi docking. |
+| [Document tabs (closable and reorderable)](docs/extra-widgets/document-tabs.md) | Planned | Qt QTabBar (closable, movable), GTK notebooks and libadwaita's tab bar, KDE editors, macOS window tabs, code editors. |
+| [Drag value (numeric scrubber)](docs/extra-widgets/drag-value.md) | Shipped | egui's DragValue, Dear ImGui's drag fields, numeric fields in Blender, Figma, Unity, and Godot inspectors. |
+| [Drawer (collapsible side panel)](docs/extra-widgets/drawer.md) | Shipped | macOS NSDrawer and collapsible split-view sidebars, Delphi TSplitView, Qt QDockWidget, libadwaita's overlay split view. |
+| [Dual list (list builder)](docs/extra-widgets/dual-list.md) | Planned | KDE KActionSelector, Windows column choosers, toolbar customizers in many toolkits. |
+| [Editable list (add, remove, reorder)](docs/extra-widgets/editable-list.md) | Planned | KDE KEditListWidget, the macOS add/remove button bar under tables, Qt Designer's string list editor, GTK preferences lists. |
+| [Filter field (live filter for lists, tables, and trees)](docs/extra-widgets/filter-field.md) | Planned | KDE KTreeWidgetSearchLine, GTK GtkSearchEntry with filter models, macOS search fields in source lists. |
+| [Find and replace bar](docs/extra-widgets/find-bar.md) | Planned | KDE's search bars in Kate and Okular, GTK GtkSearchBar, macOS NSTextFinder's find bar, browser find bars. |
+| [Font chooser](docs/extra-widgets/font-chooser.md) | Planned | GTK GtkFontButton and GtkFontChooser, Qt QFontDialog and QFontComboBox, KDE KFontRequester and KFontChooser, AmigaOS getfont.gadget, GEM's font selector (fnts), Motif XmFontSelector. |
+| [Icon grid view](docs/extra-widgets/icon-grid.md) | Planned | macOS NSCollectionView, GTK GtkIconView and GtkGridView, Qt QListView in icon mode, KDE file views, Motif XmContainer (spatial mode), Win32 list view in icon mode, the Atari and Amiga desktops. |
+| [Image viewer (zoom and pan)](docs/extra-widgets/image-viewer.md) | Planned | Qt QGraphicsView image viewers, GTK GtkPicture in a scrolled window, macOS image views in Preview, KDE Gwenview. |
+| [Image well](docs/extra-widgets/image-well.md) | Planned | macOS editable NSImageView, the Mac OS 8 image well, KDE KPixmapRegionSelector, avatar pickers in GTK and KDE settings. |
+| [Input dialog (ask for one value)](docs/extra-widgets/input-dialog.md) | Planned | Qt QInputDialog, Motif prompt and selection dialogs (XmSelectionBox), KDE input dialogs, Delphi InputBox, Java JOptionPane. |
+| [Level indicator (meter)](docs/extra-widgets/level-indicator.md) | Planned | macOS NSLevelIndicator, GTK GtkLevelBar, KDE KCapacityBar, AmigaOS fuelgauge.gadget, MUI Levelmeter. |
+| [Log view (append-only output)](docs/extra-widgets/log-view.md) | Shipped | Output panels in VS Code and Qt Creator, Dear ImGui's console and log examples, plain-text log widgets in Qt. |
+| [Menu button and split button](docs/extra-widgets/menu-button.md) | Planned | Qt QToolButton menu modes, GTK GtkMenuButton and libadwaita's split button, macOS pull-down buttons and NSComboButton, Win32 split buttons, the Mac OS 8 bevel button with a pop-up arrow. |
+| [New password (enter, confirm, strength)](docs/extra-widgets/new-password.md) | Planned | KDE KNewPasswordWidget, the macOS password assistant, account setup screens in GTK and Windows. |
+| [Pagination (page navigator)](docs/extra-widgets/pagination.md) | Planned | Web and data-table pagination controls. |
+| [Path field (file or folder with Browse)](docs/extra-widgets/path-field.md) | Planned | KDE KUrlRequester, AmigaOS getfile.gadget and MUI Popasl, GTK file chooser buttons, Delphi TButtonedEdit. |
+| [Popover: a floating panel anchored to a control](docs/extra-widgets/popover.md) | Shipped | macOS NSPopover, GTK GtkPopover, MUI Popobject, and the pop-up panels of KDE's date and color buttons. |
+| [Progress dialog](docs/extra-widgets/progress-dialog.md) | Planned | Qt QProgressDialog, KDE job progress dialogs, the Windows progress dialog, BeOS/Haiku BStatusBar windows. |
+| [Property grid (name and value inspector)](docs/extra-widgets/property-grid.md) | Shipped | Delphi's Object Inspector and TValueListEditor, the Qt property browser used by Qt Designer, NeXTSTEP Interface Builder inspectors, Visual Studio's property window. |
+| [Range slider (two thumbs)](docs/extra-widgets/range-slider.md) | Planned | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
+| [Rating (stars)](docs/extra-widgets/rating.md) | Planned | Media library and review ratings across platforms. |
+| [Recent files menu](docs/extra-widgets/recent-files-menu.md) | Planned | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
+| [Rich text view (formatted, read-only)](docs/extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
+| [Rule editor (query builder)](docs/extra-widgets/rule-editor.md) | Planned | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |
+| [Ruler](docs/extra-widgets/ruler.md) | Planned | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |
+| [Segmented control](docs/extra-widgets/segmented-control.md) | Planned | macOS NSSegmentedControl, GTK linked button boxes and GtkStackSwitcher, Qt exclusive QButtonGroup of tool buttons, Delphi TButtonGroup. |
+| [Settings dialog](docs/extra-widgets/settings-dialog.md) | Planned | KDE KPageDialog and KConfigDialog, libadwaita's preferences dialog, Windows property sheets, macOS Settings windows. |
+| [Shortcut field (key combination recorder)](docs/extra-widgets/shortcut-field.md) | Planned | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |
+| [Keyboard shortcuts editor](docs/extra-widgets/shortcuts-editor.md) | Planned | KDE KShortcutsEditor, the Qt Creator and GTK keyboard shortcut settings, macOS keyboard shortcut preferences. |
+| [Sidebar (navigation list)](docs/extra-widgets/sidebar.md) | Planned | macOS source lists, GTK GtkStackSidebar, KDE KPageWidget's list mode, libadwaita's sidebar, Windows navigation panes. |
+| [Sparkline (word-sized trend line)](docs/extra-widgets/sparkline.md) | Planned | Edward Tufte's sparklines, Excel sparklines. |
+| [Stepper (up and down arrows)](docs/extra-widgets/stepper.md) | Planned | macOS NSStepper, the Mac OS 8 little arrows control, Win32 up-down control, Delphi TUpDown. |
+| [Task dialog (alert with details and options)](docs/extra-widgets/task-dialog.md) | Planned | Windows task dialogs and command links, Qt QMessageBox detailed text and check box, macOS NSAlert suppression and accessory views, GEM form_alert. |
+| [Time field and date-time field](docs/extra-widgets/time-field.md) | Planned | Qt QTimeEdit and QDateTimeEdit, KDE KTimeComboBox and KDateTimeEdit, macOS textual NSDatePicker, the Mac OS 8 clock control, Delphi TTimePicker. |
+| [Toast notifications](docs/extra-widgets/toasts.md) | Planned | Android snackbars, Windows and macOS in-app notifications, web toast libraries. |
+| [Token field (tags in a field)](docs/extra-widgets/token-field.md) | Planned | macOS NSTokenField, tag modes of Ant Design's Select and Material's Autocomplete, Fluent's tag picker, Flutter's input chips. |
+| [Tool palette (grid of tool buttons)](docs/extra-widgets/tool-palette.md) | Shipped | Delphi's component palette, AmigaOS palette.gadget and ReAction speedbar, NeXTSTEP NSMatrix, paint-program tool boxes (GEM paint programs, MacPaint), Win32 toolbars in check-group mode. |
+| [Tree view (outline)](docs/extra-widgets/tree-view.md) | Planned | Qt QTreeView, GTK tree views, macOS NSOutlineView, KDE, Motif XmContainer (outline mode), AmigaOS hierarchical listbrowser, Win32 tree view. |
+| [Wizard (step-by-step assistant)](docs/extra-widgets/wizard.md) | Planned | GTK GtkAssistant, Qt QWizard, KDE KAssistantDialog, Windows wizards, Mac OS X setup assistants. |
+
 ## Checking a proposal
 
 Before proposing a widget, a feature, or a visual change, ask:

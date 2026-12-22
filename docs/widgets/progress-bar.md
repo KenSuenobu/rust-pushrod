@@ -11,6 +11,8 @@ A bar showing how far along a task is; with no value it shows a busy animation (
 
 Long operations need visible progress.
 
+*Ideas from:* The HTML progress element; progress bars on every desktop system. Names and behavior are Pushrod's own.
+
 ## What it does
 
 `ProgressBar { max, value: Option<f64> }` with the same semantics as the HTML `<progress>` element: a value between 0 and `max` shows a determinate bar; no value (`set_indeterminate()` or `value: None`) shows the indeterminate busy animation (a block moving back and forth, driven by timer ticks, [1.5](https://github.com/KenSuenobu/rust-pushrod/issues/21); reduced to a static striped bar in outline drawing mode, [10.1](https://github.com/KenSuenobu/rust-pushrod/issues/105)). Display only.

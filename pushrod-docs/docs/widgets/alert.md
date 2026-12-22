@@ -189,6 +189,10 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 
 The complete program, with a quit confirmation, is `pushrod-sdl2/examples/alert.rs`. Run it with `cargo run -p pushrod-sdl2 --example alert`.
 
+## Design credits
+
+Inspired by: Alerts on GEM, the classic Mac, Motif, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 A task dialog with expandable details and a "don't ask again" box is an [extra widget](../extra-widgets/index.md). Changing the alert's look by theme is the distant [theming epic](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

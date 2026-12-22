@@ -87,6 +87,10 @@ Without an event closure the widget receives no events and emits none. With one,
 - Closures must be `'static`: move or clone what they need into them.
 - This is the same technique as [Creating widgets](../guides/creating-widgets.md), minus the struct; reach for a full `Widget` implementation when the drawing needs its own methods or is reused.
 
+## Design credits
+
+Inspired by: Program-drawn objects in GEM; paint callbacks in Qt and GTK drawing areas. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Per-state appearance and behavior flags apply to every widget; see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

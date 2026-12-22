@@ -815,3 +815,4 @@ See [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dp
 - Test it with `Engine::dispatch` and a `RecordingPainter`; add goldens for a standard widget.
 - Use fictional placeholder data in its samples and tests.
 - Add a page for it under **Widgets** in this site (see [Writing documentation](../writing-documentation.md)).
+- For a standard or extra widget, credit its design inspiration: add its row to the tables in [Where the designs come from](../design-philosophy.md#where-the-designs-come-from), and give its page a **Design credits** section in the same wording as the other widget pages.

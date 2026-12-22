@@ -4,6 +4,10 @@
 
 - Demo those new widgets in pushrod-showcase
 - Widget design MUST match the mockup design - do not deviate from the mockup
+- Credit the widget's design inspiration, so every design is fairly attributed. Use the `*Ideas from:*` line of the widget's roadmap file (under `docs/widgets/` or `docs/extra-widgets/`); if it has none, add one. Then, in the same pull request:
+  - Add the widget's row to the **Where the designs come from** table in `DESIGN_PHILOSOPHY.md` (standard or extra widgets table, in alphabetical order): name linked to its roadmap file, status (`Shipped` or `Planned`), and the inspiration.
+  - Add the same row to the same table in `pushrod-docs/docs/design-philosophy.md`, linking to the widget's docs page once it is shipped, and change an existing row from `Planned` to `Shipped`.
+  - Add a `## Design credits` section to the widget's docs page in `pushrod-docs` (before `## Planned`, or at the end), in the same wording as the other widget pages: `Inspired by: <inspiration> Names, look, and behavior are Pushrod's own.`, followed by the link to `../design-philosophy.md#where-the-designs-come-from`.
 
 ## Versioning
 

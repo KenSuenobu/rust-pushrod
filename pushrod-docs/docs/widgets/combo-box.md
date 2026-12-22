@@ -167,6 +167,10 @@ Change the items and the text through the combo box, not its parts: it fills the
 - The list is a [passive pop-up](../guides/keyboard-and-focus.md#menus-and-pop-ups): it floats above the other widgets and leaves the keys with the field.
 - The combo box is not in the [widget registry](registry.md): its items are given in code.
 
+## Design credits
+
+Inspired by: Combo boxes in Motif, Windows, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Nothing yet.

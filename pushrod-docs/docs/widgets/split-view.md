@@ -164,6 +164,10 @@ Resizing the split view, `set_position`, and `toggle_collapse` emit nothing. Arr
 - The split view follows the engine-wide [drawing mode](../platforms/drawing-modes.md) unless it has a mode of its own (`set_outline_mode`, or `set_drawing_mode` from the `Widget` trait).
 - The example `cargo run -p pushrod-sdl2 --example split_view` is a list-and-detail window with an **Outline mode** check box.
 
+## Design credits
+
+Inspired by: Split views on NeXTSTEP and the Mac, paned windows in Motif, splitters in Qt and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Moving a divider from the keyboard.

@@ -101,6 +101,10 @@ Every widget also has the methods of the `Widget` trait. The box's fill color, b
 - The box is a child of the root widget, but layouts, forms, and the accessibility tree leave it out. Screen readers get the tooltip as the [description](../concepts/accessibility.md) of the widget itself.
 - Backends don't report the pointer leaving the window, so a pointer that leaves over a widget with a tooltip can still bring it up.
 
+## Design credits
+
+Inspired by: Balloon Help on the classic Mac; tooltips in Windows, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - A tooltip for the [text field](text-field.md)'s Caps Lock indicator.

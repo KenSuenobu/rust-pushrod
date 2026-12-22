@@ -147,6 +147,10 @@ pub fn message_in_red(cache: &mut WidgetCache, bar: WidgetId) {
 - Text wider than its area is shortened with an ellipsis, as `Text` does.
 - A message replaced while a hint is showing appears when the pointer leaves.
 
+## Design credits
+
+Inspired by: Status bars in Windows, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - A size grip at the right-hand end.

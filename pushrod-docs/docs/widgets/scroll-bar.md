@@ -170,6 +170,10 @@ stateDiagram-v2
 - While the scroll bar is disabled, its arrows and track do nothing.
 - Pointer positions arrive in window coordinates. The scroll bar converts them with `EventCtx::origin()`.
 
+## Design credits
+
+Inspired by: Proportional scroll bars on AmigaOS, Motif, NeXTSTEP, and later the Mac. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 The [Container](container.md) uses this scroll bar for its vertical and horizontal bars. Changing the scroll bar's look by theme is the distant [theming epic](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

@@ -113,6 +113,10 @@ Checking is done by the widget; clearing the siblings is done by the core. When 
 - Group membership is the parent. To make two separate groups, put each group's buttons in a different parent, such as a `Panel` or a `GroupBox`.
 - `RadioButton::checked(true)` and `set_checked(true)` do not clear siblings; use them to set the starting state, with at most one checked member per group.
 
+## Design credits
+
+Inspired by: Radio button groups on every system. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 This widget does not declare a mnemonic yet. Put a `_` in a [Text](text.md) label beside it to give it one: Alt plus the letter focuses it. See [Keyboard mnemonics](../concepts/keyboard-mnemonics.md).

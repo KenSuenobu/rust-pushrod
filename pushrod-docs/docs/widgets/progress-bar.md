@@ -98,6 +98,10 @@ stateDiagram-v2
 - In **outline mode** a busy bar is drawn as static black stripes and stops asking for ticks, so it costs nothing. A determinate bar looks the same in both modes. Every bar follows the engine's [drawing mode](../platforms/drawing-modes.md) (`engine.set_drawing_mode(DrawingMode::Outline)`, or `Auto` on slow hardware); `set_outline_mode(true)` gives one bar outline mode of its own. When the engine goes back to live, a busy bar starts sweeping again by itself: it listens for the `DrawingModeChanged` [engine event](../events/engine-events.md).
 - Colors set with `set_style` override the frame (`border_color`) and the fill (`foreground`).
 
+## Design credits
+
+Inspired by: The HTML progress element; progress bars on every desktop system. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 A small inline spinner for work of unknown length is the [busy spinner issue](https://github.com/KenSuenobu/rust-pushrod/issues/128); see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md).

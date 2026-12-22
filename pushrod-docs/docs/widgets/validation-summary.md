@@ -69,3 +69,7 @@ It emits no events of its own. A click on an error focuses the field (`FocusChan
 ## Accessibility
 
 A group named by its title, whose description lists the errors, so a screen reader reads them in order.
+
+## Design credits
+
+Inspired by: The ASP.NET validation summary; error lists at the top of web forms. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.

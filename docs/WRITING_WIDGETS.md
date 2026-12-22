@@ -55,3 +55,8 @@ something the core does not expose, open an issue for the core rather than worki
 - Test with `Engine::dispatch` and a `RecordingPainter`; a standard widget also gets golden images
   in `pushrod-sdl2/tests/visual.rs`.
 - Add a page for it under **Widgets** on the documentation site.
+- Credit its design inspiration (a standard or extra widget): give its roadmap file an
+  `*Ideas from:*` line, add its row to the **Where the designs come from** tables in
+  [DESIGN_PHILOSOPHY.md](../DESIGN_PHILOSOPHY.md#where-the-designs-come-from) and the documentation
+  site's *Design philosophy* page, and end its documentation page with a **Design credits**
+  section in the same wording as the other widget pages.

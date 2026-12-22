@@ -60,6 +60,10 @@ The widget's event mask is empty. Like every widget it can still receive applica
 - An etched separator is the line color plus a white line; it looks best on a light background.
 - For a bordered box, use [Frame](frame.md).
 
+## Design credits
+
+Inspired by: Separators in Qt, GTK, Windows, and the classic Mac. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Theming of the line colors (see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)).

@@ -96,6 +96,10 @@ A right click while a context menu is open closes it and opens a new one at the 
 - **A long press is not a tap.** Once a long press has asked for a menu, lifting the finger does not click.
 - **Fictional data.** The samples use made-up names only.
 
+## Design credits
+
+Inspired by: Contextual menus on the Mac, Windows, Qt, and GTK; fixed mouse-button roles on Intergraph workstations. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Highlighting the first item when the menu was opened with the keyboard.

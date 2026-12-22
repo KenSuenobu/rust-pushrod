@@ -304,6 +304,10 @@ flowchart TD
 
 `cargo run -p pushrod-sdl2 --example container` opens a long settings form in a container, with **Top**, **Bottom**, **Bigger**, and **Move** buttons, and a status line that shows each `ViewportChanged`. The [gallery](../intro.md) has a Container tile too.
 
+## Design credits
+
+Inspired by: Scrolling windows and panes on every desktop system; designed forms with their own 0,0 origin. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 A form loaded from a file can be placed in a container once the [form loader](https://github.com/KenSuenobu/rust-pushrod/issues/63) exists. Lists, tables, and text areas scroll through a container when they arrive (see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)). Changing the container's look by theme is the distant theming epic.

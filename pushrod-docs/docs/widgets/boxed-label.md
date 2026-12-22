@@ -69,6 +69,10 @@ The widget's event mask is empty. Like every widget it can still receive applica
 - Drawn flat: fill, centered text, then a border. Disabled labels are dithered like every widget.
 - For text without a border, or with other alignment, wrapping, or truncation, use [Text](text.md).
 
+## Design credits
+
+Inspired by: Boxed text objects in GEM; framed labels in most toolkits. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Wrapped and selectable text (see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)).

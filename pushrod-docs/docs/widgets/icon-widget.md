@@ -89,6 +89,10 @@ A path can also be a key from `pushrod::image_data`, which holds encoded images 
 - A caption wider than the icon is shortened with an ellipsis, and the selection box never extends past the widget.
 - A disabled icon is dithered by the core; a focused icon gets the core's dotted outline.
 
+## Design credits
+
+Inspired by: Desktop icons on TOS, the classic Mac Finder, AmigaOS Workbench, and Windows. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 - Selecting by dragging a rectangle around several icons.

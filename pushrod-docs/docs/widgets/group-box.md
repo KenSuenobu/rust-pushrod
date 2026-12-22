@@ -63,6 +63,10 @@ The widget's event mask is empty. Like every widget it can still receive applica
 - The fill is transparent until set with `set_color`.
 - For a plain bordered box with no title, use [Frame](frame.md).
 
+## Design credits
+
+Inspired by: Titled frames on NeXTSTEP, Motif, Windows, Qt, and GTK. Names, look, and behavior are Pushrod's own. See [where the designs come from](../design-philosophy.md#where-the-designs-come-from) for every widget.
+
 ## Planned
 
 Theming of the border and title colors (see the [roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md)).
