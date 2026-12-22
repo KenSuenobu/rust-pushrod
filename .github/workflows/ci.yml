@@ -313,6 +313,7 @@ jobs:
         env:
           SDL_VIDEODRIVER: x11
           PUSHROD_GOLDEN: "1"
+          PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
         run: |
           cargo run -p chassis -- generate examples/chassis/temperature
           git diff --exit-code -- examples/chassis/temperature/src/generated

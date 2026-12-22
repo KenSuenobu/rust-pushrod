@@ -1,5 +1,3 @@
-# Golden files compare byte for byte with generated output, which always uses \n.
-chassis/tests/wired/generated/*.rs text eol=lf
-chassis/tests/stubs/**/*.rs text eol=lf
-# `chassis check` compares these byte for byte with what `chassis generate` would write.
-examples/chassis-showcase/src/generated/*.rs text eol=lf
+# Rust files use \n on every system.  Chassis compiles recipes and handlers in, and its tests and
+# `chassis check` compare generated code byte for byte, always with \n.
+*.rs text eol=lf
