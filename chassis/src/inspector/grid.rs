@@ -53,11 +53,18 @@
 //!   form's own position, which the design surface sets.
 //! * **Renaming a widget renames its handlers too**, so the name row has its own editor and undo
 //!   command; see [`names`].  The form itself is renamed in the project drawer.
+//! * **Several widgets at once.**  With several widgets selected, the grid shows only the
+//!   properties they all share ([`shared_rows`]); a value that differs among them is blank.  An
+//!   edit sets the value on every selected widget, as one [`InspectorEdit`], so one **Undo**
+//!   takes it back from all.  The name, the sample-data generator, and the icon picker edit one
+//!   widget, so they are not shown.
 //!
 //! ```mermaid
 //! flowchart LR
 //!     selection[Selection or form] --> snapshot[Snapshot: object, layouts, defaults]
+//!     several[Several selected] --> others[Snapshot::others] --> shared[shared_rows]
 //!     snapshot --> source[DesignedProperties]
+//!     shared --> source
 //!     widget[Widget::properties] --> source
 //!     source --> grid[PropertyGrid rows]
 //!     grid -->|edit committed| change[PropertyChanged]
@@ -227,6 +234,26 @@ pub struct Snapshot {
     pub names: ResourceNames,
     /// Its sample-data settings; `None` for a widget that cannot show sample data.
     pub sample: Option<SampleSettings>,
+    /// The other selected widgets, when several are selected: the grid then shows only the
+    /// properties they all share ([`shared_rows`]), and an edit sets every one of them.
+    pub others: Vec<Snapshot>,
+}
+
+impl Snapshot {
+    /// Returns the objects the grid edits: this one, then the other selected widgets'.
+    ///
+    /// # Returns
+    ///
+    /// The object numbers; empty when nothing is inspected.
+    pub fn objects(&self) -> Vec<u32> {
+        if self.widget.is_none() {
+            return Vec::new();
+        }
+
+        std::iter::once(self.object)
+            .chain(self.others.iter().map(|other| other.object))
+            .collect()
+    }
 }
 
 /// The sample-data settings of a list or table, as the grid shows them.
@@ -247,6 +274,8 @@ pub struct PropertyTarget {
     shared: Rc<RefCell<Snapshot>>,
     /// The registered font families, for the font choices.
     fonts: Rc<RefCell<Vec<String>>>,
+    /// Each selected object's value before the last edit of several, by object number.
+    before: Rc<RefCell<BTreeMap<u32, PropertyValue>>>,
 }
 
 impl PropertyTarget {
@@ -268,7 +297,21 @@ impl PropertyTarget {
         DesignedProperties {
             shared: Rc::clone(&self.shared),
             fonts: Rc::clone(&self.fonts),
+            before: Rc::clone(&self.before),
         }
+    }
+
+    /// Returns a selected object's value before the last edit made to several widgets at once.
+    ///
+    /// # Arguments
+    ///
+    /// * `object` - The object's number.
+    ///
+    /// # Returns
+    ///
+    /// The value its row showed; `None` when the last edit did not include the object.
+    pub fn value_before(&self, object: u32) -> Option<PropertyValue> {
+        self.before.borrow().get(&object).cloned()
     }
 
     /// Sets the font families a font property can choose from.
@@ -308,6 +351,9 @@ pub struct DesignedProperties {
     shared: Rc<RefCell<Snapshot>>,
     /// The registered font families, shared with [`PropertyTarget`].
     fonts: Rc<RefCell<Vec<String>>>,
+    /// Each selected object's value before the last edit of several, shared with
+    /// [`PropertyTarget`].
+    before: Rc<RefCell<BTreeMap<u32, PropertyValue>>>,
 }
 
 impl DesignedProperties {
@@ -324,6 +370,7 @@ impl DesignedProperties {
         Self {
             shared: Rc::new(RefCell::new(snapshot)),
             fonts: Rc::default(),
+            before: Rc::default(),
         }
     }
 }
@@ -851,10 +898,288 @@ pub fn edit_record(
     }
 }
 
+/// The rows no edit of several widgets at once can set: the name, which each widget has its
+/// own of, and the sample-data generator, which writes one file.
+const ONE_WIDGET_ROWS: [&str; 2] = [NAME, SAMPLE_GENERATE];
+
+/// Lists one inspected widget's rows, not yet sorted under their headers.
+///
+/// # Arguments
+///
+/// * `snap` - What the grid shows of the widget.
+/// * `cache` - The window's widgets.
+/// * `fonts` - The registered font families, for the font choices.
+///
+/// # Returns
+///
+/// The rows: its name, its introspected properties, its sample-data settings, its own layout's
+/// settings, and its settings inside its parent's layout; none when the widget is gone.
+fn rows_of(snap: &Snapshot, cache: &WidgetCache, fonts: &[String]) -> Vec<GridProperty> {
+    let Some(widget) = snap.widget.and_then(|id| cache.get(id)) else {
+        return Vec::new();
+    };
+    let core: Vec<String> = core_properties(widget)
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    let title = PaletteEntry::of(&snap.type_name).name;
+    let placed = snap.root || snap.parent.is_some();
+    let mut rows = vec![
+        GridProperty::new(IDENTITY, NAME, PropertyValue::Text(snap.name.clone()))
+            .editor(PropertyEditor::Custom(NAME_EDITOR.to_string()))
+            .read_only(snap.root),
+    ];
+
+    for property in widget.properties() {
+        let name = property.name.as_str();
+
+        if name == NAME || LAYOUT_PARAMS.contains(&name) {
+            continue;
+        }
+
+        if name == BEHAVIOR_PROPERTY {
+            let default = snap.defaults.get(name).and_then(editors::bits_of);
+
+            if let Some(bits) = editors::bits_of(&property.value) {
+                rows.extend(editors::flag_rows(bits, default));
+            }
+
+            continue;
+        }
+
+        let category = category_of(&property, core.iter().any(|c| c == name), &title);
+        let locked = match name {
+            "x" | "y" => placed,
+            "width" | "height" => snap.parent.is_some(),
+            _ => false,
+        };
+        let value = match (name, snap.bounds) {
+            ("x", Some(r)) => PropertyValue::Int(i64::from(r.x)),
+            ("y", Some(r)) => PropertyValue::Int(i64::from(r.y)),
+            ("width", Some(r)) => PropertyValue::Int(i64::from(r.w)),
+            ("height", Some(r)) => PropertyValue::Int(i64::from(r.h)),
+            _ => snap.references.get(name).map_or_else(
+                || property.value.clone(),
+                |label| PropertyValue::Text(label.clone()),
+            ),
+        };
+        let mut row = GridProperty::new(category, name, value)
+            .editor(
+                if icon_picker::is_icon_property(&snap.type_name, &property) {
+                    PropertyEditor::Picker
+                } else {
+                    editors::editor_of(&property, &snap.names, fonts)
+                },
+            )
+            .read_only(locked);
+
+        if let Some(default) = snap.defaults.get(name) {
+            row = row.default_value(default.clone());
+        }
+
+        rows.push(row);
+    }
+
+    if let Some(sample) = &snap.sample {
+        rows.extend([
+            GridProperty::new(
+                SAMPLE_DATA,
+                SAMPLE_FILE,
+                PropertyValue::Text(sample.file.clone()),
+            )
+            .editor(PropertyEditor::Text),
+            GridProperty::new(SAMPLE_DATA, SAMPLE_SHIP, PropertyValue::Bool(sample.ship))
+                .editor(PropertyEditor::Bool),
+            GridProperty::new(
+                SAMPLE_DATA,
+                SAMPLE_GENERATE,
+                PropertyValue::Text("Generate sample...".to_string()),
+            )
+            .editor(PropertyEditor::Picker),
+        ]);
+    }
+
+    if let Some((kind, spec)) = &snap.own {
+        rows.extend(layout_rows(*kind, spec));
+    }
+
+    if let Some(kind) = snap.parent {
+        rows.extend(in_layout_rows(kind, &snap.child));
+    }
+
+    rows
+}
+
+/// Keeps the rows every selected widget has, for a selection of several: same name, header,
+/// and editor.  A row whose values differ is marked mixed, so the grid shows it blank.
+///
+/// # Arguments
+///
+/// * `first` - The first selected widget's rows, whose values the grid holds.
+/// * `others` - The rows of each of the other selected widgets.
+///
+/// # Returns
+///
+/// The shared rows, in `first`'s order: read-only if any widget's is, with a default only when
+/// all have the same one.  The name, the sample-data generator ([`SAMPLE_GENERATE`]), and
+/// picker rows (which edit one widget) are left out.
+pub fn shared_rows(first: Vec<GridProperty>, others: &[Vec<GridProperty>]) -> Vec<GridProperty> {
+    first
+        .into_iter()
+        .filter(|row| {
+            !ONE_WIDGET_ROWS.contains(&row.name.as_str()) && row.editor != PropertyEditor::Picker
+        })
+        .filter_map(|row| {
+            let matching: Vec<&GridProperty> = others
+                .iter()
+                .map(|rows| {
+                    rows.iter().find(|other| {
+                        other.name == row.name
+                            && other.category == row.category
+                            && other.editor == row.editor
+                    })
+                })
+                .collect::<Option<_>>()?;
+            let mixed = matching.iter().any(|other| other.value != row.value);
+            let read_only = row.read_only || matching.iter().any(|other| other.read_only);
+            let same_default = matching.iter().all(|other| other.default == row.default);
+            let mut row = row.mixed(mixed).read_only(read_only);
+
+            if !same_default {
+                row.default = None;
+            }
+
+            Some(row)
+        })
+        .collect()
+}
+
+/// Changes a row of one inspected widget: a widget property on the widget at once, a layout
+/// row, the name, a sample-data setting, or a resource reference in the snapshot, until the
+/// edit that follows writes it to the resource file.
+///
+/// # Arguments
+///
+/// * `snap` - What the grid shows of the widget.
+/// * `cache` - The window's widgets.
+/// * `name` - The row.
+/// * `value` - The new value.
+///
+/// # Returns
+///
+/// `Ok(())` once changed.
+///
+/// # Errors
+///
+/// [`Error::Property`] for a value not accepted, and [`Error::UnknownWidget`] when nothing is
+/// inspected.
+fn set_one(
+    snap: &mut Snapshot,
+    cache: &mut WidgetCache,
+    name: &str,
+    value: &PropertyValue,
+) -> Result<()> {
+    let id = snap.widget.ok_or(Error::UnknownWidget { id: 0 })?;
+
+    if name == NAME {
+        let PropertyValue::Text(text) = value else {
+            return Err(Error::property(name, "must be text"));
+        };
+
+        if snap.root {
+            return Err(Error::property(name, "the form is renamed in the drawer"));
+        }
+
+        names::check_name(text, &snap.taken)
+            .map_err(|reason| Error::property(name, reason.to_string()))?;
+        snap.name = text.clone();
+        return Ok(());
+    }
+
+    if name == SAMPLE_FILE || name == SAMPLE_SHIP {
+        let sample = snap
+            .sample
+            .as_mut()
+            .ok_or_else(|| Error::property(name, "takes no sample data"))?;
+
+        match value {
+            PropertyValue::Bool(on) if name == SAMPLE_SHIP => sample.ship = *on,
+            PropertyValue::Text(file) if name == SAMPLE_FILE => {
+                let file = file.trim();
+
+                if let (false, Some(root)) = (file.is_empty(), sample.root.as_deref()) {
+                    sample_data::load(root, file)
+                        .map_err(|reason| Error::property(name, reason))?;
+                }
+
+                sample.file = file.to_string();
+            }
+            _ => return Err(Error::property(name, "a value of the wrong kind")),
+        }
+
+        return Ok(());
+    }
+
+    if IN_LAYOUT_ROWS.contains(&name) {
+        let kind = snap
+            .parent
+            .ok_or_else(|| Error::property(name, "not inside a layout"))?;
+
+        return set_child_setting(&mut snap.child, kind, name, value);
+    }
+
+    if GEOMETRY.contains(&name) {
+        // The widget's own position and size from now on, not a drag's outline.
+        snap.bounds = None;
+    }
+
+    if is_layout_row(name) {
+        let (kind, spec) = snap
+            .own
+            .as_mut()
+            .ok_or_else(|| Error::property(name, "no layout"))?;
+
+        return set_layout_setting(spec, *kind, name, value);
+    }
+
+    if let Some(flag) = editors::flag_of(name) {
+        let PropertyValue::Bool(on) = value else {
+            return Err(Error::property(name, "must be true or false"));
+        };
+        let bits = cache
+            .get(id)
+            .map(|w| u32::from(w.behavior().bits()))
+            .ok_or(Error::UnknownWidget { id })?;
+        let bits = editors::with_flag(bits, flag, *on);
+
+        return cache
+            .set_property(id, BEHAVIOR_PROPERTY, &PropertyValue::Int(i64::from(bits)))
+            .map(|_| ());
+    }
+
+    if let PropertyValue::Text(text) = value
+        && editors::looks_like_reference(text)
+    {
+        // The widget is given what the reference names when the edit is applied.
+        if !Reference::parse(text).is_some_and(|r| r.exists(&snap.names)) {
+            return Err(Error::property(name, "no such resource"));
+        }
+
+        snap.references
+            .insert(name.to_string(), text.trim().to_string());
+        return Ok(());
+    }
+
+    cache.set_property(id, name, value)?;
+    snap.references.remove(name);
+    Ok(())
+}
+
 impl PropertySource for DesignedProperties {
     /// Lists the inspected widget's rows: its name, its introspected properties under their
     /// headers (the layout parameters only in the **In** section), its own layout's settings,
-    /// and its settings inside its parent's layout.
+    /// and its settings inside its parent's layout.  With several widgets selected, only the
+    /// rows they share, blank where their values differ ([`shared_rows`]).
     ///
     /// # Arguments
     ///
@@ -866,96 +1191,16 @@ impl PropertySource for DesignedProperties {
     fn properties(&self, cache: &WidgetCache) -> Vec<GridProperty> {
         let snap = self.shared.borrow();
         let fonts = self.fonts.borrow();
-        let Some(widget) = snap.widget.and_then(|id| cache.get(id)) else {
-            return Vec::new();
-        };
-        let core: Vec<String> = core_properties(widget)
-            .into_iter()
-            .map(|p| p.name)
-            .collect();
-        let title = PaletteEntry::of(&snap.type_name).name;
-        let placed = snap.root || snap.parent.is_some();
-        let mut rows = vec![
-            GridProperty::new(IDENTITY, NAME, PropertyValue::Text(snap.name.clone()))
-                .editor(PropertyEditor::Custom(NAME_EDITOR.to_string()))
-                .read_only(snap.root),
-        ];
+        let mut rows = rows_of(&snap, cache, &fonts);
 
-        for property in widget.properties() {
-            let name = property.name.as_str();
+        if !snap.others.is_empty() && !rows.is_empty() {
+            let others: Vec<Vec<GridProperty>> = snap
+                .others
+                .iter()
+                .map(|other| rows_of(other, cache, &fonts))
+                .collect();
 
-            if name == NAME || LAYOUT_PARAMS.contains(&name) {
-                continue;
-            }
-
-            if name == BEHAVIOR_PROPERTY {
-                let default = snap.defaults.get(name).and_then(editors::bits_of);
-
-                if let Some(bits) = editors::bits_of(&property.value) {
-                    rows.extend(editors::flag_rows(bits, default));
-                }
-
-                continue;
-            }
-
-            let category = category_of(&property, core.iter().any(|c| c == name), &title);
-            let locked = match name {
-                "x" | "y" => placed,
-                "width" | "height" => snap.parent.is_some(),
-                _ => false,
-            };
-            let value = match (name, snap.bounds) {
-                ("x", Some(r)) => PropertyValue::Int(i64::from(r.x)),
-                ("y", Some(r)) => PropertyValue::Int(i64::from(r.y)),
-                ("width", Some(r)) => PropertyValue::Int(i64::from(r.w)),
-                ("height", Some(r)) => PropertyValue::Int(i64::from(r.h)),
-                _ => snap.references.get(name).map_or_else(
-                    || property.value.clone(),
-                    |label| PropertyValue::Text(label.clone()),
-                ),
-            };
-            let mut row = GridProperty::new(category, name, value)
-                .editor(
-                    if icon_picker::is_icon_property(&snap.type_name, &property) {
-                        PropertyEditor::Picker
-                    } else {
-                        editors::editor_of(&property, &snap.names, &fonts)
-                    },
-                )
-                .read_only(locked);
-
-            if let Some(default) = snap.defaults.get(name) {
-                row = row.default_value(default.clone());
-            }
-
-            rows.push(row);
-        }
-
-        if let Some(sample) = &snap.sample {
-            rows.extend([
-                GridProperty::new(
-                    SAMPLE_DATA,
-                    SAMPLE_FILE,
-                    PropertyValue::Text(sample.file.clone()),
-                )
-                .editor(PropertyEditor::Text),
-                GridProperty::new(SAMPLE_DATA, SAMPLE_SHIP, PropertyValue::Bool(sample.ship))
-                    .editor(PropertyEditor::Bool),
-                GridProperty::new(
-                    SAMPLE_DATA,
-                    SAMPLE_GENERATE,
-                    PropertyValue::Text("Generate sample...".to_string()),
-                )
-                .editor(PropertyEditor::Picker),
-            ]);
-        }
-
-        if let Some((kind, spec)) = &snap.own {
-            rows.extend(layout_rows(*kind, spec));
-        }
-
-        if let Some(kind) = snap.parent {
-            rows.extend(in_layout_rows(kind, &snap.child));
+            rows = shared_rows(rows, &others);
         }
 
         rows.sort_by_key(|row| rank(&row.category));
@@ -965,7 +1210,9 @@ impl PropertySource for DesignedProperties {
     /// Changes a row: a widget property on the widget at once, so the designer shows it; a
     /// layout row in the snapshot, until the [`InspectorEdit`] that follows writes it to the
     /// resource file and lays the form out again; the name in the snapshot, until the
-    /// [`RenameWidget`](names::RenameWidget) that follows.
+    /// [`RenameWidget`](names::RenameWidget) that follows.  With several widgets selected, the
+    /// row is changed on every one, each one's value before is kept for the edit's undo, and
+    /// if one refuses the value, those already changed are set back.
     ///
     /// # Arguments
     ///
@@ -988,100 +1235,51 @@ impl PropertySource for DesignedProperties {
         value: &PropertyValue,
     ) -> Result<()> {
         let mut snap = self.shared.borrow_mut();
-        let id = snap.widget.ok_or(Error::UnknownWidget { id: 0 })?;
 
-        if name == NAME {
-            let PropertyValue::Text(text) = value else {
-                return Err(Error::property(name, "must be text"));
-            };
-
-            if snap.root {
-                return Err(Error::property(name, "the form is renamed in the drawer"));
-            }
-
-            names::check_name(text, &snap.taken)
-                .map_err(|reason| Error::property(name, reason.to_string()))?;
-            snap.name = text.clone();
-            return Ok(());
+        if snap.others.is_empty() {
+            return set_one(&mut snap, cache, name, value);
         }
 
-        if name == SAMPLE_FILE || name == SAMPLE_SHIP {
-            let sample = snap
-                .sample
-                .as_mut()
-                .ok_or_else(|| Error::property(name, "takes no sample data"))?;
+        if ONE_WIDGET_ROWS.contains(&name) {
+            return Err(Error::property(name, "set on one widget at a time"));
+        }
 
-            match value {
-                PropertyValue::Bool(on) if name == SAMPLE_SHIP => sample.ship = *on,
-                PropertyValue::Text(file) if name == SAMPLE_FILE => {
-                    let file = file.trim();
+        let fonts = self.fonts.borrow();
+        let mut others = std::mem::take(&mut snap.others);
+        let mut before = BTreeMap::new();
+        let mut result = Ok(());
 
-                    if let (false, Some(root)) = (file.is_empty(), sample.root.as_deref()) {
-                        sample_data::load(root, file)
-                            .map_err(|reason| Error::property(name, reason))?;
-                    }
+        for member in std::iter::once(&mut *snap).chain(others.iter_mut()) {
+            let old = rows_of(member, cache, &fonts)
+                .into_iter()
+                .find(|row| row.name == name)
+                .map(|row| row.value);
+            let Some(old) = old else {
+                result = Err(Error::property(name, "not shared by every selected widget"));
+                break;
+            };
 
-                    sample.file = file.to_string();
+            if let Err(error) = set_one(member, cache, name, value) {
+                result = Err(error);
+                break;
+            }
+
+            before.insert(member.object, old);
+        }
+
+        if result.is_err() {
+            for member in std::iter::once(&mut *snap).chain(others.iter_mut()) {
+                if let Some(old) = before.get(&member.object) {
+                    let _ = set_one(member, cache, name, old);
                 }
-                _ => return Err(Error::property(name, "a value of the wrong kind")),
             }
 
-            return Ok(());
+            before.clear();
         }
 
-        if IN_LAYOUT_ROWS.contains(&name) {
-            let kind = snap
-                .parent
-                .ok_or_else(|| Error::property(name, "not inside a layout"))?;
-
-            return set_child_setting(&mut snap.child, kind, name, value);
-        }
-
-        if GEOMETRY.contains(&name) {
-            // The widget's own position and size from now on, not a drag's outline.
-            snap.bounds = None;
-        }
-
-        if is_layout_row(name) {
-            let (kind, spec) = snap
-                .own
-                .as_mut()
-                .ok_or_else(|| Error::property(name, "no layout"))?;
-
-            return set_layout_setting(spec, *kind, name, value);
-        }
-
-        if let Some(flag) = editors::flag_of(name) {
-            let PropertyValue::Bool(on) = value else {
-                return Err(Error::property(name, "must be true or false"));
-            };
-            let bits = cache
-                .get(id)
-                .map(|w| u32::from(w.behavior().bits()))
-                .ok_or(Error::UnknownWidget { id })?;
-            let bits = editors::with_flag(bits, flag, *on);
-
-            return cache
-                .set_property(id, BEHAVIOR_PROPERTY, &PropertyValue::Int(i64::from(bits)))
-                .map(|_| ());
-        }
-
-        if let PropertyValue::Text(text) = value
-            && editors::looks_like_reference(text)
-        {
-            // The widget is given what the reference names when the edit is applied.
-            if !Reference::parse(text).is_some_and(|r| r.exists(&snap.names)) {
-                return Err(Error::property(name, "no such resource"));
-            }
-
-            snap.references
-                .insert(name.to_string(), text.trim().to_string());
-            return Ok(());
-        }
-
-        cache.set_property(id, name, value)?;
-        snap.references.remove(name);
-        Ok(())
+        snap.others = others;
+        *self.before.borrow_mut() = before;
+        result
     }
 }
 
@@ -1128,15 +1326,19 @@ pub fn defaults_for(type_name: &str) -> BTreeMap<String, PropertyValue> {
 /// * `state` - The application state: the resource file and the open form.
 /// * `target` - What the inspector shows.
 /// * `previous` - What the grid showed, whose defaults are kept for the same type.
+/// * `selection` - The widgets selected on the design surface, in the order they were selected;
+///   read only when several are.
 ///
 /// # Returns
 ///
-/// The snapshot: the one selected widget, or the form with nothing selected; an empty one for
-/// several widgets, a handler, or no form.
+/// The snapshot: the one selected widget, or the form with nothing selected; for several
+/// widgets, the first with the others in [`Snapshot::others`]; an empty one for a handler, or
+/// no form.
 pub fn snapshot_for(
     state: &ChassisState,
     target: &InspectorTarget,
     previous: &Snapshot,
+    selection: &[WidgetId],
 ) -> Snapshot {
     let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) else {
         return Snapshot::default();
@@ -1145,18 +1347,82 @@ pub fn snapshot_for(
         InspectorTarget::Widget(summary)
         | InspectorTarget::HandlerWidget {
             widget: summary, ..
+        } if summary.count > 1 => {
+            return several_snapshot(state, selection, previous);
+        }
+        InspectorTarget::Widget(summary)
+        | InspectorTarget::HandlerWidget {
+            widget: summary, ..
         } if summary.count == 1 => (summary.object, Some(summary.bounds)),
         InspectorTarget::Form(_) => (object_of(file, form, form.root()), None),
         _ => (None, None),
     };
-    let Some((object, record)) =
-        object.and_then(|n| file.objects.get(n as usize).map(|record| (n, record)))
-    else {
+
+    object
+        .and_then(|object| object_snapshot(state, object, bounds, previous))
+        .unwrap_or_default()
+}
+
+/// Works out what the grid shows for several selected widgets.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `selection` - The selected widgets.
+/// * `previous` - What the grid showed, whose defaults are kept for the same types.
+///
+/// # Returns
+///
+/// The first widget's snapshot with the others' in [`Snapshot::others`]; an empty one when none
+/// is one of the form's.
+fn several_snapshot(state: &ChassisState, selection: &[WidgetId], previous: &Snapshot) -> Snapshot {
+    let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) else {
         return Snapshot::default();
     };
-    let Some(widget) = form.id(object) else {
+    let mut members = selection
+        .iter()
+        .filter_map(|&id| object_of(file, form, id))
+        .filter_map(|object| {
+            let type_name = file
+                .objects
+                .get(object as usize)
+                .map(|record| record.type_name.as_str());
+            let known = std::iter::once(previous)
+                .chain(previous.others.iter())
+                .find(|known| Some(known.type_name.as_str()) == type_name)
+                .unwrap_or(previous);
+
+            object_snapshot(state, object, None, known)
+        });
+    let Some(mut first) = members.next() else {
         return Snapshot::default();
     };
+
+    first.others = members.collect();
+    first
+}
+
+/// Works out what the grid shows for one object.
+///
+/// # Arguments
+///
+/// * `state` - The application state: the resource file and the open form.
+/// * `object` - The object's number.
+/// * `bounds` - The position and size to show instead of the widget's, such as a drag's outline.
+/// * `previous` - What the grid showed, whose defaults are kept for the same type.
+///
+/// # Returns
+///
+/// The snapshot; `None` when the object or its widget does not exist.
+fn object_snapshot(
+    state: &ChassisState,
+    object: u32,
+    bounds: Option<Rect>,
+    previous: &Snapshot,
+) -> Option<Snapshot> {
+    let (file, form) = (state.resources.as_ref()?, state.designer.form()?);
+    let record = file.objects.get(object as usize)?;
+    let widget = form.id(object)?;
     let root = widget == form.root();
     let parent = (!root)
         .then(|| layouts::kind_of(file, record.parent))
@@ -1172,7 +1438,7 @@ pub fn snapshot_for(
         defaults_for(&record.type_name)
     };
 
-    Snapshot {
+    Some(Snapshot {
         widget: Some(widget),
         object,
         name: widget_name(file, object),
@@ -1198,11 +1464,12 @@ pub fn snapshot_for(
                 .as_ref()
                 .map(|project| project.root().to_path_buf()),
         }),
-    }
+        others: Vec::new(),
+    })
 }
 
-/// Makes the grid show a target: a new source when the inspected widget changed (dropping an
-/// edit in progress), or the same source listed again when only its values may have.
+/// Makes the grid show a target: a new source when the inspected widgets changed (dropping an
+/// edit in progress), or the same source listed again when only their values may have.
 ///
 /// # Arguments
 ///
@@ -1212,8 +1479,9 @@ pub fn snapshot_for(
 pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTarget) {
     let shared = &state.properties;
     let previous = shared.snapshot();
-    let next = snapshot_for(state, target, &previous);
-    let moved = (previous.widget, previous.object) != (next.widget, next.object);
+    let selection = cache.design_selection().to_vec();
+    let next = snapshot_for(state, target, &previous, &selection);
+    let moved = (previous.widget, previous.objects()) != (next.widget, next.objects());
 
     if previous != next {
         *shared.shared.borrow_mut() = next;
@@ -1230,27 +1498,35 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTar
     }
 }
 
-/// The undoable change of one row of the property grid.
+/// One object an [`InspectorEdit`] changes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EditedObject {
+    /// The object in the resource file.
+    pub object: u32,
+    /// Its widget on the surface.
+    pub widget: WidgetId,
+    /// Its value before.
+    pub old: PropertyValue,
+}
+
+/// The undoable change of one row of the property grid, on the inspected widget or on every
+/// selected widget at once.
 ///
-/// It keeps the resource file before and after the change, as the layout edits do, and the
-/// widget property's value before and after; applying one side installs its file, sets the
+/// It keeps the resource file before and after the change, as the layout edits do, and each
+/// widget's value before and the value after; applying one side installs its file, sets each
 /// widget's property, and lays out the layouts it touches again.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InspectorEdit {
-    /// What the change was, such as `text on OkButton`.
+    /// What the change was, such as `text on OkButton`, or `text on 3 widgets`.
     pub description: String,
     /// The resource file before the change.
     pub before: FormFile,
     /// The resource file after the change.
     pub after: FormFile,
-    /// The changed object.
-    pub object: u32,
-    /// Its widget on the surface.
-    pub widget: WidgetId,
+    /// The changed objects: the inspected one, or every selected one.
+    pub objects: Vec<EditedObject>,
     /// The row's name.
     pub name: String,
-    /// The value before.
-    pub old: PropertyValue,
     /// The value after.
     pub new: PropertyValue,
 }
@@ -1263,7 +1539,7 @@ impl InspectorEdit {
     /// * `state` - The application state: the resource file (still as before the change), the
     ///   open form, and what the grid shows.
     /// * `name` - The row.
-    /// * `old` - The value before.
+    /// * `old` - The value before, of the first selected widget.
     /// * `new` - The value after.
     ///
     /// # Returns
@@ -1280,14 +1556,15 @@ impl InspectorEdit {
     }
 
     /// Describes a change that also changes other resources, such as an icon added to an image
-    /// list, as one step: the row is written on top of `after`.
+    /// list, as one step: the row is written on top of `after`, to every object the grid edits.
     ///
     /// # Arguments
     ///
     /// * `state` - The application state, its resource file still as before the change.
     /// * `after` - The resource file with the other changes already made.
     /// * `name` - The row.
-    /// * `old` - The value before.
+    /// * `old` - The value before, of the first selected widget; the others' are the values
+    ///   the grid kept ([`PropertyTarget::value_before`]).
     /// * `new` - The value after.
     ///
     /// # Returns
@@ -1304,28 +1581,51 @@ impl InspectorEdit {
         let snap = state.properties.snapshot();
         let widget = snap.widget?;
         let name = stored_name(name);
-        edit_record(&mut after, snap.object, snap.parent, name, new).ok()?;
-
-        // Shipped rows follow the file, the choice to ship, and a table's columns.  A file
-        // that cannot be read now is reported when the widget is filled.
-        if changes_rows(name)
-            && let (Some(project), Some(record)) = (
-                state.project.as_ref(),
-                after.objects.get_mut(snap.object as usize),
-            )
-            && sample_data::supports(&record.type_name)
-        {
-            let _ = sample_data::sync_object(record, project.root());
-        }
-
-        Some(Self {
-            description: format!("{name} on {}", snap.name),
-            before,
-            after,
+        let mut objects = vec![EditedObject {
             object: snap.object,
             widget,
-            name: name.to_string(),
             old: old.clone(),
+        }];
+
+        for other in &snap.others {
+            objects.push(EditedObject {
+                object: other.object,
+                widget: other.widget?,
+                old: state
+                    .properties
+                    .value_before(other.object)
+                    .unwrap_or_else(|| old.clone()),
+            });
+        }
+
+        for member in std::iter::once(&snap).chain(snap.others.iter()) {
+            edit_record(&mut after, member.object, member.parent, name, new).ok()?;
+
+            // Shipped rows follow the file, the choice to ship, and a table's columns.  A file
+            // that cannot be read now is reported when the widget is filled.
+            if changes_rows(name)
+                && let (Some(project), Some(record)) = (
+                    state.project.as_ref(),
+                    after.objects.get_mut(member.object as usize),
+                )
+                && sample_data::supports(&record.type_name)
+            {
+                let _ = sample_data::sync_object(record, project.root());
+            }
+        }
+
+        let target = if snap.others.is_empty() {
+            snap.name.clone()
+        } else {
+            format!("{} widgets", objects.len())
+        };
+
+        Some(Self {
+            description: format!("{name} on {target}"),
+            before,
+            after,
+            objects,
+            name: name.to_string(),
             new: new.clone(),
         })
     }
@@ -1338,50 +1638,44 @@ impl InspectorEdit {
     /// * `ui` - The window.
     /// * `forward` - `true` to make the change, `false` to take it back.
     fn switch(&self, state: &mut ChassisState, ui: &mut Ui<ChassisState>, forward: bool) {
-        let (file, value) = if forward {
-            (&self.after, &self.new)
-        } else {
-            (&self.before, &self.old)
-        };
+        let file = if forward { &self.after } else { &self.before };
 
         state.resources = Some(file.clone());
         // An icon added by the change must be installed before the widget is given its name.
         loader::install_image_lists(file);
 
         if let Some(form) = state.designer.form() {
-            let cache = ui.widgets();
+            for edited in &self.objects {
+                let value = if forward { &self.new } else { &edited.old };
+                let record = &file.objects[edited.object as usize];
+                let cache = ui.widgets();
 
-            if IN_LAYOUT_ROWS.contains(&self.name.as_str()) {
-                let record = &file.objects[self.object as usize];
+                if IN_LAYOUT_ROWS.contains(&self.name.as_str()) {
+                    if let (Some(params), Some(widget)) = (
+                        layouts::child_layout_of(record).and_then(loader::child_params),
+                        cache.get_mut(edited.widget),
+                    ) {
+                        widget.set_layout_params(params);
+                    }
 
-                if let (Some(params), Some(widget)) = (
-                    layouts::child_layout_of(record).and_then(loader::child_params),
-                    cache.get_mut(self.widget),
-                ) {
-                    widget.set_layout_params(params);
+                    layouts::apply_layout(cache, file, form, record.parent);
+                } else if is_layout_row(&self.name) {
+                    layouts::apply_layout(cache, file, form, edited.object);
+                } else if let Some((property, value)) =
+                    editors::widget_value(file, record, &self.name, value)
+                {
+                    // The grid only offers values the widget accepted when they were committed.
+                    let _ = cache.set_property(edited.widget, &property, &value);
                 }
 
-                layouts::apply_layout(cache, file, form, record.parent);
-            } else if is_layout_row(&self.name) {
-                layouts::apply_layout(cache, file, form, self.object);
-            } else if let Some((property, value)) =
-                editors::widget_value(file, &file.objects[self.object as usize], &self.name, value)
-            {
-                // The grid only offers values the widget accepted when they were committed.
-                let _ = cache.set_property(self.widget, &property, &value);
-            }
-
-            if changes_rows(&self.name)
-                && let Some(root) = state.designer.project_root()
-                && let Err(problem) = sample_data::fill_widget(
-                    ui.widgets(),
-                    self.widget,
-                    &file.objects[self.object as usize],
-                    root,
-                )
-            {
-                state.message = problem;
-                app::refresh_status(ui.widgets(), state);
+                if changes_rows(&self.name)
+                    && let Some(root) = state.designer.project_root()
+                    && let Err(problem) =
+                        sample_data::fill_widget(ui.widgets(), edited.widget, record, root)
+                {
+                    state.message = problem;
+                    app::refresh_status(ui.widgets(), state);
+                }
             }
         }
 

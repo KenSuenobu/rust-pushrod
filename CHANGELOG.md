@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.73] - 2026-12-22
+
+### Added
+
+- [#203] Chassis's inspector edits the properties several selected widgets share, as one undo step [kenji]
+
 ## [1.0.72] - 2026-12-22
 
 ### Added

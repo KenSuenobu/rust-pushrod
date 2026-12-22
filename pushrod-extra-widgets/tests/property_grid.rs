@@ -937,3 +937,63 @@ fn the_scroll_bar_shows_only_while_the_rows_do_not_fit() {
     assert_eq!(fixture.grid().get_scroll(), 0);
     assert!(!bar_state(&mut fixture).0);
 }
+
+/// A grid of two rows standing for several values that differ: a count and a check box.
+fn mixed_fixture() -> Fixture {
+    Fixture::new(PropertyGrid::new(PropertyList::new([
+        GridProperty::new("Behavior", "Count", PropertyValue::Int(3))
+            .editor(PropertyEditor::Integer { min: 0, max: 99 })
+            .default_value(PropertyValue::Int(0))
+            .mixed(true),
+        GridProperty::new("Behavior", "Visible", PropertyValue::Bool(true)).mixed(true),
+    ])))
+}
+
+#[test]
+fn a_mixed_value_is_shown_blank_and_never_bold() {
+    let mut fixture = mixed_fixture();
+    let grid = fixture.grid();
+    let count = grid.property("Count").unwrap().clone();
+
+    assert!(count.mixed);
+    assert!(!count.is_changed());
+    assert_eq!(grid.display_text(&count), "");
+    assert!(!GridProperty::new("A", "B", PropertyValue::Int(1)).mixed);
+}
+
+#[test]
+fn any_value_committed_to_a_mixed_row_is_applied_and_reported() {
+    let mut fixture = mixed_fixture();
+
+    // The value the row holds is applied too, as the others differ from it.
+    fixture.grid().set_value("Count", PropertyValue::Int(3));
+    fixture.frame();
+
+    assert_eq!(fixture.log, ["Count Int(3) Int(3)"]);
+    let grid = fixture.grid();
+    let count = grid.property("Count").unwrap().clone();
+
+    assert!(!count.mixed);
+    assert_eq!(grid.display_text(&count), "3");
+}
+
+#[test]
+fn clicking_a_mixed_check_box_checks_it() {
+    let mut fixture = mixed_fixture();
+
+    fixture.click_value("Visible");
+
+    assert_eq!(fixture.value("Visible"), PropertyValue::Bool(true));
+    assert_eq!(fixture.log, ["Visible Bool(true) Bool(true)"]);
+}
+
+#[test]
+fn a_mixed_row_with_a_default_can_be_reset() {
+    let mut fixture = mixed_fixture();
+
+    assert!(fixture.grid().reset("Count"));
+    fixture.frame();
+
+    assert_eq!(fixture.value("Count"), PropertyValue::Int(0));
+    assert!(!fixture.grid().reset("Visible"));
+}

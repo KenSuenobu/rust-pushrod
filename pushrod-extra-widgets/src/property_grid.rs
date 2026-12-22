@@ -47,6 +47,9 @@
 //!   default.
 //! - **Values changed from their defaults** are drawn in bold; [`PropertyGrid::reset`] (or
 //!   Delete) sets the default back.
+//! - **Mixed values**: a row marked [`GridProperty::mixed`] stands for several values that
+//!   differ (one property of several selected objects).  Its value is drawn blank, a check box
+//!   empty, and any value committed is applied, so one edit sets them all.
 //!
 //! Every committed edit is applied to the source at once, then posts [`PropertyChanged`] with the
 //! old and new values, so the application can record it for undo.  A value that is not valid, or
@@ -411,6 +414,10 @@ pub struct GridProperty {
     pub default: Option<PropertyValue>,
     /// Whether the value is shown but cannot be edited.
     pub read_only: bool,
+    /// Whether the row stands for several values that differ, such as one property of several
+    /// selected objects: the value is drawn blank (a check box empty), never bold, and any
+    /// value committed is applied, even the one [`GridProperty::value`] holds.
+    pub mixed: bool,
 }
 
 impl GridProperty {
@@ -434,6 +441,7 @@ impl GridProperty {
             value,
             default: None,
             read_only: false,
+            mixed: false,
         }
     }
 
@@ -482,13 +490,29 @@ impl GridProperty {
         self
     }
 
+    /// Marks the row as standing for several values that differ, or for one value again.
+    ///
+    /// # Arguments
+    ///
+    /// * `mixed` - `true` to draw the value blank, as several values that differ.
+    ///
+    /// # Returns
+    ///
+    /// The property, for chaining.
+    #[must_use]
+    pub fn mixed(mut self, mixed: bool) -> Self {
+        self.mixed = mixed;
+        self
+    }
+
     /// Returns whether the value differs from its default.
     ///
     /// # Returns
     ///
-    /// `true` when there is a default and the value is not it.
+    /// `true` when there is a default and the value is not it; `false` for a mixed row, whose
+    /// values differ among themselves.
     pub fn is_changed(&self) -> bool {
-        self.default.as_ref().is_some_and(|d| *d != self.value)
+        !self.mixed && self.default.as_ref().is_some_and(|d| *d != self.value)
     }
 }
 
@@ -583,7 +607,8 @@ impl PropertySource for PropertyList {
         self.properties.clone()
     }
 
-    /// Changes a property held, keeping its kind.
+    /// Changes a property held, keeping its kind; a mixed property holds one value from then
+    /// on.
     ///
     /// # Arguments
     ///
@@ -620,6 +645,7 @@ impl PropertySource for PropertyList {
         }
 
         property.value = value.clone();
+        property.mixed = false;
 
         Ok(())
     }
@@ -770,6 +796,7 @@ impl WidgetProperties {
             value: property.value.clone(),
             default: self.defaults.get(&property.name).cloned(),
             read_only: false,
+            mixed: false,
         }
     }
 }
@@ -1236,7 +1263,8 @@ impl PropertyGrid {
     }
 
     /// Sets a property back to its default, as Delete does.  Nothing happens for a property
-    /// with no default, a read-only one, or one already at its default.
+    /// with no default, a read-only one, or one already at its default; a mixed one is reset,
+    /// as some of its values may differ from the default.
     ///
     /// # Arguments
     ///
@@ -1250,7 +1278,7 @@ impl PropertyGrid {
             return false;
         };
 
-        if property.read_only || !property.is_changed() {
+        if property.read_only || !(property.is_changed() || property.mixed) {
             return false;
         }
 
@@ -1521,8 +1549,13 @@ impl PropertyGrid {
     ///
     /// # Returns
     ///
-    /// The text: a custom editor's format, an enumeration's name, or [`format_value`].
+    /// The text: empty for a mixed row; otherwise a custom editor's format, an enumeration's
+    /// name, or [`format_value`].
     pub fn display_text(&self, property: &GridProperty) -> String {
+        if property.mixed {
+            return String::new();
+        }
+
         match (&property.editor, &property.value) {
             (PropertyEditor::Custom(kind), value) => self
                 .custom
@@ -1861,7 +1894,8 @@ impl PropertyGrid {
 
         match (&property.editor, &property.value) {
             (PropertyEditor::Bool, PropertyValue::Bool(on)) => {
-                let flipped = PropertyValue::Bool(!on);
+                // A mixed check box is empty, so a click checks it.
+                let flipped = PropertyValue::Bool(property.mixed || !on);
 
                 self.ask(Request::Set(name.to_string(), flipped));
             }
@@ -2064,7 +2098,8 @@ impl PropertyGrid {
 
     /// Applies a value to the source, lists the properties again, and posts
     /// [`PropertyChanged`].  Nothing happens for an unknown or read-only property or the value it
-    /// already has; an error from the source is logged, and posts [`PropertyRefused`].
+    /// already has (a mixed property has none, so any value applies); an error from the source
+    /// is logged, and posts [`PropertyRefused`].
     ///
     /// # Arguments
     ///
@@ -2084,11 +2119,12 @@ impl PropertyGrid {
             return;
         };
 
-        if property.read_only || property.value == value {
+        if property.read_only || (!property.mixed && property.value == value) {
             return;
         }
 
         let old = property.value.clone();
+        let mixed = property.mixed;
 
         if let Err(error) = self.source.set_property(cache, name, &value) {
             log::warn!("property grid {id}: cannot set {name}: {error}");
@@ -2104,7 +2140,7 @@ impl PropertyGrid {
 
         let new = self.value(name).cloned().unwrap_or(value);
 
-        if new != old {
+        if new != old || mixed {
             ctx.post(
                 EventTarget::ApplicationOnly,
                 PropertyChanged {
@@ -2327,6 +2363,7 @@ impl PropertyGrid {
 
         match (&property.editor, &property.value) {
             (PropertyEditor::Bool, PropertyValue::Bool(on)) => {
+                let on = *on && !property.mixed;
                 let square = Rect::new(
                     left,
                     cell.y + (cell.h as i32 - CHECK_SIZE as i32) / 2,
@@ -2337,11 +2374,11 @@ impl PropertyGrid {
                 p.fill_rect(square, Color::WHITE);
                 p.rect(square, ink);
 
-                if *on {
+                if on {
                     paint_check(p, square, ink);
                 }
             }
-            (PropertyEditor::Color, PropertyValue::Color(color)) => {
+            (PropertyEditor::Color, PropertyValue::Color(color)) if !property.mixed => {
                 let swatch = Rect::new(
                     left,
                     cell.y + (cell.h as i32 - SWATCH.h as i32) / 2,

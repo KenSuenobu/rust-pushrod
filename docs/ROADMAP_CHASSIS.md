@@ -1128,6 +1128,8 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Documentation.** `pushrod-docs/docs/chassis/inspector.md` ("The inspector", Chassis group, update).
 
+**Status:** done (#203). With several widgets selected, the property grid (`chassis/src/inspector/grid.rs`) shows the rows they all share (`shared_rows`: same name, header, and editor), blank where their values differ; an edit sets the value on every selected widget and is one `InspectorEdit`, so one Undo takes it back from all. The name, the sample-data generator, and picker rows edit one widget and are not shown. The extra-widgets `PropertyGrid` gains `GridProperty::mixed`: a mixed value is drawn blank (a check box empty), never bold, and any value committed to it is applied. Tests: `chassis/tests/property_grid.rs`, `pushrod-extra-widgets/tests/property_grid.rs`. Docs: `pushrod-docs/docs/chassis/inspector.md`, `pushrod-docs/docs/extra-widgets/property-grid.md`.
+
 ### 4.6: Data bindings in the inspector
 
 *Issue [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) · Chassis v2*
