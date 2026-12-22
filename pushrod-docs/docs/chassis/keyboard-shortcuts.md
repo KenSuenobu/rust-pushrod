@@ -33,6 +33,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Bring to Front | Form | | | | a widget is selected |
 | Send to Back | Form | | | | a widget is selected |
 | Tab Order | Form | | | | a form is open ([Containers, z-order, and tab order](./designing-forms.md#tab-order)) |
+| Preview | Form | | **Ctrl+R** | **Cmd+R** | a form is open ([Previewing the form](./designing-forms.md#previewing-the-form)) |
 | Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles | Form | | | | two or more widgets are selected ([Snapping and alignment](./designing-forms.md#snapping-and-alignment)) |
 | Make Same Width, Make Same Height | Form | | | | two or more widgets are selected |
 | Distribute Horizontally, Distribute Vertically | Form | | | | three or more widgets are selected |

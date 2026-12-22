@@ -949,14 +949,16 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Acceptance Criteria.**
 
-- Preview behaves like the running form except for handlers
-- Tab order and resizing can be tested
+- [x] Preview behaves like the running form except for handlers
+- [x] Tab order and resizing can be tested
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 3.1 ([#178](https://github.com/KenSuenobu/rust-pushrod/issues/178)); Pushrod: Pushrod 1.16 [#82](https://github.com/KenSuenobu/rust-pushrod/issues/82) Multiple windows: separate OS windows, each with its own engine
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
+
+**Status:** done (#202). `chassis/src/designer/preview.rs`: **Form ▸ Preview** (**Ctrl+R**, Cmd+R on macOS; `Command::Preview`) loads the open form, as edited, into an engine of its own with every Pushrod widget registered, as the generated `main.rs` does, without wiring its handlers, and opens it with `App::open_window` in a resizable window titled `Preview: <form>`, a dialog of the Chassis window, at the form's size. The form fills the window (its root is anchored to all four edges), so anchored widgets and layouts follow resizing; Tab follows the form's tab order; sample data fills as on the design surface. Closing the window returns to the designer. Tests in `chassis/tests/preview.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md` ("Previewing the form"), `keyboard-shortcuts.md`, and `overview.md`.
 
 ### 3.10: Visual form inheritance
 

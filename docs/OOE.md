@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v4 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**478 steps:** 454 issues and 24 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**498 steps:** 470 issues and 28 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -33,13 +33,14 @@ Sources: [Pushrod roadmap](ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis roadm
 | [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22), plus fixes 322 and 323 | Property inspector, events menu and indicators, handler creation, and the code view. |
 | [Part 11: Chassis M5: build, run, and release (MVP)](#part-11-chassis-m5-build-run-and-release-mvp) | 199 to 204 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
 | [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
-| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (37; step 219 removed), plus 324 to 333 (10), 353 to 355 (3), 429 (1) and 430 to 433 (4) | The second release: settings, editor themes, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, an AI assistant through MCP, and importers for Visual Basic, Delphi and GEM forms. |
+| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (37; step 219 removed), plus 324 to 333 (10), 353 to 355 (3), 429 (1), 430 to 433 (4) and 480 to 485 (6) | The second release: settings, editor themes, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, an AI assistant through MCP, importers for Visual Basic, Delphi and GEM forms, and Chassis in the browser. |
 | [Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-14-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 252 to 282 (31) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
 | [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 283 to 303 (21), plus 339 to 351 (13) | Specialized views and assistants in `pushrod-extra-widgets`. |
 | [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17), plus 334 to 338 (5) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
 | [Part 17: Chassis v3](#part-17-chassis-v3) | 356 to 428 (73) | Debugging in your IDE, hot reload, team-friendly files, components, data and reports, testing, Rust integration, IDE bridges, targets, safety nets, extensibility, code editor tier 2, plus reactive state, embedding and kiosks. |
-| [Part 18: Chassis v4](#part-18-chassis-v4) | 434 to 479 (46) | Rewinding a running program, formulas and flow diagrams, a form map and form states, an outline for arranging widgets, windows for command-line tools, nine more widgets, and updates, crash reports, gamepads, spell checking and scripts for finished applications. |
-| [Part 19: Research backlog](#part-19-research-backlog) | 321, 352 (2) | Parked ideas with a stated reopening condition: the Atari ST backend. |
+| [Part 18: Chassis on the web](#part-18-chassis-on-the-web) | 486 to 499 (14) | Programs made from a database table or an API, forms that run in the page, projects saved to and built by GitHub, sharing by link, and a Chassis server that people run themselves. |
+| [Part 19: Chassis v4](#part-19-chassis-v4) | 434 to 479 (46) | Rewinding a running program, formulas and flow diagrams, a form map and form states, an outline for arranging widgets, windows for command-line tools, nine more widgets, and updates, crash reports, gamepads, spell checking and scripts for finished applications. |
+| [Part 20: Research backlog](#part-20-research-backlog) | 321, 352 (2) | Parked ideas with a stated reopening condition: the Atari ST backend. |
 
 ## Release plan: Pushrod 1.0, then the Chassis MVP
 
@@ -553,8 +554,9 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | — | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
 | 221 | ✅ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | L | Rich text view (formatted, read-only) |
 | 222 | ✅ [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | 1.5 · `chassis` | ? | S | Workspace settings |
+| 480 | ⬜ [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) | 30.1 · `chassis` | N | M | Project storage behind one interface (*Chassis on the web*) |
 | 223 | ✅ [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | 2.7 · `chassis` | ? | L | Menu editor |
-| 224 | ⬜ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
+| 224 | ✅ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
 | 225 | ✅ [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | 4.5 · `chassis` | ? | M | Multiple selection editing |
 | 226 | ⬜ [#204](https://github.com/KenSuenobu/rust-pushrod/issues/204) | 6.3 · `chassis` | ? | M | Error list |
 | 227 | ⬜ [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) | 6.4 · `chassis` | ? | S | Project templates |
@@ -590,6 +592,10 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 353 | ⬜ [#796](https://github.com/KenSuenobu/rust-pushrod/issues/796) | 13.1 · `pushrod` | Y | L | Platform conformance, tested and published (*competitive readiness*) |
 | 354 | ⬜ [#797](https://github.com/KenSuenobu/rust-pushrod/issues/797) | 13.2 · `pushrod` | Y | M | The survey task: Pushrod's answer to the standard Rust GUI comparison (*competitive readiness*) |
 | 355 | ⬜ [#801](https://github.com/KenSuenobu/rust-pushrod/issues/801) | 13.6 · `pushrod` | Y | L | Published benchmarks against egui, iced and Slint (*competitive readiness*) |
+| 481 | ⬜ [#958](https://github.com/KenSuenobu/rust-pushrod/issues/958) | 30.2 · `chassis` | N | M | Build Chassis for the browser (*Chassis on the web*) |
+| 482 | ⬜ [#959](https://github.com/KenSuenobu/rust-pushrod/issues/959) | 30.3 · `chassis` | N | M | Keep projects in the browser (*Chassis on the web*) |
+| 483 | ⬜ [#960](https://github.com/KenSuenobu/rust-pushrod/issues/960) | 30.4 · `chassis` | Y | S | Browser manners: keys, files, clipboard and touch (*Chassis on the web*) |
+| 484 | ⬜ [#962](https://github.com/KenSuenobu/rust-pushrod/issues/962) | 30.6 · `chassis` | N | S | Try Chassis page (*Chassis on the web*) |
 
 **248** · checkpoint · **Chassis v2 released**
 
@@ -792,6 +798,17 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 
 | # | Ticket | Code · area | Parallel | Effort | What and why |
 | --- | --- | --- | --- | --- | --- |
+| 486 | ⬜ [#970](https://github.com/KenSuenobu/rust-pushrod/issues/970) | 33.1 · `chassis` | Y | M | App from a database table |
+| 487 | ⬜ [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) | 30.5 · `chassis` | N | M | Try It: forms that really run in the page |
+| 488 | ⬜ [#971](https://github.com/KenSuenobu/rust-pushrod/issues/971) | 33.2 · `pushrod` | Y | M | HTTP data source |
+| 489 | ⬜ [#972](https://github.com/KenSuenobu/rust-pushrod/issues/972) | 33.3 · `chassis` | N | M | App from an OpenAPI file |
+| 491 | ⬜ [#963](https://github.com/KenSuenobu/rust-pushrod/issues/963) | 31.1 · `chassis` | Y | M | Sign in with GitHub |
+| 492 | ⬜ [#964](https://github.com/KenSuenobu/rust-pushrod/issues/964) | 31.2 · `chassis` | N | M | Open and save projects in a repository |
+| 493 | ⬜ [#965](https://github.com/KenSuenobu/rust-pushrod/issues/965) | 31.3 · `chassis` | N | M | Build with GitHub Actions |
+| 494 | ⬜ [#966](https://github.com/KenSuenobu/rust-pushrod/issues/966) | 31.4 · `chassis` | Y | S | Share a form by link |
+| 495 | ⬜ [#967](https://github.com/KenSuenobu/rust-pushrod/issues/967) | 31.5 · `chassis` | Y | S | Template gallery |
+| 497 | ⬜ [#968](https://github.com/KenSuenobu/rust-pushrod/issues/968) | 32.1 · `chassis` | Y | M | Chassis server in a container |
+| 498 | ⬜ [#969](https://github.com/KenSuenobu/rust-pushrod/issues/969) | 32.2 · `chassis` | N | L | Build and run on your server |
 | 434 | ⬜ [#902](https://github.com/KenSuenobu/rust-pushrod/issues/902) | 23.1 · `chassis` | Y | S | Lock and hide widgets while designing |
 | 435 | ⬜ [#903](https://github.com/KenSuenobu/rust-pushrod/issues/903) | 23.2 · `chassis` | Y | S | Keep a palette tool to place several widgets |
 | 436 | ⬜ [#907](https://github.com/KenSuenobu/rust-pushrod/issues/907) | 23.6 · `chassis` | Y | S | Copy the look of a widget |
@@ -5012,6 +5029,96 @@ Prove Pushrod's case in public before v2 ships: the conformance table, the surve
 
 **Video:** Run the 60-second test, show the conformance table and the benchmark results, open a Visual Basic form and a GEM dialog, then show the v2 features, including switching a project between the SDL2 and SDL3 backends, the file chooser setting, and a Flatpak build.
 
+#### Chassis in the browser (Chassis on the web, epic 30, added 2026-12-22)
+
+Right after Chassis v2 is released: the desktop program, compiled for the web, so anyone can try it from a link. From [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-order); the rest of it is Part 18.
+
+### Step 480: Project storage behind one interface
+
+**Pulled forward:** build this next, before the rest of Chassis v2. It touches most files that read or write a project, so later steps are built on it. Run it alone.
+
+**Issue:** [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) `chassis: [30.1] Project storage behind one interface`
+
+**Effort:** M
+
+**Delivers:** Chassis reads and writes projects through one storage interface: a folder on disk today, memory or a browser tomorrow.
+
+**Builds on:** None.
+
+**Show on video:**
+
+- [ ] Every existing test passes with `FolderStorage`
+- [ ] The project tests also run on `MemoryStorage`
+- [ ] A project survives a trip through a zip unchanged, and a hostile zip is refused
+
+### Step 481: Build Chassis for the browser
+
+**Issue:** [#958](https://github.com/KenSuenobu/rust-pushrod/issues/958) `chassis: [30.2] Build Chassis for the browser`
+
+**Effort:** M
+
+**Delivers:** Chassis compiled to WebAssembly, with the parts a browser can't do left out politely.
+
+**Builds on:** Step 480 (30.1).
+
+**Show on video:**
+
+- [ ] The 60-second test's design steps work in Chrome, Firefox and Safari
+- [ ] The same project gives byte-for-byte the same generated code as on the desktop
+- [ ] A CI job builds it, and the download size is reported
+
+### Step 482: Keep projects in the browser
+
+**Issue:** [#959](https://github.com/KenSuenobu/rust-pushrod/issues/959) `chassis: [30.3] Keep projects in the browser`
+
+**Effort:** M
+
+**Delivers:** Projects are saved in the browser as you work, and come and go as zip files.
+
+**Builds on:** Step 481 (30.2).
+
+**Show on video:**
+
+- [ ] Closing and reopening the tab brings back the project
+- [ ] A downloaded project builds and runs on a computer with no changes
+- [ ] The network log shows no project data leaving the page
+
+### Step 483: Browser manners: keys, files, clipboard and touch
+
+**Issue:** [#960](https://github.com/KenSuenobu/rust-pushrod/issues/960) `chassis: [30.4] Browser manners: keys, files, clipboard and touch`
+
+**Effort:** S
+
+**Delivers:** Make Chassis feel right inside a browser tab.
+
+**Builds on:** Step 481 (30.2).
+
+**Show on video:**
+
+- [ ] No Chassis command is lost to a browser shortcut
+- [ ] Text copies in both directions in the three browsers
+- [ ] The page reports its limits honestly
+
+### Step 484: Try Chassis page
+
+**Issue:** [#962](https://github.com/KenSuenobu/rust-pushrod/issues/962) `chassis: [30.6] Try Chassis page`
+
+**Effort:** S
+
+**Delivers:** A page on the documentation site that opens Chassis in one click, with a small project ready.
+
+**Builds on:** Step 482 (30.3), step 483 (30.4).
+
+**Show on video:**
+
+- [ ] From the link to a movable button in under 30 seconds on an ordinary connection
+- [ ] It updates itself with each release
+- [ ] The README links to it
+
+### Step 485: Checkpoint: Chassis on the web W1: Chassis in the browser
+
+**Video:** Click the Try Chassis link in a clean browser, design a form, download the project, and build it on a computer.
+
 ## Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)
 
 The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. Pushrod work these need comes first.
@@ -6456,6 +6563,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Effort:** XL
 
+**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338.
+
 **Delivers:** A widget that renders 3D with SDL3's GPU API into its own texture, composed with the rest of the window without a copy.
 
 **Builds on:** step 335, step 220.
@@ -6471,6 +6580,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 **Issue:** [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) `pushrod: [10.13] 3D on SDL2: offscreen rendering copied into the canvas`
 
 **Effort:** L
+
+**Waits for** the `wgpu` trial at the start of step 337 ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may no longer be needed.
 
 **Delivers:** On SDL2, render 3D offscreen (OpenGL or wgpu) and copy each frame into the widget, slower but safe.
 
@@ -7645,7 +7756,199 @@ The third release, in the five phases of [the Chassis v3 roadmap](ROADMAP_CHASSI
 
 **Video:** Show everything in phase V3.5 working together, and release Chassis v3.
 
-## Part 18: Chassis v4
+## Part 18: Chassis on the web
+
+Phases W2 to W4 of [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-order). Programs made from a database table or an API, forms that run in the page, projects saved to and built by GitHub, sharing by link, and a Chassis server that people run themselves. The browser version itself (phase W1, steps 480 to 485) is at the end of Part 13. There is no hosted service: projects live in the browser, the user's GitHub, or the user's own server.
+
+### Step 486: App from a database table
+
+**Issue:** [#970](https://github.com/KenSuenobu/rust-pushrod/issues/970) `chassis: [33.1] App from a database table`
+
+**Effort:** M
+
+**Delivers:** Choose a table and get a list, an edit form and search, already connected.
+
+**Builds on:** Step 390 (#840), step 391 (#841), step 392 (#842).
+
+**Show on video:**
+
+- [ ] A two-table SQLite sample gives a program that lists, edits, adds, searches and deletes, with no code written
+- [ ] The forms can be changed like any other
+- [ ] No password is stored in the project
+
+### Step 487: Try It: forms that really run in the page
+
+**Issue:** [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) `chassis: [30.5] Try It: forms that really run in the page`
+
+**Effort:** M
+
+**Delivers:** Run a form in the browser with its behaviors, formulas and states working, without compiling anything.
+
+**Builds on:** Step 482 (30.3), step 224 (#202), step 331 (#624), step 235 (#222).
+
+**Show on video:**
+
+- [ ] A two-form program made of behaviors and bindings works in the page with no Rust written
+- [ ] A Rust handler is announced, never silently ignored
+- [ ] The built program behaves the same as Try It
+
+### Step 488: HTTP data source
+
+**Issue:** [#971](https://github.com/KenSuenobu/rust-pushrod/issues/971) `pushrod: [33.2] HTTP data source`
+
+**Effort:** M
+
+**Delivers:** A data source that reads and writes JSON over HTTP, for binding forms to a web service.
+
+**Builds on:** Step 389 (#839), step 390 (#840).
+
+**Show on video:**
+
+- [ ] A list fills from a sample service, and an edit is saved back
+- [ ] The window never freezes, even when the service hangs
+- [ ] A key typed into the form file gives a warning
+
+### Step 489: App from an OpenAPI file
+
+**Issue:** [#972](https://github.com/KenSuenobu/rust-pushrod/issues/972) `chassis: [33.3] App from an OpenAPI file`
+
+**Effort:** M
+
+**Delivers:** Open an API description and get forms for the things in it.
+
+**Builds on:** Step 488 (33.2), step 486 (33.1).
+
+**Show on video:**
+
+- [ ] A sample pet-shop description gives a working program
+- [ ] Checks in the file are checks on the form
+- [ ] An operation it can't use is listed, not dropped silently
+
+### Step 490: Checkpoint: Chassis on the web W2: Forms that run, and programs from data
+
+**Video:** Make a program from a database table and another from an API description, and run a form in the page with Try It.
+
+### Step 491: Sign in with GitHub
+
+**Issue:** [#963](https://github.com/KenSuenobu/rust-pushrod/issues/963) `chassis: [31.1] Sign in with GitHub`
+
+**Effort:** M
+
+**Delivers:** Let browser Chassis work with the repositories the user picks, and nothing else.
+
+**Builds on:** Step 482 (30.3).
+
+**Show on video:**
+
+- [ ] Only the chosen repositories can be read or written
+- [ ] The helper keeps no state, shown by its code and a test
+- [ ] Signing out removes the token everywhere
+
+### Step 492: Open and save projects in a repository
+
+**Issue:** [#964](https://github.com/KenSuenobu/rust-pushrod/issues/964) `chassis: [31.2] Open and save projects in a repository`
+
+**Effort:** M
+
+**Delivers:** Open a Chassis project from GitHub, and save it as a commit.
+
+**Builds on:** Step 491 (31.1), step 480 (30.1).
+
+**Show on video:**
+
+- [ ] A project saved in the browser opens in desktop Chassis from a clone
+- [ ] Two people saving at once never lose work
+- [ ] Files Chassis doesn't own are never changed
+
+### Step 493: Build with GitHub Actions
+
+**Issue:** [#965](https://github.com/KenSuenobu/rust-pushrod/issues/965) `chassis: [31.3] Build with GitHub Actions`
+
+**Effort:** M
+
+**Delivers:** Add a workflow that builds the program for Windows, macOS and Linux, and show the result in Chassis.
+
+**Builds on:** Step 492 (31.2).
+
+**Show on video:**
+
+- [ ] A project made only in the browser gives a Windows program that runs
+- [ ] A compile error opens the right line
+- [ ] No permission beyond contents is asked for before this is used
+
+### Step 494: Share a form by link
+
+**Issue:** [#966](https://github.com/KenSuenobu/rust-pushrod/issues/966) `chassis: [31.4] Share a form by link`
+
+**Effort:** S
+
+**Delivers:** Send a link that opens a form in Try It, for feedback.
+
+**Builds on:** Step 487 (30.5).
+
+**Show on video:**
+
+- [ ] A shared form opens and works with nothing installed
+- [ ] The project in the link is in no server log
+- [ ] A hostile link can't act without a click
+
+### Step 495: Template gallery
+
+**Issue:** [#967](https://github.com/KenSuenobu/rust-pushrod/issues/967) `chassis: [31.5] Template gallery`
+
+**Effort:** S
+
+**Delivers:** Start from a finished program: open it, change it, keep it.
+
+**Builds on:** Step 487 (30.5), step 227 (#205).
+
+**Show on video:**
+
+- [ ] Each template opens, runs in Try It and builds
+- [ ] A template is used in two clicks
+- [ ] Adding one needs only a folder
+
+### Step 496: Checkpoint: Chassis on the web W3: GitHub, sharing and the gallery
+
+**Video:** Make a project in the browser, save it to a repository, build it with GitHub Actions, and share a form by link.
+
+### Step 497: Chassis server in a container
+
+**Issue:** [#968](https://github.com/KenSuenobu/rust-pushrod/issues/968) `chassis: [32.1] Chassis server in a container`
+
+**Effort:** M
+
+**Delivers:** `chassis serve`: Chassis in the browser, with projects in a folder you choose.
+
+**Builds on:** Step 481 (30.2), step 480 (30.1).
+
+**Show on video:**
+
+- [ ] One command gives a working Chassis with a project folder
+- [ ] It can't be reached from another computer by default
+- [ ] Paths outside the folder are refused
+
+### Step 498: Build and run on your server
+
+**Issue:** [#969](https://github.com/KenSuenobu/rust-pushrod/issues/969) `chassis: [32.2] Build and run on your server`
+
+**Effort:** L
+
+**Delivers:** Run compiles the project on your server and shows the program in the browser tab.
+
+**Builds on:** Step 497 (32.1).
+
+**Show on video:**
+
+- [ ] Drop a button, write a line, press Run, and click it, all in the browser
+- [ ] A build that never ends is stopped
+- [ ] A build can't read another project's folder
+
+### Step 499: Checkpoint: Chassis on the web W4: Your own server
+
+**Video:** Start the container, design a form in the browser, press Run, and use the program in the tab.
+
+## Part 19: Chassis v4
 
 The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASSIS_V4.md#work-order). Rewinding a running program, formulas and flow diagrams, a form map and form states, an outline for arranging widgets, windows for command-line tools, nine more widgets, and updates, crash reports, gamepads, spell checking and scripts for finished applications. The form importers (epic 27) are in Part 13. Issues with `pushrod:` and `extra-widgets:` titles change those crates.
 
@@ -8337,7 +8640,7 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Video:** Build the Save example as a flow without code, then show everything in phase V4.4 working together, and release Chassis v4.
 
-## Part 19: Research backlog
+## Part 20: Research backlog
 
 Ideas that are not scheduled. Each issue says what would have to change before it is reopened. Nothing above depends on them.
 
