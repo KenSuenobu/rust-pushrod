@@ -56,7 +56,7 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [30.1](#301-project-storage-behind-one-interface) ([#957](https://github.com/KenSuenobu/rust-pushrod/issues/957)) | Project storage behind one interface | Chassis reads and writes projects through one storage interface: a folder on disk today, memory or a browser tomorrow. | `chassis`, `chassis-web`, `project`, `architecture`, `size/M` | Y | Y | W1 | M | `chassis/src/project/storage.rs (new)`, `chassis/src/project/`, `chassis/src/settings.rs`, `chassis/src/codegen/mod.rs` |
+| [30.1](#301-project-storage-behind-one-interface) ([#957](https://github.com/KenSuenobu/rust-pushrod/issues/957)) | Project storage behind one interface | Chassis reads and writes projects through one storage interface: a folder on disk today, memory or a browser tomorrow. | `chassis`, `chassis-web`, `project`, `architecture`, `size/M` | N | Y | W1 | M | `chassis/src/project/storage.rs (new)`, `chassis/src/project/`, `chassis/src/settings.rs`, `chassis/src/codegen/mod.rs` |
 | [30.2](#302-build-chassis-for-the-browser) ([#958](https://github.com/KenSuenobu/rust-pushrod/issues/958)) | Build Chassis for the browser | Chassis compiled to WebAssembly, with the parts a browser can't do left out politely. | `chassis`, `chassis-web`, `portability`, `packaging`, `size/M` | N | Y | W1 | M | `chassis/src/web.rs (new)`, `chassis/Cargo.toml`, `scripts/`, `.github/workflows` |
 | [30.3](#303-keep-projects-in-the-browser) ([#959](https://github.com/KenSuenobu/rust-pushrod/issues/959)) | Keep projects in the browser | Projects are saved in the browser as you work, and come and go as zip files. | `chassis`, `chassis-web`, `project`, `resources`, `size/M` | N | Y | W1 | M | `chassis/src/project/browser_storage.rs (new)` |
 | [30.4](#304-browser-manners-keys-files-clipboard-and-touch) ([#960](https://github.com/KenSuenobu/rust-pushrod/issues/960)) | Browser manners: keys, files, clipboard and touch | Make Chassis feel right inside a browser tab. | `chassis`, `chassis-web`, `input`, `usability`, `accessibility`, `size/S` | Y | Y | W1 | S | `chassis/src/web.rs`, `pushrod-sdl2` |
@@ -65,7 +65,7 @@ flowchart LR
 
 ### 30.1: Project storage behind one interface
 
-**Issue:** [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **Y**
+**Issue:** [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** About fourteen source files in Chassis call the file system directly. A browser has no folders to give them.
 
@@ -81,7 +81,7 @@ flowchart LR
 - The project tests also run on `MemoryStorage`
 - A project survives a trip through a zip unchanged, and a hostile zip is refused
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: none.
+**Parallelism / Dependencies.** Not parallelizable. Depends on: none.
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 

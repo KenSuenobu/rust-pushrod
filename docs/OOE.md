@@ -554,6 +554,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | — | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
 | 221 | ✅ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | L | Rich text view (formatted, read-only) |
 | 222 | ✅ [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | 1.5 · `chassis` | ? | S | Workspace settings |
+| 480 | ⬜ [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) | 30.1 · `chassis` | N | M | Project storage behind one interface (*Chassis on the web*) |
 | 223 | ✅ [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | 2.7 · `chassis` | ? | L | Menu editor |
 | 224 | ⬜ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
 | 225 | ⬜ [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | 4.5 · `chassis` | ? | M | Multiple selection editing |
@@ -591,7 +592,6 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 353 | ⬜ [#796](https://github.com/KenSuenobu/rust-pushrod/issues/796) | 13.1 · `pushrod` | Y | L | Platform conformance, tested and published (*competitive readiness*) |
 | 354 | ⬜ [#797](https://github.com/KenSuenobu/rust-pushrod/issues/797) | 13.2 · `pushrod` | Y | M | The survey task: Pushrod's answer to the standard Rust GUI comparison (*competitive readiness*) |
 | 355 | ⬜ [#801](https://github.com/KenSuenobu/rust-pushrod/issues/801) | 13.6 · `pushrod` | Y | L | Published benchmarks against egui, iced and Slint (*competitive readiness*) |
-| 480 | ⬜ [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) | 30.1 · `chassis` | Y | M | Project storage behind one interface (*Chassis on the web*) |
 | 481 | ⬜ [#958](https://github.com/KenSuenobu/rust-pushrod/issues/958) | 30.2 · `chassis` | N | M | Build Chassis for the browser (*Chassis on the web*) |
 | 482 | ⬜ [#959](https://github.com/KenSuenobu/rust-pushrod/issues/959) | 30.3 · `chassis` | N | M | Keep projects in the browser (*Chassis on the web*) |
 | 483 | ⬜ [#960](https://github.com/KenSuenobu/rust-pushrod/issues/960) | 30.4 · `chassis` | Y | S | Browser manners: keys, files, clipboard and touch (*Chassis on the web*) |
@@ -5034,6 +5034,8 @@ Prove Pushrod's case in public before v2 ships: the conformance table, the surve
 Right after Chassis v2 is released: the desktop program, compiled for the web, so anyone can try it from a link. From [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-order); the rest of it is Part 18.
 
 ### Step 480: Project storage behind one interface
+
+**Pulled forward:** build this next, before the rest of Chassis v2. It touches most files that read or write a project, so later steps are built on it. Run it alone.
 
 **Issue:** [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) `chassis: [30.1] Project storage behind one interface`
 
