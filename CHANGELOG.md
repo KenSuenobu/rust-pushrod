@@ -17,6 +17,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [1.0.73] - 2026-12-22
 
+### Added
+
+- [#202] Chassis previews the open form live in its own window with Ctrl+R [kenji]
+- 
 ### Fixed
 
 - [0] Chassis built on Windows inserts recipes with the same line endings as the rest of the handler file [kenji]

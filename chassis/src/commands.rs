@@ -34,6 +34,7 @@
 //! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
 //! | Bring to Front, Send to Back | | a widget is selected |
 //! | Tab Order, Orphaned Handlers… | | a form is open |
+//! | Preview | Ctrl+R | a form is open |
 //! | Align Left, Right, Top, Bottom, Centers, Middles; Make Same Width, Height | | two or more widgets are selected ([`snap::arrangeable`](crate::designer::snap::arrangeable)) |
 //! | Distribute Horizontally, Vertically | | three or more widgets are selected |
 //! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
@@ -69,6 +70,7 @@ use pushrod::cache::WidgetCache;
 use pushrod::engine::{Engine, Ui};
 use pushrod::input::{Key, Modifiers};
 
+use crate::designer::preview::PREVIEW_KEY;
 use crate::designer::snap::Arrange;
 use crate::workspace;
 
@@ -138,6 +140,8 @@ pub enum Command {
     /// Turns Tab Order mode on or off: numbers on the widgets that take the keyboard, which
     /// clicks put in order.
     TabOrder,
+    /// Opens the form in a preview window with live widgets, without running its handlers.
+    Preview,
     /// Takes the layout away from the selected container, or the form.
     LayoutNone,
     /// Gives the selected container, or the form, a Column layout.
@@ -232,7 +236,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 53] = [
+    pub const ALL: [Command; 54] = [
         Command::New,
         Command::Open,
         Command::NewFormFromStruct,
@@ -255,6 +259,7 @@ impl Command {
         Command::BringToFront,
         Command::SendToBack,
         Command::TabOrder,
+        Command::Preview,
         Command::LayoutNone,
         Command::LayoutColumn,
         Command::LayoutRow,
@@ -317,6 +322,7 @@ impl Command {
             Command::BringToFront => "Bring to Front",
             Command::SendToBack => "Send to Back",
             Command::TabOrder => "Tab Order",
+            Command::Preview => "Preview",
             Command::LayoutNone => "No Layout",
             Command::LayoutColumn => "Column Layout",
             Command::LayoutRow => "Row Layout",
@@ -371,13 +377,10 @@ impl Command {
             Command::SelectAll => StandardShortcut::SelectAll,
             Command::Delete => return Some(Shortcut::new(DELETE_KEY, Modifiers::empty())),
             Command::Duplicate => {
-                let command = if cfg!(target_os = "macos") {
-                    Modifiers::GUI
-                } else {
-                    Modifiers::CTRL
-                };
-
-                return Some(Shortcut::new(DUPLICATE_KEY, command));
+                return Some(Shortcut::new(DUPLICATE_KEY, command_modifier()));
+            }
+            Command::Preview => {
+                return Some(Shortcut::new(PREVIEW_KEY, command_modifier()));
             }
             Command::ToggleInspector => {
                 return Some(Shortcut::new(
@@ -529,6 +532,7 @@ impl Command {
             | Command::LargerGrid
             | Command::SmallerGrid
             | Command::TabOrder
+            | Command::Preview
             | Command::OrphanedHandlers
             | Command::Recipes
             | Command::LayoutNone
@@ -554,6 +558,19 @@ impl Command {
             // Decided above, from how many widgets would be arranged.
             | Command::DistributeVertically => false,
         }
+    }
+}
+
+/// Returns the command modifier of the platform the program runs on.
+///
+/// # Returns
+///
+/// Cmd ([`Modifiers::GUI`]) on macOS, Ctrl everywhere else.
+fn command_modifier() -> Modifiers {
+    if cfg!(target_os = "macos") {
+        Modifiers::GUI
+    } else {
+        Modifiers::CTRL
     }
 }
 
@@ -620,6 +637,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(BringToFront),
                 Item(SendToBack),
                 Item(TabOrder),
+                Item(Preview),
                 Separator,
                 Item(LayoutColumn),
                 Item(LayoutRow),
