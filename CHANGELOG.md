@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.74] - 2026-12-22
+
+### Added
+
+- [#205] Chassis starts a new project from a template: an empty application, a dialog application, or the contacts sample [kenji]
+
 ## [1.0.73] - 2026-12-22
 
 ### Added

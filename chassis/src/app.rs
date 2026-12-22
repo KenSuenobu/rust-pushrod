@@ -68,7 +68,9 @@
 //! # New, open, and save
 //!
 //! * **New** asks for a folder name with the file chooser (in Save mode) and creates the project
-//!   there ([`new_project`]).
+//!   there ([`crate::project::new_project`]).
+//! * **New from Template** first asks for an empty application, a dialog application, or the
+//!   contacts sample ([`Template`]), then for the folder ([`new_project_from`]).
 //! * **Open** asks for a project's `Cargo.toml` with the file chooser ([`open_project`]).
 //! * **Save** writes the resource file and regenerates `src/generated/` ([`save_project_with_code`]),
 //!   and writes the handler code edited in the [Code tab](code_view).
@@ -144,7 +146,9 @@ use crate::inspector;
 use crate::inspector::icon_picker::{self, IconPicker, IconPickerIds};
 use crate::name_prompt::{self, NamePromptIds};
 use crate::output_panel::{self, OutputPanelIds};
-use crate::project::{Project, ProjectError, new_project, open_project, save_project_with_code};
+use crate::project::{
+    Project, ProjectError, Template, new_project_from, open_project, save_project_with_code,
+};
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::resource_commands::{self, NameRequest};
 use crate::settings::{self, ProjectSettings, Settings};
@@ -158,6 +162,15 @@ pub const OPEN_FILTER: &str = "Cargo.toml";
 
 /// The buttons of the alert that asks whether to save, left to right.
 pub const SAVE_BUTTONS: [&str; 3] = ["Save", "Don't Save", "Cancel"];
+
+/// What the template choice says: each template's name and what it makes.
+static TEMPLATE_MESSAGE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    Template::ALL
+        .iter()
+        .map(|t| format!("{}: {}", t.label(), t.description()))
+        .collect::<Vec<_>>()
+        .join("\n")
+});
 
 /// The index of **Save** in [`SAVE_BUTTONS`].
 pub const SAVE_CHOICE: usize = 0;
@@ -843,6 +856,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::New => {
                 state.last_command = Some(command);
                 confirm_discard(state, ui, choose_new_project);
+            }
+            Command::NewFromTemplate => {
+                state.last_command = Some(command);
+                confirm_discard(state, ui, choose_template);
             }
             Command::Open => {
                 state.last_command = Some(command);
@@ -1843,13 +1860,57 @@ where
 /// * `state` - The application state.
 /// * `ui` - The callback's `Ui` handle.
 pub fn choose_new_project(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    choose_new_project_from(state, ui, Template::Empty);
+}
+
+/// Asks which template the new project starts from, then asks for its folder (see
+/// [`choose_new_project`]).
+///
+/// # Arguments
+///
+/// * `_state` - The application state; not used.
+/// * `ui` - The callback's `Ui` handle.
+pub fn choose_template(_state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    let mut buttons: Vec<&str> = Template::ALL.iter().map(|t| t.label()).collect();
+
+    buttons.push("Cancel");
+
+    let alert = ui.alert(
+        AlertKind::Question,
+        "New project from a template",
+        &TEMPLATE_MESSAGE,
+        &buttons,
+        0,
+        |state: &mut ChassisState, ui, choice| {
+            if let Some(template) = Template::ALL.get(choice) {
+                choose_new_project_from(state, ui, *template);
+            }
+        },
+    );
+
+    float(ui, alert.id());
+}
+
+/// Asks for the new project's folder with the file chooser, then creates the project from a
+/// template and opens it.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `template` - The project's starting point.
+pub fn choose_new_project_from(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    template: Template,
+) {
     let chooser = ui.file_chooser(
         FileChooserMode::Save,
         state.folder.clone(),
         "",
-        |state: &mut ChassisState, ui, path| {
+        move |state: &mut ChassisState, ui, path| {
             if let Some(path) = path {
-                match new_project(&path, &registry()) {
+                match new_project_from(&path, &registry(), template) {
                     Ok(project) => {
                         state.message = format!("Created {}", path.display());
                         set_project(state, ui, project);

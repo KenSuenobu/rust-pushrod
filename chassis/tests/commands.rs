@@ -252,6 +252,7 @@ fn applies_follows_the_context() {
         let always = matches!(
             command,
             Command::New
+                | Command::NewFromTemplate
                 | Command::Open
                 | Command::ToggleInspector
                 | Command::ToggleOutput

@@ -1471,6 +1471,8 @@ Code generation rules, a command-line generator, build and run, error list, temp
 
 **Documentation.** `pushrod-docs/docs/chassis/getting-started.md` ("Getting started with Chassis", Chassis group, update).
 
+**Status:** done (#205). `chassis/src/project/templates.rs` (`Template`: `Empty`, `Dialog`, `Contacts`) and `new_project_from`; **File ▸ New from Template…** (`Command::NewFromTemplate`) asks for the template, then the folder. Tests in `chassis/tests/templates.rs` (the builds are `--ignored`). Docs: `getting-started.md`.
+
 ### 6.5: Command-line generator
 
 *Issue [#167](https://github.com/KenSuenobu/rust-pushrod/issues/167) · Chassis M1: core without UI*
