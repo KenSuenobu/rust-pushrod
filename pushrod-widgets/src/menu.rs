@@ -77,6 +77,13 @@
 //!
 //! Opening and closing a menu emit `EngineEvent::MenuOpened` and `EngineEvent::MenuClosed`.
 //!
+//! # Menus from resources
+//!
+//! A menu designed in Chassis is a menu resource in the program's resource file.
+//! [`menu_bar_from_resource`] and [`menu_from_resource`] build the widgets from it, loaded at
+//! run time by ID, and [`bind_menu_actions`] binds each item to the action its action name
+//! names.
+//!
 //! # Examples
 //!
 //! ```rust
@@ -104,11 +111,16 @@ mod bar;
 mod context;
 mod drop_down;
 mod item;
+mod resource;
 
 pub use bar::{BAR_HEIGHT, MenuBar, MenuBarParts};
 pub use context::{ContextMenus, open_context_menu};
 pub use drop_down::{Menu, MenuParts};
 pub use item::{ITEM_HEIGHT, MENU_ICON_SIZE, MenuItem, MenuItemKind, SEPARATOR_HEIGHT};
+pub use resource::{
+    bind_menu_actions, menu_bar_from_resource, menu_from_items, menu_from_resource,
+    menu_item_from_resource,
+};
 
 use pushrod::action::Shortcut;
 use pushrod::cache::WidgetCache;

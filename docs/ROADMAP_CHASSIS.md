@@ -648,15 +648,17 @@ Project model, open and save, the project drawer, and editors for forms, strings
 
 **Acceptance Criteria.**
 
-- Create, nest, reorder menu items
-- Items bind to actions by name
-- Menus load at run time by ID
+- [x] Create, nest, reorder menu items
+- [x] Items bind to actions by name
+- [x] Menus load at run time by ID
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 2.3 ([#173](https://github.com/KenSuenobu/rust-pushrod/issues/173)); Pushrod: Pushrod 6.11 [#154](https://github.com/KenSuenobu/rust-pushrod/issues/154) Resource kinds: strings, images, icons, files, menus, and alerts, Pushrod 6.8 [#67](https://github.com/KenSuenobu/rust-pushrod/issues/67) Bind actions by name from form files, Pushrod 2.11 [#37](https://github.com/KenSuenobu/rust-pushrod/issues/37) Menu bar and drop-down menus (drawn by Pushrod)
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
+
+**Status:** done (#201). `chassis/src/editors/menus.rs` opens in the editor pane when a menu is opened from the project drawer: a table of every item (submenus' items indented under them, with the mnemonic key, action, shortcut, and check state); **Item**, **Separator**, and **Submenu** add after the selection; **Delete**, **Up**, **Down**, **Indent** (into the submenu above), and **Outdent** (out of its submenu); the side pane edits the menu's kind (menu bar or context menu) and the selected item's label (`_` marks the mnemonic), action name, shortcut, check item, checked, and enabled state, each change one undo step. The preview is a live menu bar built from the menu, or the menu itself on a right-click for a context menu. Pushrod gains check items in menu resources (`MenuItem::with_check`, flag bits 2 and 3 in `docs/FORM_FORMAT.md`) and `pushrod_widgets::menu::menu_bar_from_resource`, `menu_from_resource`, and `bind_menu_actions`, which load a menu at run time by ID and bind its items to actions by name. Tests in `chassis/tests/menus_editor.rs`, `pushrod-widgets/tests/menu_resources.rs`, and `tests/form_resources.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`, `pushrod-docs/docs/widgets/menu-bar-and-menus.md`.
 
 ### 2.8: Files
 

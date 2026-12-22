@@ -522,7 +522,7 @@ fn return_opens_the_selected_form() {
 }
 
 #[test]
-fn double_clicking_another_kind_names_its_editor_and_keeps_the_form() {
+fn double_clicking_a_menu_opens_the_menu_editor_and_keeps_the_form() {
     let (mut engine, mut state) = start();
     let dir = TempDir::new().unwrap();
 
@@ -530,10 +530,9 @@ fn double_clicking_another_kind_names_its_editor_and_keeps_the_form() {
     click_header(&mut engine, &mut state, ResourceKind::Menus);
     click_row(&mut engine, &mut state, ResourceKind::Menus, 0, 2);
 
-    assert_eq!(
-        state.message,
-        "MAIN_MENU: the Menus editor is not available yet"
-    );
+    assert!(state.menus.open);
+    assert_eq!(state.menus.menu.as_deref(), Some("MAIN_MENU"));
+    assert!(state.message.is_empty());
     assert_eq!(state.editor.form(), Some("MainWindow"));
 
     // One entry is selected across the drawer.

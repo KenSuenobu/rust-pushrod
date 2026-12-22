@@ -82,7 +82,7 @@ Besides forms, a file carries **resources**: the data an application ships with 
 | Images | `resources.images` | Encoded image data, such as PNG, decoded on first use |
 | Icons | `resources.icons` | An image ID, an optional mask image, an optional selected-state image, and a caption |
 | Files | `resources.files` | A MIME type and opaque bytes (license text, templates, sample files) |
-| Menus | `resources.menus` | A menu bar or context menu: commands (label, action name, shortcut, enabled), separators, and submenus |
+| Menus | `resources.menus` | A menu bar or context menu: commands (label with its `_` mnemonic, action name, shortcut, enabled, and check item with `MenuItem::with_check`), separators, and submenus |
 | Alerts | `resources.alerts` | A kind (info, warning, error, question) and string IDs for the title, the message, and the buttons |
 | Image lists | `resources.image_lists` | A logical size, whether the icons are monochrome, and named icons with 1x and 2x image IDs (see [Image lists and icons](image-lists-and-icons.md)) |
 

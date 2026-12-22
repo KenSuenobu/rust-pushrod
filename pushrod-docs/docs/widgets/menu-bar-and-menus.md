@@ -233,6 +233,46 @@ While a menu is open it receives every key; the keyboard focus does not move, an
 - An open menu is drawn in the **overlay layer**: above every other widget in the window, wherever the bar is in the widget tree, and not clipped by the bar or its parents. See [Clip children to their parent's bounds](../concepts/clip-children-to-their-parent-s-bounds.md).
 - The bar and the menus are white with a one-pixel black border. The highlighted item and the open menu's title are inverted. A disabled item is dimmed. All of it is drawn with `paint::fill`, `paint::border`, `paint::text`, and lines.
 
+## Loading a menu from resources
+
+A menu designed in Chassis's [menu editor](../chassis/projects-and-resources.md#menus) is a menu resource in the program's resource file. Load it at run time by its generated ID and build the widgets from it, instead of building them in code:
+
+| Function | Builds |
+|---|---|
+| `menu_bar_from_resource(&menu)` | A `MenuBar` with one `Menu` per top-level submenu, titled with its label. A top-level command or separator has no menu to open, so it is left out. |
+| `menu_from_resource(title, &menu)` | A `Menu` holding the top-level items: a context menu, or one menu on its own. |
+| `menu_from_items(title, &items)` and `menu_item_from_resource(&item)` | A menu from a list of items, and one item (with its submenu). |
+| `bind_menu_actions(&mut engine, bar_or_menu)` | Binds each item to the registered action its action name names (`Action::named`). A bound item takes the action's label, enabled state, and checked state. Returns the names no action has. |
+
+Each command becomes a `MenuItem` with its label (a `_` marks the mnemonic), action name, shortcut text, and enabled state; a check item is `checkable`. A separator becomes a separator, and a submenu an item that opens it.
+
+```rust checked title="src/menus.rs"
+use pushrod::action::Action;
+use pushrod::engine::Engine;
+use pushrod::resource::{MenuId, Resources};
+use pushrod::widget::WidgetId;
+use pushrod_widgets::menu::{bind_menu_actions, menu_bar_from_resource};
+
+/// Adds the main menu bar of a fictional notes program, loaded by ID, and binds its Save item.
+/// Returns the bar's ID, or `None` if the resource file has no such menu.
+pub fn load_main_menu(engine: &mut Engine, resources: &Resources, main: MenuId) -> Option<WidgetId> {
+    let menu = resources.menu(main)?;
+
+    engine.add_action(Action::new("Save").named("save"));
+
+    let bar = engine.add_widget(menu_bar_from_resource(menu).size(640, 24));
+    let unbound = bind_menu_actions(engine, bar);
+
+    for name in unbound {
+        eprintln!("No action named {name}");
+    }
+
+    Some(bar)
+}
+```
+
+In a Chassis project the ID is a generated constant, such as `ids::menus::MAIN_MENU`.
+
 ## Notes
 
 - **Order of events.** `MenuClosed` comes before the item's `Clicked` or `Toggled` and `Triggered`, so a callback that opens a dialog or another menu starts from a window with no menu open.
