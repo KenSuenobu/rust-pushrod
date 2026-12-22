@@ -23,6 +23,7 @@
 //! |---|---|---|
 //! | New, Open | Ctrl+N, Ctrl+O | always |
 //! | Save | Ctrl+S | a project is open |
+//! | Quit | Ctrl+Q | always |
 //! | Undo, Redo | Ctrl+Z, Ctrl+Y | there is something to undo or redo |
 //! | Cut, Copy, Delete | Ctrl+X, Ctrl+C, Del | a widget is selected, in the Designer |
 //! | Paste | Ctrl+V | a form is open |
@@ -100,6 +101,8 @@ pub enum Command {
     Open,
     /// Saves the project.
     Save,
+    /// Ends Chassis, asking to save first when the project has changes.
+    Quit,
     /// Undoes the last change.
     Undo,
     /// Redoes the last undone change.
@@ -229,11 +232,12 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 52] = [
+    pub const ALL: [Command; 53] = [
         Command::New,
         Command::Open,
         Command::NewFormFromStruct,
         Command::Save,
+        Command::Quit,
         Command::Undo,
         Command::Redo,
         Command::Cut,
@@ -295,6 +299,7 @@ impl Command {
             Command::Open => "Open",
             Command::NewFormFromStruct => "New Form from Struct…",
             Command::Save => "Save",
+            Command::Quit => "Quit",
             Command::Undo => "Undo",
             Command::Redo => "Redo",
             Command::Cut => "Cut",
@@ -357,6 +362,7 @@ impl Command {
             Command::New => StandardShortcut::New,
             Command::Open => StandardShortcut::Open,
             Command::Save => StandardShortcut::Save,
+            Command::Quit => StandardShortcut::Quit,
             Command::Undo => StandardShortcut::Undo,
             Command::Redo => StandardShortcut::Redo,
             Command::Cut => StandardShortcut::Cut,
@@ -497,6 +503,7 @@ impl Command {
             | Command::Open
             | Command::ToggleInspector
             | Command::ToggleOutput
+            | Command::Quit
             | Command::About => true,
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
@@ -567,7 +574,14 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
     [
         (
             "File",
-            &[Item(New), Item(Open), Item(NewFormFromStruct), Item(Save)],
+            &[
+                Item(New),
+                Item(Open),
+                Item(NewFormFromStruct),
+                Item(Save),
+                Separator,
+                Item(Quit),
+            ],
         ),
         (
             "Edit",

@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.69] - 2026-12-21
+
+### Added
+
+- [0] Chassis's File menu ends with Quit (Ctrl+Q, Cmd+Q on macOS) below a separator line, which asks to save unsaved changes before closing [kenji]
+
 ## [1.0.68] - 2026-12-21
 
 ### Fixed

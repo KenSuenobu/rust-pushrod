@@ -129,7 +129,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 
 | Menu | Items |
 |---|---|
-| **File** | New, Open, [New Form from Struct…](./form-from-struct.md), Save |
+| **File** | New, Open, [New Form from Struct…](./form-from-struct.md), Save, Quit |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
 | **Form** | Bring to Front, Send to Back, Tab Order, Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
@@ -139,7 +139,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 
 Each menu item, its toolbar button, its keyboard shortcut (shown on the right of the menu item), and its entry in the command palette (**Ctrl+Shift+P**) run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). A command that does not apply is dimmed everywhere and its shortcut does nothing: **Save** needs an open project, **Cut** a selected widget. See [Keyboard shortcuts](keyboard-shortcuts.md) for every shortcut and when each command applies.
 
-**File ▸ New**, **Open**, and **Save** create, open, and save projects (see [Getting started with Chassis](./getting-started.md)). **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. **Run ▸ Run** (**F5**) builds and launches the project, and **Stop** (**Shift+F5**) ends it (see [Build and run](./getting-started.md#build-and-run)). **Generate Code**, **Check Project**, **About Chassis**, and, outside the Code tab, **Select All** are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
+**File ▸ New**, **Open**, and **Save** create, open, and save projects (see [Getting started with Chassis](./getting-started.md)). **File ▸ Quit** (**Ctrl+Q**, **Cmd+Q** on macOS), at the bottom of the menu below a separator line, ends Chassis; like closing the window, it first asks to save a project with unsaved changes. **View ▸ Toggle Inspector** (**F4**) shows or hides the inspector. **Run ▸ Run** (**F5**) builds and launches the project, and **Stop** (**Shift+F5**) ends it (see [Build and run](./getting-started.md#build-and-run)). **Generate Code**, **Check Project**, **About Chassis**, and, outside the Code tab, **Select All** are not implemented yet: choosing one shows `<command>: not available yet` at the right of the status bar.
 
 ## Status bar
 

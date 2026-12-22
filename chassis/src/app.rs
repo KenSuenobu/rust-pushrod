@@ -820,6 +820,11 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 state.last_command = Some(command);
                 save(state, ui);
             }
+            Command::Quit => {
+                state.last_command = Some(command);
+                // Like closing the window: ask to save unsaved changes, then end Chassis.
+                confirm_discard(state, ui, |_, ui| ui.quit());
+            }
             Command::Undo => {
                 state.last_command = Some(command);
 

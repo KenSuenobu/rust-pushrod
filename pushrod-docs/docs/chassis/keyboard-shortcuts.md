@@ -17,6 +17,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | New | File | New | **Ctrl+N** | **Cmd+N** | always |
 | Open | File | Open | **Ctrl+O** | **Cmd+O** | always |
 | Save | File | Save | **Ctrl+S** | **Cmd+S** | a project is open |
+| Quit | File | | **Ctrl+Q** | **Cmd+Q** | always; asks to save unsaved changes first |
 | Undo | Edit | Undo | **Ctrl+Z** | **Cmd+Z** | there is a change to undo (in the Code tab, a change to the code) |
 | Redo | Edit | Redo | **Ctrl+Y** | **Shift+Cmd+Z** | there is an undone change to redo (in the Code tab, in the code) |
 | Cut | Edit | | **Ctrl+X** | **Cmd+X** | a widget is selected, in the Designer |

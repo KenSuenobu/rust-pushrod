@@ -254,6 +254,42 @@ fn closing_with_changes_and_save_saves_then_closes() {
 }
 
 #[test]
+fn quit_without_changes_ends_chassis_at_once() {
+    let (mut engine, mut state) = start();
+    let _dir = with_project(&mut engine, &mut state);
+
+    run(&mut engine, &mut state, Command::Quit);
+
+    assert!(!engine.is_running());
+    assert!(engine.widgets().top_modal().is_none());
+}
+
+#[test]
+fn quit_with_changes_asks_to_save_first() {
+    let (mut engine, mut state) = start();
+    let _dir = with_project(&mut engine, &mut state);
+
+    app::set_modified(&mut state, &mut engine, true);
+    run(&mut engine, &mut state, Command::Quit);
+
+    assert!(engine.is_running(), "Chassis stays open while it asks");
+    assert!(state.confirming);
+
+    let cancel = alert_button(&mut engine, 2);
+
+    click(&mut engine, &mut state, cancel);
+    assert!(engine.is_running());
+    assert!(state.status.modified, "the changes are still there");
+
+    run(&mut engine, &mut state, Command::Quit);
+
+    let dont_save = alert_button(&mut engine, app::DISCARD_CHOICE);
+
+    click(&mut engine, &mut state, dont_save);
+    assert!(!engine.is_running());
+}
+
+#[test]
 fn open_lists_cargo_toml_files() {
     let (mut engine, mut state) = start();
 

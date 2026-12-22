@@ -130,6 +130,7 @@ fn the_shortcuts_are_the_familiar_keys() {
         (Command::New, StandardShortcut::New),
         (Command::Open, StandardShortcut::Open),
         (Command::Save, StandardShortcut::Save),
+        (Command::Quit, StandardShortcut::Quit),
         (Command::Undo, StandardShortcut::Undo),
         (Command::Redo, StandardShortcut::Redo),
         (Command::Cut, StandardShortcut::Cut),
@@ -233,6 +234,7 @@ fn menu_items_show_their_shortcuts() {
 #[test]
 fn categories_are_the_menu_titles() {
     assert_eq!(Command::New.category(), "File");
+    assert_eq!(Command::Quit.category(), "File");
     assert_eq!(Command::Paste.category(), "Edit");
     assert_eq!(Command::SwitchTab.category(), "View");
     assert_eq!(Command::AlignLeft.category(), "Form");
@@ -253,6 +255,7 @@ fn applies_follows_the_context() {
                 | Command::Open
                 | Command::ToggleInspector
                 | Command::ToggleOutput
+                | Command::Quit
                 | Command::About
         );
 
@@ -573,4 +576,14 @@ fn choosing_a_command_in_the_palette_runs_it() {
 
     assert_eq!(state.last_command, Some(Command::ToggleInspector));
     assert!(!engine.widgets().is_popup_open(palette));
+}
+
+#[test]
+fn quit_is_last_in_the_file_menu_after_a_separator() {
+    let (_, entries) = MENUS[0];
+
+    assert_eq!(
+        entries[entries.len() - 2..],
+        [MenuEntry::Separator, MenuEntry::Item(Command::Quit)]
+    );
 }
