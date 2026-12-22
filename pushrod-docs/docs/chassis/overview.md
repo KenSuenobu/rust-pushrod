@@ -89,6 +89,35 @@ flowchart LR
 
 The Designer tab shows the open form on the design surface (see [Designing forms](./designing-forms.md)). The Code tab shows its handler file (see [Events and code](./events-and-code.md)).
 
+## Workspace settings
+
+Chassis remembers how you left it, so restarting brings the same workspace back:
+
+- **The window's size.** The window opens at the size it had when you closed it. Its position is not saved: the window opens centered.
+- **The panes.** The width of the drawer and the inspector, the height of Project and the output panel, and which of them are collapsed.
+- **The last project.** Chassis reopens it at start. If it was moved or deleted, Chassis starts empty and forgets it.
+- **Each project's form and tab.** A project opens with the form you had open and the Designer or Code tab you were on.
+- **Recent projects.** **File ▸ Open Recent** lists the last eight projects you opened, newest first. Choose one to open it; like **Open**, it first asks to save unsaved changes. A project that can no longer be opened is dropped from the list.
+
+Chassis saves them when it closes (**File ▸ Quit** or the window's close button), in a file named `settings.json` in your configuration folder, never in the project:
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/chassis` |
+| Windows | `%APPDATA%\chassis` |
+| Linux and others | `$XDG_CONFIG_HOME/chassis`, or `~/.config/chassis` |
+
+Set the `CHASSIS_CONFIG_DIR` environment variable to use another folder. Delete `settings.json` to start fresh. A missing or damaged file is the same as no file.
+
+```mermaid
+flowchart LR
+    start[Chassis starts] --> load[Read settings.json]
+    load --> window[Open at the saved size and pane layout]
+    load --> last[Reopen the last project]
+    last --> form[Its form and tab]
+    quit[Quit or close the window] --> save[Write settings.json]
+```
+
 ## Designer and Code tabs
 
 Each form has a visual side and a code side. A strip of tabs above the editor shows them: **Designer** (the form as it looks) and **Code** (its handler file). On the right of the strip are the open form's name and the reminder **F12 switches**. While the Code tab shows, a **Recipes…** button follows the tabs (see [Handler recipes](./handler-recipes.md)).
@@ -129,7 +158,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 
 | Menu | Items |
 |---|---|
-| **File** | New, Open, [New Form from Struct…](./form-from-struct.md), Save, Quit |
+| **File** | New, Open, Open Recent, [New Form from Struct…](./form-from-struct.md), Save, Quit |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
 | **Form** | Bring to Front, Send to Back, Tab Order, Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
@@ -187,6 +216,8 @@ The tabs are built by `chassis::editor_tabs::build` into the editor pane; their 
 | `EditorTabs::views()`, `views_mut()` | The open form's `FormViews`: the `designer` (`DesignerView`: `selected`, `scroll`) and the `code` (`CodeView`: `caret`, `scroll`). The designer and the code editor keep them up to date; `app::set_selection` records the Designer selection. |
 | `editor_tabs::show(cache, &state.ids.editor_tabs, &state.editor)` | Makes the tab view and the label match the model. |
 | `workspace::inspector_visible(cache, &state.ids.workspace)` | Says whether the inspector is showing. |
+
+The settings are `chassis::settings::Settings` (`ChassisState::settings`; `Settings::load()` reads the file, and `Settings::default()` has no path, so it saves nothing, as in tests). `app::restore_session(&mut state, &mut engine)` applies the saved panes and reopens the last project after `app::build`, and `app::save_settings(&mut state, cache)` collects the window, the panes, and the open project's form and tab, and writes the file; Quit and closing the window call it. `settings::capture_layout` and `settings::restore_layout` read and apply the `PaneLayout`.
 
 To render the window to an image, as for the screenshots on this page:
 

@@ -145,6 +145,7 @@ use crate::output_panel::{self, OutputPanelIds};
 use crate::project::{Project, ProjectError, new_project, open_project, save_project_with_code};
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::resource_commands::{self, NameRequest};
+use crate::settings::{self, ProjectSettings, Settings};
 use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
@@ -440,6 +441,11 @@ pub struct ChassisState {
     pub build: BuildState,
     /// What the open icon picker shows.
     pub icon_picker: IconPicker,
+    /// What Chassis remembers between sessions.  It saves nothing until [`Settings::path`] is
+    /// set, as the `chassis` command does at start.
+    pub settings: Settings,
+    /// The entries of **File ▸ Open Recent**, first to last.
+    pub recent_items: Vec<WidgetId>,
 }
 
 impl ChassisState {
@@ -609,7 +615,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         }));
     }
 
-    let menu_bar = add_menu_bar(engine, width, &action_of);
+    let (menu_bar, recent_items) = add_menu_bar(engine, width, &action_of);
     let toolbar = add_toolbar(engine, width, &action_of);
 
     let workspace = workspace::build(engine);
@@ -731,9 +737,21 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         icons: IconsEditor::default(),
         files: FilesEditor::default(),
         icon_picker: IconPicker::default(),
+        settings: Settings::default(),
+        recent_items,
     };
 
     refresh(engine, &state);
+
+    for (slot, &item) in state.recent_items.iter().enumerate() {
+        engine.on_activate(item, move |state: &mut ChassisState, ui| {
+            if let Some(path) = state.settings.recent.get(slot).cloned() {
+                state.last_command = Some(Command::Open);
+                confirm_discard(state, ui, move |state, ui| open_path(state, ui, &path));
+            }
+        });
+    }
+
     selection::show_inspector(engine.widgets(), &state.ids.inspector, None);
     inspector::connect(
         engine,
@@ -823,7 +841,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::Quit => {
                 state.last_command = Some(command);
                 // Like closing the window: ask to save unsaved changes, then end Chassis.
-                confirm_discard(state, ui, |_, ui| ui.quit());
+                confirm_discard(state, ui, quit);
             }
             Command::Undo => {
                 state.last_command = Some(command);
@@ -898,11 +916,12 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     // Closing the window asks to save first, like New and Open.
     engine.on_close_request(|state: &mut ChassisState, ui| {
         if !state.confirming && !state.status.modified {
+            save_settings(state, ui.widgets());
             return CloseDecision::Close;
         }
 
         // The alert's answer closes the window with `quit`, so the close request stays for now.
-        confirm_discard(state, ui, |_, ui| ui.quit());
+        confirm_discard(state, ui, quit);
         CloseDecision::Stay
     });
 
@@ -945,12 +964,12 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 ///
 /// # Returns
 ///
-/// The menu bar's ID.
+/// The menu bar's ID, and the entries of **File ▸ Open Recent**.
 fn add_menu_bar(
     engine: &mut Engine<ChassisState>,
     width: u32,
     action_of: &dyn Fn(Command) -> Option<ActionId>,
-) -> WidgetId {
+) -> (WidgetId, Vec<WidgetId>) {
     let mut bar = MenuBar::new().size(width, BAR_HEIGHT);
 
     for (title, entries) in MENUS {
@@ -967,6 +986,7 @@ fn add_menu_bar(
 
                     menu.item(item)
                 }
+                MenuEntry::Recent => menu.item(settings::recent_item()),
                 MenuEntry::Separator => menu.separator(),
             };
         }
@@ -983,6 +1003,8 @@ fn add_menu_bar(
         .map(MenuBar::menus)
         .unwrap_or_default();
 
+    let mut recent = Vec::new();
+
     for ((_, entries), menu) in MENUS.iter().zip(menus) {
         let items = engine
             .widgets()
@@ -991,15 +1013,22 @@ fn add_menu_bar(
             .unwrap_or_default();
 
         for (entry, item) in entries.iter().zip(items) {
-            if let MenuEntry::Item(command) = entry
-                && let Some(action) = action_of(*command)
-            {
-                engine.bind_widget(action, item);
+            match entry {
+                MenuEntry::Item(command) => {
+                    if let Some(action) = action_of(*command) {
+                        engine.bind_widget(action, item);
+                    }
+                }
+                MenuEntry::Recent => {
+                    recent = settings::recent_entries(engine.widgets(), item);
+                    settings::show_recent(engine.widgets(), &recent, &[]);
+                }
+                MenuEntry::Separator => {}
             }
         }
     }
 
-    bar
+    (bar, recent)
 }
 
 /// Adds the toolbar and binds every button to its command's action.
@@ -1583,6 +1612,26 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
     // The undo history belonged to the project that was open before.
     host.clear_undo();
     resource_commands::sync_history(state, host);
+
+    if let Some(root) = state.project.as_ref().map(|p| p.root().to_path_buf()) {
+        let remembered = state.settings.project(&root).cloned();
+
+        state.settings.opened(&root);
+        show_recent(host.widgets(), state);
+
+        if let Some(remembered) = remembered {
+            if let Some(form) = remembered.form
+                && state.editor.form() != Some(form.as_str())
+            {
+                open_resource(state, host, ResourceKind::Forms, &form);
+                state.message.clear();
+            }
+
+            if state.editor.select(remembered.tab) {
+                code_view::switched(state, host);
+            }
+        }
+    }
 }
 
 /// Counts the widgets placed on a form: every object under its root, not the root itself.
@@ -1797,18 +1846,113 @@ pub fn choose_project(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         OPEN_FILTER,
         |state: &mut ChassisState, ui, path| {
             if let Some(path) = path {
-                match open_project(&path) {
-                    Ok(project) => {
-                        state.message = format!("Opened {}", project.root().display());
-                        set_project(state, ui, project);
-                    }
-                    Err(error) => show_error(state, ui, "The project could not be opened", &error),
-                }
+                open_path(state, ui, &path);
             }
         },
     );
 
     float(ui, chooser.id());
+}
+
+/// Opens a project by its folder or its `Cargo.toml`, with an alert if it cannot be opened.  A
+/// project that is gone is forgotten, so **Open Recent** stops listing it.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `path` - The project's folder or `Cargo.toml`.
+pub fn open_path(state: &mut ChassisState, ui: &mut Ui<ChassisState>, path: &Path) {
+    match open_project(path) {
+        Ok(project) => {
+            state.message = format!("Opened {}", project.root().display());
+            set_project(state, ui, project);
+        }
+        Err(error) => {
+            let root = crate::project::io::project_dir(path);
+
+            state.settings.forget(&root);
+            show_recent(ui.widgets(), state);
+            show_error(state, ui, "The project could not be opened", &error);
+        }
+    }
+}
+
+/// Shows the recent projects in **File ▸ Open Recent**.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `state` - The application state.
+pub fn show_recent(cache: &mut WidgetCache, state: &ChassisState) {
+    settings::show_recent(cache, &state.recent_items, &state.settings.recent);
+}
+
+/// Collects what Chassis remembers about the window, the workspace, and the open project, and
+/// saves it.  A project that is open keeps its open form and active tab.  Failing to save is
+/// not reported: it must not stop Chassis from closing.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `cache` - The widget cache.
+pub fn save_settings(state: &mut ChassisState, cache: &WidgetCache) {
+    state.settings.window = settings::window_size(cache);
+    state.settings.layout = Some(settings::capture_layout(cache, &state.ids.workspace));
+
+    if let Some(project) = &state.project {
+        let remembered = ProjectSettings {
+            form: state.editor.form().map(str::to_string),
+            tab: state.editor.active(),
+        };
+
+        state.settings.set_project(project.root(), remembered);
+    }
+
+    let _ = state.settings.save();
+}
+
+/// Ends Chassis after saving its settings.  It runs once nothing unsaved would be lost.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+fn quit(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    save_settings(state, ui.widgets());
+    ui.quit();
+}
+
+/// Restores the last session: the workspace's panes and, if the last project can still be
+/// opened, that project with its form and tab.  Run once after [`build()`], with the settings
+/// loaded into `state`.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `engine` - The engine.
+pub fn restore_session(state: &mut ChassisState, engine: &mut Engine<ChassisState>) {
+    if let Some(layout) = state.settings.layout {
+        settings::restore_layout(engine.widgets(), &state.ids.workspace, &layout);
+    }
+
+    show_recent(engine.widgets(), state);
+
+    let Some(last) = state.settings.last_project.clone() else {
+        return;
+    };
+
+    match open_project(&last) {
+        Ok(project) => {
+            set_project(state, engine, project);
+            state.message.clear();
+            refresh_status(engine.widgets(), state);
+        }
+        Err(_) => {
+            state.settings.forget(&last);
+            show_recent(engine.widgets(), state);
+        }
+    }
 }
 
 /// Returns the size the window opens at.

@@ -15,8 +15,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.71] - 2026-12-22
+
 ### Added
 
+- [#200] Chassis remembers its window size, panes, last project, each project's form and tab, and lists recent projects in File > Open Recent [kenji]
 - [0] The design philosophy lists where every widget's design came from, and each widget's documentation page credits its inspiration [kenji]
 
 ## [1.0.70] - 2026-12-21
