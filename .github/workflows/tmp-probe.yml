@@ -1,0 +1,52 @@
+name: Temporary probe
+on:
+  push:
+    branches: [fix/red-main-probe]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      SDL_DIR: ${{ github.workspace }}/sdl
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SDL2 (Windows)
+        run: |
+          mkdir -p "$SDL_DIR" && cd "$SDL_DIR"
+          base=https://github.com/libsdl-org
+          curl -fsSL -o sdl2.zip "$base/SDL/releases/download/release-2.30.9/SDL2-devel-2.30.9-VC.zip"
+          curl -fsSL -o ttf.zip "$base/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-devel-2.22.0-VC.zip"
+          curl -fsSL -o image.zip "$base/SDL_image/releases/download/release-2.8.2/SDL2_image-devel-2.8.2-VC.zip"
+          for z in sdl2 ttf image; do powershell -NoProfile -Command "Expand-Archive -Force -LiteralPath '$z.zip' -DestinationPath '.'"; done
+          # The linker finds the .lib files through LIB; the tests find the .dll files through PATH.
+          libs=""
+          for d in SDL2-2.30.9 SDL2_ttf-2.22.0 SDL2_image-2.8.2; do
+            dir=$(cygpath -w "$SDL_DIR/$d/lib/x64")
+            echo "$dir" >> "$GITHUB_PATH"
+            libs="$libs$dir;"
+          done
+          echo "LIB=$libs${LIB:-}" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --no-fail-fast
+  golden:
+    runs-on: ubuntu-24.04
+    env:
+      SDL_VIDEODRIVER: x11
+      PUSHROD_GOLDEN: "1"
+      PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev xvfb
+      - uses: dtolnay/rust-toolchain@stable
+      - shell: bash
+        run: |
+          set +e
+          xvfb-run -a cargo test -p chassis --test golden; echo "::EXIT $?"
+          sleep 2; xvfb-run -a cargo test -p chassis-example-temperature; echo "::EXIT $?"
+          for f in $(find golden-diff -name '*.actual.png'); do echo "::PNG $f"; base64 -w 4000 "$f"; echo "::ENDPNG"; done
+          exit 0
