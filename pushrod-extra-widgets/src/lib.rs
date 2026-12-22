@@ -56,6 +56,7 @@
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
+//! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
 
 #![warn(
@@ -79,6 +80,7 @@ pub mod drawer;
 pub mod log_view;
 pub mod popover;
 pub mod property_grid;
+pub mod rich_text_view;
 pub mod tool_palette;
 
 pub use breadcrumb_bar::BreadcrumbBar;
@@ -89,6 +91,7 @@ pub use drawer::Drawer;
 pub use log_view::LogView;
 pub use popover::Popover;
 pub use property_grid::PropertyGrid;
+pub use rich_text_view::RichTextView;
 pub use tool_palette::ToolPalette;
 
 use canvas_view::CanvasGrid;
@@ -116,6 +119,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
+/// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 ///
 /// # Arguments
@@ -232,6 +236,18 @@ pub fn register(registry: &mut WidgetRegistry) {
 
             Ok(Box::new(
                 PropertyGrid::new(property_grid::PropertyList::default()).divider(divider),
+            ))
+        },
+    );
+    registry.register_with_events(
+        "extra.rich_text_view",
+        rich_text_view::RICH_TEXT_VIEW_EVENTS,
+        |p| {
+            let markdown = p.get_text("markdown").unwrap_or_default();
+
+            Ok(Box::new(
+                RichTextView::markdown(markdown)
+                    .open_links(p.get_bool("open_links").unwrap_or(true)),
             ))
         },
     );

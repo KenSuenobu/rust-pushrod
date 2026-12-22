@@ -1618,6 +1618,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/rich-text-view.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#308). `pushrod-extra-widgets/src/rich_text_view.rs`: `RichTextView::markdown(text)`, `::spans(spans)`, and `::blocks(blocks)` with `.at`, `.size`, `.font`, `.code_font`, and `.open_links`; `parse_markdown` (with `pulldown-cmark`) keeps headings, paragraphs, bold, italic, `code` spans, bulleted and numbered lists, code blocks, rules, and links, drops HTML and tables, and shows an image's alternative text; `Span` (`bold`, `italic`, `code`, `link`) and `Block`; text wraps at spaces to the width, measured with the painter, and scrolls with the wheel, keys, and part `scroll` (a standard `ScrollBar`); drag, Shift-click, and Ctrl+A select, Ctrl+C copies; a clicked link posts `LinkActivated { id, url }` (`on_link_activate`, `RichTextViewCallbacks`) and, while `open_links` is on, opens in the browser unless the callback calls `Ui::cancel_open_url`; registered as `extra.rich_text_view` (`markdown`, `open_links`). Showcase: the Rich Text View page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/rich_text_view.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/rich-text-view.md`.
+
 ### 4.16: Charts: line, bar, area, and donut
 
 *Issue [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474)* · *Extra widgets 3: specialized views and assistants*

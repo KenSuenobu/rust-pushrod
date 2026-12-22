@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.70] - 2026-12-21
+
+### Added
+
+- [#308] The rich text view shows Markdown with headings, lists, code, and links, with selection and link events [kenji]
+
 ## [1.0.69] - 2026-12-21
 
 ### Added

@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Headings, emphasis, lists, code, rules, and links render and wrap
-- [ ] Select and copy
-- [ ] Links emit an event or open in the browser
-- [ ] Registered as `extra.rich_text_view` with a page in the Pushrod Showcase (1.2)
+- [x] Headings, emphasis, lists, code, rules, and links render and wrap
+- [x] Select and copy
+- [x] Links emit an event or open in the browser
+- [x] Registered as `extra.rich_text_view` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

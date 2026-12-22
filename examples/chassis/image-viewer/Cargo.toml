@@ -18,9 +18,9 @@ name = "chassis-image-viewer"
 path = "src/main.rs"
 
 [dependencies]
-pushrod = { path = "../../..", version = "1.0.69" }
-pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.69" }
-pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.69" }
+pushrod = { path = "../../..", version = "1.0.70" }
+pushrod-widgets = { path = "../../../pushrod-widgets", version = "1.0.70" }
+pushrod-sdl2 = { path = "../../../pushrod-sdl2", version = "1.0.70" }
 
 [dev-dependencies]
 # `chassis check` as a test: the generated code is up to date.
