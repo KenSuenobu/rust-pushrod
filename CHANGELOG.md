@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.73] - 2026-12-22
+
+### Added
+
+- [#202] Chassis previews the open form live in its own window with Ctrl+R [kenji]
+
 ## [1.0.72] - 2026-12-22
 
 ### Added

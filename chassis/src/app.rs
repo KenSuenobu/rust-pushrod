@@ -127,6 +127,7 @@ use crate::designer::history::{self, Clipboard};
 use crate::designer::layouts::{self, LayoutState};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::placement::{self, PlacementState};
+use crate::designer::preview;
 use crate::designer::sample_data;
 use crate::designer::selection::{self, InspectorIds};
 use crate::designer::snap;
@@ -830,6 +831,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::Recipes => {
                 state.last_command = Some(command);
                 recipe_dialog::open(state, ui);
+            }
+            Command::Preview => {
+                state.last_command = Some(command);
+                preview::open(state, ui);
             }
             Command::NewFormFromStruct => {
                 state.last_command = Some(command);

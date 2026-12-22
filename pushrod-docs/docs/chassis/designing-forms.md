@@ -295,6 +295,30 @@ flowchart LR
     escape[Escape or a breadcrumb segment] --> parent[The parent is selected]
 ```
 
+## Previewing the form
+
+**Form ▸ Preview** (**Ctrl+R**, **Cmd+R** on macOS) opens the open form in a window of its own, so you can try it without building the project. In the preview the widgets are live: buttons press, fields take text, check boxes check, and lists scroll. Your handlers don't run.
+
+1. **Open a form and press Ctrl+R.** A window titled `Preview: ContactDialog` opens at the form's size, and the status bar reads `Previewing ContactDialog: handlers don't run; close the preview to return`.
+2. **Try the form.** Press **Tab** and **Shift+Tab** to walk through the widgets in their [Tab order](#tab-order). Type into the fields. Drag the window's edge to resize it: the form fills the window, so widgets with anchors move and stretch, and [layouts](#layout-managers) place their widgets again, as in your running application.
+3. **Close the preview window** to return to the designer.
+
+- **It is the form as it runs.** Pushrod's form loader builds the preview from the resource file, as your application does, and a form with no color of its own gets the same light gray. Widgets that show [sample data](./sample-data.md) in the designer show it in the preview too.
+- **Handlers don't run.** The preview doesn't wire the form's events to your code, so clicking **OK** does nothing more than press the button. Use **Run** (**F5**) to try the code.
+- **Unsaved changes are previewed.** The preview shows the form as you see it in the designer, and saves nothing.
+- **The designer waits while the preview is open.** The preview is a dialog of the Chassis window: Chassis takes no input until you close the preview, and closing Chassis closes it too. What you type in the preview never changes the form.
+- **A form that can't be built isn't previewed.** The status bar says why, such as a widget type that is not registered.
+
+```mermaid
+flowchart LR
+    key[Form ▸ Preview, Ctrl+R] --> load[Form loader builds the form from the resource file]
+    load --> window[Preview window, the form's size]
+    window --> live[Live widgets: Tab order, typing, clicks]
+    window --> resize[Resizing: anchors and layouts follow]
+    live -.->|no handlers| code[Your handler code]
+    window -->|close| designer[Back to the designer]
+```
+
 ## Clipboard and undo
 
 Every change you make to the form can be undone with **Edit ▸ Undo** (**Ctrl+Z**, **Cmd+Z** on macOS) and made again with **Edit ▸ Redo**. Each undo brings the form and the resource file back exactly as they were.
