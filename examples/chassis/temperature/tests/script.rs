@@ -13,7 +13,15 @@ use pushrod::widget::WidgetId;
 use pushrod_widgets::slider::Slider;
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+/// Pushrod's own comparison, which allows the tiny differences between computers' font and
+/// line smoothing.
+#[allow(dead_code)]
+#[path = "../../../../pushrod-sdl2/tests/support/golden.rs"]
+mod golden;
+
+use golden::{compare, diff_dir, load_png, save_png};
 
 /// The project's folder.
 fn project_dir() -> PathBuf {
@@ -253,20 +261,6 @@ fn chassis_check_finds_nothing() {
     assert_eq!(problems, Vec::<String>::new(), "run: chassis generate");
 }
 
-/// Reads a PNG's size and pixels.
-fn load(path: &Path) -> (png::OutputInfo, Vec<u8>) {
-    let mut reader = png::Decoder::new(std::io::BufReader::new(
-        std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display())),
-    ))
-    .read_info()
-    .expect("the PNG decodes");
-    let mut data = vec![0; reader.output_buffer_size().expect("the PNG has a size")];
-    let info = reader.next_frame(&mut data).expect("the PNG has a frame");
-
-    data.truncate(info.buffer_size());
-    (info, data)
-}
-
 #[test]
 fn the_window_matches_its_golden_screenshot() {
     if std::env::var_os("PUSHROD_GOLDEN").is_none() {
@@ -282,18 +276,23 @@ fn the_window_matches_its_golden_screenshot() {
 
     screenshot::render(&actual).expect("the window renders");
 
-    let (actual_info, actual_data) = load(&actual);
-    let (golden_info, golden_data) = load(&golden);
+    let pixels = load_png(&actual).expect("the screenshot decodes");
+    let expected = load_png(&golden).expect("the golden decodes");
 
     let _ = std::fs::remove_file(&actual);
 
-    assert_eq!(
-        (actual_info.width, actual_info.height),
-        (golden_info.width, golden_info.height)
-    );
+    let result = compare(&pixels, &expected);
+
+    if !result.matches {
+        save_png(&pixels, &diff_dir().join("temperature.actual.png"));
+        save_png(&expected, &diff_dir().join("temperature.expected.png"));
+    }
+
     assert!(
-        actual_data == golden_data,
-        "the window differs from {}",
-        golden.display()
+        result.matches,
+        "{} pixels of the window differ from {} (images in {})",
+        result.bad,
+        golden.display(),
+        diff_dir().display()
     );
 }
