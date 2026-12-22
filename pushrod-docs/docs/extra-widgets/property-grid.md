@@ -147,6 +147,8 @@ Typed text that is not a valid value (`many` for a number, `blue` for a color) i
 
 A drag value posts one `PropertyChanged`, on release, so a drag is one undo step. For `WidgetProperties`, `align_horizontal` and `align_vertical` are choices of `start`, `center`, `end`, and `fill`, positions and sizes are whole numbers in the core's ranges, and a property named `font` is a font. Change any of that with `WidgetProperties::editor(name, editor)` and `WidgetProperties::category(name, category)`.
 
+A row can stand for several values that differ, such as one property of several selected objects: build it with `GridProperty::new(...).mixed(true)`. Its value is drawn blank (a check box empty, a color with no swatch), never in bold, and any value committed to it is applied and posts `PropertyChanged`, even the one the row holds, so a single edit sets them all. A click on a mixed check box checks it. Delete resets a mixed row that has a default. A `PropertyList` clears the mark once a value is set.
+
 A custom editor is any type implementing `CustomEditor`:
 
 ```rust checked title="src/percent.rs"

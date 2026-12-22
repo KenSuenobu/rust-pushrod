@@ -37,7 +37,9 @@ use pushrod::properties::Property as Introspected;
 use pushrod::registry::PropertyValue;
 use pushrod::root_widget::RootWidget;
 use pushrod::widget::WidgetId;
-use pushrod_extra_widgets::property_grid::{GridProperty, PropertyGrid, PropertySource};
+use pushrod_extra_widgets::property_grid::{
+    GridProperty, PropertyEditor, PropertyGrid, PropertySource,
+};
 use pushrod_widgets::button::Button;
 
 /// The form the tests design.
@@ -454,15 +456,167 @@ fn nothing_selected_shows_the_form_and_its_position_is_read_only() {
     assert!(!row(&mut engine, &state, "width").read_only);
 }
 
+/// Selects several widgets on the surface, in order.
+fn select_all(engine: &mut Engine<ChassisState>, state: &mut ChassisState, objects: &[u32]) {
+    let ids: Vec<WidgetId> = objects.iter().map(|&o| widget(state, o)).collect();
+
+    assert!(engine.widgets().set_design_selection(&ids));
+    settle(engine, state);
+}
+
+/// Returns a button's text on the surface.
+fn button_text(engine: &mut Engine<ChassisState>, state: &ChassisState, object: u32) -> String {
+    let id = widget(state, object);
+
+    engine
+        .widgets()
+        .get_as::<Button>(id)
+        .unwrap()
+        .get_text()
+        .to_string()
+}
+
 #[test]
-fn several_widgets_show_no_rows() {
+fn several_widgets_show_their_shared_properties_with_differing_values_blank() {
     let (mut engine, mut state) = start();
-    let (ok, row) = (widget(&state, OK), widget(&state, ROW));
 
-    assert!(engine.widgets().set_design_selection(&[ok, row]));
-    settle(&mut engine, &mut state);
+    select_all(&mut engine, &mut state, &[OK, CANCEL]);
 
-    assert!(grid(&mut engine, &state).properties().is_empty());
+    let grid = grid(&mut engine, &state);
+    let text = grid.property("text").cloned().unwrap();
+    let width = grid.property("width").cloned().unwrap();
+
+    // "OK" and "Cancel" differ: shown blank.
+    assert!(text.mixed);
+    assert_eq!(grid.display_text(&text), "");
+    // Both are 90 wide; the Cancel button's is set by its row, so neither is edited here.
+    assert!(!width.mixed);
+    assert_eq!(width.value, PropertyValue::Int(90));
+    assert!(width.read_only);
+    // Each has its own name, and only the Cancel button is in the row.
+    assert!(grid.property(NAME).is_none());
+    assert!(grid.property(STRETCH).is_none());
+}
+
+#[test]
+fn one_edit_applies_to_every_selected_widget_and_undoes_in_one_step() {
+    let (mut engine, mut state) = start();
+
+    select_all(&mut engine, &mut state, &[OK, CANCEL]);
+
+    let steps = engine.undo_stack().undo_len();
+
+    edit(
+        &mut engine,
+        &mut state,
+        "text",
+        PropertyValue::Text("Close".into()),
+    );
+
+    for object in [OK, CANCEL] {
+        assert_eq!(button_text(&mut engine, &state, object), "Close");
+        assert_eq!(
+            named(&state, object, "text"),
+            Some(FormValue::Text("Close".into()))
+        );
+    }
+
+    assert_eq!(engine.undo_stack().undo_len(), steps + 1);
+
+    let text = row(&mut engine, &state, "text");
+
+    assert!(!text.mixed);
+    assert_eq!(text.value, PropertyValue::Text("Close".into()));
+
+    run(&mut engine, &mut state, Command::Undo);
+
+    assert_eq!(button_text(&mut engine, &state, OK), "OK");
+    assert_eq!(button_text(&mut engine, &state, CANCEL), "Cancel");
+    assert_eq!(
+        named(&state, OK, "text"),
+        Some(FormValue::Text("OK".into()))
+    );
+    assert_eq!(
+        named(&state, CANCEL, "text"),
+        Some(FormValue::Text("Cancel".into()))
+    );
+    assert!(row(&mut engine, &state, "text").mixed);
+
+    run(&mut engine, &mut state, Command::Redo);
+
+    for object in [OK, CANCEL] {
+        assert_eq!(button_text(&mut engine, &state, object), "Close");
+    }
+}
+
+#[test]
+fn a_mixed_value_set_to_the_first_widgets_value_still_applies_to_all() {
+    let (mut engine, mut state) = start();
+
+    select_all(&mut engine, &mut state, &[OK, CANCEL]);
+    edit(
+        &mut engine,
+        &mut state,
+        "text",
+        PropertyValue::Text("OK".into()),
+    );
+
+    assert_eq!(button_text(&mut engine, &state, CANCEL), "OK");
+    assert_eq!(
+        named(&state, CANCEL, "text"),
+        Some(FormValue::Text("OK".into()))
+    );
+}
+
+#[test]
+fn shared_rows_keep_what_every_widget_has_and_blank_what_differs() {
+    let first = vec![
+        GridProperty::new(IDENTITY, NAME, PropertyValue::Text("OkButton".into())),
+        GridProperty::new(APPEARANCE, "text", PropertyValue::Text("OK".into()))
+            .default_value(PropertyValue::Text(String::new())),
+        GridProperty::new(BEHAVIOR, "count", PropertyValue::Int(1))
+            .default_value(PropertyValue::Int(0)),
+        GridProperty::new(LAYOUT, "width", PropertyValue::Int(90)),
+        GridProperty::new("Slider", "value", PropertyValue::Int(5)),
+        GridProperty::new(APPEARANCE, "icon", PropertyValue::Text(String::new()))
+            .editor(PropertyEditor::Picker),
+    ];
+    let other = vec![
+        GridProperty::new(IDENTITY, NAME, PropertyValue::Text("CancelButton".into())),
+        GridProperty::new(APPEARANCE, "text", PropertyValue::Text("Cancel".into()))
+            .default_value(PropertyValue::Text(String::new())),
+        GridProperty::new(BEHAVIOR, "count", PropertyValue::Int(1))
+            .default_value(PropertyValue::Int(2)),
+        GridProperty::new(LAYOUT, "width", PropertyValue::Int(90)).read_only(true),
+        GridProperty::new("Slider", "value", PropertyValue::Float(5.0)),
+        GridProperty::new(APPEARANCE, "icon", PropertyValue::Text(String::new()))
+            .editor(PropertyEditor::Picker),
+    ];
+    let rows = grid::shared_rows(first, &[other]);
+    let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
+
+    // The names are each widget's own, the values of different kinds are left out, and so is
+    // the picker.
+    assert_eq!(names, ["text", "count", "width"]);
+    assert!(rows[0].mixed);
+    assert_eq!(rows[0].default, Some(PropertyValue::Text(String::new())));
+    assert!(!rows[1].mixed);
+    assert_eq!(rows[1].default, None);
+    assert!(rows[2].read_only);
+}
+
+#[test]
+fn a_widget_and_a_layout_share_only_their_common_rows() {
+    let (mut engine, mut state) = start();
+
+    select_all(&mut engine, &mut state, &[OK, ROW]);
+
+    let grid = grid(&mut engine, &state);
+
+    assert!(!grid.properties().is_empty());
+    assert!(grid.property(NAME).is_none());
+    assert!(grid.property(SPACING).is_none());
+    assert!(grid.property("text").is_none());
 }
 
 #[test]
