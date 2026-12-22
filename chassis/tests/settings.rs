@@ -280,3 +280,18 @@ fn open_recent_lists_the_recent_projects() {
     assert_eq!(texts[0], second.to_string_lossy());
     assert_eq!(texts[1], first.to_string_lossy());
 }
+
+#[test]
+fn closing_the_window_with_nothing_unsaved_saves_the_settings() {
+    let dir = TempDir::new().unwrap();
+    let config = dir.path().join("config").join("settings.json");
+    let (mut engine, mut state) = start();
+
+    state.settings = Settings::load_from(config.clone());
+    assert!(!config.exists());
+
+    engine.dispatch(pushrod::input::InputEvent::Quit, &mut state);
+
+    assert!(!engine.is_running(), "the window closed");
+    assert!(config.exists(), "closing saved the settings");
+}

@@ -916,6 +916,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     // Closing the window asks to save first, like New and Open.
     engine.on_close_request(|state: &mut ChassisState, ui| {
         if !state.confirming && !state.status.modified {
+            save_settings(state, ui.widgets());
             return CloseDecision::Close;
         }
 
