@@ -27,7 +27,7 @@
 //! project first.  `--files` shows the file editor previewing a fictional license.
 //! The OK button is selected on the design surface, as by a click.  `--name` gives it the Cancel
 //! button's name in the inspector, which is refused.  `--delete` deletes the OK button, which asks whether to keep its handler, and `--orphans` keeps it and shows it
-//! in the Orphaned Handlers dialog.  `--output` shows the output panel with a failed build (its
+//! in the Orphaned Handlers dialog.  `--output` shows the output panel with a failed build and its error list (its
 //! text is fictional; nothing is built).  `--dragging` shows a text field being dragged from the
 //! palette, `--layout` the dialog built with layouts, and `--inserting` a text field being dragged
 //! into its Form layout.  `--recipes` shows the Code tab with the Recipes dialog open on a
@@ -80,6 +80,7 @@ use std::process::ExitCode;
 
 use chassis::app::{self, Command, OpenForm, Selection};
 use chassis::build::OutputLine;
+use chassis::build::errors::{self, CompileError};
 use chassis::code::{handlers, sync};
 use chassis::editors::{files, images, strings};
 use chassis::inspector::grid::NAME;
@@ -153,6 +154,21 @@ const SAMPLE_OUTPUT: [(&str, LogLevel); 5] = [
     ),
     (SAMPLE_FAILURE, LogLevel::Error),
 ];
+
+/// The fictional build's error, as the error list shows it.
+///
+/// # Returns
+///
+/// The error of [`SAMPLE_OUTPUT`].
+fn sample_error() -> CompileError {
+    CompileError {
+        file: "src/forms/contact_dialog.rs".into(),
+        line: 7,
+        column: 24,
+        code: Some("E0433".to_string()),
+        message: "cannot find module or crate `ids` in this scope".to_string(),
+    }
+}
 
 /// The last line of the fictional failed build, which the status bar shows too.
 const SAMPLE_FAILURE: &str = "Build failed: the errors are listed above";
@@ -674,6 +690,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         let lines = SAMPLE_OUTPUT.map(|(text, level)| OutputLine::new(text, level));
 
         output_panel::append(engine.widgets(), &state.ids.output, &lines);
+        errors::receive(&mut state, &mut engine, &[sample_error()]);
         output_panel::show(engine.widgets(), &state.ids.workspace, true);
         state.message = SAMPLE_FAILURE.to_string();
         app::refresh(&mut engine, &state);

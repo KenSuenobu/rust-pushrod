@@ -145,7 +145,7 @@ Press **F5**, click **Run ▶** on the toolbar, or choose **Run ▸ Run**. Chass
 
 The first build also compiles Pushrod, so it takes longer than the ones after it. Chassis stays usable while it builds and while the application runs.
 
-![The output panel below the Code tab after a failed build: the caption OUTPUT and a dimmed Stop button, then Building contacts…, Compiling contacts, an error marked with a filled square saying that ids cannot be found at line 7 of contact_dialog.rs, and Build failed, which the status bar repeats](/img/screenshots/chassis-output.png)
+![The output panel below the Code tab after a failed build: the caption OUTPUT · 1 error and a dimmed Stop button, the error list with src/forms/contact_dialog.rs:7:24 saying that ids cannot be found, then the build's lines ending in Build failed, which the status bar repeats. In the inspector, the Clicked event is marked with ! and 1 error](/img/screenshots/chassis-output.png)
 
 ### The output panel
 
@@ -153,6 +153,23 @@ Run opens the **output panel** below the editor. It shows Cargo's progress, the 
 
 - **Collapse or open it** with **View ▸ Toggle Output**, or by double-clicking the divider above it.
 - **Resize it** by dragging that divider.
+
+### The error list
+
+When the build fails, its errors are listed at the top of the output panel, one row each, with the file, line, column, and message, such as ``src/forms/contact_dialog.rs:7:24  error[E0433]: cannot find module or crate `ids` in this scope``. The caption counts them (`OUTPUT · 2 errors`). Warnings stay in the lines below, and the list is emptied by the next run.
+
+- **Click an error** in a form's handler file (`src/forms/<form>.rs`) to open that form in the [Code tab](./events-and-code.md) with the caret on the error.
+- **An error in any other file**, such as `src/main.rs`, cannot open in the Code tab; the status bar says where it is, so you can open it in your own editor.
+- **Errors in a handler are marked on its event.** In the inspector's **Events** tab, the event shows `!` instead of the dot, followed by the number of errors: `!  Clicked   on_ok_button_clicked   1 error`.
+
+```mermaid
+flowchart LR
+    build[Build fails] --> list[Error list: file, line, message]
+    build --> events["Events tab: ! on the handler's event"]
+    list -->|click| form{In a form's handler file?}
+    form -->|yes| code[Code tab, caret on the error]
+    form -->|no| status[Status bar names the place]
+```
 
 ### Stop
 

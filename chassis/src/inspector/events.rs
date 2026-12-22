@@ -22,6 +22,7 @@
 //!   • Clicked      on_ok_clicked      a dot and the handler's name when code exists
 //!   • FocusGained  on_ok_focus_gained
 //!     FocusLost    add...             "add..." when it does not
+//!   ! Changed      on_name_changed   1 error    "!" when the last build found errors in it
 //! ```
 //!
 //! * **The events are the registry's** ([`WidgetRegistry::all_events`]), the information the
@@ -31,6 +32,9 @@
 //! * **Events that share a registration method share a handler**, so `FocusLost` shows the
 //!   handler of `FocusGained` when that exists, as [`handlers::open`]
 //!   would open it.
+//! * **Errors are marked.**  An event whose handler has errors from the last build shows `!`
+//!   instead of the dot, and how many errors it has; see the [error
+//!   list](crate::build::errors).
 //! * **The count follows the code**: it is worked out again whenever the inspector refreshes, so
 //!   adding a handler, or deleting one, changes it.
 //!
@@ -54,12 +58,16 @@ use pushrod_widgets::tab_view::TabView;
 
 use super::{InspectorTab, InspectorTarget};
 use crate::app::{self, ChassisState};
+use crate::build::errors::handler_errors;
 use crate::code::handlers;
 use crate::codegen::wiring::handler_names;
 
 /// The mark before an event that has code: a bullet, the filled dot that the UI font (Open Sans)
 /// has.
 pub const DOT: &str = "•";
+
+/// The mark before an event whose handler has errors from the last build.
+pub const ERROR_MARK: &str = "!";
 
 /// What a row says for an event with no code.
 pub const ADD: &str = "add...";
@@ -81,6 +89,8 @@ pub struct EventRow {
     pub handler: String,
     /// Whether the handler exists in the form's code.
     pub has_code: bool,
+    /// How many errors the last build found in the handler.
+    pub errors: usize,
 }
 
 impl EventRow {
@@ -88,7 +98,8 @@ impl EventRow {
     ///
     /// # Returns
     ///
-    /// The dot (or blank space), the event, and the handler's name or `add...`.
+    /// The dot (or blank space), the event, and the handler's name or `add...`.  A handler with
+    /// errors has [`ERROR_MARK`] instead of the dot, and the number of errors after its name.
     pub fn text(&self) -> String {
         let (mark, handler) = if self.has_code {
             (DOT, self.handler.as_str())
@@ -96,7 +107,11 @@ impl EventRow {
             (" ", ADD)
         };
 
-        format!("{mark}  {}   {handler}", self.event)
+        match self.errors {
+            0 => format!("{mark}  {}   {handler}", self.event),
+            1 => format!("{ERROR_MARK}  {}   {handler}   1 error", self.event),
+            n => format!("{ERROR_MARK}  {}   {handler}   {n} errors", self.event),
+        }
     }
 }
 
@@ -111,8 +126,8 @@ impl EventRow {
 ///
 /// # Returns
 ///
-/// One row per event, in the registry's order; empty when the widget has no name (a handler is
-/// named after it) or its type is unknown.
+/// One row per event, in the registry's order, with no errors; empty when the widget has no name
+/// (a handler is named after it) or its type is unknown.
 pub fn rows(
     file: &FormFile,
     registry: &WidgetRegistry,
@@ -141,6 +156,7 @@ pub fn rows(
                 event: wiring.event.clone(),
                 handler,
                 has_code,
+                errors: 0,
             }
         })
         .collect()
@@ -184,8 +200,37 @@ pub fn label(count: usize) -> String {
 ///
 /// # Returns
 ///
-/// The events of the one widget the target is; empty for anything else.
+/// The events of the one widget the target is, with the open form's errors from the last build;
+/// empty for anything else.
 pub fn rows_for(state: &ChassisState, target: &InspectorTarget) -> Vec<EventRow> {
+    let mut rows = code_rows_for(state, target);
+    let form = state
+        .editor
+        .form()
+        .and_then(|name| state.resources.as_ref()?.form(name));
+
+    if let Some(form) = form {
+        let errors = handler_errors(&state.build.errors, form.id);
+
+        for row in rows.iter_mut().filter(|row| row.has_code) {
+            row.errors = errors.get(&row.handler).copied().unwrap_or_default();
+        }
+    }
+
+    rows
+}
+
+/// Works out the rows for a target, without the errors; see [`rows_for`].
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `target` - What the inspector shows.
+///
+/// # Returns
+///
+/// The rows.
+fn code_rows_for(state: &ChassisState, target: &InspectorTarget) -> Vec<EventRow> {
     let (InspectorTarget::Widget(summary)
     | InspectorTarget::HandlerWidget {
         widget: summary, ..

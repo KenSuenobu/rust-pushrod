@@ -1444,10 +1444,12 @@ Code generation rules, a command-line generator, build and run, error list, temp
 
 **Acceptance Criteria.**
 
-- Errors listed and navigable
-- Handler errors marked in the events list
+- [x] Errors listed and navigable
+- [x] Handler errors marked in the events list
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)), 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189))
+
+**Status:** done (#204). `chassis/src/build/errors.rs`: `parse_error` reads each error with a place from Cargo's JSON messages, `locate` finds its form and handler, and the error list above the output panel's lines (`OUTPUT · 2 errors`) opens an error in the Code tab at its line and column (`code::view::go_to`); errors outside the forms' handler files are named in the status bar. The inspector's Events tab marks an event whose handler has errors with `!` and the count. Tests: `chassis/tests/error_list.rs`, `chassis/tests/build_run.rs`. Docs: `pushrod-docs/docs/chassis/getting-started.md`.
 
 **Technical Stack.** Rust, Cargo
 

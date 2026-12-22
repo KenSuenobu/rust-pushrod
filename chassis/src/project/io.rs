@@ -51,7 +51,7 @@ use super::{HANDLERS_DIR, Project, ProjectError, form_module};
 use crate::codegen::create_main;
 
 /// The Pushrod release a new project depends on: the one Chassis is built with.
-pub const PUSHROD_VERSION: &str = "1.0.73";
+pub const PUSHROD_VERSION: &str = "1.0.74";
 
 /// The name of the form a new project starts with.
 pub const FIRST_FORM: &str = "MainWindow";

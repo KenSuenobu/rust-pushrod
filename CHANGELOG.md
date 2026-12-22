@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.74] - 2026-12-22
+
+### Added
+
+- [#204] Chassis lists build errors, opens each at its line, and marks handler events [kenji]
+
 ## [1.0.73] - 2026-12-22
 
 ### Added
