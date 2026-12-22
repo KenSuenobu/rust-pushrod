@@ -62,7 +62,7 @@ The **Project** section at the top of the window's left drawer shows everything 
 - Below it is one section per kind of resource, in this order: **Forms**, **Menus**, **Strings**, **Images**, **Icons**, and **Files**. Each title shows how many entries the section holds, such as `Strings (12)`.
 - **Click a section's title** to expand or collapse it; the sections below move up or down. Forms starts expanded. A section shows up to six entries and scrolls the rest.
 - Each entry has an icon for its kind: a window for a form, a menu, quoted text for a string, a picture for an image, an icon with a caption, and a page for a file.
-- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**, a string opens the [string table editor](#the-string-table), an image or an icon opens the [image or icon editor](#images-and-icons), and a file opens the [file editor](#files). Menus have no editor yet, so the status bar names the one that will open them, for example `MAIN_MENU: the Menus editor is not available yet`.
+- **Double-click an entry** (or select it and press **Return**) to open it. A form opens in the **Designer**, a string opens the [string table editor](#the-string-table), an image or an icon opens the [image or icon editor](#images-and-icons), a file opens the [file editor](#files), and a menu opens the [menu editor](#menus).
 - **Drop PNG files from your file manager onto the Images section** to import them (see [Images and icons](#images-and-icons)), and **any files onto the Files section** (see [Files](#files)).
 - **The selection follows the open form.** Opening a project selects its first form, and opening a form selects it in Forms. One entry is selected at a time across the drawer.
 
@@ -77,7 +77,7 @@ flowchart LR
     kind -->|String| strings[Opens the string table]
     kind -->|Image or icon| pictures[Opens the image or icon editor]
     kind -->|File| files[Opens the file editor]
-    kind -->|Other| status[Status bar names its editor]
+    kind -->|Menu| menus[Opens the menu editor]
     designer --> select[Selected in Forms]
 ```
 
@@ -289,6 +289,62 @@ flowchart LR
     table -->|Replace| replace[New contents, same ID]
     table -->|Export| disk[Written to disk]
     replace --> code["resources.file(ids::files::NAME)"]
+```
+
+## Menus
+
+Menus are resources too: design them like forms instead of building them in code. A menu is a **menu bar**, whose top-level submenus are its menus (`_File`, `_Edit`), or a **context menu**, which opens where the user right-clicks. **Double-click an entry under Menus** in the project drawer to open the menu editor, in place of the Designer and Code tabs. Add, rename, duplicate, and delete whole menus from the drawer, as for every resource.
+
+The table lists every item of the menu, top to bottom, with each submenu's items indented under it:
+
+| Column | Shows |
+|---|---|
+| Item | The label, with the `_` that marks its mnemonic (`_Save`); `(separator)` for a separator |
+| Key | The mnemonic key, such as `S` |
+| Action | The name of the action the item triggers, such as `save`; `(submenu)` for a submenu |
+| Shortcut | The shortcut shown beside the item, such as `Ctrl+S` |
+| Check | `Checked` or `Unchecked` for a check item, empty for others |
+
+| To | Do this |
+|---|---|
+| Add an item | **Click Item, Separator, or Submenu.** The new item goes just after the selected one, in the same submenu (at the end of the menu when nothing is selected). A new command is `New item` triggering `new_item`; a new submenu is `New menu`. |
+| Change an item | Select it, then **type its Label, Action, or Shortcut and press Return**. A `_` before a letter of the label marks its mnemonic: `Save _As` is chosen with A. An action name has no spaces (`save_as`); an empty shortcut means none. |
+| Make a check item | Select a command and **check Check item**; **Checked** sets whether it starts checked. **Enabled** sets whether it can be chosen. |
+| Reorder items | Select one and **click Up or Down**: it swaps with its neighbor in the same submenu. |
+| Nest items | **Click Indent** to move an item into the submenu just above it, at its end, and **Outdent** to move it out of its submenu, just after it. Menus nest at most 16 levels. |
+| Delete an item | Select it and **click Delete**. A submenu goes with its items. |
+| Switch the menu's kind | **Click the Menu button** (`Menu bar` or `Context menu`). |
+
+Every change is one step for **Undo**. A change that is refused (an action name with a space, an empty label, Indent with no submenu above) says why in the status bar.
+
+The **Preview** shows the menu as it will appear: for a menu bar, a working menu bar built from it (**click a title** to open its menu); for a context menu, **right-click the preview** to open it. It follows every change.
+
+At run time, load the menu by its generated ID and build it with `menu_bar_from_resource` or `menu_from_resource`; `bind_menu_actions` binds each item to the registered action of its action name (see [Loading a menu from resources](../widgets/menu-bar-and-menus.md#loading-a-menu-from-resources)):
+
+```rust
+use pushrod::engine::Engine;
+use pushrod::resource::Resources;
+use pushrod_widgets::menu::{bind_menu_actions, menu_bar_from_resource};
+
+fn add_menu_bar(engine: &mut Engine, resources: &Resources) {
+    if let Some(menu) = resources.menu(ids::menus::MAIN_MENU) {
+        let bar = engine.add_widget(menu_bar_from_resource(menu).size(640, 24));
+
+        bind_menu_actions(engine, bar);
+    }
+}
+```
+
+```mermaid
+flowchart LR
+    open[Double-click a menu] --> table[Item table: Item, Key, Action, Shortcut, Check]
+    table -->|Item, Separator, Submenu| add[Added after the selection]
+    table -->|Select| side[Label, Action, Shortcut, Check item, Enabled]
+    table -->|Up, Down, Indent, Outdent| move[Reordered or nested]
+    add --> preview[Preview: the menu as it will appear]
+    side --> preview
+    move --> preview
+    preview --> code["resources.menu(ids::menus::NAME)"]
 ```
 
 ## Ownership is enforced

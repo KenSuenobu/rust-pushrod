@@ -474,7 +474,8 @@ pub enum MenuKind {
 #[non_exhaustive]
 pub enum MenuItem {
     /// An item that triggers an action.  Build it with [`MenuItem::command`], then
-    /// [`MenuItem::with_shortcut`] and [`MenuItem::with_enabled`]; match it with `..`.
+    /// [`MenuItem::with_shortcut`], [`MenuItem::with_enabled`], and [`MenuItem::with_check`];
+    /// match it with `..`.  A `_` before a letter of the label marks its mnemonic.
     #[non_exhaustive]
     Command {
         /// The text shown.
@@ -485,6 +486,10 @@ pub enum MenuItem {
         shortcut: Option<String>,
         /// Whether the item can be chosen.
         enabled: bool,
+        /// Whether the item is a check item, whose check mark flips each time it is chosen.
+        checkable: bool,
+        /// Whether a check item starts checked; always `false` for other commands.
+        checked: bool,
     },
     /// A divider line.
     Separator,
@@ -515,6 +520,8 @@ impl MenuItem {
             action: action.to_string(),
             shortcut: None,
             enabled: true,
+            checkable: false,
+            checked: false,
         }
     }
 
@@ -563,6 +570,29 @@ impl MenuItem {
     pub fn with_enabled(mut self, enabled: bool) -> Self {
         if let MenuItem::Command { enabled: e, .. } = &mut self {
             *e = enabled;
+        }
+        self
+    }
+
+    /// Makes a command a check item, whose check mark flips each time it is chosen.  Other items
+    /// are returned unchanged.
+    ///
+    /// # Arguments
+    ///
+    /// * `checked` - Whether the check mark starts shown.
+    ///
+    /// # Returns
+    ///
+    /// The item.
+    pub fn with_check(mut self, checked: bool) -> Self {
+        if let MenuItem::Command {
+            checkable,
+            checked: c,
+            ..
+        } = &mut self
+        {
+            *checkable = true;
+            *c = checked;
         }
         self
     }
@@ -1011,6 +1041,10 @@ mod item_kind {
     pub const ENABLED: u8 = 1;
     /// Command flag: a shortcut follows.
     pub const HAS_SHORTCUT: u8 = 2;
+    /// Command flag: the item is a check item.
+    pub const CHECKABLE: u8 = 4;
+    /// Command flag: the check item starts checked.
+    pub const CHECKED: u8 = 8;
 }
 
 /// Returns how many levels of items a list nests (a flat list is 1).
@@ -1064,6 +1098,8 @@ fn write_items(out: &mut Vec<u8>, items: &[MenuItem]) -> Result<(), FormError> {
                 action,
                 shortcut,
                 enabled,
+                checkable,
+                checked,
             } => {
                 write_str(&mut body, label)?;
                 write_str(&mut body, action)?;
@@ -1071,6 +1107,12 @@ fn write_items(out: &mut Vec<u8>, items: &[MenuItem]) -> Result<(), FormError> {
                     if *enabled { item_kind::ENABLED } else { 0 }
                         | if shortcut.is_some() {
                             item_kind::HAS_SHORTCUT
+                        } else {
+                            0
+                        }
+                        | if *checkable { item_kind::CHECKABLE } else { 0 }
+                        | if *checkable && *checked {
+                            item_kind::CHECKED
                         } else {
                             0
                         },
@@ -1120,6 +1162,8 @@ fn read_items(r: &mut Reader<'_>, depth: usize) -> Result<Vec<MenuItem>, FormErr
                     action,
                     shortcut,
                     enabled: flags & item_kind::ENABLED != 0,
+                    checkable: flags & item_kind::CHECKABLE != 0,
+                    checked: flags & item_kind::CHECKABLE != 0 && flags & item_kind::CHECKED != 0,
                 });
             }
             item_kind::SEPARATOR => out.push(MenuItem::Separator),

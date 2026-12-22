@@ -216,7 +216,7 @@ reader skips an item kind it does not know.
 
 | Kind | Item | Body |
 | --- | --- | --- |
-| 0 | Command | `label`, `action` (the action name a program binds to), `flags: u8` (bit 0: enabled, bit 1: a shortcut follows), then `shortcut` when flagged |
+| 0 | Command | `label`, `action` (the action name a program binds to), `flags: u8` (bit 0: enabled, bit 1: a shortcut follows, bit 2: a check item, bit 3: the check item starts checked), then `shortcut` when flagged. A `_` before a letter of the label marks its mnemonic. A reader ignores flag bits it does not know |
 | 1 | Separator | empty |
 | 2 | Submenu | `label`, then an item list |
 

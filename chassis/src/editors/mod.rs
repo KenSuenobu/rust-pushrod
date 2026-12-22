@@ -22,6 +22,8 @@
 //! * [`images`]: PNG images: import (Add, or dropped from the operating system), replace,
 //!   rename, delete, and a preview at 1x and 2x.
 //! * [`icons`]: icons made of an image, an optional mask and selected image, and a caption.
+//! * [`menus`]: menu bars and context menus: items, separators, submenus, check items,
+//!   shortcuts, mnemonics, and the action each item triggers, with a live preview.
 //! * [`files`]: data files of any type: import (Add, or dropped from the operating system),
 //!   replace, rename, export, delete, and a preview of text files.
 //!
@@ -33,6 +35,7 @@ pub mod files;
 pub mod icons;
 pub mod images;
 pub mod import;
+pub mod menus;
 pub mod page;
 pub mod references;
 pub mod strings;

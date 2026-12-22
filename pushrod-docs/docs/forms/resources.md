@@ -56,7 +56,7 @@ One typed getter per kind. Each returns `None` when no set has that ID.
 | `image(ImageId)` | `ImageHandle` (shared bytes and a texture cache key) |
 | `icon(IconId)` | `IconHandle` (`image`, `mask`, `selected`, `caption`) |
 | `file(FileId)` | `&[u8]` |
-| `menu(MenuId)` | `&MenuResource` |
+| `menu(MenuId)` | `&MenuResource`; build its widgets with [`menu_bar_from_resource`](../widgets/menu-bar-and-menus.md#loading-a-menu-from-resources) |
 | `alert(AlertId)` | `&AlertResource` |
 | `image_list(ImageListId)` | `&ImageList`: icons by name at one size; see [Image lists and icons](./image-lists-and-icons.md) |
 | `form(FormId)` | the set and form name; build it with `Engine::load_resource_form(FormId)` |

@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.72] - 2026-12-22
+
+### Added
+
+- [#201] Chassis's menu editor designs menus, loaded at run time by ID and bound to actions by name [kenji]
+
 ## [1.0.71] - 2026-12-22
 
 ### Added

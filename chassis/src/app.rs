@@ -136,6 +136,7 @@ use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::editors::files::{self, FilesEditor, FilesEditorIds};
 use crate::editors::icons::{self, IconsEditor, IconsEditorIds};
 use crate::editors::images::{self, ImagesEditor, ImagesEditorIds};
+use crate::editors::menus::{self, MenusEditor, MenusEditorIds};
 use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
 use crate::editors::table;
 use crate::inspector;
@@ -349,6 +350,8 @@ pub struct WindowIds {
     pub icons: IconsEditorIds,
     /// The file editor, shown in the editor pane in place of the tabs while open.
     pub files: FilesEditorIds,
+    /// The menu editor, shown in the editor pane in place of the tabs while open.
+    pub menus: MenusEditorIds,
     /// The output panel below the editor: what Cargo and the application print.
     pub output: OutputPanelIds,
     /// The status bar.
@@ -418,6 +421,8 @@ pub struct ChassisState {
     pub icons: IconsEditor,
     /// The file editor: whether it is open.
     pub files: FilesEditor,
+    /// The menu editor: whether it is open, the menu it shows, and the selected item.
+    pub menus: MenusEditor,
     /// How many selected widgets the **Form** menu's align and distribute commands would
     /// arrange (see [`snap::arrangeable`]).
     pub arrangeable: usize,
@@ -631,6 +636,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let images_editor = images::build(engine, workspace.editor);
     let icons_editor = icons::build(engine, workspace.editor);
     let files_editor = files::build(engine, workspace.editor);
+    let menus_editor = menus::build(engine, workspace.editor);
     let output = output_panel::build(engine, workspace.output);
 
     if let Some(stop) = action_of(Command::Stop) {
@@ -695,6 +701,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             images: images_editor,
             icons: icons_editor,
             files: files_editor,
+            menus: menus_editor,
             output,
             status_bar,
             palette,
@@ -736,6 +743,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         images: ImagesEditor::default(),
         icons: IconsEditor::default(),
         files: FilesEditor::default(),
+        menus: MenusEditor::default(),
         icon_picker: IconPicker::default(),
         settings: Settings::default(),
         recent_items,
@@ -780,6 +788,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         state.ids.project_drawer.section(ResourceKind::Images),
     );
     icons::connect(engine, state.ids.icons);
+    menus::connect(engine, state.ids.menus);
     connect_widget_palette(engine, &state.widget_palette);
     files::connect(
         engine,
@@ -1271,10 +1280,10 @@ pub fn arrange_selection(
 
 /// Opens a resource in its editor, as a double-click in the project drawer does.  A form opens
 /// in the Designer (keeping the editor's active tab, as [`set_open_form`] does) and is selected
-/// in the drawer.  A string opens the [string table editor](strings), an image the [image
-/// editor](images), an icon the [icon editor](icons), and a file the [file editor](files), each in
-/// place of the Designer and Code tabs; opening a form brings the tabs back.  Menus have no
-/// editor yet, so the status bar says which editor would open.
+/// in the drawer.  A menu opens the [menu editor](menus), a string the [string table
+/// editor](strings), an image the [image editor](images), an icon the [icon editor](icons), and a
+/// file the [file editor](files), each in place of the Designer and Code tabs; opening a form
+/// brings the tabs back.
 ///
 /// # Arguments
 ///
@@ -1294,6 +1303,10 @@ pub fn open_resource(
     name: &str,
 ) -> bool {
     match kind {
+        ResourceKind::Menus => {
+            menus::open(state, host, Some(name));
+            return true;
+        }
         ResourceKind::Strings => {
             strings::open(state, host);
             return true;
@@ -1341,7 +1354,7 @@ pub fn open_resource(
     true
 }
 
-/// Closes every resource editor (strings, images, icons, and files), bringing the Designer and Code
+/// Closes every resource editor (menus, strings, images, icons, and files), bringing the Designer and Code
 /// tabs back on the next refresh.  An edit in progress in the string table is thrown away.
 ///
 /// # Arguments
@@ -1352,6 +1365,7 @@ pub fn close_resource_editors(state: &mut ChassisState) {
     images::close(state);
     icons::close(state);
     files::close(state);
+    menus::close(state);
 }
 
 /// Shows the selection in the status bar, remembers it as the open form's Designer selection,
@@ -1410,7 +1424,11 @@ pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
 
     let file = state.resources.as_ref();
     let editor_open = file.is_some()
-        && (state.strings.open || state.images.open || state.icons.open || state.files.open);
+        && (state.strings.open
+            || state.images.open
+            || state.icons.open
+            || state.files.open
+            || state.menus.open);
 
     table::set_hidden(host.widgets(), state.ids.editor_tabs.tabs, editor_open);
     table::set_hidden(host.widgets(), state.ids.editor_tabs.label, editor_open);
@@ -1439,6 +1457,13 @@ pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
         host.widgets(),
         &state.ids.files,
         &state.files,
+        file,
+        state.drawer_selection.as_ref(),
+    );
+    menus::show(
+        host.widgets(),
+        &state.ids.menus,
+        &state.menus,
         file,
         state.drawer_selection.as_ref(),
     );

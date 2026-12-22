@@ -329,3 +329,36 @@ fn an_id_at_or_past_the_next_id_is_rejected() {
     section.extend_from_slice(&body);
     assert!(FormFile::from_bytes(&with_section(&sample(), &section)).is_err());
 }
+
+#[test]
+fn check_items_round_trip_and_older_items_are_not_checkable() {
+    let mut file = FormFile::new();
+    let items = vec![
+        MenuItem::command("_Word wrap", "word_wrap").with_check(true),
+        MenuItem::command("_Status bar", "status_bar").with_check(false),
+        MenuItem::command("_Save", "save"),
+        // A separator ignores with_check.
+        MenuItem::Separator.with_check(true),
+    ];
+    file.resources
+        .menus
+        .add("VIEW", MenuResource::new(MenuKind::Context, items))
+        .unwrap();
+
+    let back = FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
+    assert_eq!(back, file);
+
+    let menu = &back.resources.menus.by_name("VIEW").unwrap().value;
+    let checks: Vec<(bool, bool)> = menu
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            MenuItem::Command {
+                checkable, checked, ..
+            } => Some((*checkable, *checked)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(checks, vec![(true, true), (true, false), (false, false)]);
+    assert_eq!(menu.items[3], MenuItem::Separator);
+}
