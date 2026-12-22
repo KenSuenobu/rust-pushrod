@@ -6,9 +6,9 @@
 
 Chassis in a browser tab, with nothing to install: design a form, try it, keep the project, and build it with GitHub or on your own server. And, for RAD developers, a program made straight from a database table or an API.
 
-**Status:** proposed for review, 2026-12-22. No issues are filed yet. When approved, they are filed as `<prefix>: [epic.issue] Title` with a new `chassis-web` label and a **Chassis on the web** milestone.
+**Status:** approved 2026-12-22, and its issues were created the same day, with the label `chassis-web` in the milestone **Chassis on the web**. In the [Order of Execution](OOE.md), the browser version (phase W1) comes right after Chassis v2 in Part 13, and the rest is Part 18, after Chassis v3.
 
-**Where it fits:** epic 30 needs little beyond the finished designer, so it can follow Chassis v2. Epic 33 needs the data tickets of Chassis v3. Epics 31 and 32 follow epic 30.
+**Where it fits:** the browser version needs little beyond the finished designer, so it follows Chassis v2. Epic 33 needs the data tickets of Chassis v3. Epics 31 and 32 follow epic 30.
 
 ## Principles
 
@@ -33,13 +33,13 @@ Epic numbers carry on from Chassis v4.
 
 | Epic | Title | Issues | MVP issues |
 |---|---|---|---|
-| 30 | [Chassis in the browser](#epic-30-chassis-in-the-browser) | 6 | 5 |
-| 31 | [Save to GitHub, and share](#epic-31-save-to-github-and-share) | 5 | 0 |
-| 32 | [Your own Chassis server](#epic-32-your-own-chassis-server) | 2 | 0 |
-| 33 | [Start from your data](#epic-33-start-from-your-data) | 3 | 1 |
+| 30 | [Chassis in the browser](#epic-30-chassis-in-the-browser-953) | 6 | 5 |
+| 31 | [Save to GitHub, and share](#epic-31-save-to-github-and-share-954) | 5 | 0 |
+| 32 | [Your own Chassis server](#epic-32-your-own-chassis-server-955) | 2 | 0 |
+| 33 | [Start from your data](#epic-33-start-from-your-data-956) | 3 | 1 |
 | | **Total** | **16** | **6** |
 
-## Epic 30: Chassis in the browser
+## Epic 30: Chassis in the browser ([#953](https://github.com/KenSuenobu/rust-pushrod/issues/953))
 
 **Problem.** To try Chassis, someone must install Rust and SDL and wait for a first build. Most people who are only curious stop there. The Pushrod Showcase already runs in a browser ([#629](https://github.com/KenSuenobu/rust-pushrod/issues/629)); Chassis can too, except for the parts that touch the disk and the compiler.
 
@@ -49,23 +49,23 @@ Epic numbers carry on from Chassis v4.
 flowchart LR
   S["30.1 project storage"] --> B["30.2 browser build"] --> K["30.3 projects kept in the browser"]
   B --> I["30.4 browser manners"]
-  K --> T["30.5 try it: behaviors and formulas run"]
+  K --> T["30.5 try it: forms run"]
   I --> G["30.6 Try Chassis page"]
   K --> G
 ```
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [30.1](#301-project-storage-behind-one-interface)  | Project storage behind one interface | Chassis reads and writes projects through one storage interface: a folder on disk today, memory or a browser tomorrow. | `chassis`, `chassis-web`, `project`, `architecture`, `size/M` | Y | Y | W1 | M | `chassis/src/project/storage.rs (new)`, `chassis/src/project/`, `chassis/src/settings.rs`, `chassis/src/codegen/mod.rs` |
-| [30.2](#302-build-chassis-for-the-browser)  | Build Chassis for the browser | Chassis compiled to WebAssembly, with the parts a browser can't do left out politely. | `chassis`, `chassis-web`, `portability`, `packaging`, `size/M` | N | Y | W1 | M | `chassis/src/web.rs (new)`, `chassis/Cargo.toml`, `scripts/`, `.github/workflows` |
-| [30.3](#303-keep-projects-in-the-browser)  | Keep projects in the browser | Projects are saved in the browser as you work, and come and go as zip files. | `chassis`, `chassis-web`, `project`, `resources`, `size/M` | N | Y | W1 | M | `chassis/src/project/browser_storage.rs (new)` |
-| [30.4](#304-browser-manners-keys-files-clipboard-and-touch)  | Browser manners: keys, files, clipboard and touch | Make Chassis feel right inside a browser tab. | `chassis`, `chassis-web`, `input`, `usability`, `accessibility`, `size/S` | Y | Y | W1 | S | `chassis/src/web.rs`, `pushrod-sdl2` |
-| [30.5](#305-try-it-forms-that-really-run-in-the-page)  | Try It: forms that really run in the page | Run a form in the browser with its behaviors, formulas and states working, without compiling anything. | `chassis`, `chassis-web`, `designer`, `events`, `usability`, `size/M` | N | N | W2 | M | `chassis/src/designer/preview.rs`, `chassis/src/web.rs` |
-| [30.6](#306-try-chassis-page)  | Try Chassis page | A page on the documentation site that opens Chassis in one click, with a small project ready. | `chassis`, `chassis-web`, `documentation`, `showcase`, `size/S` | N | Y | W1 | S | `pushrod-docs`, `README.md`, `.github/workflows` |
+| [30.1](#301-project-storage-behind-one-interface) ([#957](https://github.com/KenSuenobu/rust-pushrod/issues/957)) | Project storage behind one interface | Chassis reads and writes projects through one storage interface: a folder on disk today, memory or a browser tomorrow. | `chassis`, `chassis-web`, `project`, `architecture`, `size/M` | Y | Y | W1 | M | `chassis/src/project/storage.rs (new)`, `chassis/src/project/`, `chassis/src/settings.rs`, `chassis/src/codegen/mod.rs` |
+| [30.2](#302-build-chassis-for-the-browser) ([#958](https://github.com/KenSuenobu/rust-pushrod/issues/958)) | Build Chassis for the browser | Chassis compiled to WebAssembly, with the parts a browser can't do left out politely. | `chassis`, `chassis-web`, `portability`, `packaging`, `size/M` | N | Y | W1 | M | `chassis/src/web.rs (new)`, `chassis/Cargo.toml`, `scripts/`, `.github/workflows` |
+| [30.3](#303-keep-projects-in-the-browser) ([#959](https://github.com/KenSuenobu/rust-pushrod/issues/959)) | Keep projects in the browser | Projects are saved in the browser as you work, and come and go as zip files. | `chassis`, `chassis-web`, `project`, `resources`, `size/M` | N | Y | W1 | M | `chassis/src/project/browser_storage.rs (new)` |
+| [30.4](#304-browser-manners-keys-files-clipboard-and-touch) ([#960](https://github.com/KenSuenobu/rust-pushrod/issues/960)) | Browser manners: keys, files, clipboard and touch | Make Chassis feel right inside a browser tab. | `chassis`, `chassis-web`, `input`, `usability`, `accessibility`, `size/S` | Y | Y | W1 | S | `chassis/src/web.rs`, `pushrod-sdl2` |
+| [30.5](#305-try-it-forms-that-really-run-in-the-page) ([#961](https://github.com/KenSuenobu/rust-pushrod/issues/961)) | Try It: forms that really run in the page | Run a form in the browser with its behaviors, formulas and states working, without compiling anything. | `chassis`, `chassis-web`, `designer`, `events`, `usability`, `size/M` | N | N | W2 | M | `chassis/src/designer/preview.rs`, `chassis/src/web.rs` |
+| [30.6](#306-try-chassis-page) ([#962](https://github.com/KenSuenobu/rust-pushrod/issues/962)) | Try Chassis page | A page on the documentation site that opens Chassis in one click, with a small project ready. | `chassis`, `chassis-web`, `documentation`, `showcase`, `size/S` | N | Y | W1 | S | `pushrod-docs`, `README.md`, `.github/workflows` |
 
 ### 30.1: Project storage behind one interface
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **Y**
+**Issue:** [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** About fourteen source files in Chassis call the file system directly. A browser has no folders to give them.
 
@@ -89,7 +89,7 @@ flowchart LR
 
 ### 30.2: Build Chassis for the browser
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **N**
+**Issue:** [#958](https://github.com/KenSuenobu/rust-pushrod/issues/958) · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** Only the Showcase builds for the web.
 
@@ -114,7 +114,7 @@ flowchart LR
 
 ### 30.3: Keep projects in the browser
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **N**
+**Issue:** [#959](https://github.com/KenSuenobu/rust-pushrod/issues/959) · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** A closed tab must not lose an afternoon's work.
 
@@ -139,7 +139,7 @@ flowchart LR
 
 ### 30.4: Browser manners: keys, files, clipboard and touch
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **W1** · MVP **Y** · Parallel **Y**
+**Issue:** [#960](https://github.com/KenSuenobu/rust-pushrod/issues/960) · `chassis:` · Complexity **S** · Phase **W1** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** Browsers keep some keys for themselves (Ctrl+N, Ctrl+W, F5), and their clipboard has its own rules.
 
@@ -164,23 +164,23 @@ flowchart LR
 
 ### 30.5: Try It: forms that really run in the page
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **N**
+**Issue:** [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) · `chassis:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **N**
 
-**Problem Statement.** The preview ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)) shows a form that responds but does nothing. Behaviors, formulas, bindings and form states are data in the form file, so they can run without a compiler.
+**Problem Statement.** The preview ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)) shows a form that responds but does nothing. Behaviors and bindings, and later formulas and form states, are data in the form file, so they can run without a compiler.
 
 **Solution / Scope.**
 
-- Try It runs the form with everything stored in the form file: behaviors ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), bindings ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)), formulas ([#919](https://github.com/KenSuenobu/rust-pushrod/issues/919)), states ([#917](https://github.com/KenSuenobu/rust-pushrod/issues/917)) and sample data. It opens other forms too. Also available in desktop Chassis.
+- Try It runs the form with everything stored in the form file: behaviors ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), bindings ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)) and sample data. Formulas ([#919](https://github.com/KenSuenobu/rust-pushrod/issues/919)) and form states ([#917](https://github.com/KenSuenobu/rust-pushrod/issues/917)) join when Chassis v4 adds them. It opens other forms too. Also available in desktop Chassis.
 - A widget whose handler is Rust shows a small mark, and using it says **This runs once the project is built**.
-- A tip calculator made with formulas is a complete working program in the page.
+- With formulas, a tip calculator becomes a complete working program in the page.
 
 **Acceptance Criteria.**
 
-- The tip calculator works in the page with no Rust written
+- A two-form program made of behaviors and bindings works in the page with no Rust written
 - A Rust handler is announced, never silently ignored
 - The built program behaves the same as Try It
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: 30.3, [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202), [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624), [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222), [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919), [#917](https://github.com/KenSuenobu/rust-pushrod/issues/917).
+**Parallelism / Dependencies.** Not parallelizable. Depends on: 30.3, [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202), [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624), [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222).
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -188,7 +188,7 @@ flowchart LR
 
 ### 30.6: Try Chassis page
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **W1** · MVP **Y** · Parallel **N**
+**Issue:** [#962](https://github.com/KenSuenobu/rust-pushrod/issues/962) · `chassis:` · Complexity **S** · Phase **W1** · MVP **Y** · Parallel **N**
 
 **Problem Statement.** The best advertisement for Chassis is Chassis.
 
@@ -210,7 +210,7 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
-## Epic 31: Save to GitHub, and share
+## Epic 31: Save to GitHub, and share ([#954](https://github.com/KenSuenobu/rust-pushrod/issues/954))
 
 **Problem.** A project kept in one browser can't be built, backed up or shown to anyone.
 
@@ -226,15 +226,15 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [31.1](#311-sign-in-with-github)  | Sign in with GitHub | Let browser Chassis work with the repositories the user picks, and nothing else. | `chassis`, `chassis-web`, `security`, `vcs`, `size/M` | Y | N | W3 | M | `chassis/src/github/ (new)`, `sign-in helper (new)` |
-| [31.2](#312-open-and-save-projects-in-a-repository)  | Open and save projects in a repository | Open a Chassis project from GitHub, and save it as a commit. | `chassis`, `chassis-web`, `vcs`, `project`, `size/M` | N | N | W3 | M | `chassis/src/project/github_storage.rs (new)` |
-| [31.3](#313-build-with-github-actions)  | Build with GitHub Actions | Add a workflow that builds the program for Windows, macOS and Linux, and show the result in Chassis. | `chassis`, `chassis-web`, `build`, `ci`, `size/M` | N | N | W3 | M | `chassis/src/github/actions.rs (new)`, `chassis/templates/` |
-| [31.4](#314-share-a-form-by-link)  | Share a form by link | Send a link that opens a form in Try It, for feedback. | `chassis`, `chassis-web`, `usability`, `project`, `size/S` | Y | N | W3 | S | `chassis/src/web.rs`, `chassis/src/share.rs (new)` |
-| [31.5](#315-template-gallery)  | Template gallery | Start from a finished program: open it, change it, keep it. | `chassis`, `chassis-web`, `usability`, `example`, `size/S` | Y | N | W3 | S | `examples/chassis/`, `chassis/src/gallery.rs (new)` |
+| [31.1](#311-sign-in-with-github) ([#963](https://github.com/KenSuenobu/rust-pushrod/issues/963)) | Sign in with GitHub | Let browser Chassis work with the repositories the user picks, and nothing else. | `chassis`, `chassis-web`, `security`, `vcs`, `size/M` | Y | N | W3 | M | `chassis/src/github/ (new)`, `sign-in helper (new)` |
+| [31.2](#312-open-and-save-projects-in-a-repository) ([#964](https://github.com/KenSuenobu/rust-pushrod/issues/964)) | Open and save projects in a repository | Open a Chassis project from GitHub, and save it as a commit. | `chassis`, `chassis-web`, `vcs`, `project`, `size/M` | N | N | W3 | M | `chassis/src/project/github_storage.rs (new)` |
+| [31.3](#313-build-with-github-actions) ([#965](https://github.com/KenSuenobu/rust-pushrod/issues/965)) | Build with GitHub Actions | Add a workflow that builds the program for Windows, macOS and Linux, and show the result in Chassis. | `chassis`, `chassis-web`, `build`, `ci`, `size/M` | N | N | W3 | M | `chassis/src/github/actions.rs (new)`, `chassis/templates/` |
+| [31.4](#314-share-a-form-by-link) ([#966](https://github.com/KenSuenobu/rust-pushrod/issues/966)) | Share a form by link | Send a link that opens a form in Try It, for feedback. | `chassis`, `chassis-web`, `usability`, `project`, `size/S` | Y | N | W3 | S | `chassis/src/web.rs`, `chassis/src/share.rs (new)` |
+| [31.5](#315-template-gallery) ([#967](https://github.com/KenSuenobu/rust-pushrod/issues/967)) | Template gallery | Start from a finished program: open it, change it, keep it. | `chassis`, `chassis-web`, `usability`, `example`, `size/S` | Y | N | W3 | S | `examples/chassis/`, `chassis/src/gallery.rs (new)` |
 
 ### 31.1: Sign in with GitHub
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W3** · MVP **N** · Parallel **Y**
+**Issue:** [#963](https://github.com/KenSuenobu/rust-pushrod/issues/963) · `chassis:` · Complexity **M** · Phase **W3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Saving to a repository needs permission, and that permission must be small and short-lived.
 
@@ -259,7 +259,7 @@ flowchart LR
 
 ### 31.2: Open and save projects in a repository
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W3** · MVP **N** · Parallel **N**
+**Issue:** [#964](https://github.com/KenSuenobu/rust-pushrod/issues/964) · `chassis:` · Complexity **M** · Phase **W3** · MVP **N** · Parallel **N**
 
 **Problem Statement.** This is the backup, the history and the way back to desktop Chassis, all at once.
 
@@ -283,7 +283,7 @@ flowchart LR
 
 ### 31.3: Build with GitHub Actions
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W3** · MVP **N** · Parallel **N**
+**Issue:** [#965](https://github.com/KenSuenobu/rust-pushrod/issues/965) · `chassis:` · Complexity **M** · Phase **W3** · MVP **N** · Parallel **N**
 
 **Problem Statement.** A user with only a browser should still end up with a program to run.
 
@@ -307,7 +307,7 @@ flowchart LR
 
 ### 31.4: Share a form by link
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **W3** · MVP **N** · Parallel **Y**
+**Issue:** [#966](https://github.com/KenSuenobu/rust-pushrod/issues/966) · `chassis:` · Complexity **S** · Phase **W3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Showing a client a form means sending them a program.
 
@@ -331,7 +331,7 @@ flowchart LR
 
 ### 31.5: Template gallery
 
-**Issue:** not filed yet · `chassis:` · Complexity **S** · Phase **W3** · MVP **N** · Parallel **Y**
+**Issue:** [#967](https://github.com/KenSuenobu/rust-pushrod/issues/967) · `chassis:` · Complexity **S** · Phase **W3** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** A blank form is the hardest place to start.
 
@@ -353,7 +353,7 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
-## Epic 32: Your own Chassis server
+## Epic 32: Your own Chassis server ([#955](https://github.com/KenSuenobu/rust-pushrod/issues/955))
 
 **Problem.** Some people want everything in the browser, compiling included: a class, a team, or one person with a strong computer at home. Compiling runs the project's code, so whoever runs the server takes on the risk and the cost.
 
@@ -371,12 +371,12 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [32.1](#321-chassis-server-in-a-container)  | Chassis server in a container | `chassis serve`: Chassis in the browser, with projects in a folder you choose. | `chassis`, `chassis-web`, `cli`, `packaging`, `security`, `size/M` | Y | N | W4 | M | `chassis/src/serve/ (new)`, `Dockerfile` |
-| [32.2](#322-build-and-run-on-your-server)  | Build and run on your server | Run compiles the project on your server and shows the program in the browser tab. | `chassis`, `chassis-web`, `build`, `security`, `size/L` | N | N | W4 | L | `chassis/src/serve/build.rs (new)`, `Dockerfile` |
+| [32.1](#321-chassis-server-in-a-container) ([#968](https://github.com/KenSuenobu/rust-pushrod/issues/968)) | Chassis server in a container | `chassis serve`: Chassis in the browser, with projects in a folder you choose. | `chassis`, `chassis-web`, `cli`, `packaging`, `security`, `size/M` | Y | N | W4 | M | `chassis/src/serve/ (new)`, `Dockerfile` |
+| [32.2](#322-build-and-run-on-your-server) ([#969](https://github.com/KenSuenobu/rust-pushrod/issues/969)) | Build and run on your server | Run compiles the project on your server and shows the program in the browser tab. | `chassis`, `chassis-web`, `build`, `security`, `size/L` | N | N | W4 | L | `chassis/src/serve/build.rs (new)`, `Dockerfile` |
 
 ### 32.1: Chassis server in a container
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W4** · MVP **N** · Parallel **Y**
+**Issue:** [#968](https://github.com/KenSuenobu/rust-pushrod/issues/968) · `chassis:` · Complexity **M** · Phase **W4** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** Browser storage is on one computer, in one browser.
 
@@ -400,7 +400,7 @@ flowchart LR
 
 ### 32.2: Build and run on your server
 
-**Issue:** not filed yet · `chassis:` · Complexity **L** · Phase **W4** · MVP **N** · Parallel **N**
+**Issue:** [#969](https://github.com/KenSuenobu/rust-pushrod/issues/969) · `chassis:` · Complexity **L** · Phase **W4** · MVP **N** · Parallel **N**
 
 **Problem Statement.** This is what makes it a full development environment.
 
@@ -423,7 +423,7 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
-## Epic 33: Start from your data
+## Epic 33: Start from your data ([#956](https://github.com/KenSuenobu/rust-pushrod/issues/956))
 
 **Problem.** Most business programs are lists and edit forms over a table or a web service. Delphi and Access made those in minutes. Chassis v3 brings data sources, queries and binding (14.2 to 14.4), but each form is still laid out by hand.
 
@@ -440,13 +440,13 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [33.1](#331-app-from-a-database-table)  | App from a database table | Choose a table and get a list, an edit form and search, already connected. | `chassis`, `chassis-web`, `data`, `forms`, `codegen`, `size/M` | Y | Y | W2 | M | `chassis/src/designer/from_table.rs (new)` |
-| [33.2](#332-http-data-source)  | HTTP data source | A data source that reads and writes JSON over HTTP, for binding forms to a web service. | `chassis-web`, `data`, `networking`, `security`, `size/M` | Y | N | W2 | M | `pushrod-data/src/http.rs (new)` |
-| [33.3](#333-app-from-an-openapi-file)  | App from an OpenAPI file | Open an API description and get forms for the things in it. | `chassis`, `chassis-web`, `data`, `forms`, `codegen`, `size/M` | N | N | W2 | M | `chassis/src/designer/from_openapi.rs (new)` |
+| [33.1](#331-app-from-a-database-table) ([#970](https://github.com/KenSuenobu/rust-pushrod/issues/970)) | App from a database table | Choose a table and get a list, an edit form and search, already connected. | `chassis`, `chassis-web`, `data`, `forms`, `codegen`, `size/M` | Y | Y | W2 | M | `chassis/src/designer/from_table.rs (new)` |
+| [33.2](#332-http-data-source) ([#971](https://github.com/KenSuenobu/rust-pushrod/issues/971)) | HTTP data source | A data source that reads and writes JSON over HTTP, for binding forms to a web service. | `chassis-web`, `data`, `networking`, `security`, `size/M` | Y | N | W2 | M | `pushrod-data/src/http.rs (new)` |
+| [33.3](#333-app-from-an-openapi-file) ([#972](https://github.com/KenSuenobu/rust-pushrod/issues/972)) | App from an OpenAPI file | Open an API description and get forms for the things in it. | `chassis`, `chassis-web`, `data`, `forms`, `codegen`, `size/M` | N | N | W2 | M | `chassis/src/designer/from_openapi.rs (new)` |
 
 ### 33.1: App from a database table
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W2** · MVP **Y** · Parallel **Y**
+**Issue:** [#970](https://github.com/KenSuenobu/rust-pushrod/issues/970) · `chassis:` · Complexity **M** · Phase **W2** · MVP **Y** · Parallel **Y**
 
 **Problem Statement.** The data parts of v3 still leave the first hour of layout and wiring to the user.
 
@@ -471,7 +471,7 @@ flowchart LR
 
 ### 33.2: HTTP data source
 
-**Issue:** not filed yet · `pushrod:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **Y**
+**Issue:** [#971](https://github.com/KenSuenobu/rust-pushrod/issues/971) · `pushrod:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **Y**
 
 **Problem Statement.** The planned data sources cover databases and files, but not web services.
 
@@ -495,7 +495,7 @@ flowchart LR
 
 ### 33.3: App from an OpenAPI file
 
-**Issue:** not filed yet · `chassis:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **N**
+**Issue:** [#972](https://github.com/KenSuenobu/rust-pushrod/issues/972) · `chassis:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **N**
 
 **Problem Statement.** An OpenAPI file already says what there is, what each field holds, and how to read and save it.
 
