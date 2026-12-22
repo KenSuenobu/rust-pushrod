@@ -6456,6 +6456,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 
 **Effort:** XL
 
+**First:** a one-day trial of `wgpu` for this canvas ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may change this step and step 338.
+
 **Delivers:** A widget that renders 3D with SDL3's GPU API into its own texture, composed with the rest of the window without a copy.
 
 **Builds on:** step 335, step 220.
@@ -6471,6 +6473,8 @@ A mesh primitive, an SDL canvas, egui inside Pushrod, and 3D: on SDL3's GPU API,
 **Issue:** [#793](https://github.com/KenSuenobu/rust-pushrod/issues/793) `pushrod: [10.13] 3D on SDL2: offscreen rendering copied into the canvas`
 
 **Effort:** L
+
+**Waits for** the `wgpu` trial at the start of step 337 ([why](ROADMAP_CHASSIS_WEB.md#the-gpu-canvas-decide-before-building)); it may no longer be needed.
 
 **Delivers:** On SDL2, render 3D offscreen (OpenGL or wgpu) and copy each frame into the widget, slower but safe.
 
