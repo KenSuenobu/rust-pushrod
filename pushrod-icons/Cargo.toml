@@ -23,4 +23,4 @@ path = "src/lib.rs"
 
 # Only the public APIs of the core; never a backend.
 [dependencies]
-pushrod = { path = "..", version = "1.0.83" }
+pushrod = { path = "..", version = "1.0.84" }

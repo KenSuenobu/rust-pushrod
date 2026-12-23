@@ -3,7 +3,7 @@
 # is still `chassis` and the executable `chassis`: `cargo install pushrod-chassis` installs
 # `chassis`.
 name = "pushrod-chassis"
-version = "0.1.103"
+version = "0.1.104"
 authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "Chassis, the visual form designer for Pushrod"
 readme = "README.md"
@@ -36,15 +36,15 @@ name = "chassis"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.83" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.84" }
 chassis-code-editor = { path = "../chassis-code-editor", version = "0.1.9" }
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
 clap = { version = "4", features = ["derive"] }
 # The zip reader and writer of a whole project (`src/project/archive.rs`).
 crc32fast = "1.4"
 miniz_oxide = "0.8"
-pushrod = { path = "..", version = "1.0.83" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.83" }
+pushrod = { path = "..", version = "1.0.84" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.84" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.11" }
 syn = { version = "2", features = ["full"] }
 quote = "1.0.44"
