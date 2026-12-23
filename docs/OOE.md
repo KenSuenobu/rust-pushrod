@@ -559,7 +559,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 224 | ✅ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
 | 225 | ✅ [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | 4.5 · `chassis` | ? | M | Multiple selection editing |
 | 226 | ✅ [#204](https://github.com/KenSuenobu/rust-pushrod/issues/204) | 6.3 · `chassis` | ? | M | Error list |
-| 227 | ⬜ [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) | 6.4 · `chassis` | ? | S | Project templates |
+| 227 | ✅ [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) | 6.4 · `chassis` | ? | S | Project templates |
 | 228 | ⬜ [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) | 7.4 · `chassis` | ? | M | Packaging and releases |
 | 229 | ⬜ [#216](https://github.com/KenSuenobu/rust-pushrod/issues/216) | 1.6 · `chassis` | ? | M | Find in project |
 | 230 | ⬜ [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) | 1.7 · `chassis` | ? | L | Multiple windows per project |
@@ -4483,7 +4483,7 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] Each template builds and runs unchanged
+- [x] Each template builds and runs unchanged
 
 ### Step 228: Packaging and releases
 

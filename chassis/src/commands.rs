@@ -176,6 +176,9 @@ pub enum Command {
     Recipes,
     /// Makes a form from one of the project's structs, chosen in a dialog.
     NewFormFromStruct,
+    /// Creates a project from a template: an empty application, a dialog application, or the
+    /// contacts sample.
+    NewFromTemplate,
     /// Adds a form, asking for its name.
     AddForm,
     /// Adds a menu, asking for its name.
@@ -236,8 +239,9 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 54] = [
+    pub const ALL: [Command; 55] = [
         Command::New,
+        Command::NewFromTemplate,
         Command::Open,
         Command::NewFormFromStruct,
         Command::Save,
@@ -303,6 +307,7 @@ impl Command {
             Command::New => "New",
             Command::Open => "Open",
             Command::NewFormFromStruct => "New Form from Struct…",
+            Command::NewFromTemplate => "New from Template…",
             Command::Save => "Save",
             Command::Quit => "Quit",
             Command::Undo => "Undo",
@@ -397,6 +402,7 @@ impl Command {
                 return Some(Shortcut::new(RENAME_KEY, Modifiers::empty()));
             }
             Command::NewFormFromStruct
+            | Command::NewFromTemplate
             | Command::AddForm
             | Command::AddMenu
             | Command::AddString
@@ -503,6 +509,7 @@ impl Command {
 
         match self {
             Command::New
+            | Command::NewFromTemplate
             | Command::Open
             | Command::ToggleInspector
             | Command::ToggleOutput
@@ -596,6 +603,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
             "File",
             &[
                 Item(New),
+                Item(NewFromTemplate),
                 Item(Open),
                 Recent,
                 Item(NewFormFromStruct),
