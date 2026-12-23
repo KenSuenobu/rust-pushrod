@@ -32,7 +32,7 @@
 //!
 //! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
 //! [`save_project`]).  [`windows`] says which forms open as separate windows and which one opens
-//! first.
+//! first.  [`vcs`] reads the project's Git status, so the drawer can mark changed resources.
 
 pub mod code_files;
 mod error;
@@ -42,6 +42,7 @@ pub mod io;
 mod manifest;
 pub mod resources;
 pub mod templates;
+pub mod vcs;
 pub mod windows;
 
 use std::collections::BTreeMap;

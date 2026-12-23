@@ -612,11 +612,16 @@ pub fn install(
             widgets: app::count_widgets(&file, entry.root),
         });
 
-    project_drawer::show(
+    state.vcs = state
+        .project
+        .as_ref()
+        .and_then(|project| app::read_vcs(project, Some(&file)));
+    project_drawer::show_with(
         host.widgets(),
         &state.ids.project_drawer,
         state.status.resource_file.as_deref(),
         Some(&file),
+        state.vcs.as_ref(),
     );
     state.resources = Some(file);
     app::set_open_form(state, host, form);

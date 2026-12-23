@@ -41,6 +41,9 @@
 //! * **Selection follows the open form**: opening a form, from the drawer or by opening a
 //!   project, selects it in Forms ([`follow_form`]).  One entry is selected across the drawer.
 //!
+//! * **Source control:** in a Git repository, a changed entry shows `M` after its name and a new
+//!   one `A` ([`crate::project::vcs`]); outside one, nothing is marked.
+//!
 //! There is no tree view: the structure inside a form is navigated with the designer's
 //! breadcrumb.
 //!
@@ -67,6 +70,7 @@ use pushrod_widgets::list_view::{DEFAULT_ROW_HEIGHT, ListModel, ListView, RowSty
 use pushrod_widgets::text::Text;
 
 pub use crate::project::resources::ResourceKind;
+use crate::project::vcs::{self, VcsStatus};
 use crate::workspace::{self, CAPTION_COLOR, CAPTION_SIZE, DRAWER_W, PANE_COLOR};
 
 /// The most entries a section shows before its list scrolls.
@@ -380,12 +384,36 @@ pub fn show(
     name: Option<&str>,
     file: Option<&FormFile>,
 ) {
+    show_with(cache, ids, name, file, None);
+}
+
+/// Shows a project in the drawer, as [`show`] does, and marks the entries that changed since the
+/// last Git commit with `M` (changed) or `A` (new) after their names.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `ids` - The drawer's widgets.
+/// * `name` - The resource file's name; `None` when no project is open.
+/// * `file` - The resource file; `None` when no project is open.
+/// * `vcs` - The project's Git status; `None` outside a Git repository, where nothing is marked.
+pub fn show_with(
+    cache: &mut WidgetCache,
+    ids: &ProjectDrawerIds,
+    name: Option<&str>,
+    file: Option<&FormFile>,
+    vcs: Option<&VcsStatus>,
+) {
     if let Some(label) = cache.get_as_mut::<Text>(ids.file_label) {
         label.set_text(name.unwrap_or_default().to_string());
     }
 
     for section in ids.sections {
         let names = entries(file, section.kind);
+        let items: Vec<String> = names
+            .iter()
+            .map(|name| vcs::label(name, vcs.and_then(|vcs| vcs.change(section.kind, name))))
+            .collect();
 
         if let Some(expander) = cache.get_as_mut::<Expander>(section.expander) {
             expander.set_title(section.kind.heading(names.len()));
@@ -398,7 +426,7 @@ pub fn show(
 
         if let Some(list) = cache.get_as_mut::<ListView>(section.list) {
             let changes = list.model_mut::<VecModel>().map(|model| {
-                model.reset(names);
+                model.reset(items);
                 model.take_changes()
             });
 
@@ -428,7 +456,7 @@ pub fn follow_form(cache: &mut WidgetCache, ids: &ProjectDrawerIds, form: Option
     };
     let row = form.and_then(|name| {
         list.model::<VecModel>()
-            .and_then(|model| (0..model.len()).find(|&i| model.item(i) == name))
+            .and_then(|model| (0..model.len()).find(|&i| vcs::plain(&model.item(i)) == name))
     });
 
     match row {
@@ -482,7 +510,7 @@ pub fn select_entry(
     };
     let row = view
         .model::<VecModel>()
-        .and_then(|model| (0..model.len()).find(|&i| model.item(i) == name));
+        .and_then(|model| (0..model.len()).find(|&i| vcs::plain(&model.item(i)) == name));
 
     match row {
         Some(row) => {
@@ -533,5 +561,5 @@ pub fn selected_entry(
     let row = *view.selected_rows().first()?;
     let model = view.model::<VecModel>()?;
 
-    (row < model.len()).then(|| (section.kind, model.item(row)))
+    (row < model.len()).then(|| (section.kind, vcs::plain(&model.item(row)).to_string()))
 }

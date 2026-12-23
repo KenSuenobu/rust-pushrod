@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.78] - 2026-12-23
+
+### Added
+
+- [#219] Chassis marks changed and new resources with M and A, and shows the Git branch in the status bar [kenji]
+
 ## [1.0.77] - 2026-12-23
 
 ### Added
