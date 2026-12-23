@@ -304,6 +304,73 @@ pub fn function_at_caret(state: &ChassisState) -> Option<&CodeFunction> {
     )
 }
 
+/// Finds the byte offset of a line and column, as the compiler counts them.
+///
+/// # Arguments
+///
+/// * `text` - The text.
+/// * `line` - The line, from 1.
+/// * `column` - The column, from 1, in characters.
+///
+/// # Returns
+///
+/// The offset; a column past the end of the line gives the line's end, and a line past the end
+/// of the text gives the text's end.
+pub fn offset_at(text: &str, line: usize, column: usize) -> usize {
+    let start: usize = text
+        .split_inclusive('\n')
+        .take(line.saturating_sub(1))
+        .map(str::len)
+        .sum();
+    let rest = &text[start..];
+    let content = rest
+        .split('\n')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches('\r');
+    let within = content
+        .char_indices()
+        .nth(column.saturating_sub(1))
+        .map_or(content.len(), |(at, _)| at);
+
+    start + within
+}
+
+/// Puts the caret at a line and column of the open form's code and scrolls it into view, which
+/// also selects the widget whose handler it is in.  The Code tab should be showing.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+/// * `line` - The line, from 1.
+/// * `column` - The column, from 1, in characters.
+///
+/// # Returns
+///
+/// `true` if the caret was placed; `false` when no form's code is open.
+pub fn go_to(
+    state: &mut ChassisState,
+    host: &mut impl CommandHost,
+    line: usize,
+    column: usize,
+) -> bool {
+    let Some(caret) = state
+        .code
+        .buffer()
+        .map(|buffer| offset_at(&buffer.text, line, column))
+    else {
+        return false;
+    };
+    let Some(editor) = host.widgets().get_as_mut::<CodeEditor>(state.ids.code) else {
+        return false;
+    };
+
+    editor.set_caret(caret);
+    follow_caret(state, host);
+    true
+}
+
 /// Lists the handler names of one form's widgets.
 ///
 /// # Arguments
