@@ -15,7 +15,7 @@ Chassis's MVP, v2 and v3 make it a complete tool. Version 4 is what makes it a t
 ## Principles
 
 - **The simple window stays simple.** New panels are closed until asked for; most of these are one menu command.
-- **Rust is the source of truth.** Diagrams, formulas and behaviors can become Rust. Rust never has to be turned back into them.
+- **The form describes, Rust decides.** Formulas and actions chosen in Chassis are saved as Rust, never in the form file ([decision 1](decisions/0001-the-form-describes-rust-decides.md)).
 - **Never lose anything silently.** Importing, converting and deleting list what will be lost, first.
 - **Nothing in a release build** that is for debugging, and **nothing leaves the computer** unless the user agrees.
 - **Files from outside are untrusted:** size limits, no panics, and a fuzz target for each reader.
@@ -24,14 +24,14 @@ Chassis's MVP, v2 and v3 make it a complete tool. Version 4 is what makes it a t
 
 ## MVP Definition
 
-With the Chassis v4 MVP (21 of 46 issues), a developer can:
+With the Chassis v4 MVP (21 of 45 issues), a developer can:
 
 1. Open a Visual Basic, Delphi, Lazarus or GEM form in Chassis and see what came across (27.1 to 27.3, 27.5).
 2. Rewind a running program and find the event that changed a value (26.1, 26.2).
 3. Give a command-line tool a window (27.6).
 4. Protect, find and restyle widgets with one command each, and arrange them in an outline: what is on top, what is inside what, and where Tab goes (23.1, 23.2, 23.5, 23.6, 23.8, 23.10, 23.11, 23.14).
 5. See how the forms connect, and see a handler as a diagram (24.1, 25.3).
-6. Use a formula as a property (25.1, 25.2).
+6. Type a formula in a property and get the Rust for it (25.1, 25.2).
 7. Build with a tree table and a message list (28.1, 28.2).
 
 ## Epics
@@ -42,12 +42,12 @@ Epic numbers carry on from Chassis v3.
 |---|---|---|---|
 | 23 | [Designer comforts: Interface, Visual Basic and Delphi](#epic-23-designer-comforts-interface-visual-basic-and-delphi-895) | 14 | 8 |
 | 24 | [Design the whole application](#epic-24-design-the-whole-application-896) | 3 | 1 |
-| 25 | [Logic without much code: formulas and flow](#epic-25-logic-without-much-code-formulas-and-flow-897) | 4 | 3 |
+| 25 | [Logic without much typing: formulas and flow](#epic-25-logic-without-much-typing-formulas-and-flow-897) | 3 | 3 |
 | 26 | [Rewind: look back at what the program did](#epic-26-rewind-look-back-at-what-the-program-did-898) | 4 | 2 |
 | 27 | [Bring what you have](#epic-27-bring-what-you-have-899) | 7 | 5 |
 | 28 | [More widgets for real applications](#epic-28-more-widgets-for-real-applications-900) | 9 | 2 |
 | 29 | [Finished applications](#epic-29-finished-applications-901) | 5 | 0 |
-| | **Total** | **46** | **21** |
+| | **Total** | **45** | **21** |
 
 ## Epic 23: Designer comforts: Interface, Visual Basic and Delphi ([#895](https://github.com/KenSuenobu/rust-pushrod/issues/895))
 
@@ -74,7 +74,7 @@ flowchart LR
 | [23.6](#236-copy-the-look-of-a-widget) ([#907](https://github.com/KenSuenobu/rust-pushrod/issues/907)) | Copy the look of a widget | Copy one widget's appearance and paste it onto others, without touching their text, names or events. | `chassis`, `chassis-v4`, `designer`, `inspector`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/history.rs`, `chassis/src/inspector/grid.rs`, `docs/mockups`, `pushrod-docs` |
 | [23.7](#237-change-a-widget-into-another-type) ([#908](https://github.com/KenSuenobu/rust-pushrod/issues/908)) | Change a widget into another type | Turn a combo box into a list, or a text field into a text area, and keep its name, place, events and matching properties. | `chassis`, `chassis-v4`, `designer`, `codegen`, `size/M` | Y | N | V4.2 | M | `chassis/src/designer/convert.rs (new)`, `chassis/src/code/sync.rs`, `docs/mockups`, `pushrod-docs` |
 | [23.8](#238-find-widgets-and-resources) ([#909](https://github.com/KenSuenobu/rust-pushrod/issues/909)) | Find widgets and resources | One search box for widget names, text, handlers and resources in the whole project. | `chassis`, `chassis-v4`, `usability`, `resources`, `size/S` | Y | Y | V4.1 | S | `chassis/src/project_drawer.rs`, `find.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [23.9](#239-where-is-this-used) ([#910](https://github.com/KenSuenobu/rust-pushrod/issues/910)) | Where is this used? | List everything that reads, sets or shows a widget or resource: handlers, bindings, behaviors and forms. | `chassis`, `chassis-v4`, `codegen`, `usability`, `size/M` | Y | N | V4.2 | M | `chassis/src/editors/references.rs`, `chassis/src/code/view.rs`, `docs/mockups`, `pushrod-docs` |
+| [23.9](#239-where-is-this-used) ([#910](https://github.com/KenSuenobu/rust-pushrod/issues/910)) | Where is this used? | List everything that reads, sets or shows a widget or resource: handlers, bindings, formulas and form states. | `chassis`, `chassis-v4`, `codegen`, `usability`, `size/M` | Y | N | V4.2 | M | `chassis/src/editors/references.rs`, `chassis/src/code/view.rs`, `docs/mockups`, `pushrod-docs` |
 | [23.10](#2310-form-outline-arrange-restack-and-nest-widgets) ([#911](https://github.com/KenSuenobu/rust-pushrod/issues/911)) | Form outline: arrange, restack and nest widgets | A tree of the form's containers and widgets, listed front to back: drag to change what is drawn on top, or to move a widget into another container. | `chassis`, `chassis-v4`, `designer`, `usability`, `size/M` | N | Y | V4.1 | M | `chassis/src/designer/outline.rs (new)`, `structure.rs`, `docs/mockups`, `pushrod-docs` |
 | [23.11](#2311-shortcut-and-mnemonic-check) ([#912](https://github.com/KenSuenobu/rust-pushrod/issues/912)) | Shortcut and mnemonic check | Warn when two menu items or buttons use the same key, and offer free ones. | `chassis`, `chassis-v4`, `designer`, `accessibility`, `usability`, `size/S` | Y | Y | V4.1 | S | `chassis/src/designer/shortcut_check.rs (new)`, `docs/mockups`, `pushrod-docs` |
 | [23.12](#2312-start-position-picker) ([#913](https://github.com/KenSuenobu/rust-pushrod/issues/913)) | Start position picker | Drag a small picture of the window on a small picture of a screen to say where a form opens. | `chassis`, `chassis-v4`, `designer`, `inspector`, `usability`, `size/S` | Y | N | V4.2 | S | `chassis/src/inspector/start_position.rs (new)`, `docs/mockups`, `pushrod-docs` |
@@ -137,7 +137,7 @@ flowchart LR
 
 **Solution / Scope.**
 
-- **Add to My Palette…** on a selection asks for a name. The template holds the widgets, their properties, layout and behaviors, and optionally their handlers.
+- **Add to My Palette…** on a selection asks for a name. The template holds the widgets, their properties and layout, and optionally their handlers.
 - A **Mine** section in the palette, with rename, delete, export and import to a file.
 - Placing a template makes an ordinary copy with unique names. It stays independent: the linked version is a frame ([#833](https://github.com/KenSuenobu/rust-pushrod/issues/833)), and the dialog says so.
 
@@ -282,7 +282,7 @@ flowchart LR
 
 **Solution / Scope.**
 
-- **Where Used** on a widget, resource or action: handlers (from the project's code), bindings, behaviors, formulas and form states.
+- **Where Used** on a widget, resource or action: the project's Rust (handlers, bindings and formulas) and form states.
 - Delete shows the same list first when it isn't empty.
 - Uses the syntax tree Chassis already has; when rust-analyzer is running ([#223](https://github.com/KenSuenobu/rust-pushrod/issues/223)) its answer is used for code.
 
@@ -292,7 +292,7 @@ flowchart LR
 - Clicking an entry goes to it
 - Deleting a used widget warns
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222), [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) for their parts of the list.
+**Parallelism / Dependencies.** Parallelizable. Depends on: none.
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -454,14 +454,14 @@ flowchart LR
 
 **Solution / Scope.**
 
-- Each form is a small live picture on the canvas view. An arrow for each opening found in behaviors and handlers, labelled with the widget that does it.
-- Drag from a widget to a form to add a **show a form** behavior ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), modal or not.
+- Each form is a small live picture on the canvas view. An arrow for each opening found in the handlers, labelled with the widget that does it.
+- Drag from a widget to a form to add the **show a form** action ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), modal or not. Chassis writes the handler.
 - Forms that nothing opens are marked. Double-click opens the designer. Export as SVG or PNG for documentation.
 
 **Acceptance Criteria.**
 
-- Arrows appear for behaviors and for handlers that open a form
-- Drawing a line creates a behavior that works without code
+- Arrows appear for every handler that opens a form
+- Drawing a line writes a handler that works as it is
 - Forms nothing opens are marked
 
 **Parallelism / Dependencies.** Not parallelizable. Depends on: [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624).
@@ -504,7 +504,7 @@ flowchart LR
 
 - A state picker above the surface, with add, rename and delete. In a state, changed properties are marked in the inspector and can be reset.
 - **Show All States** draws them side by side.
-- A **set state** behavior ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), and typed names in the generated code.
+- A **set state** action ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), which writes one line of Rust, and typed names in the generated code.
 
 **Acceptance Criteria.**
 
@@ -518,52 +518,50 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
-## Epic 25: Logic without much code: formulas and flow ([#897](https://github.com/KenSuenobu/rust-pushrod/issues/897))
+## Epic 25: Logic without much typing: formulas and flow ([#897](https://github.com/KenSuenobu/rust-pushrod/issues/897))
 
-**Problem.** Small rules (a total, an enabled button) take a handler each. Behaviors ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)) cover one action per event, and nothing shows what a handler does without reading Rust.
+**Problem.** Small rules (a total, an enabled button) take a handler each, and nothing shows what a handler does without reading Rust.
 
-**Scope.** Formulas for values, and flow diagrams for steps. **This is not a visual programming language.** The diagram works with a short list of steps, and anything more is Rust. Rust stays the source of truth, and there is never a diagram that must be kept in step with hand-written code.
+**Scope.** Formulas typed in the inspector, which Chassis writes as Rust, and a diagram drawn from a handler's code. **The form describes, Rust decides** ([decision 1](decisions/0001-the-form-describes-rust-decides.md)): no formula and no step is stored in the form file.
 
 ```mermaid
-flowchart TD
-  C(["save_button clicked"]) --> V{"Is the form valid?"}
-  V -->|yes| S["Run save_contact"]
-  V -->|no| M["Show message: Please fix the marked fields"]
-  S --> K{"Did it work?"}
-  K -->|yes| X["Close this form"]
-  K -->|no| N["Set state: error"]
+flowchart LR
+  T["Type =price * quantity"] --> W["Chassis writes a Rust function"]
+  W --> B["The build checks it"]
+  W --> V["25.3 shows any handler as a diagram"]
 ```
 
 | Issue | Title | Summary | Labels | Parallel | MVP | Phase | Complexity | Affected modules |
 |---|---|---|---|---|---|---|---|---|
-| [25.1](#251-formulas-for-properties) ([#919](https://github.com/KenSuenobu/rust-pushrod/issues/919)) | Formulas for properties | Set a property from a formula such as `=price * quantity`, updated when its inputs change. | `chassis-v4`, `forms`, `core`, `size/M` | Y | Y | V4.2 | M | `src/formula/ (new)`, `src/binding.rs`, `docs/mockups`, `pushrod-docs` |
+| [25.1](#251-formulas-for-properties-written-as-rust) ([#919](https://github.com/KenSuenobu/rust-pushrod/issues/919)) | Formulas for properties, written as Rust | Chassis turns a formula such as `=price * quantity` into a Rust function that runs when its inputs change. | `chassis`, `chassis-v4`, `codegen`, `code`, `size/M` | Y | Y | V4.2 | M | `chassis/src/code/formula.rs (new)`, `chassis/src/code/generate.rs`, `docs/mockups`, `pushrod-docs` |
 | [25.2](#252-formula-editor-in-the-inspector) ([#920](https://github.com/KenSuenobu/rust-pushrod/issues/920)) | Formula editor in the inspector | Type `=` in any property to write a formula, with name completion, the current result and plain-language errors. | `chassis`, `chassis-v4`, `inspector`, `usability`, `size/S` | N | Y | V4.2 | S | `chassis/src/inspector/formula.rs (new)`, `docs/mockups`, `pushrod-docs` |
 | [25.3](#253-flow-view-see-a-handler-as-a-diagram) ([#921](https://github.com/KenSuenobu/rust-pushrod/issues/921)) | Flow view: see a handler as a diagram | A read-only flow diagram beside the code, drawn from the handler itself. | `chassis`, `chassis-v4`, `code`, `usability`, `size/M` | Y | Y | V4.3 | M | `chassis/src/code/flow.rs (new)`, `docs/mockups`, `pushrod-docs` |
-| [25.4](#254-flow-editor-for-behaviors) ([#922](https://github.com/KenSuenobu/rust-pushrod/issues/922)) | Flow editor for behaviors | Build an event's behavior from a few connected steps: ask, set, show, run, wait, stop. | `chassis`, `chassis-v4`, `inspector`, `events`, `codegen`, `size/L` | N | N | V4.4 | L | `chassis/src/inspector/flow_editor.rs (new)`, `docs/mockups`, `pushrod-docs` |
 
-### 25.1: Formulas for properties
+### 25.1: Formulas for properties, written as Rust
 
-**Issue:** [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919) · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **Y**
+**Issue:** [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919) · `chassis:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **Y**
 
-**Problem Statement.** Bindings copy one value to one place. A total, or a button enabled only when two boxes are ticked, still needs code.
+**Problem Statement.** A total, or a button enabled only when two boxes are ticked, needs a handler for each input and the same line in all of them.
 
 **Solution / Scope.**
 
-- Arithmetic, comparison, `and`/`or`/`not`, `if`, text joining, and a short list of functions (`round`, `sum`, `min`, `max`, `len`, `upper`, `format`). Reads widgets' properties by name.
-- No loops, no assignment, and no access to files or the network: a formula can only work out a value.
-- Works in the order values depend on each other; circular formulas are refused with the names involved. Wrong values show a clear error, never a panic.
+- Arithmetic, comparison, `and`/`or`/`not`, `if`, text joining, and a short list of functions (`round`, `sum`, `min`, `max`, `len`, `upper`, `format`). Widgets are named, and their properties read by name.
+- The result is one function per formula, called from the change event of each widget it reads. The form file holds nothing about it.
+- What Chassis writes is short, commented Rust in the form's own file. Once someone changes it, it is theirs: Chassis shows it as **edited in code** and never overwrites it.
+- Formulas that depend on each other are called in order; circular ones are refused with the names involved. A value that isn't a number gives a clear result, never a panic.
 
 **Acceptance Criteria.**
 
 - A total updates as either number changes
+- The form file is the same before and after adding a formula
 - Circular formulas are refused, naming the widgets
-- The parser is fuzz tested
+- Renaming a widget updates the function, or the build fails: it never goes on with the wrong widget
 
-**Parallelism / Dependencies.** Parallelizable. Depends on: none (builds on [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98)).
+**Parallelism / Dependencies.** Parallelizable. Depends on: none.
 
-**Technical Stack.** Rust, Pushrod.
+**Technical Stack.** Rust, Pushrod, Chassis.
 
-**Documentation.** The API documentation, a page under `pushrod-docs/`, an example, and a release note.
+**Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
 ### 25.2: Formula editor in the inspector
 
@@ -574,16 +572,16 @@ flowchart TD
 **Solution / Scope.**
 
 - `=` starts a formula; names complete from the form. The result with sample data shows under the field.
-- Formula properties have their own mark. Renaming a widget updates the formulas that use it.
-- **Convert to Code** writes the same thing as Rust.
+- Formula properties have their own mark, and **Show Code** goes to the function. The inspector reads the formula back from that function's comment.
+- A function changed by hand is shown as **edited in code**, and the field opens the code instead.
 
 **Acceptance Criteria.**
 
-- Renaming a widget never breaks a formula
 - Errors say what's wrong and where
-- The Rust it converts to gives the same result
+- Opening the form again shows the formula
+- A function changed by hand is never overwritten
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: 25.1, [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222).
+**Parallelism / Dependencies.** Not parallelizable. Depends on: 25.1.
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -608,31 +606,6 @@ flowchart TD
 - Code that doesn't parse shows the last good diagram, marked as old
 
 **Parallelism / Dependencies.** Parallelizable. Depends on: none.
-
-**Technical Stack.** Rust, Pushrod, Chassis.
-
-**Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
-
-### 25.4: Flow editor for behaviors
-
-**Issue:** [#922](https://github.com/KenSuenobu/rust-pushrod/issues/922) · `chassis:` · Complexity **L** · Phase **V4.4** · MVP **N** · Parallel **N**
-
-**Problem Statement.** One behavior per event ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)) can't say "if valid, save and close; otherwise show a message".
-
-**Solution / Scope.**
-
-- Steps: everything in [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624), plus **if** (a formula), **ask** (yes or no), **set state**, **wait for an action to finish**, and **stop**. No loops and no variables, on purpose.
-- Drawn with the node graph editor ([#784](https://github.com/KenSuenobu/rust-pushrod/issues/784)), with a plain list of the same steps for keyboard and screen-reader users.
-- **Convert to Code** writes a commented Rust handler, once and in one direction. From then on it's code, shown by the flow view (25.3).
-- **Size L: split into the steps and the list first, then the diagram.**
-
-**Acceptance Criteria.**
-
-- The Save example above can be built without code
-- The list and the diagram always show the same steps
-- The Rust it converts to does the same thing
-
-**Parallelism / Dependencies.** Not parallelizable. Depends on: [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624), [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784), 25.1, 24.2.
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -742,7 +715,7 @@ flowchart LR
 
 **Solution / Scope.**
 
-- `? total.text`, `total.text = "5"`, `run save`, `state loading`, and any formula (25.1). Names complete; Up brings back earlier lines.
+- `? total.text`, `total.text = "5"`, `run save`, `state loading`, and simple arithmetic on properties. Names complete; Up brings back earlier lines.
 - Not Rust: a small, fixed set of commands, and `help` lists them.
 - At a moment in the past (26.2), reading works and changing doesn't.
 
@@ -752,7 +725,7 @@ flowchart LR
 - Unknown commands suggest the nearest one
 - Only works with debug builds
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: 25.1, [#818](https://github.com/KenSuenobu/rust-pushrod/issues/818).
+**Parallelism / Dependencies.** Not parallelizable. Depends on: [#818](https://github.com/KenSuenobu/rust-pushrod/issues/818).
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -867,7 +840,7 @@ flowchart LR
 **Solution / Scope.**
 
 - Box, grid and form layouts become Pushrod layouts. Standard widgets, menus, toolbars and Tab order.
-- Simple signal connections become behaviors ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)); the rest are listed. Style sheets are not imported, and the report says so.
+- Simple signal connections become handlers written the way [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) writes them; the rest are listed. Style sheets are not imported, and the report says so.
 
 **Acceptance Criteria.**
 
@@ -966,7 +939,6 @@ flowchart LR
   TV["#55 tree view"] --> TT["28.1 tree table"] --> JV["28.4 JSON viewer"]
   RT["rich text view"] --> ML["28.2 message list"]
   DG["#276 data grid"] --> SH["28.3 sheet"]
-  FM["25.1 formulas"] --> SH
   CV["canvas view"] --> CE["28.7 curve editor"] & MP["28.9 map view"]
   CB["28.5 card board"]
   TM["28.6 treemap"]
@@ -1040,7 +1012,7 @@ flowchart LR
 
 **Solution / Scope.**
 
-- Builds on the data grid ([#276](https://github.com/KenSuenobu/rust-pushrod/issues/276)) and formulas (25.1), with `A1` and `A1:B9` names, fill down, number formats and frozen rows.
+- Builds on the data grid ([#276](https://github.com/KenSuenobu/rust-pushrod/issues/276)) with a small formula engine of its own, because these formulas belong to the user, not to the program. It has `A1` and `A1:B9` names, fill down, number formats and frozen rows.
 - Copy and paste with Excel and LibreOffice as tab-separated text; CSV in and out.
 - Not a spreadsheet program: no charts, macros or `.xlsx`. **Size L: split into cells and editing, then formulas and ranges.**
 
@@ -1050,7 +1022,7 @@ flowchart LR
 - Copying to and from LibreOffice keeps rows and columns
 - 10,000 formulas recalculate in under 50 ms
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276), 25.1.
+**Parallelism / Dependencies.** Not parallelizable. Depends on: [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276).
 
 **Technical Stack.** Rust, Pushrod, `pushrod-extra-widgets`.
 
@@ -1363,7 +1335,7 @@ flowchart LR
 ### Phase V4.2: The timeline, formulas, the form map, and command-line windows
 
 - 24.1 Form map (M, MVP)
-- 25.1 Formulas for properties (M, MVP)
+- 25.1 Formulas for properties, written as Rust (M, MVP)
 - 25.2 Formula editor in the inspector (S, MVP)
 - 26.2 Rewind timeline (M, MVP)
 - 27.6 A window for a command-line tool (M, MVP)
@@ -1394,7 +1366,6 @@ flowchart LR
 
 ### Phase V4.4: The large ones, once the rest has proved itself
 
-- 25.4 Flow editor for behaviors (L)
 - 28.3 Sheet (L)
 - 28.8 PDF view (L)
 - 28.9 Map view (M)
@@ -1404,7 +1375,8 @@ flowchart LR
 
 | Idea | Why |
 |---|---|
-| A full visual programming language | It would be a second language to learn, test and keep in step with Rust. Epic 25 keeps the useful part: seeing a handler as a diagram, and joining a few steps. |
+| A full visual programming language | It would be a second language to learn, test and keep in step with Rust. Epic 25 keeps the useful part: seeing a handler as a diagram. |
+| A flow editor that stores steps in the form (was 25.4, [#922](https://github.com/KenSuenobu/rust-pushrod/issues/922)) | Decision 1: logic lives in Rust. The diagram is drawn from the code instead. |
 | Turning imported Basic or Pascal into Rust | It would be wrong often enough to be worse than none. The old code comes along as comments, and the assistant ([#320](https://github.com/KenSuenobu/rust-pushrod/issues/320)) can help with one handler at a time. |
 | Comparing translated resource files, as Interface does | Chassis keeps one form with a string table per language, so translated layouts can't drift apart. |
 | Editing a form as text, as Delphi does | The canonical text form in Chassis v3 (epic 12) covers reading and comparing. |
