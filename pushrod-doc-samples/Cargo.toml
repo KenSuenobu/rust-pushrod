@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-doc-samples"
-version = "0.0.121"
+version = "0.0.122"
 description = "Compiles the documentation samples marked `rust checked` so they cannot go stale"
 edition.workspace = true
 rust-version.workspace = true
@@ -14,9 +14,9 @@ name = "pushrod_doc_samples"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod = { path = "..", version = "1.0.75" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.75" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.75" }
+pushrod = { path = "..", version = "1.0.76" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.76" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.76" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.11" }
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
 pushrod-derive = { path = "../pushrod-derive", version = "0.1.1" }

@@ -135,6 +135,30 @@ A project created inside the folder of another Cargo workspace, such as a checko
 
 After this, `src/main.rs` and `src/forms/` are yours: Chassis never changes them again, except to add handler stubs and to save what you type in the [Code tab](./events-and-code.md) (see [Projects and resources](./projects-and-resources.md)).
 
+### Start from a template
+
+Choose **File ▸ New from Template…** to start from a working pattern instead of an empty form. Chassis asks which one, then asks for the project's folder as **New** does.
+
+| Template | What it makes |
+|---|---|
+| **Empty application** | One empty `MainWindow`: the project **New** creates. |
+| **Dialog application** | A `MainWindow` with an **Open dialog…** button. The button opens `DialogWindow` as a modal dialog; **OK** counts in the main window and **Cancel** just closes it. |
+| **Contacts sample** | A `MainWindow` with a **New contact…** button and a modal `ContactDialog` with **Name** and **Email** fields. **OK** adds the contact and shows the count and the latest contact in the main window; a contact needs a name. |
+
+Every template builds and runs unchanged (press **F5**, or run `cargo run` in the project's folder), and is drawn with Pushrod's flat widgets. The choice works like this:
+
+```mermaid
+flowchart LR
+    pick["File ▸ New from Template…"] --> choice{Template}
+    choice --> empty[Empty application]
+    choice --> dialog[Dialog application]
+    choice --> contacts[Contacts sample]
+    empty --> folder[Choose the folder]
+    dialog --> folder
+    contacts --> folder
+    folder --> project[Project opens]
+```
+
 ## Build and run
 
 Press **F5**, click **Run ▶** on the toolbar, or choose **Run ▸ Run**. Chassis:

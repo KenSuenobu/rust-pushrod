@@ -47,11 +47,12 @@ use toml_edit::DocumentMut;
 
 use super::code_files::CodeEdit;
 use super::form_files::{form_changes, stale_wiring};
+use super::templates::Template;
 use super::{HANDLERS_DIR, Project, ProjectError, form_module};
 use crate::codegen::create_main;
 
 /// The Pushrod release a new project depends on: the one Chassis is built with.
-pub const PUSHROD_VERSION: &str = "1.0.75";
+pub const PUSHROD_VERSION: &str = "1.0.76";
 
 /// The name of the form a new project starts with.
 pub const FIRST_FORM: &str = "MainWindow";
@@ -385,6 +386,31 @@ pub fn new_project(
     dir: impl AsRef<Path>,
     registry: &WidgetRegistry,
 ) -> Result<Project, ProjectError> {
+    new_project_from(dir, registry, Template::Empty)
+}
+
+/// Creates a project from a [`Template`], in a new or empty folder.  Everything else is as
+/// [`new_project`]: the package is named after the folder, and the project builds and runs
+/// without edits.
+///
+/// # Arguments
+///
+/// * `dir` - The project folder; it is created if missing, and must be empty if it exists.
+/// * `registry` - The widget registry, to generate the wiring.
+/// * `template` - The starting point.
+///
+/// # Returns
+///
+/// The new project, loaded from disk.
+///
+/// # Errors
+///
+/// The errors of [`new_project`].
+pub fn new_project_from(
+    dir: impl AsRef<Path>,
+    registry: &WidgetRegistry,
+    template: Template,
+) -> Result<Project, ProjectError> {
     let dir = dir.as_ref();
     let folder = dir.file_name().and_then(|n| n.to_str()).unwrap_or_default();
     let name = crate_name(folder).ok_or_else(|| {
@@ -414,7 +440,8 @@ pub fn new_project(
     std::fs::write(&manifest, text).map_err(|e| io_error(&manifest, e.to_string()))?;
 
     let resources = dir.join(format!("{name}.prsc"));
-    let bytes = starter_resources()
+    let bytes = template
+        .resources()
         .to_bytes()
         .map_err(|e| io_error(&resources, e.to_string()))?;
 
@@ -422,12 +449,22 @@ pub fn new_project(
 
     let mut project = Project::load(dir)?;
 
-    create_main(&project, &main_text(&name))?;
+    let forms = template.forms();
+
+    create_main(&project, &template.main_text(&name))?;
     project.write(
         &Path::new(HANDLERS_DIR).join("mod.rs"),
-        forms_mod_text(&[FIRST_FORM]).as_bytes(),
+        forms_mod_text(&forms).as_bytes(),
     )?;
-    project.create_stub(FIRST_FORM, &handler_stub_text(FIRST_FORM))?;
+
+    for form in forms {
+        let stub = template
+            .handlers(form)
+            .map_or_else(|| handler_stub_text(form), str::to_string);
+
+        project.create_stub(form, &stub)?;
+    }
+
     crate::cli::generate(&project, registry)?;
 
     Ok(project)
