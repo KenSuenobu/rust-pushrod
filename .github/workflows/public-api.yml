@@ -1,0 +1,48 @@
+name: Public API
+
+# Writes a comment on each pull request that lists what it adds to the public API of the crates
+# that keep the 1.x promise, so the reviewer reads a list and not every `pub` in the diff. It
+# informs and never fails a pull request. See scripts/list_public_api.py.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: public-api-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    name: New public API (a list for the reviewer)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Tests of the script
+        run: python3 scripts/test_list_public_api.py
+      - name: What does this pull request make public?
+        run: |
+          base=$(git merge-base "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")
+          python3 scripts/list_public_api.py --base "$base" --head "${{ github.event.pull_request.head.sha }}" --output api.md
+          if [ -s api.md ]; then cat api.md; else echo "Nothing new in the public API."; fi >> "$GITHUB_STEP_SUMMARY"
+      - name: Say so on the pull request
+        # A pull request from a fork may not write comments; its list is in the job's summary.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments
+          COMMENTS: repos/${{ github.repository }}/issues/comments
+        run: |
+          id=$(gh api --paginate "$ISSUE" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- public-api-list -->"))) | .id' | head -n 1)
+          if [ -s api.md ] && [ -n "$id" ]; then
+            gh api --method PATCH "$COMMENTS/$id" --field body=@api.md --silent
+          elif [ -s api.md ]; then
+            gh api --method POST "$ISSUE" --field body=@api.md --silent
+          elif [ -n "$id" ]; then
+            gh api --method DELETE "$COMMENTS/$id" --silent
+          fi
