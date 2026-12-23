@@ -53,6 +53,7 @@ use crate::designer::layouts::{
     LayoutKind, child_settings, new_record, set_child_layout, set_spec,
 };
 use crate::project::resources::{self, ResourceError, ResourceKind, validate_name};
+use crate::project::storage::{EntryKind, ProjectStorage};
 use crate::project::{GENERATED_DIR, form_module};
 
 /// The first words of the line of a binding file that records its form and struct.
@@ -156,17 +157,17 @@ struct Found {
 ///
 /// # Arguments
 ///
-/// * `root` - The project directory.
+/// * `storage` - The project's files.
 /// * `package` - The package name, to name structs that only the library declares.
 ///
 /// # Returns
 ///
 /// The structs; generic and tuple structs, and structs with no fields, are not listed.
-pub fn scan(root: &Path, package: &str) -> Vec<StructInfo> {
-    let src = root.join("src");
+pub fn scan(storage: &dyn ProjectStorage, package: &str) -> Vec<StructInfo> {
+    let src = Path::new("src");
     let mut files = Vec::new();
 
-    rust_files(&src, &mut files);
+    rust_files(storage, src, &mut files);
     files.sort();
 
     let mut found = Vec::new();
@@ -174,10 +175,11 @@ pub fn scan(root: &Path, package: &str) -> Vec<StructInfo> {
     let mut declared: BTreeMap<String, HashSet<String>> = BTreeMap::new();
 
     for path in files {
-        let Ok(rel) = path.strip_prefix(&src) else {
+        let Ok(rel) = path.strip_prefix(src) else {
             continue;
         };
-        let Some(file) = std::fs::read_to_string(&path)
+        let Some(file) = storage
+            .read_to_string(&path)
             .ok()
             .and_then(|text| syn::parse_file(&text).ok())
         else {
@@ -230,31 +232,29 @@ pub fn scan(root: &Path, package: &str) -> Vec<StructInfo> {
 ///
 /// # Arguments
 ///
-/// * `dir` - The directory.
-/// * `out` - The files found.
-fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
+/// * `storage` - The project's files.
+/// * `dir` - The directory, relative to the project.
+/// * `out` - The files found, relative to the project.
+fn rust_files(storage: &dyn ProjectStorage, dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = storage.list(dir) else {
         return;
     };
-    let top = dir.file_name().is_some_and(|n| n == "src");
+    let top = dir == Path::new("src");
 
-    for entry in entries.flatten() {
-        let path = entry.path();
-        // Symbolic links are not followed, so a link to a parent folder cannot loop.
-        let Ok(kind) = entry.file_type() else {
-            continue;
-        };
+    // A folder storage does not list links to folders, so a link to a parent folder cannot loop.
+    for entry in entries {
+        let path = entry.path;
 
-        if kind.is_dir() {
+        if entry.kind == EntryKind::Folder {
             let skipped = top
                 && path
                     .file_name()
                     .is_some_and(|n| n == "generated" || n == "bin");
 
             if !skipped {
-                rust_files(&path, out);
+                rust_files(storage, &path, out);
             }
-        } else if kind.is_file() && path.extension().is_some_and(|x| x == "rs") {
+        } else if path.extension().is_some_and(|x| x == "rs") {
             out.push(path);
         }
     }
@@ -1009,20 +1009,25 @@ pub fn binding_path(form: &str) -> PathBuf {
 ///
 /// # Arguments
 ///
-/// * `root` - The project directory.
+/// * `storage` - The project's files.
 ///
 /// # Returns
 ///
 /// The struct's path by the form's ID.
-pub fn read_bindings(root: &Path) -> BTreeMap<u32, String> {
-    let Ok(entries) = std::fs::read_dir(root.join(GENERATED_DIR)) else {
+pub fn read_bindings(storage: &dyn ProjectStorage) -> BTreeMap<u32, String> {
+    let Ok(entries) = storage.list(Path::new(GENERATED_DIR)) else {
         return BTreeMap::new();
     };
 
     entries
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().ends_with("_binding.rs"))
-        .filter_map(|e| std::fs::read_to_string(e.path()).ok())
+        .into_iter()
+        .filter(|e| {
+            e.kind == EntryKind::File
+                && e.path
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().ends_with("_binding.rs"))
+        })
+        .filter_map(|e| storage.read_to_string(&e.path).ok())
         .filter_map(|text| {
             let line = text.lines().find_map(|line| line.strip_prefix(BOUND))?;
             let (id, path) = line.split_once(" = ")?;

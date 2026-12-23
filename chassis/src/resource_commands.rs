@@ -381,9 +381,7 @@ pub fn handler_file(state: &ChassisState, form: &str) -> Option<String> {
     let rel = Path::new(HANDLERS_DIR).join(format!("{}.rs", form_module(form)));
 
     project
-        .root()
-        .join(&rel)
-        .exists()
+        .has_file(&rel)
         .then(|| rel.to_string_lossy().replace('\\', "/"))
 }
 

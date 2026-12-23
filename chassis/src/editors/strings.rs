@@ -444,9 +444,9 @@ pub fn activated_column(file: &FormFile, language: Option<&str>) -> EditColumn {
         .map_or(EditColumn::Text, EditColumn::Translation)
 }
 
-/// Returns the width of the Text column and of each language's column: [`TEXT_W`] with no
+/// Returns the width of the Text column and of each language's column: `TEXT_W` with no
 /// languages; otherwise they share what the Name and ID columns leave of the table's width
-/// equally, each at least [`MIN_LANGUAGE_W`], so every language shows in a table wide enough.
+/// equally, each at least `MIN_LANGUAGE_W`, so every language shows in a table wide enough.
 ///
 /// # Arguments
 ///
@@ -468,7 +468,7 @@ pub fn text_column_width(table_w: u32, languages: usize) -> u32 {
 
 /// Makes a table's language columns match the project's languages: one column per language,
 /// titled with its tag, after the Text column, sharing the table's width with it
-/// ([`text_column_width`]).  Without languages, the Text column is set back to [`TEXT_W`] only
+/// ([`text_column_width`]).  Without languages, the Text column is set back to `TEXT_W` only
 /// when the last language goes.
 ///
 /// # Arguments

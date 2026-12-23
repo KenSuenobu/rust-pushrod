@@ -29,6 +29,7 @@
 //! | Paste | Ctrl+V | a form is open |
 //! | Duplicate | Ctrl+D | a widget is selected |
 //! | Select All | Ctrl+A | the open form has widgets |
+//! | Find in Project… | Ctrl+Shift+F | a project is open |
 //! | Toggle Inspector, Toggle Output | F4 (Toggle Inspector) | always |
 //! | Switch Tab | F12 | a form is open |
 //! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
@@ -93,6 +94,10 @@ pub const RENAME_KEY: Key = Key::F(2);
 /// widgets.
 pub const DUPLICATE_KEY: Key = Key::Char('d');
 
+/// The key that, with the command modifier (Ctrl, or Cmd on macOS) and Shift, opens the
+/// [search panel](crate::search).
+pub const FIND_KEY: Key = Key::Char('f');
+
 /// Every command in Chassis's menus and toolbar.
 ///
 /// Each one is a Pushrod action.  New, Open, and Save work on projects ([`crate::app`]), and
@@ -124,6 +129,8 @@ pub enum Command {
     Duplicate,
     /// Selects every widget on the form.
     SelectAll,
+    /// Opens the search panel, to find text in the forms, the resources, and the code.
+    FindInProject,
     /// Shows or hides the inspector.
     ToggleInspector,
     /// Opens or collapses the output panel.
@@ -242,7 +249,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 55] = [
+    pub const ALL: [Command; 56] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -257,6 +264,7 @@ impl Command {
         Command::Delete,
         Command::Duplicate,
         Command::SelectAll,
+        Command::FindInProject,
         Command::ToggleInspector,
         Command::ToggleOutput,
         Command::SwitchTab,
@@ -321,6 +329,7 @@ impl Command {
             Command::Delete => "Delete",
             Command::Duplicate => "Duplicate",
             Command::SelectAll => "Select All",
+            Command::FindInProject => "Find in Project…",
             Command::ToggleInspector => "Toggle Inspector",
             Command::ToggleOutput => "Toggle Output",
             Command::SwitchTab => "Switch Tab",
@@ -386,6 +395,12 @@ impl Command {
             Command::Delete => return Some(Shortcut::new(DELETE_KEY, Modifiers::empty())),
             Command::Duplicate => {
                 return Some(Shortcut::new(DUPLICATE_KEY, command_modifier()));
+            }
+            Command::FindInProject => {
+                return Some(Shortcut::new(
+                    FIND_KEY,
+                    command_modifier() | Modifiers::SHIFT,
+                ));
             }
             Command::Preview => {
                 return Some(Shortcut::new(PREVIEW_KEY, command_modifier()));
@@ -521,6 +536,7 @@ impl Command {
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
             Command::Save
+            | Command::FindInProject
             | Command::GenerateCode
             | Command::CheckProject
             | Command::NewFormFromStruct
@@ -631,6 +647,8 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(Duplicate),
                 Separator,
                 Item(SelectAll),
+                Separator,
+                Item(FindInProject),
             ],
         ),
         (

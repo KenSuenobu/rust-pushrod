@@ -185,7 +185,7 @@ impl Resources {
     ///
     /// # Errors
     ///
-    /// [`Error::FormFile`](crate::error::Error::FormFile) if the file cannot be read or is
+    /// [`Error::FormFile`] if the file cannot be read or is
     /// malformed.
     pub fn load(path: impl AsRef<std::path::Path>) -> Result<Self> {
         Ok(Self {
@@ -205,7 +205,7 @@ impl Resources {
     ///
     /// # Errors
     ///
-    /// [`Error::FormFile`](crate::error::Error::FormFile) if the bytes are malformed.
+    /// [`Error::FormFile`] if the bytes are malformed.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         Ok(Self {
             sets: vec![ResourceSet::from_bytes(bytes)?],
@@ -228,7 +228,7 @@ impl Resources {
     ///
     /// # Errors
     ///
-    /// [`Error::FormFile`](crate::error::Error::FormFile) if the file cannot be read or is
+    /// [`Error::FormFile`] if the file cannot be read or is
     /// malformed.
     pub fn load_localized(path: impl AsRef<std::path::Path>, language: &str) -> Result<Self> {
         let path = path.as_ref();
@@ -255,7 +255,7 @@ impl Resources {
     ///
     /// # Errors
     ///
-    /// [`Error::FormFile`](crate::error::Error::FormFile) if the bytes are malformed.
+    /// [`Error::FormFile`] if the bytes are malformed.
     pub fn from_bytes_localized(bytes: &[u8], language: &str) -> Result<Self> {
         let file =
             FormFile::from_bytes(bytes).map_err(|e| Error::form_file("<bytes>", e.to_string()))?;

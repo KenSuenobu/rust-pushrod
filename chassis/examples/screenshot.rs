@@ -39,6 +39,9 @@
 //!
 //! `--from-struct` shows the New Form from Struct dialog on a fictional model.
 //!
+//! `--search` shows the search panel below the editor, as **Ctrl+Shift+F** opens it, with the
+//! results of a search for `contact`.
+//!
 //! `--sample-data` shows a table on the design surface filled from a generated sample-data
 //! file, with its settings in the inspector.
 //!
@@ -64,6 +67,7 @@
 //! cargo run -p chassis --example screenshot -- chassis-orphaned-handlers.png --orphans
 //! cargo run -p chassis --example screenshot -- chassis-output.png --code --output
 //! cargo run -p chassis --example screenshot -- chassis-recipes.png --recipes
+//! cargo run -p chassis --example screenshot -- chassis-find-in-project.png --search
 //! cargo run -p chassis --example screenshot -- chassis-dragging.png --dragging
 //! cargo run -p chassis --example screenshot -- chassis-layout.png --layout
 //! cargo run -p chassis --example screenshot -- chassis-layout-insert.png --inserting
@@ -93,6 +97,7 @@ use chassis::output_panel;
 use chassis::project::languages;
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
+use chassis::search;
 use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
@@ -142,6 +147,9 @@ const SAMPLE_PNGS: [(&str, &str); 3] = [
         ),
     ),
 ];
+
+/// What the search panel searches for in the screenshot.
+const SAMPLE_SEARCH: &str = "contact";
 
 /// The fictional failed build the output panel shows in the screenshot.
 const SAMPLE_OUTPUT: [(&str, LogLevel); 5] = [
@@ -269,6 +277,8 @@ struct Extras {
     output: bool,
     /// Show the Code tab with the Recipes dialog open on a search.
     recipes: bool,
+    /// Open the search panel with the results of a search.
+    search: bool,
 }
 
 /// Renders the window and saves it.
@@ -282,7 +292,7 @@ fn main() -> ExitCode {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
-             [--name] [--delete] [--orphans] [--output] [--recipes] \
+             [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
              [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] \
              [--tutorial create|design|code|run]"
         );
@@ -314,6 +324,7 @@ fn main() -> ExitCode {
         orphans: args.iter().any(|a| a == "--orphans"),
         output: args.iter().any(|a| a == "--output"),
         recipes: args.iter().any(|a| a == "--recipes"),
+        search: args.iter().any(|a| a == "--search"),
     };
 
     let tutorial = args
@@ -425,6 +436,7 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         orphans,
         output,
         recipes,
+        search: show_search,
     } = extras;
     let delete = delete || orphans;
     let code = code || recipes;
@@ -792,6 +804,17 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         output_panel::show(engine.widgets(), &state.ids.workspace, true);
         state.message = SAMPLE_FAILURE.to_string();
         app::refresh(&mut engine, &state);
+
+        for _ in 0..3 {
+            engine.widgets().draw_loop(&mut backend);
+            engine.run_idle(&mut state);
+        }
+    }
+
+    if show_search {
+        // The search panel, as Ctrl+Shift+F opens it, with a query typed.
+        search::open(&mut state, &mut engine);
+        engine.dispatch(InputEvent::Text(SAMPLE_SEARCH.to_string()), &mut state);
 
         for _ in 0..3 {
             engine.widgets().draw_loop(&mut backend);

@@ -52,6 +52,8 @@ for form in project.forms() {
 
 `Project::load` reads `Cargo.toml` (with `toml_edit`), the resource file, and every `.rs` file in `src/forms` (with tree-sitter). A **handler** is a top-level `fn` in a handler file: its name, its signature as written, the file, and the line. The model reads the code on disk each time it loads, never a cached copy, so it matches what you wrote. `reload_handlers` re-reads the files after an edit. A handler file with syntax errors is reported as `ProjectError::Handlers`, naming the file.
 
+Every file is read and written through the project's storage: a folder on disk for `Project::load`, or any storage, such as memory, for `Project::load_from`. See [Project storage](project-storage.md).
+
 ## Windows and dialogs
 
 A form is either a **window**, a separate operating-system window with its own engine, or a **dialog**, shown inside a window (with `Ui::open_modal`, for example). Two settings in `Cargo.toml` say which forms are windows and which one opens when the application starts:

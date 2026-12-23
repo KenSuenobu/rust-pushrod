@@ -290,7 +290,7 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         return;
     };
 
-    state.structs = from_struct::scan(project.root(), &project.package().name);
+    state.structs = from_struct::scan(project.storage().as_ref(), &project.package().name);
 
     let ids = state.ids.from_struct;
     let window = ui

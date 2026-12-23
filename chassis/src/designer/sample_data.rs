@@ -38,8 +38,6 @@
 //! * [`generate`] writes fictional placeholder values only (CONTRIBUTING.md, "Sample data and
 //!   privacy").
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 use pushrod::cache::WidgetCache;
@@ -50,6 +48,8 @@ use pushrod_widgets::list_view::{ListView, ModelChange, VecModel};
 use pushrod_widgets::registry::DEFAULT_TABLE_COLUMNS;
 use pushrod_widgets::table_view::{TableView, VecTable, column_titles};
 use serde_json::Value;
+
+use crate::project::storage::{FolderStorage, ProjectStorage};
 
 /// The property naming an object's sample-data file, relative to the project folder.
 pub const FILE_PROPERTY: &str = "sample_data";
@@ -181,21 +181,26 @@ pub fn resolve(root: &Path, file: &str) -> Result<PathBuf, String> {
         return Err("the sample file must be a .csv or .json file".to_string());
     }
 
-    let missing = |_| format!("{file}: no such file in the project folder");
-    let path = root.join(relative).canonicalize().map_err(missing)?;
-    let folder = root.canonicalize().map_err(missing)?;
+    let storage = FolderStorage::new(root);
+    let missing = || format!("{file}: no such file in the project folder");
 
-    if !path.starts_with(folder) {
+    if !storage.exists(relative) {
+        return Err(missing());
+    }
+
+    if !storage.stays_inside(relative) {
         return Err("the sample file must be inside the project folder".to_string());
     }
 
-    let meta = fs::metadata(&path).map_err(missing)?;
-
-    if !meta.is_file() || meta.len() > MAX_BYTES {
+    if storage
+        .info(relative)
+        .is_ok_and(|info| info.len > MAX_BYTES)
+        || !storage.is_file(relative)
+    {
         return Err(format!("{file}: not a file of at most 1 MiB"));
     }
 
-    Ok(path)
+    storage.path_of(relative).map_err(|_| missing())
 }
 
 /// Returns a path's extension in lower case.
@@ -229,7 +234,9 @@ fn extension(path: &Path) -> String {
 /// A message if [`resolve`] refuses the path, or the file cannot be read as UTF-8 CSV or JSON.
 pub fn load(root: &Path, file: &str) -> Result<Sample, String> {
     let path = resolve(root, file)?;
-    let text = fs::read_to_string(&path).map_err(|e| format!("{file}: {e}"))?;
+    let text = FolderStorage::new(root)
+        .read_to_string(Path::new(file))
+        .map_err(|e| format!("{file}: {e}"))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let mut sample = if extension(&path) == "json" {
         parse_json(text).map_err(|e| format!("{file}: {e}"))?
@@ -702,16 +709,12 @@ pub fn write_generated(root: &Path, name: &str, record: &ObjectRecord) -> Result
         .collect::<String>()
         .to_ascii_lowercase();
     let stem = if stem.is_empty() { "sample" } else { &stem };
-    let folder = root.join(FOLDER);
+    let storage = FolderStorage::new(root);
+    let folder = Path::new(FOLDER);
     let failed = |e: std::io::Error| format!("{FOLDER}: {e}");
 
-    fs::create_dir_all(&folder).map_err(failed)?;
-
-    if !folder
-        .canonicalize()
-        .map_err(failed)?
-        .starts_with(root.canonicalize().map_err(failed)?)
-    {
+    // A file is written only after the folder is known to stay inside the project.
+    if storage.exists(folder) && !storage.stays_inside(folder) {
         return Err(format!("{FOLDER}: it leads out of the project folder"));
     }
 
@@ -722,16 +725,11 @@ pub fn write_generated(root: &Path, name: &str, record: &ObjectRecord) -> Result
             format!("{stem}_{number}.csv")
         };
 
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(folder.join(&file))
-        {
-            Ok(mut out) => {
-                out.write_all(generate(&columns, GENERATED_ROWS).as_bytes())
-                    .map_err(failed)?;
-                return Ok(format!("{FOLDER}/{file}"));
-            }
+        match storage.create_new(
+            &folder.join(&file),
+            generate(&columns, GENERATED_ROWS).as_bytes(),
+        ) {
+            Ok(()) => return Ok(format!("{FOLDER}/{file}")),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(failed(e)),
         }

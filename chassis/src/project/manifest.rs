@@ -21,6 +21,7 @@ use std::path::Path;
 use toml_edit::DocumentMut;
 
 use super::error::ProjectError;
+use super::storage::ProjectStorage;
 
 /// The parts of `Cargo.toml` the project model uses.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,11 +41,12 @@ pub struct Package {
 }
 
 impl Package {
-    /// Reads the manifest at `path`.
+    /// Reads the manifest of a project.
     ///
     /// # Arguments
     ///
-    /// * `path` - The `Cargo.toml` file.
+    /// * `storage` - The project.
+    /// * `rel` - The `Cargo.toml` file, relative to the project.
     ///
     /// # Returns
     ///
@@ -54,9 +56,9 @@ impl Package {
     ///
     /// [`ProjectError::Io`] if the file cannot be read, and [`ProjectError::Manifest`] if it is
     /// not TOML or has no `[package]` with a `name`.
-    pub fn read(path: &Path) -> Result<Self, ProjectError> {
-        let text = std::fs::read_to_string(path).map_err(|e| ProjectError::Io {
-            path: path.to_path_buf(),
+    pub fn read(storage: &dyn ProjectStorage, rel: &Path) -> Result<Self, ProjectError> {
+        let text = storage.read_to_string(rel).map_err(|e| ProjectError::Io {
+            path: storage.root().join(rel),
             message: e.to_string(),
         })?;
 

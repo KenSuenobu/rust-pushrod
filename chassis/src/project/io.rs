@@ -28,7 +28,8 @@
 //! `[workspace]` table, or Cargo would refuse to build it; see [`in_foreign_workspace`].
 //!
 //! [`open_project`] loads a project from its folder or its `Cargo.toml`, and [`save_project`]
-//! writes the resource file and regenerates `src/generated/`.
+//! writes the resource file and regenerates `src/generated/`.  [`new_project_in`] creates a
+//! project in any [`ProjectStorage`], such as memory in the browser.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -39,7 +40,9 @@
 //!     write --> generate
 //! ```
 
+use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use pushrod::form::{FormFile, ObjectRecord};
 use pushrod::registry::WidgetRegistry;
@@ -47,12 +50,13 @@ use toml_edit::DocumentMut;
 
 use super::code_files::CodeEdit;
 use super::form_files::{form_changes, stale_wiring};
+use super::storage::{FolderStorage, ProjectStorage};
 use super::templates::Template;
 use super::{HANDLERS_DIR, Project, ProjectError, form_module};
 use crate::codegen::create_main;
 
 /// The Pushrod release a new project depends on: the one Chassis is built with.
-pub const PUSHROD_VERSION: &str = "1.0.78";
+pub const PUSHROD_VERSION: &str = "1.0.80";
 
 /// The name of the form a new project starts with.
 pub const FIRST_FORM: &str = "MainWindow";
@@ -293,12 +297,14 @@ const OWN_WORKSPACE: &str = "\n\
 /// none.
 pub fn in_foreign_workspace(dir: &Path) -> bool {
     // Cargo looks from the folder's real location, whatever links led to it.
+    // storage-check: allow (the folders above the project are not the project's)
     let Ok(dir) = dir.canonicalize() else {
         return false;
     };
 
     for root in dir.ancestors().skip(1) {
-        let Some(manifest) = std::fs::read_to_string(root.join("Cargo.toml"))
+        let Some(manifest) = FolderStorage::new(root)
+            .read_to_string(Path::new("Cargo.toml"))
             .ok()
             .and_then(|text| text.parse::<DocumentMut>().ok())
         else {
@@ -420,40 +426,92 @@ pub fn new_project_from(
         )
     })?;
 
-    if dir.exists() {
-        let mut entries = std::fs::read_dir(dir).map_err(|e| io_error(dir, e.to_string()))?;
+    let storage = FolderStorage::new(dir);
 
-        if entries.next().is_some() {
-            return Err(io_error(dir, "the folder is not empty"));
-        }
+    match storage.is_empty() {
+        Ok(true) => {}
+        Ok(false) => return Err(io_error(dir, "the folder is not empty")),
+        Err(e) if e.kind() == ErrorKind::NotFound => {}
+        Err(e) => return Err(io_error(dir, e.to_string())),
     }
 
-    std::fs::create_dir_all(dir).map_err(|e| io_error(dir, e.to_string()))?;
+    storage.create().map_err(|e| io_error(dir, e.to_string()))?;
 
-    let manifest = dir.join("Cargo.toml");
-    let mut text = manifest_text(&name);
+    let own_workspace = in_foreign_workspace(dir);
+
+    new_project_in(Arc::new(storage), &name, own_workspace, registry, template)
+}
+
+/// Creates a project from a [`Template`] in any storage, such as memory in the browser.  The
+/// project builds and runs without edits, as with [`new_project_from`].
+///
+/// # Arguments
+///
+/// * `storage` - Where the project's files go; it must hold no files.
+/// * `name` - The package name; it must already be one (see [`crate_name`]).
+/// * `own_workspace` - Whether to give `Cargo.toml` an empty `[workspace]` table (see
+///   [`in_foreign_workspace`]).
+/// * `registry` - The widget registry, to generate the wiring.
+/// * `template` - The starting point.
+///
+/// # Returns
+///
+/// The new project, loaded from the storage.
+///
+/// # Errors
+///
+/// [`ProjectError::Io`] if the storage holds files, `name` is not a package name, or a file
+/// cannot be written; and the errors of [`Project::load_from`], [`create_main`], and
+/// [`crate::cli::generate`].
+pub fn new_project_in(
+    storage: Arc<dyn ProjectStorage>,
+    name: &str,
+    own_workspace: bool,
+    registry: &WidgetRegistry,
+    template: Template,
+) -> Result<Project, ProjectError> {
+    let root = storage.root().to_path_buf();
+
+    if crate_name(name).as_deref() != Some(name) {
+        return Err(io_error(&root, format!("`{name}` cannot name a crate")));
+    }
+
+    let existing = storage
+        .files()
+        .map_err(|e| io_error(&root, e.to_string()))?;
+
+    if !existing.is_empty() {
+        return Err(io_error(&root, "the folder is not empty"));
+    }
+
+    let manifest = Path::new("Cargo.toml");
+    let mut text = manifest_text(name);
 
     text.push_str(&template.settings());
 
-    if in_foreign_workspace(dir) {
+    if own_workspace {
         text.push_str(OWN_WORKSPACE);
     }
 
-    std::fs::write(&manifest, text).map_err(|e| io_error(&manifest, e.to_string()))?;
+    storage
+        .write(manifest, text.as_bytes())
+        .map_err(|e| io_error(&root.join(manifest), e.to_string()))?;
 
-    let resources = dir.join(format!("{name}.prsc"));
+    let resources = PathBuf::from(format!("{name}.prsc"));
     let bytes = template
         .resources()
         .to_bytes()
-        .map_err(|e| io_error(&resources, e.to_string()))?;
+        .map_err(|e| io_error(&root.join(&resources), e.to_string()))?;
 
-    std::fs::write(&resources, bytes).map_err(|e| io_error(&resources, e.to_string()))?;
+    storage
+        .write(&resources, &bytes)
+        .map_err(|e| io_error(&root.join(&resources), e.to_string()))?;
 
-    let mut project = Project::load(dir)?;
+    let mut project = Project::load_from(storage)?;
 
     let forms = template.forms();
 
-    create_main(&project, &template.main_text(&name))?;
+    create_main(&project, &template.main_text(name))?;
     project.write(
         &Path::new(HANDLERS_DIR).join("mod.rs"),
         forms_mod_text(&forms).as_bytes(),
