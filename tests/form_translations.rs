@@ -165,6 +165,7 @@ fn damaged_translations_are_errors_not_panics() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "file system access, which Miri's isolation blocks")]
 fn resources_load_in_the_language_chosen_at_startup() {
     let (file, save, quit) = sample();
     let bytes = file.to_bytes().unwrap();
