@@ -536,6 +536,37 @@ Call `wire` once after loading the form. The file starts with a do-not-edit head
 | Two handlers on one widget that use the same registration method (`on_ok_button_focus_gained` and `on_ok_button_focus_lost` both use `on_focus_change`) | Refused; keep one, which receives both. |
 | A form with no matching handlers | `wire` is generated empty. |
 
+### Custom checks
+
+A form's custom checks are wired the same way. Each custom check its validators name gets a function in the form's handler file, `check_<name>` in snake case: the check `strong password` is bound to `check_strong_password`. `wire` binds each one:
+
+```rust
+pub fn wire(engine: &mut Engine<AppState>, form: &FormHandle) {
+    if let Some(validation) = engine.widgets().validation_mut(form.root()) {
+        validation.bind_custom("strong password", check_strong_password);
+    }
+}
+```
+
+The wiring imports every such function, so **a missing function stops the build**: a check is never left with nothing behind it. Save adds a stub for each new check to the form's handler file, as choosing an event adds a handler. The stub accepts nothing until you write it:
+
+```rust
+/// The custom check "strong password": returns `true` when `value` is acceptable.
+pub fn check_strong_password(value: &str) -> bool {
+    // Nothing is accepted until this check is written.
+    let _ = value;
+    false
+}
+```
+
+| Situation | Result |
+|---|---|
+| A check with no function | Save adds the stub; `chassis check` reports it as `missing`; until then the build stops. |
+| A check function that is not `pub` | Refused, naming the function. |
+| Two checks that would use one function (`Strong Password` and `strong password`) | Refused; rename one. |
+| A check name with no letter or digit | Refused; rename it. |
+| A check named `chassis.` (a form made from a struct) | Left to the form's generated binding, which binds it. |
+
 ## Try it
 
 ```bash
@@ -585,7 +616,7 @@ The project defaults to the current directory. `generate` writes `src/generated/
 |---|---|
 | `invalid` | A name that is not a usable Rust identifier, a handler that is not `pub`, a handler that could mean two widgets or events, or a project with no resource file. |
 | `orphaned` | A function named `on_...` that matches no widget and event of its form (for example, its widget was deleted; see [Orphaned handlers](./events-and-code.md#orphaned-handlers)), or a file in `src/forms` that belongs to no form. |
-| `missing` | A generated file that does not exist or is out of date, so a handler is not wired. Run `chassis generate`. |
+| `missing` | A generated file that does not exist or is out of date, so a handler is not wired. Run `chassis generate`. Also a custom check with no `check_<name>` function, which stops the build; Save in Chassis adds it. |
 
 | Exit code | Meaning |
 |---|---|

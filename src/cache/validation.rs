@@ -21,7 +21,9 @@
 use super::WidgetCache;
 use crate::error::{Error, Result};
 use crate::event::{EngineEvent, Event};
-use crate::form::validation::{FormValidation, ValidationError, When};
+use crate::form::validation::{
+    FormValidation, ValidationError, When, missing_check_message, missing_checks_error,
+};
 use crate::registry::PropertyValue;
 use crate::resource::Resources;
 use crate::widget::{Behavior, WidgetId};
@@ -39,6 +41,8 @@ pub(super) struct FormState {
     edited: Vec<WidgetId>,
     /// The default button this validation disabled, to enable again when the form is valid.
     disabled_default: Option<WidgetId>,
+    /// Whether the form's first check has run, which reports its custom checks with no function.
+    checked_once: bool,
 }
 
 /// How a field came to be checked.
@@ -88,6 +92,7 @@ impl WidgetCache {
             submitted: false,
             edited: Vec::new(),
             disabled_default: None,
+            checked_once: false,
         });
     }
 
@@ -405,14 +410,27 @@ impl WidgetCache {
     /// * `index` - The form's index in `validations`.
     /// * `id` - The field.
     fn check_field(&mut self, index: usize, id: WidgetId) {
+        self.report_missing_checks(index);
+
         let value = self.field_value(id);
         let read = |other: WidgetId| Some(self.field_value(other));
         let form = &self.validations[index].form;
         let error = form.check(id, &value, Some(&read)).and_then(|n| {
-            form.get(id).map(|field| ValidationError {
-                id,
-                message: field.validators[n].text().to_string(),
-                summary: field.validators[n].summary_text().to_string(),
+            form.get(id).map(|field| {
+                let validator = &field.validators[n];
+
+                match validator.rule().unbound_name() {
+                    Some(name) => ValidationError {
+                        id,
+                        message: missing_check_message(name),
+                        summary: missing_check_message(name),
+                    },
+                    None => ValidationError {
+                        id,
+                        message: validator.text().to_string(),
+                        summary: validator.summary_text().to_string(),
+                    },
+                }
             })
         });
         let state = &mut self.validations[index];
@@ -459,6 +477,60 @@ impl WidgetCache {
             valid: error.is_none(),
             message: message.unwrap_or_default(),
         }));
+    }
+
+    /// Runs once, at a form's first check: when any of its custom checks has no function, queues
+    /// an [`EngineEvent::Error`] naming the form, each field and check, and checks those fields,
+    /// so each shows that its check is missing and the default button is disabled.
+    ///
+    /// # Arguments
+    ///
+    /// * `index` - The form's index in `validations`.
+    fn report_missing_checks(&mut self, index: usize) {
+        if self.validations[index].checked_once {
+            return;
+        }
+
+        self.validations[index].checked_once = true;
+
+        let form = &self.validations[index].form;
+        let missing = form.unbound_checks();
+
+        if missing.is_empty() {
+            return;
+        }
+
+        let root = form.root();
+        let form_name = form.name().map(str::to_string).unwrap_or_else(|| {
+            self.get(root)
+                .and_then(|w| w.name().map(str::to_string))
+                .unwrap_or_else(|| format!("form {root}"))
+        });
+        let named: Vec<(String, String)> = missing
+            .iter()
+            .map(|(field, check)| {
+                let label = self
+                    .get(*field)
+                    .and_then(|w| w.name().map(str::to_string))
+                    .unwrap_or_else(|| format!("widget {field}"));
+
+                (label, check.clone())
+            })
+            .collect();
+
+        self.queue_event(Event::Engine(EngineEvent::Error {
+            error: missing_checks_error(&form_name, &named),
+        }));
+
+        let mut fields: Vec<WidgetId> = missing.into_iter().map(|(field, _)| field).collect();
+
+        fields.dedup();
+
+        for field in fields {
+            self.check_field(index, field);
+        }
+
+        self.refresh_form(index);
     }
 
     /// Brings a form's default button and summary up to date with its errors.
@@ -587,6 +659,118 @@ mod tests {
             .bind_custom("x", |_| true);
         assert!(cache.remove_validation(form).is_some());
         assert!(cache.remove_validation(form).is_none());
+    }
+
+    /// A custom check with no function.
+    fn unbound(name: &str) -> Validator {
+        Validator::new(
+            crate::form::validation::Rule::Custom {
+                name: name.into(),
+                check: None,
+            },
+            "Too weak",
+        )
+    }
+
+    /// A form with a named field and an OK button.
+    fn login_form() -> (WidgetCache, WidgetId, WidgetId, WidgetId) {
+        let (mut cache, form) = cache_with_root();
+        let field = cache.add_child(form, Box::new(RootWidget::new(size(50, 20))));
+        let ok = cache.add_child(form, Box::new(RootWidget::new(size(50, 20))));
+
+        cache.get_mut(field).unwrap().set_name(Some("PASSWORD"));
+        cache
+            .get_mut(ok)
+            .unwrap()
+            .set_behavior(Behavior::DEFAULT_ACTION);
+
+        (cache, form, field, ok)
+    }
+
+    /// Returns the messages of the queued `EngineEvent::Error`s.
+    fn errors(events: &[Event]) -> Vec<String> {
+        events
+            .iter()
+            .filter_map(|e| match e {
+                Event::Engine(EngineEvent::Error { error }) => Some(error.to_string()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_missing_check_is_reported_at_the_first_check_and_keeps_ok_off() {
+        let (mut cache, form, field, ok) = login_form();
+
+        cache.set_validation(
+            FormValidation::new(form)
+                .named("Login")
+                .when(When::OnChange)
+                .field(field, vec![unbound("strong")]),
+        );
+        cache.take_pending_events();
+        cache.validate_on(&[Event::TextChanged { id: field }]);
+
+        let events = cache.take_pending_events();
+
+        assert_eq!(
+            errors(&events),
+            vec![
+                "form file \"Login\": field PASSWORD: custom check \"strong\" has no function"
+                    .to_string()
+            ]
+        );
+        assert_eq!(
+            cache.validation_errors(form)[0].message,
+            "Check \"strong\" is missing"
+        );
+        assert!(!cache.get(ok).unwrap().is_enabled());
+        assert!(cache.disabled_by_validation(ok));
+
+        // Binding the check afterwards lets the next check pass; the error is not repeated.
+        cache
+            .validation_mut(form)
+            .unwrap()
+            .bind_custom("strong", |_| true);
+        cache.validate_on(&[Event::TextChanged { id: field }]);
+
+        assert!(errors(&cache.take_pending_events()).is_empty());
+        assert!(cache.validation_errors(form).is_empty());
+        assert!(cache.get(ok).unwrap().is_enabled());
+    }
+
+    #[test]
+    fn submitting_names_an_unnamed_form_by_its_root() {
+        let (mut cache, form, field, ok) = login_form();
+
+        cache.set_validation(FormValidation::new(form).field(field, vec![unbound("strong")]));
+        cache.take_pending_events();
+
+        assert_eq!(cache.validate_form(form).unwrap(), 1);
+        assert!(!cache.submit_allows(ok));
+
+        let reported = errors(&cache.take_pending_events());
+
+        assert_eq!(reported.len(), 1);
+        assert!(reported[0].contains(&format!("\"form {form}\"")));
+        assert!(reported[0].contains("PASSWORD"));
+        assert!(reported[0].contains("strong"));
+    }
+
+    #[test]
+    fn a_bound_form_reports_nothing() {
+        let (mut cache, form, field, _) = login_form();
+
+        cache.set_validation(
+            FormValidation::new(form)
+                .when(When::OnChange)
+                .field(field, vec![Validator::custom("strong", |_| true, "x")]),
+        );
+        cache.take_pending_events();
+        cache.validate_on(&[Event::TextChanged { id: field }]);
+
+        assert!(errors(&cache.take_pending_events()).is_empty());
+        assert!(cache.validation_errors(form).is_empty());
     }
 
     #[test]

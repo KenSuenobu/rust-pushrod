@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.82] - 2026-12-23
+
+### Changed
+
+- [#977] A custom check with no function now accepts no value: register it with `Engine::register_check` before loading, or bind it with `FormValidation::bind_custom` [kenji]
+
 ## [1.0.81] - 2026-12-23
 
 ### Added

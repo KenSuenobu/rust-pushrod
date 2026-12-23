@@ -56,7 +56,7 @@ use super::{HANDLERS_DIR, Project, ProjectError, form_module};
 use crate::codegen::create_main;
 
 /// The Pushrod release a new project depends on: the one Chassis is built with.
-pub const PUSHROD_VERSION: &str = "1.0.81";
+pub const PUSHROD_VERSION: &str = "1.0.82";
 
 /// The name of the form a new project starts with.
 pub const FIRST_FORM: &str = "MainWindow";
@@ -587,8 +587,10 @@ pub fn save_project(
     save_project_with_code(project, file, &[], registry)
 }
 
-/// Saves a project: writes the handler code edited in the Code tab and the resource file, and
-/// regenerates `src/generated/`.  Nothing is written if any of it cannot be saved as it is.  Forms renamed
+/// Saves a project: writes the handler code edited in the Code tab and the resource file, adds a
+/// function stub for each new custom check
+/// ([`insert_check_stubs`](crate::codegen::wiring::insert_check_stubs)), and regenerates
+/// `src/generated/`.  Nothing is written if any of it cannot be saved as it is.  Forms renamed
 /// or deleted since the last save bring their files along first (see
 /// [`form_files`](super::form_files)): a renamed form's handler file, its `mod` line, and its
 /// references in `src/main.rs` follow the new name, and wiring no longer generated is removed.
@@ -606,7 +608,8 @@ pub fn save_project(
 ///
 /// # Errors
 ///
-/// The errors of [`Project::check_code`], [`Project::save_resources`], and
+/// The errors of [`Project::check_code`], [`Project::save_resources`],
+/// [`insert_check_stubs`](crate::codegen::wiring::insert_check_stubs), and
 /// [`crate::cli::generate`].
 pub fn save_project_with_code(
     project: &mut Project,
@@ -654,6 +657,13 @@ pub fn save_project_with_code(
     }
 
     project.save_resources(file)?;
+
+    // A new custom check gets a function to fill in, as a chosen event gets a handler.
+    let forms: Vec<String> = project.forms().iter().map(|f| f.name.clone()).collect();
+
+    for form in &forms {
+        crate::codegen::wiring::insert_check_stubs(project, form)?;
+    }
 
     let written = crate::cli::generate(project, registry)?;
 

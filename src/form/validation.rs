@@ -49,8 +49,11 @@
 //!
 //! Validators are stored in form files with the widgets they belong to (`docs/FORM_FORMAT.md`,
 //! property tags 4 and 5), so loading a form installs its validation, and `FormWriter` saves it.
-//! A [`Rule::Custom`] check is stored by name only: bind its function again after loading, with
-//! [`FormValidation::bind_custom`].
+//! A [`Rule::Custom`] check is stored by name only.  Give its function before loading, with
+//! `Engine::register_check` (loading then fails, naming every check still missing), or bind it
+//! after loading, with [`FormValidation::bind_custom`].  A check with no function never accepts a
+//! value: its field shows [`missing_check_message`], the default button stays disabled, and the
+//! form's first check reports the missing names as an `EngineEvent::Error`.
 //!
 //! ```
 //! use pushrod::form::validation::{FormValidation, Validator, When};
@@ -247,6 +250,119 @@ impl From<StringId> for Message {
 /// The function of a [`Rule::Custom`] check: `true` when the value is acceptable.
 pub type CustomCheck = Rc<dyn Fn(&str) -> bool>;
 
+/// Returns the text a field shows when one of its [`Rule::Custom`] checks has no function.
+///
+/// # Arguments
+///
+/// * `name` - The check's name.
+///
+/// # Returns
+///
+/// Such as `Check "odd" is missing`.
+pub fn missing_check_message(name: &str) -> String {
+    format!("Check {name:?} is missing")
+}
+
+/// Builds the error that reports a form's [`Rule::Custom`] checks with no function.
+///
+/// # Arguments
+///
+/// * `form` - The form's name.
+/// * `missing` - `(field, check name)` for each check with no function; the field as the form
+///   names it, such as its ID symbol.
+///
+/// # Returns
+///
+/// An [`Error::FormFile`] naming the form, and each field and check, such as
+/// `form file "Login": field PASSWORD: custom check "strong" has no function`.
+pub(crate) fn missing_checks_error(form: &str, missing: &[(String, String)]) -> Error {
+    let list: Vec<String> = missing
+        .iter()
+        .map(|(field, check)| format!("field {field}: custom check {check:?} has no function"))
+        .collect();
+
+    Error::form_file(form, list.join("; "))
+}
+
+/// The functions of [`Rule::Custom`] checks, by name, given before a form is loaded.  See
+/// `Engine::register_check`.
+#[derive(Clone, Default)]
+pub struct CustomChecks {
+    checks: Vec<(String, CustomCheck)>,
+}
+
+impl fmt::Debug for CustomChecks {
+    /// Writes the names of the checks.
+    ///
+    /// # Arguments
+    ///
+    /// * `f` - The formatter.
+    ///
+    /// # Returns
+    ///
+    /// The formatting result.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_list().entries(self.names()).finish()
+    }
+}
+
+impl CustomChecks {
+    /// Creates an empty set of checks.
+    ///
+    /// # Returns
+    ///
+    /// The new `CustomChecks`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Adds a check, replacing any of the same name.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The name the form file stores the check by.
+    /// * `check` - Returns `true` when the value is acceptable.
+    pub fn add(&mut self, name: &str, check: impl Fn(&str) -> bool + 'static) {
+        let check: CustomCheck = Rc::new(check);
+
+        match self.checks.iter_mut().find(|(n, _)| n == name) {
+            Some((_, existing)) => *existing = check,
+            None => self.checks.push((name.to_string(), check)),
+        }
+    }
+
+    /// Returns the function of a check.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The check's name.
+    ///
+    /// # Returns
+    ///
+    /// The function, or `None` if no check has that name.
+    pub fn get(&self, name: &str) -> Option<&CustomCheck> {
+        self.checks.iter().find(|(n, _)| n == name).map(|(_, c)| c)
+    }
+
+    /// Returns the names of the checks.
+    ///
+    /// # Returns
+    ///
+    /// The names, in the order they were first added.
+    pub fn names(&self) -> Vec<&str> {
+        self.checks.iter().map(|(n, _)| n.as_str()).collect()
+    }
+
+    /// Returns whether there are no checks.
+    ///
+    /// # Returns
+    ///
+    /// `true` if none was added.
+    pub fn is_empty(&self) -> bool {
+        self.checks.is_empty()
+    }
+}
+
 /// What a validator checks.
 #[derive(Clone)]
 #[non_exhaustive]
@@ -275,7 +391,8 @@ pub enum Rule {
     Custom {
         /// The name the check is stored and bound under.
         name: String,
-        /// The check; `None` until bound (after loading a form), which accepts every value.
+        /// The check; `None` until bound (such as after loading a form).  A check with no
+        /// function accepts no value, not even an empty one.
         check: Option<CustomCheck>,
     },
 }
@@ -344,7 +461,8 @@ impl Rule {
         }
     }
 
-    /// Checks a value.  An empty value passes every rule except [`Rule::Required`].
+    /// Checks a value.  An empty value passes every rule except [`Rule::Required`] and a
+    /// [`Rule::Custom`] check with no function, which accepts nothing.
     ///
     /// # Arguments
     ///
@@ -356,8 +474,10 @@ impl Rule {
     ///
     /// `true` if the value is acceptable.
     pub fn accepts(&self, value: &str, other: Option<&str>) -> bool {
-        if let Rule::Required = self {
-            return !value.trim().is_empty();
+        match self {
+            Rule::Required => return !value.trim().is_empty(),
+            Rule::Custom { check: None, .. } => return false,
+            _ => {}
         }
 
         if value.is_empty() {
@@ -379,7 +499,19 @@ impl Rule {
                 .parse::<f64>()
                 .is_ok_and(|n| n >= *min && n <= *max),
             Rule::Matches(_) => other == Some(value),
-            Rule::Custom { check, .. } => check.as_ref().is_none_or(|check| check(value)),
+            Rule::Custom { check, .. } => check.as_ref().is_some_and(|check| check(value)),
+        }
+    }
+
+    /// Returns the name of a [`Rule::Custom`] check that has no function.
+    ///
+    /// # Returns
+    ///
+    /// The check's name, or `None` for any other rule and for a bound check.
+    pub fn unbound_name(&self) -> Option<&str> {
+        match self {
+            Rule::Custom { name, check: None } => Some(name),
+            _ => None,
         }
     }
 }
@@ -762,6 +894,7 @@ pub struct FieldValidation {
 #[derive(Debug, Clone, PartialEq)]
 pub struct FormValidation {
     root: WidgetId,
+    name: Option<String>,
     when: When,
     disable_default_when_invalid: bool,
     fields: Vec<FieldValidation>,
@@ -782,6 +915,7 @@ impl FormValidation {
     pub fn new(root: WidgetId) -> Self {
         Self {
             root,
+            name: None,
             when: When::OnLeave,
             disable_default_when_invalid: true,
             fields: Vec::new(),
@@ -885,6 +1019,73 @@ impl FormValidation {
         }
 
         bound
+    }
+
+    /// Binds every [`Rule::Custom`] check that has no function to the function of the same name
+    /// in `checks`.  A check that already has a function keeps it.
+    ///
+    /// # Arguments
+    ///
+    /// * `checks` - The functions, by name.
+    ///
+    /// # Returns
+    ///
+    /// How many validators were bound.
+    pub fn bind_checks(&mut self, checks: &CustomChecks) -> usize {
+        let mut bound = 0;
+
+        for validator in self.fields.iter_mut().flat_map(|f| f.validators.iter_mut()) {
+            if let Rule::Custom { name, check } = &mut validator.rule
+                && check.is_none()
+                && let Some(found) = checks.get(name)
+            {
+                *check = Some(Rc::clone(found));
+                bound += 1;
+            }
+        }
+
+        bound
+    }
+
+    /// Returns every [`Rule::Custom`] check that has no function.
+    ///
+    /// # Returns
+    ///
+    /// `(field, check name)` for each, in field order; empty when every check has its function.
+    pub fn unbound_checks(&self) -> Vec<(WidgetId, String)> {
+        self.fields
+            .iter()
+            .flat_map(|f| {
+                f.validators
+                    .iter()
+                    .filter_map(|v| v.rule.unbound_name())
+                    .map(|name| (f.id, name.to_string()))
+            })
+            .collect()
+    }
+
+    /// Names the form, for the errors that report its missing checks.  Loading a form names it
+    /// after the form's name in the file.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The form's name.
+    ///
+    /// # Returns
+    ///
+    /// The validation.
+    pub fn named(mut self, name: &str) -> Self {
+        self.name = Some(name.to_string());
+        self
+    }
+
+    /// Returns the form's name.
+    ///
+    /// # Returns
+    ///
+    /// The name given with [`named`](FormValidation::named), or `None`.
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
     }
 
     /// Returns the form's root widget.
@@ -1148,18 +1349,74 @@ mod tests {
     }
 
     #[test]
-    fn custom_runs_the_function_and_unbound_accepts() {
+    fn custom_runs_the_function_and_unbound_rejects() {
         let v = Validator::custom("even", |s| s.len() % 2 == 0, "x");
 
         assert!(v.rule().accepts("ab", None));
         assert!(!v.rule().accepts("abc", None));
+        assert_eq!(v.rule().unbound_name(), None);
 
         let unbound = Rule::Custom {
             name: "even".into(),
             check: None,
         };
 
-        assert!(unbound.accepts("abc", None));
+        // With no function, no value passes, not even an empty one.
+        assert!(!unbound.accepts("abc", None));
+        assert!(!unbound.accepts("ab", None));
+        assert!(!unbound.accepts("", None));
+        assert_eq!(unbound.unbound_name(), Some("even"));
+        assert_eq!(missing_check_message("even"), "Check \"even\" is missing");
+    }
+
+    #[test]
+    fn unbound_checks_are_listed_and_bound_from_a_set() {
+        let unbound = |name: &str| {
+            Validator::new(
+                Rule::Custom {
+                    name: name.into(),
+                    check: None,
+                },
+                "x",
+            )
+        };
+        let mut form = FormValidation::new(1)
+            .named("Login")
+            .field(2, vec![Validator::required("r"), unbound("odd")])
+            .field(3, vec![unbound("even"), unbound("odd")]);
+
+        assert_eq!(form.name(), Some("Login"));
+        assert_eq!(
+            form.unbound_checks(),
+            vec![
+                (2, "odd".to_string()),
+                (3, "even".to_string()),
+                (3, "odd".to_string())
+            ]
+        );
+
+        let mut checks = CustomChecks::new();
+
+        assert!(checks.is_empty());
+        checks.add("odd", |_| false);
+        checks.add("odd", |s| s.len() % 2 == 1);
+        checks.add("other", |_| true);
+        assert_eq!(checks.names(), vec!["odd", "other"]);
+        assert!(checks.get("even").is_none());
+        assert_eq!(format!("{checks:?}"), "[\"odd\", \"other\"]");
+
+        assert_eq!(form.bind_checks(&checks), 2);
+        assert_eq!(form.unbound_checks(), vec![(3, "even".to_string())]);
+        assert_eq!(form.check(2, "a", None), None);
+        assert_eq!(form.check(2, "ab", None), Some(1));
+        assert_eq!(form.check(3, "a", None), Some(0));
+
+        // A bound check keeps its function.
+        form.bind_custom("even", |_| true);
+        checks.add("even", |_| false);
+        assert_eq!(form.bind_checks(&checks), 0);
+        assert_eq!(form.check(3, "a", None), None);
+        assert!(form.unbound_checks().is_empty());
     }
 
     #[test]

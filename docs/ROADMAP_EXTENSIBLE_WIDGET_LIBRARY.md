@@ -2525,6 +2525,8 @@ Names come from the resource file's symbol table (converted to `SCREAMING_SNAKE_
 
 ### 6.15 (#977): A custom check with no function must not pass
 
+**Status:** done (#977). `Rule::accepts` refuses every value for a custom check with no function; `Engine::register_check` and `form::loader::load_with_checks` bind checks before loading and fail naming each one still missing; the form's first check reports the rest as `EngineEvent::Error`; Chassis's generated wiring binds each check to a `check_<name>` function, and Save adds a stub for a new one. Unbound actions stay as they are: a widget with no action does nothing, which is safe.
+
 **Problem Statement.** A form file stores a custom check by name, and the program gives it a function after loading (`FormValidation::bind_custom`). When nobody does, or the name is misspelled, **every value passes**: `Rule::accepts` answers `true` for a check with no function, and a test expects it. A forgotten password check accepts any password, and nothing says so.
 
 **Solution / Scope.** From [decision 1](decisions/0001-the-form-describes-rust-decides.md):

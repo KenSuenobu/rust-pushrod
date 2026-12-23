@@ -122,8 +122,9 @@ does not know, using the length.
 A **validator** (tag 4) belongs to the object it is stored on; a field may have several, checked in
 order. `kind` is `0` required, `1` length (`min` and `max` characters), `2` pattern (`text` is
 the regular expression), `3` range (`min` and `max`), `4` matches (`object` is the other field's
-object number, or `0xFFFFFFFF`), `5` custom (`text` is the check's name; the application binds its
-function after loading). `when` is the field's own timing, `0` on leave, `1` on change, `2` on
+object number, or `0xFFFFFFFF`), `5` custom (`text` is the check's name; the application gives
+its function before loading with `Engine::register_check`, or binds it after loading; a custom
+check with no function accepts no value). `when` is the field's own timing, `0` on leave, `1` on change, `2` on
 submit, or `255` to follow the form. A message's kind is `3` (text: `value` is a string index) or
 `6` (string resource: `value` is its ID); the summary's kind `255` means it has none of its own.
 A validator whose message kind a reader does not know is skipped. Tag 5 uses the same timing
