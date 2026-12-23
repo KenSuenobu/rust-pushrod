@@ -1,0 +1,3 @@
+# An issue without the form stays possible, for ideas and questions. A bug uses the form:
+# it adds the `bug` label, which somebody from outside the project can't add by hand.
+blank_issues_enabled: true
