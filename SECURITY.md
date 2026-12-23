@@ -2,13 +2,9 @@
 
 ## Supported versions
 
-Pushrod is pre-1.0. Only the **latest 0.x minor release** of `pushrod`, `pushrod-widgets`,
-`pushrod-sdl2`, and `pushrod-sdl3` receives security fixes. The crates are released together with matching versions.
-
-| Version | Supported |
-|---|---|
-| Latest 0.x minor (see [`CHANGELOG.md`](CHANGELOG.md)) | Yes |
-| Older 0.x minors | No: upgrade to the latest minor |
+The **latest 1.x release** of the Pushrod crates and Chassis receives security fixes. The crates are released together
+with matching versions. For an older one, upgrade to the latest: nothing public breaks on the way without a warning
+([Stability and versioning](https://pushrod.nobudata.com/stability-and-versioning)).
 
 ## Reporting a vulnerability
 
@@ -20,24 +16,25 @@ vulnerability reporting:
 3. Describe the problem, the affected version, and the steps to reproduce it.
 
 Use fictional sample data in your report, for example `jane.doe@example.com` and
-`/home/user/notes.txt`. If you cannot use GitHub, send the same details to the placeholder contact
-`security@example.com` (replace it with the maintainers' real address when one is published on the
-repository's profile).
+`/home/user/notes.txt`.
 
-## What to expect
+## What we promise
 
-| Step | Target |
-|---|---|
-| Acknowledgement of your report | within 3 working days |
-| First assessment (accepted, needs more information, or declined) | within 7 days |
-| Status updates while a fix is prepared | at least every 14 days |
-| Fix for a confirmed vulnerability | as soon as practical; the target is 90 days |
+This is the same for Pushrod and Apiome.
+
+- **A security problem goes first,** ahead of new features and ordinary bugs.
+- **You get an answer from a person within 3 working days.**
+- **You are told what was decided, and why:** accepted, not enough information, or not a security problem.
+- **You are told when the fix is out,** and you are credited unless you ask not to be.
+
+There is no promised date for a fix, because that depends on the problem. If it takes long, ask, and you will be told
+where it stands. Please keep the details private until the fix is out.
 
 ## How fixes are released
 
 1. The fix is developed in a private advisory fork, so the details stay private until it ships.
-2. A patch release of the latest 0.x minor is published to crates.io, with all the crates at
-   matching versions.
+2. A patch release is published to crates.io, with all the crates at matching versions. It doesn't wait for the weekly
+   release.
 3. A GitHub security advisory is published, with a RustSec advisory request when the issue affects
    crates.io users, and the fix is listed in [`CHANGELOG.md`](CHANGELOG.md).
 4. You are credited in the advisory unless you ask not to be.
