@@ -29,6 +29,11 @@
 //!   wired (or a removed handler is still wired).  `chassis generate` fixes it.  Also a custom
 //!   check with no `check_<name>` function: the wiring names it, so the build would stop.  Saving
 //!   in Chassis adds a stub to fill in.
+//!
+//! `check` also prints the forms' [accessibility and usability
+//! problems](crate::designer::checks), one per line, as `accessibility: <form> ▸ <widget>:
+//! <message>`.  They are warnings: they do not change the exit code, since a form may leave one
+//! out on purpose.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -40,7 +45,7 @@ use pushrod::registry::WidgetRegistry;
 
 use crate::codegen::wiring::{match_checks, match_handlers, wiring_path};
 use crate::codegen::{format_source, write_generated};
-use crate::designer::from_struct;
+use crate::designer::{checks, from_struct};
 use crate::project::{Project, ProjectError, form_module};
 
 /// The exit code when everything is fine.
@@ -68,7 +73,8 @@ pub enum Command {
         #[arg(default_value = ".")]
         project: PathBuf,
     },
-    /// Reports missing or orphaned handlers and invalid names; exits non-zero on problems.
+    /// Reports missing or orphaned handlers and invalid names, and warns of accessibility
+    /// problems; exits non-zero on problems.
     Check {
         /// The project directory, where `Cargo.toml` is.
         #[arg(default_value = ".")]
@@ -121,6 +127,9 @@ impl std::fmt::Display for Problem {
         }
     }
 }
+
+/// What `check` writes before each accessibility and usability warning.
+pub const ACCESSIBILITY_PREFIX: &str = "accessibility: ";
 
 /// The project-relative path of the generated ID constants.
 pub const IDS_FILE: &str = "src/generated/ids.rs";
@@ -424,6 +433,11 @@ where
 
         for p in &problems {
             let _ = writeln!(err, "{p}");
+        }
+
+        // Warnings only: they do not change the exit code.
+        for warning in checks::check_project(&project, registry) {
+            let _ = writeln!(err, "{ACCESSIBILITY_PREFIX}{warning}");
         }
 
         if problems.is_empty() {

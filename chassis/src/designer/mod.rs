@@ -30,9 +30,12 @@
 //! module opens the widget menu, with its events and commands, on a right click; and the
 //! [`from_struct`] module makes a form for one of the project's structs; and the [`preview`]
 //! module opens the form in a window of its own, with live widgets but no handlers; and the
-//! [`language_menu`] picks the language forms are shown in.
+//! [`language_menu`] picks the language forms are shown in; and the [`checks`] module finds
+//! accessibility and usability problems on the forms, which the [`checks_panel`] lists.
 
 pub mod breadcrumb;
+pub mod checks;
+pub mod checks_panel;
 pub mod context_menu;
 pub mod from_struct;
 pub mod from_struct_dialog;

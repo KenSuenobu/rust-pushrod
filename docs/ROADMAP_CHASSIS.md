@@ -996,9 +996,11 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Acceptance Criteria.**
 
-- Each check detects its problem on a test form
-- Problems navigate to the widget
-- `chassis check` reports them
+- [x] Each check detects its problem on a test form
+- [x] Problems navigate to the widget
+- [x] `chassis check` reports them
+
+**Status:** done (#221). **Form ▸ Check Accessibility** loads every form without a window and lists its problems in a checks panel below the editor, grouped by form (`chassis/src/designer/checks.rs`, `chassis/src/designer/checks_panel.rs`); clicking a problem selects its widget, or the form for a missing default or cancel button. A widget counts as labelled when a label comes before it in Tab order, as Pushrod's label mnemonics work; the minimum size is 16 × 16 pixels, and widgets placed by a layout manager are not measured. `chassis check` prints the problems as `accessibility:` warnings, which do not change its exit code. Tests: `chassis/tests/checks.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md` (Accessibility and usability checks).
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 3.6 ([#184](https://github.com/KenSuenobu/rust-pushrod/issues/184)), 6.5 ([#167](https://github.com/KenSuenobu/rust-pushrod/issues/167)); Pushrod: Pushrod 1.14 [#80](https://github.com/KenSuenobu/rust-pushrod/issues/80) Accessibility: expose widgets to screen readers, Pushrod 1.12 [#76](https://github.com/KenSuenobu/rust-pushrod/issues/76) Keyboard mnemonics: underlined shortcut letters
 

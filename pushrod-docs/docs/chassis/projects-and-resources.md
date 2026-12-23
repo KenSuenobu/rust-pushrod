@@ -618,6 +618,8 @@ The project defaults to the current directory. `generate` writes `src/generated/
 | `orphaned` | A function named `on_...` that matches no widget and event of its form (for example, its widget was deleted; see [Orphaned handlers](./events-and-code.md#orphaned-handlers)), or a file in `src/forms` that belongs to no form. |
 | `missing` | A generated file that does not exist or is out of date, so a handler is not wired. Run `chassis generate`. Also a custom check with no `check_<name>` function, which stops the build; Save in Chassis adds it. |
 
+`check` also prints each form's [accessibility and usability problems](./designing-forms.md#accessibility-and-usability-checks) as warnings, one per line, such as `accessibility: ContactDialog ▸ SendButton: mnemonic Alt+S is also SaveButton's`. Warnings don't change the exit code.
+
 | Exit code | Meaning |
 |---|---|
 | `0` | Success; `check` found nothing. |

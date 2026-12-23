@@ -319,6 +319,38 @@ flowchart LR
     window -->|close| designer[Back to the designer]
 ```
 
+## Accessibility and usability checks
+
+A form that works with the mouse can still fail people who use the keyboard or a screen reader. **Form ▸ Check Accessibility** finds the usual problems while you design, when they are cheapest to fix.
+
+1. **Choose Form ▸ Check Accessibility.** The checks panel opens below the editor, in the output panel's place. Chassis checks every form of the project, unsaved changes included, and lists the problems under one heading per form, such as `ContactDialog · 3`. The caption counts them all, such as `CHECKS · 3 problems`, or reads `CHECKS · No problems`.
+2. **Click a problem.** Its form opens in the Designer with the widget selected, so you can fix it in the inspector. A problem of the whole form, such as a missing cancel button, selects the form. The panel stays open for the next problem.
+3. **Choose Form ▸ Check Accessibility again** to check the forms as they are now. **Close** brings the output back. **Run**, **View ▸ Toggle Output**, and **Edit ▸ Find in Project…** also bring the output back.
+
+| Check | A problem when | Fix it by |
+|---|---|---|
+| Label | A widget that takes the keyboard shows no text of its own, and no label comes before it in [Tab order](#tab-order). A screen reader has nothing to read for it. | Placing a label just before it in Tab order, or giving it text, a label, or a placeholder. |
+| Tab order | A widget whose type takes the keyboard, such as a check box, has its **Focusable** flag turned off, so **Tab** never reaches it. | Checking **Focusable** under **Behavior** in the inspector again. |
+| Mnemonic | Two widgets of the form underline the same letter, such as `_Save` and `_Send`. **Alt+S** reaches only the first. | Choosing another letter for one of them. |
+| Default button | A dialog has no widget that **Return** activates. | Checking **Default** under **Behavior** in the inspector, for its OK button. |
+| Cancel button | A dialog has no widget that **Escape** activates. | Checking **Cancel** under **Behavior** in the inspector, for its Cancel button. |
+| Size | A widget that takes the keyboard is narrower or shorter than 16 pixels, so it is hard to hit and to see when it has the keyboard. | Making it at least 16 × 16 pixels. |
+
+- **A label labels the next widget.** In Pushrod, a label's mnemonic moves the keyboard to the next widget after it in Tab order. So a text field right after its label, or in the field column of a [Form layout](#layout-managers), is labelled.
+- **Only dialogs need default and cancel buttons.** Every form that the project settings don't name as a window is a dialog (see [Windows and dialogs](./projects-and-resources.md#windows-and-dialogs)).
+- **The forms are checked as they run.** Chassis loads each form, without a window, as your application does, and asks the widgets themselves. A form that can't be loaded, such as one with a widget type that is not registered, is listed as not checked, with the reason.
+- **Laid-out widgets keep their size.** A widget inside a container with a [layout manager](#layout-managers) is sized by the layout when the form runs, so the size check leaves it out.
+- **`chassis check` reports them too.** The command line prints each problem as a warning, such as `accessibility: ContactDialog ▸ SendButton: mnemonic Alt+S is also SaveButton's`. Warnings don't change its exit code, since a form may leave one out on purpose (see [The command line](./projects-and-resources.md#the-command-line)).
+
+```mermaid
+flowchart LR
+    command[Form ▸ Check Accessibility] --> load[Each form loaded, no window]
+    load --> checks[Label, Tab order, mnemonic, default and cancel buttons, size]
+    checks --> panel[Checks panel, grouped by form]
+    panel -->|click| select[The form in the Designer, the widget selected]
+    checks --> cli[chassis check: accessibility warnings]
+```
+
 ## Clipboard and undo
 
 Every change you make to the form can be undone with **Edit ▸ Undo** (**Ctrl+Z**, **Cmd+Z** on macOS) and made again with **Edit ▸ Redo**. Each undo brings the form and the resource file back exactly as they were.

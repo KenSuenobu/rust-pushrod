@@ -36,6 +36,7 @@
 //! | Bring to Front, Send to Back | | a widget is selected |
 //! | Tab Order, Orphaned Handlers… | | a form is open |
 //! | Preview | Ctrl+R | a form is open |
+//! | Check Accessibility | | a project is open |
 //! | Align Left, Right, Top, Bottom, Centers, Middles; Make Same Width, Height | | two or more widgets are selected ([`snap::arrangeable`](crate::designer::snap::arrangeable)) |
 //! | Distribute Horizontally, Vertically | | three or more widgets are selected |
 //! | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | | a project is open |
@@ -131,6 +132,9 @@ pub enum Command {
     SelectAll,
     /// Opens the search panel, to find text in the forms, the resources, and the code.
     FindInProject,
+    /// Checks every form for accessibility and usability problems, and lists them in the
+    /// [checks panel](crate::designer::checks_panel).
+    CheckAccessibility,
     /// Shows or hides the inspector.
     ToggleInspector,
     /// Opens or collapses the output panel.
@@ -249,7 +253,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 56] = [
+    pub const ALL: [Command; 57] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -275,6 +279,7 @@ impl Command {
         Command::SendToBack,
         Command::TabOrder,
         Command::Preview,
+        Command::CheckAccessibility,
         Command::LayoutNone,
         Command::LayoutColumn,
         Command::LayoutRow,
@@ -340,6 +345,7 @@ impl Command {
             Command::SendToBack => "Send to Back",
             Command::TabOrder => "Tab Order",
             Command::Preview => "Preview",
+            Command::CheckAccessibility => "Check Accessibility",
             Command::LayoutNone => "No Layout",
             Command::LayoutColumn => "Column Layout",
             Command::LayoutRow => "Row Layout",
@@ -437,6 +443,7 @@ impl Command {
             | Command::BringToFront
             | Command::SendToBack
             | Command::TabOrder
+            | Command::CheckAccessibility
             | Command::LayoutNone
             | Command::LayoutColumn
             | Command::LayoutRow
@@ -537,6 +544,7 @@ impl Command {
             Command::Stop => context.running,
             Command::Save
             | Command::FindInProject
+            | Command::CheckAccessibility
             | Command::GenerateCode
             | Command::CheckProject
             | Command::NewFormFromStruct
@@ -672,6 +680,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(SendToBack),
                 Item(TabOrder),
                 Item(Preview),
+                Item(CheckAccessibility),
                 Separator,
                 Item(LayoutColumn),
                 Item(LayoutRow),
