@@ -24,6 +24,9 @@
 //! | **Delete Resource…** | asks first; for a form, says that its handler file is kept |
 //! | **Copy ID Constant** | puts the selected resource's generated constant, such as `ids::images::LOGO`, on the clipboard |
 //!
+//! The Strings editor's **Add Language** uses the same prompt for a language tag
+//! ([`NameRequest::AddLanguage`]).
+//!
 //! Every change is one [`ResourceEdit`] on Pushrod's undo stack, so **Undo** and **Redo** take
 //! it back and bring it again.  The rules for names and IDs are in
 //! [`crate::project::resources`]; the files on disk follow on **Save**.
@@ -50,6 +53,7 @@ use pushrod_widgets::alert::{AlertExt, AlertKind};
 use crate::app::{self, ChassisState, OpenForm};
 use crate::commands::{Command, CommandHost};
 use crate::name_prompt;
+use crate::project::languages;
 use crate::project::resources::{self, ResourceError, ResourceKind, id_constant, validate_name};
 use crate::project::{HANDLERS_DIR, form_module};
 use crate::project_drawer;
@@ -61,6 +65,9 @@ pub enum NameRequest {
     Add(ResourceKind),
     /// A new name for this resource.
     Rename(ResourceKind, String),
+    /// The tag of a new language for the string table, such as `fr`
+    /// ([`languages`]).
+    AddLanguage,
 }
 
 impl NameRequest {
@@ -72,6 +79,7 @@ impl NameRequest {
     pub fn kind(&self) -> ResourceKind {
         match self {
             NameRequest::Add(kind) | NameRequest::Rename(kind, _) => *kind,
+            NameRequest::AddLanguage => ResourceKind::Strings,
         }
     }
 
@@ -79,11 +87,12 @@ impl NameRequest {
     ///
     /// # Returns
     ///
-    /// `Add string` or `Rename string SAVE_FAILED`.
+    /// `Add string`, `Rename string SAVE_FAILED`, or `Add language`.
     pub fn title(&self) -> String {
         match self {
             NameRequest::Add(kind) => format!("Add {}", kind.noun()),
             NameRequest::Rename(kind, old) => format!("Rename {} {old}", kind.noun()),
+            NameRequest::AddLanguage => "Add language".to_string(),
         }
     }
 
@@ -105,6 +114,7 @@ impl NameRequest {
         match self {
             NameRequest::Add(kind) => validate_name(file, *kind, name, None),
             NameRequest::Rename(kind, old) => validate_name(file, *kind, name, Some(old)),
+            NameRequest::AddLanguage => languages::validate_language(file, name),
         }
     }
 }
@@ -248,7 +258,7 @@ pub fn ask_name(state: &mut ChassisState, ui: &mut Ui<ChassisState>, request: Na
         .get(ROOT_WIDGET_ID)
         .map_or_else(app::window_size, |root| root.get_size());
     let start = match &request {
-        NameRequest::Add(_) => String::new(),
+        NameRequest::Add(_) | NameRequest::AddLanguage => String::new(),
         NameRequest::Rename(_, old) => old.clone(),
     };
 
@@ -312,9 +322,15 @@ pub fn name_dismissed(state: &mut ChassisState, ui: &mut Ui<ChassisState>, by: W
     let result = match &request {
         NameRequest::Add(kind) => resources::add(&mut file, *kind, &name).map(|_| ()),
         NameRequest::Rename(kind, old) => resources::rename(&mut file, *kind, old, &name),
+        NameRequest::AddLanguage => languages::add_language(&mut file, &name),
     };
 
     match result {
+        Ok(()) if request == NameRequest::AddLanguage => {
+            // The new column is the one a double-click edits, and the designer shows it.
+            push_edit(state, ui, format!("Add language {name}"), file, None);
+            app::set_preview_language(state, ui, Some(name));
+        }
         Ok(()) => {
             let kind = request.kind();
 

@@ -563,8 +563,13 @@ pub fn duplicate(
         }
         ResourceKind::Strings => {
             let value = res.strings.get(id).map(|e| e.value.clone());
+            let added = value.map_or(Ok(0), |v| res.strings.add(&copy, v));
 
-            value.map_or(Ok(0), |v| res.strings.add(&copy, v))
+            if let Ok(copy_id) = added {
+                super::languages::copy_string(file, id, copy_id);
+            }
+
+            added
         }
         ResourceKind::Images => {
             let value = res.images.get(id).map(|e| e.value.clone());
@@ -684,6 +689,7 @@ pub fn delete(file: &mut FormFile, kind: ResourceKind, name: &str) -> Result<(),
         }
         ResourceKind::Strings => {
             res.strings.remove(id);
+            super::languages::forget_string(file, id);
         }
         ResourceKind::Images => {
             res.images.remove(id);

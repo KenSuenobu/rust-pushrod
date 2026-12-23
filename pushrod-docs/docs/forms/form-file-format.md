@@ -85,6 +85,7 @@ Besides forms, a file carries **resources**: the data an application ships with 
 | Menus | `resources.menus` | A menu bar or context menu: commands (label with its `_` mnemonic, action name, shortcut, enabled, and check item with `MenuItem::with_check`), separators, and submenus |
 | Alerts | `resources.alerts` | A kind (info, warning, error, question) and string IDs for the title, the message, and the buttons |
 | Image lists | `resources.image_lists` | A logical size, whether the icons are monochrome, and named icons with 1x and 2x image IDs (see [Image lists and icons](image-lists-and-icons.md)) |
+| Translations | `resources.translations` | Not a table: the strings' text in other languages, one `Translation` per language (see [Translations](#translations)) |
 
 **IDs never change.** They start at 1, are assigned once, and are never reused or renumbered. Removing or reordering entries leaves every other ID alone, and the table saves its next ID so a removed ID stays retired. Code and saved settings that hold an ID stay valid.
 
@@ -149,6 +150,39 @@ fn main() {
 ```
 
 Names are unique within a table, an icon's and an image list's image IDs and an alert's string IDs must exist, an image list's size is 1 to 256 with unique icon names, and menus nest at most 16 levels; `FormFile::to_bytes` and `FormFile::from_bytes` reject a file that breaks any of these. The `form_format` example prints the resources it writes.
+
+### Translations
+
+The string table holds each string's text in the file's default language. `resources.translations` holds the same strings in other languages: one `Translation` per language, with a language tag such as `fr` or `pt-BR` and the translated text by string ID. A string a language leaves out shows its default text.
+
+`FormFile::localized` returns a copy of the file in a language: each translated string's text is replaced, and alerts and forms, which refer to strings by ID, follow. Load forms from the copy to show them in that language. `Resources::localized_string` reads one string in a language without copying.
+
+```rust checked title="src/main.rs"
+use pushrod::form::{FormFile, Translation, is_language_tag};
+
+fn main() {
+    let mut file = FormFile::new();
+    let save = file.resources.strings.add("SAVE", "Save".to_string()).unwrap();
+    let quit = file.resources.strings.add("QUIT", "Quit".to_string()).unwrap();
+
+    assert!(is_language_tag("fr"));
+
+    let mut french = Translation::new("fr");
+    french.strings.insert(save, "Enregistrer".to_string());
+    file.resources.translations.push(french);
+
+    // QUIT has no French text, so it shows its default text.
+    let in_french = file.localized("fr");
+    assert_eq!(in_french.resources.strings.get(save).unwrap().value, "Enregistrer");
+    assert_eq!(in_french.resources.strings.get(quit).unwrap().value, "Quit");
+    assert_eq!(file.resources.localized_string(save, "fr"), Some("Enregistrer"));
+
+    let loaded = FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
+    assert_eq!(loaded, file);
+}
+```
+
+A language tag is 2 to 8 letters, then subtags such as `-BR` or `-Hant`. `FormFile::to_bytes` and `FormFile::from_bytes` reject a malformed tag, a language listed twice, and a translation of a string that does not exist. Chassis edits translations in its [string table editor](../chassis/projects-and-resources.md#languages).
 
 ## Versions and unknown properties
 

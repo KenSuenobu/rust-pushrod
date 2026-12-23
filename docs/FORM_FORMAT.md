@@ -191,6 +191,7 @@ do not break older readers. A table that is empty is not written, and a known ta
 | 5 | Menus | `kind: u8` (`0` menu bar, `1` context menu), then an item list |
 | 6 | Alerts | `kind: u8` (`0` info, `1` warning, `2` error, `3` question), `title: u32`, `message: u32`, `count: u32`, then `count` button `u32`s (all string IDs) |
 | 8 | Image lists | `size: u32` (logical pixels, `1` to `256`), `monochrome: u8` (`1`: drawn in the widget's text color), `count: u32`, then per icon `name`, `image: u32`, and `image_2x: u32` (image IDs; `image_2x` is `0` for none). Icon names are non-empty and unique within the list |
+| 9 | Translations | not a resource table: `count: u32` (the number of languages), then per language its `tag` (a string such as `fr` or `pt-BR`), `count: u32`, and per translated string `id: u32` (a string ID) and its `text`. See [Translations](#translations) |
 | 7 | Form IDs | not a resource table: `next_id: u32`, `count: u32` (the number of forms), then one `id: u32` per form in form table order. A reader rejects `0`, a repeated ID, an ID at or above `next_id`, and a count that differs from the form table's |
 
 Here `text`, `mime`, and names are a `u32` length and that many UTF-8 bytes (stored inline, not in
@@ -227,8 +228,25 @@ Menus nest at most 16 levels; a reader and a writer reject deeper ones.
 An icon's image IDs and an image list icon's image IDs name entries of the image table, and an alert's title, message, and button IDs
 name entries of the string table, as does a widget property of the String kind. A reader and a
 writer reject an ID that names nothing. Alerts and String properties
-refer to strings, rather than holding text, so a string table per language can replace the strings
-later without touching the alerts or the forms.
+refer to strings, rather than holding text, so the strings' [translations](#translations) replace
+their text without touching the alerts or the forms.
+
+### Translations
+
+The string table holds each string's text in the file's default language. Table 9 adds the same
+strings in other languages: a list of languages, each with the text of the strings translated into
+it, by string ID. A string a language leaves out shows its default text in that language.
+
+- A language tag is 2 to 8 ASCII letters, then any number of subtags of 1 to 8 ASCII letters or
+  digits, each after a `-` (`fr`, `de-CH`, `zh-Hant`, `es-419`), at most 35 characters.
+- A reader and a writer reject a malformed tag, a language listed twice (ignoring case), a string
+  translated twice within a language, and a string ID that names no string.
+- Translations replace text only: alerts and String properties keep their string IDs, so loading
+  a file in a language (`FormFile::localized`, `Resources::load_localized`) shows every form and
+  alert in it without changing them.
+
+A file with no other language does not write table 9, and a reader that predates it skips it and
+shows the default text.
 
 ## Reading safely
 

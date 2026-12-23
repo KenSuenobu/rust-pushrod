@@ -29,13 +29,15 @@
 //! the selection above the surface, and selects the parent on Escape; and the [`context_menu`]
 //! module opens the widget menu, with its events and commands, on a right click; and the
 //! [`from_struct`] module makes a form for one of the project's structs; and the [`preview`]
-//! module opens the form in a window of its own, with live widgets but no handlers.
+//! module opens the form in a window of its own, with live widgets but no handlers; and the
+//! [`language_menu`] picks the language forms are shown in.
 
 pub mod breadcrumb;
 pub mod context_menu;
 pub mod from_struct;
 pub mod from_struct_dialog;
 pub mod history;
+pub mod language_menu;
 pub mod layouts;
 pub mod overlay;
 pub mod palette;

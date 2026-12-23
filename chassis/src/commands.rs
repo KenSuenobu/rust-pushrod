@@ -45,6 +45,9 @@
 //! | Stop | Shift+F5 | a build or the application is running |
 //! | About Chassis | | always |
 //!
+//! **View ▸ Preview Language** is a submenu, not a command: it lists the project's languages
+//! ([`language_menu`](crate::designer::language_menu)).
+//!
 //! In the Code tab, Undo and Redo work on the code, and the form's Cut, Copy, Paste, Delete,
 //! Duplicate, and Select All do not apply, so their keys reach the code editor, which has its own.
 //!
@@ -605,6 +608,9 @@ pub enum MenuEntry {
     /// The **Open Recent** submenu, which lists the recent projects
     /// ([`settings`](crate::settings)).
     Recent,
+    /// The **Preview Language** submenu, which lists the project's languages
+    /// ([`language_menu`](crate::designer::language_menu)).
+    Languages,
     /// A separator line.
     Separator,
 }
@@ -612,7 +618,7 @@ pub enum MenuEntry {
 /// The menu bar: each menu's title and its entries, left to right.
 pub const MENUS: [(&str, &[MenuEntry]); 7] = {
     use Command::*;
-    use MenuEntry::{Item, Recent, Separator};
+    use MenuEntry::{Item, Languages, Recent, Separator};
 
     [
         (
@@ -655,6 +661,8 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(ToggleGrid),
                 Item(LargerGrid),
                 Item(SmallerGrid),
+                Separator,
+                Languages,
             ],
         ),
         (
