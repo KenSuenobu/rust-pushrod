@@ -2174,6 +2174,7 @@ Widget registry, property introspection, a binary form file format, loader and w
 | 6.13 (#156) | Event metadata in the widget registry | Each registered widget type declares the events it emits, its default event, and each event's payload, so tools like Chassis can list them. | `chassis`, `enhancement`, `events`, `forms`, `parallelizable`, `size/M` | Y | N | M | `src/registry.rs`, `pushrod-widgets (all widgets)` |
 | 6.14 (#466) | Form validation: field errors, an error summary, and OK only when the form is valid | Field error marks and messages, an error summary, and OK enabled only when the form is valid. | `enhancement`, `forms`, `parallelizable`, `size/M`, `usability` | Y | N | M | `src/form/validation.rs` (new), `pushrod-widgets` |
 | 6.15 (#977) | A custom check with no function must not pass | A form's custom check with nothing behind it stops the build or refuses to open the form, instead of accepting every value. | `bug`, `forms`, `reliability`, `size/M` | N | N | M | `src/form/validation.rs`, `src/form/loader.rs`, `chassis/src/codegen/` |
+| 6.16 (#989) | First deprecation: `missing_check_message`, and a check that every deprecation has a date | A function that should never have been public gets a warning with the date of its removal, and CI refuses a deprecation without one. | `forms`, `size/S` | Y | N | S | `src/form/validation.rs`, `scripts/`, CI |
 
 ### 6.1 (#60): Widget registry and factory
 
@@ -2549,6 +2550,24 @@ Names come from the resource file's symbol table (converted to `SCREAMING_SNAKE_
 **Technical Stack.** Rust, Pushrod, Chassis
 
 **Documentation.** The form validation page, `docs/FORM_FORMAT.md`, and a changelog entry.
+
+### 6.16 (#989): First deprecation: missing_check_message, and a check that every deprecation has a date
+
+**Problem Statement.** `missing_check_message` became public in 1.0.82, and only the core calls it. It is also Pushrod's first deprecation, and nothing checks that a deprecation says when it ends.
+
+**Solution / Scope.** From [decision 4](decisions/0004-deprecate-wait-six-months-remove.md): deprecate the function, with the date, and use a `pub(crate)` one in the core. `scripts/check_deprecations.py` fails when a deprecation in a published crate has no version, no reason or replacement, or no date at least six months away, and lists those whose date has passed.
+
+**Acceptance Criteria.**
+
+- A program that calls the function still compiles, with a warning that names the date
+- A deprecation without a date, or with one that is too near, fails CI
+- Forms show the same text as before
+
+**Parallelism / Dependencies.** Parallelizable. Builds on 6.15 (#977).
+
+**Technical Stack.** Rust, Python
+
+**Documentation.** The CI page and a changelog entry.
 
 ## Epic 7: Quality, documentation, and release (#17)
 

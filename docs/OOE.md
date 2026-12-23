@@ -2,7 +2,7 @@
 
 The complete plan of action for Pushrod, Chassis, and `pushrod-extra-widgets`: **every open issue in the exact order to do it**, one step at a time, from the first Pushrod commit to Chassis v4 and the extra widgets. Each step is one piece of work, one pull request, and one video.
 
-**498 steps:** 470 issues and 28 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
+**499 steps:** 471 issues and 28 checkpoints (releases and phase demos). The order is generated from the roadmaps and checked: every step comes after everything it depends on.
 
 ## How to use this document
 
@@ -568,6 +568,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 232 | ✅ [#219](https://github.com/KenSuenobu/rust-pushrod/issues/219) | 2.10 · `chassis` | ? | M | Source control status |
 | 233 | ✅ [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) | 3.10 · `chassis` | ? | XL | Visual form inheritance |
 | 234 | ⬜ [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) | 3.11 · `chassis` | ? | M | Accessibility and usability checks |
+| 501 | ⬜ [#989](https://github.com/KenSuenobu/rust-pushrod/issues/989) | 6.16 · `pushrod` | Y | S | First deprecation, and a check that every deprecation has a date |
 | 235 | ⬜ [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) | 4.6 · `chassis` | ? | L | Data bindings in the inspector |
 | 331 | ⬜ [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) | 22.4 · `chassis` | N | L | Common actions chosen in the inspector, written as Rust (*RAD ease*) |
 | 236 | ⬜ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | XL | Code intelligence with rust-analyzer |
@@ -4610,6 +4611,21 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 - [ ] Each check detects its problem on a test form
 - [ ] Problems navigate to the widget
 - [ ] `chassis check` reports them
+
+### Step 501: First deprecation, and a check that every deprecation has a date
+
+**Issue:** [#989](https://github.com/KenSuenobu/rust-pushrod/issues/989) `pushrod: [6.16] First deprecation: missing_check_message, and a check that every deprecation has a date`
+
+**Effort:** S
+
+**Delivers:** `missing_check_message` is deprecated with the date of its removal, and CI refuses a deprecation without one. From [decision 4](decisions/0004-deprecate-wait-six-months-remove.md).
+
+**Builds on:** step 500. Build it right after step 234.
+
+**Show on video:**
+
+- [ ] A program that uses the function compiles with a warning that names the date
+- [ ] A deprecation without a date fails the check
 
 ### Step 235: Data bindings in the inspector
 
