@@ -20,8 +20,6 @@ Use fictional sample data in your report, for example `jane.doe@example.com` and
 
 ## What we promise
 
-This is the same for Pushrod and Apiome.
-
 - **A security problem goes first,** ahead of new features and ordinary bugs.
 - **You get an answer from a person within 3 working days.**
 - **You are told what was decided, and why:** accepted, not enough information, or not a security problem.
@@ -29,6 +27,10 @@ This is the same for Pushrod and Apiome.
 
 There is no promised date for a fix, because that depends on the problem. If it takes long, ask, and you will be told
 where it stands. Please keep the details private until the fix is out.
+
+**You can send the fix too, and it is welcome.** Say so in your report, and you get access to the private copy where it is
+made. Don't open an ordinary pull request for it: that is public, so it shows everybody the problem before there is a
+release.
 
 ## How fixes are released
 
