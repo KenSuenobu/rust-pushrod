@@ -12,6 +12,33 @@ roadmap file (and its mockup in `docs/mockups/generate.py`) in a pull request, t
 Components built for the Chassis designer (label `chassis`) are specified the same way in
 [`docs/chassis/`](docs/chassis/code-editor.md).
 
+## Reporting a bug
+
+Anyone can file an issue. To get it fixed, follow these rules:
+
+- **One bug per issue,** and search the open ones first.
+- **Use the [bug form](https://github.com/KenSuenobu/rust-pushrod/issues/new?template=bug.yml).** It asks for the
+  version, the system, the steps, what you expected, and what happened.
+- **Give steps that somebody else can follow.** For a bug in the library, that is the smallest program that shows it.
+- **Paste errors as text,** word for word, not as a picture.
+- **Add a screenshot if you can.** It is required only when words can't show the problem, such as a widget that is
+  drawn wrong.
+- **Never report a security problem in an issue.** See the [security policy](SECURITY.md).
+
+What happens next is the maintainer's decision, and there is no promised time:
+
+| Answer | Meaning |
+|---|---|
+| Accepted | It is a bug, and it joins the others. The maintainer decides when |
+| Not enough information | Closed. Add what is missing, and it is opened again |
+| Won't fix | It is clear, and the answer is no. The reason is in the issue |
+
+Asking again, or louder, doesn't change the answer. New facts can. An idea or a question needs no form: open a plain issue.
+
+**The fastest way to get a bug fixed is to fix it.** Pull requests are welcome, from anyone, and a first one doesn't have to
+be perfect. A small fix needs no question first: open it, with a test that fails without it. For anything big, ask in the
+issue before you write it, so that your work isn't turned down. See [Before opening a pull request](#before-opening-a-pull-request).
+
 ## Where code goes
 
 - **`pushrod` (core, `src/`):** engine, widget tree, events, `paint` helpers, caches, and shared

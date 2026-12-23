@@ -234,4 +234,4 @@ hardware.  See [Performance benchmarks and budgets](pushrod-docs/docs/contributi
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Demos, examples, tests, mockups, and documentation use fictional sample data only: no real names or personal information.
+See [CONTRIBUTING.md](CONTRIBUTING.md), also for [how to report a bug](CONTRIBUTING.md#reporting-a-bug). Demos, examples, tests, mockups, and documentation use fictional sample data only: no real names or personal information.

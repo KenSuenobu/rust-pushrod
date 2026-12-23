@@ -1,0 +1,63 @@
+# The rules are in CONTRIBUTING.md, "Reporting a bug". Change both together.
+name: Bug
+description: Something in Pushrod or Chassis doesn't do what its documentation says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One bug per issue. Search the open issues first. Read [Reporting a bug](https://github.com/KenSuenobu/rust-pushrod/blob/main/CONTRIBUTING.md#reporting-a-bug): a report that can't be acted on is closed.
+
+        **A security problem doesn't go here.** Read the [security policy](https://github.com/KenSuenobu/rust-pushrod/blob/main/SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Of Pushrod or Chassis. Try the newest release first.
+      placeholder: pushrod 1.0.85, pushrod-sdl2
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: The operating system and the Rust version.
+      placeholder: Ubuntu 24.04 (Wayland), Rust 1.100
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Everything somebody else needs to see it happen. For a library bug, the smallest program that shows it.
+      placeholder: |
+        1. Make a window with one TextInput
+        2. Type "abc" and press Shift+Home
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Error messages and panics word for word, as text.
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Always welcome. Needed when words can't show the problem, such as a drawing or layout bug. No personal information, please.
+    validations:
+      required: false

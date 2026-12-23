@@ -20,6 +20,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#222] Chassis binds a property to another from the inspector, written as one line of Rust [kenji]
 - [#222] The extra-widgets `PropertyGrid` can show bind buttons and link marks on its rows [kenji]
 
+### Examples, tests, and CI
+
+- [0] The memory check (Miri) passes again: the translations test that writes a file is skipped there, like the others that do [kenji]
+
 ## [1.0.85] - 2026-12-23
 
 ### Added
