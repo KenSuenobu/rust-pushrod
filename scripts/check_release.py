@@ -18,9 +18,14 @@ and must ask for the Pushrod version of every core crate it depends on.
 
 The crate data comes from `cargo metadata`, so no TOML parser is needed.
 
-With `--base <ref>`, it also checks that a pull request that changes code bumps the version: the
-version must be higher than the one at `<ref>`, and CHANGELOG.md must have its `## [X.Y.Z]`
-section. Changes only to documentation, CI, or repository scripts need no bump.
+With `--base <ref>`, it also checks one pull request against the version at `<ref>`:
+
+5. A pull request that leaves the version alone and changes code adds an entry under
+   `## [Unreleased]`. Changes only to documentation, CI, or repository scripts need none.
+6. A pull request that changes the version is a release (`scripts/prepare_release.py` writes it).
+   The new version is the next patch, minor, or major version; it is high enough for what its
+   changelog section holds (`SECTION_LEVELS`); and every entry that was waiting under
+   `## [Unreleased]` is in that section.
 
 Usage:
     python3 scripts/check_release.py              (CI: every pull request)
@@ -44,7 +49,20 @@ PUBLISHED = ["pushrod", "pushrod-widgets", "pushrod-sdl2", "pushrod-sdl3"]
 CHASSIS = ["pushrod-icons", "pushrod-extra-widgets", "chassis-code-editor", "pushrod-chassis"]
 HOMEPAGE = "https://pushrod.nobudata.com"
 REPOSITORY = "https://github.com/KenSuenobu/rust-pushrod"
-# Changes only to these need no version bump.
+# The kinds of release, from the smallest change to the largest.
+LEVELS = ["patch", "minor", "major"]
+# The smallest release each changelog section may go out in. A section that isn't here counts as
+# minor: a user could notice it.
+SECTION_LEVELS = {
+    "Breaking": "major",
+    "Removed": "major",
+    "Added": "minor",
+    "Changed": "minor",
+    "Fixed": "patch",
+    "Examples, tests, and CI": "patch",
+    "Documentation and project": "patch",
+}
+# Changes only to these need no changelog entry.
 EXEMPT_DIRECTORIES = (".github/", "docs/", "pushrod-docs/", "scripts/")
 EXEMPT_SUFFIXES = (".md",)
 REQUIRED_FIELDS = ["description", "license", "repository", "homepage", "documentation", "readme"]
@@ -201,18 +219,76 @@ def version_key(version):
     return tuple(int(part) for part in version.split("."))
 
 
-def check_bump(changed, base_version, version, changelog):
-    """Checks that a change to code comes with a higher version and its changelog section.
+def next_version(version, level):
+    """Returns the version that follows `version` in a release of the given level.
+
+    Args:
+        version: The version before the release, such as `1.0.84`.
+        level: `patch`, `minor`, or `major`.
+
+    Returns:
+        The next version: `1.0.85`, `1.1.0`, or `2.0.0` for the example.
+    """
+    major, minor, patch = version_key(version)
+    if level == "major":
+        return f"{major + 1}.0.0"
+    if level == "minor":
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def changelog_entries(text, heading):
+    """Returns the entries of one version's section of the changelog.
+
+    Args:
+        text: The contents of CHANGELOG.md.
+        heading: `Unreleased`, or a version such as `1.1.0`.
+
+    Returns:
+        A list of `(section, entry)` pairs in order, such as `("Added", "- [#40] Slider [kenji]")`;
+        empty when the heading isn't there or has no entries.
+    """
+    entries = []
+    inside = False
+    section = ""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.startswith(f"## [{heading}]")
+        elif inside and line.startswith("### "):
+            section = line[4:].strip()
+        elif inside and line.startswith("- "):
+            entries.append((section, line.rstrip()))
+    return entries
+
+
+def needed_level(entries):
+    """Returns the smallest release that may carry these entries: the largest of their levels.
+
+    Args:
+        entries: `(section, entry)` pairs from `changelog_entries`.
+
+    Returns:
+        `patch`, `minor`, or `major` (see `SECTION_LEVELS`); `patch` when there are no entries.
+    """
+    levels = [SECTION_LEVELS.get(section, "minor") for section, _ in entries]
+    return max(levels, key=LEVELS.index, default="patch")
+
+
+def check_pull_request(changed, base_version, version, base_changelog, changelog):
+    """Checks a pull request: a ticket's needs a changelog entry, a release's the right version.
 
     Args:
         changed: The paths of the changed files, relative to the repository root.
         base_version: The version of `pushrod` before the change.
         version: The version of `pushrod` after the change.
-        changelog: The contents of CHANGELOG.md.
+        base_changelog: The contents of CHANGELOG.md before the change.
+        changelog: The contents of CHANGELOG.md after the change.
 
     Returns:
-        A list of problem descriptions, empty when no bump is needed or the bump is complete.
+        A list of problem descriptions, empty when the pull request is right.
     """
+    if version != base_version:
+        return check_new_version(base_version, version, base_changelog, changelog)
     code = [
         path
         for path in changed
@@ -220,12 +296,49 @@ def check_bump(changed, base_version, version, changelog):
     ]
     if not code:
         return []
-    if version_key(version) <= version_key(base_version):
-        return [
-            f"code changed ({code[0]}, {len(code)} file(s) in all) but the version was not "
-            f"bumped: it is {version}, and the base has {base_version}"
-        ]
-    return check_changelog(changelog, version, f"v{version}")
+    before = [entry for _, entry in changelog_entries(base_changelog, "Unreleased")]
+    if any(entry not in before for _, entry in changelog_entries(changelog, "Unreleased")):
+        return []
+    return [
+        f"code changed ({code[0]}, {len(code)} file(s) in all) with no new entry under "
+        "`## [Unreleased]` in CHANGELOG.md"
+    ]
+
+
+def check_new_version(base_version, version, base_changelog, changelog):
+    """Checks a pull request that changes the version, which releases it once it is merged.
+
+    Args:
+        base_version: The version of `pushrod` before the change.
+        version: The version of `pushrod` after the change.
+        base_changelog: The contents of CHANGELOG.md before the change.
+        changelog: The contents of CHANGELOG.md after the change.
+
+    Returns:
+        A list of problem descriptions, empty when the release is right.
+    """
+    level = next((name for name in LEVELS if next_version(base_version, name) == version), None)
+    if level is None:
+        choices = ", ".join(next_version(base_version, name) for name in LEVELS)
+        return [f"{version} doesn't follow {base_version}: the next version is one of {choices}"]
+    problems = check_changelog(changelog, version, f"v{version}")
+    if problems:
+        return problems
+    entries = changelog_entries(changelog, version)
+    needed = needed_level(entries)
+    if LEVELS.index(level) < LEVELS.index(needed):
+        sections = sorted({s for s, _ in entries if SECTION_LEVELS.get(s, "minor") == needed})
+        problems.append(
+            f"{version} is a {level} release, but its changelog has {', '.join(sections)}: "
+            f"it must be {next_version(base_version, needed)} ({needed})"
+        )
+    released = [entry for _, entry in entries]
+    for _, entry in changelog_entries(base_changelog, "Unreleased"):
+        if entry not in released:
+            problems.append(f"an entry under Unreleased isn't in the {version} section: {entry}")
+    for _, entry in changelog_entries(changelog, "Unreleased"):
+        problems.append(f"{version} is being released with an entry left in Unreleased: {entry}")
+    return problems
 
 
 def main():
@@ -250,7 +363,8 @@ def main():
         if args.base:
             changed = git(root, "diff", "--name-only", f"{args.base}...HEAD").splitlines()
             base_version = manifest_version(git(root, "show", f"{args.base}:Cargo.toml"))
-            problems += check_bump(changed, base_version, version, text)
+            base_text = git(root, "show", f"{args.base}:CHANGELOG.md")
+            problems += check_pull_request(changed, base_version, version, base_text, text)
 
     for problem in problems:
         print(f"release check: {problem}")

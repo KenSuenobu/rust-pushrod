@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Changelog, Cargo metadata, and crates.io release
-description: How the changelog is written, which Cargo metadata the published crates carry, and how bumping the version publishes them to crates.io.
+description: How the changelog is written, how it decides the next version, which Cargo metadata the published crates carry, and how a release reaches crates.io.
 ---
 
 # Changelog, Cargo metadata, and crates.io release
@@ -22,9 +22,8 @@ at the repository root. It follows [Keep a Changelog](https://keepachangelog.com
 versions follow [Semantic Versioning](https://semver.org/). It starts with the modernized core
 (pull request #10). Releases before that, up to 0.5.0, are not recorded.
 
-Every pull request adds one line at the end of the right section. A pull request that changes code
-puts it under the heading for the version it releases (see [Publishing a release](#publishing-a-release));
-any other puts it under `## [Unreleased]`:
+Every pull request adds one line under `## [Unreleased]`, at the end of the right section. It doesn't
+change the version, and it leaves the sections of released versions alone:
 
 ```markdown
 ## [Unreleased]
@@ -35,8 +34,22 @@ any other puts it under `## [Unreleased]`:
 ```
 
 The format is `- [#<issue>] <one-sentence summary> [<username>]`. Use `[0]` for a change with no
-issue. The sections are **Added**, **Changed**, **Fixed**, **Examples, tests, and CI**, and
-**Documentation and project**.
+issue.
+
+### Which section
+
+The section says what someone who uses Pushrod notices, and it decides the version of the next release:
+
+| Section | Use it when | The release is at least |
+|---|---|---|
+| **Breaking** | Code written for this version stops compiling, or a documented promise no longer holds | Major (2.0.0) |
+| **Added** | There is something new | Minor (1.1.0) |
+| **Changed** | Something that worked behaves differently, and a correct program could notice, even if the old behavior was a bug. Say what to do about it | Minor |
+| **Fixed** | A bug is gone that nobody could rely on | Patch (1.0.1) |
+| **Examples, tests, and CI**, **Documentation and project** | Users of the crates notice nothing | Patch |
+
+`cargo semver-checks` finds code that would stop compiling. It can't see a change of behavior: only
+the person who writes the entry can.
 
 ## Cargo metadata
 
@@ -68,10 +81,14 @@ published package alone.
 
 | Crate | What it is | Version |
 |---|---|---|
-| `pushrod-icons` | The bundled icon set | Its own; bumped when its code changes |
-| `pushrod-extra-widgets` | The extra widgets | Its own; bumped when its code changes |
-| `chassis-code-editor` | Chassis's code editor | Its own; bumped when its code changes |
-| `pushrod-chassis` | Chassis: the library `chassis` and the program `chassis` | Its own; bumped with every release |
+| `pushrod-icons` | The bundled icon set | Its own; moves when its files changed |
+| `pushrod-extra-widgets` | The extra widgets | Its own; moves when its files changed |
+| `chassis-code-editor` | Chassis's code editor | Its own; moves when its files changed |
+| `pushrod-chassis` | Chassis: the library `chassis` and the program `chassis` | Its own; moves with every release |
+
+These are still at 0.x, where Cargo treats a new *minor* version as a breaking one. So a feature moves
+their patch number (0.6.11 to 0.6.12), and their minor number waits for a breaking change. A feature
+in any of them still makes the release of Pushrod itself a minor one.
 
 The name `chassis` on crates.io belongs to another crate, so the package is `pushrod-chassis`.
 Its `[lib]` and `[[bin]]` are still named `chassis`: `cargo install pushrod-chassis` installs
@@ -93,9 +110,9 @@ The **Release readiness** job in [CI](ci.md) runs four checks:
 
 | Check | What it catches |
 |---|---|
-| `python3 scripts/test_check_release.py` and `python3 scripts/test_release_scripts.py` | Mistakes in the release check, the list of crates to publish, and the Chassis packaging |
+| `python3 scripts/test_check_release.py`, `python3 scripts/test_prepare_release.py`, and `python3 scripts/test_release_scripts.py` | Mistakes in the release check, the script that prepares a release, the list of crates to publish, and the Chassis packaging |
 | `python3 scripts/check_release.py` | Crates with different versions, a dependency between them that asks for an old version, missing or wrong metadata (for Chassis and its crates too), a `readme` file that doesn't exist, or no `## [Unreleased]` section in the changelog |
-| `python3 scripts/check_release.py --base <commit>` | Code that changed without a higher version, or a new version with no `## [X.Y.Z]` section. Changes only to documentation (`*.md`, `docs/`, `pushrod-docs/`), CI (`.github/`), or `scripts/` need no bump, and Dependabot's pull requests are skipped |
+| `python3 scripts/check_release.py --base <commit>` | Code that changed with no new entry under `## [Unreleased]`. For a release: a version that doesn't follow the last one, that is too small for its changelog section, or that lost an entry. Changes only to documentation (`*.md`, `docs/`, `pushrod-docs/`), CI (`.github/`), or `scripts/` need no entry, and Dependabot's pull requests are skipped |
 | `cargo publish --workspace --dry-run` | Anything crates.io would reject. It packages each crate as it would be uploaded, then builds the package on its own, without the rest of the repository |
 
 Run them locally from the repository root:
@@ -109,13 +126,15 @@ cargo publish --workspace --dry-run
 ## Publishing a release
 
 Publishing to crates.io is permanent. A version can be *yanked* (hidden from new projects) but
-never deleted or replaced, so a release goes through a pull request first. Every pull request that changes code is a release:
-it bumps the patch version. Merging a version bump
-to `main` publishes it; no one tags or runs anything by hand.
+never deleted or replaced, so a release goes through a pull request of its own. It gathers everything
+that has merged since the last one: about once a week, and sooner for an urgent fix. Merging a new version
+to `main` publishes it; no one tags or publishes anything by hand.
 
 ```mermaid
 flowchart TD
-  pr[Pull request: bump the version, add its changelog heading] --> merge[Merge to main]
+  tickets[Tickets merge, each with an entry under Unreleased] --> prepare[prepare_release.py picks the version]
+  prepare --> pr[Pull request: Release X.Y.Z]
+  pr --> merge[Merge to main]
   merge --> new{Is the version already on crates.io?}
   new -- yes --> skip[Nothing to do]
   new -- no --> check[check_release.py --tag vX.Y.Z]
@@ -137,10 +156,13 @@ flowchart TD
   dry -- fails --> stop
 ```
 
-1. **Open a pull request** that sets `version` in all four crates, and in every dependency
-   between them, to the new version.
-2. **In the same pull request, add** a `## [X.Y.Z] - YYYY-MM-DD` heading to `CHANGELOG.md`, below
-   an empty `## [Unreleased]`, with the new entries and any still waiting under `Unreleased`.
+1. **Run** `git fetch --tags`, then `python3 scripts/prepare_release.py`. It works out the version
+   from the sections waiting under `## [Unreleased]`, writes it to the four crates and everything
+   that names them, moves the version of Chassis and of the other crates that changed, and puts the
+   entries under `## [X.Y.Z] - YYYY-MM-DD`. `--dry-run` only prints the versions, and `--level`
+   asks for a larger release than the entries need.
+2. **Read** the new section of `CHANGELOG.md` as someone who uses Pushrod would, and open a pull
+   request named `Release X.Y.Z`.
 3. **Merge** once CI passes.
 4. The [Release workflow](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/release.yml)
    runs on every push to `main`. It asks crates.io whether `pushrod` at the crate version exists.

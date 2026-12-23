@@ -16,10 +16,25 @@ The review behind it is
 | Release | May contain |
 |---|---|
 | Patch (1.0.1) | Fixes only |
-| Minor (1.1) | New items, new enum variants, new struct fields, new trait methods with defaults, a higher minimum Rust version |
+| Minor (1.1) | New features; behavior that changed where a correct program could notice, listed under **Changed** with what to do about it; new items, new enum variants, new struct fields, new trait methods with defaults, a higher minimum Rust version |
 | Major (2.0) | Anything that breaks code written for 1.x |
 
 Before 1.0, a minor release (0.4 to 0.5) is the breaking one, as Cargo treats it.
+
+Releases 1.0.1 to 1.0.84 didn't follow this table: they went out one ticket at a time, new features
+too, with only the patch number moving. From the release after 1.0.84 on, a release gathers what has been
+done, about once a week, and the largest change in it decides the number.
+
+### Staying on one version
+
+`pushrod = "1.1.0"` in `Cargo.toml` lets `cargo update` move to any later 1.x release. To stay on
+exactly one, write `pushrod = "=1.1.0"`, and do the same for the other Pushrod crates you name.
+
+### If a release breaks your program
+
+[Open an issue](https://github.com/KenSuenobu/rust-pushrod/issues) that says which version worked and
+which didn't. If the release broke a promise on this page, that is a bug in the release, whatever
+its number was.
 
 `cargo semver-checks` runs in CI on every pull request and on `main`, comparing the three crates
 with their latest release on crates.io. A breaking change fails it unless the version in

@@ -139,7 +139,8 @@ parameter under `# Arguments`, and `# Returns`). Run it before opening a pull re
   `paint::text`) and draw everything through Pushrod; no OS-native controls, and no glass, shadows,
   bevels, gradients, or rounded corners ([DESIGN_PHILOSOPHY.md](DESIGN_PHILOSOPHY.md)).
 - Any internal action you add emits an engine event: add its `EngineEvent` variant, emit it after the action completes, and test it (see [Engine events](pushrod-docs/docs/events/engine-events.md)).
-- Public API changes follow semantic versioning: public enums are `#[non_exhaustive]`, public types implement `Debug`, and constructors take few required arguments (chain setters for the rest). After the first release, `cargo-semver-checks` runs on pull requests in CI.
+- Public API changes follow semantic versioning: public enums are `#[non_exhaustive]`, public types implement `Debug`, and constructors take few required arguments (chain setters for the rest). `cargo-semver-checks` runs on pull requests in CI.
+- Your pull request doesn't change the version. Add your entry under `Unreleased` in `CHANGELOG.md`, in the section that says what a user notices: **Breaking**, **Added**, **Changed**, or **Fixed**. The section decides the next version (see [Changelog, Cargo metadata, and crates.io release](pushrod-docs/docs/contributing/changelog-cargo-metadata-and-crates-io-release.md#which-section)). A fix that changes how a correct program behaves is **Changed**, not **Fixed**. If you think it deserves another section, say so in the pull request: your view of what it broke for you counts, and the maintainer decides.
 - The pull request template's checklist is filled in.
 
 ## Sample data and privacy

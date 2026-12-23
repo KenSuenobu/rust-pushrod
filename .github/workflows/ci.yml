@@ -399,7 +399,8 @@ jobs:
   semver:
     # The API freeze (issue #485): the published crates are compared with their latest
     # release on crates.io. A breaking change fails unless the version in Cargo.toml allows it
-    # (a new major version; in 0.x, a new minor version). See
+    # (a new major version; in 0.x, a new minor version). Tickets merge without a new version, so
+    # when crates.io already has the version, the change is checked as part of the next minor. See
     # pushrod-docs/docs/stability-and-versioning.md. pushrod-sdl3 joins them after its first
     # release: until then there is nothing to compare it with.
     name: Semver checks (against the latest published release)
@@ -410,9 +411,20 @@ jobs:
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libfontconfig1-dev
       - uses: dtolnay/rust-toolchain@stable
+      - name: Is this version already on crates.io?
+        id: version
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "pushrod"))')
+          status=$(curl -s -o /dev/null -w '%{http_code}' -A 'pushrod-ci-workflow' "https://crates.io/api/v1/crates/pushrod/$version")
+          case "$status" in
+            200) echo "release_type=minor" >> "$GITHUB_OUTPUT" ;;
+            404) echo "pushrod $version is a new release: its own version says what may change" ;;
+            *) echo "crates.io answered $status"; exit 1 ;;
+          esac
       - uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
           package: pushrod, pushrod-widgets, pushrod-sdl2
+          release-type: ${{ steps.version.outputs.release_type }}
 
   docs:
     name: Documentation checks (widget pages, checked samples)
@@ -436,7 +448,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The version-bump check compares against the pull request's base commit.
+          # The pull request check compares against the pull request's base commit.
           fetch-depth: 0
       - name: Install SDL2, and the headers the SDL3 build needs
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libxss-dev libxtst-dev
@@ -446,13 +458,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Release-check tests
-        run: python3 scripts/test_check_release.py
+        run: |
+          python3 scripts/test_check_release.py
+          python3 scripts/test_prepare_release.py
       - name: Release-script tests (crates to publish, Chassis packaging)
         run: python3 scripts/test_release_scripts.py
       - name: Matching versions, crates.io metadata, and an Unreleased changelog section
         run: python3 scripts/check_release.py
-      - name: A change to code bumps the version
-        # Dependabot can't bump the version; its updates ship with the next release.
+      - name: A change to code has a changelog entry, and a release has the right version
+        # Dependabot can't write an entry; its updates ship with the next release.
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
         run: python3 scripts/check_release.py --base "${{ github.event.pull_request.base.sha }}"
       - name: Package and build every published crate
