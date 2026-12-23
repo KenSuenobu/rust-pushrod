@@ -21,6 +21,7 @@ use std::path::Path;
 use toml_edit::DocumentMut;
 
 use super::error::ProjectError;
+use super::storage::ProjectStorage;
 
 /// The parts of `Cargo.toml` the project model uses.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,14 +32,21 @@ pub struct Package {
     pub version: String,
     /// The resource file named by `[package.metadata.chassis] resources`, relative to the project.
     pub resources: Option<String>,
+    /// The forms that open as separate windows, named by `[package.metadata.chassis] windows`.
+    /// `None` when the key is missing: the project has one window (see
+    /// [`windows`](super::windows)).
+    pub windows: Option<Vec<String>>,
+    /// The window that opens first, named by `[package.metadata.chassis] startup`.
+    pub startup: Option<String>,
 }
 
 impl Package {
-    /// Reads the manifest at `path`.
+    /// Reads the manifest of a project.
     ///
     /// # Arguments
     ///
-    /// * `path` - The `Cargo.toml` file.
+    /// * `storage` - The project.
+    /// * `rel` - The `Cargo.toml` file, relative to the project.
     ///
     /// # Returns
     ///
@@ -48,9 +56,9 @@ impl Package {
     ///
     /// [`ProjectError::Io`] if the file cannot be read, and [`ProjectError::Manifest`] if it is
     /// not TOML or has no `[package]` with a `name`.
-    pub fn read(path: &Path) -> Result<Self, ProjectError> {
-        let text = std::fs::read_to_string(path).map_err(|e| ProjectError::Io {
-            path: path.to_path_buf(),
+    pub fn read(storage: &dyn ProjectStorage, rel: &Path) -> Result<Self, ProjectError> {
+        let text = storage.read_to_string(rel).map_err(|e| ProjectError::Io {
+            path: storage.root().join(rel),
             message: e.to_string(),
         })?;
 
@@ -69,7 +77,8 @@ impl Package {
     ///
     /// # Errors
     ///
-    /// [`ProjectError::Manifest`] if the text is not TOML or has no `[package]` with a `name`.
+    /// [`ProjectError::Manifest`] if the text is not TOML, has no `[package]` with a `name`, or
+    /// its `windows` setting is not a list of form names.
     pub fn parse(text: &str) -> Result<Self, ProjectError> {
         let doc: DocumentMut =
             text.parse()
@@ -92,19 +101,41 @@ impl Package {
             .get("version")
             .and_then(|v| v.as_str())
             .unwrap_or("0.0.0");
-        let resources = package
+        let chassis = package
             .get("metadata")
             .and_then(|m| m.as_table_like())
             .and_then(|m| m.get("chassis"))
-            .and_then(|c| c.as_table_like())
-            .and_then(|c| c.get("resources"))
-            .and_then(|r| r.as_str())
-            .map(str::to_string);
+            .and_then(|c| c.as_table_like());
+        let text_of = |key: &str| {
+            chassis
+                .and_then(|c| c.get(key))
+                .and_then(|r| r.as_str())
+                .map(str::to_string)
+        };
+        let windows = match chassis.and_then(|c| c.get("windows")) {
+            None => None,
+            Some(item) => {
+                let names: Option<Vec<String>> = item.as_array().and_then(|list| {
+                    list.iter()
+                        .map(|name| name.as_str().map(str::to_string))
+                        .collect()
+                });
+
+                Some(names.ok_or_else(|| {
+                    ProjectError::Manifest {
+                        message: "[package.metadata.chassis] windows must be a list of form names"
+                            .to_string(),
+                    }
+                })?)
+            }
+        };
 
         Ok(Package {
             name: name.to_string(),
             version: version.to_string(),
-            resources,
+            resources: text_of("resources"),
+            windows,
+            startup: text_of("startup"),
         })
     }
 }

@@ -484,6 +484,7 @@ fn build_and_launch(
     }
 
     match ended {
+        // storage-check: allow (Cargo builds a project folder on disk; there is none without one)
         Err(error) if error.kind() == io::ErrorKind::NotFound && root.is_dir() => {
             return Outcome::BuildFailed(format!(
                 "{} was not found: install Rust from https://rustup.rs, then start Chassis again",

@@ -15,11 +15,23 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.77] - 2026-12-23
+## [1.0.79] - 2026-12-23
 
 ### Added
 
 - [#216] Chassis finds text in every form, resource, and handler file, and opens each result [kenji]
+
+## [1.0.78] - 2026-12-23
+
+### Added
+
+- [#957] Chassis reads and writes projects through one storage, and zips whole projects [kenji]
+
+## [1.0.77] - 2026-12-23
+
+### Added
+
+- [#217] Chassis projects can have several windows, opened by form ID, and choose the startup window [kenji]
 
 ## [1.0.76] - 2026-12-22
 

@@ -158,7 +158,7 @@ pub fn write_generated(
 pub fn create_main(project: &Project, contents: &str) -> Result<PathBuf, ProjectError> {
     let rel = PathBuf::from(MAIN_FILE);
 
-    if project.root().join(&rel).exists() {
+    if project.storage().exists(&rel) {
         return Err(Project::refuse(
             &rel,
             "the file exists and belongs to the developer",
@@ -193,7 +193,7 @@ fn handler_file(project: &Project, form: &str) -> Result<PathBuf, ProjectError> 
         .map(|f| f.handler_file.clone())
         .ok_or_else(|| Project::refuse(Path::new(HANDLERS_DIR), "the project has no such form"))?;
 
-    if !project.root().join(&rel).is_file() {
+    if !project.has_file(&rel) {
         return Err(Project::refuse(
             &rel,
             "the handler file does not exist; create it with create_stub first",
@@ -218,10 +218,13 @@ fn handler_file(project: &Project, form: &str) -> Result<PathBuf, ProjectError> 
 ///
 /// [`ProjectError::Io`] if it cannot be read.
 fn read_handler_file(project: &Project, rel: &Path) -> Result<String, ProjectError> {
-    std::fs::read_to_string(project.root().join(rel)).map_err(|e| ProjectError::Io {
-        path: rel.to_path_buf(),
-        message: e.to_string(),
-    })
+    project
+        .storage()
+        .read_to_string(rel)
+        .map_err(|e| ProjectError::Io {
+            path: rel.to_path_buf(),
+            message: e.to_string(),
+        })
 }
 
 /// Appends a handler stub to a form's handler file, leaving every existing byte as it was.

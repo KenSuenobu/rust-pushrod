@@ -137,14 +137,15 @@ pub const MOD_FILE: &str = "src/generated/mod.rs";
 ///
 /// # Returns
 ///
-/// `(path relative to the project, contents)` for `ids.rs`, one `<form>_wiring.rs` per form, and
-/// `mod.rs`, in that order.
+/// `(path relative to the project, contents)` for `ids.rs`, one `<form>_wiring.rs` per form,
+/// `windows.rs` when the project settings name its windows (see
+/// [`windows`](crate::project::windows)), the binding files, and `mod.rs`, in that order.
 ///
 /// # Errors
 ///
 /// [`ProjectError::Resources`] if the project has no resource file or the IDs cannot be
 /// generated (a name that is not a usable Rust identifier), the errors of
-/// [`match_handlers`], and those of
+/// [`match_handlers`], [`Project::window_plan`](crate::project::Project::window_plan), and
 /// [`format_source`].
 pub fn render(
     project: &Project,
@@ -173,12 +174,21 @@ pub fn render(
         modules.push(format!("{}_wiring", form_module(&form.name)));
     }
 
+    // The windows, when the project settings name them.
+    if let Some(source) = crate::project::windows::windows_source(project)? {
+        out.push((
+            crate::project::windows::windows_path(),
+            format_source(&source)?,
+        ));
+        modules.push("windows".to_string());
+    }
+
     // The forms made from structs, bound to them.
     let bindings = project.bindings();
     let structs = if bindings.is_empty() {
         Vec::new()
     } else {
-        from_struct::scan(project.root(), &project.package().name)
+        from_struct::scan(project.storage().as_ref(), &project.package().name)
     };
 
     for (&id, path) in &bindings {
@@ -303,7 +313,7 @@ pub fn check(project: &Project, registry: &WidgetRegistry) -> Vec<Problem> {
     match render(project, registry) {
         Ok(files) => {
             for (rel, text) in files {
-                match std::fs::read_to_string(project.root().join(&rel)) {
+                match project.storage().read_to_string(&rel) {
                     Ok(on_disk) if on_disk == text => {}
                     Ok(_) => problems.push(Problem {
                         kind: ProblemKind::Missing,

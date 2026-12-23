@@ -144,6 +144,7 @@ Choose **File ▸ New from Template…** to start from a working pattern instead
 | **Empty application** | One empty `MainWindow`: the project **New** creates. |
 | **Dialog application** | A `MainWindow` with an **Open dialog…** button. The button opens `DialogWindow` as a modal dialog; **OK** counts in the main window and **Cancel** just closes it. |
 | **Contacts sample** | A `MainWindow` with a **New contact…** button and a modal `ContactDialog` with **Name** and **Email** fields. **OK** adds the contact and shows the count and the latest contact in the main window; a contact needs a name. |
+| **Two windows** | A `MainWindow` with a **Show palette** button that opens `Palette` as a separate window, with its own engine; the palette's **Close** button closes only the palette. `Cargo.toml` marks both forms as windows and starts with `MainWindow` (see [Windows and dialogs](./projects-and-resources.md#windows-and-dialogs)). |
 
 Every template builds and runs unchanged (press **F5**, or run `cargo run` in the project's folder), and is drawn with Pushrod's flat widgets. The choice works like this:
 
@@ -153,9 +154,11 @@ flowchart LR
     choice --> empty[Empty application]
     choice --> dialog[Dialog application]
     choice --> contacts[Contacts sample]
+    choice --> windows[Two windows]
     empty --> folder[Choose the folder]
     dialog --> folder
     contacts --> folder
+    windows --> folder
     folder --> project[Project opens]
 ```
 

@@ -90,6 +90,12 @@ fn the_dialog_templates_wire_their_buttons() {
             "on_new_contact_button_clicked",
         ),
         (Template::Contacts, "contact_dialog", "on_ok_button_clicked"),
+        (
+            Template::Windows,
+            "main_window",
+            "on_show_palette_button_clicked",
+        ),
+        (Template::Windows, "palette", "on_close_button_clicked"),
     ];
 
     for (template, module, handler) in cases {
@@ -174,6 +180,12 @@ fn the_dialog_template_builds_without_edits() {
 #[ignore = "builds a whole crate; run by hand with --ignored"]
 fn the_contacts_template_builds_without_edits() {
     builds_without_warnings(Template::Contacts, "contactsapp");
+}
+
+#[test]
+#[ignore = "builds a whole crate; run by hand with --ignored"]
+fn the_windows_template_builds_without_edits() {
+    builds_without_warnings(Template::Windows, "windowsapp");
 }
 
 fn start() -> (Engine<ChassisState>, ChassisState) {
