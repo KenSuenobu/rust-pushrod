@@ -421,6 +421,7 @@ pub fn export(file: &FormFile, name: &str, path: &Path) -> Result<(), ResourceEr
         .by_name(name)
         .ok_or_else(|| ResourceError(format!("There is no file named {name}")))?;
 
+    // storage-check: allow (the file goes where the user chose, outside the project)
     std::fs::write(path, &entry.value.data)
         .map_err(|e| ResourceError(format!("{}: {e}", import::shown_name(path))))
 }

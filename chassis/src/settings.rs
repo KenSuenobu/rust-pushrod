@@ -57,6 +57,7 @@ use pushrod_widgets::split_view::SplitView;
 use serde_json::{Map, Value, json};
 
 use crate::editor_tabs::EditorTab;
+use crate::project::storage::{FolderStorage, ProjectStorage};
 use crate::workspace::{self, WorkspaceIds};
 
 /// The name of the settings file.
@@ -181,6 +182,22 @@ fn path_from(value: &Value) -> Option<PathBuf> {
     value.as_str().filter(|s| !s.is_empty()).map(PathBuf::from)
 }
 
+/// Splits a settings file's path into a storage for its folder and its name.
+///
+/// # Arguments
+///
+/// * `path` - The settings file.
+///
+/// # Returns
+///
+/// The folder's storage, and the file's name in it.
+fn storage_of(path: &Path) -> (FolderStorage, PathBuf) {
+    let folder = path.parent().unwrap_or(Path::new(""));
+    let name = path.file_name().map(PathBuf::from).unwrap_or_default();
+
+    (FolderStorage::new(folder), name)
+}
+
 impl Settings {
     /// Reads the settings from the user's configuration folder, and remembers where, so
     /// [`Settings::save`] writes them back there.
@@ -205,13 +222,30 @@ impl Settings {
     ///
     /// The settings; the defaults if the file is missing or damaged.
     pub fn load_from(path: PathBuf) -> Settings {
-        let mut settings = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|text| Settings::from_json(&text))
-            .unwrap_or_default();
+        let (storage, name) = storage_of(&path);
+        let mut settings = Settings::read_from(&storage, &name);
 
         settings.path = Some(path);
         settings
+    }
+
+    /// Reads the settings from a file in any storage, such as the browser's.
+    ///
+    /// # Arguments
+    ///
+    /// * `storage` - Where the file is.
+    /// * `rel` - The settings file, relative to the storage.
+    ///
+    /// # Returns
+    ///
+    /// The settings, with no [`path`](Settings::path); the defaults if the file is missing or
+    /// damaged.
+    pub fn read_from(storage: &dyn ProjectStorage, rel: &Path) -> Settings {
+        storage
+            .read_to_string(rel)
+            .ok()
+            .and_then(|text| Settings::from_json(&text))
+            .unwrap_or_default()
     }
 
     /// Parses settings from JSON text.
@@ -350,15 +384,27 @@ impl Settings {
         let Some(path) = &self.path else {
             return Ok(());
         };
+        let (storage, name) = storage_of(path);
 
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
-        }
+        self.write_to(&storage, &name)
+    }
 
-        let temporary = path.with_extension("json.tmp");
+    /// Writes the settings to a file in any storage, such as the browser's.  They are written to
+    /// a temporary file first and then moved into place, so a crash never leaves half a file.
+    ///
+    /// # Arguments
+    ///
+    /// * `storage` - Where the file goes.
+    /// * `rel` - The settings file, relative to the storage.
+    ///
+    /// # Returns
+    ///
+    /// The error if the file could not be written.
+    pub fn write_to(&self, storage: &dyn ProjectStorage, rel: &Path) -> std::io::Result<()> {
+        let temporary = rel.with_extension("json.tmp");
 
-        std::fs::write(&temporary, self.to_json())?;
-        std::fs::rename(&temporary, path)
+        storage.write(&temporary, self.to_json().as_bytes())?;
+        storage.rename(&temporary, rel)
     }
 
     /// Records that a project was opened: it becomes the last project and the newest recent

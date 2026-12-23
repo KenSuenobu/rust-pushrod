@@ -89,15 +89,12 @@ impl Project {
     ///
     /// [`ProjectError::Io`] if the file exists but cannot be read as text.
     pub fn read_code(&self, form: u32, name: &str) -> Result<Option<String>, ProjectError> {
-        let path = self.root().join(self.code_path(form, name));
+        let rel = self.code_path(form, name);
 
-        match std::fs::read_to_string(&path) {
+        match self.storage().read_to_string(&rel) {
             Ok(text) => Ok(Some(text)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(ProjectError::Io {
-                path,
-                message: error.to_string(),
-            }),
+            Err(error) => Err(self.io_error(&rel, error)),
         }
     }
 
@@ -149,7 +146,7 @@ impl Project {
     pub(crate) fn write_code(&self, form: &str, text: &str) -> Result<PathBuf, ProjectError> {
         let module = form_module(form);
         let rel = Path::new(HANDLERS_DIR).join(format!("{module}.rs"));
-        let is_new = !self.root().join(&rel).exists();
+        let is_new = !self.storage().exists(&rel);
 
         self.write(&rel, text.as_bytes())?;
 
@@ -176,16 +173,12 @@ impl Project {
     /// [`ProjectError::Io`] if the file cannot be read or written.
     fn declare_module(&self, form: &str, module: &str) -> Result<(), ProjectError> {
         let rel = Path::new(FORMS_MOD_FILE);
-        let path = self.root().join(rel);
 
-        if !path.exists() {
+        if !self.storage().exists(rel) {
             return self.write(rel, forms_mod_text(&[form]).as_bytes());
         }
 
-        let mut text = std::fs::read_to_string(&path).map_err(|error| ProjectError::Io {
-            path,
-            message: error.to_string(),
-        })?;
+        let mut text = self.read_string(rel)?;
         let line = format!("mod {module};");
         let declared = text.lines().any(|l| {
             l.trim()

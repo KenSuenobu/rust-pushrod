@@ -52,6 +52,8 @@ for form in project.forms() {
 
 `Project::load` reads `Cargo.toml` (with `toml_edit`), the resource file, and every `.rs` file in `src/forms` (with tree-sitter). A **handler** is a top-level `fn` in a handler file: its name, its signature as written, the file, and the line. The model reads the code on disk each time it loads, never a cached copy, so it matches what you wrote. `reload_handlers` re-reads the files after an edit. A handler file with syntax errors is reported as `ProjectError::Handlers`, naming the file.
 
+Every file is read and written through the project's storage: a folder on disk for `Project::load`, or any storage, such as memory, for `Project::load_from`. See [Project storage](project-storage.md).
+
 ## The project drawer
 
 The **Project** section at the top of the window's left drawer shows everything in the resource file, one double-click from its editor.

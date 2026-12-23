@@ -87,6 +87,8 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
+**Status:** done (#957). `chassis/src/project/storage.rs` (`ProjectStorage`, `FolderStorage`, `MemoryStorage`) and `chassis/src/project/archive.rs` (`write_zip`, `read_zip`, `extract_zip`); `Project::load_from`, `new_project_in`, and `Settings::read_from` / `write_to` work on any storage. `scripts/check_storage.py` fails CI on a direct file-system call in `chassis/src`. Tests in `chassis/tests/project.rs` (each on both storages) and `chassis/tests/storage.rs`. Docs: `pushrod-docs/docs/chassis/project-storage.md`; no screenshots, as there is no user interface.
+
 ### 30.2: Build Chassis for the browser
 
 **Issue:** [#958](https://github.com/KenSuenobu/rust-pushrod/issues/958) · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **N**

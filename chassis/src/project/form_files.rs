@@ -133,7 +133,7 @@ impl Project {
     ///
     /// The text, or `None` if the file does not exist or is not text.
     fn read_text(&self, rel: &Path) -> Option<String> {
-        std::fs::read_to_string(self.root.join(rel)).ok()
+        self.storage.read_to_string(rel).ok()
     }
 
     /// Brings the files of a renamed form along on Save: moves its handler file to the new
@@ -160,20 +160,17 @@ impl Project {
             let from = Path::new(HANDLERS_DIR).join(format!("{old_module}.rs"));
             let to = Path::new(HANDLERS_DIR).join(format!("{new_module}.rs"));
 
-            if self.root.join(&from).exists() {
-                if self.root.join(&to).exists() {
+            if self.storage.exists(&from) {
+                if self.storage.exists(&to) {
                     return Err(Self::refuse(
                         &to,
                         "the handler file exists and belongs to the developer",
                     ));
                 }
 
-                std::fs::rename(self.root.join(&from), self.root.join(&to)).map_err(|e| {
-                    ProjectError::Io {
-                        path: self.root.join(&from),
-                        message: e.to_string(),
-                    }
-                })?;
+                self.storage
+                    .rename(&from, &to)
+                    .map_err(|e| self.io_error(&from, e))?;
             }
 
             let mods = Path::new(FORMS_MOD_FILE);
@@ -228,16 +225,13 @@ impl Project {
             ));
         }
 
-        let path = self.root.join(rel);
-
-        if !path.exists() {
+        if !self.storage.exists(rel) {
             return Ok(false);
         }
 
-        std::fs::remove_file(&path).map_err(|e| ProjectError::Io {
-            path,
-            message: e.to_string(),
-        })?;
+        self.storage
+            .remove(rel)
+            .map_err(|e| self.io_error(rel, e))?;
         Ok(true)
     }
 }
