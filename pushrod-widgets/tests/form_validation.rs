@@ -380,7 +380,9 @@ fn validators_round_trip_through_form_files() {
     let loaded = engine.widgets().validation(handle.root()).unwrap().clone();
     let name = handle.id(2).unwrap();
     let email = handle.id(3).unwrap();
+    // Loading names the validation after its form, so errors can name the form.
     let mut expected = validation(&d)
+        .named("Contact")
         .when(When::OnChange)
         .disable_default_when_invalid(false)
         .field(d.email, vec![Validator::matches(d.name, "Differs")])

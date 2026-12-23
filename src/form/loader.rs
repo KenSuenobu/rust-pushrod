@@ -81,6 +81,10 @@ use crate::resource::image_list::ImageList;
 use crate::widget::{Behavior, VisualState, Widget, WidgetId};
 use std::collections::HashMap;
 
+/// The prefix of the custom checks Chassis binds itself, after loading, in the binding it
+/// generates for a form made from a struct.  Loading never counts these as missing.
+const CHASSIS_CHECK_PREFIX: &str = "chassis.";
+
 /// The widgets a loaded form created, by object number and by symbol name.
 ///
 /// Returned by `Engine::load_form`.  Use [`id`](FormHandle::id) with a generated ID constant, or
@@ -1039,7 +1043,9 @@ pub fn load(
 /// Each [`Rule::Custom`](super::validation::Rule::Custom) check stored with the form is bound to
 /// the function of the same name in `checks`.  When `checks` is not empty, loading fails if any
 /// check is still missing a function, and the error names the form, and each field (by its ID
-/// symbol, else its object number) and check.  With no checks given, the form loads as in 1.0:
+/// symbol, else its object number) and check.  A check named `chassis.…` is never counted as
+/// missing: the binding Chassis generates for a form made from a struct binds it after loading.
+/// With no checks given, the form loads as in 1.0:
 /// bind its checks afterwards with `FormValidation::bind_custom`; until then they accept no value.
 ///
 /// # Arguments
@@ -1094,7 +1100,13 @@ pub fn load_with_checks(
     if let Some(stored) = validation.as_mut() {
         stored.bind_checks(checks);
 
-        let missing = stored.unbound_checks();
+        // Chassis binds its own `chassis.` checks after loading, in the binding generated for a
+        // form made from a struct, so they are not missing yet.
+        let missing: Vec<_> = stored
+            .unbound_checks()
+            .into_iter()
+            .filter(|(_, check)| !check.starts_with(CHASSIS_CHECK_PREFIX))
+            .collect();
 
         if !checks.is_empty() && !missing.is_empty() {
             let named: Vec<(String, String)> = missing

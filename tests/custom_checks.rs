@@ -89,6 +89,35 @@ fn loading_names_every_check_still_missing() {
 }
 
 #[test]
+fn chassis_checks_do_not_fail_loading() {
+    let mut file = FormFile::new();
+    let root = file.add_object(None, ObjectRecord::new("test.box"));
+    let mut age = ObjectRecord::new("test.box");
+
+    age.properties.push(Property::Validator(
+        Validator::custom("chassis.member.age", |_| true, "Bad age").to_record(None, |_| None),
+    ));
+
+    let age = file.add_object(Some(root), age);
+
+    file.add_form("person", root);
+    file.add_symbol(SymbolKind::Id, age, "AGE");
+
+    let file = FormFile::from_bytes(&file.to_bytes().unwrap()).unwrap();
+    let mut engine = engine();
+
+    engine.register_check("other", |_| true);
+
+    let handle = engine.load_form(&file, "person").unwrap();
+    let field = handle.named("AGE").unwrap();
+    let validation = engine.widgets().validation_mut(handle.root()).unwrap();
+
+    // Chassis's generated binding binds it after loading.
+    validation.bind_custom("chassis.member.age", |s| s.parse::<u8>().is_ok());
+    assert_eq!(validation.check(field, "42", None), None);
+}
+
+#[test]
 fn registered_checks_are_bound_when_loading() {
     let mut engine = engine();
 

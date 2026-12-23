@@ -167,7 +167,7 @@ pub fn load(engine: &mut Engine, file: &FormFile) -> Result<FormHandle> {
 }
 ```
 
-The error reads, for example, `form file "Contact": field PASSWORD: custom check "strong" has no function`. Fields are named by their ID symbol, or `object <number>` when they have none.
+The error reads, for example, `form file "Contact": field PASSWORD: custom check "strong" has no function`. Fields are named by their ID symbol, or `object <number>` when they have none. Checks named `chassis.…` never fail loading: the binding Chassis generates for a form made from a struct binds them once the form is loaded.
 
 A program that registers no check loads as in Pushrod 1.0, and binds each function after loading:
 
