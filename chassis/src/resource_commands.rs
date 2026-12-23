@@ -19,6 +19,7 @@
 //! | Command | What it does |
 //! |---|---|
 //! | **Add Form…** … **Add File…** | asks for a name ([name prompt](crate::name_prompt)) and adds an empty resource of that kind |
+//! | **Add Derived Form…** | asks for a name and adds a form derived from the open form ([`inheritance`](crate::designer::inheritance)) |
 //! | **Rename…** (F2) | asks for the selected resource's new name |
 //! | **Duplicate** | copies the selected resource as `<name>Copy` (or `<NAME>_COPY`) |
 //! | **Delete Resource…** | asks first; for a form, says that its handler file is kept |
@@ -63,6 +64,8 @@ use crate::project_drawer;
 pub enum NameRequest {
     /// A new resource of this kind.
     Add(ResourceKind),
+    /// A new form derived from the form of this name.
+    AddDerived(String),
     /// A new name for this resource.
     Rename(ResourceKind, String),
     /// The tag of a new language for the string table, such as `fr`
@@ -79,6 +82,7 @@ impl NameRequest {
     pub fn kind(&self) -> ResourceKind {
         match self {
             NameRequest::Add(kind) | NameRequest::Rename(kind, _) => *kind,
+            NameRequest::AddDerived(_) => ResourceKind::Forms,
             NameRequest::AddLanguage => ResourceKind::Strings,
         }
     }
@@ -87,10 +91,12 @@ impl NameRequest {
     ///
     /// # Returns
     ///
-    /// `Add string`, `Rename string SAVE_FAILED`, or `Add language`.
+    /// `Add string`, `Add form derived from BaseDialog`, `Rename string SAVE_FAILED`, or
+    /// `Add language`.
     pub fn title(&self) -> String {
         match self {
             NameRequest::Add(kind) => format!("Add {}", kind.noun()),
+            NameRequest::AddDerived(base) => format!("Add form derived from {base}"),
             NameRequest::Rename(kind, old) => format!("Rename {} {old}", kind.noun()),
             NameRequest::AddLanguage => "Add language".to_string(),
         }
@@ -113,6 +119,7 @@ impl NameRequest {
     pub fn check(&self, file: &FormFile, name: &str) -> Result<(), ResourceError> {
         match self {
             NameRequest::Add(kind) => validate_name(file, *kind, name, None),
+            NameRequest::AddDerived(_) => validate_name(file, ResourceKind::Forms, name, None),
             NameRequest::Rename(kind, old) => validate_name(file, *kind, name, Some(old)),
             NameRequest::AddLanguage => languages::validate_language(file, name),
         }
@@ -195,12 +202,14 @@ pub fn add_kind(command: Command) -> Option<ResourceKind> {
 ///
 /// # Returns
 ///
-/// `true` for the Add commands, Rename, Duplicate, Delete Resource, and Copy ID Constant.
+/// `true` for the Add commands (with Add Derived Form), Rename, Duplicate, Delete Resource, and
+/// Copy ID Constant.
 pub fn handles(command: Command) -> bool {
     add_kind(command).is_some()
         || matches!(
             command,
-            Command::RenameResource
+            Command::AddDerivedForm
+                | Command::RenameResource
                 | Command::DuplicateResource
                 | Command::DeleteResource
                 | Command::CopyIdConstant
@@ -223,6 +232,15 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>, command: Command
 
     if let Some(kind) = add_kind(command) {
         ask_name(state, ui, NameRequest::Add(kind));
+        return;
+    }
+
+    if command == Command::AddDerivedForm {
+        // The open form is the base.
+        if let Some(base) = state.status.form.as_ref().map(|form| form.name.clone()) {
+            ask_name(state, ui, NameRequest::AddDerived(base));
+        }
+
         return;
     }
 
@@ -258,7 +276,9 @@ pub fn ask_name(state: &mut ChassisState, ui: &mut Ui<ChassisState>, request: Na
         .get(ROOT_WIDGET_ID)
         .map_or_else(app::window_size, |root| root.get_size());
     let start = match &request {
-        NameRequest::Add(_) | NameRequest::AddLanguage => String::new(),
+        NameRequest::Add(_) | NameRequest::AddDerived(_) | NameRequest::AddLanguage => {
+            String::new()
+        }
         NameRequest::Rename(_, old) => old.clone(),
     };
 
@@ -321,6 +341,9 @@ pub fn name_dismissed(state: &mut ChassisState, ui: &mut Ui<ChassisState>, by: W
     };
     let result = match &request {
         NameRequest::Add(kind) => resources::add(&mut file, *kind, &name).map(|_| ()),
+        NameRequest::AddDerived(base) => {
+            crate::designer::inheritance::derive_form(&mut file, base, &name).map(|_| ())
+        }
         NameRequest::Rename(kind, old) => resources::rename(&mut file, *kind, old, &name),
         NameRequest::AddLanguage => languages::add_language(&mut file, &name),
     };

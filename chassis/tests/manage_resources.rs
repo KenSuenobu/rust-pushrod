@@ -210,6 +210,7 @@ fn the_project_menu_lists_the_resource_commands() {
         items,
         [
             "Add Form…",
+            "Add Derived Form…",
             "Add Menu…",
             "Add String…",
             "Add Image…",

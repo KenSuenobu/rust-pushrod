@@ -84,6 +84,7 @@ use crate::app::{self, ChassisState};
 use crate::code::sync::{self, DeletedWidgets};
 use crate::code::view;
 use crate::commands::Command;
+use crate::designer::inheritance;
 use crate::designer::placement;
 use crate::designer::selection::object_of;
 use crate::designer::surface;
@@ -244,6 +245,32 @@ pub fn selected_widgets(
         .collect()
 }
 
+/// What the status bar says when Delete or Cut is refused for an inherited widget.
+pub const INHERITED_LOCKED: &str = "Inherited widgets belong to the base form: delete them there";
+
+/// Says whether a selected widget of the open form is inherited from its base form, so it
+/// cannot be deleted or cut.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `state` - The application state.
+///
+/// # Returns
+///
+/// `true` if at least one selected widget is inherited.
+fn inherited_selected(cache: &WidgetCache, state: &ChassisState) -> bool {
+    let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) else {
+        return false;
+    };
+    let numbers: Vec<u32> = selected_widgets(cache, file, form)
+        .into_iter()
+        .map(|(_, number)| number)
+        .collect();
+
+    inheritance::any_inherited(file, &numbers)
+}
+
 /// Returns an object and every object inside it.
 ///
 /// # Arguments
@@ -330,6 +357,9 @@ pub fn copy(cache: &WidgetCache, state: &ChassisState) -> Option<Clipboard> {
                 .map(|&n| {
                     let mut record = file.objects[n as usize].clone();
                     let parent = numbers.iter().position(|&p| p == record.parent);
+
+                    // A pasted widget is the form's own, even when it copies an inherited one.
+                    inheritance::detach(&mut record);
 
                     record.parent = NO_OBJECT;
                     record.first_child = NO_OBJECT;
@@ -1212,6 +1242,10 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>, command: Command
             state.clipboard = Some(clipboard);
             report(state, ui, &counted("Copied", count));
             true
+        }
+        Command::Cut | Command::Delete if inherited_selected(ui.widgets(), state) => {
+            report(state, ui, INHERITED_LOCKED);
+            false
         }
         Command::Cut => {
             let cut = copy(ui.widgets(), state);
