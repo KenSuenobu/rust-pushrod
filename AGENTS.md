@@ -16,6 +16,7 @@ Tickets merge without a version. A release gathers what has merged, about once a
 **A ticket** never changes a version number, `PUSHROD_VERSION`, or a released section of `CHANGELOG.md`. It adds its entry under `## [Unreleased]`, in the section that says what a user of Pushrod notices. The section decides the version, so choose it with care:
 
 - **Breaking**: code written for this version stops compiling, or a documented promise no longer holds. Makes the release a major one (2.0.0). Ask the owner before you write this.
+- A new breaking version of `sdl2`, `sdl3`, or `accesskit` is the one exception ([decision 3](docs/decisions/0003-outside-types-follow-their-own-versions.md)): it goes under **Changed**, in an entry that starts with `Breaking change:` and names the crate and what to do.
 - **Added**: something new. Makes it a minor one (1.1.0).
 - **Changed**: something that worked behaves differently, even when the old behavior was a bug, if a correct program could notice. Makes it a minor one. The entry says what to do about it.
 - **Fixed**: a bug that nobody could rely on. A patch (1.0.1) when the release holds nothing larger.

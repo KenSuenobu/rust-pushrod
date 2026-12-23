@@ -88,6 +88,23 @@ Crates whose types appear in Pushrod's API are re-exported: `pushrod::regex` (fo
 `Rule::Pattern`), `pushrod::accesskit` (with the `accesskit` feature), `pushrod_sdl2::sdl2`,
 and `pushrod_sdl3::sdl3`. Use them, and your types always match Pushrod's.
 
+### Types that aren't Pushrod's
+
+The `sdl2`, `sdl3`, and `accesskit` crates are at 0.x and make breaking releases of their own. Pushrod
+stays current with them, so **their types are the one exception to the promise above: they may change
+in a minor release of Pushrod.** The changelog says so, under **Changed**, in an entry that starts with
+*Breaking change* and names the crate.
+
+This matters only when your program uses those types itself:
+
+- **You draw with SDL directly,** or pass SDL types to a backend. Take SDL from `pushrod_sdl2::sdl2` (or
+  `pushrod_sdl3::sdl3`) instead of naming the crate in your own `Cargo.toml`. You then always have the
+  version Pushrod has, though a call that SDL's crate changed still needs a change in your code.
+- **You use `AccessUpdate::to_accesskit`.** Take AccessKit from `pushrod::accesskit`, in the same way.
+- **You use neither.** Nothing changes for you: no type of theirs appears anywhere else.
+
+`regex` is at 1.x, and is part of the promise.
+
 ## Backends
 
 The `Backend` trait grows only through methods with default implementations. A backend written

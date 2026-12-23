@@ -48,6 +48,15 @@ The section says what someone who uses Pushrod notices, and it decides the versi
 | **Fixed** | A bug is gone that nobody could rely on | Patch (1.0.1) |
 | **Examples, tests, and CI**, **Documentation and project** | Users of the crates notice nothing | Patch |
 
+A new breaking version of the `sdl2`, `sdl3`, or `accesskit` crate goes under **Changed**, not **Breaking**,
+in an entry that starts with *Breaking change* (see [Types that aren't Pushrod's](../stability-and-versioning.md#types-that-arent-pushrods)):
+
+```markdown
+### Changed
+
+- [#1234] Breaking change: `pushrod_sdl2::sdl2` is now sdl2 0.39. Only programs that use SDL's own types are affected [username]
+```
+
 `cargo semver-checks` finds code that would stop compiling. It can't see a change of behavior: only
 the person who writes the entry can.
 
