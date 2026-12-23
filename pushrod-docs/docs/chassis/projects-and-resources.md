@@ -162,9 +162,10 @@ The **Project** menu adds, renames, copies, and deletes resources, and copies th
 | Command | Works on | What it does |
 |---|---|---|
 | **Add Form…** … **Add File…** | the project | Asks for a name, then adds an empty resource of that kind and selects it. A form is an empty 640 by 480 panel. An icon shows the first image, so add an image first. |
+| **Add Derived Form…** | the open form | Asks for a name, then adds a form derived from the open form: it shows the open form's widgets, follows its changes, and adds its own. See [Form inheritance](./designing-forms.md#form-inheritance). |
 | **Rename…** (**F2**) | the entry selected in the drawer | Asks for the new name, starting from the old one. |
 | **Duplicate** | the selected entry | Adds a copy named `<name>Copy` (or `<NAME>_COPY` for a name in capitals, then `…Copy2` and so on). A form's copy has the same widgets and widget IDs, and no handler file. |
-| **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon or a widget shows, an icon a widget shows, or a string an alert or a widget uses, cannot be deleted; the status bar names what uses it, and for a string a warning lists every user (see [The string table](#the-string-table)). |
+| **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon or a widget shows, an icon a widget shows, a string an alert or a widget uses, or a form another form derives from, cannot be deleted; the status bar names what uses it, and for a string a warning lists every user (see [The string table](#the-string-table)). |
 | **Copy ID Constant** | the selected entry | Puts its generated constant on the clipboard, such as `ids::images::LOGO` or `ids::forms::CONTACT_DIALOG`, and says so in the status bar. |
 
 ![The name prompt: Rename form ContactDialog, with PersonDialog typed in the field and the OK and Cancel buttons](/img/screenshots/chassis-rename-prompt.png)

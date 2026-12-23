@@ -42,6 +42,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Orphaned Handlers… | Form | | | | a form is open ([Orphaned handlers](./events-and-code.md#orphaned-handlers)) |
 | Recipes… | Form | | | | a form is open; also the **Recipes…** button on the Code tab ([Handler recipes](./handler-recipes.md)) |
 | Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File… | Project | | | | a project is open |
+| Add Derived Form… | Project | | | | a form is open ([Form inheritance](./designing-forms.md#form-inheritance)) |
 | Rename… | Project | | **F2** | **F2** | a resource is selected in the project drawer |
 | Duplicate, Delete Resource…, Copy ID Constant | Project | | | | a resource is selected in the project drawer |
 | Generate Code | Project | | | | a project is open |

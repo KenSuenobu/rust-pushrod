@@ -594,6 +594,8 @@ pub fn save_project(
 /// or deleted since the last save bring their files along first (see
 /// [`form_files`](super::form_files)): a renamed form's handler file, its `mod` line, and its
 /// references in `src/main.rs` follow the new name, and wiring no longer generated is removed.
+/// Every form derived from another is brought up to date with its base first
+/// ([`inheritance::sync`](crate::designer::inheritance::sync)).
 ///
 /// # Arguments
 ///
@@ -617,6 +619,11 @@ pub fn save_project_with_code(
     code: &[CodeEdit],
     registry: &WidgetRegistry,
 ) -> Result<Vec<PathBuf>, ProjectError> {
+    let mut file = file;
+
+    // Every derived form is saved up to date with its base.
+    crate::designer::inheritance::sync(&mut file, None);
+
     let changes = project
         .resource_file()
         .map(|saved| form_changes(saved, &file))

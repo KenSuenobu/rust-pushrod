@@ -27,6 +27,8 @@
 //!   its events has a handler function in the form's code (the same test as the Events tab's
 //!   count).  [`show`] runs again whenever the inspector refreshes or the form changes, so a
 //!   triangle appears when a handler is added and disappears when it is removed.
+//! * **With the inheritance marks.**  The same pass keeps the squares that mark a derived
+//!   form's inherited widgets ([`inheritance`]), so both kinds stay over the form.
 //! * **Not in a running form.**  The triangles belong to the design surface, so a form that is
 //!   run or previewed does not show them.
 //!
@@ -47,6 +49,7 @@ use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 
 use crate::app::{self, ChassisState};
+use crate::designer::inheritance::{self, InheritedMarker};
 use crate::designer::surface::clear_layer;
 use crate::inspector::events;
 
@@ -156,7 +159,7 @@ impl Widget for CodeMarker {
     }
 }
 
-/// Returns the markers on a surface.
+/// Returns the markers on a surface: the code indicators and the inheritance marks.
 ///
 /// # Arguments
 ///
@@ -165,14 +168,40 @@ impl Widget for CodeMarker {
 ///
 /// # Returns
 ///
-/// The IDs of the content's [`CodeMarker`]s, in drawing order.
+/// The IDs of the content's [`CodeMarker`]s and [`InheritedMarker`]s, in drawing order.
 fn markers(cache: &WidgetCache, content: WidgetId) -> Vec<WidgetId> {
     cache
         .children_of(content)
         .iter()
         .copied()
-        .filter(|&id| cache.get_as::<CodeMarker>(id).is_some())
+        .filter(|&id| {
+            cache.get_as::<CodeMarker>(id).is_some()
+                || cache.get_as::<InheritedMarker>(id).is_some()
+        })
         .collect()
+}
+
+/// Says whether a marker on the surface is the one wanted at a place.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `id` - The marker.
+/// * `wanted` - The marker wanted: its place, and for an inheritance mark whether it is hollow
+///   (`None` for a code indicator).
+///
+/// # Returns
+///
+/// `true` when the marker is of the wanted kind, at the wanted place.
+fn is_wanted(cache: &WidgetCache, id: WidgetId, wanted: &(Point, Option<bool>)) -> bool {
+    let kind = match wanted.1 {
+        None => cache.get_as::<CodeMarker>(id).is_some(),
+        Some(hollow) => cache
+            .get_as::<InheritedMarker>(id)
+            .is_some_and(|marker| marker.overridden() == hollow),
+    };
+
+    kind && cache.get(id).is_some_and(|m| m.get_origin() == wanted.0)
 }
 
 /// Works out where the markers go: the upper right-hand corner of each visible widget of the
@@ -227,14 +256,22 @@ pub fn places(cache: &WidgetCache, state: &ChassisState) -> Vec<Point> {
 /// * `state` - The application state.
 pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
     let content = state.ids.surface.content;
-    let wanted = places(cache, state);
+    let wanted: Vec<(Point, Option<bool>)> = places(cache, state)
+        .into_iter()
+        .map(|at| (at, None))
+        .chain(
+            inheritance::places(cache, state)
+                .into_iter()
+                .map(|(at, hollow)| (at, Some(hollow))),
+        )
+        .collect();
     let current = markers(cache, content);
     let last = cache.children_of(content).len();
     let unchanged = current.len() == wanted.len()
         && current
             .iter()
             .zip(&wanted)
-            .all(|(&id, &at)| cache.get(id).is_some_and(|m| m.get_origin() == at))
+            .all(|(&id, wanted)| is_wanted(cache, id, wanted))
         // Still over the form: they are the last children.
         && current.iter().enumerate().all(|(n, &id)| {
             cache.stacking_index(id) == Some(last - current.len() + n)
@@ -248,7 +285,10 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
         let _ = cache.remove(id);
     }
 
-    for at in wanted {
-        cache.add_child(content, Box::new(CodeMarker::new(at)));
+    for (at, hollow) in wanted {
+        match hollow {
+            None => cache.add_child(content, Box::new(CodeMarker::new(at))),
+            Some(hollow) => cache.add_child(content, Box::new(InheritedMarker::new(at, hollow))),
+        };
     }
 }

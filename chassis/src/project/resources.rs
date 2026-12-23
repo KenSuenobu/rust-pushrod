@@ -596,7 +596,8 @@ pub fn duplicate(
 /// image ([`images::widget_users`](crate::editors::images::widget_users)), the widgets that show
 /// an icon ([`icons::widget_users`](crate::editors::icons::widget_users)), and the alerts whose
 /// title, message, or buttons are a string and the widgets whose properties refer to it
-/// ([`strings::widget_users`](crate::editors::strings::widget_users)).
+/// ([`strings::widget_users`](crate::editors::strings::widget_users)), and the forms derived
+/// from a form ([`inheritance::derived_users`](crate::designer::inheritance::derived_users)).
 ///
 /// # Arguments
 ///
@@ -606,7 +607,8 @@ pub fn duplicate(
 ///
 /// # Returns
 ///
-/// The users' descriptions, such as `icon APP_ICON` or `widget OK_BUTTON (text)`; empty when
+/// The users' descriptions, such as `icon APP_ICON`, `widget OK_BUTTON (text)`, or
+/// `form OrderDialog`; empty when
 /// nothing uses it.
 pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
     let Some(id) = id_of(file, kind, name) else {
@@ -634,6 +636,7 @@ pub fn users(file: &FormFile, kind: ResourceKind, name: &str) -> Vec<String> {
             .chain(crate::editors::images::widget_users(file, name))
             .collect(),
         ResourceKind::Icons => crate::editors::icons::widget_users(file, name),
+        ResourceKind::Forms => crate::designer::inheritance::derived_users(file, id),
         ResourceKind::Strings => res
             .alerts
             .iter()

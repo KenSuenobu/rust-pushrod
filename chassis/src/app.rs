@@ -461,6 +461,10 @@ pub struct ChassisState {
     pub arrangeable: usize,
     /// The widgets Copy or Cut last put on the clipboard, which Paste adds; `None` until then.
     pub clipboard: Option<Clipboard>,
+    /// The resource file as form inheritance last brought it up to date, so the next edit can
+    /// tell a changed inherited widget (an override) from a changed base
+    /// ([`inheritance::sync`](crate::designer::inheritance::sync)); `None` with no project.
+    pub inherited: Option<crate::designer::inheritance::Snapshot>,
     /// What Tab Order mode remembers between clicks.
     pub tab_order: TabOrderState,
     /// The insertion bar shown over a layout, and whether the form's own layout is selected.
@@ -776,6 +780,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         confirming: false,
         arrangeable: 0,
         clipboard: None,
+        inherited: None,
         tab_order: TabOrderState::default(),
         layouts: LayoutState::default(),
         properties,
@@ -1748,7 +1753,17 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
         .resource_path()
         .and_then(Path::file_name)
         .map(|n| n.to_string_lossy().into_owned());
-    let resources = project.resource_file().cloned();
+    let mut resources = project.resource_file().cloned();
+
+    // Derived forms start up to date with their bases, even if a base was changed elsewhere.
+    if let Some(file) = resources.as_mut() {
+        crate::designer::inheritance::sync(file, None);
+    }
+
+    state.inherited = resources
+        .as_ref()
+        .map(crate::designer::inheritance::Snapshot::of);
+
     let form = resources.as_ref().and_then(|file| {
         file.forms.first().map(|entry| OpenForm {
             name: entry.name.clone(),
@@ -1881,6 +1896,12 @@ pub(crate) fn count_widgets(file: &FormFile, root: u32) -> usize {
 /// * `host` - The engine or a `Ui` handle.
 /// * `modified` - There are changes that are not saved.
 pub fn set_modified(state: &mut ChassisState, host: &mut impl CommandHost, modified: bool) {
+    // Forms derived from the one just changed follow it, and a change to an inherited widget
+    // becomes an override.
+    if modified {
+        crate::designer::inheritance::sync_state(state, host.widgets());
+    }
+
     state.status.modified = modified && state.project.is_some();
     refresh(host, state);
 

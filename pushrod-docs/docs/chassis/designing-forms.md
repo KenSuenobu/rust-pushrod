@@ -319,6 +319,47 @@ flowchart LR
     window -->|close| designer[Back to the designer]
 ```
 
+## Form inheritance
+
+Dialogs in one application often share a frame: a title area, a logo, a row of **OK** and **Cancel** buttons. Draw the frame once, on a **base form**, and derive the dialogs from it. Each derived form shows the base's widgets and adds its own, and changing the base changes every form derived from it.
+
+1. **Open the base form** in the designer, such as `BaseDialog`.
+2. **Choose Project ▸ Add Derived Form…** and type the new form's name, such as `OrderDialog`. The prompt is titled `Add form derived from BaseDialog`, and **OK** is enabled once the name is a form name no other form has.
+3. **The new form opens with the base's widgets on it**, each with the same name, place, size, and properties as on the base. Add your own widgets as on any form.
+
+- **Inherited widgets are marked.** Each one has a small gray square in its upper left-hand corner: filled while the widget follows the base, hollow once you've overridden one of its properties. The base form itself, and your own widgets, have no square. The square belongs to the designer: a running or previewed form doesn't show it.
+- **The base keeps them up to date.** Change the base (move a button, change its text, add a widget, delete one) and every derived form follows. A widget the base no longer has leaves the derived forms; your own widgets inside it move onto the form, where they were on the screen.
+- **Overrides survive base changes.** Inherited widgets are locked to the base until you change them. Change a property of an inherited widget (its text, its place, its name) and that property becomes an **override**: the base no longer changes it, but it still changes the widget's other properties. Set the property back to the base's value, or undo the change, and the override goes: the base changes it again.
+- **Inherited widgets can't be deleted or cut** on the derived form. The status bar reads `Inherited widgets belong to the base form: delete them there`. Copying one is fine: the pasted copy is the form's own widget.
+- **A base form can't be deleted** while a form derives from it. **Delete Resource…** says which forms do, such as `BaseDialog is used by form OrderDialog`.
+- **A derived form can be a base too.** A form derived from `OrderDialog` shows `BaseDialog`'s widgets, `OrderDialog`'s own widgets, and its own.
+- **Names stay unique on each form.** An inherited widget has its base widget's name. If the base gains a widget with the name of one of your own, the inherited one gets the first free number, such as `HelpButton2`.
+
+### What is stored
+
+A derived form is a whole form in the resource file, so Pushrod loads it, and the generated code builds it, like any other form. Three named properties, which Pushrod's form loader ignores, tie it to its base:
+
+| Property | On | Holds |
+|---|---|---|
+| `chassis.base` | the derived form's root | the base form's stable ID |
+| `chassis.inherits` | each inherited widget | the object number of the base's widget it copies |
+| `chassis.overrides` | an inherited widget with overrides | the overridden properties, separated by commas, such as `text,x` |
+
+- **The base is built first.** In every container, the inherited widgets come before the derived form's own, in the base's order, so the form loader and the generated code build the base's widgets first and yours on top of them.
+- **Saved up to date.** Chassis brings every derived form up to date with its base when it opens a project and when it saves, so the saved resource file and the generated code always match the base.
+- **Each form has its own ID constants.** The derived form's module of generated constants names its inherited widgets with the base's names, such as `ids::order_dialog::OK_BUTTON`, and its handlers live in its own handler file.
+
+```mermaid
+flowchart LR
+    base[Base form] -->|every edit, undo, redo, and Save| sync[Derived forms brought up to date]
+    sync --> copies[Inherited widgets: gray squares]
+    edit[Change an inherited widget] --> override[Override: hollow square]
+    override -->|kept| sync
+    own[Your own widgets] --> derived[Derived form]
+    copies --> derived
+    derived --> load[Form loader and generated code: base widgets first]
+```
+
 ## Accessibility and usability checks
 
 A form that works with the mouse can still fail people who use the keyboard or a screen reader. **Form ▸ Check Accessibility** finds the usual problems while you design, when they are cheapest to fix.

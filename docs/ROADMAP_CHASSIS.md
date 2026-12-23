@@ -976,15 +976,17 @@ Design surface, palette, drag and drop, selection, snapping, containers, layouts
 
 **Acceptance Criteria.**
 
-- Derived forms update when the base changes
-- Overrides survive base changes
-- Inherited widgets visibly marked
+- [x] Derived forms update when the base changes
+- [x] Overrides survive base changes
+- [x] Inherited widgets visibly marked
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 3.8 ([#185](https://github.com/KenSuenobu/rust-pushrod/issues/185)), 2.1 ([#164](https://github.com/KenSuenobu/rust-pushrod/issues/164)); Pushrod: Pushrod 6.11 [#154](https://github.com/KenSuenobu/rust-pushrod/issues/154) Resource kinds: strings, images, icons, files, menus, and alerts
 
 **Technical Stack.** Rust, Pushrod
 
 **Documentation.** `pushrod-docs/docs/chassis/designing-forms.md` ("Designing forms", Chassis group, update).
+
+**Status:** done (#220). `chassis/src/designer/inheritance.rs`: **Project ▸ Add Derived Form…** (`Command::AddDerivedForm`) asks for a name and adds a form derived from the open form (`derive_form`), as one undo step. A derived form holds a copy of each base widget, so Pushrod loads it and the generated code builds it as any form; named properties the loader ignores tie it to its base: `chassis.base` (the base form's ID) on its root, `chassis.inherits` (the base widget's object number) on each inherited widget, and `chassis.overrides` (the overridden properties) on an inherited widget that differs. In every container the inherited widgets come first, in the base's order, so the base is built first. `sync` runs after every edit, undo, and redo, on opening a project, and on Save: base changes reach every derived form (in base-first order, with cycles left alone), a property changed on an inherited widget since the last sync becomes an override and survives base changes, and one set back to the base's value stops being one; a widget the base lost leaves the derived form, whose own widgets inside it move to the form. Each inherited widget has a small flat gray square in its upper left-hand corner on the design surface, filled while it follows the base and hollow once overridden (`InheritedMarker`, drawn with the code indicators in `overlay.rs`). Inherited widgets cannot be deleted or cut, a pasted copy is the form's own, and a base form cannot be deleted while a form derives from it. Tests in `chassis/tests/inheritance.rs`. Docs: `pushrod-docs/docs/chassis/designing-forms.md` ("Form inheritance"), `projects-and-resources.md`, and `keyboard-shortcuts.md`.
 
 ### 3.11: Accessibility and usability checks
 
