@@ -31,7 +31,8 @@
 //! has written.
 //!
 //! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
-//! [`save_project`]).
+//! [`save_project`]).  [`windows`] says which forms open as separate windows and which one opens
+//! first.
 //!
 //! Every file is read and written through the project's [`ProjectStorage`] (see [`storage`]): a
 //! folder on disk ([`FolderStorage`]) or memory ([`MemoryStorage`]).  [`archive`] packs a whole
@@ -47,6 +48,7 @@ mod manifest;
 pub mod resources;
 pub mod storage;
 pub mod templates;
+pub mod windows;
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
@@ -64,6 +66,7 @@ pub use io::{
 pub use manifest::Package;
 pub use storage::{FolderStorage, MemoryStorage, ProjectStorage};
 pub use templates::Template;
+pub use windows::{FormRole, WindowPlan};
 
 /// The folder of handler files, relative to the project.
 pub const HANDLERS_DIR: &str = "src/forms";

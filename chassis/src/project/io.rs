@@ -56,7 +56,7 @@ use super::{HANDLERS_DIR, Project, ProjectError, form_module};
 use crate::codegen::create_main;
 
 /// The Pushrod release a new project depends on: the one Chassis is built with.
-pub const PUSHROD_VERSION: &str = "1.0.77";
+pub const PUSHROD_VERSION: &str = "1.0.78";
 
 /// The name of the form a new project starts with.
 pub const FIRST_FORM: &str = "MainWindow";
@@ -486,6 +486,8 @@ pub fn new_project_in(
 
     let manifest = Path::new("Cargo.toml");
     let mut text = manifest_text(name);
+
+    text.push_str(&template.settings());
 
     if own_workspace {
         text.push_str(OWN_WORKSPACE);

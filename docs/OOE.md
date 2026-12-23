@@ -563,7 +563,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 227 | ✅ [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) | 6.4 · `chassis` | ? | S | Project templates |
 | 228 | ⬜ [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) | 7.4 · `chassis` | ? | M | Packaging and releases |
 | 229 | ⬜ [#216](https://github.com/KenSuenobu/rust-pushrod/issues/216) | 1.6 · `chassis` | ? | M | Find in project |
-| 230 | ⬜ [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) | 1.7 · `chassis` | ? | L | Multiple windows per project |
+| 230 | ✅ [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) | 1.7 · `chassis` | ? | L | Multiple windows per project |
 | 231 | ⬜ [#218](https://github.com/KenSuenobu/rust-pushrod/issues/218) | 2.9 · `chassis` | ? | L | Localization |
 | 232 | ⬜ [#219](https://github.com/KenSuenobu/rust-pushrod/issues/219) | 2.10 · `chassis` | ? | M | Source control status |
 | 233 | ⬜ [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) | 3.10 · `chassis` | ? | XL | Visual form inheritance |
@@ -4544,8 +4544,8 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] A project with two windows builds and runs both
-- [ ] Startup window configurable
+- [x] A project with two windows builds and runs both
+- [x] Startup window configurable
 
 ### Step 231: Localization
 

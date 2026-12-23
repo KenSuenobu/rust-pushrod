@@ -54,6 +54,57 @@ for form in project.forms() {
 
 Every file is read and written through the project's storage: a folder on disk for `Project::load`, or any storage, such as memory, for `Project::load_from`. See [Project storage](project-storage.md).
 
+## Windows and dialogs
+
+A form is either a **window**, a separate operating-system window with its own engine, or a **dialog**, shown inside a window (with `Ui::open_modal`, for example). Two settings in `Cargo.toml` say which forms are windows and which one opens when the application starts:
+
+```toml
+[package.metadata.chassis]
+resources = "demo.prsc"
+windows = ["MainWindow", "Palette"]
+startup = "MainWindow"
+```
+
+| Setting | Meaning | Without it |
+|---|---|---|
+| `windows` | The forms that open as separate windows, as a list of form names. Every other form is a dialog. | The first form is the only window, and `src/main.rs` opens it. |
+| `startup` | The window that opens first; it must be one of `windows`. | The first form named in `windows`. |
+
+Chassis reads these settings and never writes `Cargo.toml`; edit them by hand. The **Two windows** template ([Start from a template](./getting-started.md#start-from-a-template)) starts with both set.
+
+When `windows` is set, code generation also writes `src/generated/windows.rs`. It holds:
+
+| Item | What it does |
+|---|---|
+| `WINDOWS`, `STARTUP` | The window forms' IDs, and the one that opens first. |
+| `is_window(form)` | Whether a form opens as a window of its own. |
+| `window(form)` | Builds a window's engine: the form loaded, its handlers wired, and the light gray background of the designer. |
+| `App` | The application: `App::new(state)`, then `open_window(form)` for each window to open, then `run()` until the last window closes. |
+| `open_window(ui, form)` | Opens a window from a handler, after the handler returns. |
+
+Every window shares the one `AppState`. The startup window takes the package's name as its title, and every other window its form's name. A window opens by its form ID:
+
+```rust
+// src/main.rs
+let mut app = generated::windows::App::new(AppState::default())?;
+
+app.open_window(generated::windows::STARTUP)?;
+app.run();
+
+// a handler in src/forms/main_window.rs
+windows::open_window(ui, ids::forms::PALETTE)?;
+```
+
+```mermaid
+flowchart LR
+    settings["Cargo.toml: windows, startup"] --> plan[Project::window_plan]
+    plan --> generated[src/generated/windows.rs]
+    generated --> app["App::open_window(form ID)"]
+    app --> engine[A new engine per window]
+```
+
+A setting that names a form the resource file does not have, names a form twice, or a `startup` that is not one of the windows stops code generation; `chassis check` reports it. Renaming a form in the designer does not change `Cargo.toml`, so rename it there too.
+
 ## The project drawer
 
 The **Project** section at the top of the window's left drawer shows everything in the resource file, one double-click from its editor.
