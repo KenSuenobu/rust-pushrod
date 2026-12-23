@@ -284,3 +284,26 @@ fn root_of(state: &ChassisState) -> std::path::PathBuf {
 fn project_without_git() -> (TempDir, Project) {
     project()
 }
+
+#[test]
+fn an_edit_marks_the_form_without_a_save() {
+    let (_dir, project) = project();
+    let form = first_form(&project);
+
+    commit_all(project.root());
+
+    let (mut engine, mut state) = start();
+
+    app::set_project(&mut state, &mut engine, project);
+
+    let handler = root_of(&state)
+        .join("src/forms")
+        .join(format!("{}.rs", chassis::project::form_module(&form)));
+
+    std::fs::write(&handler, "// edited\n").unwrap();
+
+    // The editors report each change through `set_modified`; the mark follows with no Save.
+    app::set_modified(&mut state, &mut engine, true);
+
+    assert_eq!(shown(&mut engine, &state).1, format!("{form}  M"));
+}

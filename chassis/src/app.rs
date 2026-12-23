@@ -1765,7 +1765,8 @@ pub(crate) fn count_widgets(file: &FormFile, root: u32) -> usize {
 }
 
 /// Notes whether the resource file has unsaved changes, in the window title and the status bar.
-/// The editors call it with `true` after each change.
+/// The editors call it with `true` after each change, which also reads the Git status again
+/// ([`refresh_vcs`]).
 ///
 /// # Arguments
 ///
@@ -1775,6 +1776,11 @@ pub(crate) fn count_widgets(file: &FormFile, root: u32) -> usize {
 pub fn set_modified(state: &mut ChassisState, host: &mut impl CommandHost, modified: bool) {
     state.status.modified = modified && state.project.is_some();
     refresh(host, state);
+
+    // Every edit, undo and redo of the resource file passes here, so the Git marks follow it.
+    if state.status.modified {
+        refresh_vcs(state, host);
+    }
 }
 
 /// Saves the open project: writes the resource file and the handler code edited in the Code tab,
