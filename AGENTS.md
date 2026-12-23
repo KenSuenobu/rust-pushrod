@@ -25,9 +25,7 @@ CI fails when code changes without a new entry under `## [Unreleased]`. Changes 
 
 **A release** is a pull request of its own, and only when the owner asks for it. Merging it to `main` publishes to crates.io, which can't be undone.
 
-- Run `git fetch --tags`, then `python3 scripts/prepare_release.py`. It picks the version from the entries and writes it everywhere. Don't edit versions by hand.
-- Run `python3 scripts/check_release.py --tag vX.Y.Z` and `cargo test --workspace`; both must pass.
-- Name the pull request `Release X.Y.Z`.
+- The owner runs `./release.sh`. It picks the version from the entries, writes it everywhere (`scripts/prepare_release.py`), and opens the pull request `Release X.Y.Z`. Never run it, or edit versions by hand, unless the owner asks.
 
 ## When work completes
 

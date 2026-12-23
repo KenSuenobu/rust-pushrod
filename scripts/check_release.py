@@ -64,7 +64,7 @@ SECTION_LEVELS = {
 }
 # Changes only to these need no changelog entry.
 EXEMPT_DIRECTORIES = (".github/", "docs/", "pushrod-docs/", "scripts/")
-EXEMPT_SUFFIXES = (".md",)
+EXEMPT_SUFFIXES = (".md", "release.sh")
 REQUIRED_FIELDS = ["description", "license", "repository", "homepage", "documentation", "readme"]
 
 

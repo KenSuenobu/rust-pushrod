@@ -13,8 +13,8 @@ script turns what is waiting there into a release:
    when the release is a major one).
 4. The entries move under `## [X.Y.Z] - <today>`, below an empty `## [Unreleased]`.
 
-It changes files and nothing else: it doesn't commit, push, or publish. Merging the pull request
-with these changes publishes the release (.github/workflows/release.yml).
+It changes files and nothing else: it doesn't commit, push, or publish. `./release.sh` runs it and
+opens the pull request; merging that publishes the release (.github/workflows/release.yml).
 
 Usage:
     python3 scripts/prepare_release.py                  (the version the entries need)
@@ -201,7 +201,7 @@ def plan(root, level, date):
 
 
 def main():
-    """Prepares the release and prints what to do next.
+    """Prepares the release and prints the new versions.
 
     Returns:
         The exit status: 0 when the files are ready, 1 otherwise.
@@ -225,9 +225,7 @@ def main():
     for path, text in files.items():
         with open(os.path.join(root, path), "w", encoding="utf-8", newline="") as file:
             file.write(text)
-    print(f"{len(files)} files changed. Read the {version} section of CHANGELOG.md, run")
-    print(f"`python3 scripts/check_release.py --tag v{version}` and `cargo test --workspace`,")
-    print(f"and open a pull request named `Release {version}`. Merging it publishes the release.")
+    print(f"{len(files)} files changed for {version}")
     return 0
 
 

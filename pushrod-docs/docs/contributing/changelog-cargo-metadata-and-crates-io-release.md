@@ -132,7 +132,7 @@ to `main` publishes it; no one tags or publishes anything by hand.
 
 ```mermaid
 flowchart TD
-  tickets[Tickets merge, each with an entry under Unreleased] --> prepare[prepare_release.py picks the version]
+  tickets[Tickets merge, each with an entry under Unreleased] --> prepare[release.sh picks the version]
   prepare --> pr[Pull request: Release X.Y.Z]
   pr --> merge[Merge to main]
   merge --> new{Is the version already on crates.io?}
@@ -156,13 +156,13 @@ flowchart TD
   dry -- fails --> stop
 ```
 
-1. **Run** `git fetch --tags`, then `python3 scripts/prepare_release.py`. It works out the version
+1. **Run** `./release.sh` on an up-to-date `main`. It works out the version
    from the sections waiting under `## [Unreleased]`, writes it to the four crates and everything
    that names them, moves the version of Chassis and of the other crates that changed, and puts the
-   entries under `## [X.Y.Z] - YYYY-MM-DD`. `--dry-run` only prints the versions, and `--level`
-   asks for a larger release than the entries need.
-2. **Read** the new section of `CHANGELOG.md` as someone who uses Pushrod would, and open a pull
-   request named `Release X.Y.Z`.
+   entries under `## [X.Y.Z] - YYYY-MM-DD`. `./release.sh --dry-run` only prints the versions, and
+   `--level minor` (or `major`) asks for a larger release than the entries need.
+2. **Read** the notes it shows as someone who uses Pushrod would. Answer `y`, and it opens a pull
+   request named `Release X.Y.Z`. Any other answer puts everything back.
 3. **Merge** once CI passes.
 4. The [Release workflow](https://github.com/KenSuenobu/rust-pushrod/blob/main/.github/workflows/release.yml)
    runs on every push to `main`. It asks crates.io whether `pushrod` at the crate version exists.

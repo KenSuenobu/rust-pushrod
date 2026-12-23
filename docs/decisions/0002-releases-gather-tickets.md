@@ -13,6 +13,7 @@ Every ticket was a release of its own, with a new patch number even for a featur
 - **Major** when something breaks, **minor** for a feature or a change that a correct program could notice, **patch** for fixes alone.
 - **Before a release, the maintainer decides,** by asking whether a correct program could notice. The changelog section of each entry records the answer, and `scripts/prepare_release.py` reads the version from it.
 - **After a release, the person whose program broke is right about what broke.** They report it, and the maintainer judges how serious it is and releases a fix.
+- **A major release is for a change in fundamentals,** such as replacing events with callbacks. Theming and other additions are minor. What counts is how much a user has to change, not how much of Pushrod did.
 - A user who wants no surprises pins the version (`"=1.1.0"`). The documentation says how.
 
 ## Why
@@ -27,7 +28,7 @@ Every ticket was a release of its own, with a new patch number even for a featur
 ## What it costs
 
 - A finished ticket waits up to a week to reach crates.io. An urgent fix doesn't wait, but it takes along whatever else has merged.
-- Somebody has to make the release. `scripts/prepare_release.py` does the writing.
+- Somebody has to make the release. The owner runs `./release.sh` when he wants one.
 - Choosing the section is a judgement. CI can check that an entry is there, and that the version is large enough for it, but not that the section is right.
 
 ## How hard it is to undo

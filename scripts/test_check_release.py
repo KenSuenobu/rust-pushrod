@@ -209,7 +209,7 @@ class CheckPullRequestTest(unittest.TestCase):
 
     def test_documentation_ci_and_scripts_need_no_entry(self):
         changed = ["AGENTS.md", "docs/OOE.md", "pushrod-docs/package.json", ".github/a.yml",
-                   "scripts/a.py", "pushrod-widgets/README.md"]
+                   "scripts/a.py", "pushrod-widgets/README.md", "release.sh"]
         self.assertEqual(self.check(changed, "1.0.1", self.EMPTY, self.EMPTY), [])
 
     def test_code_without_an_entry_fails(self):
