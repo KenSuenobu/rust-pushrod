@@ -123,6 +123,7 @@ use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
 use crate::designer::breadcrumb;
+use crate::designer::checks_panel::{self, ChecksPanelIds, ChecksState};
 use crate::designer::context_menu;
 use crate::designer::from_struct::StructInfo;
 use crate::designer::from_struct_dialog::{self, FromStructIds};
@@ -382,6 +383,8 @@ pub struct WindowIds {
     pub output: OutputPanelIds,
     /// The search panel, over the output panel while **Find in Project…** shows it.
     pub search: SearchPanelIds,
+    /// The checks panel, over the output panel while **Check Accessibility** shows it.
+    pub checks: ChecksPanelIds,
     /// The status bar.
     pub status_bar: WidgetId,
     /// The command palette, hidden until **Ctrl+Shift+P** opens it.
@@ -490,6 +493,8 @@ pub struct ChassisState {
     pub language_items: Vec<WidgetId>,
     /// The search panel's query and results.
     pub search: SearchState,
+    /// The problems the checks panel lists.
+    pub checks: ChecksState,
 }
 
 impl ChassisState {
@@ -680,6 +685,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let output = output_panel::build(engine, workspace.output);
     // After the output panel, so it is drawn over it.
     let search_panel = search::build(engine, workspace.output);
+    let checks_panel = checks_panel::build(engine, workspace.output);
 
     if let Some(stop) = action_of(Command::Stop) {
         engine.bind_widget(stop, output.stop);
@@ -746,6 +752,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             menus: menus_editor,
             output,
             search: search_panel,
+            checks: checks_panel,
             status_bar,
             palette,
             name_prompt,
@@ -794,6 +801,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         recent_items,
         language_items,
         search: SearchState::default(),
+        checks: ChecksState::default(),
     };
 
     refresh(engine, &state);
@@ -841,6 +849,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     build::connect(engine);
     build::errors::connect(engine, state.ids.output.errors);
     search::connect(engine, state.ids.search);
+    checks_panel::connect(engine, state.ids.checks);
     context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
@@ -867,13 +876,19 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             }
             Command::ToggleOutput => {
                 state.last_command = Some(command);
-                // The output, not the search, shows when the pane opens again.
+                // The output, not the search or the checks, shows when the pane opens again.
                 search::hide(state, ui.widgets());
+                checks_panel::hide(state, ui.widgets());
                 output_panel::toggle(ui.widgets(), &state.ids.workspace);
             }
             Command::FindInProject => {
                 state.last_command = Some(command);
+                checks_panel::hide(state, ui.widgets());
                 search::open(state, ui);
+            }
+            Command::CheckAccessibility => {
+                state.last_command = Some(command);
+                checks_panel::open(state, ui);
             }
             Command::Run => {
                 state.last_command = Some(command);

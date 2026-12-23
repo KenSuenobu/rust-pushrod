@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#221] Chassis checks forms for missing labels, Tab order gaps, duplicate mnemonics, dialogs without default or cancel buttons, and tiny controls, in a checks panel and in `chassis check` [kenji]
+
 ### Examples, tests, and CI
 
 - [0] The memory check (Miri) passes again: the translations test that writes a file is skipped there, like the others that do [kenji]
