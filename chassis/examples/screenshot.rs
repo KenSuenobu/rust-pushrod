@@ -46,37 +46,37 @@
 //! file, with its settings in the inspector.
 //!
 //! ```text
-//! cargo run -p chassis --example screenshot -- chassis-window.png
-//! cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
-//! cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
-//! cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
-//! cargo run -p chassis --example screenshot -- chassis-code-tab.png --code
-//! cargo run -p chassis --example screenshot -- chassis-new-project.png --new
-//! cargo run -p chassis --example screenshot -- chassis-unsaved-changes.png --unsaved
-//! cargo run -p chassis --example screenshot -- chassis-project-menu.png --menu 4
-//! cargo run -p chassis --example screenshot -- chassis-rename-prompt.png --rename
-//! cargo run -p chassis --example screenshot -- chassis-strings-editor.png --strings
-//! cargo run -p chassis --example screenshot -- chassis-string-in-use.png --string-in-use
-//! cargo run -p chassis --example screenshot -- chassis-strings-languages.png --languages
-//! cargo run -p chassis --example screenshot -- chassis-preview-language.png --preview-language
-//! cargo run -p chassis --example screenshot -- chassis-images-editor.png --images
-//! cargo run -p chassis --example screenshot -- chassis-icons-editor.png --icons
-//! cargo run -p chassis --example screenshot -- chassis-files-editor.png --files
-//! cargo run -p chassis --example screenshot -- chassis-name-refused.png --name
-//! cargo run -p chassis --example screenshot -- chassis-keep-handlers.png --delete
-//! cargo run -p chassis --example screenshot -- chassis-orphaned-handlers.png --orphans
-//! cargo run -p chassis --example screenshot -- chassis-output.png --code --output
-//! cargo run -p chassis --example screenshot -- chassis-recipes.png --recipes
-//! cargo run -p chassis --example screenshot -- chassis-find-in-project.png --search
-//! cargo run -p chassis --example screenshot -- chassis-dragging.png --dragging
-//! cargo run -p chassis --example screenshot -- chassis-layout.png --layout
-//! cargo run -p chassis --example screenshot -- chassis-layout-insert.png --inserting
-//! cargo run -p chassis --example screenshot -- chassis-sample-data.png --sample-data
-//! cargo run -p chassis --example screenshot -- chassis-from-struct.png --from-struct
-//! cargo run -p chassis --example screenshot -- chassis-tutorial-create.png --tutorial create
-//! cargo run -p chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
-//! cargo run -p chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
-//! cargo run -p chassis --example screenshot -- chassis-tutorial-run.png --tutorial run
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-window.png
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-edit-menu.png --menu 1
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-no-inspector.png --no-inspector
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-command-palette.png --palette
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-code-tab.png --code
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-new-project.png --new
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-unsaved-changes.png --unsaved
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-project-menu.png --menu 4
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-rename-prompt.png --rename
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-strings-editor.png --strings
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-string-in-use.png --string-in-use
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-strings-languages.png --languages
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-preview-language.png --preview-language
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-images-editor.png --images
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-icons-editor.png --icons
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-files-editor.png --files
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-name-refused.png --name
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-keep-handlers.png --delete
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-orphaned-handlers.png --orphans
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-output.png --code --output
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-recipes.png --recipes
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-find-in-project.png --search
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-dragging.png --dragging
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-layout.png --layout
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-layout-insert.png --inserting
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-sample-data.png --sample-data
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-from-struct.png --from-struct
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-create.png --tutorial create
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-run.png --tutorial run
 //! ```
 
 mod designing;

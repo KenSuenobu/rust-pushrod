@@ -40,7 +40,7 @@ flowchart LR
 Run it, and read the times of each stage, with:
 
 ```text
-cargo test -p chassis --test sixty_seconds -- --nocapture
+cargo test -p pushrod-chassis --test sixty_seconds -- --nocapture
 ```
 
 In CI the same table is added to the job summary. An example:

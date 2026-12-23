@@ -620,7 +620,7 @@ fn headings_editors_and_entries() {
 
     for kind in ResourceKind::ALL {
         assert!(
-            std::path::Path::new(kind.icon()).is_file(),
+            pushrod::image_data::get(kind.icon()).is_some(),
             "{kind:?} has an icon"
         );
     }

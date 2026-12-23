@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-quiz --example make_resources
-//! cargo run -p chassis -- generate examples/chassis/quiz
+//! cargo run -p pushrod-chassis -- generate examples/chassis/quiz
 //! ```
 //!
 //! It saves the same widget tree a person builds in Chassis by dropping labels, a progress bar,

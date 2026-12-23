@@ -199,7 +199,7 @@ const LAYOUT_ICON: &str = "layout";
 /// The icon of a type Chassis does not know by name, such as one from another library.
 const WIDGET_ICON: &str = "widget";
 
-/// Returns the path of a palette icon.
+/// Returns the name a palette icon is drawn by.
 ///
 /// # Arguments
 ///
@@ -207,9 +207,10 @@ const WIDGET_ICON: &str = "widget";
 ///
 /// # Returns
 ///
-/// The path of the 16 by 16 image in `chassis/assets/palette`.
+/// The image store key of the 16 by 16 image embedded from `chassis/assets/palette` (see
+/// [`assets`](crate::assets)), such as `chassis:assets/palette/button.png`.
 pub fn icon_path(name: &str) -> String {
-    format!("{}/assets/palette/{name}.png", env!("CARGO_MANIFEST_DIR"))
+    crate::assets::key(&format!("palette/{name}.png"))
 }
 
 /// Turns a snake-case name into words with capitals.
@@ -244,7 +245,7 @@ pub struct PaletteEntry {
     pub name: String,
     /// The section it is listed in.
     pub category: Category,
-    /// The path of its 16 by 16 icon.
+    /// The image store key of its 16 by 16 icon (see [`icon_path`]).
     pub icon: String,
 }
 

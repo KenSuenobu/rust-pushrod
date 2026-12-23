@@ -11,6 +11,10 @@ Pushrod is published to crates.io as four crates: `pushrod`, `pushrod-widgets`,
 can't mix a core from one release with widgets from another. This page covers the changelog, the
 Cargo metadata, the checks that run on every pull request, and how a release is published.
 
+[Chassis](../chassis/overview.md) is published with them as `pushrod-chassis`, along with the
+three crates it needs: `pushrod-icons`, `pushrod-extra-widgets`, and `chassis-code-editor`. Each
+of these keeps a version of its own (see [Chassis and its crates](#chassis-and-its-crates)).
+
 ## The changelog
 
 Release notes are in [`CHANGELOG.md`](https://github.com/KenSuenobu/rust-pushrod/blob/main/CHANGELOG.md)
@@ -60,6 +64,26 @@ Some tests and the example of `pushrod-sdl3` are built from files of `pushrod-sd
 are tested against the same code and images. They need the repository: they don't build from the
 published package alone.
 
+### Chassis and its crates
+
+| Crate | What it is | Version |
+|---|---|---|
+| `pushrod-icons` | The bundled icon set | Its own; bumped when its code changes |
+| `pushrod-extra-widgets` | The extra widgets | Its own; bumped when its code changes |
+| `chassis-code-editor` | Chassis's code editor | Its own; bumped when its code changes |
+| `pushrod-chassis` | Chassis: the library `chassis` and the program `chassis` | Its own; bumped with every release |
+
+The name `chassis` on crates.io belongs to another crate, so the package is `pushrod-chassis`.
+Its `[lib]` and `[[bin]]` are still named `chassis`: `cargo install pushrod-chassis` installs
+`chassis`, and code that uses the library writes `use chassis::...`. Inside the workspace, refer
+to the package as `-p pushrod-chassis` (`cargo run -p pushrod-chassis`), and depend on it as
+`pushrod-chassis = { path = "..." }`.
+
+These crates carry the same metadata as the core crates, and ask for the core's version in every
+dependency on it. `check_release.py` checks both. A dev-dependency on a crate that is never
+published, such as Chassis's on `pushrod-showcase`, names a path only, so it is left out of the
+published package.
+
 `pushrod-doc-samples` has `publish = false`. It only compiles the documentation's code samples and
 is never published.
 
@@ -69,8 +93,8 @@ The **Release readiness** job in [CI](ci.md) runs four checks:
 
 | Check | What it catches |
 |---|---|
-| `python3 scripts/test_check_release.py` | Mistakes in the release check itself |
-| `python3 scripts/check_release.py` | Crates with different versions, a dependency between them that asks for an old version, missing or wrong metadata, a `readme` file that doesn't exist, or no `## [Unreleased]` section in the changelog |
+| `python3 scripts/test_check_release.py` and `python3 scripts/test_release_scripts.py` | Mistakes in the release check, the list of crates to publish, and the Chassis packaging |
+| `python3 scripts/check_release.py` | Crates with different versions, a dependency between them that asks for an old version, missing or wrong metadata (for Chassis and its crates too), a `readme` file that doesn't exist, or no `## [Unreleased]` section in the changelog |
 | `python3 scripts/check_release.py --base <commit>` | Code that changed without a higher version, or a new version with no `## [X.Y.Z]` section. Changes only to documentation (`*.md`, `docs/`, `pushrod-docs/`), CI (`.github/`), or `scripts/` need no bump, and Dependabot's pull requests are skipped |
 | `cargo publish --workspace --dry-run` | Anything crates.io would reject. It packages each crate as it would be uploaded, then builds the package on its own, without the rest of the repository |
 
@@ -96,13 +120,18 @@ flowchart TD
   new -- yes --> skip[Nothing to do]
   new -- no --> check[check_release.py --tag vX.Y.Z]
   check --> test[cargo test --workspace]
-  test --> dry[cargo publish --workspace --dry-run]
-  dry --> publish[cargo publish --workspace]
+  test --> which[unpublished_crates.py: the crates with a new version]
+  which --> dry[cargo publish -p ... --dry-run]
+  dry --> publish[cargo publish -p ...]
   publish --> core[pushrod]
   core --> widgets[pushrod-widgets]
   widgets --> sdl2[pushrod-sdl2]
   sdl2 --> sdl3[pushrod-sdl3]
-  sdl3 --> tag[Tag the commit vX.Y.Z]
+  sdl3 --> chassis[Chassis's crates, those with a new version]
+  chassis --> tag[Tag the commit vX.Y.Z]
+  tag --> release[GitHub release from the changelog section]
+  release --> builds[Chassis builds for Linux, macOS, Windows]
+  builds --> attach[Attached to the release]
   check -- fails --> stop[Nothing is published]
   test -- fails --> stop
   dry -- fails --> stop
@@ -117,21 +146,50 @@ flowchart TD
    runs on every push to `main`. It asks crates.io whether `pushrod` at the crate version exists.
    If it does (any merge that leaves the version alone), the workflow stops. If not, it runs
    `check_release.py --tag vX.Y.Z`, which stops the release unless the changelog has an
-   `## [X.Y.Z]` section, then the tests and the dry run, then `cargo publish --workspace`, and
-   finally tags the commit `vX.Y.Z` and starts the documentation site workflow again, so the
+   `## [X.Y.Z]` section, then the tests. `scripts/unpublished_crates.py` lists the crates whose
+   version crates.io doesn't have yet (the four core crates, and those of Chassis's crates that
+   were bumped), and only those go through the dry run and `cargo publish`. The workflow then tags
+   the commit `vX.Y.Z`, makes a GitHub release with the changelog section as its notes, builds
+   Chassis for each platform (see [Chassis builds](#chassis-builds)), and starts the documentation site workflow again, so the
    [web Showcase](../platforms/web.md#on-the-documentation-site) is rebuilt from that tag. It can also be started by hand (**Run workflow**), which
    retries a release that failed.
 5. **Check** that each crate's page on crates.io shows the new version, and that docs.rs has
    finished building its API reference (usually within an hour).
 
-`cargo publish --workspace` uploads the crates in dependency order: `pushrod`, then
-`pushrod-widgets`, then `pushrod-sdl2` and `pushrod-sdl3`. The backends come last because their tests
+`cargo publish` uploads the crates in dependency order: `pushrod`, then
+`pushrod-widgets`, then `pushrod-sdl2` and `pushrod-sdl3`, then `pushrod-icons`,
+`pushrod-extra-widgets`, `chassis-code-editor`, and `pushrod-chassis`. The backends come last because their tests
 and examples use `pushrod-widgets`, and crates.io rejects a crate whose dependencies, including
 dev-dependencies, aren't published yet.
 
 The workflow authenticates with the repository secret `CARGO_REGISTRY_TOKEN`, a crates.io API token
 with the *publish-new* and *publish-update* scopes. Only the Release workflow reads it. Pull
 requests never do.
+
+### Chassis builds
+
+The **Chassis build** jobs of the Release workflow build `chassis` in release mode on four
+runners, and attach the archive to the release:
+
+| Runner | Archive | The SDL libraries |
+|---|---|---|
+| `ubuntu-24.04` | `chassis-X.Y.Z-x86_64-linux.tar.gz` | From apt, copied into `lib/` |
+| `macos-15` | `chassis-X.Y.Z-aarch64-macos.tar.gz` | From Homebrew, copied into `lib/` |
+| `macos-15-intel` | `chassis-X.Y.Z-x86_64-macos.tar.gz` | From Homebrew, copied into `lib/` |
+| `windows-latest` | `chassis-X.Y.Z-x86_64-windows.zip` | The official VC development builds, `.dll` files beside `chassis.exe` |
+
+`scripts/package_chassis.py` does the packaging. It copies every library `chassis` loads into the
+archive, other than the ones each operating system always has: the C runtime, the display, audio,
+and GPU libraries on Linux, and `/usr/lib` and `/System` on macOS. It then points `chassis` at the
+copies (`patchelf` on Linux, `install_name_tool` and an ad hoc signature on macOS). Homebrew's SDL2
+is sdl2-compat, which opens SDL3 at run time, so on macOS SDL3 is packed too. Finally the script
+runs the packaged `chassis --help` and fails the job if it doesn't start, or if a library still
+comes from outside the archive. Try it on your own machine after a release build:
+
+```bash
+cargo build --release -p pushrod-chassis --bin chassis
+python3 scripts/package_chassis.py --binary target/release/chassis --version 0.0.0 --target test --out dist
+```
 
 ### Release plan
 
@@ -159,3 +217,8 @@ cargo publish -p pushrod-sdl2
 cargo publish -p pushrod-sdl3
 git tag v0.1.0 && git push origin v0.1.0
 ```
+
+Publish Chassis's crates the same way, in the order above, skipping any whose version is already
+on crates.io (`python3 scripts/unpublished_crates.py` lists the rest). If only a Chassis build
+failed, the crates and the release are already out: run the failed **Chassis build** job again
+from the workflow run's page.

@@ -1565,7 +1565,7 @@ CI and golden screenshots, documentation, the sample project, packaging.
 | 7.1 ([#197](https://github.com/KenSuenobu/rust-pushrod/issues/197)) | CI and golden screenshots | Build, test, and compare Chassis's own screens with goldens. | `chassis`, `chassis-mvp`, `parallelizable`, `quality`, `size/M` | Y | Y | M5 | M | `.github/workflows/ci.yml`, `chassis/tests/` |
 | 7.2 ([#198](https://github.com/KenSuenobu/rust-pushrod/issues/198)) | Chassis documentation | A Chassis section on the docs site with a start-to-finish tutorial. | `chassis`, `chassis-mvp`, `documentation`, `parallelizable`, `size/M` | Y | Y | M5 | M | `pushrod-docs/docs/chassis/` |
 | 7.3 ([#199](https://github.com/KenSuenobu/rust-pushrod/issues/199)) | Sample project: the Pushrod Showcase, rebuilt in Chassis | The Pushrod Showcase, designed in Chassis: every page a form, resizable, with fictional data only. | `chassis`, `chassis-mvp`, `example`, `parallelizable`, `size/L` | Y | Y | M5 | L | `examples/chassis-showcase/`, `pushrod-docs` |
-| 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)) | Packaging and releases | `cargo install chassis` and downloadable builds. | `chassis`, `chassis-v2`, `parallelizable`, `release`, `size/M` | Y | N | post | M | `chassis/Cargo.toml`, `.github/workflows/release.yml` |
+| 7.4 ([#206](https://github.com/KenSuenobu/rust-pushrod/issues/206)) | Packaging and releases | `cargo install pushrod-chassis` and downloadable builds. | `chassis`, `chassis-v2`, `parallelizable`, `release`, `size/M` | Y | N | post | M | `chassis/Cargo.toml`, `.github/workflows/release.yml` |
 | 7.5 ([#490](https://github.com/KenSuenobu/rust-pushrod/issues/490)) | Package apps as Flatpak with justified filesystem permissions | Package → Flatpak for the project, with a filesystem permission chosen and justified so Pushrod's chooser can see the user's files. | `chassis`, `chassis-v2`, `parallelizable`, `platform`, `release`, `size/M` | Y | N | post | M | `chassis/src/package/flatpak.rs` (new), `chassis/src/project/settings.rs` |
 
 ### 7.1: CI and golden screenshots
@@ -1640,12 +1640,14 @@ CI and golden screenshots, documentation, the sample project, packaging.
 
 **Problem Statement.** Users shouldn't have to clone the repository to use Chassis.
 
-**Solution / Scope.** Publish `chassis` to crates.io and attach builds for Linux, macOS, and Windows (with SDL bundled, Pushrod 7.9) to GitHub releases.
+**Solution / Scope.** Publish Chassis to crates.io as `pushrod-chassis` (the name `chassis` belongs to another crate) and attach builds for Linux, macOS, and Windows (with SDL bundled, Pushrod 7.9) to GitHub releases.
 
 **Acceptance Criteria.**
 
-- `cargo install chassis` works
-- Release builds start on a clean machine
+- [x] `cargo install pushrod-chassis` works
+- [x] Release builds start on a clean machine
+
+**Status:** done (#206). The package is `pushrod-chassis`; its library and program are still `chassis`. `pushrod-icons`, `pushrod-extra-widgets`, and `chassis-code-editor` are published with it, each when its own version is new (`scripts/unpublished_crates.py`). Chassis's icons are compiled in (`chassis/src/assets.rs`). The Release workflow makes a GitHub release and attaches builds for Linux, macOS (Apple silicon and Intel), and Windows, packed with the SDL libraries by `scripts/package_chassis.py`, which checks that the packaged `chassis` starts. Tests: `chassis/tests/assets.rs`, `scripts/test_release_scripts.py`, `scripts/test_check_release.py`. Docs: `pushrod-docs/docs/chassis/overview.md` (Installing Chassis), and the release page under Contributing.
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 7.1 ([#197](https://github.com/KenSuenobu/rust-pushrod/issues/197)), 7.2 ([#198](https://github.com/KenSuenobu/rust-pushrod/issues/198)); Pushrod: Pushrod 7.5 [#73](https://github.com/KenSuenobu/rust-pushrod/issues/73) Changelog, Cargo metadata, and crates.io release, Pushrod 7.9 [#139](https://github.com/KenSuenobu/rust-pushrod/issues/139) Easy installation: bundled SDL, static linking, and platform guides
 

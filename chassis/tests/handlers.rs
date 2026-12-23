@@ -33,7 +33,7 @@ use pushrod::input::{InputEvent, MouseButton};
 use tempfile::TempDir;
 
 /// The stubs under test, as committed, so they are compiled with their wiring.
-/// `CHASSIS_BLESS=1 cargo test -p chassis --test handlers` rewrites the three files.  They are
+/// `CHASSIS_BLESS=1 cargo test -p pushrod-chassis --test handlers` rewrites the three files.  They are
 /// not formatted: a stub's empty line is where the caret goes.
 #[rustfmt::skip]
 #[allow(unused_variables)]

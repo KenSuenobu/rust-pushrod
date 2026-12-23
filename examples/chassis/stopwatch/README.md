@@ -46,7 +46,7 @@ counted time or laps. A lap is the time since the previous lap.
   of its own, so tests give it any times they like.
 - `src/timer.rs`: the tick handler.
 - `src/generated/`: written by Chassis; never edit it. Regenerate with
-  `cargo run -p chassis -- generate examples/chassis/stopwatch`.
+  `cargo run -p pushrod-chassis -- generate examples/chassis/stopwatch`.
 - `examples/make_resources.rs`: made the first version of `stopwatch.prsc`; the project is
   maintained in Chassis since.
 - `tests/stopwatch.rs`: clicks the buttons and ticks the timer, and checks the labels, the bar,

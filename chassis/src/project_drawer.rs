@@ -91,15 +91,18 @@ impl ResourceKind {
     ///
     /// # Returns
     ///
-    /// The path of a 16 by 16 image in `chassis/assets`.
+    /// The image store key of a 16 by 16 icon embedded from `chassis/assets` (see
+    /// [`assets`](crate::assets)), such as `chassis:assets/form.png`.
     pub fn icon(self) -> &'static str {
+        crate::assets::install();
+
         match self {
-            ResourceKind::Forms => concat!(env!("CARGO_MANIFEST_DIR"), "/assets/form.png"),
-            ResourceKind::Menus => concat!(env!("CARGO_MANIFEST_DIR"), "/assets/menu.png"),
-            ResourceKind::Strings => concat!(env!("CARGO_MANIFEST_DIR"), "/assets/string.png"),
-            ResourceKind::Images => concat!(env!("CARGO_MANIFEST_DIR"), "/assets/image.png"),
-            ResourceKind::Icons => concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png"),
-            ResourceKind::Files => concat!(env!("CARGO_MANIFEST_DIR"), "/assets/file.png"),
+            ResourceKind::Forms => "chassis:assets/form.png",
+            ResourceKind::Menus => "chassis:assets/menu.png",
+            ResourceKind::Strings => "chassis:assets/string.png",
+            ResourceKind::Images => "chassis:assets/image.png",
+            ResourceKind::Icons => "chassis:assets/icon.png",
+            ResourceKind::Files => "chassis:assets/file.png",
         }
     }
 

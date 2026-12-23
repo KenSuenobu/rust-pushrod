@@ -21,6 +21,7 @@
 //! three-pane [workspace] are built from Pushrod widgets, and the `chassis` binary opens it when run without a subcommand.
 
 pub mod app;
+pub mod assets;
 pub mod build;
 pub mod cli;
 pub mod code;

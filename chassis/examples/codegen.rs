@@ -14,7 +14,7 @@
 
 //! Appends a handler stub to a form's handler file, and lists the handlers afterwards.
 //!
-//! Run with `cargo run -p chassis --example codegen -- <project directory> <form> <stub>`, for
+//! Run with `cargo run -p pushrod-chassis --example codegen -- <project directory> <form> <stub>`, for
 //! example `... -- demo MainWindow "pub fn on_close() {}"`.
 
 use chassis::Project;

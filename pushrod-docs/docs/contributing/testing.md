@@ -37,8 +37,8 @@ flowchart TB
 Run them all, or one file:
 
 ```bash
-cargo test -p chassis
-cargo test -p chassis --test selection
+cargo test -p pushrod-chassis
+cargo test -p pushrod-chassis --test selection
 ```
 
 ### Golden images of the main screens
@@ -60,7 +60,7 @@ Text is drawn differently on each platform, so a plain `cargo test` goes through
 does not compare them. Ask for the comparison, on Linux under Xvfb as CI does:
 
 ```bash
-SDL_VIDEODRIVER=x11 PUSHROD_GOLDEN=1 xvfb-run -a cargo test -p chassis --test golden
+SDL_VIDEODRIVER=x11 PUSHROD_GOLDEN=1 xvfb-run -a cargo test -p pushrod-chassis --test golden
 ```
 
 A mismatch writes the actual, expected, and diff images to `target/golden-diff/`; in CI they are
@@ -71,7 +71,7 @@ After an intended change to a screen, rewrite the goldens, then **look at each c
 compare it with its mockup** before committing it:
 
 ```bash
-SDL_VIDEODRIVER=x11 UPDATE_GOLDEN=1 xvfb-run -a cargo test -p chassis --test golden
+SDL_VIDEODRIVER=x11 UPDATE_GOLDEN=1 xvfb-run -a cargo test -p pushrod-chassis --test golden
 git diff --stat chassis/tests/golden
 ```
 
@@ -98,6 +98,6 @@ that takes the documentation's screenshots. Use fictional data only.
 The steps are in `chassis/examples/tutorial/mod.rs`, which the `screenshot` example also uses for the tutorial's pictures. If you change the Showcase's Button page or the tutorial, change the steps and the page together, then retake the pictures:
 
 ```bash
-cargo test -p chassis --test tutorial
-cargo run -p chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
+cargo test -p pushrod-chassis --test tutorial
+cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
 ```

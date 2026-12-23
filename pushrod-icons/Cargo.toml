@@ -15,8 +15,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 include = ["**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
-# Built, tested, and documented in the workspace only until it is released with the Chassis.
-publish = false
+# Published with Chassis (`pushrod-chassis`, issue #206), which draws its icons.
 
 [lib]
 name = "pushrod_icons"
@@ -24,4 +23,4 @@ path = "src/lib.rs"
 
 # Only the public APIs of the core; never a backend.
 [dependencies]
-pushrod = { path = "..", version = "1.0.82" }
+pushrod = { path = "..", version = "1.0.83" }

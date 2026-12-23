@@ -1,13 +1,31 @@
 [package]
-name = "chassis"
-version = "0.1.102"
+# Published as `pushrod-chassis` (`chassis` is another crate's name on crates.io).  The library
+# is still `chassis` and the executable `chassis`: `cargo install pushrod-chassis` installs
+# `chassis`.
+name = "pushrod-chassis"
+version = "0.1.103"
+authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "Chassis, the visual form designer for Pushrod"
+readme = "README.md"
+documentation = "https://docs.rs/pushrod-chassis"
+keywords = ["pushrod", "chassis", "gui", "designer", "forms"]
+categories = ["gui", "development-tools"]
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-publish = false
+# What the published package holds: the sources, the embedded icons and handler recipes, and the
+# examples (the tests and their golden images stay in the repository).
+include = [
+    "src/**/*.rs",
+    "assets/**/*.png",
+    "recipes/**/*.rs",
+    "examples/**/*.rs",
+    "Cargo.toml",
+    "README.md",
+    "LICENSE",
+]
 
 [[bin]]
 name = "chassis"
@@ -18,15 +36,15 @@ name = "chassis"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.82" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.83" }
 chassis-code-editor = { path = "../chassis-code-editor", version = "0.1.9" }
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
 clap = { version = "4", features = ["derive"] }
 # The zip reader and writer of a whole project (`src/project/archive.rs`).
 crc32fast = "1.4"
 miniz_oxide = "0.8"
-pushrod = { path = "..", version = "1.0.82" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.82" }
+pushrod = { path = "..", version = "1.0.83" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.83" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.11" }
 syn = { version = "2", features = ["full"] }
 quote = "1.0.44"
@@ -42,6 +60,7 @@ git2 = { version = "0.22.0", default-features = false }
 png = "0.18"
 # The example widget library, to show that a library's types appear in the widget palette.
 acme-widgets = { path = "../examples/widget-library" }
-# The tutorial test compares the form it builds with the Showcase's Button page.
-pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.14" }
+# The tutorial test compares the form it builds with the Showcase's Button page.  Path only: the
+# Showcase is not published, and a path-only dev-dependency is left out of the published package.
+pushrod-showcase = { path = "../pushrod-showcase" }
 tempfile = "3"

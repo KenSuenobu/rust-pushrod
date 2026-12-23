@@ -14,7 +14,7 @@
 
 //! Loads a Chassis project directory and prints its forms, resources, and handlers.
 //!
-//! Run with `cargo run -p chassis --example project -- <project directory>`.
+//! Run with `cargo run -p pushrod-chassis --example project -- <project directory>`.
 
 use chassis::Project;
 

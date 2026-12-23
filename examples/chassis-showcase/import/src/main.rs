@@ -17,7 +17,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-showcase-import
-//! cargo run -p chassis -- generate examples/chassis-showcase
+//! cargo run -p pushrod-chassis -- generate examples/chassis-showcase
 //! ```
 //!
 //! It builds the hand-written main window and each of its pages without a window, then saves
