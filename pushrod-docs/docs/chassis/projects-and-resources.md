@@ -134,6 +134,25 @@ flowchart LR
     designer --> select[Selected in Forms]
 ```
 
+## Source control status
+
+When the project is in a Git repository, Chassis shows what changed since the last commit, as a file list in an editor does:
+
+- The project drawer puts a small **`M`** after the name of a resource or form that changed, and an **`A`** after one that is new. A form is also marked when its handler file, `src/forms/<form>.rs`, changed or is new.
+- The status bar shows the **branch** after the resource file's name, such as `hello.prsc · main`. A detached head shows its short commit ID.
+
+The marks follow your edits: they compare the resource file as it is open, with unsaved changes, against the committed one, and they update again after each Save.
+
+Outside a Git repository, nothing is marked and the status bar has no branch. Chassis only reads Git's state. It never stages, commits, or checks out: committing stays in your own tools.
+
+```mermaid
+flowchart LR
+    open[Project open or saved] --> repo{In a Git repository?}
+    repo -->|no| none[Nothing marked, no branch]
+    repo -->|yes| compare[Compare with the committed resource file and handler files]
+    compare --> marks[M and A in the drawer, branch in the status bar]
+```
+
 ## Managing resources
 
 The **Project** menu adds, renames, copies, and deletes resources, and copies the ID constant your code uses for one. The commands are also in the command palette (**Ctrl+Shift+P**).

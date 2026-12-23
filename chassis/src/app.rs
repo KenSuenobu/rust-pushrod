@@ -150,6 +150,7 @@ use crate::name_prompt::{self, NamePromptIds};
 use crate::output_panel::{self, OutputPanelIds};
 use crate::project::{
     Project, ProjectError, Template, new_project_from, open_project, save_project_with_code,
+    vcs::{self, VcsStatus},
 };
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::resource_commands::{self, NameRequest};
@@ -250,6 +251,8 @@ pub struct StatusInfo {
     pub selection: Option<Selection>,
     /// The grid size, in pixels.
     pub grid: u32,
+    /// The Git branch the project is on; `None` outside a Git repository.
+    pub branch: Option<String>,
 }
 
 impl Default for StatusInfo {
@@ -265,6 +268,7 @@ impl Default for StatusInfo {
             form: None,
             selection: None,
             grid: DEFAULT_GRID,
+            branch: None,
         }
     }
 }
@@ -281,6 +285,10 @@ impl StatusInfo {
         let resource = self
             .resource_label()
             .unwrap_or_else(|| "No project".to_string());
+        let resource = match &self.branch {
+            Some(branch) => format!("{resource} · {branch}"),
+            None => resource,
+        };
         let form = self.form.as_ref().map_or_else(
             || "No form open".to_string(),
             |form| {
@@ -420,6 +428,8 @@ pub struct ChassisState {
     pub message: String,
     /// The open project; `None` until New or Open.
     pub project: Option<Project>,
+    /// What Git says about the project; `None` outside a Git repository.
+    pub vcs: Option<VcsStatus>,
     /// The resource file as edited, which Save writes; `None` when no project is open.
     pub resources: Option<FormFile>,
     /// The folder the file choosers start in: the folder of the last project, or the working
@@ -751,6 +761,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         last_command: None,
         message: String::new(),
         project: None,
+        vcs: None,
         resources: None,
         folder: std::env::current_dir().unwrap_or_default(),
         confirming: false,
@@ -1732,11 +1743,14 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
         state.folder = parent.to_path_buf();
     }
 
-    project_drawer::show(
+    state.vcs = read_vcs(&project, resources.as_ref());
+    state.status.branch = state.vcs.as_ref().map(|vcs| vcs.branch.clone());
+    project_drawer::show_with(
         host.widgets(),
         &state.ids.project_drawer,
         name.as_deref(),
         resources.as_ref(),
+        state.vcs.as_ref(),
     );
     state.resources = resources;
     state.project = Some(project);
@@ -1772,6 +1786,57 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
     }
 }
 
+/// Reads a project's Git status.
+///
+/// # Arguments
+///
+/// * `project` - The project.
+/// * `resources` - The resource file as open, with unsaved edits.
+///
+/// # Returns
+///
+/// The branch and the changed resources; `None` outside a Git repository.
+pub(crate) fn read_vcs(project: &Project, resources: Option<&FormFile>) -> Option<VcsStatus> {
+    vcs::read(project.root(), project.resource_path(), resources)
+}
+
+/// Reads the Git status again and redraws the drawer's marks and the status bar's branch, keeping
+/// the drawer's selection.  Does nothing outside a Git repository.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+pub fn refresh_vcs(state: &mut ChassisState, host: &mut impl CommandHost) {
+    let Some(project) = state.project.as_ref() else {
+        return;
+    };
+
+    state.vcs = read_vcs(project, state.resources.as_ref());
+    state.status.branch = state.vcs.as_ref().map(|vcs| vcs.branch.clone());
+
+    if state.vcs.is_none() {
+        refresh_status(host.widgets(), state);
+        return;
+    }
+
+    let selected = project_drawer::selection(host.widgets(), &state.ids.project_drawer);
+
+    project_drawer::show_with(
+        host.widgets(),
+        &state.ids.project_drawer,
+        state.status.resource_file.as_deref(),
+        state.resources.as_ref(),
+        state.vcs.as_ref(),
+    );
+
+    if let Some((kind, name)) = selected {
+        project_drawer::select_entry(host.widgets(), &state.ids.project_drawer, kind, &name);
+    }
+
+    refresh_status(host.widgets(), state);
+}
+
 /// Counts the widgets placed on a form: every object under its root, not the root itself.
 ///
 /// # Arguments
@@ -1790,7 +1855,8 @@ pub(crate) fn count_widgets(file: &FormFile, root: u32) -> usize {
 }
 
 /// Notes whether the resource file has unsaved changes, in the window title and the status bar.
-/// The editors call it with `true` after each change.
+/// The editors call it with `true` after each change, which also reads the Git status again
+/// ([`refresh_vcs`]).
 ///
 /// # Arguments
 ///
@@ -1800,6 +1866,11 @@ pub(crate) fn count_widgets(file: &FormFile, root: u32) -> usize {
 pub fn set_modified(state: &mut ChassisState, host: &mut impl CommandHost, modified: bool) {
     state.status.modified = modified && state.project.is_some();
     refresh(host, state);
+
+    // Every edit, undo and redo of the resource file passes here, so the Git marks follow it.
+    if state.status.modified {
+        refresh_vcs(state, host);
+    }
 }
 
 /// Saves the open project: writes the resource file and the handler code edited in the Code tab,
@@ -1839,6 +1910,7 @@ pub fn save(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> bool {
             }
 
             set_modified(state, ui, false);
+            refresh_vcs(state, ui);
             true
         }
         Err(error) => {

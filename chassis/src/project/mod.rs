@@ -33,6 +33,7 @@
 //! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
 //! [`save_project`]).  [`windows`] says which forms open as separate windows and which one opens
 //! first.  [`languages`] keeps the string table's translations into the project's languages.
+//! [`vcs`] reads the project's Git status, so the drawer can mark changed resources.
 //!
 //! Every file is read and written through the project's [`ProjectStorage`] (see [`storage`]): a
 //! folder on disk ([`FolderStorage`]) or memory ([`MemoryStorage`]).  [`archive`] packs a whole
@@ -49,6 +50,7 @@ mod manifest;
 pub mod resources;
 pub mod storage;
 pub mod templates;
+pub mod vcs;
 pub mod windows;
 
 use std::collections::BTreeMap;
