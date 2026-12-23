@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.84] - 2026-12-23
+
+### Examples, tests, and CI
+
+- [#206] The palette test checks that each layout and standard type's icon is in the image store, now that Chassis's icons are compiled in [kenji]
+
 ## [1.0.83] - 2026-12-23
 
 ### Added

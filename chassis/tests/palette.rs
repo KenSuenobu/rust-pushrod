@@ -113,7 +113,7 @@ fn every_registered_type_is_listed_once() {
         assert_eq!(entry.name, kind.name());
         assert_eq!(entry.category, Category::Layouts);
         assert!(
-            std::path::Path::new(&entry.icon).exists(),
+            pushrod::image_data::get(&entry.icon).is_some(),
             "{kind:?} has no icon"
         );
     }
@@ -127,7 +127,7 @@ fn every_registered_type_is_listed_once() {
             "{name} is not in palette::STANDARD"
         );
         assert!(
-            std::path::Path::new(&PaletteEntry::of(name).icon).exists(),
+            pushrod::image_data::get(&PaletteEntry::of(name).icon).is_some(),
             "{name} has no icon"
         );
     }
