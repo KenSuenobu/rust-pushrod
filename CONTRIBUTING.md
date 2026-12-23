@@ -33,8 +33,11 @@ What happens next is the maintainer's decision, and there is no promised time:
 | Not enough information | Closed. Add what is missing, and it is opened again |
 | Won't fix | It is clear, and the answer is no. The reason is in the issue |
 
-Asking again, or louder, doesn't change the answer. New facts can. So can a pull request, but ask in the issue before
-you write a big one. An idea or a question needs no form: open a plain issue.
+Asking again, or louder, doesn't change the answer. New facts can. An idea or a question needs no form: open a plain issue.
+
+**The fastest way to get a bug fixed is to fix it.** Pull requests are welcome, from anyone, and a first one doesn't have to
+be perfect. A small fix needs no question first: open it, with a test that fails without it. For anything big, ask in the
+issue before you write it, so that your work isn't turned down. See [Before opening a pull request](#before-opening-a-pull-request).
 
 ## Where code goes
 
