@@ -570,7 +570,7 @@ pub fn check_strong_password(value: &str) -> bool {
 ## Try it
 
 ```bash
-cargo run -p chassis --example project -- path/to/project
+cargo run -p pushrod-chassis --example project -- path/to/project
 ```
 
 prints the project's name, its resource counts, each form with its handler file, and the handlers found in it.
@@ -578,7 +578,7 @@ prints the project's name, its resource counts, each form with its handler file,
 To see the rules work on a copy of your project, add a handler stub to a form with:
 
 ```bash
-cargo run -p chassis --example codegen -- path/to/project MainWindow "pub fn on_close() {}"
+cargo run -p pushrod-chassis --example codegen -- path/to/project MainWindow "pub fn on_close() {}"
 ```
 
 The example appends the stub to the form's handler file and lists the handlers. Running it again with the same function is refused, because the function already exists.
@@ -586,7 +586,7 @@ The example appends the stub to the form's handler file and lists the handlers. 
 To see which handlers wire to which widgets, and write the wiring file:
 
 ```bash
-cargo run -p chassis --example wiring -- path/to/project MainWindow
+cargo run -p pushrod-chassis --example wiring -- path/to/project MainWindow
 ```
 
 The example prints each wired handler with its widget, event, and engine method, then writes `src/generated/main_window_wiring.rs`.
@@ -604,8 +604,8 @@ flowchart LR
 ```
 
 ```bash
-cargo run -p chassis -- generate path/to/project
-cargo run -p chassis -- check path/to/project
+cargo run -p pushrod-chassis -- generate path/to/project
+cargo run -p pushrod-chassis -- check path/to/project
 ```
 
 The project defaults to the current directory. `generate` writes `src/generated/ids.rs`, one `<form>_wiring.rs` per form, and `src/generated/mod.rs` (the module list), and prints each path. Nothing is written if any file cannot be produced.

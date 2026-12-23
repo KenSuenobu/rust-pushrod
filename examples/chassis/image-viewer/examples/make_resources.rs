@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-image-viewer --example make_resources
-//! cargo run -p chassis -- generate examples/chassis/image-viewer
+//! cargo run -p pushrod-chassis -- generate examples/chassis/image-viewer
 //! ```
 //!
 //! It saves the same widget tree a person builds in Chassis (two buttons, a label and a panel to

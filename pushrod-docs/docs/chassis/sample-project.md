@@ -223,7 +223,7 @@ Chassis cannot yet be driven without a person at the mouse, so the first version
 ```sh
 cargo run -p chassis-showcase-import -- --report   # print what would be written
 cargo run -p chassis-showcase-import               # write the resource file
-cargo run -p chassis -- generate examples/chassis-showcase
+cargo run -p pushrod-chassis -- generate examples/chassis-showcase
 ```
 
 :::caution
@@ -234,7 +234,7 @@ Running the import tool again rewrites `showcase.prsc`, so changes made in Chass
 
 | Check | Command | What it proves |
 |---|---|---|
-| Generated code is current | `cargo run -p chassis -- check examples/chassis-showcase` | Every handler is wired, and `src/generated/` matches the resource file |
+| Generated code is current | `cargo run -p pushrod-chassis -- check examples/chassis-showcase` | Every handler is wired, and `src/generated/` matches the resource file |
 | Pages match the hand-written Showcase | `PUSHROD_GOLDEN=1 cargo test -p chassis-showcase --test tour` | Every page, left to right and right to left, matches `pushrod-showcase/tests/golden` |
 | Behavior | `cargo test -p chassis-showcase` | Page selection, search, Source, Reset, resizing from the minimum size to 3840 × 2160, and the pages' handlers |
 
@@ -398,5 +398,5 @@ The arguments are the handler module, its generated wiring module, the form's ID
 | If | Then |
 |---|---|
 | The build fails with `cannot find value WIDTH` | A widget is not named as in step 3. Name it and save. |
-| The slider moves but nothing happens | The handler is not wired. Its name must be `on_width_value_changed`; `cargo run -p chassis -- check examples/chassis-showcase` lists handlers that match no widget. |
+| The slider moves but nothing happens | The handler is not wired. Its name must be `on_width_value_changed`; `cargo run -p pushrod-chassis -- check examples/chassis-showcase` lists handlers that match no widget. |
 | The tags overlap in a corner | `setup` is missing from the `page!` entry. |

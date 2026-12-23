@@ -14,7 +14,7 @@
 
 //! Lists the handlers that wire to a form's widgets, and writes the form's wiring file.
 //!
-//! Run with `cargo run -p chassis --example wiring -- <project directory> <form>`, for example
+//! Run with `cargo run -p pushrod-chassis --example wiring -- <project directory> <form>`, for example
 //! `... -- demo MainWindow`.  The file is written to `src/generated/<form>_wiring.rs`.
 
 use chassis::Project;

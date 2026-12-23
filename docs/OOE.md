@@ -561,7 +561,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 225 | ✅ [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | 4.5 · `chassis` | ? | M | Multiple selection editing |
 | 226 | ✅ [#204](https://github.com/KenSuenobu/rust-pushrod/issues/204) | 6.3 · `chassis` | ? | M | Error list |
 | 227 | ✅ [#205](https://github.com/KenSuenobu/rust-pushrod/issues/205) | 6.4 · `chassis` | ? | S | Project templates |
-| 228 | ⬜ [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) | 7.4 · `chassis` | ? | M | Packaging and releases |
+| 228 | ✅ [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) | 7.4 · `chassis` | ? | M | Packaging and releases |
 | 229 | ✅ [#216](https://github.com/KenSuenobu/rust-pushrod/issues/216) | 1.6 · `chassis` | ? | M | Find in project |
 | 230 | ✅ [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) | 1.7 · `chassis` | ? | L | Multiple windows per project |
 | 231 | ✅ [#218](https://github.com/KenSuenobu/rust-pushrod/issues/218) | 2.9 · `chassis` | ? | L | Localization |
@@ -4508,14 +4508,14 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Effort:** M
 
-**Delivers:** `cargo install chassis` and downloadable builds.
+**Delivers:** `cargo install pushrod-chassis` and downloadable builds.
 
 **Builds on:** step 201, step 202, step 55, step 49.
 
 **Show on video:**
 
-- [ ] `cargo install chassis` works
-- [ ] Release builds start on a clean machine
+- [x] `cargo install pushrod-chassis` works (the crate is `pushrod-chassis`; the name `chassis` belongs to another crate on crates.io)
+- [x] Release builds start on a clean machine
 
 ### Step 229: Find in project
 

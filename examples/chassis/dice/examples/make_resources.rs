@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-dice --example make_resources
-//! cargo run -p chassis -- generate examples/chassis/dice
+//! cargo run -p pushrod-chassis -- generate examples/chassis/dice
 //! ```
 //!
 //! It saves the same widget tree a person builds in Chassis by dropping labels, a slider, a

@@ -27,7 +27,9 @@ def package(name, version="0.1.0", dependencies=()):
     Returns:
         A dict shaped like one entry of `cargo metadata`'s `packages` list.
     """
-    directory = ROOT if name == "pushrod" else os.path.join(ROOT, name)
+    # Every crate's folder is its name, except the root crate and Chassis (`chassis/`).
+    folder = {"pushrod": "", "pushrod-chassis": "chassis"}.get(name, name)
+    directory = os.path.join(ROOT, folder) if folder else ROOT
     return {
         "name": name,
         "version": version,
@@ -110,6 +112,48 @@ class CheckPackagesTest(unittest.TestCase):
     def test_workspace_passes(self):
         packages = check_release.load_packages(ROOT)
         self.assertEqual(check_release.check_packages(copy.deepcopy(packages))[1], [])
+
+
+class CheckChassisTest(unittest.TestCase):
+    """Chassis and the crates published with it keep their own versions (issue #206)."""
+
+    def chassis_packages(self):
+        """Returns correct Chassis crates that need the core at 0.1.0."""
+        return {
+            name: package(name, version="0.2.0", dependencies=[("pushrod", "^0.1.0")])
+            for name in check_release.CHASSIS
+        }
+
+    def test_correct_chassis_crates_pass(self):
+        self.assertEqual(check_release.check_chassis(self.chassis_packages(), "0.1.0"), [])
+
+    def test_unpublishable_chassis_crate_fails(self):
+        packages = self.chassis_packages()
+        packages["pushrod-chassis"]["publish"] = []
+        self.assertEqual(
+            check_release.check_chassis(packages, "0.1.0"),
+            ["pushrod-chassis has publish = false"],
+        )
+
+    def test_stale_core_dependency_fails(self):
+        packages = self.chassis_packages()
+        self.assertIn(
+            "pushrod-icons depends on pushrod ^0.1.0, not 0.1.1",
+            check_release.check_chassis(packages, "0.1.1"),
+        )
+
+    def test_missing_chassis_crate_fails(self):
+        packages = self.chassis_packages()
+        del packages["chassis-code-editor"]
+        self.assertEqual(
+            check_release.check_chassis(packages, "0.1.0"),
+            ["crate not in the workspace: chassis-code-editor"],
+        )
+
+    def test_workspace_chassis_crates_pass(self):
+        packages = check_release.load_packages(ROOT)
+        version = packages["pushrod"]["version"]
+        self.assertEqual(check_release.check_chassis(packages, version), [])
 
 
 class CheckChangelogTest(unittest.TestCase):

@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.83] - 2026-12-23
+
+### Added
+
+- [#206] Chassis is published to crates.io as `pushrod-chassis` (with pushrod-icons, pushrod-extra-widgets, and chassis-code-editor), and each release attaches Linux, macOS, and Windows builds with SDL packed in [kenji]
+
 ## [1.0.82] - 2026-12-23
 
 ### Changed

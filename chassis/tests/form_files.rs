@@ -222,7 +222,7 @@ fn identifiers_are_replaced_as_whole_words() {
 }
 
 /// Builds and checks a project whose first form was renamed, with `cargo`.  Slow: run it with
-/// `cargo test -p chassis --test form_files -- --ignored`.
+/// `cargo test -p pushrod-chassis --test form_files -- --ignored`.
 #[test]
 #[ignore = "builds a whole crate; run by hand with --ignored"]
 fn a_project_with_a_renamed_form_still_builds() {

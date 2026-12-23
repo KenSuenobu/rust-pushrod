@@ -19,7 +19,7 @@ use pushrod::geometry::size;
 use pushrod::registry::WidgetRegistry;
 use tempfile::TempDir;
 
-/// The generated code under test, as committed.  `CHASSIS_BLESS=1 cargo test -p chassis --test
+/// The generated code under test, as committed.  `CHASSIS_BLESS=1 cargo test -p pushrod-chassis --test
 /// check_wiring` rewrites its wiring file from the generator.
 #[path = "checked/generated/mod.rs"]
 mod generated;

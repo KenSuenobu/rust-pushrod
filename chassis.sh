@@ -5,4 +5,4 @@
 #
 # Usage: ./chassis.sh [generate|check [project directory]]
 
-cargo run -p chassis -- "$@"
+cargo run -p pushrod-chassis -- "$@"

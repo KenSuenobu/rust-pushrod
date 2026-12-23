@@ -117,7 +117,7 @@ In the code, `{{name}}` is replaced by the chosen widget's name, and `{{form}}` 
 Then:
 
 1. **List the file** in `BUILT_IN` in `chassis/src/code/recipes.rs`; a test fails for a file that is not listed.
-2. **Run** `CHASSIS_BLESS=1 cargo test -p chassis --test recipes`. It inserts every recipe into its own handler of a test form and writes the result to `chassis/tests/recipes/test_form.rs`. CI compiles that file and checks it is current, so every recipe builds and passes Clippy.
+2. **Run** `CHASSIS_BLESS=1 cargo test -p pushrod-chassis --test recipes`. It inserts every recipe into its own handler of a test form and writes the result to `chassis/tests/recipes/test_form.rs`. CI compiles that file and checks it is current, so every recipe builds and passes Clippy.
 
 ## For developers
 

@@ -2,7 +2,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-example-temperature-make-resources
-//! cargo run -p chassis -- generate examples/chassis/temperature
+//! cargo run -p pushrod-chassis -- generate examples/chassis/temperature
 //! ```
 //!
 //! The form is a Form layout of two "Label: field" rows (Celsius and Fahrenheit), a slider from

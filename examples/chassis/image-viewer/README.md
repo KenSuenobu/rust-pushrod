@@ -45,7 +45,7 @@ Or open `examples/chassis/image-viewer/Cargo.toml` in Chassis and press **F5**.
 - `src/app.rs`: loads the form, and puts the `Container` in the form's `VIEWPORT` panel (a
   `Container` is built in code, not on a form).
 - `src/generated/`: written by Chassis; never edit it. Regenerate with
-  `cargo run -p chassis -- generate examples/chassis/image-viewer`.
+  `cargo run -p pushrod-chassis -- generate examples/chassis/image-viewer`.
 - `examples/make_resources.rs`: made the first version of `image-viewer.prsc`, and drew the
   pictures; the project is maintained in Chassis since.
 - `tests/image_viewer.rs`: clicks the buttons and presses the keys through `Engine::dispatch`, and

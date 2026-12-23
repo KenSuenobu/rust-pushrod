@@ -8,6 +8,11 @@ together, so this script checks that:
 2. Every dependency between them asks for that same version.
 3. Each one has the metadata crates.io and docs.rs need: description, license, repository,
    homepage (the documentation site), documentation, and a readme file that exists.
+
+Chassis (`pushrod-chassis`) is published with the crates it needs (issue #206), each at a
+version of its own (`CHASSIS`). Each must have the same metadata, must not be `publish = false`,
+and must ask for the Pushrod version of every core crate it depends on.
+
 4. CHANGELOG.md has an `## [Unreleased]` section or, with `--tag vX.Y.Z`, an `## [X.Y.Z]`
    section, and the tag matches the crate version.
 
@@ -34,6 +39,9 @@ import sys
 
 # The crates published to crates.io, in dependency order.
 PUBLISHED = ["pushrod", "pushrod-widgets", "pushrod-sdl2", "pushrod-sdl3"]
+# Chassis and the crates it needs, also published, each at a version of its own, in dependency
+# order (after PUBLISHED).
+CHASSIS = ["pushrod-icons", "pushrod-extra-widgets", "chassis-code-editor", "pushrod-chassis"]
 HOMEPAGE = "https://pushrod.nobudata.com"
 REPOSITORY = "https://github.com/KenSuenobu/rust-pushrod"
 # Changes only to these need no version bump.
@@ -81,25 +89,60 @@ def check_packages(packages):
         package = packages[name]
         if package["version"] != version:
             problems.append(f"{name} is {package['version']}; pushrod is {version}")
-        if package.get("publish") == []:
-            problems.append(f"{name} has publish = false")
-        for field in REQUIRED_FIELDS:
-            if not package.get(field):
-                problems.append(f"{name} has no `{field}`")
-        if package.get("homepage") and package["homepage"] != HOMEPAGE:
-            problems.append(f"{name} homepage is {package['homepage']}, not {HOMEPAGE}")
-        if package.get("repository") and package["repository"] != REPOSITORY:
-            problems.append(f"{name} repository is {package['repository']}, not {REPOSITORY}")
-        if package.get("readme"):
-            readme = os.path.join(os.path.dirname(package["manifest_path"]), package["readme"])
-            if not os.path.isfile(readme):
-                problems.append(f"{name} readme {package['readme']} does not exist")
-        for dependency in package["dependencies"]:
-            if dependency["name"] in PUBLISHED and dependency["req"] != f"^{version}":
-                problems.append(
-                    f"{name} depends on {dependency['name']} {dependency['req']}, not {version}"
-                )
+        problems += check_publishable(package, version)
     return version, problems
+
+
+def check_publishable(package, version):
+    """Checks one published crate's metadata, and what it asks for of the core crates.
+
+    Args:
+        package: The crate's `cargo metadata` package object.
+        version: The version of `pushrod`, which every dependency on a core crate must ask for.
+
+    Returns:
+        A list of problem descriptions, empty when the crate is ready to publish.
+    """
+    name = package["name"]
+    problems = []
+    if package.get("publish") == []:
+        problems.append(f"{name} has publish = false")
+    for field in REQUIRED_FIELDS:
+        if not package.get(field):
+            problems.append(f"{name} has no `{field}`")
+    if package.get("homepage") and package["homepage"] != HOMEPAGE:
+        problems.append(f"{name} homepage is {package['homepage']}, not {HOMEPAGE}")
+    if package.get("repository") and package["repository"] != REPOSITORY:
+        problems.append(f"{name} repository is {package['repository']}, not {REPOSITORY}")
+    if package.get("readme"):
+        readme = os.path.join(os.path.dirname(package["manifest_path"]), package["readme"])
+        if not os.path.isfile(readme):
+            problems.append(f"{name} readme {package['readme']} does not exist")
+    for dependency in package["dependencies"]:
+        if dependency["name"] in PUBLISHED and dependency["req"] != f"^{version}":
+            problems.append(
+                f"{name} depends on {dependency['name']} {dependency['req']}, not {version}"
+            )
+    return problems
+
+
+def check_chassis(packages, version):
+    """Checks Chassis and the crates published with it (`CHASSIS`).
+
+    Args:
+        packages: The dict returned by `load_packages`.
+        version: The version of `pushrod`.
+
+    Returns:
+        A list of problem descriptions, empty when every one is ready to publish.
+    """
+    problems = []
+    for name in CHASSIS:
+        if name not in packages:
+            problems.append(f"crate not in the workspace: {name}")
+        else:
+            problems += check_publishable(packages[name], version)
+    return problems
 
 
 def check_changelog(text, version, tag):
@@ -197,8 +240,10 @@ def main():
     args = parser.parse_args()
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    version, problems = check_packages(load_packages(root))
+    packages = load_packages(root)
+    version, problems = check_packages(packages)
     if version is not None:
+        problems += check_chassis(packages, version)
         with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as changelog:
             text = changelog.read()
         problems += check_changelog(text, version, args.tag)
@@ -211,7 +256,7 @@ def main():
         print(f"release check: {problem}")
     if problems:
         return 1
-    print(f"release check: {', '.join(PUBLISHED)} {version} ready")
+    print(f"release check: {', '.join(PUBLISHED)} {version} ready, with {', '.join(CHASSIS)}")
     return 0
 
 

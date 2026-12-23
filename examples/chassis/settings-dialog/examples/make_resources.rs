@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-settings-dialog --example make_resources
-//! cargo run -p chassis -- generate examples/chassis/settings-dialog
+//! cargo run -p pushrod-chassis -- generate examples/chassis/settings-dialog
 //! ```
 //!
 //! It saves the same widget trees a person builds in Chassis by dropping widgets on two new forms

@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-tip-calculator --example make_tip_resources
-//! cargo run -p chassis -- generate examples/chassis/tip-calculator
+//! cargo run -p pushrod-chassis -- generate examples/chassis/tip-calculator
 //! ```
 //!
 //! It saves the same widget tree a person builds in Chassis, with Pushrod's form writer: a

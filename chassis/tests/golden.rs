@@ -26,8 +26,8 @@
 //!
 //! * Text antialiasing and the system's monospace font differ between platforms, so plain
 //!   `cargo test` drives and checks every screen but skips the comparison.
-//!   `PUSHROD_GOLDEN=1 cargo test -p chassis --test golden` compares, and
-//!   `UPDATE_GOLDEN=1 cargo test -p chassis --test golden` rewrites the goldens.
+//!   `PUSHROD_GOLDEN=1 cargo test -p pushrod-chassis --test golden` compares, and
+//!   `UPDATE_GOLDEN=1 cargo test -p pushrod-chassis --test golden` rewrites the goldens.
 //!   Generate them on the platform CI uses (Linux under Xvfb).
 //! * A mismatch writes `<name>.actual.png`, `<name>.expected.png` and `<name>.diff.png` to
 //!   `$PUSHROD_GOLDEN_DIFF_DIR` (default `target/golden-diff`); CI uploads that directory.

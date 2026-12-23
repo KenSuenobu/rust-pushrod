@@ -49,7 +49,7 @@ so the next time the dialog opens it shows what the application has.
 - `src/forms/main.rs` and `src/forms/settings.rs`: the handlers, the only form code written by hand.
 - `src/prefs.rs`: the `Settings` values, and copying them between the state and the dialog.
 - `src/generated/`: written by Chassis; never edit it. Regenerate with
-  `cargo run -p chassis -- generate examples/chassis/settings-dialog`.
+  `cargo run -p pushrod-chassis -- generate examples/chassis/settings-dialog`.
 - `examples/make_resources.rs`: made the first version of `settings.prsc`; the project is
   maintained in Chassis since.
 - `tests/settings_dialog.rs`: opens the dialog, changes values, and presses OK, Apply, Cancel,

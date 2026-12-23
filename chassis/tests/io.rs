@@ -265,7 +265,7 @@ fn save_then_reopen_restores_every_resource_exactly() {
 }
 
 /// Builds and runs the checks of a new project with `cargo`, using this workspace's Pushrod in
-/// place of the published release.  Slow: run it with `cargo test -p chassis --test io --
+/// place of the published release.  Slow: run it with `cargo test -p pushrod-chassis --test io --
 /// --ignored`.
 #[test]
 #[ignore = "builds a whole crate; run by hand with --ignored"]

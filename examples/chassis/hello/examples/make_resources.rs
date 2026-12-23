@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-hello --example make_resources
-//! cargo run -p chassis -- generate examples/chassis/hello
+//! cargo run -p pushrod-chassis -- generate examples/chassis/hello
 //! ```
 //!
 //! It saves the same widget tree a person builds in Chassis by dropping a label, a second label,

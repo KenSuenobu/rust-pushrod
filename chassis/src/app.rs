@@ -191,8 +191,9 @@ pub const WINDOW_H: u32 = 800;
 /// The grid size a new form starts with, in pixels.
 pub const DEFAULT_GRID: u32 = 8;
 
-/// The icon drawn to the right of **Run** on the toolbar.
-pub const RUN_ICON: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/run.png");
+/// The icon drawn to the right of **Run** on the toolbar: the image store key of
+/// `chassis/assets/run.png`, embedded by [`assets`](crate::assets).
+pub const RUN_ICON: &str = "chassis:assets/run.png";
 
 /// The light gray behind the toolbar and the status bar.
 pub const SHELL_COLOR: Color = Color::RGB(235, 235, 235);
@@ -635,6 +636,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             }
 
             if command == Command::Run {
+                crate::assets::install();
                 action = action.icon(RUN_ICON);
             }
 

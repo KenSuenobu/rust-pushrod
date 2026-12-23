@@ -38,7 +38,7 @@ Or open `examples/chassis/hello/Cargo.toml` in Chassis and press **F5**.
 - `hello.prsc`: the resource file.
 - `src/forms/main.rs`: the handler, the only code written by hand.
 - `src/generated/`: written by Chassis; never edit it. Regenerate with
-  `cargo run -p chassis -- generate examples/chassis/hello`.
+  `cargo run -p pushrod-chassis -- generate examples/chassis/hello`.
 - `examples/make_resources.rs`: made the first version of `hello.prsc`; the project is maintained in
   Chassis since.
 - `tests/hello.rs`: clicks the button through `Engine::dispatch` and checks the label.

@@ -41,7 +41,7 @@ Or open `examples/chassis/quiz/Cargo.toml` in Chassis and press **F5**.
 - `src/forms/main.rs`: the handler, the only code written by hand in the form.
 - `src/app.rs`: loads the form and questions, shows a question, and scores a click on Next.
 - `src/generated/`: written by Chassis; never edit it. Regenerate with
-  `cargo run -p chassis -- generate examples/chassis/quiz`.
+  `cargo run -p pushrod-chassis -- generate examples/chassis/quiz`.
 - `examples/make_resources.rs`: made the first version of `quiz.prsc`; the project is maintained in
   Chassis since.
 - `tests/quiz.rs`: answers the quiz through `Engine::dispatch` and checks the progress and score.

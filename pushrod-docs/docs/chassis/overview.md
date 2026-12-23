@@ -24,12 +24,51 @@ New to Chassis? Follow the [tutorial](./getting-started.md#tutorial-build-a-page
 | [Events and code](./events-and-code.md) | Handlers and the Code tab |
 | [The code editor](./code-editor.md) | The editor's keys, find, and highlighting |
 
+## Installing Chassis
+
+There are two ways to get Chassis. You don't need to clone the repository for either of them.
+
+**With Cargo.** The crate is called `pushrod-chassis` on crates.io, because the name `chassis` belongs to another crate. It installs a program called `chassis`:
+
+```sh
+cargo install pushrod-chassis
+```
+
+Building it needs SDL2, SDL2_ttf, and SDL2_image, installed as your platform's [installation guide](../getting-started/installation.md) describes. The library inside the crate is still called `chassis`, so code that uses it writes `use chassis::...`.
+
+**As a download.** Every [GitHub release](https://github.com/KenSuenobu/rust-pushrod/releases) has a Chassis build for each platform, with the SDL libraries it needs packed beside it, so nothing else has to be installed:
+
+| Platform | Archive | Notes |
+|---|---|---|
+| Linux (x86-64) | `chassis-X.Y.Z-x86_64-linux.tar.gz` | Built on Ubuntu 24.04: needs glibc 2.39 or newer, and the system's display, audio, and GPU libraries |
+| macOS (Apple silicon) | `chassis-X.Y.Z-aarch64-macos.tar.gz` | Not notarized: run `xattr -dr com.apple.quarantine chassis-X.Y.Z-aarch64-macos` once before the first start |
+| macOS (Intel) | `chassis-X.Y.Z-x86_64-macos.tar.gz` | As for Apple silicon |
+| Windows (x64) | `chassis-X.Y.Z-x86_64-windows.zip` | `chassis.exe` with `SDL2.dll`, `SDL2_ttf.dll`, and `SDL2_image.dll` beside it |
+
+Unpack the archive and run `chassis` (`chassis.exe` on Windows) from its folder. On Linux and macOS, keep the `lib` folder next to `chassis`: that is where it looks for the SDL libraries.
+
+```mermaid
+flowchart LR
+    merge["Version bump<br/>merged to main"] --> publish["crates.io:<br/>pushrod-chassis"]
+    merge --> tag["Tag vX.Y.Z and<br/>GitHub release"]
+    tag --> builds["Linux, macOS, Windows builds<br/>with SDL packed in"]
+    builds --> assets["Attached to<br/>the release"]
+```
+
+Chassis's icons are compiled into the program (the `chassis::assets` module), so a downloaded or installed `chassis` doesn't need a copy of the source tree.
+
 ## Opening Chassis
 
 Run `chassis` with no arguments to open the window:
 
 ```sh
-cargo run -p chassis
+chassis
+```
+
+From a clone of the repository, run it with Cargo instead:
+
+```sh
+cargo run -p pushrod-chassis
 ```
 
 With a subcommand, `chassis` runs the command-line generator instead (`chassis generate` and `chassis check`; see [Projects and resources](./projects-and-resources.md)).
@@ -263,11 +302,11 @@ The settings are `chassis::settings::Settings` (`ChassisState::settings`; `Setti
 To render the window to an image, as for the screenshots on this page:
 
 ```sh
-cargo run -p chassis --example screenshot -- chassis-window.png
-cargo run -p chassis --example screenshot -- chassis-edit-menu.png --menu 1
-cargo run -p chassis --example screenshot -- chassis-no-inspector.png --no-inspector
-cargo run -p chassis --example screenshot -- chassis-command-palette.png --palette
-cargo run -p chassis --example screenshot -- chassis-code-tab.png --code
+cargo run -p pushrod-chassis --example screenshot -- chassis-window.png
+cargo run -p pushrod-chassis --example screenshot -- chassis-edit-menu.png --menu 1
+cargo run -p pushrod-chassis --example screenshot -- chassis-no-inspector.png --no-inspector
+cargo run -p pushrod-chassis --example screenshot -- chassis-command-palette.png --palette
+cargo run -p pushrod-chassis --example screenshot -- chassis-code-tab.png --code
 ```
 
 The example's own documentation lists the options for every other Chassis screenshot on this site, including the tutorial's (`--tutorial create`, `design`, `code`, or `run`).

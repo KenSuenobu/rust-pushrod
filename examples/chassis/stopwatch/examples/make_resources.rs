@@ -3,7 +3,7 @@
 //!
 //! ```sh
 //! cargo run -p chassis-stopwatch --example make_resources
-//! cargo run -p chassis -- generate examples/chassis/stopwatch
+//! cargo run -p pushrod-chassis -- generate examples/chassis/stopwatch
 //! ```
 //!
 //! It saves the same widget tree a person builds in Chassis by dropping a label, a progress bar,

@@ -34,7 +34,7 @@ use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 
 /// Every recipe, inserted into its own handler of the test form, as committed, so CI builds
-/// them.  `CHASSIS_BLESS=1 cargo test -p chassis --test recipes` rewrites it.  It is not
+/// them.  `CHASSIS_BLESS=1 cargo test -p pushrod-chassis --test recipes` rewrites it.  It is not
 /// formatted: it is the code as Chassis inserts it.
 #[rustfmt::skip]
 #[allow(dead_code, unused_variables)]
@@ -525,7 +525,7 @@ fn every_recipe_builds_against_the_test_form() {
     assert_eq!(
         fs::read_to_string(&path).unwrap(),
         text,
-        "CHASSIS_BLESS=1 cargo test -p chassis --test recipes rewrites {BUILT}"
+        "CHASSIS_BLESS=1 cargo test -p pushrod-chassis --test recipes rewrites {BUILT}"
     );
 }
 

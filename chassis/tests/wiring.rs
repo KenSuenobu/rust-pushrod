@@ -16,7 +16,7 @@ use pushrod::input::{InputEvent, MouseButton};
 use pushrod::registry::WidgetRegistry;
 use tempfile::TempDir;
 
-/// The generated code under test, as committed.  `CHASSIS_BLESS=1 cargo test -p chassis --test
+/// The generated code under test, as committed.  `CHASSIS_BLESS=1 cargo test -p pushrod-chassis --test
 /// wiring` rewrites its two files from the generator.
 #[path = "wired/generated/mod.rs"]
 mod generated;

@@ -17,7 +17,8 @@ pushrod_extra_widgets::register(engine.widget_registry());
 ```
 
 Every extra widget is registered under the `extra.` type-name prefix (`extra.tree_view`). The
-crate is not released yet: widgets are added one by one, following the
+crate is published with Chassis, which uses it, and is still at 0.x: widgets are added one by one,
+following the
 [extra widgets roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTRA_WIDGETS.md).
 Each one gets a page in the [Extra widgets](https://pushrod.nobudata.com/extra-widgets) section of
 the documentation site.

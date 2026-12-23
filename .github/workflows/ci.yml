@@ -243,7 +243,7 @@ jobs:
           SDL_VIDEODRIVER: x11
           PUSHROD_GOLDEN: "1"
           PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
-        run: xvfb-run -a cargo test -p chassis --test golden
+        run: xvfb-run -a cargo test -p pushrod-chassis --test golden
       - name: Tour every showcase page and compare with pushrod-showcase/tests/golden
         env:
           SDL_VIDEODRIVER: x11
@@ -260,50 +260,50 @@ jobs:
         run: xvfb-run -a cargo run -p pushrod-showcase --no-default-features --features sdl3 -- --tour
       - name: Regenerate the Chassis Showcase's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis-showcase
+          cargo run -p pushrod-chassis -- generate examples/chassis-showcase
           git diff --exit-code -- examples/chassis-showcase/src/generated
-          cargo run -p chassis -- check examples/chassis-showcase
+          cargo run -p pushrod-chassis -- check examples/chassis-showcase
       - name: Regenerate the Hello example's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis/hello
+          cargo run -p pushrod-chassis -- generate examples/chassis/hello
           git diff --exit-code -- examples/chassis/hello/src/generated
-          cargo run -p chassis -- check examples/chassis/hello
+          cargo run -p pushrod-chassis -- check examples/chassis/hello
           cargo test -p chassis-hello
       - name: Regenerate the Quiz example's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis/quiz
+          cargo run -p pushrod-chassis -- generate examples/chassis/quiz
           git diff --exit-code -- examples/chassis/quiz/src/generated
-          cargo run -p chassis -- check examples/chassis/quiz
+          cargo run -p pushrod-chassis -- check examples/chassis/quiz
           cargo test -p chassis-quiz
       - name: Regenerate the Dice example's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis/dice
+          cargo run -p pushrod-chassis -- generate examples/chassis/dice
           git diff --exit-code -- examples/chassis/dice/src/generated
-          cargo run -p chassis -- check examples/chassis/dice
+          cargo run -p pushrod-chassis -- check examples/chassis/dice
           cargo test -p chassis-dice
       - name: Regenerate the Tip calculator example's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis/tip-calculator
+          cargo run -p pushrod-chassis -- generate examples/chassis/tip-calculator
           git diff --exit-code -- examples/chassis/tip-calculator/src/generated
-          cargo run -p chassis -- check examples/chassis/tip-calculator
+          cargo run -p pushrod-chassis -- check examples/chassis/tip-calculator
           cargo test -p chassis-tip-calculator
       - name: Regenerate the Settings dialog example's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis/settings-dialog
+          cargo run -p pushrod-chassis -- generate examples/chassis/settings-dialog
           git diff --exit-code -- examples/chassis/settings-dialog/src/generated
-          cargo run -p chassis -- check examples/chassis/settings-dialog
+          cargo run -p pushrod-chassis -- check examples/chassis/settings-dialog
           cargo test -p chassis-settings-dialog
       - name: Regenerate the Image viewer example's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis/image-viewer
+          cargo run -p pushrod-chassis -- generate examples/chassis/image-viewer
           git diff --exit-code -- examples/chassis/image-viewer/src/generated
-          cargo run -p chassis -- check examples/chassis/image-viewer
+          cargo run -p pushrod-chassis -- check examples/chassis/image-viewer
           cargo test -p chassis-image-viewer
       - name: Regenerate the Stopwatch example's code with chassis generate; it must match what is checked in
         run: |
-          cargo run -p chassis -- generate examples/chassis/stopwatch
+          cargo run -p pushrod-chassis -- generate examples/chassis/stopwatch
           git diff --exit-code -- examples/chassis/stopwatch/src/generated
-          cargo run -p chassis -- check examples/chassis/stopwatch
+          cargo run -p pushrod-chassis -- check examples/chassis/stopwatch
           cargo test -p chassis-stopwatch
       - name: Tour every Chassis Showcase page and compare with pushrod-showcase/tests/golden
         env:
@@ -317,9 +317,9 @@ jobs:
           PUSHROD_GOLDEN: "1"
           PUSHROD_GOLDEN_DIFF_DIR: ${{ github.workspace }}/golden-diff
         run: |
-          cargo run -p chassis -- generate examples/chassis/temperature
+          cargo run -p pushrod-chassis -- generate examples/chassis/temperature
           git diff --exit-code -- examples/chassis/temperature/src/generated
-          cargo run -p chassis -- check examples/chassis/temperature
+          cargo run -p pushrod-chassis -- check examples/chassis/temperature
           xvfb-run -a cargo test -p chassis-example-temperature
       - name: Soak test (texture count back at its baseline after 5,000 iterations)
         env:
@@ -447,6 +447,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Release-check tests
         run: python3 scripts/test_check_release.py
+      - name: Release-script tests (crates to publish, Chassis packaging)
+        run: python3 scripts/test_release_scripts.py
       - name: Matching versions, crates.io metadata, and an Unreleased changelog section
         run: python3 scripts/check_release.py
       - name: A change to code bumps the version

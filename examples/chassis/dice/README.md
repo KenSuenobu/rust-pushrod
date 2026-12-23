@@ -43,7 +43,7 @@ Or open `examples/chassis/dice/Cargo.toml` in Chassis and press **F5**.
 - `src/forms/main.rs`: the handlers, the only window code written by hand.
 - `src/dice.rs`: the rolling and counting, with no window in it.
 - `src/generated/`: written by Chassis; never edit it. Regenerate with
-  `cargo run -p chassis -- generate examples/chassis/dice`.
+  `cargo run -p pushrod-chassis -- generate examples/chassis/dice`.
 - `examples/make_resources.rs`: made the first version of `dice.prsc`; the project is maintained in
   Chassis since.
 - `tests/dice.rs`: slides the slider and clicks **Roll** through `Engine::dispatch`, and checks

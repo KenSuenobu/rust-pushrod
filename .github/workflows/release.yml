@@ -4,9 +4,14 @@ name: Release
 # main carries a crate version that is not on crates.io yet, which is what merging a semver bump
 # does. Pushes that leave the version alone do nothing. Needs the repository secret CARGO_REGISTRY_TOKEN. A
 # published version can be yanked but never replaced, so the release checks run first and nothing
-# uploads unless they pass. After publishing, the commit is tagged vX.Y.Z, and the documentation
-# site workflow is started again so its web Showcase is built from that tag. See the documentation
-# site's "Changelog, Cargo metadata, and crates.io release" page.
+# uploads unless they pass. Chassis (pushrod-chassis) and the crates it needs (pushrod-icons,
+# pushrod-extra-widgets, chassis-code-editor) are published with them, each only when its own
+# version is new (scripts/unpublished_crates.py). After publishing, the commit is tagged vX.Y.Z, a
+# GitHub release is made from the changelog section, and Chassis is built for Linux, macOS, and
+# Windows with the SDL libraries it needs packed beside it (scripts/package_chassis.py) and
+# attached to that release. The documentation site workflow is started again so its web Showcase
+# is built from the tag. See the documentation site's "Changelog, Cargo metadata, and crates.io
+# release" page.
 on:
   push:
     branches: [main]
@@ -27,6 +32,9 @@ jobs:
   publish:
     name: Publish to crates.io
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -53,12 +61,16 @@ jobs:
       - name: Tests
         if: steps.version.outputs.publish == 'true'
         run: cargo test --workspace
-      - name: Package and build every published crate
+      - name: Which crates have a version crates.io does not have yet?
         if: steps.version.outputs.publish == 'true'
-        run: cargo publish --workspace --dry-run
-      - name: Publish (pushrod, then pushrod-widgets, then the backends)
+        id: crates
+        run: echo "packages=$(python3 scripts/unpublished_crates.py)" >> "$GITHUB_OUTPUT"
+      - name: Package and build every crate to publish
         if: steps.version.outputs.publish == 'true'
-        run: cargo publish --workspace
+        run: cargo publish ${{ steps.crates.outputs.packages }} --dry-run
+      - name: Publish (pushrod, then pushrod-widgets, then the backends, then Chassis's crates)
+        if: steps.version.outputs.publish == 'true'
+        run: cargo publish ${{ steps.crates.outputs.packages }}
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
       - name: Tag the release
@@ -66,8 +78,89 @@ jobs:
         run: |
           git tag "v${{ steps.version.outputs.version }}"
           git push origin "v${{ steps.version.outputs.version }}"
+      - name: Make the GitHub release from the changelog section
+        if: steps.version.outputs.publish == 'true'
+        run: |
+          version="${{ steps.version.outputs.version }}"
+          awk -v heading="## [$version]" 'index($0, heading) == 1 { found = 1; next } /^## \[/ { if (found) exit } found' CHANGELOG.md > notes.md
+          gh release create "v$version" --title "Pushrod $version" --notes-file notes.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Rebuild the documentation site with the released web Showcase
         if: steps.version.outputs.publish == 'true'
         run: gh workflow run docs.yml --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  chassis:
+    # Chassis for each platform, attached to the release. The SDL libraries (and the image and font
+    # libraries they load) are packed beside the executable, so it starts on a machine with
+    # nothing installed; package_chassis.py runs the packaged `chassis --help` to check it.
+    name: Chassis build (${{ matrix.target }})
+    needs: publish
+    if: needs.publish.outputs.publish == 'true'
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: x86_64-linux }
+          - { os: macos-15, target: aarch64-macos }
+          - { os: macos-15-intel, target: x86_64-macos }
+          - { os: windows-latest, target: x86_64-windows }
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      # Windows only: where the SDL2 development libraries are unpacked.
+      SDL_DIR: ${{ github.workspace }}/sdl
+      VERSION: ${{ needs.publish.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v${{ needs.publish.outputs.version }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install SDL2 and patchelf (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev patchelf
+      - name: Install SDL2 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install sdl2 sdl2_image sdl2_ttf
+          echo "LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+      - name: Install SDL2 (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          mkdir -p "$SDL_DIR" && cd "$SDL_DIR"
+          base=https://github.com/libsdl-org
+          curl -fsSL -o sdl2.zip "$base/SDL/releases/download/release-2.30.9/SDL2-devel-2.30.9-VC.zip"
+          curl -fsSL -o ttf.zip "$base/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-devel-2.22.0-VC.zip"
+          curl -fsSL -o image.zip "$base/SDL_image/releases/download/release-2.8.2/SDL2_image-devel-2.8.2-VC.zip"
+          for z in sdl2 ttf image; do powershell -NoProfile -Command "Expand-Archive -Force -LiteralPath '$z.zip' -DestinationPath '.'"; done
+          # The linker finds the .lib files through LIB; package_chassis.py copies the .dll files.
+          libs=""
+          for d in SDL2-2.30.9 SDL2_ttf-2.22.0 SDL2_image-2.8.2; do
+            libs="$libs$(cygpath -w "$SDL_DIR/$d/lib/x64");"
+          done
+          echo "LIB=$libs${LIB:-}" >> "$GITHUB_ENV"
+      - name: Build
+        run: cargo build --release -p pushrod-chassis --bin chassis
+      - name: Package with the SDL libraries, and check that it starts
+        id: package
+        run: |
+          binary="$CARGO_TARGET_DIR/release/chassis"
+          lib_dirs=()
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            binary="$binary.exe"
+            for d in SDL2-2.30.9 SDL2_ttf-2.22.0 SDL2_image-2.8.2; do lib_dirs+=(--lib-dir "$SDL_DIR/$d/lib/x64"); done
+          fi
+          archive=$(python3 scripts/package_chassis.py --binary "$binary" --version "$VERSION" --target "${{ matrix.target }}" --out dist "${lib_dirs[@]}")
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - name: Attach to the release
+        run: gh release upload "v$VERSION" "${{ steps.package.outputs.archive }}" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
