@@ -22,6 +22,7 @@
 //! | [`Template::Empty`] | one empty `MainWindow`: the project [`new_project`](super::new_project) makes |
 //! | [`Template::Dialog`] | a `MainWindow` with a button that opens a modal `DialogWindow` |
 //! | [`Template::Contacts`] | the contacts sample: a `MainWindow` and a modal `ContactDialog` that adds a contact |
+//! | [`Template::Windows`] | a `MainWindow` with a button that opens a `Palette`, each a separate window (see [`windows`](super::windows)) |
 //!
 //! Every template builds and runs unchanged, and every widget is drawn by Pushrod's own flat
 //! widgets: nothing here sets a bevel, gradient, shadow, or rounded corner.
@@ -57,11 +58,18 @@ pub enum Template {
     Dialog,
     /// The contacts sample: a main window and a modal dialog that adds a contact.
     Contacts,
+    /// Two windows: a main window and a palette, each a separate operating-system window.
+    Windows,
 }
 
 impl Template {
     /// Every template, in the order the New Project choice lists them.
-    pub const ALL: [Template; 3] = [Template::Empty, Template::Dialog, Template::Contacts];
+    pub const ALL: [Template; 4] = [
+        Template::Empty,
+        Template::Dialog,
+        Template::Contacts,
+        Template::Windows,
+    ];
 
     /// Returns the template's name, as the New Project choice shows it.
     ///
@@ -73,6 +81,7 @@ impl Template {
             Template::Empty => "Empty application",
             Template::Dialog => "Dialog application",
             Template::Contacts => "Contacts sample",
+            Template::Windows => "Two windows",
         }
     }
 
@@ -86,6 +95,7 @@ impl Template {
             Template::Empty => "One empty main window.",
             Template::Dialog => "A main window with a button that opens a modal dialog.",
             Template::Contacts => "A main window and a modal dialog that adds a contact.",
+            Template::Windows => "A main window with a button that opens a palette window.",
         }
     }
 
@@ -99,6 +109,7 @@ impl Template {
             Template::Empty => vec![super::io::FIRST_FORM],
             Template::Dialog => vec![super::io::FIRST_FORM, DIALOG_FORM],
             Template::Contacts => vec![super::io::FIRST_FORM, CONTACT_FORM],
+            Template::Windows => vec![super::io::FIRST_FORM, PALETTE_FORM],
         }
     }
 
@@ -112,6 +123,7 @@ impl Template {
             Template::Empty => starter_resources(),
             Template::Dialog => dialog_resources(),
             Template::Contacts => contacts_resources(),
+            Template::Windows => windows_resources(),
         }
     }
 
@@ -129,6 +141,24 @@ impl Template {
             Template::Empty => main_text(name),
             Template::Dialog => dialog_main_text(name, &DIALOG_APP),
             Template::Contacts => dialog_main_text(name, &CONTACTS_APP),
+            Template::Windows => windows_main_text(name),
+        }
+    }
+
+    /// Returns the template's lines of `[package.metadata.chassis]`, after `resources`.
+    ///
+    /// # Returns
+    ///
+    /// The `windows` and `startup` settings of [`Template::Windows`] (see
+    /// [`windows`](super::windows)); empty for the templates with one window.
+    pub fn settings(self) -> String {
+        match self {
+            Template::Windows => format!(
+                "windows = [\"{}\", \"{PALETTE_FORM}\"]\nstartup = \"{}\"\n",
+                super::io::FIRST_FORM,
+                super::io::FIRST_FORM
+            ),
+            _ => String::new(),
         }
     }
 
@@ -147,6 +177,8 @@ impl Template {
             (Template::Dialog, DIALOG_FORM) => Some(DIALOG_HANDLERS),
             (Template::Contacts, super::io::FIRST_FORM) => Some(CONTACTS_MAIN_HANDLERS),
             (Template::Contacts, CONTACT_FORM) => Some(CONTACTS_HANDLERS),
+            (Template::Windows, super::io::FIRST_FORM) => Some(WINDOWS_MAIN_HANDLERS),
+            (Template::Windows, PALETTE_FORM) => Some(PALETTE_HANDLERS),
             _ => None,
         }
     }
@@ -156,6 +188,8 @@ impl Template {
 const DIALOG_FORM: &str = "DialogWindow";
 /// The name of the dialog form of [`Template::Contacts`].
 const CONTACT_FORM: &str = "ContactDialog";
+/// The name of the second window of [`Template::Windows`].
+const PALETTE_FORM: &str = "Palette";
 
 /// The width of the main window of the dialog templates, in pixels.
 const MAIN_WIDTH: u32 = 460;
@@ -369,6 +403,137 @@ fn contacts_resources() -> FormFile {
     add_buttons(&mut file, dialog, 132, 380);
     file
 }
+
+/// Builds the resource file of [`Template::Windows`].
+fn windows_resources() -> FormFile {
+    let mut file = FormFile::new();
+    let main = add_form(&mut file, super::io::FIRST_FORM, MAIN_WIDTH, MAIN_HEIGHT);
+
+    add_widget(&mut file, main, TEXT, "Two windows", [20, 20, 420, 24]);
+    add_widget(
+        &mut file,
+        main,
+        TEXT,
+        "The palette is a window of its own.",
+        [20, 60, 420, 24],
+    );
+    add_named(
+        &mut file,
+        main,
+        BUTTON,
+        "Show palette",
+        [20, 110, 140, 28],
+        "SHOW_PALETTE_BUTTON",
+    );
+
+    let palette = add_form(&mut file, PALETTE_FORM, 220, 140);
+
+    add_widget(&mut file, palette, TEXT, "Palette", [20, 20, 180, 24]);
+    add_named(
+        &mut file,
+        palette,
+        BUTTON,
+        "Close",
+        [20, 90, 100, 28],
+        "CLOSE_BUTTON",
+    );
+    file
+}
+
+/// Returns the `src/main.rs` of [`Template::Windows`].
+///
+/// # Arguments
+///
+/// * `name` - The package name.
+///
+/// # Returns
+///
+/// Source that opens the startup window through the generated `windows` module and runs until
+/// the last window is closed.
+fn windows_main_text(name: &str) -> String {
+    format!(
+        r#"//! `{name}`: a Pushrod application made with Chassis, with several windows.
+
+// Chassis gives every handler all of its parameters; a handler need not use them all.
+#[allow(unused_variables)]
+mod forms;
+// Chassis generates an ID for every resource; an application need not use them all.
+#[allow(dead_code)]
+mod generated;
+
+use pushrod::window::WindowId;
+
+/// The application's state, shared by the handlers of every window.
+#[derive(Debug, Default)]
+pub struct AppState {{
+    /// The palette window, once it has been opened.
+    pub palette: Option<WindowId>,
+}}
+
+/// Opens the startup window named in `Cargo.toml`, and runs until the last window is closed.
+fn main() {{
+    let mut app = match generated::windows::App::new(AppState::default()) {{
+        Ok(app) => app,
+        Err(error) => {{
+            eprintln!("{{error}}");
+            std::process::exit(1);
+        }}
+    }};
+
+    if let Err(error) = app.open_window(generated::windows::STARTUP) {{
+        eprintln!("{{error}}");
+        std::process::exit(1);
+    }}
+
+    app.run();
+}}
+"#
+    )
+}
+
+/// The handlers of the `MainWindow` of [`Template::Windows`].
+const WINDOWS_MAIN_HANDLERS: &str = r#"//! The handlers of the `MainWindow` form.  Chassis adds a function here for each event you
+//! handle, and never changes what you write inside one.
+
+use crate::AppState;
+use crate::generated::{ids, windows};
+use pushrod::engine::Ui;
+
+/// Opens the palette in a window of its own, unless it is open already.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The handle to the widgets.
+pub fn on_show_palette_button_clicked(state: &mut AppState, ui: &mut Ui<'_, AppState>) {
+    if state.palette.is_some_and(|id| ui.app().window(id).is_some()) {
+        return;
+    }
+
+    match windows::open_window(ui, ids::forms::PALETTE) {
+        Ok(id) => state.palette = Some(id),
+        Err(error) => eprintln!("the palette did not open: {error}"),
+    }
+}
+"#;
+
+/// The handlers of the `Palette` of [`Template::Windows`].
+const PALETTE_HANDLERS: &str = r#"//! The handlers of the `Palette` form.  Chassis adds a function here for each event you
+//! handle, and never changes what you write inside one.
+
+use crate::AppState;
+use pushrod::engine::Ui;
+
+/// Closes the palette's window; the main window keeps running.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The handle to the widgets.
+pub fn on_close_button_clicked(state: &mut AppState, ui: &mut Ui<'_, AppState>) {
+    ui.shutdown();
+}
+"#;
 
 /// What differs between the two templates that have a modal dialog.
 struct DialogApp {

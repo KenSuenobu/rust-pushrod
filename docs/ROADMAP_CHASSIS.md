@@ -485,6 +485,8 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
 
+**Status:** done (#217). `chassis/src/project/windows.rs` (`Project::window_plan`, `FormRole`, `windows_source`): `[package.metadata.chassis] windows` marks the window forms and `startup` picks the first; generation writes `src/generated/windows.rs`, whose `App::open_window(ids::forms::PALETTE)` opens a window by form ID. The **Two windows** template (`Template::Windows`) shows it. Tests in `chassis/tests/windows.rs` and `chassis/tests/templates.rs` (the build is `--ignored`). Docs: `projects-and-resources.md`, `getting-started.md`.
+
 ## Epic 2: Project and resource file ([#158](https://github.com/KenSuenobu/rust-pushrod/issues/158))
 
 Project model, open and save, the project drawer, and editors for forms, strings, images, icons, files, and menus.

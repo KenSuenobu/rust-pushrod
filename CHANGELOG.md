@@ -15,6 +15,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.0.77] - 2026-12-23
+
+### Added
+
+- [#217] Chassis projects can have several windows, opened by form ID, and choose the startup window [kenji]
+
 ## [1.0.76] - 2026-12-22
 
 ### Added

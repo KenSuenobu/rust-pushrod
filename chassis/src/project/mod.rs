@@ -31,7 +31,8 @@
 //! has written.
 //!
 //! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
-//! [`save_project`]).
+//! [`save_project`]).  [`windows`] says which forms open as separate windows and which one opens
+//! first.
 
 pub mod code_files;
 mod error;
@@ -41,6 +42,7 @@ pub mod io;
 mod manifest;
 pub mod resources;
 pub mod templates;
+pub mod windows;
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
@@ -53,6 +55,7 @@ pub use handlers::Handler;
 pub use io::{new_project, new_project_from, open_project, save_project, save_project_with_code};
 pub use manifest::Package;
 pub use templates::Template;
+pub use windows::{FormRole, WindowPlan};
 
 /// The folder of handler files, relative to the project.
 pub const HANDLERS_DIR: &str = "src/forms";
