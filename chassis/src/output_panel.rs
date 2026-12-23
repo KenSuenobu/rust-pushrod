@@ -38,6 +38,9 @@
 //! When a build reports errors, the [error list](crate::build::errors) appears above the lines
 //! and the caption counts them (`OUTPUT · 2 errors`); clicking an error opens it in the Code tab.
 //!
+//! **Find in Project…** shows the [search panel](crate::search) over the output panel, in the
+//! same pane: it is an [`OVERLAY`] child, which covers the pane while it shows.
+//!
 //! ```mermaid
 //! stateDiagram-v2
 //!     [*] --> Collapsed
@@ -82,6 +85,11 @@ const STOP_INSET: u32 = 4;
 /// space under the header, so the lines always show.
 pub const ERRORS_H: u32 = 4 * DEFAULT_ROW_HEIGHT;
 
+/// The `stretch` value that marks a child of the output pane as an overlay, such as the
+/// [search panel](crate::search): it covers the whole pane while it shows, and the rest of the
+/// panel is laid out as if it were not there.
+pub const OVERLAY: u32 = u32::MAX;
+
 /// The IDs of the output panel's widgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutputPanelIds {
@@ -115,17 +123,52 @@ impl Layout for OutputLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Places the caption, **Stop**, and the lines.
+    /// Places the caption, **Stop**, the error list, and the lines, and an overlay over them.
     ///
     /// # Arguments
     ///
-    /// * `children` - The caption, the button, the error list if it shows, then the lines.
+    /// * `children` - The caption, the button, the error list if it shows, the lines, and any
+    ///   [`OVERLAY`], which covers the whole pane.
     /// * `bounds` - The panel's area.
     ///
     /// # Returns
     ///
     /// One rectangle per child.
     fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
+        let panel: Vec<ChildInfo> = children
+            .iter()
+            .copied()
+            .filter(|child| child.params.stretch != OVERLAY)
+            .collect();
+        let mut places = Self::arrange_panel(&panel, bounds).into_iter();
+
+        // An overlay covers the pane; the others keep their places, in the children's order.
+        children
+            .iter()
+            .map(|child| {
+                if child.params.stretch == OVERLAY {
+                    bounds
+                } else {
+                    places.next().unwrap_or_default()
+                }
+            })
+            .collect()
+    }
+}
+
+impl OutputLayout {
+    /// Places the caption, **Stop**, the error list if it shows, and the lines.
+    ///
+    /// # Arguments
+    ///
+    /// * `children` - The caption, the button, the error list if it shows, then the lines;
+    ///   no overlay.
+    /// * `bounds` - The panel's area.
+    ///
+    /// # Returns
+    ///
+    /// One rectangle per child.
+    fn arrange_panel(children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
         let (inset_x, inset_y) = workspace::CAPTION_INSET;
         let stop_x = bounds.w.saturating_sub(STOP_W + STOP_INSET);
         let body_h = bounds.h.saturating_sub(HEADER_H);

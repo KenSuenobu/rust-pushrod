@@ -667,6 +667,7 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     output_panel::clear(ui.widgets(), &panel);
     errors::clear(state, ui);
+    crate::search::hide(state, ui.widgets());
     output_panel::show(ui.widgets(), &state.ids.workspace, true);
 
     match state.build.start(&root, &package) {
@@ -732,6 +733,7 @@ fn finish(state: &mut ChassisState, ui: &mut Ui<ChassisState>, outcome: &Outcome
     );
 
     if failed {
+        crate::search::hide(state, ui.widgets());
         output_panel::show(ui.widgets(), &state.ids.workspace, true);
     }
 
