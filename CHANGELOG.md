@@ -15,11 +15,23 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
-## [1.0.74] - 2026-12-22
+## [1.0.76] - 2026-12-22
 
 ### Added
 
 - [#205] Chassis starts a new project from a template: an empty application, a dialog application, or the contacts sample [kenji]
+
+## [1.0.75] - 2026-12-22
+
+### Added
+
+- [#204] Chassis lists build errors, opens each at its line, and marks handler events [kenji]
+
+## [1.0.74] - 2026-12-22
+
+### Added
+
+- [#203] Chassis's inspector edits the properties several selected widgets share, as one undo step [kenji]
 
 ## [1.0.73] - 2026-12-22
 

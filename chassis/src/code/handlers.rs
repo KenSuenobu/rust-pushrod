@@ -241,13 +241,13 @@ fn refuse(
     None
 }
 
-/// Switches to the Code tab, if it is not showing already.
+/// Switches to the Code tab, if it is not showing already, closing any resource editor over it.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
 /// * `host` - The engine or a `Ui` handle.
-fn show_code(state: &mut ChassisState, host: &mut impl CommandHost) {
+pub(crate) fn show_code(state: &mut ChassisState, host: &mut impl CommandHost) {
     app::close_resource_editors(state);
     state.editor.select(EditorTab::Code);
     view::switched(state, host);

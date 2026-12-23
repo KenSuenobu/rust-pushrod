@@ -792,6 +792,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     recipe_dialog::connect(engine, state.ids.recipes);
     from_struct_dialog::connect(engine, state.ids.from_struct);
     build::connect(engine);
+    build::errors::connect(engine, state.ids.output.errors);
     context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);

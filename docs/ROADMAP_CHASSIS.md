@@ -1130,6 +1130,8 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Documentation.** `pushrod-docs/docs/chassis/inspector.md` ("The inspector", Chassis group, update).
 
+**Status:** done (#203). With several widgets selected, the property grid (`chassis/src/inspector/grid.rs`) shows the rows they all share (`shared_rows`: same name, header, and editor), blank where their values differ; an edit sets the value on every selected widget and is one `InspectorEdit`, so one Undo takes it back from all. The name, the sample-data generator, and picker rows edit one widget and are not shown. The extra-widgets `PropertyGrid` gains `GridProperty::mixed`: a mixed value is drawn blank (a check box empty), never bold, and any value committed to it is applied. Tests: `chassis/tests/property_grid.rs`, `pushrod-extra-widgets/tests/property_grid.rs`. Docs: `pushrod-docs/docs/chassis/inspector.md`, `pushrod-docs/docs/extra-widgets/property-grid.md`.
+
 ### 4.6: Data bindings in the inspector
 
 *Issue [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) · Chassis v2*
@@ -1444,10 +1446,12 @@ Code generation rules, a command-line generator, build and run, error list, temp
 
 **Acceptance Criteria.**
 
-- Errors listed and navigable
-- Handler errors marked in the events list
+- [x] Errors listed and navigable
+- [x] Handler errors marked in the events list
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)), 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189))
+
+**Status:** done (#204). `chassis/src/build/errors.rs`: `parse_error` reads each error with a place from Cargo's JSON messages, `locate` finds its form and handler, and the error list above the output panel's lines (`OUTPUT · 2 errors`) opens an error in the Code tab at its line and column (`code::view::go_to`); errors outside the forms' handler files are named in the status bar. The inspector's Events tab marks an event whose handler has errors with `!` and the count. Tests: `chassis/tests/error_list.rs`, `chassis/tests/build_run.rs`. Docs: `pushrod-docs/docs/chassis/getting-started.md`.
 
 **Technical Stack.** Rust, Cargo
 

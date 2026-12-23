@@ -41,7 +41,7 @@ flowchart LR
 
 ## The property grid
 
-The **Properties** tab lists every property of the selected widget, label on the left and value on the right, grouped under headers you can collapse. Nothing is selected? It shows the form's own properties. Several widgets selected, or the Code tab's caret in a function that is no widget's handler? It is empty.
+The **Properties** tab lists every property of the selected widget, label on the left and value on the right, grouped under headers you can collapse. Nothing is selected? It shows the form's own properties. Several widgets selected? It shows the properties they share (see [Several widgets at once](#several-widgets-at-once)). The Code tab's caret in a function that is no widget's handler? It is empty.
 
 ![The property grid for a selected OK button](/img/screenshots/chassis-property-grid.png)
 
@@ -68,6 +68,28 @@ Some rows can't be edited:
 - `name` of the form itself: rename a form in the project drawer.
 - `x` and `y` of the form itself, which the designer places.
 - `x`, `y`, `width`, and `height` of a widget inside a layout, which the layout sets.
+
+### Several widgets at once
+
+Select several widgets (**Shift+click**, or drag a selection rectangle around them; see [Designing forms](./designing-forms.md)) to set a property on all of them in one go, such as the same font or color on a row of buttons.
+
+- **Only the properties they all share are listed:** same name, same header, and same kind of value. A property only some of them have, such as the **In Row** settings of a widget inside a row next to one placed by position, is left out.
+- **A value that differs among them is blank.** A check box is empty, a color has no swatch. A value they all have is shown as usual.
+- **One edit sets the value on every selected widget,** on the form at once and in the resource file. It is one step for **Edit ▸ Undo**, which gives each widget its own value back.
+- **Read-only on one, read-only on all:** if one of them sits inside a layout, `x`, `y`, `width`, and `height` can't be edited.
+- **Edited one widget at a time:** `name` (each widget has its own), icons (the icon picker), and a list's **Generate sample...** button are not shown.
+
+```mermaid
+flowchart LR
+    selected[Several widgets selected] --> shared[Rows every one has]
+    shared --> same{Same value on all?}
+    same -->|yes| shown[Value shown]
+    same -->|no| blank[Value blank]
+    shown --> edit[Edit]
+    blank --> edit
+    edit --> all[Set on every selected widget]
+    all --> step[One undo step]
+```
 
 ### Names and IDs
 
@@ -212,7 +234,7 @@ Press **F4**, choose **View ▸ Toggle Inspector**, or click the **×** at the t
 
 The drawer lives in `chassis::inspector`: `InspectorTarget` says what is shown, `target` works it out from the application state, and `refresh` updates the widgets. `chassis::code::view::function_at_caret` finds the function the caret is in.
 
-The property grid lives in `chassis::inspector::grid`, built on the extra-widgets `PropertyGrid`. `DesignedProperties` is its `PropertySource`: it lists the introspected properties under the headers `category_of` chooses, plus `layout_rows` and `in_layout_rows`. Each committed edit becomes an `InspectorEdit` on the undo stack, which writes the value to the object in the resource file (`edit_record`, which uses `record_change` for plain values) and to the widget on the surface.
+The property grid lives in `chassis::inspector::grid`, built on the extra-widgets `PropertyGrid`. `DesignedProperties` is its `PropertySource`: it lists the introspected properties under the headers `category_of` chooses, plus `layout_rows` and `in_layout_rows`. Each committed edit becomes an `InspectorEdit` on the undo stack, which writes the value to the object in the resource file (`edit_record`, which uses `record_change` for plain values) and to the widget on the surface. With several widgets selected, the `Snapshot` holds the others in `others`, `shared_rows` keeps the rows they share and marks differing ones `mixed` (the extra-widgets `GridProperty::mixed`), and one `InspectorEdit` lists every changed object in `objects`, each with its value before.
 
 Names live in `chassis::inspector::names`. `check_name` says whether a widget can have a name, `NameEditor` is the text editor registered on the grid as `NAME_EDITOR`, and `rename` pushes a `RenameWidget`, the undo step that changes the ID symbol and the handlers.
 

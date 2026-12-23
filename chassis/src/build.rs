@@ -47,6 +47,9 @@
 //! Cargo is asked for JSON messages (`--message-format=json`), which [`parse_message`] reads: the
 //! compiler's diagnostics with their level, and the program that was built.  Cargo's progress
 //! (`Compiling …`) comes as plain text.
+//!
+//! The errors among the diagnostics are also listed above the panel's lines, each one opening
+//! its place in the Code tab; see [`errors`].
 
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -65,6 +68,10 @@ use serde_json::Value;
 use crate::app::{self, ChassisState};
 use crate::designer::sample_data;
 use crate::output_panel::{self, LOG_LINES};
+
+pub mod errors;
+
+use errors::CompileError;
 
 /// The program that builds projects, found through `PATH`.
 pub const CARGO: &str = "cargo";
@@ -142,6 +149,9 @@ pub enum Outcome {
 pub enum BuildEvent {
     /// Lines to add to the output panel.
     Output(Vec<OutputLine>),
+    /// The build reported errors with a place in the code, for the [error list](errors).  Sent
+    /// once, when the build has ended, before [`BuildEvent::Finished`].
+    Errors(Vec<CompileError>),
     /// The project was built and the application is running.
     Launched,
     /// The run ended; always the last event of a run.
@@ -259,6 +269,8 @@ pub struct BuildState {
     sender: Sender,
     /// The run in progress; `None` before the first.
     job: Option<Job>,
+    /// The last build's errors, as the [error list](errors) shows them.
+    pub errors: Vec<errors::ErrorEntry>,
 }
 
 impl BuildState {
@@ -278,6 +290,7 @@ impl BuildState {
             package: String::new(),
             sender,
             job: None,
+            errors: Vec::new(),
         }
     }
 
@@ -431,6 +444,7 @@ fn build_and_launch(
 ) -> Outcome {
     let mut main = None;
     let mut others = Vec::new();
+    let mut compile_errors = Vec::new();
     let mut build = Process::new(cargo);
 
     build
@@ -442,6 +456,10 @@ fn build_and_launch(
             let level = progress_level(&line);
 
             return Some(OutputLine::new(line, level));
+        }
+
+        if let Some(error) = errors::parse_error(&line) {
+            compile_errors.push(error);
         }
 
         match parse_message(&line) {
@@ -459,6 +477,11 @@ fn build_and_launch(
             CargoMessage::Other => None,
         }
     });
+
+    if !compile_errors.is_empty() {
+        reporter.flush();
+        reporter.post(BuildEvent::Errors(compile_errors));
+    }
 
     match ended {
         Err(error) if error.kind() == io::ErrorKind::NotFound && root.is_dir() => {
@@ -642,6 +665,7 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     let panel = state.ids.output;
 
     output_panel::clear(ui.widgets(), &panel);
+    errors::clear(state, ui);
     output_panel::show(ui.widgets(), &state.ids.workspace, true);
 
     match state.build.start(&root, &package) {
@@ -680,6 +704,7 @@ pub fn handle(state: &mut ChassisState, ui: &mut Ui<ChassisState>, event: &Build
         BuildEvent::Output(lines) => {
             output_panel::append(ui.widgets(), &state.ids.output, lines);
         }
+        BuildEvent::Errors(list) => errors::receive(state, ui, list),
         BuildEvent::Launched => {
             state.build.phase = Phase::Running;
             state.message = format!("Running {}", state.build.package);

@@ -321,6 +321,20 @@ fn a_failed_build_is_reported_in_the_panel_and_the_status_bar() {
     );
     assert!(!window.logged("Running "), "nothing was launched");
     assert!(window.message().starts_with("Build failed"));
+
+    // The error is listed above the lines, with its place.
+    let listed = &window.state.build.errors;
+
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert!(
+        listed[0]
+            .error
+            .file
+            .ends_with(Path::new("src").join("main.rs"))
+    );
+    assert_eq!(listed[0].error.line, 2);
+    assert_eq!(listed[0].error.message, "mismatched types");
+    assert_eq!(listed[0].form, None);
     assert!(window.enabled(Command::Run));
 }
 

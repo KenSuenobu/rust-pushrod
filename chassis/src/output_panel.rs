@@ -22,6 +22,8 @@
 //!    ├── the editor        Designer and Code tabs, or a resource editor
 //!    └── OUTPUT                                              [Stop]
 //!         ┌──────────────────────────────────────────────────────┐
+//!         │ src/main.rs:4:9  error[E0425]: cannot find value …   │   the error list, while
+//!         ├──────────────────────────────────────────────────────┤   there are errors
 //!         │ Building contacts…                                   │
 //!         │    Compiling contacts v0.1.0                         │   a LogView
 //!         │ ■ error[E0425]: cannot find value `total`            │
@@ -32,6 +34,9 @@
 //! again.  **View ▸ Toggle Output** ([`toggle`]) or a double-click on the divider above it
 //! collapses and restores it, and dragging the divider resizes it.  **Stop** runs the same
 //! command as **Run ▸ Stop**.
+//!
+//! When a build reports errors, the [error list](crate::build::errors) appears above the lines
+//! and the caption counts them (`OUTPUT · 2 errors`); clicking an error opens it in the Code tab.
 //!
 //! ```mermaid
 //! stateDiagram-v2
@@ -48,6 +53,7 @@ use pushrod::layout::{ChildInfo, Layout, SizeHint};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_widgets::button::Button;
+use pushrod_widgets::list_view::{DEFAULT_ROW_HEIGHT, ListView, VecModel};
 use pushrod_widgets::text::Text;
 
 use crate::build::OutputLine;
@@ -72,16 +78,25 @@ pub const STOP_H: u32 = 24;
 /// The space between the **Stop** button and the header's edges, in pixels.
 const STOP_INSET: u32 = 4;
 
+/// The most height the error list takes, in pixels: four rows.  It takes at most half of the
+/// space under the header, so the lines always show.
+pub const ERRORS_H: u32 = 4 * DEFAULT_ROW_HEIGHT;
+
 /// The IDs of the output panel's widgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutputPanelIds {
+    /// The caption, which counts the errors.
+    pub caption: WidgetId,
     /// The **Stop** button, on the right of the caption.
     pub stop: WidgetId,
     /// The lines.
     pub log: WidgetId,
+    /// The [error list](crate::build::errors), above the lines; hidden while it is empty.
+    pub errors: WidgetId,
 }
 
-/// The panel's layout: the caption and **Stop** in a row, and the lines filling the rest.
+/// The panel's layout: the caption and **Stop** in a row, the error list under them while it
+/// shows, and the lines filling the rest.
 #[derive(Debug)]
 pub struct OutputLayout;
 
@@ -104,7 +119,7 @@ impl Layout for OutputLayout {
     ///
     /// # Arguments
     ///
-    /// * `children` - The caption, the button, then the lines.
+    /// * `children` - The caption, the button, the error list if it shows, then the lines.
     /// * `bounds` - The panel's area.
     ///
     /// # Returns
@@ -113,7 +128,22 @@ impl Layout for OutputLayout {
     fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
         let (inset_x, inset_y) = workspace::CAPTION_INSET;
         let stop_x = bounds.w.saturating_sub(STOP_W + STOP_INSET);
-        let places = [
+        let body_h = bounds.h.saturating_sub(HEADER_H);
+        // Hidden children are not passed in: four children means the error list shows.
+        let shows_errors = children.len() > 3;
+        let errors_h = if shows_errors {
+            ERRORS_H.min(body_h / 2)
+        } else {
+            0
+        };
+        let body_y = bounds.y + HEADER_H as i32;
+        let log = Rect::new(
+            bounds.x,
+            body_y + errors_h as i32,
+            bounds.w,
+            body_h.saturating_sub(errors_h),
+        );
+        let mut places = vec![
             Rect::new(
                 bounds.x + inset_x,
                 bounds.y + inset_y,
@@ -126,19 +156,19 @@ impl Layout for OutputLayout {
                 STOP_W,
                 STOP_H,
             ),
-            Rect::new(
-                bounds.x,
-                bounds.y + HEADER_H as i32,
-                bounds.w,
-                bounds.h.saturating_sub(HEADER_H),
-            ),
         ];
 
+        if shows_errors {
+            places.push(Rect::new(bounds.x, body_y, bounds.w, errors_h));
+        }
+
+        places.push(log);
         places.into_iter().take(children.len()).collect()
     }
 }
 
-/// Adds the caption, the **Stop** button, and the lines to the output pane.
+/// Adds the caption, the **Stop** button, the error list (hidden), and the lines to the output
+/// pane.
 ///
 /// # Arguments
 ///
@@ -159,16 +189,27 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> OutputPanelI
         .font_color(workspace::CAPTION_COLOR);
 
     caption.set_color(workspace::PANE_COLOR);
-    engine.add_child_widget(pane, caption);
+
+    let caption = engine.add_child_widget(pane, caption);
 
     let stop = Button::new(Command::Stop.label()).size(STOP_W, STOP_H);
     let stop = engine.add_child_widget(pane, stop);
+    let mut errors = ListView::new(VecModel::default()).size(workspace::EDITOR_MIN, ERRORS_H);
+
+    errors.set_hidden(true);
+
+    let errors = engine.add_child_widget(pane, errors);
     let log = engine.add_child_widget(
         pane,
         LogView::new(LOG_LINES).size(workspace::EDITOR_MIN, workspace::OUTPUT_MIN),
     );
 
-    OutputPanelIds { stop, log }
+    OutputPanelIds {
+        caption,
+        stop,
+        log,
+        errors,
+    }
 }
 
 /// Adds lines at the end.  Only the first line of a diagnostic carries its level's mark, so a
