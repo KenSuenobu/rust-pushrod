@@ -200,7 +200,9 @@ fn the_project_menu_lists_the_resource_commands() {
         .iter()
         .filter_map(|entry| match entry {
             chassis::commands::MenuEntry::Item(command) => Some(command.label()),
-            chassis::commands::MenuEntry::Separator | chassis::commands::MenuEntry::Recent => None,
+            chassis::commands::MenuEntry::Separator
+            | chassis::commands::MenuEntry::Recent
+            | chassis::commands::MenuEntry::Languages => None,
         })
         .collect();
 

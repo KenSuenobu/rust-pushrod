@@ -501,6 +501,39 @@ impl FormFile {
         Self::default()
     }
 
+    /// Returns a copy of the file in a language: the string table holds each string's
+    /// translation into that language where there is one ([`Resources::localized`]).  Load a
+    /// form from the copy to show it in the language, for example the one chosen at startup.
+    ///
+    /// # Arguments
+    ///
+    /// * `language` - The language's tag, such as `fr`; a language with no translation gives an
+    ///   unchanged copy.
+    ///
+    /// # Returns
+    ///
+    /// The localized copy.
+    ///
+    /// ```
+    /// use pushrod::form::{FormFile, Translation};
+    ///
+    /// let mut file = FormFile::new();
+    /// let ok = file.resources.strings.add("OK", "OK".to_string()).unwrap();
+    /// let mut german = Translation::new("de");
+    ///
+    /// german.strings.insert(ok, "Gut".to_string());
+    /// file.resources.translations.push(german);
+    ///
+    /// let de = file.localized("de");
+    /// assert_eq!(de.resources.strings.get(ok).unwrap().value, "Gut");
+    /// ```
+    pub fn localized(&self, language: &str) -> FormFile {
+        let mut copy = self.clone();
+
+        copy.resources = self.resources.localized(language);
+        copy
+    }
+
     /// Adds an object, linking it as the last child of `parent`.
     ///
     /// # Arguments

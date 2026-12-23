@@ -484,6 +484,7 @@ fn build_and_launch(
     }
 
     match ended {
+        // storage-check: allow (Cargo builds a project folder on disk; there is none without one)
         Err(error) if error.kind() == io::ErrorKind::NotFound && root.is_dir() => {
             return Outcome::BuildFailed(format!(
                 "{} was not found: install Rust from https://rustup.rs, then start Chassis again",
@@ -666,6 +667,7 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     output_panel::clear(ui.widgets(), &panel);
     errors::clear(state, ui);
+    crate::search::hide(state, ui.widgets());
     output_panel::show(ui.widgets(), &state.ids.workspace, true);
 
     match state.build.start(&root, &package) {
@@ -731,6 +733,7 @@ fn finish(state: &mut ChassisState, ui: &mut Ui<ChassisState>, outcome: &Outcome
     );
 
     if failed {
+        crate::search::hide(state, ui.widgets());
         output_panel::show(ui.widgets(), &state.ids.workspace, true);
     }
 

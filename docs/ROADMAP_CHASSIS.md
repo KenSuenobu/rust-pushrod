@@ -466,6 +466,8 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Documentation.** `pushrod-docs/docs/chassis/overview.md` ("Chassis overview", Chassis group, update).
 
+**Status:** done (#216). `chassis/src/search.rs` searches forms (names, widget names, property values), resources (names, string text), and the handler files (`search`), and opens each result (`go_to`). **Edit ▸ Find in Project…** (`Command::FindInProject`, **Ctrl+Shift+F**) shows the panel over the output panel, in the pane below the editor (`output_panel::OVERLAY`). Tests in `chassis/tests/search.rs`. Docs: `pushrod-docs/docs/chassis/overview.md` (*Find in project*), `keyboard-shortcuts.md`.
+
 ### 1.7: Multiple windows per project
 
 *Issue [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) · Chassis v2*
@@ -703,6 +705,8 @@ Project model, open and save, the project drawer, and editors for forms, strings
 **Parallelism / Dependencies.** Parallelizable. Chassis: 2.5 ([#175](https://github.com/KenSuenobu/rust-pushrod/issues/175)); Pushrod: Pushrod 6.11 [#154](https://github.com/KenSuenobu/rust-pushrod/issues/154) Resource kinds: strings, images, icons, files, menus, and alerts
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#218). Pushrod's resource file gains a translations table (tag 9, `Translation`, `Resources::translations`), `FormFile::localized` and `Resources::localized_string`, and `pushrod::resource::Resources::load_localized` / `from_bytes_localized` to choose the language at startup. `chassis/src/project/languages.rs` adds, removes, and checks languages, sets translations, and builds the missing translations report; translations follow their string through rename, duplicate, and delete. The string editor (`chassis/src/editors/strings.rs`) has a column per language and **Add Language**, **Remove Language**, and **Missing** (report in the output panel); **View ▸ Preview Language** (`chassis/src/designer/language_menu.rs`) rebuilds the design surface and **Form ▸ Preview** in the chosen language, and the string editor edits that language's column. Tests in `chassis/tests/localization.rs` and `tests/form_translations.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`, `pushrod-docs/docs/forms/form-file-format.md`, `pushrod-docs/docs/forms/resources.md`, `docs/FORM_FORMAT.md`.
 
 **Documentation.** `pushrod-docs/docs/chassis/projects-and-resources.md` ("Projects and resources", Chassis group, update).
 

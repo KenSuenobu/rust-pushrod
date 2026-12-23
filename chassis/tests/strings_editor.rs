@@ -262,6 +262,7 @@ fn rows_are_in_id_order_and_search_matches_name_or_text_ignoring_case() {
             id: 1,
             name: "SAVE_FAILED".into(),
             text: "The file could not be saved.".into(),
+            translations: Vec::new(),
         }
     );
     assert_eq!(all[0].cells()[1], "1");

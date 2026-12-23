@@ -140,6 +140,9 @@ pub struct DesignSurface {
     project_root: Option<PathBuf>,
     /// Why sample-data files of the form just built could not be read.
     sample_problems: Vec<String>,
+    /// The language forms are shown in (**View ▸ Preview Language**); `None` for the string
+    /// table's default text.
+    language: Option<String>,
 }
 
 impl Default for DesignSurface {
@@ -155,6 +158,7 @@ impl Default for DesignSurface {
             form: None,
             project_root: None,
             sample_problems: Vec::new(),
+            language: None,
         }
     }
 }
@@ -194,6 +198,39 @@ impl DesignSurface {
     /// One message per file; empty when all were read.
     pub fn sample_problems(&self) -> &[String] {
         &self.sample_problems
+    }
+
+    /// Returns the language forms are shown in, as **View ▸ Preview Language** chose it.
+    ///
+    /// # Returns
+    ///
+    /// The language's tag, such as `fr`; `None` for the string table's default text.
+    pub fn language(&self) -> Option<&str> {
+        self.language.as_deref()
+    }
+
+    /// Sets the language forms are shown in when a form is next built.  A string with no
+    /// translation into the language shows its default text.
+    ///
+    /// # Arguments
+    ///
+    /// * `language` - The language's tag; `None` for the string table's default text.
+    pub fn set_language(&mut self, language: Option<String>) {
+        self.language = language;
+    }
+
+    /// Goes back to the default text when the language shown is no longer one of the
+    /// project's, as after the language is removed or another project is opened.
+    ///
+    /// # Arguments
+    ///
+    /// * `languages` - The project's languages.
+    pub fn keep_language(&mut self, languages: &[String]) {
+        if let Some(language) = &self.language
+            && !languages.iter().any(|l| l.eq_ignore_ascii_case(language))
+        {
+            self.language = None;
+        }
     }
 
     /// Returns the grid's spacing.
@@ -691,7 +728,7 @@ fn content_of(cache: &WidgetCache, canvas: WidgetId) -> Option<WidgetId> {
 /// from the resource file through the widget registry, places it in its frame
 /// ([`form_origin`]), marks its group boxes, frames, and panels as containers
 /// ([`structure::mark_containers`]), sizes the frame and the canvas for it, and turns Pushrod
-/// design mode on for it.
+/// design mode on for it.  Strings show in the surface's [language](DesignSurface::language).
 ///
 /// # Arguments
 ///
@@ -727,6 +764,9 @@ pub fn open(
         return Ok(false);
     }
 
+    // The form shows the strings in the previewed language; the file itself is unchanged.
+    let localized = surface.language.as_deref().map(|l| file.localized(l));
+    let file = localized.as_ref().unwrap_or(file);
     let handle = loader::load(cache, &app::registry(), ids.content, file, name)?;
     let root = handle.root();
     let extent = cache.get(root).map(|w| w.get_size());

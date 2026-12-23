@@ -142,8 +142,10 @@ pub fn read(
     current: Option<&FormFile>,
 ) -> Option<VcsStatus> {
     let repo = Repository::discover(root).ok()?;
+    // storage-check: allow (Git's working folder is on disk; paths are only compared with it)
     let workdir = repo.workdir()?.canonicalize().ok()?;
     let relative = |path: &Path| -> Option<String> {
+        // storage-check: allow (resolves the path to compare it with Git's working folder)
         let path = path.canonicalize().ok()?;
 
         Some(
