@@ -9,6 +9,14 @@
   - Add the same row to the same table in `pushrod-docs/docs/design-philosophy.md`, linking to the widget's docs page once it is shipped, and change an existing row from `Planned` to `Shipped`.
   - Add a `## Design credits` section to the widget's docs page in `pushrod-docs` (before `## Planned`, or at the end), in the same wording as the other widget pages: `Inspired by: <inspiration> Names, look, and behavior are Pushrod's own.`, followed by the link to `../design-philosophy.md#where-the-designs-come-from`.
 
+## Public API
+
+What a release of `pushrod`, `pushrod-widgets`, `pushrod-sdl2`, or `pushrod-sdl3` makes public stays for all of 1.x. CI lists every new public item on the pull request, and the owner reads that list.
+
+- Keep it private, or `pub(crate)`, unless the ticket needs it public. A helper for another module, or for a test, isn't a reason.
+- A name says what the item does, in as few words as that takes: not `xy2`, and not `very_long_named_function_that_combines_a_bunch_of_words`.
+- Its documentation tells somebody who has never seen the code what it does and when to use it. Repeating the name isn't documentation.
+
 ## Versioning
 
 Tickets merge without a version. A release gathers what has merged, about once a week or when the owner asks, and semantic versioning picks its number. See [decision 2](docs/decisions/0002-releases-gather-tickets.md).
