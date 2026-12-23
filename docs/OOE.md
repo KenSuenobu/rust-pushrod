@@ -554,7 +554,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 220 | ✅ [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) | 10.5 · `pushrod` | ? | — | SDL3 backend (pushrod-sdl3) (the checks by hand with a Japanese input method are pending) |
 | 221 | ✅ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | L | Rich text view (formatted, read-only) |
 | 222 | ✅ [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | 1.5 · `chassis` | ? | S | Workspace settings |
-| 480 | ⬜ [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) | 30.1 · `chassis` | N | M | Project storage behind one interface (*Chassis on the web*) |
+| 480 | ✅ [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) | 30.1 · `chassis` | N | M | Project storage behind one interface (*Chassis on the web*) |
 | 500 | ⬜ [#977](https://github.com/KenSuenobu/rust-pushrod/issues/977) | 6.15 · `pushrod` | N | M | A custom check with no function must not pass |
 | 223 | ✅ [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | 2.7 · `chassis` | ? | L | Menu editor |
 | 224 | ✅ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
@@ -5064,9 +5064,9 @@ Right after Chassis v2 is released: the desktop program, compiled for the web, s
 
 **Show on video:**
 
-- [ ] Every existing test passes with `FolderStorage`
-- [ ] The project tests also run on `MemoryStorage`
-- [ ] A project survives a trip through a zip unchanged, and a hostile zip is refused
+- [x] Every existing test passes with `FolderStorage`
+- [x] The project tests also run on `MemoryStorage`
+- [x] A project survives a trip through a zip unchanged, and a hostile zip is refused
 
 ### Step 481: Build Chassis for the browser
 

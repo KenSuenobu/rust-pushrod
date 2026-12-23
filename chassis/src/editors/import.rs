@@ -121,6 +121,7 @@ pub fn shown_name(path: &Path) -> String {
 ///
 /// A [`ResourceError`] naming the file if it cannot be read (it is missing, or a folder).
 pub fn read(path: &Path) -> Result<Vec<u8>, ResourceError> {
+    // storage-check: allow (the file comes from where the user chose, outside the project)
     std::fs::read(path).map_err(|e| ResourceError(format!("{}: {e}", shown_name(path))))
 }
 

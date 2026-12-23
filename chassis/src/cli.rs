@@ -188,7 +188,7 @@ pub fn render(
     let structs = if bindings.is_empty() {
         Vec::new()
     } else {
-        from_struct::scan(project.root(), &project.package().name)
+        from_struct::scan(project.storage().as_ref(), &project.package().name)
     };
 
     for (&id, path) in &bindings {
@@ -313,7 +313,7 @@ pub fn check(project: &Project, registry: &WidgetRegistry) -> Vec<Problem> {
     match render(project, registry) {
         Ok(files) => {
             for (rel, text) in files {
-                match std::fs::read_to_string(project.root().join(&rel)) {
+                match project.storage().read_to_string(&rel) {
                     Ok(on_disk) if on_disk == text => {}
                     Ok(_) => problems.push(Problem {
                         kind: ProblemKind::Missing,

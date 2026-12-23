@@ -23,7 +23,7 @@ use std::time::Instant;
 use chassis::app::{self, ChassisState, Command, WINDOW_H, WINDOW_W};
 use chassis::designer::from_struct::{self, MemberKind, StructInfo};
 use chassis::designer::from_struct_dialog::{NO_FIELDS, NO_STRUCTS, preview_lines};
-use chassis::project::{new_project, open_project, save_project};
+use chassis::project::{FolderStorage, new_project, open_project, save_project};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::form::{FormFile, Property, SymbolKind};
@@ -83,7 +83,7 @@ fn project() -> (TempDir, PathBuf) {
 
 /// Returns the `Member` struct of a project.
 fn member(root: &Path) -> StructInfo {
-    from_struct::scan(root, "club")
+    from_struct::scan(&FolderStorage::new(root), "club")
         .into_iter()
         .find(|s| s.name == "Member")
         .unwrap()
@@ -101,7 +101,7 @@ fn ids(file: &FormFile) -> Vec<&str> {
 #[test]
 fn structs_with_named_fields_are_found_and_members_sorted() {
     let (_dir, root) = project();
-    let structs = from_struct::scan(&root, "club");
+    let structs = from_struct::scan(&FolderStorage::new(&root), "club");
     let names: Vec<&str> = structs.iter().map(|s| s.path.as_str()).collect();
 
     // `AppState {}` in main.rs, the tuple, empty, and generic structs are not listed.
@@ -144,7 +144,7 @@ fn paths_follow_modules_and_private_structs_are_refused() {
     fs::write(root.join("src/lib.rs"), "pub mod shop;").unwrap();
     fs::write(root.join("src/broken.rs"), "struct {").unwrap();
 
-    let structs = from_struct::scan(&root, "club");
+    let structs = from_struct::scan(&FolderStorage::new(&root), "club");
     let path = |name: &str| structs.iter().find(|s| s.name == name).unwrap();
 
     // Only the library declares `shop`, so the program reaches it by the crate's name.
@@ -164,7 +164,7 @@ fn a_struct_in_the_librarys_root_is_named_through_the_library() {
     )
     .unwrap();
 
-    let structs = from_struct::scan(&root, "club");
+    let structs = from_struct::scan(&FolderStorage::new(&root), "club");
     let member = structs.iter().find(|s| s.name == "Member").unwrap();
     let secret = structs.iter().find(|s| s.name == "Secret").unwrap();
 

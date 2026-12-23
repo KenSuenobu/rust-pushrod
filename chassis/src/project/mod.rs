@@ -33,7 +33,12 @@
 //! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
 //! [`save_project`]).  [`windows`] says which forms open as separate windows and which one opens
 //! first.
+//!
+//! Every file is read and written through the project's [`ProjectStorage`] (see [`storage`]): a
+//! folder on disk ([`FolderStorage`]) or memory ([`MemoryStorage`]).  [`archive`] packs a whole
+//! project into a zip and reads one back.
 
+pub mod archive;
 pub mod code_files;
 mod error;
 pub mod form_files;
@@ -41,19 +46,25 @@ pub(crate) mod handlers;
 pub mod io;
 mod manifest;
 pub mod resources;
+pub mod storage;
 pub mod templates;
 pub mod windows;
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use pushrod::form::FormFile;
 
 pub use code_files::CodeEdit;
 pub use error::ProjectError;
 pub use handlers::Handler;
-pub use io::{new_project, new_project_from, open_project, save_project, save_project_with_code};
+pub use io::{
+    new_project, new_project_from, new_project_in, open_project, save_project,
+    save_project_with_code,
+};
 pub use manifest::Package;
+pub use storage::{FolderStorage, MemoryStorage, ProjectStorage};
 pub use templates::Template;
 pub use windows::{FormRole, WindowPlan};
 
@@ -108,6 +119,7 @@ pub struct ResourceCounts {
 #[derive(Debug, Clone)]
 pub struct Project {
     root: PathBuf,
+    storage: Arc<dyn ProjectStorage>,
     package: Package,
     resource_path: Option<PathBuf>,
     resources: Option<FormFile>,
@@ -186,20 +198,38 @@ impl Project {
     /// [`ProjectError`] if the manifest, the resource file, or a handler file cannot be read, if
     /// several `*.prsc` files exist and none is named, or if a handler file does not parse.
     pub fn load(dir: impl AsRef<Path>) -> Result<Self, ProjectError> {
-        let root = dir.as_ref().to_path_buf();
-        let package = Package::read(&root.join("Cargo.toml"))?;
-        let resource_path = Self::find_resource_file(&root, &package)?;
+        Self::load_from(Arc::new(FolderStorage::new(dir.as_ref())))
+    }
+
+    /// Loads a project from any storage, as [`Project::load`] does from a folder.
+    ///
+    /// # Arguments
+    ///
+    /// * `storage` - Where the project's files are; `Cargo.toml` is at its top.
+    ///
+    /// # Returns
+    ///
+    /// The project, which reads and writes its files through `storage` from then on.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Project::load`].
+    pub fn load_from(storage: Arc<dyn ProjectStorage>) -> Result<Self, ProjectError> {
+        let root = storage.root().to_path_buf();
+        let package = Package::read(storage.as_ref(), Path::new("Cargo.toml"))?;
+        let resource_path = Self::find_resource_file(storage.as_ref(), &package)?;
         let resources = match &resource_path {
-            Some(path) => Some(Self::read_resources(path)?),
+            Some(path) => Some(Self::read_resources(storage.as_ref(), path)?),
             None => None,
         };
-        let forms = Self::forms_of(&root, resources.as_ref());
-        let handlers = Self::read_handlers(&root, &forms)?;
+        let forms = Self::forms_of(storage.as_ref(), resources.as_ref());
+        let handlers = Self::read_handlers(storage.as_ref(), &forms)?;
 
-        let bindings = crate::designer::from_struct::read_bindings(&root);
+        let bindings = crate::designer::from_struct::read_bindings(storage.as_ref());
 
         Ok(Project {
             root,
+            storage,
             package,
             resource_path,
             resources,
@@ -213,7 +243,7 @@ impl Project {
     ///
     /// # Arguments
     ///
-    /// * `root` - The project directory.
+    /// * `storage` - The project's files.
     /// * `package` - The manifest, which may name the file.
     ///
     /// # Returns
@@ -224,7 +254,12 @@ impl Project {
     ///
     /// [`ProjectError`] if the named file is missing or outside the project, or the choice is
     /// ambiguous.
-    fn find_resource_file(root: &Path, package: &Package) -> Result<Option<PathBuf>, ProjectError> {
+    fn find_resource_file(
+        storage: &dyn ProjectStorage,
+        package: &Package,
+    ) -> Result<Option<PathBuf>, ProjectError> {
+        let root = storage.root();
+
         if let Some(name) = &package.resources {
             let rel = Path::new(name);
 
@@ -236,7 +271,7 @@ impl Project {
 
             let path = root.join(rel);
 
-            if !path.is_file() {
+            if !storage.is_file(rel) {
                 return Err(ProjectError::Io {
                     path,
                     message: "the resource file named in Cargo.toml does not exist".to_string(),
@@ -246,13 +281,17 @@ impl Project {
             return Ok(Some(path));
         }
 
-        let entries = std::fs::read_dir(root).map_err(|e| ProjectError::Io {
+        let entries = storage.list(Path::new("")).map_err(|e| ProjectError::Io {
             path: root.to_path_buf(),
             message: e.to_string(),
         })?;
         let mut found: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "prsc"))
+            .into_iter()
+            .filter(|e| {
+                e.kind == storage::EntryKind::File
+                    && e.path.extension().is_some_and(|x| x == "prsc")
+            })
+            .map(|e| root.join(e.path))
             .collect();
 
         found.sort();
@@ -272,7 +311,8 @@ impl Project {
     ///
     /// # Arguments
     ///
-    /// * `path` - The resource file.
+    /// * `storage` - The project's files.
+    /// * `path` - The resource file, under the project's root.
     ///
     /// # Returns
     ///
@@ -281,12 +321,13 @@ impl Project {
     /// # Errors
     ///
     /// [`ProjectError::Resources`] if it cannot be read or is not a valid resource file.
-    fn read_resources(path: &Path) -> Result<FormFile, ProjectError> {
+    fn read_resources(storage: &dyn ProjectStorage, path: &Path) -> Result<FormFile, ProjectError> {
         let fail = |message: String| ProjectError::Resources {
             path: path.to_path_buf(),
             message,
         };
-        let bytes = std::fs::read(path).map_err(|e| fail(e.to_string()))?;
+        let rel = path.strip_prefix(storage.root()).unwrap_or(path);
+        let bytes = storage.read(rel).map_err(|e| fail(e.to_string()))?;
         let file = FormFile::from_bytes(&bytes).map_err(|e| fail(e.to_string()))?;
 
         file.validate().map_err(|e| fail(e.to_string()))?;
@@ -298,13 +339,13 @@ impl Project {
     ///
     /// # Arguments
     ///
-    /// * `root` - The project directory.
+    /// * `storage` - The project's files.
     /// * `file` - The resource file, if there is one.
     ///
     /// # Returns
     ///
     /// One entry per form, in file order.
-    fn forms_of(root: &Path, file: Option<&FormFile>) -> Vec<FormInfo> {
+    fn forms_of(storage: &dyn ProjectStorage, file: Option<&FormFile>) -> Vec<FormInfo> {
         file.map(|f| {
             f.forms
                 .iter()
@@ -314,7 +355,7 @@ impl Project {
 
                     FormInfo {
                         name: form.name.clone(),
-                        has_handler_file: root.join(&handler_file).is_file(),
+                        has_handler_file: storage.is_file(&handler_file),
                         handler_file,
                     }
                 })
@@ -327,7 +368,7 @@ impl Project {
     ///
     /// # Arguments
     ///
-    /// * `root` - The project directory.
+    /// * `storage` - The project's files.
     /// * `forms` - The project's forms, to match files to forms.
     ///
     /// # Returns
@@ -337,33 +378,34 @@ impl Project {
     /// # Errors
     ///
     /// [`ProjectError`] if the folder or a file cannot be read, or a file does not parse.
-    fn read_handlers(root: &Path, forms: &[FormInfo]) -> Result<Vec<Handler>, ProjectError> {
-        let dir = root.join(HANDLERS_DIR);
+    fn read_handlers(
+        storage: &dyn ProjectStorage,
+        forms: &[FormInfo],
+    ) -> Result<Vec<Handler>, ProjectError> {
+        let dir = Path::new(HANDLERS_DIR);
 
-        if !dir.is_dir() {
+        if !storage.is_dir(dir) {
             return Ok(Vec::new());
         }
 
-        let entries = std::fs::read_dir(&dir).map_err(|e| ProjectError::Io {
-            path: dir.clone(),
+        let entries = storage.list(dir).map_err(|e| ProjectError::Io {
+            path: storage.root().join(dir),
             message: e.to_string(),
         })?;
-        let mut files: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| {
-                p.is_file()
-                    && p.extension().is_some_and(|x| x == "rs")
-                    && p.file_name().is_some_and(|n| n != "mod.rs")
+        let files: Vec<PathBuf> = entries
+            .into_iter()
+            .filter(|e| {
+                e.kind == storage::EntryKind::File
+                    && e.path.extension().is_some_and(|x| x == "rs")
+                    && e.path.file_name().is_some_and(|n| n != "mod.rs")
             })
+            .map(|e| e.path)
             .collect();
         let mut handlers = Vec::new();
 
-        files.sort();
-
-        for path in files {
-            let rel = Path::new(HANDLERS_DIR).join(path.file_name().unwrap_or_default());
-            let source = std::fs::read_to_string(&path).map_err(|e| ProjectError::Io {
-                path: path.clone(),
+        for rel in files {
+            let source = storage.read_to_string(&rel).map_err(|e| ProjectError::Io {
+                path: storage.root().join(&rel),
                 message: e.to_string(),
             })?;
             let form = forms
@@ -423,6 +465,66 @@ impl Project {
     /// The directory the project was loaded from.
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Returns where the project's files are kept.
+    ///
+    /// # Returns
+    ///
+    /// The storage every file of the project is read from and written to.
+    pub fn storage(&self) -> &Arc<dyn ProjectStorage> {
+        &self.storage
+    }
+
+    /// Says whether a file of the project exists.
+    ///
+    /// # Arguments
+    ///
+    /// * `rel` - The path, relative to the project.
+    ///
+    /// # Returns
+    ///
+    /// `true` if it is a file.
+    pub fn has_file(&self, rel: impl AsRef<Path>) -> bool {
+        self.storage.is_file(rel.as_ref())
+    }
+
+    /// Reads a file of the project as text.
+    ///
+    /// # Arguments
+    ///
+    /// * `rel` - The path, relative to the project.
+    ///
+    /// # Returns
+    ///
+    /// The file's text.
+    ///
+    /// # Errors
+    ///
+    /// [`ProjectError::Io`] if it cannot be read or is not UTF-8.
+    pub fn read_string(&self, rel: impl AsRef<Path>) -> Result<String, ProjectError> {
+        let rel = rel.as_ref();
+
+        self.storage
+            .read_to_string(rel)
+            .map_err(|e| self.io_error(rel, e))
+    }
+
+    /// Builds the error for a file of the project that could not be read or written.
+    ///
+    /// # Arguments
+    ///
+    /// * `rel` - The path, relative to the project.
+    /// * `error` - What went wrong.
+    ///
+    /// # Returns
+    ///
+    /// A [`ProjectError::Io`] naming the file under the project's root.
+    pub(crate) fn io_error(&self, rel: &Path, error: std::io::Error) -> ProjectError {
+        ProjectError::Io {
+            path: self.root.join(rel),
+            message: error.to_string(),
+        }
     }
 
     /// Returns the crate's manifest data.
@@ -612,9 +714,7 @@ impl Project {
             .find(|f| f.name == form)
             .map(|f| f.handler_file.clone())
             .ok_or_else(|| Self::refuse(Path::new(HANDLERS_DIR), "the project has no such form"))?;
-        let path = self.root.join(&rel);
-
-        if path.exists() {
+        if self.storage.exists(&rel) {
             return Err(Self::refuse(
                 &rel,
                 "the handler file exists and belongs to the developer",
@@ -706,10 +806,13 @@ impl Project {
         file.validate().map_err(|e| fail(e.to_string()))?;
 
         let bytes = file.to_bytes().map_err(|e| fail(e.to_string()))?;
+        let rel = path.strip_prefix(&self.root).unwrap_or(&path);
 
-        std::fs::write(&path, bytes).map_err(|e| fail(e.to_string()))?;
+        self.storage
+            .write(rel, &bytes)
+            .map_err(|e| fail(e.to_string()))?;
 
-        self.forms = Self::forms_of(&self.root, Some(&file));
+        self.forms = Self::forms_of(self.storage.as_ref(), Some(&file));
         self.resource_path = Some(path);
         self.resources = Some(file);
 
@@ -726,8 +829,8 @@ impl Project {
     ///
     /// [`ProjectError`] if a handler file cannot be read or does not parse.
     pub fn reload_handlers(&mut self) -> Result<(), ProjectError> {
-        self.forms = Self::forms_of(&self.root, self.resources.as_ref());
-        self.handlers = Self::read_handlers(&self.root, &self.forms)?;
+        self.forms = Self::forms_of(self.storage.as_ref(), self.resources.as_ref());
+        self.handlers = Self::read_handlers(self.storage.as_ref(), &self.forms)?;
 
         Ok(())
     }
@@ -747,16 +850,8 @@ impl Project {
     ///
     /// [`ProjectError::Io`] if a folder or the file cannot be written.
     pub(crate) fn write(&self, rel: &Path, bytes: &[u8]) -> Result<(), ProjectError> {
-        let path = self.root.join(rel);
-        let io = |message: String| ProjectError::Io {
-            path: path.clone(),
-            message,
-        };
-
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| io(e.to_string()))?;
-        }
-
-        std::fs::write(&path, bytes).map_err(|e| io(e.to_string()))
+        self.storage
+            .write(rel, bytes)
+            .map_err(|e| self.io_error(rel, e))
     }
 }
