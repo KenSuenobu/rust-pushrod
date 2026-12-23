@@ -21,7 +21,10 @@
 //! when the window is closed with unsaved changes (the title and status bar show `*`).
 //! `--rename` shows the name prompt renaming `ContactDialog` to `PersonDialog`.  `--strings`
 //! shows the string table editor editing `SAVE_FAILED`'s text in place, and `--string-in-use`
-//! shows the warning that `SAVE_FAILED` cannot be deleted because an alert uses it.  `--images`
+//! shows the warning that `SAVE_FAILED` cannot be deleted because an alert uses it.
+//! `--languages` shows the string table with French and German columns, French previewed, and
+//! `SAVE_FAILED`'s French text being edited in place, and `--preview-language` the designer
+//! showing the contact dialog in French.  `--images`
 //! shows the image editor previewing an image at 1x and 2x, and `--icons` the icon editor
 //! showing an icon with a selected image; both add the repository's sample PNG files to the
 //! project first.  `--files` shows the file editor previewing a fictional license.
@@ -51,6 +54,8 @@
 //! cargo run -p chassis --example screenshot -- chassis-rename-prompt.png --rename
 //! cargo run -p chassis --example screenshot -- chassis-strings-editor.png --strings
 //! cargo run -p chassis --example screenshot -- chassis-string-in-use.png --string-in-use
+//! cargo run -p chassis --example screenshot -- chassis-strings-languages.png --languages
+//! cargo run -p chassis --example screenshot -- chassis-preview-language.png --preview-language
 //! cargo run -p chassis --example screenshot -- chassis-images-editor.png --images
 //! cargo run -p chassis --example screenshot -- chassis-icons-editor.png --icons
 //! cargo run -p chassis --example screenshot -- chassis-files-editor.png --files
@@ -85,13 +90,14 @@ use chassis::code::{handlers, sync};
 use chassis::editors::{files, images, strings};
 use chassis::inspector::grid::NAME;
 use chassis::output_panel;
+use chassis::project::languages;
 use chassis::project_drawer::{self, ResourceKind};
 use chassis::resource_commands;
 use chassis::workspace;
 use pushrod::backend::Backend;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
-use pushrod::form::{FormFile, SymbolKind};
+use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
@@ -243,6 +249,10 @@ struct Extras {
     strings: bool,
     /// Open the string table editor and try to delete a string an alert uses.
     string_in_use: bool,
+    /// Add French and German, preview French, and edit a string's French text in place.
+    languages: bool,
+    /// Add French and German, and show the form in French on the design surface.
+    preview_language: bool,
     /// Open the image editor on the sample `DISK` image.
     images: bool,
     /// Open the icon editor on `CONTACT_ICON`.
@@ -271,7 +281,7 @@ fn main() -> ExitCode {
     let Some(path) = args.first() else {
         eprintln!(
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
-             [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--images] [--icons] [--files] \
+             [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] \
              [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] \
              [--tutorial create|design|code|run]"
@@ -294,6 +304,8 @@ fn main() -> ExitCode {
         rename: args.iter().any(|a| a == "--rename"),
         strings: args.iter().any(|a| a == "--strings"),
         string_in_use: args.iter().any(|a| a == "--string-in-use"),
+        languages: args.iter().any(|a| a == "--languages"),
+        preview_language: args.iter().any(|a| a == "--preview-language"),
         images: args.iter().any(|a| a == "--images"),
         icons: args.iter().any(|a| a == "--icons"),
         files: args.iter().any(|a| a == "--files"),
@@ -336,6 +348,47 @@ fn main() -> ExitCode {
     }
 }
 
+/// Makes the sample dialog's labels, check box, and buttons show the sample strings instead of
+/// holding their text, so they follow the language previewed.
+///
+/// # Arguments
+///
+/// * `file` - The sample resource file.
+fn use_sample_strings(file: &mut FormFile) {
+    let names = [
+        ("Name:", "NAME_LABEL"),
+        ("E-mail:", "EMAIL_LABEL"),
+        ("Phone:", "PHONE_LABEL"),
+        ("Send me product updates", "UPDATES_LABEL"),
+        ("Cancel", "CANCEL_LABEL"),
+        ("OK", "OK_LABEL"),
+    ];
+    let objects: Vec<(u32, &str)> = file
+        .objects
+        .iter()
+        .enumerate()
+        .filter_map(|(number, object)| {
+            object
+                .properties
+                .iter()
+                .find_map(|property| match property {
+                    Property::Named {
+                        name,
+                        value: FormValue::Text(text),
+                    } if name == "text" => names
+                        .iter()
+                        .find(|(shown, _)| shown == text)
+                        .map(|&(_, string)| (number as u32, string)),
+                    _ => None,
+                })
+        })
+        .collect();
+
+    for (object, string) in objects {
+        let _ = strings::set_string_ref(file, object, "text", string);
+    }
+}
+
 /// Renders the window, with a menu, the command palette, New's file chooser, or the save alert
 /// open, the inspector hidden, or the Code tab shown if asked, to a PNG.
 ///
@@ -362,6 +415,8 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         rename,
         strings: show_strings,
         string_in_use,
+        languages: show_languages,
+        preview_language,
         images: show_images,
         icons: show_icons,
         files: show_files,
@@ -626,7 +681,42 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         }
     }
 
-    if show_strings || string_in_use {
+    if (show_languages || preview_language)
+        && let Some(mut file) = state.resources.clone()
+    {
+        // French, partly translated, and German, not translated yet; French is previewed.
+        for (language, translations) in [
+            (
+                "fr",
+                [
+                    ("APP_TITLE", "Contacts"),
+                    ("NAME_LABEL", "Nom"),
+                    ("EMAIL_LABEL", "Courriel"),
+                    ("PHONE_LABEL", "Téléphone"),
+                    ("UPDATES_LABEL", "M'envoyer les nouveautés du produit"),
+                    ("OK_LABEL", "OK"),
+                    ("CANCEL_LABEL", "Annuler"),
+                ]
+                .as_slice(),
+            ),
+            ("de", [("NAME_LABEL", "Name")].as_slice()),
+        ] {
+            let _ = languages::add_language(&mut file, language);
+
+            for (name, text) in translations {
+                let _ = languages::set_translation(&mut file, language, name, text);
+            }
+        }
+
+        if preview_language {
+            use_sample_strings(&mut file);
+        }
+
+        resource_commands::install(&mut state, &mut engine, file, None);
+        app::set_preview_language(&mut state, &mut engine, Some("fr".to_string()));
+    }
+
+    if show_strings || string_in_use || show_languages {
         // The string table editor, with SAVE_FAILED selected.
         app::open_resource(
             &mut state,
@@ -644,8 +734,8 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
         engine.widgets().set_focus(state.ids.strings.table);
         app::refresh(&mut engine, &state);
 
-        if show_strings {
-            // Return edits the text in place.
+        if show_strings || show_languages {
+            // Return edits the text (or, while French is previewed, the French text) in place.
             engine.dispatch(
                 InputEvent::KeyDown {
                     key: Key::Return,
@@ -654,6 +744,14 @@ fn render(path: &str, extras: Extras) -> Result<(), String> {
                 },
                 &mut state,
             );
+
+            if show_languages
+                && let Some(field) = engine
+                    .widgets()
+                    .get_as_mut::<TextField>(state.ids.strings.field)
+            {
+                field.set_text("Le contact n'a pas pu être enregistré.");
+            }
         } else {
             let delete = state.ids.strings.delete;
 

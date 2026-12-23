@@ -23,6 +23,27 @@
 //! Sets stack: [`Resources::with_fallback`] adds a lower-priority set, and every lookup searches
 //! the sets in order, so an application set overrides defaults shipped by a library set.
 //!
+//! A resource file may carry translations of its strings ([`Translation`](crate::form::Translation)).
+//! [`Resources::load_localized`] and [`Resources::from_bytes_localized`] load it in one language,
+//! chosen at startup: strings, alerts, and forms then show that language's text, and a string
+//! with no translation shows its default text.
+//!
+//! ```
+//! use pushrod::form::{FormFile, Translation};
+//! use pushrod::resource::{Resources, StringId};
+//!
+//! let mut file = FormFile::new();
+//! let hello = file.resources.strings.add("HELLO", "Hello".to_string()).unwrap();
+//! let mut french = Translation::new("fr");
+//!
+//! french.strings.insert(hello, "Bonjour".to_string());
+//! file.resources.translations.push(french);
+//!
+//! let bytes = file.to_bytes().unwrap();
+//! let resources = Resources::from_bytes_localized(&bytes, "fr").unwrap();
+//! assert_eq!(resources.string(StringId(hello)), Some("Bonjour"));
+//! ```
+//!
 //! ```
 //! use pushrod::form::FormFile;
 //! use pushrod::resource::{Resources, StringId};
@@ -49,8 +70,8 @@ pub use id::{AlertId, FileId, FormId, FormIndex, IconId, ImageId, ImageListId, M
 pub use image_list::{ImageList, ListIcon, icon};
 pub use set::{IconHandle, ImageHandle, ResourceSet};
 
-use crate::error::Result;
-use crate::form::{AlertResource, MenuResource};
+use crate::error::{Error, Result};
+use crate::form::{AlertResource, FormFile, MenuResource};
 
 /// Keeps [`ResourceKind`] implemented only by this crate's ID types.
 mod sealed {
@@ -188,6 +209,59 @@ impl Resources {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         Ok(Self {
             sets: vec![ResourceSet::from_bytes(bytes)?],
+        })
+    }
+
+    /// Loads a resource file in a language: each string shows its translation into the
+    /// language where the file has one ([`FormFile::localized`]), and its default text
+    /// otherwise.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The resource file.
+    /// * `language` - The language's tag, such as `fr`, for example the engine locale's
+    ///   [`language`](crate::locale::Locale::language).
+    ///
+    /// # Returns
+    ///
+    /// A manager holding the file's set, in that language.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FormFile`](crate::error::Error::FormFile) if the file cannot be read or is
+    /// malformed.
+    pub fn load_localized(path: impl AsRef<std::path::Path>, language: &str) -> Result<Self> {
+        let path = path.as_ref();
+        let name = path.display().to_string();
+        let bytes = std::fs::read(path).map_err(|e| Error::form_file(&name, e.to_string()))?;
+
+        Self::from_bytes_localized(&bytes, language).map_err(|e| match e {
+            Error::FormFile { message, .. } => Error::form_file(name, message),
+            other => other,
+        })
+    }
+
+    /// Loads a resource file embedded in the executable, in a language (see
+    /// [`load_localized`](Resources::load_localized)).
+    ///
+    /// # Arguments
+    ///
+    /// * `bytes` - The file's contents, usually `include_bytes!("app.prsc")`.
+    /// * `language` - The language's tag, such as `fr`.
+    ///
+    /// # Returns
+    ///
+    /// A manager holding the set, in that language.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::FormFile`](crate::error::Error::FormFile) if the bytes are malformed.
+    pub fn from_bytes_localized(bytes: &[u8], language: &str) -> Result<Self> {
+        let file =
+            FormFile::from_bytes(bytes).map_err(|e| Error::form_file("<bytes>", e.to_string()))?;
+
+        Ok(Self {
+            sets: vec![ResourceSet::from_file(file.localized(language))?],
         })
     }
 

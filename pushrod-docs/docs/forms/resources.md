@@ -46,6 +46,22 @@ let text = ui.resources().string(strings::HELLO);
 
 `Engine::set_resources` queues `EngineEvent::ResourcesLoaded { sets }`, and, if it replaced sets, `EngineEvent::ResourcesFreed { sets }` first. `Engine::clear_resources` frees them. See [Engine events](../events/engine-events.md).
 
+## Choosing the language at startup
+
+A resource file can carry its strings in several languages (see [Translations](./form-file-format.md#translations)). Load it in one language with `Resources::load_localized` or `Resources::from_bytes_localized`: every string, alert, and form from the set then shows that language's text, and a string with no translation shows its default text.
+
+```rust,ignore
+use pushrod::resource::Resources;
+
+// The language of the user's locale, such as "fr".
+let language = engine.locale().language().to_string();
+let resources = Resources::from_bytes_localized(include_bytes!("app.prsc"), &language)?;
+
+engine.set_resources(resources);
+```
+
+To change the language later, load the set again in the new language and give it to the engine.
+
 ## Getting resources by ID
 
 One typed getter per kind. Each returns `None` when no set has that ID.

@@ -179,11 +179,11 @@ flowchart LR
 
 Labels, messages, and alert text belong in the resource file, so you can change them (and later translate them) without touching code. **Double-click any entry under Strings** in the project drawer to open the string table. It takes the place of the Designer and Code tabs; opening a form brings them back.
 
-![The string table editor: Add, Rename, and Delete buttons and a Search strings field above a table with Name, ID, and Text columns listing the twelve sample strings; SAVE_FAILED (ID 9) is selected and its text, The contact could not be saved., is being edited in place](/img/screenshots/chassis-strings-editor.png)
+![The string table editor: Add, Rename, and Delete buttons and a Search strings field, with Add Language, Remove Language, and Missing under them, above a table with Name, ID, and Text columns listing the twelve sample strings; SAVE_FAILED (ID 9) is selected and its text, The contact could not be saved., is being edited in place](/img/screenshots/chassis-strings-editor.png)
 
 | To | Do this |
 |---|---|
-| Find a string | **Type in Search strings.** Only the strings whose name or text contains what you typed are listed (case does not matter). Clear the field to see them all. |
+| Find a string | **Type in Search strings.** Only the strings whose name, text, or a translation contains what you typed are listed (case does not matter). Clear the field to see them all. |
 | Sort | **Click a column's header** (Name, ID, or Text); click again to reverse. |
 | Change a string's text | **Double-click its row** (or select it and press **Return**). A field opens over the Text cell. **Return**, or clicking elsewhere, keeps the change; **Escape** throws it away. |
 | Rename a string | Select it and **click Rename**. A field opens over the Name cell. The name follows the same rules as the name prompt (see [Managing resources](#managing-resources)); a name that cannot be used keeps the field open, and the status bar says why. |
@@ -235,6 +235,55 @@ let users = strings::widget_users(&file, "SAVE_FAILED");
 strings::clear_string_ref(&mut file, 3, "text", "Could not save")?;
 # Ok::<(), chassis::project::resources::ResourceError>(())
 ```
+
+### Languages
+
+The **Text** column is your application's default language. To translate it, add the other languages it should speak; each gets a column of its own in the string table.
+
+![The string table with fr and de columns beside Text: French translations for six of the strings, German for one; SAVE_FAILED's French cell is being edited in place, reading Le contact n'a pas pu être enregistré.](/img/screenshots/chassis-strings-languages.png)
+
+| To | Do this |
+|---|---|
+| Add a language | **Click Add Language** and type its tag: two to eight letters such as `fr`, `de`, or `ja`, then subtags such as `pt-BR` or `zh-Hant`. A tag the project already has, or one that is not a language tag, keeps **OK** disabled and says why. A project can have up to 16 languages. The new column appears, and the designer previews the new language. |
+| Translate a string | **Choose the language in View ▸ Preview Language**, then **double-click the string's row** (or select it and press **Return**). A field opens over that language's cell; **Return** keeps the translation, **Escape** throws it away. With **Default Text** previewed, the field opens over the Text cell as before. |
+| Leave a string untranslated | Clear its cell and press **Return**. The string then shows its default text in that language, and **Missing** lists it. |
+| See what is missing | **Click Missing.** The output panel opens and lists, for each language, the strings it has no translation for, such as `fr: 2 missing: SAVE_FAILED, QUIT_LABEL`, or `de: every string translated`. A string whose default text is empty has nothing to translate and is never listed. |
+| Remove a language | **Preview it** (View ▸ Preview Language), then **click Remove Language**. Its column and every translation into it go; **Undo** brings them back. |
+
+The Text column and the language columns share the table's width, so widen the window to give long translations more room. Translations follow their string: renaming a string keeps them, **Duplicate** copies them, and deleting the string deletes them. Every change is one step for **Undo** and **Redo**, and **Save** writes the translations into the resource file (table 9 in `docs/FORM_FORMAT.md`).
+
+#### Previewing a language in the designer
+
+**View ▸ Preview Language** lists **Default Text** and each of the project's languages; the one shown is marked. Choosing a language rebuilds the open form with every string in that language, so a translation that is too long for its label or button shows up while you design. **Form ▸ Preview** opens the form in the same language. The status bar says which language is shown (`Previewing fr`). The resource file is not changed: only the strings' text is swapped while the form is shown.
+
+![The ContactDialog form on the design surface previewed in French: the labels read Nom, Courriel, and Télépho… (cut off), the check box reads M'envoyer les nouveautés d… (cut off), and the buttons read Annuler and OK; the status bar says Previewing fr](/img/screenshots/chassis-preview-language.png)
+
+```mermaid
+flowchart LR
+    add[Add Language: fr] --> column[fr column in the string table]
+    add --> preview[View ▸ Preview Language: fr]
+    preview --> surface[Form rebuilt in French]
+    preview --> edit[Double-click edits the fr cell]
+    edit --> missing[Missing: untranslated strings in the output panel]
+    preview --> remove[Remove Language: fr]
+```
+
+In code, the `chassis::project::languages` functions do the same work on a resource file:
+
+```rust
+use chassis::project::languages;
+
+languages::add_language(&mut file, "fr")?;
+languages::set_translation(&mut file, "fr", "SAVE_FAILED", "Le contact n'a pas pu être enregistré.")?;
+
+// One line per language, such as `fr: 11 missing: APP_TITLE, NAME_LABEL, …`.
+for line in languages::missing_report(&file) {
+    println!("{line}");
+}
+# Ok::<(), chassis::project::resources::ResourceError>(())
+```
+
+At run time, the application chooses its language when it loads the resource file; see [Choosing the language at startup](../forms/resources.md#choosing-the-language-at-startup).
 
 ## Images and icons
 

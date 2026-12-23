@@ -38,6 +38,8 @@
 //! let _: &Resources = &back.resources;
 //! ```
 
+use std::collections::BTreeMap;
+
 use super::format::{FormError, Reader, put_u32, to_u32};
 
 /// The resource table tags.  A reader skips any other tag.
@@ -59,6 +61,8 @@ pub(super) mod table_tag {
     pub const FORM_IDS: u16 = 7;
     /// The image list table.
     pub const IMAGE_LISTS: u16 = 8;
+    /// The translations of the string table, one list per language.
+    pub const TRANSLATIONS: u16 = 9;
 }
 
 /// The deepest a menu may nest submenus; deeper menus are rejected when read or written.
@@ -675,6 +679,83 @@ impl AlertResource {
     }
 }
 
+/// The longest a language tag may be, in characters.
+pub const MAX_LANGUAGE_TAG: usize = 35;
+
+/// Returns whether a language tag is well formed: a language of 2 to 8 ASCII letters, then any
+/// number of subtags of 1 to 8 ASCII letters or digits, each after a `-`, such as `fr`, `de-CH`,
+/// or `zh-Hant`, at most [`MAX_LANGUAGE_TAG`] characters in all.  Case is kept but not checked.
+///
+/// # Arguments
+///
+/// * `tag` - The tag.
+///
+/// # Returns
+///
+/// `true` if the tag is well formed.
+///
+/// ```
+/// use pushrod::form::is_language_tag;
+///
+/// assert!(is_language_tag("fr"));
+/// assert!(is_language_tag("pt-BR"));
+/// assert!(!is_language_tag("f"));
+/// assert!(!is_language_tag("fr_FR"));
+/// ```
+pub fn is_language_tag(tag: &str) -> bool {
+    let mut parts = tag.split('-');
+    let language_ok = parts
+        .next()
+        .is_some_and(|p| (2..=8).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphabetic()));
+
+    tag.len() <= MAX_LANGUAGE_TAG
+        && language_ok
+        && parts.all(|p| (1..=8).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
+/// The string table in one language: a translation of some or all of the strings, by string ID.
+/// A string the translation leaves out shows its text from the string table.
+///
+/// ```
+/// use pushrod::form::{FormFile, Translation};
+///
+/// let mut file = FormFile::new();
+/// let save = file.resources.strings.add("SAVE", "Save".to_string()).unwrap();
+/// let mut french = Translation::new("fr");
+///
+/// french.strings.insert(save, "Enregistrer".to_string());
+/// file.resources.translations.push(french);
+///
+/// assert_eq!(file.resources.localized_string(save, "fr"), Some("Enregistrer"));
+/// assert_eq!(file.resources.localized_string(save, "de"), Some("Save"));
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub struct Translation {
+    /// The language's tag, such as `fr` or `pt-BR` (see [`is_language_tag`]).
+    pub language: String,
+    /// The translated text, by the ID of the string in the string table.
+    pub strings: BTreeMap<u32, String>,
+}
+
+impl Translation {
+    /// Creates a translation with no strings translated yet.
+    ///
+    /// # Arguments
+    ///
+    /// * `language` - The language's tag, such as `fr`.
+    ///
+    /// # Returns
+    ///
+    /// The translation.
+    pub fn new(language: &str) -> Self {
+        Self {
+            language: language.to_string(),
+            strings: BTreeMap::new(),
+        }
+    }
+}
+
 /// Every resource table of a form file.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
@@ -693,6 +774,9 @@ pub struct Resources {
     pub alerts: ResourceTable<AlertResource>,
     /// Image lists: named, ordered sets of icons at one size.
     pub image_lists: ResourceTable<ImageListResource>,
+    /// The string table's translations, one per language, in the order the languages were
+    /// added.  The string table itself is the default language.
+    pub translations: Vec<Translation>,
 }
 
 impl Resources {
@@ -709,6 +793,69 @@ impl Resources {
             && self.menus.is_empty()
             && self.alerts.is_empty()
             && self.image_lists.is_empty()
+            && self.translations.is_empty()
+    }
+
+    /// Returns the translation into a language.
+    ///
+    /// # Arguments
+    ///
+    /// * `language` - The language's tag; it matches regardless of case.
+    ///
+    /// # Returns
+    ///
+    /// The translation, or `None` if the file has none for that language.
+    pub fn translation(&self, language: &str) -> Option<&Translation> {
+        self.translations
+            .iter()
+            .find(|t| t.language.eq_ignore_ascii_case(language))
+    }
+
+    /// Returns a string's text in a language: its translation when there is one, else its text
+    /// in the string table.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The string's ID.
+    /// * `language` - The language's tag.
+    ///
+    /// # Returns
+    ///
+    /// The text, or `None` if there is no string with that ID.
+    pub fn localized_string(&self, id: u32, language: &str) -> Option<&str> {
+        let text = self.strings.get(id)?.value.as_str();
+
+        Some(
+            self.translation(language)
+                .and_then(|t| t.strings.get(&id))
+                .map_or(text, String::as_str),
+        )
+    }
+
+    /// Returns a copy whose string table holds the text of a language: each translated string's
+    /// text is replaced by its translation, and the rest keep their text.  Load forms from the
+    /// copy (for example with [`FormFile::localized`](super::FormFile::localized)) to show them
+    /// in that language; alerts and widget properties refer to strings by ID, so they follow.
+    ///
+    /// # Arguments
+    ///
+    /// * `language` - The language's tag; a language with no translation changes nothing.
+    ///
+    /// # Returns
+    ///
+    /// The resources in that language.
+    pub fn localized(&self, language: &str) -> Resources {
+        let mut copy = self.clone();
+
+        if let Some(translation) = self.translation(language) {
+            for (&id, text) in &translation.strings {
+                if let Some(value) = copy.strings.get_mut(id) {
+                    value.clone_from(text);
+                }
+            }
+        }
+
+        copy
     }
 
     /// Checks IDs and names, that icons and image lists name existing images, that alerts name
@@ -766,6 +913,43 @@ impl Resources {
         }
         for e in &self.image_lists {
             self.validate_image_list(&e.name, &e.value)?;
+        }
+        self.validate_translations()
+    }
+
+    /// Checks the translations: each language tag is well formed ([`is_language_tag`]) and
+    /// appears once (ignoring case), and each translated string is in the string table.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` when the translations are consistent.
+    ///
+    /// # Errors
+    ///
+    /// [`FormError::Invalid`] naming the first problem.
+    fn validate_translations(&self) -> Result<(), FormError> {
+        for (i, t) in self.translations.iter().enumerate() {
+            if !is_language_tag(&t.language) {
+                return Err(FormError::invalid(format!(
+                    "translation language \"{}\" is not a language tag",
+                    t.language
+                )));
+            }
+            if self.translations[..i]
+                .iter()
+                .any(|p| p.language.eq_ignore_ascii_case(&t.language))
+            {
+                return Err(FormError::invalid(format!(
+                    "translation language \"{}\" appears twice",
+                    t.language
+                )));
+            }
+            if let Some(id) = t.strings.keys().find(|&&id| self.strings.get(id).is_none()) {
+                return Err(FormError::invalid(format!(
+                    "translation \"{}\" uses missing string {id}",
+                    t.language
+                )));
+            }
         }
         Ok(())
     }
@@ -879,6 +1063,7 @@ impl Resources {
                 Ok(())
             },
         )?;
+        write_translations(&mut out, &self.translations)?;
         Ok(out)
     }
 
@@ -905,6 +1090,7 @@ impl Resources {
             let body = r.take(len)?;
             if (table_tag::STRINGS..=table_tag::ALERTS).contains(&tag)
                 || tag == table_tag::IMAGE_LISTS
+                || tag == table_tag::TRANSLATIONS
             {
                 if seen.contains(&tag) {
                     return Err(FormError::invalid(format!(
@@ -983,12 +1169,84 @@ impl Resources {
                     })?;
                 }
                 table_tag::IMAGE_LISTS => res.image_lists = read_table(body, read_image_list)?,
+                table_tag::TRANSLATIONS => res.translations = read_translations(body)?,
                 _ => {} // An unknown table: its length was consumed, so it is skipped.
             }
         }
         res.validate()?;
         Ok(res)
     }
+}
+
+/// Appends the translations table: `count: u32`, then per language its tag, `count: u32`, and
+/// per translated string `id: u32` and its text.  Nothing is written when there are no
+/// languages.
+///
+/// # Arguments
+///
+/// * `out` - The section being written.
+/// * `translations` - The translations.
+///
+/// # Returns
+///
+/// `Ok(())` once written.
+///
+/// # Errors
+///
+/// [`FormError::TooLarge`] when a count or text exceeds the format's limits.
+fn write_translations(out: &mut Vec<u8>, translations: &[Translation]) -> Result<(), FormError> {
+    if translations.is_empty() {
+        return Ok(());
+    }
+    let mut body = Vec::new();
+    put_u32(&mut body, to_u32(translations.len(), "translations")?);
+    for t in translations {
+        write_str(&mut body, &t.language)?;
+        put_u32(&mut body, to_u32(t.strings.len(), "translated strings")?);
+        for (&id, text) in &t.strings {
+            put_u32(&mut body, id);
+            write_str(&mut body, text)?;
+        }
+    }
+    out.extend_from_slice(&table_tag::TRANSLATIONS.to_le_bytes());
+    put_u32(out, to_u32(body.len(), "translations")?);
+    out.extend_from_slice(&body);
+    Ok(())
+}
+
+/// Reads the translations table written by [`write_translations`].
+///
+/// # Arguments
+///
+/// * `body` - The table's bytes.
+///
+/// # Returns
+///
+/// The translations, in order.  [`Resources::validate`] checks them afterwards.
+///
+/// # Errors
+///
+/// A [`FormError`] when the table is truncated, a text is not UTF-8, or a language translates
+/// the same string twice.
+fn read_translations(body: &[u8]) -> Result<Vec<Translation>, FormError> {
+    let mut r = Reader::new(body, "translations");
+    let count = r.count(8)?;
+    let mut translations = Vec::with_capacity(count);
+    for _ in 0..count {
+        let mut t = Translation::new(&read_str(&mut r)?);
+        let strings = r.count(8)?;
+        for _ in 0..strings {
+            let id = r.u32()?;
+            if t.strings.insert(id, read_str(&mut r)?).is_some() {
+                return Err(FormError::invalid(format!(
+                    "translation \"{}\" has string {id} twice",
+                    t.language
+                )));
+            }
+        }
+        translations.push(t);
+    }
+    Ok(translations)
 }
 
 /// Reads one image list: its size, its monochrome flag, and its icons.

@@ -187,7 +187,8 @@ pub fn build(
 }
 
 /// Runs **Preview**: opens the open form in a preview window, a dialog of the callback's
-/// window.  The status bar says that handlers don't run, or why the form can't be previewed.
+/// window, with its strings in the language previewed in the designer (**View ▸ Preview
+/// Language**).  The status bar says that handlers don't run, or why the form can't be previewed.
 ///
 /// # Arguments
 ///
@@ -201,6 +202,9 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> Option<Windo
     let name = state.status.form.as_ref()?.name.clone();
     let file = state.resources.as_ref()?;
     let root = state.project.as_ref().map(|project| project.root());
+    // The preview shows the strings in the language the designer shows them in.
+    let localized = state.designer.language().map(|l| file.localized(l));
+    let file = localized.as_ref().unwrap_or(file);
 
     let id = match build(file, &name, root) {
         Ok((preview, problems)) => {

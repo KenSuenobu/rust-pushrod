@@ -126,6 +126,7 @@ use crate::designer::context_menu;
 use crate::designer::from_struct::StructInfo;
 use crate::designer::from_struct_dialog::{self, FromStructIds};
 use crate::designer::history::{self, Clipboard};
+use crate::designer::language_menu;
 use crate::designer::layouts::{self, LayoutState};
 use crate::designer::palette::{self as widget_palette, WidgetPalette};
 use crate::designer::placement::{self, PlacementState};
@@ -465,6 +466,9 @@ pub struct ChassisState {
     pub settings: Settings,
     /// The entries of **File ▸ Open Recent**, first to last.
     pub recent_items: Vec<WidgetId>,
+    /// The entries of **View ▸ Preview Language**, first to last: **Default Text**, then one
+    /// per language.
+    pub language_items: Vec<WidgetId>,
 }
 
 impl ChassisState {
@@ -634,7 +638,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         }));
     }
 
-    let (menu_bar, recent_items) = add_menu_bar(engine, width, &action_of);
+    let (menu_bar, recent_items, language_items) = add_menu_bar(engine, width, &action_of);
     let toolbar = add_toolbar(engine, width, &action_of);
 
     let workspace = workspace::build(engine);
@@ -761,6 +765,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         icon_picker: IconPicker::default(),
         settings: Settings::default(),
         recent_items,
+        language_items,
     };
 
     refresh(engine, &state);
@@ -770,6 +775,20 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             if let Some(path) = state.settings.recent.get(slot).cloned() {
                 state.last_command = Some(Command::Open);
                 confirm_discard(state, ui, move |state, ui| open_path(state, ui, &path));
+            }
+        });
+    }
+
+    for (slot, &item) in state.language_items.iter().enumerate() {
+        engine.on_activate(item, move |state: &mut ChassisState, ui| {
+            let languages = state
+                .resources
+                .as_ref()
+                .map(crate::project::languages::languages)
+                .unwrap_or_default();
+
+            if let Some(language) = language_menu::language_of(slot, &languages) {
+                set_preview_language(state, ui, language);
             }
         });
     }
@@ -996,12 +1015,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 ///
 /// # Returns
 ///
-/// The menu bar's ID, and the entries of **File ▸ Open Recent**.
+/// The menu bar's ID, the entries of **File ▸ Open Recent**, and the entries of **View ▸
+/// Preview Language**.
 fn add_menu_bar(
     engine: &mut Engine<ChassisState>,
     width: u32,
     action_of: &dyn Fn(Command) -> Option<ActionId>,
-) -> (WidgetId, Vec<WidgetId>) {
+) -> (WidgetId, Vec<WidgetId>, Vec<WidgetId>) {
     let mut bar = MenuBar::new().size(width, BAR_HEIGHT);
 
     for (title, entries) in MENUS {
@@ -1019,6 +1039,7 @@ fn add_menu_bar(
                     menu.item(item)
                 }
                 MenuEntry::Recent => menu.item(settings::recent_item()),
+                MenuEntry::Languages => menu.item(language_menu::item()),
                 MenuEntry::Separator => menu.separator(),
             };
         }
@@ -1036,6 +1057,7 @@ fn add_menu_bar(
         .unwrap_or_default();
 
     let mut recent = Vec::new();
+    let mut languages = Vec::new();
 
     for ((_, entries), menu) in MENUS.iter().zip(menus) {
         let items = engine
@@ -1055,12 +1077,16 @@ fn add_menu_bar(
                     recent = settings::recent_entries(engine.widgets(), item);
                     settings::show_recent(engine.widgets(), &recent, &[]);
                 }
+                MenuEntry::Languages => {
+                    languages = language_menu::entries(engine.widgets(), item);
+                    language_menu::show(engine.widgets(), &languages, &[], None);
+                }
                 MenuEntry::Separator => {}
             }
         }
     }
 
-    (bar, recent)
+    (bar, recent, languages)
 }
 
 /// Adds the toolbar and binds every button to its command's action.
@@ -1224,6 +1250,13 @@ fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
             .as_ref()
             .map(|project| project.root().to_path_buf()),
     );
+    state.designer.keep_language(
+        &state
+            .resources
+            .as_ref()
+            .map(crate::project::languages::languages)
+            .unwrap_or_default(),
+    );
 
     if let Err(error) = surface::open(
         host.widgets(),
@@ -1241,6 +1274,32 @@ fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
     layouts::show_marks(host.widgets(), state);
     crate::designer::overlay::show(host.widgets(), state);
     breadcrumb::show_path(host.widgets(), state);
+}
+
+/// Runs an entry of **View ▸ Preview Language**: shows the open form in a language, or in the
+/// string table's default text, and says so in the status bar.  The Strings editor then edits
+/// that language's column.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+/// * `language` - The language's tag; `None` for the default text.
+pub fn set_preview_language(
+    state: &mut ChassisState,
+    host: &mut impl CommandHost,
+    language: Option<String>,
+) {
+    state.message = match &language {
+        Some(tag) => format!("Previewing {tag}"),
+        None => format!(
+            "Previewing the {}",
+            language_menu::DEFAULT_TEXT.to_lowercase()
+        ),
+    };
+    state.designer.set_language(language);
+    show_designed_form(state, host);
+    refresh(host, state);
 }
 
 /// Runs **Show Grid**, **Larger Grid**, or **Smaller Grid**: changes the design surface's grid,
@@ -1461,7 +1520,21 @@ pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
         state.ids.editor_tabs.recipes,
         !code_view::is_active(state),
     );
-    strings::show(host.widgets(), &state.ids.strings, &state.strings, file);
+    strings::show(
+        host.widgets(),
+        &state.ids.strings,
+        &state.strings,
+        file,
+        state.designer.language(),
+    );
+    language_menu::show(
+        host.widgets(),
+        &state.language_items,
+        &file
+            .map(crate::project::languages::languages)
+            .unwrap_or_default(),
+        state.designer.language(),
+    );
     images::show(
         host.widgets(),
         &state.ids.images,

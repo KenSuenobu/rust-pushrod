@@ -22,20 +22,32 @@
 //!    ├── add      Button      Add      a new string, NEW_STRING, whose name is then edited
 //!    ├── rename   Button      Rename   edits the selected string's name in place
 //!    ├── delete   Button      Delete   asks first; warns and keeps a string that is used
+//!    ├── add_language     Button  Add Language     (second row) asks for a language tag, such as fr
+//!    ├── remove_language  Button  Remove Language  (second row) removes the language being previewed
+//!    ├── missing          Button  Missing          (second row) lists untranslated strings in the output panel
 //!    ├── search   TextField   shows only the strings whose name or text holds what is typed
-//!    ├── table    TableView   Name | ID | Text, one row per string, sortable
+//!    ├── table    TableView   Name | ID | Text | one column per language, one row per string
 //!    └── field    TextField   floats over the cell being edited; hidden otherwise
 //! ```
 //!
 //! Double-clicking a row (or **Return**) edits its text in place; **Rename** edits its name.
+//!
+//! ## Languages
+//!
+//! The **Text** column is the project's default language.  **Add Language** adds a column for
+//! another language ([`languages`]), and **View ▸ Preview
+//! Language** picks the language the designer shows forms in.  While a language is previewed,
+//! double-clicking a row (or **Return**) edits the string in that language's column instead of
+//! the **Text** column, and **Remove Language** removes that language.  Clearing a translation
+//! leaves the string untranslated: it shows its default text, and **Missing** lists it.
 //! **Return** (or clicking elsewhere) keeps the edit, **Escape** throws it away.  A name is
 //! checked as an identifier and must be unused; a refused name leaves the field open and says
 //! why in the status bar.  Each change is one step on the undo stack.
 //!
 //! ```mermaid
 //! flowchart LR
-//!     open[Open Strings] --> table[Table: Name, ID, Text]
-//!     table -->|double-click or Return| text[Edit the text in place]
+//!     open[Open Strings] --> table[Table: Name, ID, Text, languages]
+//!     table -->|double-click or Return| text[Edit the text in place, or the previewed language's]
 //!     table -->|Rename| name[Edit the name in place]
 //!     text -->|Return| edit[One undoable change]
 //!     name -->|Return, valid name| edit
@@ -66,10 +78,15 @@ use pushrod_widgets::panel::Panel;
 use pushrod_widgets::table_view::{TableColumn, TableModel, TableView, VecTable};
 use pushrod_widgets::text_field::TextField;
 
+use pushrod_extra_widgets::log_view::LogLevel;
+
 use crate::app::{self, ChassisState, FLOATING};
+use crate::build::OutputLine;
 use crate::editors::{references, table};
+use crate::output_panel;
+use crate::project::languages::{self, MAX_LANGUAGES};
 use crate::project::resources::{self, ResourceError, ResourceKind};
-use crate::resource_commands;
+use crate::resource_commands::{self, NameRequest};
 
 /// The page's background: white, as the Code page.
 pub const PAGE_COLOR: Color = Color::WHITE;
@@ -80,8 +97,18 @@ const INSET: i32 = 8;
 /// The height of the button row, in pixels.
 const BAR_H: u32 = 26;
 
-/// The width of the Add, Rename, and Delete buttons, in pixels.
+/// The width of the Add, Rename, Delete, and Missing buttons, in pixels.
 const BUTTON_W: u32 = 76;
+
+/// The width of the Add Language and Remove Language buttons, in pixels.
+const LANGUAGE_BUTTON_W: u32 = 140;
+
+/// The widths of the buttons, left to right: the top row (Add, Rename, Delete), then the
+/// language row (Add Language, Remove Language, Missing).
+const BUTTON_WIDTHS: [[u32; 3]; 2] = [
+    [BUTTON_W, BUTTON_W, BUTTON_W],
+    [LANGUAGE_BUTTON_W, LANGUAGE_BUTTON_W, BUTTON_W],
+];
 
 /// The width of the search field, in pixels.
 const SEARCH_W: u32 = 240;
@@ -107,6 +134,13 @@ const ID_W: u32 = 60;
 /// The width of the Text column, in pixels.
 const TEXT_W: u32 = 420;
 
+/// The narrowest the Text column and a language's column get when they share the table's width,
+/// in pixels.
+const MIN_LANGUAGE_W: u32 = 80;
+
+/// The room the table's frame and vertical scroll bar take from its columns, in pixels.
+const TABLE_CHROME_W: u32 = 2 * TABLE_FRAME as u32 + 16;
+
 /// The most rows the table shows at once; the row pool is made this large, so a tall window
 /// shows every row it has room for.
 const MAX_VISIBLE_ROWS: usize = 120;
@@ -119,6 +153,10 @@ pub const ID_COLUMN: usize = 1;
 
 /// The Text column's position.
 pub const TEXT_COLUMN: usize = 2;
+
+/// The position of the first language's column; the others follow it in the order the
+/// languages were added.
+pub const FIRST_LANGUAGE_COLUMN: usize = 3;
 
 /// The name a new string starts with; a number follows when it is taken (`NEW_STRING_2`).
 pub const NEW_STRING: &str = "NEW_STRING";
@@ -133,8 +171,11 @@ pub struct StringRow {
     pub id: u32,
     /// The string's name, an identifier such as `SAVE_FAILED`.
     pub name: String,
-    /// The string's text.
+    /// The string's text, in the project's default language.
     pub text: String,
+    /// The string's translations, one per language in the order the languages were added;
+    /// empty where it is untranslated.
+    pub translations: Vec<String>,
 }
 
 impl StringRow {
@@ -142,14 +183,17 @@ impl StringRow {
     ///
     /// # Returns
     ///
-    /// The name, the ID, and the text.
-    pub fn cells(&self) -> [String; 3] {
+    /// The name, the ID, the text, and one translation per language.
+    pub fn cells(&self) -> Vec<String> {
         [self.name.clone(), self.id.to_string(), self.text.clone()]
+            .into_iter()
+            .chain(self.translations.iter().cloned())
+            .collect()
     }
 }
 
-/// Returns the strings to show: those whose name or text holds the search, ignoring case, in ID
-/// order.
+/// Returns the strings to show: those whose name, text, or a translation holds the search,
+/// ignoring case, in ID order.
 ///
 /// # Arguments
 ///
@@ -161,19 +205,27 @@ impl StringRow {
 /// The matching strings.
 pub fn rows(file: &FormFile, search: &str) -> Vec<StringRow> {
     let search = search.trim().to_lowercase();
+    let holds = |text: &str| text.to_lowercase().contains(&search);
     let mut rows: Vec<StringRow> = file
         .resources
         .strings
         .iter()
-        .filter(|e| {
-            search.is_empty()
-                || e.name.to_lowercase().contains(&search)
-                || e.value.to_lowercase().contains(&search)
-        })
         .map(|e| StringRow {
             id: e.id,
             name: e.name.clone(),
             text: e.value.clone(),
+            translations: file
+                .resources
+                .translations
+                .iter()
+                .map(|t| t.strings.get(&e.id).cloned().unwrap_or_default())
+                .collect(),
+        })
+        .filter(|row| {
+            search.is_empty()
+                || holds(&row.name)
+                || holds(&row.text)
+                || row.translations.iter().any(|t| holds(t))
         })
         .collect();
 
@@ -348,6 +400,9 @@ pub enum EditColumn {
     Name,
     /// The string's text.
     Text,
+    /// The string's translation into a language: its position in the project's languages
+    /// ([`languages::languages`]).
+    Translation(usize),
 }
 
 impl EditColumn {
@@ -355,11 +410,101 @@ impl EditColumn {
     ///
     /// # Returns
     ///
-    /// [`NAME_COLUMN`] or [`TEXT_COLUMN`].
+    /// [`NAME_COLUMN`], [`TEXT_COLUMN`], or a language's column, from
+    /// [`FIRST_LANGUAGE_COLUMN`] on.
     pub fn index(self) -> usize {
         match self {
             EditColumn::Name => NAME_COLUMN,
             EditColumn::Text => TEXT_COLUMN,
+            EditColumn::Translation(language) => FIRST_LANGUAGE_COLUMN + language,
+        }
+    }
+}
+
+/// Returns the cell double-clicking a row (or **Return**) edits: the previewed language's
+/// translation, or the text when no language is previewed.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `language` - The language being previewed (**View ▸ Preview Language**); `None` for the
+///   default text.
+///
+/// # Returns
+///
+/// [`EditColumn::Translation`] of the previewed language, or [`EditColumn::Text`] when none is
+/// previewed or the project does not have it.
+pub fn activated_column(file: &FormFile, language: Option<&str>) -> EditColumn {
+    language
+        .and_then(|language| {
+            languages::languages(file)
+                .iter()
+                .position(|l| l.eq_ignore_ascii_case(language))
+        })
+        .map_or(EditColumn::Text, EditColumn::Translation)
+}
+
+/// Returns the width of the Text column and of each language's column: [`TEXT_W`] with no
+/// languages; otherwise they share what the Name and ID columns leave of the table's width
+/// equally, each at least [`MIN_LANGUAGE_W`], so every language shows in a table wide enough.
+///
+/// # Arguments
+///
+/// * `table_w` - The table's width, in pixels.
+/// * `languages` - How many languages the project has.
+///
+/// # Returns
+///
+/// The width, in pixels.
+pub fn text_column_width(table_w: u32, languages: usize) -> u32 {
+    if languages == 0 {
+        return TEXT_W;
+    }
+
+    let room = table_w.saturating_sub(NAME_W + ID_W + TABLE_CHROME_W);
+
+    (room / (languages as u32 + 1)).max(MIN_LANGUAGE_W)
+}
+
+/// Makes a table's language columns match the project's languages: one column per language,
+/// titled with its tag, after the Text column, sharing the table's width with it
+/// ([`text_column_width`]).  Without languages, the Text column is set back to [`TEXT_W`] only
+/// when the last language goes.
+///
+/// # Arguments
+///
+/// * `view` - The table.
+/// * `languages` - The project's languages, in order.
+pub fn sync_language_columns(view: &mut TableView, languages: &[String]) {
+    let shown: Vec<&str> = view
+        .columns()
+        .iter()
+        .skip(FIRST_LANGUAGE_COLUMN)
+        .map(|c| c.title.as_str())
+        .collect();
+
+    let changed = shown != languages.iter().map(String::as_str).collect::<Vec<_>>();
+
+    if changed {
+        while view.columns().len() > FIRST_LANGUAGE_COLUMN {
+            view.remove_column(FIRST_LANGUAGE_COLUMN);
+        }
+
+        for language in languages {
+            view.add_column(TableColumn::new(language.as_str(), MIN_LANGUAGE_W));
+        }
+    }
+
+    // Without languages the Text column keeps any width it was dragged to.
+    if languages.is_empty() && !changed {
+        return;
+    }
+
+    let width = text_column_width(view.get_size().w, languages.len());
+
+    for column in TEXT_COLUMN..FIRST_LANGUAGE_COLUMN + languages.len() {
+        if view.columns().get(column).is_some_and(|c| c.width != width) {
+            view.set_column_width(column, width);
         }
     }
 }
@@ -395,6 +540,12 @@ pub struct StringsEditorIds {
     pub rename: WidgetId,
     /// The Delete button.
     pub delete: WidgetId,
+    /// The Add Language button.
+    pub add_language: WidgetId,
+    /// The Remove Language button.
+    pub remove_language: WidgetId,
+    /// The Missing button, which lists the missing translations.
+    pub missing: WidgetId,
     /// The search field.
     pub search: WidgetId,
     /// The table of strings.
@@ -424,12 +575,13 @@ impl Layout for StringsLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Places Add, Rename, and Delete at the left of the top row, the search field at its right,
-    /// and the table under them.
+    /// Places Add, Rename, and Delete at the left of the top row and the search field at its
+    /// right, Add Language, Remove Language, and Missing in a row under them, and the table
+    /// under that.
     ///
     /// # Arguments
     ///
-    /// * `children` - The visible children: the three buttons, the search field, the table, and
+    /// * `children` - The visible children: the six buttons, the search field, the table, and
     ///   (while editing) the floating field, which gets no rectangle.
     /// * `bounds` - The page's area.
     ///
@@ -440,7 +592,7 @@ impl Layout for StringsLayout {
         let top = bounds.y + INSET;
         let search_w = SEARCH_W.min(bounds.w.saturating_sub(2 * INSET as u32));
         let search_x = bounds.x + bounds.w as i32 - INSET - search_w as i32;
-        let table_y = top + BAR_H as i32 + INSET;
+        let table_y = top + BUTTON_WIDTHS.len() as i32 * (BAR_H as i32 + INSET);
         let table = Rect::new(
             bounds.x + INSET,
             table_y,
@@ -448,19 +600,33 @@ impl Layout for StringsLayout {
             (bounds.y + bounds.h as i32 - INSET - table_y).max(0) as u32,
         );
 
+        let buttons: Vec<Rect> = BUTTON_WIDTHS
+            .iter()
+            .enumerate()
+            .flat_map(|(row, widths)| {
+                let y = top + row as i32 * (BAR_H as i32 + INSET);
+
+                widths.iter().enumerate().map(move |(i, &w)| {
+                    let before: u32 = widths[..i].iter().sum();
+
+                    Rect::new(
+                        bounds.x + INSET + before as i32 + i as i32 * INSET,
+                        y,
+                        w,
+                        BAR_H,
+                    )
+                })
+            })
+            .collect();
+
         children
             .iter()
             .filter(|child| child.params.stretch != FLOATING)
             .enumerate()
-            .map(|(i, _)| match i {
-                0..=2 => Rect::new(
-                    bounds.x + INSET + i as i32 * (BUTTON_W as i32 + INSET),
-                    top,
-                    BUTTON_W,
-                    BAR_H,
-                ),
-                3 => Rect::new(search_x, top, search_w, BAR_H),
-                _ => table,
+            .map(|(i, _)| match buttons.get(i) {
+                Some(&rect) => rect,
+                None if i == buttons.len() => Rect::new(search_x, top, search_w, BAR_H),
+                None => table,
             })
             .collect()
     }
@@ -487,10 +653,14 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> StringsEdito
     page.set_layout(Box::new(StringsLayout));
 
     let root = engine.add_child_widget(pane, page);
-    let button = |label: &str| Button::new(label).size(BUTTON_W, BAR_H);
-    let add = engine.add_child_widget(root, button("Add"));
-    let rename = engine.add_child_widget(root, button("Rename"));
-    let delete = engine.add_child_widget(root, button("Delete"));
+    let button = |label: &str, width: u32| Button::new(label).size(width, BAR_H);
+    let add = engine.add_child_widget(root, button("Add", BUTTON_W));
+    let rename = engine.add_child_widget(root, button("Rename", BUTTON_W));
+    let delete = engine.add_child_widget(root, button("Delete", BUTTON_W));
+    let add_language = engine.add_child_widget(root, button("Add Language", LANGUAGE_BUTTON_W));
+    let remove_language =
+        engine.add_child_widget(root, button("Remove Language", LANGUAGE_BUTTON_W));
+    let missing = engine.add_child_widget(root, button("Missing", BUTTON_W));
     let search = engine.add_child_widget(
         root,
         TextField::search()
@@ -503,7 +673,8 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> StringsEdito
         .max_visible_rows(MAX_VISIBLE_ROWS)
         .column(TableColumn::new("Name", NAME_W))
         .column(TableColumn::new("ID", ID_W).align(TextJustify::Right))
-        .column(TableColumn::new("Text", TEXT_W));
+        .column(TableColumn::new("Text", TEXT_W))
+        .max_columns(FIRST_LANGUAGE_COLUMN + MAX_LANGUAGES);
     let table = engine.add_child_widget(root, table);
     let mut field = TextField::new().size(TEXT_W, ROW_H);
 
@@ -523,14 +694,17 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> StringsEdito
         add,
         rename,
         delete,
+        add_language,
+        remove_language,
+        missing,
         search,
         table,
         field,
     }
 }
 
-/// Connects the editor's widgets to the application: the buttons, the search, the table's
-/// activation, and the edit field's Return and Escape.  The edit field is its own cancel
+/// Connects the editor's widgets to the application: the buttons (including the language
+/// buttons), the search, the table's activation, and the edit field's Return and Escape.  The edit field is its own cancel
 /// widget, so Escape in it activates it, which throws the edit away.
 ///
 /// # Arguments
@@ -547,6 +721,17 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: StringsEditorIds) {
             resource_commands::confirm_delete(state, ui, ResourceKind::Strings, &name);
         }
     });
+    engine.on_click(ids.add_language, |state: &mut ChassisState, ui| {
+        if state.resources.is_some() {
+            resource_commands::ask_name(state, ui, NameRequest::AddLanguage);
+        }
+    });
+    engine.on_click(ids.remove_language, |state: &mut ChassisState, ui| {
+        remove_language(state, ui);
+    });
+    engine.on_click(ids.missing, |state: &mut ChassisState, ui| {
+        show_missing(state, ui);
+    });
     engine.on_text_change(ids.search, |state: &mut ChassisState, ui| {
         state.strings.search = ui
             .widgets()
@@ -559,7 +744,12 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: StringsEditorIds) {
         app::refresh(ui, state);
     });
     engine.on_activate(ids.table, |state: &mut ChassisState, ui| {
-        begin_edit(state, ui, EditColumn::Text);
+        let Some(file) = state.resources.as_ref() else {
+            return;
+        };
+        let column = activated_column(file, state.designer.language());
+
+        begin_edit(state, ui, column);
     });
     engine.on_editing_finished(ids.field, |state: &mut ChassisState, ui| {
         commit_edit(state, ui);
@@ -570,8 +760,9 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: StringsEditorIds) {
 }
 
 /// Shows or hides the editor, and makes its widgets match the model and the resource file: the
-/// table's rows, the buttons that need a selection, and the edit field.  The application hides
-/// the Designer and Code tabs while any resource editor is shown.
+/// table's language columns and rows, the buttons that need a selection or a previewed
+/// language, and the edit field.  The application hides the Designer and Code tabs while any
+/// resource editor is shown.
 ///
 /// # Arguments
 ///
@@ -579,11 +770,13 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: StringsEditorIds) {
 /// * `ids` - The editor's widgets.
 /// * `editor` - The editor's model.
 /// * `file` - The resource file; `None` when no project is open, which hides the editor.
+/// * `language` - The language being previewed; `None` for the default text.
 pub fn show(
     cache: &mut WidgetCache,
     ids: &StringsEditorIds,
     editor: &StringsEditor,
     file: Option<&FormFile>,
+    language: Option<&str>,
 ) {
     let open = editor.open && file.is_some();
 
@@ -594,9 +787,15 @@ pub fn show(
         return;
     };
 
+    let project_languages = languages::languages(file);
+
+    if let Some(view) = cache.get_as_mut::<TableView>(ids.table) {
+        sync_language_columns(view, &project_languages);
+    }
+
     let wanted = rows(file, &editor.search)
         .iter()
-        .map(|row| row.cells().to_vec())
+        .map(StringRow::cells)
         .collect();
 
     table::sync(cache, ids.table, wanted);
@@ -606,6 +805,16 @@ pub fn show(
     for button in [ids.rename, ids.delete] {
         table::set_enabled(cache, button, selected);
     }
+
+    let previewed = matches!(activated_column(file, language), EditColumn::Translation(_));
+
+    table::set_enabled(
+        cache,
+        ids.add_language,
+        project_languages.len() < MAX_LANGUAGES,
+    );
+    table::set_enabled(cache, ids.remove_language, previewed);
+    table::set_enabled(cache, ids.missing, !project_languages.is_empty());
 
     table::set_hidden(cache, ids.field, editor.editing.is_none());
 }
@@ -825,6 +1034,19 @@ pub fn commit_edit(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
             edit.name.clone(),
             set_text(&mut file, &edit.name, &typed),
         ),
+        EditColumn::Translation(index) => {
+            let language = languages::languages(&file)
+                .get(index)
+                .cloned()
+                .unwrap_or_default();
+            let result = languages::set_translation(&mut file, &language, &edit.name, &typed);
+
+            (
+                format!("Edit string {} ({language})", edit.name),
+                edit.name.clone(),
+                result,
+            )
+        }
         EditColumn::Name => {
             let new = typed.trim().to_string();
 
@@ -870,6 +1092,82 @@ pub fn cancel_edit(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         app::refresh(ui, state);
         ui.widgets().set_focus(state.ids.strings.table);
     }
+}
+
+/// Runs **Remove Language**: removes the language being previewed, with all its translations,
+/// as one undoable change, and goes back to previewing the default text.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+pub fn remove_language(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    let Some(mut file) = state.resources.clone() else {
+        return;
+    };
+    let Some(language) = state.designer.language().map(str::to_string) else {
+        return;
+    };
+
+    match languages::remove_language(&mut file, &language) {
+        Ok(()) => {
+            state.strings.editing = None;
+            app::set_preview_language(state, ui, None);
+            resource_commands::push_edit(
+                state,
+                ui,
+                format!("Remove language {language}"),
+                file,
+                None,
+            );
+        }
+        Err(error) => report(state, ui, &error.to_string()),
+    }
+}
+
+/// Runs **Missing**: writes the missing translations report ([`languages::missing_report`]) to
+/// the output panel, and opens the panel.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+pub fn show_missing(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    let Some(file) = state.resources.as_ref() else {
+        return;
+    };
+    let missing = languages::missing(file);
+    let lines: Vec<OutputLine> =
+        std::iter::once(OutputLine::new("Missing translations", LogLevel::Info))
+            .chain(
+                languages::missing_report(file)
+                    .into_iter()
+                    .zip(0..)
+                    .map(|(line, index)| {
+                        let complete = missing
+                            .get(index)
+                            .is_none_or(|language| language.strings.is_empty());
+
+                        OutputLine::new(
+                            line,
+                            if complete {
+                                LogLevel::Plain
+                            } else {
+                                LogLevel::Warning
+                            },
+                        )
+                    }),
+            )
+            .collect();
+    let untranslated: usize = missing.iter().map(|m| m.strings.len()).sum();
+
+    output_panel::append(ui.widgets(), &state.ids.output, &lines);
+    output_panel::show(ui.widgets(), &state.ids.workspace, true);
+    report(
+        state,
+        ui,
+        &format!("{untranslated} missing translations listed in the output panel"),
+    );
 }
 
 /// Shows a message in the status bar.

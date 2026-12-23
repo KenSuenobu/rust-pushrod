@@ -32,13 +32,14 @@
 //!
 //! [`io`] creates a new project, opens one, and saves one ([`new_project`], [`open_project`],
 //! [`save_project`]).  [`windows`] says which forms open as separate windows and which one opens
-//! first.
+//! first.  [`languages`] keeps the string table's translations into the project's languages.
 
 pub mod code_files;
 mod error;
 pub mod form_files;
 pub(crate) mod handlers;
 pub mod io;
+pub mod languages;
 mod manifest;
 pub mod resources;
 pub mod templates;
