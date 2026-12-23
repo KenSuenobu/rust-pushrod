@@ -49,7 +49,7 @@ Epic numbers carry on from Chassis v4.
 flowchart LR
   S["30.1 project storage"] --> B["30.2 browser build"] --> K["30.3 projects kept in the browser"]
   B --> I["30.4 browser manners"]
-  K --> T["30.5 try it: forms run"]
+  K --> T["30.5 try a form"]
   I --> G["30.6 Try Chassis page"]
   K --> G
 ```
@@ -60,7 +60,7 @@ flowchart LR
 | [30.2](#302-build-chassis-for-the-browser) ([#958](https://github.com/KenSuenobu/rust-pushrod/issues/958)) | Build Chassis for the browser | Chassis compiled to WebAssembly, with the parts a browser can't do left out politely. | `chassis`, `chassis-web`, `portability`, `packaging`, `size/M` | N | Y | W1 | M | `chassis/src/web.rs (new)`, `chassis/Cargo.toml`, `scripts/`, `.github/workflows` |
 | [30.3](#303-keep-projects-in-the-browser) ([#959](https://github.com/KenSuenobu/rust-pushrod/issues/959)) | Keep projects in the browser | Projects are saved in the browser as you work, and come and go as zip files. | `chassis`, `chassis-web`, `project`, `resources`, `size/M` | N | Y | W1 | M | `chassis/src/project/browser_storage.rs (new)` |
 | [30.4](#304-browser-manners-keys-files-clipboard-and-touch) ([#960](https://github.com/KenSuenobu/rust-pushrod/issues/960)) | Browser manners: keys, files, clipboard and touch | Make Chassis feel right inside a browser tab. | `chassis`, `chassis-web`, `input`, `usability`, `accessibility`, `size/S` | Y | Y | W1 | S | `chassis/src/web.rs`, `pushrod-sdl2` |
-| [30.5](#305-try-it-forms-that-really-run-in-the-page) ([#961](https://github.com/KenSuenobu/rust-pushrod/issues/961)) | Try It: forms that really run in the page | Run a form in the browser with its behaviors, formulas and states working, without compiling anything. | `chassis`, `chassis-web`, `designer`, `events`, `usability`, `size/M` | N | N | W2 | M | `chassis/src/designer/preview.rs`, `chassis/src/web.rs` |
+| [30.5](#305-try-it-try-a-form-in-the-page-before-it-is-built) ([#961](https://github.com/KenSuenobu/rust-pushrod/issues/961)) | Try It: try a form in the page before it is built | Try a form in the browser: its layout, its looks and its ready-made checks work, and anything written in Rust says so. | `chassis`, `chassis-web`, `designer`, `events`, `usability`, `size/M` | N | N | W2 | M | `chassis/src/designer/preview.rs`, `chassis/src/web.rs` |
 | [30.6](#306-try-chassis-page) ([#962](https://github.com/KenSuenobu/rust-pushrod/issues/962)) | Try Chassis page | A page on the documentation site that opens Chassis in one click, with a small project ready. | `chassis`, `chassis-web`, `documentation`, `showcase`, `size/S` | N | Y | W1 | S | `pushrod-docs`, `README.md`, `.github/workflows` |
 
 ### 30.1: Project storage behind one interface
@@ -162,25 +162,25 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
-### 30.5: Try It: forms that really run in the page
+### 30.5: Try It: try a form in the page before it is built
 
 **Issue:** [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) · `chassis:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **N**
 
-**Problem Statement.** The preview ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)) shows a form that responds but does nothing. Behaviors and bindings, and later formulas and form states, are data in the form file, so they can run without a compiler.
+**Problem Statement.** The preview ([#202](https://github.com/KenSuenobu/rust-pushrod/issues/202)) shows a form that responds, but not its checks or its other looks. The program's logic is Rust, which a browser can't compile (decision 1: the form describes, Rust decides).
 
 **Solution / Scope.**
 
-- Try It runs the form with everything stored in the form file: behaviors ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), bindings ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)) and sample data. Formulas ([#919](https://github.com/KenSuenobu/rust-pushrod/issues/919)) and form states ([#917](https://github.com/KenSuenobu/rust-pushrod/issues/917)) join when Chassis v4 adds them. It opens other forms too. Also available in desktop Chassis.
-- A widget whose handler is Rust shows a small mark, and using it says **This runs once the project is built**.
-- With formulas, a tip calculator becomes a complete working program in the page.
+- Try It runs what the form file describes, with sample data: typing, Tab order, input masks, the ready-made checks with their messages, and OK staying off until the fields are right. A list switches between the form's named looks ([#917](https://github.com/KenSuenobu/rust-pushrod/issues/917)) once Chassis v4 adds them. Also available in desktop Chassis.
+- Using a widget whose handler is Rust shows the event and the handler's name, and says **This runs once the project is built**.
+- A handler that Chassis wrote and nobody changed, such as **show a form** ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)), can be followed, because Chassis knows what it does.
 
 **Acceptance Criteria.**
 
-- A two-form program made of behaviors and bindings works in the page with no Rust written
+- A sign-in form with checks can be tried in the page
 - A Rust handler is announced, never silently ignored
-- The built program behaves the same as Try It
+- The built program checks its fields exactly as Try It does
 
-**Parallelism / Dependencies.** Not parallelizable. Depends on: 30.3, [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202), [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624), [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222).
+**Parallelism / Dependencies.** Not parallelizable. Depends on: 30.3, [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202).
 
 **Technical Stack.** Rust, Pushrod, Chassis.
 
@@ -527,10 +527,10 @@ flowchart LR
 - 30.4 Browser manners: keys, files, clipboard and touch (S, MVP)
 - 30.6 Try Chassis page (S, MVP)
 
-### Phase W2: Forms that run, and programs from data
+### Phase W2: Forms to try, and programs from data
 
 - 33.1 App from a database table (M, MVP)
-- 30.5 Try It: forms that really run in the page (M)
+- 30.5 Try It: try a form in the page before it is built (M)
 - 33.2 HTTP data source (M)
 - 33.3 App from an OpenAPI file (M)
 

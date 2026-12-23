@@ -2173,6 +2173,7 @@ Widget registry, property introspection, a binary form file format, loader and w
 | 6.12 (#155) | Typed resource IDs: generated constants per resource kind | Generate typed ID constants for every resource kind and for the widgets inside each form, so code refers to resources by name. | `chassis`, `codegen`, `enhancement`, `forms`, `mvp`, `parallelizable`, `resources`, `size/S` | Y | v0.2 | S | `src/resource/id.rs (new)`, `src/form/codegen.rs` |
 | 6.13 (#156) | Event metadata in the widget registry | Each registered widget type declares the events it emits, its default event, and each event's payload, so tools like Chassis can list them. | `chassis`, `enhancement`, `events`, `forms`, `parallelizable`, `size/M` | Y | N | M | `src/registry.rs`, `pushrod-widgets (all widgets)` |
 | 6.14 (#466) | Form validation: field errors, an error summary, and OK only when the form is valid | Field error marks and messages, an error summary, and OK enabled only when the form is valid. | `enhancement`, `forms`, `parallelizable`, `size/M`, `usability` | Y | N | M | `src/form/validation.rs` (new), `pushrod-widgets` |
+| 6.15 (#977) | A custom check with no function must not pass | A form's custom check with nothing behind it stops the build or refuses to open the form, instead of accepting every value. | `bug`, `forms`, `reliability`, `size/M` | N | N | M | `src/form/validation.rs`, `src/form/loader.rs`, `chassis/src/codegen/` |
 
 ### 6.1 (#60): Widget registry and factory
 
@@ -2521,6 +2522,31 @@ Names come from the resource file's symbol table (converted to `SCREAMING_SNAKE_
 
 **Documentation.** Add `pushrod-docs/docs/concepts/validation.md` ("Form validation", in **Concepts**)
 
+
+### 6.15 (#977): A custom check with no function must not pass
+
+**Problem Statement.** A form file stores a custom check by name, and the program gives it a function after loading (`FormValidation::bind_custom`). When nobody does, or the name is misspelled, **every value passes**: `Rule::accepts` answers `true` for a check with no function, and a test expects it. A forgotten password check accepts any password, and nothing says so.
+
+**Solution / Scope.** From [decision 1](decisions/0001-the-form-describes-rust-decides.md):
+
+- In Chassis, the generated code connects each named check to a function, so a missing one doesn't compile. A new custom check gets a function to fill in, the way an event gets a handler.
+- In Pushrod, a check with no function never passes. A way to give the functions before the form is loaded, and an error from loading that names every check still missing.
+- For programs that load first and connect afterwards, as today: the form's first check reports the missing names as an engine error, the field shows that its check is missing, and OK stays off.
+- Decide the same for actions with nothing behind them (`unbound_actions()`), which are listed today but not reported. Write the reason if they stay as they are.
+- This changes what a published function does. Say so in the changelog, with what to do about it.
+
+**Acceptance Criteria.**
+
+- A custom check with no function never accepts a value
+- The error names the form, the field and the check
+- In Chassis, a missing function stops the build
+- The test `custom_runs_the_function_and_unbound_accepts` expects the opposite, and a form file saved by 1.0 still loads
+
+**Parallelism / Dependencies.** Not parallelizable. Builds on 6.14 (#466).
+
+**Technical Stack.** Rust, Pushrod, Chassis
+
+**Documentation.** The form validation page, `docs/FORM_FORMAT.md`, and a changelog entry.
 
 ## Epic 7: Quality, documentation, and release (#17)
 

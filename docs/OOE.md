@@ -33,13 +33,13 @@ Sources: [Pushrod roadmap](ROADMAP_EXTENSIBLE_WIDGET_LIBRARY.md), [Chassis roadm
 | [Part 10: Chassis M4: inspector, events, and code](#part-10-chassis-m4-inspector-events-and-code) | 177 to 198 (22), plus fixes 322 and 323 | Property inspector, events menu and indicators, handler creation, and the code view. |
 | [Part 11: Chassis M5: build, run, and release (MVP)](#part-11-chassis-m5-build-run-and-release-mvp) | 199 to 204 (6) | Build and run from Chassis, CI, documentation, and the sample project. |
 | [Part 12: Chassis example projects](#part-12-chassis-example-projects) | 205 to 213 (9) | Example projects built with Chassis once it reaches the MVP: small, complete applications that exercise its features and that anyone can build and test against. |
-| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (37; step 219 removed), plus 324 to 333 (10), 353 to 355 (3), 429 (1), 430 to 433 (4) and 480 to 485 (6) | The second release: settings, editor themes, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, an AI assistant through MCP, importers for Visual Basic, Delphi and GEM forms, and Chassis in the browser. |
+| [Part 13: Chassis v2](#part-13-chassis-v2) | 214 to 251 (37; step 219 removed), plus 324 to 333 (10), 353 to 355 (3), 429 (1), 430 to 433 (4), 480 to 485 (6) and 500 (1) | The second release: settings, editor themes, menu editor, form preview, multi-selection, error list, templates, packaging, code intelligence, localization, form inheritance, bindings, project search, multiple windows, accessibility checks, source control, and more build targets, an AI assistant through MCP, importers for Visual Basic, Delphi and GEM forms, and Chassis in the browser. |
 | [Part 14: Extra widgets 1 and 2 (the pushrod-extra-widgets MVP)](#part-14-extra-widgets-1-and-2-the-pushrod-extra-widgets-mvp) | 252 to 282 (31) | The rest of the `pushrod-extra-widgets` crate's first two milestones: the popover and gallery, then everyday controls, pickers, lists, panels, and dialogs. |
 | [Part 15: Extra widgets 3, specialized views and assistants](#part-15-extra-widgets-3-specialized-views-and-assistants) | 283 to 303 (21), plus 339 to 351 (13) | Specialized views and assistants in `pushrod-extra-widgets`. |
 | [Part 16: Remaining Pushrod backlog](#part-16-remaining-pushrod-backlog) | 304 to 320 (17), plus 334 to 338 (5) | Pushrod issues not needed by Chassis, including the future tray icon and system notifications; theming last. |
 | [Part 17: Chassis v3](#part-17-chassis-v3) | 356 to 428 (73) | Debugging in your IDE, hot reload, team-friendly files, components, data and reports, testing, Rust integration, IDE bridges, targets, safety nets, extensibility, code editor tier 2, plus reactive state, embedding and kiosks. |
-| [Part 18: Chassis on the web](#part-18-chassis-on-the-web) | 486 to 499 (14) | Programs made from a database table or an API, forms that run in the page, projects saved to and built by GitHub, sharing by link, and a Chassis server that people run themselves. |
-| [Part 19: Chassis v4](#part-19-chassis-v4) | 434 to 479 (46) | Rewinding a running program, formulas and flow diagrams, a form map and form states, an outline for arranging widgets, windows for command-line tools, nine more widgets, and updates, crash reports, gamepads, spell checking and scripts for finished applications. |
+| [Part 18: Chassis on the web](#part-18-chassis-on-the-web) | 486 to 499 (14) | Programs made from a database table or an API, forms to try in the page, projects saved to and built by GitHub, sharing by link, and a Chassis server that people run themselves. |
+| [Part 19: Chassis v4](#part-19-chassis-v4) | 434 to 473, 475 to 479 (45) | Rewinding a running program, formulas written as Rust, flow diagrams, a form map and form states, an outline for arranging widgets, windows for command-line tools, nine more widgets, and updates, crash reports, gamepads, spell checking and scripts for finished applications. |
 | [Part 20: Research backlog](#part-20-research-backlog) | 321, 352 (2) | Parked ideas with a stated reopening condition: the Atari ST backend. |
 
 ## Release plan: Pushrod 1.0, then the Chassis MVP
@@ -555,6 +555,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 221 | ✅ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | L | Rich text view (formatted, read-only) |
 | 222 | ✅ [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | 1.5 · `chassis` | ? | S | Workspace settings |
 | 480 | ⬜ [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) | 30.1 · `chassis` | N | M | Project storage behind one interface (*Chassis on the web*) |
+| 500 | ⬜ [#977](https://github.com/KenSuenobu/rust-pushrod/issues/977) | 6.15 · `pushrod` | N | M | A custom check with no function must not pass |
 | 223 | ✅ [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | 2.7 · `chassis` | ? | L | Menu editor |
 | 224 | ✅ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
 | 225 | ✅ [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | 4.5 · `chassis` | ? | M | Multiple selection editing |
@@ -568,7 +569,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 233 | ⬜ [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) | 3.10 · `chassis` | ? | XL | Visual form inheritance |
 | 234 | ⬜ [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) | 3.11 · `chassis` | ? | M | Accessibility and usability checks |
 | 235 | ⬜ [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) | 4.6 · `chassis` | ? | L | Data bindings in the inspector |
-| 331 | ⬜ [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) | 22.4 · `chassis` | N | L | Behaviors without code: common actions chosen in the inspector (*RAD ease*) |
+| 331 | ⬜ [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) | 22.4 · `chassis` | N | L | Common actions chosen in the inspector, written as Rust (*RAD ease*) |
 | 236 | ⬜ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | XL | Code intelligence with rust-analyzer |
 | 429 | ⬜ [#887](https://github.com/KenSuenobu/rust-pushrod/issues/887) | 5.9 · `chassis` | Y | M | Editor themes in the Code tab: Light, Dark, High contrast, and standard themes from VS Code and IntelliJ |
 | 237 | ⬜ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | S | Backend choice: SDL2 or SDL3 |
@@ -799,7 +800,7 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 | # | Ticket | Code · area | Parallel | Effort | What and why |
 | --- | --- | --- | --- | --- | --- |
 | 486 | ⬜ [#970](https://github.com/KenSuenobu/rust-pushrod/issues/970) | 33.1 · `chassis` | Y | M | App from a database table |
-| 487 | ⬜ [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) | 30.5 · `chassis` | N | M | Try It: forms that really run in the page |
+| 487 | ⬜ [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) | 30.5 · `chassis` | N | M | Try It: try a form in the page before it is built |
 | 488 | ⬜ [#971](https://github.com/KenSuenobu/rust-pushrod/issues/971) | 33.2 · `pushrod` | Y | M | HTTP data source |
 | 489 | ⬜ [#972](https://github.com/KenSuenobu/rust-pushrod/issues/972) | 33.3 · `chassis` | N | M | App from an OpenAPI file |
 | 491 | ⬜ [#963](https://github.com/KenSuenobu/rust-pushrod/issues/963) | 31.1 · `chassis` | Y | M | Sign in with GitHub |
@@ -821,7 +822,7 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 | 443 | ⬜ [#934](https://github.com/KenSuenobu/rust-pushrod/issues/934) | 28.1 · `extra-widgets` | N | M | Tree table |
 | 444 | ⬜ [#935](https://github.com/KenSuenobu/rust-pushrod/issues/935) | 28.2 · `extra-widgets` | Y | M | Message list |
 | 446 | ⬜ [#916](https://github.com/KenSuenobu/rust-pushrod/issues/916) | 24.1 · `chassis` | N | M | Form map |
-| 447 | ⬜ [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919) | 25.1 · `pushrod` | Y | M | Formulas for properties |
+| 447 | ⬜ [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919) | 25.1 · `chassis` | Y | M | Formulas for properties, written as Rust |
 | 448 | ⬜ [#920](https://github.com/KenSuenobu/rust-pushrod/issues/920) | 25.2 · `chassis` | N | S | Formula editor in the inspector |
 | 449 | ⬜ [#924](https://github.com/KenSuenobu/rust-pushrod/issues/924) | 26.2 · `chassis` | N | M | Rewind timeline |
 | 450 | ⬜ [#932](https://github.com/KenSuenobu/rust-pushrod/issues/932) | 27.6 · `pushrod` | Y | M | A window for a command-line tool |
@@ -846,7 +847,6 @@ Added 2026-12-20: the Chassis v3 roadmap, in its five phases, with Pushrod's com
 | 470 | ⬜ [#944](https://github.com/KenSuenobu/rust-pushrod/issues/944) | 29.2 · `pushrod` | Y | M | Crash reports the user can read |
 | 471 | ⬜ [#945](https://github.com/KenSuenobu/rust-pushrod/issues/945) | 29.3 · `pushrod` | Y | S | Use an application with a gamepad |
 | 472 | ⬜ [#946](https://github.com/KenSuenobu/rust-pushrod/issues/946) | 29.4 · `pushrod` | Y | M | Spell check in text fields |
-| 474 | ⬜ [#922](https://github.com/KenSuenobu/rust-pushrod/issues/922) | 25.4 · `chassis` | N | L | Flow editor for behaviors |
 | 475 | ⬜ [#936](https://github.com/KenSuenobu/rust-pushrod/issues/936) | 28.3 · `extra-widgets` | N | L | Sheet |
 | 476 | ⬜ [#941](https://github.com/KenSuenobu/rust-pushrod/issues/941) | 28.8 · `extra-widgets` | N | L | PDF view |
 | 477 | ⬜ [#942](https://github.com/KenSuenobu/rust-pushrod/issues/942) | 28.9 · `extra-widgets` | N | M | Map view |
@@ -4180,7 +4180,7 @@ The second release: settings, menu editor, form preview, multi-selection, error 
 
 #### RAD ease: the Visual Basic and Delphi feel (pulled forward, 2026-12-20)
 
-From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basic-and-delphi-feel). The 60-second test comes first: what it finds is fixed before the rest of v2. Step 331 (behaviors without code) comes after step 235, which it needs.
+From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basic-and-delphi-feel). The 60-second test comes first: what it finds is fixed before the rest of v2. Step 331 (common actions) comes after step 235, which it needs.
 
 ### Step 324: The 60-second test: from a new project to a running click in under a minute
 
@@ -4485,6 +4485,23 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 - [x] Each template builds and runs unchanged
 
+### Step 500: A custom check with no function must not pass
+
+**Issue:** [#977](https://github.com/KenSuenobu/rust-pushrod/issues/977) `pushrod: [6.15] A custom check with no function must not pass`
+
+**Effort:** M
+
+**Delivers:** A form's custom check with nothing behind it stops the build, or refuses to open the form, instead of accepting every value. From [decision 1](decisions/0001-the-form-describes-rust-decides.md).
+
+**Builds on:** #466 (done). Build it right after step 480.
+
+**Show on video:**
+
+- [ ] A custom check with no function never accepts a value
+- [ ] The error names the form, the field and the check
+- [ ] In Chassis, a missing function stops the build
+- [ ] A form file saved by Pushrod 1.0 still loads
+
 ### Step 228: Packaging and releases
 
 **Issue:** [#206](https://github.com/KenSuenobu/rust-pushrod/issues/206) `chassis: [7.4] Packaging and releases`
@@ -4600,32 +4617,32 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Effort:** L
 
-**Delivers:** Bind a widget property to another property or to application state without writing code.
+**Delivers:** Bind a widget property to another property or to application state in the inspector; Chassis writes the line of Rust.
 
 **Builds on:** step 189, step 214.
 
 **Show on video:**
 
-- [ ] A slider-to-label binding works without code
-- [ ] Bindings round-trip through the resource file
-- [ ] Bound properties marked in the inspector
+- [ ] A slider-to-label binding works with no code typed
+- [ ] The form file is the same before and after adding a binding
+- [ ] Bound properties are marked in the inspector, also after the project is opened again; renaming either widget keeps the binding, or stops the build
 
-### Step 331: Behaviors without code: common actions chosen in the inspector
+### Step 331: Common actions chosen in the inspector, written as Rust
 
-**Issue:** [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) `chassis: [22.4] Behaviors without code: common actions chosen in the inspector`
+**Issue:** [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) `chassis: [22.4] Common actions chosen in the inspector, written as Rust`
 
 **Effort:** L
 
-**Delivers:** Give an event a behavior from a short list (show a form, close, show a message, set a property, run an action) without writing code; Chassis generates readable Rust for it.
+**Delivers:** Give an event a common action from a short list (show a form, close, show a message, set a property, run an action); Chassis writes readable Rust for it.
 
 **Builds on:** step 218, step 235, step 195.
 
 **Show on video:**
 
-- [ ] A button opens a second form, and another closes it, with no code written
-- [ ] Behaviors round-trip through the resource file
-- [ ] "Convert to code" produces a working, commented handler that replaces the behavior
-- [ ] Behaviors and handlers are told apart on the design surface and in the Events tab
+- [ ] A button opens a second form, and another closes it, with no code typed
+- [ ] The form file is the same before and after choosing an action: the action is only in the Rust
+- [ ] The handler is working, commented Rust, and choosing another action replaces it unless it was edited
+- [ ] Handlers that Chassis wrote and handlers that someone edited are told apart in the Events tab
 
 ### Step 236: Code intelligence with rust-analyzer
 
@@ -7758,7 +7775,7 @@ The third release, in the five phases of [the Chassis v3 roadmap](ROADMAP_CHASSI
 
 ## Part 18: Chassis on the web
 
-Phases W2 to W4 of [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-order). Programs made from a database table or an API, forms that run in the page, projects saved to and built by GitHub, sharing by link, and a Chassis server that people run themselves. The browser version itself (phase W1, steps 480 to 485) is at the end of Part 13. There is no hosted service: projects live in the browser, the user's GitHub, or the user's own server.
+Phases W2 to W4 of [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-order). Programs made from a database table or an API, forms to try in the page, projects saved to and built by GitHub, sharing by link, and a Chassis server that people run themselves. The browser version itself (phase W1, steps 480 to 485) is at the end of Part 13. There is no hosted service: projects live in the browser, the user's GitHub, or the user's own server.
 
 ### Step 486: App from a database table
 
@@ -7776,21 +7793,21 @@ Phases W2 to W4 of [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-
 - [ ] The forms can be changed like any other
 - [ ] No password is stored in the project
 
-### Step 487: Try It: forms that really run in the page
+### Step 487: Try It: try a form in the page before it is built
 
-**Issue:** [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) `chassis: [30.5] Try It: forms that really run in the page`
+**Issue:** [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) `chassis: [30.5] Try It: try a form in the page before it is built`
 
 **Effort:** M
 
-**Delivers:** Run a form in the browser with its behaviors, formulas and states working, without compiling anything.
+**Delivers:** Try a form in the browser: its layout, its looks and its ready-made checks work, and anything written in Rust says so.
 
-**Builds on:** Step 482 (30.3), step 224 (#202), step 331 (#624), step 235 (#222).
+**Builds on:** Step 482 (30.3), step 224 (#202).
 
 **Show on video:**
 
-- [ ] A two-form program made of behaviors and bindings works in the page with no Rust written
+- [ ] A sign-in form with checks can be tried in the page
 - [ ] A Rust handler is announced, never silently ignored
-- [ ] The built program behaves the same as Try It
+- [ ] The built program checks its fields exactly as Try It does
 
 ### Step 488: HTTP data source
 
@@ -7824,7 +7841,7 @@ Phases W2 to W4 of [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-
 - [ ] Checks in the file are checks on the form
 - [ ] An operation it can't use is listed, not dropped silently
 
-### Step 490: Checkpoint: Chassis on the web W2: Forms that run, and programs from data
+### Step 490: Checkpoint: Chassis on the web W2: Forms to try, and programs from data
 
 **Video:** Make a program from a database table and another from an API description, and run a form in the page with Try It.
 
@@ -7950,7 +7967,7 @@ Phases W2 to W4 of [the Chassis on the web roadmap](ROADMAP_CHASSIS_WEB.md#work-
 
 ## Part 19: Chassis v4
 
-The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASSIS_V4.md#work-order). Rewinding a running program, formulas and flow diagrams, a form map and form states, an outline for arranging widgets, windows for command-line tools, nine more widgets, and updates, crash reports, gamepads, spell checking and scripts for finished applications. The form importers (epic 27) are in Part 13. Issues with `pushrod:` and `extra-widgets:` titles change those crates.
+The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASSIS_V4.md#work-order). Rewinding a running program, formulas written as Rust, flow diagrams, a form map and form states, an outline for arranging widgets, windows for command-line tools, nine more widgets, and updates, crash reports, gamepads, spell checking and scripts for finished applications. The form importers (epic 27) are in Part 13. Issues with `pushrod:` and `extra-widgets:` titles change those crates.
 
 ### Step 434: Lock and hide widgets while designing
 
@@ -8141,29 +8158,30 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Delivers:** A picture of every form and which one opens which; draw a line to connect two.
 
-**Builds on:** step 331 (#624).
+**Builds on:** Step 331 (#624).
 
 **Show on video:**
 
-- [ ] Arrows appear for behaviors and for handlers that open a form
-- [ ] Drawing a line creates a behavior that works without code
+- [ ] Arrows appear for every handler that opens a form
+- [ ] Drawing a line writes a handler that works as it is
 - [ ] Forms nothing opens are marked
 
-### Step 447: Formulas for properties
+### Step 447: Formulas for properties, written as Rust
 
-**Issue:** [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919) `pushrod: [25.1] Formulas for properties`
+**Issue:** [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919) `chassis: [25.1] Formulas for properties, written as Rust`
 
 **Effort:** M
 
-**Delivers:** Set a property from a formula such as `=price * quantity`, updated when its inputs change.
+**Delivers:** Chassis turns a formula such as `=price * quantity` into a Rust function that runs when its inputs change.
 
-**Builds on:** None (builds on #98).
+**Builds on:** None.
 
 **Show on video:**
 
 - [ ] A total updates as either number changes
+- [ ] The form file is the same before and after adding a formula
 - [ ] Circular formulas are refused, naming the widgets
-- [ ] The parser is fuzz tested
+- [ ] Renaming a widget updates the function, or the build fails: it never goes on with the wrong widget
 
 ### Step 448: Formula editor in the inspector
 
@@ -8173,13 +8191,13 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Delivers:** Type `=` in any property to write a formula, with name completion, the current result and plain-language errors.
 
-**Builds on:** step 447 (25.1), step 235 (#222).
+**Builds on:** Step 447 (25.1).
 
 **Show on video:**
 
-- [ ] Renaming a widget never breaks a formula
 - [ ] Errors say what's wrong and where
-- [ ] The Rust it converts to gives the same result
+- [ ] Opening the form again shows the formula
+- [ ] A function changed by hand is never overwritten
 
 ### Step 449: Rewind timeline
 
@@ -8221,7 +8239,7 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Delivers:** Select widgets you have set up, name them, and they appear in the palette for every project.
 
-**Builds on:** step 379 (#833) is related, not required.
+**Builds on:** Step 379 (#833) is related, not required.
 
 **Show on video:**
 
@@ -8267,9 +8285,9 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Effort:** M
 
-**Delivers:** List everything that reads, sets or shows a widget or resource: handlers, bindings, behaviors and forms.
+**Delivers:** List everything that reads, sets or shows a widget or resource: handlers, bindings, formulas and form states.
 
-**Builds on:** step 235 (#222), step 331 (#624) for their parts of the list.
+**Builds on:** None.
 
 **Show on video:**
 
@@ -8316,7 +8334,7 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Delivers:** Type at the running program: read a property, set one, run an action, or work out a formula.
 
-**Builds on:** step 447 (25.1), step 359 (#818).
+**Builds on:** Step 359 (#818).
 
 **Show on video:**
 
@@ -8384,7 +8402,7 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Delivers:** Choose a state above the design surface, and your changes apply to that state only.
 
-**Builds on:** step 456 (24.2), step 331 (#624).
+**Builds on:** Step 456 (24.2), step 331 (#624).
 
 **Show on video:**
 
@@ -8416,7 +8434,7 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Delivers:** Read Qt `.ui` files with their layouts, widgets and connections.
 
-**Builds on:** step 430 (27.1); step 331 (#624) for connections.
+**Builds on:** Step 430 (27.1); step 331 (#624) for connections.
 
 **Show on video:**
 
@@ -8556,22 +8574,6 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Video:** Read a handler as a diagram, then show everything in phase V4.3 working together.
 
-### Step 474: Flow editor for behaviors
-
-**Issue:** [#922](https://github.com/KenSuenobu/rust-pushrod/issues/922) `chassis: [25.4] Flow editor for behaviors`
-
-**Effort:** L
-
-**Delivers:** Build an event's behavior from a few connected steps: ask, set, show, run, wait, stop.
-
-**Builds on:** step 331 (#624), step 348 (#784), step 447 (25.1), step 456 (24.2).
-
-**Show on video:**
-
-- [ ] The Save example above can be built without code
-- [ ] The list and the diagram always show the same steps
-- [ ] The Rust it converts to does the same thing
-
 ### Step 475: Sheet
 
 **Issue:** [#936](https://github.com/KenSuenobu/rust-pushrod/issues/936) `extra-widgets: [28.3] Sheet`
@@ -8580,7 +8582,7 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 **Delivers:** A small spreadsheet: cells, formulas, ranges, and copy and paste with other programs.
 
-**Builds on:** step 290 (#276), step 447 (25.1).
+**Builds on:** Step 290 (#276).
 
 **Show on video:**
 
@@ -8638,7 +8640,7 @@ The fourth release, in the four phases of [the Chassis v4 roadmap](ROADMAP_CHASS
 
 ### Step 479: Checkpoint: Chassis v4 V4.4: The large ones, once the rest has proved itself
 
-**Video:** Build the Save example as a flow without code, then show everything in phase V4.4 working together, and release Chassis v4.
+**Video:** Fill in a small budget in the sheet, then show everything in phase V4.4 working together, and release Chassis v4.
 
 ## Part 20: Research backlog
 

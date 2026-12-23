@@ -1,6 +1,6 @@
 # 1. The form describes, Rust decides
 
-**Status:** proposed, 2026-12-22 · **Decided by:** Ken
+**Status:** accepted, 2026-12-22 · **Decided by:** Ken
 
 ## Problem
 
@@ -35,8 +35,20 @@ Convenience belongs in the designer. Chassis may offer "close this form" or acce
 
 ## What would change this decision
 
-A feature people ask for that can't be had by letting Chassis write the Rust. One request isn't enough: the request has to show what the generated code can't do.
+A feature people ask for that can't be had by letting Chassis write the Rust. One request isn't enough: the request has to show what the generated code can't do. Adding something to the form file later is easy; taking it out would break saved files.
 
-## Still open
+## Property bindings
 
-- **Property bindings ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222))** store "this label shows that slider's value" in the form. Is that a fact, or a decision?
+"This label shows that slider's value" could count as a fact or as a reaction. It changes the screen when something happens, so it is Rust: Chassis writes the line ([#222](https://github.com/KenSuenobu/rust-pushrod/issues/222)). The choice was close, and this side can be undone.
+
+## Code that Chassis writes
+
+- Once someone changes it, it is theirs. Chassis shows it as edited in code and never overwrites it.
+- Renaming a widget updates the code the way Chassis already renames handlers. Where it can't be sure, it changes nothing, and the build fails with the old name. A failed build is better than a wrong guess.
+
+## What followed
+
+- New: a custom check with no function must not pass ([#977](https://github.com/KenSuenobu/rust-pushrod/issues/977)). Until now it accepted every value.
+- Changed to write Rust: [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222), [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624), [#916](https://github.com/KenSuenobu/rust-pushrod/issues/916), [#918](https://github.com/KenSuenobu/rust-pushrod/issues/918), [#919](https://github.com/KenSuenobu/rust-pushrod/issues/919), [#920](https://github.com/KenSuenobu/rust-pushrod/issues/920), [#930](https://github.com/KenSuenobu/rust-pushrod/issues/930).
+- Changed to match: [#904](https://github.com/KenSuenobu/rust-pushrod/issues/904), [#910](https://github.com/KenSuenobu/rust-pushrod/issues/910), [#926](https://github.com/KenSuenobu/rust-pushrod/issues/926), [#936](https://github.com/KenSuenobu/rust-pushrod/issues/936), [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961).
+- Closed: the flow editor ([#922](https://github.com/KenSuenobu/rust-pushrod/issues/922)). The flow diagram drawn from the code ([#921](https://github.com/KenSuenobu/rust-pushrod/issues/921)) stays.

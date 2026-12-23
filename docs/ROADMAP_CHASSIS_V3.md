@@ -55,7 +55,7 @@ Everything else in this roadmap follows the MVP.
 | 19 | [Preview and safety nets](#epic-19-preview-and-safety-nets-812) | See a form at several sizes, scales, and languages at once, and never lose work to a crash. | 5 | 0 |
 | 20 | [Extensibility and onboarding](#epic-20-extensibility-and-onboarding-813) | Plugins that add commands, panels, generators, and checks, and a first-run experience that teaches Chassis by doing. | 4 | 0 |
 | 21 | [Code editor tier 2](#epic-21-code-editor-tier-2-814) | Folding, multiple cursors, a minimap, project-wide replace, a diff view, and snippets in `chassis-code-editor`. | 5 | 0 |
-| 22 | [RAD ease: the Visual Basic and Delphi feel](#epic-22-rad-ease-the-visual-basic-and-delphi-feel) | The 60-second test, an image list and icon set, behaviors without code, forms from structs, handler recipes, sample data at design time, and the Showcase in the browser. **Pulled forward into Chassis v2.** | 10 | 0 |
+| 22 | [RAD ease: the Visual Basic and Delphi feel](#epic-22-rad-ease-the-visual-basic-and-delphi-feel) | The 60-second test, an image list and icon set, common actions written as Rust, forms from structs, handler recipes, sample data at design time, and the Showcase in the browser. **Pulled forward into Chassis v2.** | 10 | 0 |
 | | **Total** | | **74** | **18** |
 
 ```mermaid
@@ -2698,14 +2698,14 @@ Added 2026-12-20. **Pulled forward into Chassis v2:** each issue is in the Chass
 
 **Problem.** The other epics give Chassis Delphi's feature list. What made Visual Basic and Delphi loved was how little it took to get a working program: one loop (drop a button, double-click, type a line, F5), no code for common behaviors, forms straight from data, real-looking forms while designing, and icons that made every program look finished.
 
-**Scope.** Measure the loop and fix what slows it (22.1); an image list and a bundled icon set (22.2, 22.3); behaviors chosen in the inspector, with a "Convert to code" that teaches Rust (22.4); forms from Rust structs, in code and in the designer (22.5, 22.6); task-sized handler recipes (22.7); sample data at design time, with live data once 14.4 exists (22.8); and the Showcase in the browser, so anyone can try Pushrod in seconds (22.9, 22.10). Issues 22.2, 22.5, 22.9 and 22.10 change Pushrod and are filed with the `pushrod:` prefix.
+**Scope.** Measure the loop and fix what slows it (22.1); an image list and a bundled icon set (22.2, 22.3); common actions chosen in the inspector, which Chassis writes as Rust (22.4); forms from Rust structs, in code and in the designer (22.5, 22.6); task-sized handler recipes (22.7); sample data at design time, with live data once 14.4 exists (22.8); and the Showcase in the browser, so anyone can try Pushrod in seconds (22.9, 22.10). Issues 22.2, 22.5, 22.9 and 22.10 change Pushrod and are filed with the `pushrod:` prefix.
 
 ```mermaid
 flowchart LR
   T["22.1 the 60-second test"] --> F["frictions filed as issues"]
   IL["22.2 image list and icons"] --> IP["22.3 icon picker"]
   D["22.5 derive(Form)"] --> NF["22.6 new form from struct"]
-  A["#67 actions by name"] & B["#222 bindings in the inspector"] --> BH["22.4 behaviors without code"]
+  A["#67 actions by name"] & B["#222 bindings in the inspector"] --> BH["22.4 common actions"]
   SD["22.8 sample data"] -.-> L["14.4 live data"]
   W["22.9 web Showcase"] --> P["22.10 published on the docs site"]
 ```
@@ -2715,7 +2715,7 @@ flowchart LR
 | [22.1](#221-the-60-second-test-from-a-new-project-to-a-running-click-in-under-a-minute) ([#621](https://github.com/KenSuenobu/rust-pushrod/issues/621)) | The 60-second test: from a new project to a running click in under a minute | A timed, scripted walkthrough of the Visual Basic loop, checked in CI, with every friction it finds filed and fixed. | `chassis`, `chassis-v2`, `usability`, `size/S` | N | N | V2 | S | `chassis/tests/sixty_seconds.rs (new), pushrod-docs` |
 | [22.2](#222-image-list-and-a-bundled-icon-set) ([#622](https://github.com/KenSuenobu/rust-pushrod/issues/622)) | Image list and a bundled icon set | A non-visual image list resource that buttons, menus, toolbars, lists and trees take icons from by name, and a permissively licensed icon set bundled with Pushrod. | `widget`, `resources`, `size/M` | Y | N | V2 | M | `src/resources/image_list.rs (new), pushrod-icons (new crate), pushrod-showcase, pushrod-docs` |
 | [22.3](#223-icon-picker-in-the-inspector) ([#623](https://github.com/KenSuenobu/rust-pushrod/issues/623)) | Icon picker in the inspector | Choose an icon for a button, menu item or toolbar item from the bundled set or the project's image lists, with search, in the inspector. | `chassis`, `chassis-v2`, `inspector`, `usability`, `size/S` | N | N | V2 | S | `chassis/src/inspector/icon_picker.rs (new), docs/mockups, pushrod-docs` |
-| [22.4](#224-behaviors-without-code-common-actions-chosen-in-the-inspector) ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)) | Behaviors without code: common actions chosen in the inspector | Give an event a behavior from a short list (show a form, close, show a message, set a property, run an action) without writing code; Chassis generates readable Rust for it. | `chassis`, `chassis-v2`, `inspector`, `events`, `usability`, `size/M` | N | N | V2 | M | `chassis/src/inspector/behaviors.rs (new), chassis/src/code/generate.rs, docs/mockups, pushrod-docs` |
+| [22.4](#224-common-actions-chosen-in-the-inspector-written-as-rust) ([#624](https://github.com/KenSuenobu/rust-pushrod/issues/624)) | Common actions chosen in the inspector, written as Rust | Give an event a common action from a short list (show a form, close, show a message, set a property, run an action); Chassis writes readable Rust for it. | `chassis`, `chassis-v2`, `inspector`, `events`, `usability`, `size/M` | N | N | V2 | M | `chassis/src/inspector/behaviors.rs (new), chassis/src/code/generate.rs, docs/mockups, pushrod-docs` |
 | [22.5](#225-deriveform-a-form-from-a-rust-struct) ([#625](https://github.com/KenSuenobu/rust-pushrod/issues/625)) | `#[derive(Form)]`: a form from a Rust struct | Derive an edit form from a struct: a labelled field per member chosen from its type, validation from the type, and two-way binding to the value. | `forms`, `codegen`, `size/M` | Y | N | V2 | M | `pushrod-derive (new crate), examples/derive_form.rs (new), pushrod-docs` |
 | [22.6](#226-new-form-from-a-struct) ([#626](https://github.com/KenSuenobu/rust-pushrod/issues/626)) | New form from a struct | File → New form from struct… lists the project's structs and lays out an editable form for the one chosen, the designer's version of `#[derive(Form)]`. | `chassis`, `chassis-v2`, `designer`, `codegen`, `size/S` | N | N | V2 | S | `chassis/src/designer/from_struct.rs (new), docs/mockups, pushrod-docs` |
 | [22.7](#227-handler-recipes-in-the-code-tab) ([#627](https://github.com/KenSuenobu/rust-pushrod/issues/627)) | Handler recipes in the Code tab | A searchable library of task-sized handler recipes (open a file and load it, fill a list, start a timer, confirm before closing), inserted with the widget names filled in. | `chassis`, `chassis-v2`, `code`, `usability`, `size/S` | Y | N | V2 | S | `chassis/src/code/recipes.rs (new), chassis/recipes/ (new), docs/mockups, pushrod-docs` |
@@ -2797,7 +2797,7 @@ flowchart LR
 
 **Documentation.** The page for the feature under `pushrod-docs/`, its screenshots, and a release note.
 
-### 22.4: Behaviors without code: common actions chosen in the inspector
+### 22.4: Common actions chosen in the inspector, written as Rust
 
 **Issue:** [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) · `chassis:` · Complexity **M** · Parallel **N**
 
@@ -2806,17 +2806,17 @@ flowchart LR
 **Solution / Scope.**
 
 - Mockup first, in `docs/mockups/`.
-- In the Events tab, an event can take a **behavior** instead of a handler: show a form (modal or not), close this form, show a message, set a property of a widget (to a value or another property), run an action from the action list, or open a URL.
-- Behaviors are stored in the resource file and set up at load time through actions by name (#67) and property bindings (#98, #222).
-- **Show the code:** each behavior has a "Convert to code" command that writes the equivalent handler in plain, commented Rust and switches the event to it, so the behavior teaches the language.
-- The code indicator on the design surface marks behaviors differently from handlers.
+- In the Events tab, an event can take a **common action**, chosen from a list: show a form (modal or not), close this form, show a message, set a property of a widget (to a value or another property), run an action from the action list, or open a URL.
+- Chassis writes the handler and connects the event to it. The form file stores nothing about it ([decision 1](decisions/0001-the-form-describes-rust-decides.md)).
+- What Chassis writes is short, commented Rust in the form's own handler file. Once someone changes it, it is theirs: Chassis shows it as **edited in code** and never overwrites it. **Show Code** goes to it, so each action teaches the language.
+- Close this form reports that it was canceled or accepted, so the program can still decide what that means.
 
 **Acceptance Criteria.**
 
-- A button opens a second form, and another closes it, with no code written
-- Behaviors round-trip through the resource file
-- "Convert to code" produces a working, commented handler that replaces the behavior
-- Behaviors and handlers are told apart on the design surface and in the Events tab
+- A button opens a second form, and another closes it, with no code typed
+- The form file is the same before and after choosing an action: the action is only in the Rust
+- The handler is working, commented Rust, and choosing another action replaces it unless it was edited
+- Handlers that Chassis wrote and handlers that someone edited are told apart in the Events tab
 
 **Parallelism / Dependencies.** After Pushrod 6.8 (#67, bind actions by name) and Chassis 4.6 (#222, data bindings in the inspector).
 

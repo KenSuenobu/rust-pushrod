@@ -1138,13 +1138,13 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Problem Statement.** Keeping a label in step with a slider, or enabling a button when a check box is on, is boilerplate that a designer can express directly.
 
-**Solution / Scope.** Each property row gets a bind button: choose a source widget and property (or an application state field), and a converter (as is, not, number to text). Bindings are stored in the resource file and set up at load time by Pushrod's property bindings (9.6). Bound properties show a link mark.
+**Solution / Scope.** Each property row gets a bind button: choose a source widget and property (or an application state field), and a converter (as is, not, number to text). Chassis writes each binding as one line of Rust that uses Pushrod's property bindings (9.6); the form file stores nothing about it ([decision 1](decisions/0001-the-form-describes-rust-decides.md)). Bound properties show a link mark, read back from the code. Renaming a widget updates its bindings the way it already renames handlers; where Chassis can't, the build fails instead of the binding quietly stopping. A line someone changed by hand is never overwritten.
 
 **Acceptance Criteria.**
 
-- A slider-to-label binding works without code
-- Bindings round-trip through the resource file
-- Bound properties marked in the inspector
+- A slider-to-label binding works with no code typed
+- The form file is the same before and after adding a binding
+- Bound properties are marked in the inspector, also after the project is opened again; renaming either widget keeps the binding, or stops the build
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 4.2 ([#187](https://github.com/KenSuenobu/rust-pushrod/issues/187)); Pushrod: Pushrod 9.6 [#98](https://github.com/KenSuenobu/rust-pushrod/issues/98) Property bindings: keep two properties in sync
 
