@@ -396,6 +396,7 @@ fn search_object(file: &FormFile, form: &FormEntry, object: u32, query: &str) ->
 
     for property in &record.properties {
         if let Property::Named { name, value } = property
+            && !crate::designer::inheritance::is_mark(name)
             && let Some(text) = value_text(file, value)
             && holds(&text, query)
         {
