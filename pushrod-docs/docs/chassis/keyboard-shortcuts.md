@@ -26,6 +26,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Delete | Edit | | **Del** | **Del** | a widget is selected, in the Designer |
 | Duplicate | Edit | | **Ctrl+D** | **Cmd+D** | a widget is selected, in the Designer ([Clipboard and undo](./designing-forms.md#clipboard-and-undo)) |
 | Select All | Edit | | **Ctrl+A** | **Cmd+A** | the open form has widgets, in the Designer, where it is not implemented yet: it shows `Select All: not available yet` |
+| Find in Project… | Edit | | **Ctrl+Shift+F** | **Shift+Cmd+F** | a project is open ([Find in project](./overview.md#find-in-project)) |
 | Toggle Inspector | View | | **F4** | **F4** | always |
 | Toggle Output | View | | | | always ([The output panel](./getting-started.md#the-output-panel)) |
 | Switch Tab | View | | **F12** | **F12** | a form is open |

@@ -466,6 +466,8 @@ Main window, three-pane workspace, Designer/Code tabs, and commands.
 
 **Documentation.** `pushrod-docs/docs/chassis/overview.md` ("Chassis overview", Chassis group, update).
 
+**Status:** done (#216). `chassis/src/search.rs` searches forms (names, widget names, property values), resources (names, string text), and the handler files (`search`), and opens each result (`go_to`). **Edit ▸ Find in Project…** (`Command::FindInProject`, **Ctrl+Shift+F**) shows the panel over the output panel, in the pane below the editor (`output_panel::OVERLAY`). Tests in `chassis/tests/search.rs`. Docs: `pushrod-docs/docs/chassis/overview.md` (*Find in project*), `keyboard-shortcuts.md`.
+
 ### 1.7: Multiple windows per project
 
 *Issue [#217](https://github.com/KenSuenobu/rust-pushrod/issues/217) · Chassis v2*

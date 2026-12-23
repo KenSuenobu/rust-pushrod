@@ -34,6 +34,7 @@
 //! **Ctrl+Shift+P** opens the command palette, which lists every command with its menu and
 //! shortcut.  **Toggle Inspector** (also **F4**) shows or hides the [workspace]'s inspector, and
 //! **Switch Tab** (also **F12**) switches the editor between its Designer and Code tabs.
+//! **Find in Project…** (**Ctrl+Shift+F**) opens the [search panel](search) below the editor.
 //! **New**, **Open**, and **Save** work on projects (see [New, open, and save](#new-open-and-save)).
 //! **Run** (**F5**) builds and launches the project, and **Stop** ends it (see [Build and run](mod@crate::build)).
 //! Until later issues implement them, the other commands are stubs: running one records it in
@@ -151,6 +152,7 @@ use crate::project::{
 };
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::resource_commands::{self, NameRequest};
+use crate::search::{self, SearchPanelIds, SearchState};
 use crate::settings::{self, ProjectSettings, Settings};
 use crate::workspace::{self, WorkspaceIds};
 
@@ -368,6 +370,8 @@ pub struct WindowIds {
     pub menus: MenusEditorIds,
     /// The output panel below the editor: what Cargo and the application print.
     pub output: OutputPanelIds,
+    /// The search panel, over the output panel while **Find in Project…** shows it.
+    pub search: SearchPanelIds,
     /// The status bar.
     pub status_bar: WidgetId,
     /// The command palette, hidden until **Ctrl+Shift+P** opens it.
@@ -465,6 +469,8 @@ pub struct ChassisState {
     pub settings: Settings,
     /// The entries of **File ▸ Open Recent**, first to last.
     pub recent_items: Vec<WidgetId>,
+    /// The search panel's query and results.
+    pub search: SearchState,
 }
 
 impl ChassisState {
@@ -652,6 +658,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let files_editor = files::build(engine, workspace.editor);
     let menus_editor = menus::build(engine, workspace.editor);
     let output = output_panel::build(engine, workspace.output);
+    // After the output panel, so it is drawn over it.
+    let search_panel = search::build(engine, workspace.output);
 
     if let Some(stop) = action_of(Command::Stop) {
         engine.bind_widget(stop, output.stop);
@@ -717,6 +725,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             files: files_editor,
             menus: menus_editor,
             output,
+            search: search_panel,
             status_bar,
             palette,
             name_prompt,
@@ -761,6 +770,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         icon_picker: IconPicker::default(),
         settings: Settings::default(),
         recent_items,
+        search: SearchState::default(),
     };
 
     refresh(engine, &state);
@@ -793,6 +803,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     from_struct_dialog::connect(engine, state.ids.from_struct);
     build::connect(engine);
     build::errors::connect(engine, state.ids.output.errors);
+    search::connect(engine, state.ids.search);
     context_menu::connect(engine, state.ids.surface.canvas);
     breadcrumb::connect(engine, state.ids.surface.breadcrumb);
     placement::connect(engine, state.ids.surface.canvas);
@@ -819,7 +830,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             }
             Command::ToggleOutput => {
                 state.last_command = Some(command);
+                // The output, not the search, shows when the pane opens again.
+                search::hide(state, ui.widgets());
                 output_panel::toggle(ui.widgets(), &state.ids.workspace);
+            }
+            Command::FindInProject => {
+                state.last_command = Some(command);
+                search::open(state, ui);
             }
             Command::Run => {
                 state.last_command = Some(command);

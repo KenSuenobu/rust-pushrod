@@ -89,6 +89,47 @@ flowchart LR
 
 The Designer tab shows the open form on the design surface (see [Designing forms](./designing-forms.md)). The Code tab shows its handler file (see [Events and code](./events-and-code.md)).
 
+## Find in project
+
+To find where a string, a widget, or a handler is used without opening everything, press **Ctrl+Shift+F** (**Shift+Cmd+F** on macOS) or choose **Edit ▸ Find in Project…**. The search panel opens below the editor, in the output panel's place, with the cursor in its query field. It needs an open project.
+
+```text
+SEARCH · 3 results   [ contact                                   ]      [Close]
+FORMS · 1
+  ContactDialog ▸ NameLabel  text: Contact name
+RESOURCES · 1
+  String NAME_LABEL: Contact name
+CODE · 1
+  src/forms/contact_dialog.rs:12  let greeting = "Hello, Contact";
+```
+
+![The search panel below the editor: the query contact, the caption SEARCH · 8 results, and the results under the FORMS and RESOURCES headings](/img/screenshots/chassis-find-in-project.png)
+
+One query searches the whole project as you type, ignoring upper and lower case:
+
+| Group | What is searched | Choosing a result |
+|---|---|---|
+| **FORMS** | Each form's name; in every form, each widget's name and the value of each of its properties. A property that refers to a string, an image, or an icon matches what it shows: the string's text, the image's or icon's name. | Opens the form in the Designer with the widget selected. |
+| **RESOURCES** | The names of the menus, strings, images, icons, and files, and the text of each string. | Opens the resource's editor; a string is selected in the string table. |
+| **CODE** | Every line of each form's handler file, as the Code tab has it, unsaved edits included. | Opens the form in the Code tab, with the cursor at the match. |
+
+- **The results are grouped** under one heading per group, which counts them, and the caption counts them all (`SEARCH · 3 results`). A search lists at most 1,000 results; the caption then reads `SEARCH · 1000+ results`.
+- **Click a result** to open its source. The panel stays open for the next one. If the project changed since the search and the source is gone, the status bar says so; search again.
+- **Opening the panel again** searches the project as it is now.
+- **Close** brings the output back, and collapses the pane again if it was collapsed when the search opened. **Run ▸ Run** and **View ▸ Toggle Output** bring the output back too.
+
+```mermaid
+flowchart LR
+    key[Ctrl+Shift+F] --> panel[Search panel]
+    panel --> query[Type a query]
+    query --> forms[FORMS]
+    query --> resources[RESOURCES]
+    query --> code[CODE]
+    forms -->|click| designer[Designer, widget selected]
+    resources -->|click| editor[Resource editor]
+    code -->|click| codetab[Code tab, at the line]
+```
+
 ## Workspace settings
 
 Chassis remembers how you left it, so restarting brings the same workspace back:
@@ -159,7 +200,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | Menu | Items |
 |---|---|
 | **File** | New, Open, Open Recent, [New Form from Struct…](./form-from-struct.md), Save, Quit |
-| **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All |
+| **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All, [Find in Project…](#find-in-project) |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid |
 | **Form** | Bring to Front, Send to Back, Tab Order, Preview, Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
 | **Project** | Generate Code, Check Project |
