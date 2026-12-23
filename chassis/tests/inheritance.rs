@@ -294,6 +294,52 @@ fn the_base_widgets_come_before_the_derived_forms_own() {
 }
 
 #[test]
+fn the_derived_form_follows_the_bases_sibling_order() {
+    let (mut file, base, derived) = derived_file();
+    let header = named(&file, base, "Header");
+    let ok = named(&file, base, "OkButton");
+    let cancel = named(&file, base, "CancelButton");
+
+    button(&mut file, derived, "SubmitButton", 10);
+
+    let snapshot = Snapshot::of(&file);
+
+    // Send CancelButton to the back of the base: it becomes the first child.
+    file.objects[base as usize].first_child = cancel;
+    file.objects[cancel as usize].next_sibling = header;
+    file.objects[ok as usize].next_sibling = NO_OBJECT;
+    file.validate().unwrap();
+
+    let changed = inheritance::sync(&mut file, Some(&snapshot));
+
+    assert_eq!(changed, vec![file.form(DERIVED).unwrap().id]);
+    assert_eq!(
+        child_names(&file, derived),
+        ["CancelButton", "Header", "OkButton", "SubmitButton"]
+    );
+    file.validate().unwrap();
+
+    // Bring it back to the front: the derived form follows again.
+    let snapshot = Snapshot::of(&file);
+
+    file.objects[base as usize].first_child = header;
+    file.objects[ok as usize].next_sibling = cancel;
+    file.objects[cancel as usize].next_sibling = NO_OBJECT;
+    inheritance::sync(&mut file, Some(&snapshot));
+
+    assert_eq!(
+        child_names(&file, derived),
+        ["Header", "OkButton", "CancelButton", "SubmitButton"]
+    );
+    file.validate().unwrap();
+
+    // Nothing changes a second time.
+    let snapshot = Snapshot::of(&file);
+
+    assert!(inheritance::sync(&mut file, Some(&snapshot)).is_empty());
+}
+
+#[test]
 fn overrides_survive_base_changes() {
     let (mut file, base, derived) = derived_file();
     let copy = named(&file, derived, "OkButton");

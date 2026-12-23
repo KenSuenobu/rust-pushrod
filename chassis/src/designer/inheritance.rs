@@ -766,8 +766,9 @@ fn sync_form(file: &mut FormFile, form: u32, previous: Option<&Snapshot>) -> boo
         }
     }
 
-    // Each base widget has a copy in the copy of its container, after the copies of the base
-    // widgets before it.
+    // Each base widget has a copy in the copy of its container, right after the copies of the
+    // base widgets before it, so the inherited widgets come first, in the base's order, even
+    // after the base's siblings are reordered (Bring to Front, Send to Back).
     for &base in base_tree.iter().skip(1) {
         let base_parent = file.objects[base as usize].parent;
         let Some(&parent) = numbers.get(&base_parent) else {
@@ -782,8 +783,18 @@ fn sync_form(file: &mut FormFile, form: u32, previous: Option<&Snapshot>) -> boo
             .iter()
             .rev()
             .find_map(|sibling| numbers.get(sibling).copied());
+        let index_in = |file: &FormFile| {
+            previous
+                .and_then(|p| file.children(parent).iter().position(|&c| c == p))
+                .map_or(0, |at| at + 1)
+        };
         let copy = match numbers.get(&base).copied() {
-            Some(copy) if file.objects[copy as usize].parent == parent => copy,
+            Some(copy)
+                if file.objects[copy as usize].parent == parent
+                    && file.children(parent).get(index_in(file)) == Some(&copy) =>
+            {
+                copy
+            }
             Some(copy) => {
                 unlink(file, copy);
                 copy
@@ -805,9 +816,7 @@ fn sync_form(file: &mut FormFile, form: u32, previous: Option<&Snapshot>) -> boo
         };
 
         if file.objects[copy as usize].parent != parent {
-            let index = previous
-                .and_then(|p| file.children(parent).iter().position(|&c| c == p))
-                .map_or(0, |at| at + 1);
+            let index = index_in(file);
 
             link_at(file, parent, copy, index);
         }
