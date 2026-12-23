@@ -1,7 +1,7 @@
 ---
 sidebar_position: 6
 title: The inspector
-description: The Chassis inspector drawer and its property grid, which shows and edits the selected widget, the form, or its layout settings, renames a widget with its handlers, and collapses with F4.
+description: The Chassis inspector drawer and its property grid, which shows and edits the selected widget, the form, or its layout settings, renames a widget with its handlers, binds a property to another as a line of Rust, and collapses with F4.
 ---
 
 # The inspector
@@ -100,7 +100,7 @@ A widget's name becomes Rust identifiers when you save:
 | The generated IDs, `src/generated/ids.rs` | The constant `OK_BUTTON` |
 | The form's handler file | Handlers such as `on_ok_button_clicked` |
 
-To rename a widget, **click its `name`**, type the new one, such as `SaveButton`, and press **Return**. Its constant becomes `SAVE_BUTTON`, its handlers become `on_save_button_...` in the form's code, and **Save** writes both, with their wiring. It is one step for **Edit ▸ Undo** in the Designer, which renames them back.
+To rename a widget, **click its `name`**, type the new one, such as `SaveButton`, and press **Return**. Its constant becomes `SAVE_BUTTON`, its handlers become `on_save_button_...` in the form's code, its [property bindings](#binding-a-property) name `SAVE_BUTTON`, and **Save** writes both, with their wiring. It is one step for **Edit ▸ Undo** in the Designer, which renames them back.
 
 A name that would break the build is refused: it is marked, nothing changes, and the status bar says why.
 
@@ -129,6 +129,57 @@ flowchart LR
     step --> handlers[Its handlers in the form's code]
     symbol --> save[Save: ID constant and wiring]
     handlers --> save
+```
+
+### Binding a property
+
+Keep a label in step with a slider, or enable a button while a check box is on, without typing code. Each property row of the selected widget has a **bind button**: a small link mark at the right of its name, in gray.
+
+1. Select the widget that follows, such as the label `VolumeLabel`, and click the bind button of its `text` row.
+2. The **Bind** dialog asks what it follows: the **Source** widget, such as `VolumeSlider`, its **Property**, such as `value`, and a **Converter**. It lists only what fits: the source's properties whose values the converter can carry to the target, and the converters that fit them.
+3. Click **Bind**, or press **Return**. The dialog shows the line of Rust it writes.
+
+| Converter | Carries | Example |
+|---|---|---|
+| **as is** | A value of the same kind (a whole number also fits a fractional one) | A check box's `checked` to a button's `enabled` |
+| **not** | True or false, the other way round | A check box's `checked` to a label's `hidden` |
+| **number to text** | A number, as text such as `4` or `2.5` | A slider's `value` to a label's `text` |
+
+The form file does not change: the binding is Rust, one line in the form's handler file, in a function Chassis adds the first time ([decision 1](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/decisions/0001-the-form-describes-rust-decides.md)). It uses Pushrod's [property bindings](../events/property-bindings.md), and the generated wiring calls it, so the binding works as soon as the project is built:
+
+```rust
+/// The form's property bindings, one per line.  Chassis writes them from the inspector's
+/// bind buttons, and never changes a line you have changed.
+pub fn bind_properties(
+    engine: &mut pushrod::engine::Engine<crate::AppState>,
+    form: &pushrod::form::FormHandle,
+) -> Option<()> {
+    #[allow(unused_imports)]
+    use crate::generated::{convert, ids::main_window::*};
+
+    engine.bind(form.widget(VOLUME_SLIDER)?, "value", form.widget(VOLUME_LABEL)?, "text").transform(convert::number_to_text).build();
+
+    Some(())
+}
+```
+
+- **Bound properties are marked.** Their link mark is drawn in black, read back from the code, so it is there again when you open the project later.
+- **Bind again** to change a binding: its line is replaced. **Unbind** in the dialog takes the line out. Either is one step for **Edit ▸ Undo**.
+- **Renaming either widget keeps the binding.** The line follows the new constant, as handlers follow a renamed widget (see [Names and IDs](#names-and-ids)).
+- **A line you changed is yours.** Chassis reads a line as its own while it says what Chassis writes, however it is spread over lines (as `cargo fmt` leaves it). Change it in any other way, such as with your own `.transform(...)`, and Chassis still marks the property but never changes or removes the line: the dialog says `Line 14 of main_window.rs was changed in code: change the binding there`. Rename a widget it names, and the line keeps the old constant: the status bar says where, and the build stops on it instead of the binding quietly doing nothing.
+- One widget at a time, and it must have a name: the line names its constant. The form itself, and several widgets selected at once, have no bind buttons.
+
+The source is another widget's property. Binding to a field of your application state is not offered: write that in your handlers.
+
+```mermaid
+flowchart LR
+    button[Bind button] --> dialog[Source, property, converter]
+    dialog -->|Bind| line[One line of Rust in the form's code]
+    dialog -->|Unbind| gone[The line is removed]
+    line --> wiring[Generated wiring calls bind_properties]
+    line --> mark[Link mark in the inspector]
+    rename[Widget renamed] --> line
+    edited[Line changed by hand] -.->|never overwritten| line
 ```
 
 ### Typed editors
@@ -235,6 +286,8 @@ Press **F4**, choose **View ▸ Toggle Inspector**, or click the **×** at the t
 The drawer lives in `chassis::inspector`: `InspectorTarget` says what is shown, `target` works it out from the application state, and `refresh` updates the widgets. `chassis::code::view::function_at_caret` finds the function the caret is in.
 
 The property grid lives in `chassis::inspector::grid`, built on the extra-widgets `PropertyGrid`. `DesignedProperties` is its `PropertySource`: it lists the introspected properties under the headers `category_of` chooses, plus `layout_rows` and `in_layout_rows`. Each committed edit becomes an `InspectorEdit` on the undo stack, which writes the value to the object in the resource file (`edit_record`, which uses `record_change` for plain values) and to the widget on the surface. With several widgets selected, the `Snapshot` holds the others in `others`, `shared_rows` keeps the rows they share and marks differing ones `mixed` (the extra-widgets `GridProperty::mixed`), and one `InspectorEdit` lists every changed object in `objects`, each with its value before.
+
+Bindings live in `chassis::inspector::bindings`: `read` finds the bindings in a form's code (`FoundBinding`, `edited` when the line was changed by hand), `set` and `remove` write and take out a `Binding`'s line, `rename` follows a renamed widget, and `convert_source` is the generated `src/generated/convert.rs` with each `Converter`. `chassis::inspector::bind_dialog` holds the dialog: `marks` says which rows have a bind button and which are linked (the extra-widgets `PropertyGrid::set_bindable` and `set_linked`), `open` answers the grid's `PropertyBindRequested`, and `BindingEdit` is the undo step. `chassis::codegen::wiring::has_bindings` tells the wiring to call `bind_properties`.
 
 Names live in `chassis::inspector::names`. `check_name` says whether a widget can have a name, `NameEditor` is the text editor registered on the grid as `NAME_EDITOR`, and `rename` pushes a `RenameWidget`, the undo step that changes the ID symbol and the handlers.
 

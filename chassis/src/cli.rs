@@ -140,7 +140,7 @@ pub const MOD_FILE: &str = "src/generated/mod.rs";
 /// # Returns
 ///
 /// `(path relative to the project, contents)` for `ids.rs`, one `<form>_wiring.rs` per form,
-/// `windows.rs` when the project settings name its windows (see
+/// `convert.rs` when a form has property bindings, `windows.rs` when the project settings name its windows (see
 /// [`windows`](crate::project::windows)), the binding files, and `mod.rs`, in that order.
 ///
 /// # Errors
@@ -174,6 +174,19 @@ pub fn render(
 
         out.push((wiring_path(&form.name), format_source(&source)?));
         modules.push(format!("{}_wiring", form_module(&form.name)));
+    }
+
+    // The converters of the property bindings, when a form has any.
+    if project
+        .forms()
+        .iter()
+        .any(|form| crate::codegen::wiring::has_bindings(project, &form.name))
+    {
+        out.push((
+            crate::inspector::bindings::convert_path(),
+            format_source(&crate::inspector::bindings::convert_source())?,
+        ));
+        modules.push(crate::inspector::bindings::CONVERT_MODULE.to_string());
     }
 
     // The windows, when the project settings name them.

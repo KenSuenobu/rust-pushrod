@@ -50,6 +50,10 @@
 //! - **Mixed values**: a row marked [`GridProperty::mixed`] stands for several values that
 //!   differ (one property of several selected objects).  Its value is drawn blank, a check box
 //!   empty, and any value committed is applied, so one edit sets them all.
+//! - **Bind buttons**: the rows named with [`PropertyGrid::set_bindable`] show a small link mark
+//!   at the right of their name, in gray; clicking it posts [`PropertyBindRequested`], so the
+//!   application can ask what the property follows.  The rows named with
+//!   [`PropertyGrid::set_linked`] are bound already: their mark is drawn in ink.
 //!
 //! Every committed edit is applied to the source at once, then posts [`PropertyChanged`] with the
 //! old and new values, so the application can record it for undo.  A value that is not valid, or
@@ -192,6 +196,12 @@ const TRIANGLE: i32 = 9;
 /// The space an enumeration's arrow takes at the right of its value, in pixels.
 const ARROW_SPACE: u32 = 18;
 
+/// The width of the bind button at the right of a property's name, in pixels.
+pub const BIND_BUTTON: u32 = 16;
+
+/// The color of the link mark of a property that can be bound but is not.
+pub const UNLINKED_COLOR: Color = Color::RGBA(170, 170, 170, 255);
+
 /// How many rows one wheel step scrolls.
 const WHEEL_ROWS: i32 = 3;
 
@@ -234,6 +244,15 @@ pub const PROPERTY_GRID_EVENTS: &[EventInfo] = &[
         ],
     )
     .with_callback("on_property_pick"),
+    EventInfo::new(
+        "PropertyBindRequested",
+        "The bind button of a property was clicked: the application asks what it follows.",
+        EventKind::Custom,
+        &[
+            PayloadField::new("id", "WidgetId"),
+            PayloadField::new("name", "String"),
+        ],
+    ),
 ];
 
 /// Payload of the custom event posted when a value is committed and applied to the source.
@@ -271,6 +290,17 @@ pub struct PropertyRefused {
 /// [`PropertyGrid::set_value`].  Receive it with [`PropertyGridCallbacks::on_property_pick`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyPickRequested {
+    /// The property grid.
+    pub id: WidgetId,
+    /// The property's name.
+    pub name: String,
+}
+
+/// Payload of the custom event posted when a property's bind button is clicked (see
+/// [`PropertyGrid::set_bindable`]).  The application asks what the property follows.  Receive it
+/// with `Engine::on_custom::<PropertyBindRequested, _>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PropertyBindRequested {
     /// The property grid.
     pub id: WidgetId,
     /// The property's name.
@@ -1021,6 +1051,8 @@ enum Request {
     Set(String, PropertyValue),
     /// Ask the application to show its picker for a property.
     Pick(String),
+    /// Ask the application what a property follows: its bind button was clicked.
+    Bind(String),
 }
 
 /// A name and value inspector.  See the [module documentation](self).
@@ -1062,6 +1094,10 @@ pub struct PropertyGrid {
     invalid: Option<String>,
     /// A drag value being pressed or dragged.
     scrub: Option<Scrub>,
+    /// The properties that show a bind button, by name.
+    bindable: BTreeSet<String>,
+    /// The properties that are bound, whose link mark is drawn in ink, by name.
+    linked: BTreeSet<String>,
 }
 
 /// A press on a [`PropertyEditor::Drag`] value: a drag in progress, or a click if the pointer
@@ -1126,6 +1162,8 @@ impl PropertyGrid {
             font: Font::default().with_size(FONT_SIZE),
             invalid: None,
             scrub: None,
+            bindable: BTreeSet::new(),
+            linked: BTreeSet::new(),
         };
 
         grid.set_behavior(Behavior::FOCUSABLE);
@@ -1541,6 +1579,107 @@ impl PropertyGrid {
         ))
     }
 
+    /// Gives the named properties a bind button: a link mark at the right of the name, which
+    /// posts [`PropertyBindRequested`] when clicked.  Every other property has none.
+    ///
+    /// # Arguments
+    ///
+    /// * `names` - The properties' names.
+    pub fn set_bindable<I, S>(&mut self, names: I)
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let names: BTreeSet<String> = names.into_iter().map(Into::into).collect();
+
+        if names != self.bindable {
+            self.bindable = names;
+            self.set_invalidated(true);
+        }
+    }
+
+    /// Returns whether a property has a bind button.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property's name.
+    ///
+    /// # Returns
+    ///
+    /// `true` if [`PropertyGrid::set_bindable`] named it.
+    pub fn is_bindable(&self, name: &str) -> bool {
+        self.bindable.contains(name)
+    }
+
+    /// Marks the named properties as bound: their link mark is drawn in ink, also on a row with
+    /// no bind button.  Every other property is not marked.
+    ///
+    /// # Arguments
+    ///
+    /// * `names` - The properties' names.
+    pub fn set_linked<I, S>(&mut self, names: I)
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        let names: BTreeSet<String> = names.into_iter().map(Into::into).collect();
+
+        if names != self.linked {
+            self.linked = names;
+            self.set_invalidated(true);
+        }
+    }
+
+    /// Returns whether a property is marked as bound.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property's name.
+    ///
+    /// # Returns
+    ///
+    /// `true` if [`PropertyGrid::set_linked`] named it.
+    pub fn is_linked(&self, name: &str) -> bool {
+        self.linked.contains(name)
+    }
+
+    /// Returns the rectangle of a property's bind button, relative to the grid: the right end of
+    /// its name cell, clear of the divider's grip.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The property's name.
+    ///
+    /// # Returns
+    ///
+    /// The button, or `None` when the property has neither a bind button nor a link mark, or
+    /// its row is not shown.
+    pub fn bind_rect(&self, name: &str) -> Option<Rect> {
+        if !self.is_bindable(name) && !self.is_linked(name) {
+            return None;
+        }
+
+        let index = self.properties.iter().position(|p| p.name == name)?;
+        let row = self.row_rect(GridRow::Property(index))?;
+
+        Some(self.bind_cell(row.y))
+    }
+
+    /// Returns where the bind button of the row at a height goes.
+    ///
+    /// # Arguments
+    ///
+    /// * `y` - The row's top edge, relative to the grid.
+    ///
+    /// # Returns
+    ///
+    /// The button: [`BIND_BUTTON`] wide, ending just left of the divider's grip.
+    fn bind_cell(&self, y: i32) -> Rect {
+        let x = self.divider as i32 - DIVIDER_GRIP - BIND_BUTTON as i32;
+
+        Rect::new(x.max(1), y, BIND_BUTTON, ROW_HEIGHT)
+    }
+
     /// Returns the text a property's value is shown and edited as.
     ///
     /// # Arguments
@@ -1954,6 +2093,16 @@ impl PropertyGrid {
 
                 self.selected = Some(name.clone());
                 self.set_invalidated(true);
+
+                if self.is_bindable(&name)
+                    && self
+                        .bind_rect(&name)
+                        .is_some_and(|rect| rect.contains(at.x, at.y))
+                {
+                    self.commit_editing();
+                    self.ask(Request::Bind(name));
+                    return;
+                }
 
                 if at.x > self.divider as i32 && self.editing.is_none() {
                     self.press_value(name, at.x);
@@ -2537,6 +2686,20 @@ fn paint_triangle(p: &mut dyn Painter, center: Point, down: bool, color: Color) 
     }
 }
 
+/// Paints a link mark: two chain links side by side, overlapping, drawn flat in outline.
+///
+/// # Arguments
+///
+/// * `p` - The painter.
+/// * `cell` - The bind button's cell; the mark is centered in it.
+/// * `color` - The mark's color.
+fn paint_link(p: &mut dyn Painter, cell: Rect, color: Color) {
+    let center = point(cell.x + cell.w as i32 / 2, cell.y + cell.h as i32 / 2);
+
+    p.rect(Rect::new(center.x - 6, center.y - 3, 8, 6), color);
+    p.rect(Rect::new(center.x - 2, center.y - 3, 8, 6), color);
+}
+
 /// Paints a check mark (a short stroke down, a long stroke up) inside a check box.
 ///
 /// # Arguments
@@ -2668,12 +2831,17 @@ impl Widget for PropertyGrid {
                         ink = INVALID_COLOR;
                     }
 
+                    let bindable = self.is_bindable(&property.name);
+                    let linked = self.is_linked(&property.name);
+                    let mark = (bindable || linked).then(|| self.bind_cell(y));
+                    let name_right = mark.map_or(divider - 2, |cell| cell.x);
+
                     paint::text(
                         p,
                         Rect::new(
                             NAME_INDENT,
                             y,
-                            (divider - NAME_INDENT - 2).max(0) as u32,
+                            (name_right - NAME_INDENT).max(0) as u32,
                             ROW_HEIGHT,
                         ),
                         &name_style,
@@ -2681,6 +2849,16 @@ impl Widget for PropertyGrid {
                         &property.name,
                         Truncate::End,
                     );
+
+                    if let Some(cell) = mark {
+                        let color = match (linked, ink == Color::WHITE) {
+                            (true, _) => ink,
+                            (false, true) => READ_ONLY_COLOR,
+                            (false, false) => UNLINKED_COLOR,
+                        };
+
+                        paint_link(p, cell, color);
+                    }
 
                     if self.editing.as_deref() != Some(property.name.as_str()) {
                         let cell = Rect::new(
@@ -3034,6 +3212,13 @@ impl Composite for PropertyGrid {
                 Request::Pick(name) => ctx.post(
                     EventTarget::ApplicationOnly,
                     PropertyPickRequested {
+                        id: self.get_id(),
+                        name,
+                    },
+                ),
+                Request::Bind(name) => ctx.post(
+                    EventTarget::ApplicationOnly,
+                    PropertyBindRequested {
                         id: self.get_id(),
                         name,
                     },

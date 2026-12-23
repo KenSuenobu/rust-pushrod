@@ -53,6 +53,10 @@
 //!   form's own position, which the design surface sets.
 //! * **Renaming a widget renames its handlers too**, so the name row has its own editor and undo
 //!   command; see [`names`].  The form itself is renamed in the project drawer.
+//! * **Bind buttons.**  Each property row of one selected, named widget has a bind button, a
+//!   link mark at the right of its name; a bound property's mark is drawn in ink, as the form's
+//!   code says ([`bind_dialog::marks`]).  Clicking it opens the Bind dialog
+//!   ([`bind_dialog`]).
 //! * **Several widgets at once.**  With several widgets selected, the grid shows only the
 //!   properties they all share ([`shared_rows`]); a value that differs among them is blank.  An
 //!   edit sets the value on every selected widget, as one [`InspectorEdit`], so one **Undo**
@@ -93,7 +97,8 @@ use pushrod::registry::{Properties, PropertyValue};
 use pushrod::undo::Command as UndoCommand;
 use pushrod::widget::WidgetId;
 use pushrod_extra_widgets::property_grid::{
-    GridProperty, PropertyEditor, PropertyGrid, PropertyGridCallbacks, PropertySource, category_for,
+    GridProperty, PropertyBindRequested, PropertyEditor, PropertyGrid, PropertyGridCallbacks,
+    PropertySource, category_for,
 };
 
 use crate::app::{self, ChassisState};
@@ -104,6 +109,7 @@ use crate::designer::sample_data;
 use crate::designer::selection::object_of;
 use crate::editors::references::widget_name;
 use crate::inspector::InspectorTarget;
+use crate::inspector::bind_dialog;
 use crate::inspector::editors::{
     self, BEHAVIOR_PROPERTY, Reference, ResourceNames, ResourceTextEditor, TEXT_EDITOR,
 };
@@ -1487,6 +1493,7 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTar
         *shared.shared.borrow_mut() = next;
     }
 
+    let (bindable, linked) = bind_dialog::marks(state, cache, &shared.snapshot());
     let Some(grid) = cache.get_as_mut::<PropertyGrid>(state.ids.inspector.grid) else {
         return;
     };
@@ -1496,6 +1503,9 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState, target: &InspectorTar
     } else {
         grid.refresh();
     }
+
+    grid.set_bindable(bindable);
+    grid.set_linked(linked);
 }
 
 /// One object an [`InspectorEdit`] changes.
@@ -1785,6 +1795,13 @@ pub fn build<S: 'static>(
 /// * `engine` - The engine.
 /// * `grid` - The property grid.
 pub fn connect(engine: &mut Engine<ChassisState>, grid: WidgetId) {
+    engine.on_custom::<PropertyBindRequested, _>(
+        move |state: &mut ChassisState, ui, _source, request| {
+            if request.id == grid {
+                bind_dialog::open(state, ui, &request.name);
+            }
+        },
+    );
     engine.on_property_pick(grid, |state: &mut ChassisState, ui, _id, request| {
         if request.name == SAMPLE_GENERATE {
             generate_sample(state, ui);

@@ -15,6 +15,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#222] Chassis binds a property to another from the inspector, written as one line of Rust [kenji]
+- [#222] The extra-widgets `PropertyGrid` can show bind buttons and link marks on its rows [kenji]
+
 ## [1.0.85] - 2026-12-23
 
 ### Added

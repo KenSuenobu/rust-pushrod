@@ -144,7 +144,7 @@ impl Page for PropertyGridPage {
             10,
             10,
             540,
-            "Click a value to edit it; drag Width sideways; drag the divider; click a header.",
+            "Click a value to edit it; drag Width sideways; click a link mark to bind a row.",
         );
 
         let mockup = PropertyList::new([
@@ -170,10 +170,14 @@ impl Page for PropertyGridPage {
             GridProperty::new("Behavior", "Tab order", PropertyValue::Int(1))
                 .editor(PropertyEditor::Integer { min: 0, max: 99 }),
         ]);
-        let left = PropertyGrid::new(mockup)
+        let mut left = PropertyGrid::new(mockup)
             .with_editor("percent", Percent)
             .at(10, 34)
             .size(266, 242);
+
+        // Bind buttons on two rows; Text is drawn as already bound.
+        left.set_bindable(["Text", "Disabled"]);
+        left.set_linked(["Text"]);
 
         ui.widgets().add_child(root, Box::new(left));
 

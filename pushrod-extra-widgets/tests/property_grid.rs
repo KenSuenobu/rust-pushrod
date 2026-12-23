@@ -27,8 +27,8 @@ use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::PropertyValue;
 use pushrod::widget::WidgetId;
 use pushrod_extra_widgets::property_grid::{
-    CustomEditor, GridProperty, GridRow, PropertyEditor, PropertyGrid, PropertyGridCallbacks,
-    PropertyList, WidgetProperties,
+    BIND_BUTTON, CustomEditor, GridProperty, GridRow, PropertyBindRequested, PropertyEditor,
+    PropertyGrid, PropertyGridCallbacks, PropertyList, WidgetProperties,
 };
 use pushrod_widgets::button::Button;
 use pushrod_widgets::menu::Menu;
@@ -996,4 +996,89 @@ fn a_mixed_row_with_a_default_can_be_reset() {
 
     assert_eq!(fixture.value("Count"), PropertyValue::Int(0));
     assert!(!fixture.grid().reset("Visible"));
+}
+
+/// Logs each bind request as `bind <name>`.
+///
+/// # Arguments
+///
+/// * `fixture` - The window.
+fn log_binds(fixture: &mut Fixture) {
+    fixture.engine.on_custom::<PropertyBindRequested, _>(
+        |log: &mut Vec<String>, _ui, _source, request| {
+            log.push(format!("bind {}", request.name));
+        },
+    );
+}
+
+#[test]
+fn a_bind_button_asks_the_application_and_edits_nothing() {
+    let mut fixture = Fixture::mockup();
+
+    log_binds(&mut fixture);
+    fixture.grid().set_bindable(["Text"]);
+    fixture.frame();
+
+    let button = fixture.grid().bind_rect("Text").unwrap();
+
+    assert_eq!(button.w, BIND_BUTTON);
+    assert!(button.x + button.w as i32 <= fixture.grid().get_divider() as i32);
+
+    fixture.click_at(point(
+        GRID_AT.x + button.x + button.w as i32 / 2,
+        GRID_AT.y + button.y + button.h as i32 / 2,
+    ));
+
+    assert_eq!(fixture.log, ["bind Text"]);
+    assert!(!fixture.editor_shown());
+    assert_eq!(fixture.grid().selected(), Some("Text"));
+}
+
+#[test]
+fn only_the_named_rows_have_a_bind_button() {
+    let mut fixture = Fixture::mockup();
+
+    log_binds(&mut fixture);
+    fixture.grid().set_bindable(["Text"]);
+    fixture.frame();
+
+    assert!(fixture.grid().is_bindable("Text"));
+    assert!(!fixture.grid().is_bindable("Name"));
+    assert!(fixture.grid().bind_rect("Name").is_none());
+
+    // Where Text's button is, the Name row is only a name.
+    let text = fixture.grid().bind_rect("Text").unwrap();
+    let name = fixture.grid().row_rect(GridRow::Property(0)).unwrap();
+
+    fixture.click_at(point(
+        GRID_AT.x + text.x + 4,
+        GRID_AT.y + name.y + name.h as i32 / 2,
+    ));
+
+    assert!(fixture.log.is_empty());
+    assert_eq!(fixture.grid().selected(), Some("Name"));
+}
+
+#[test]
+fn a_linked_row_is_marked_without_a_button() {
+    let mut fixture = Fixture::mockup();
+
+    log_binds(&mut fixture);
+    fixture.grid().set_linked(["Opacity"]);
+    fixture.frame();
+
+    assert!(fixture.grid().is_linked("Opacity"));
+    assert!(!fixture.grid().is_linked("Text"));
+
+    let mark = fixture.grid().bind_rect("Opacity").unwrap();
+
+    fixture.click_at(point(
+        GRID_AT.x + mark.x + 4,
+        GRID_AT.y + mark.y + mark.h as i32 / 2,
+    ));
+
+    assert!(fixture.log.is_empty());
+
+    fixture.grid().set_linked(Vec::<String>::new());
+    assert!(fixture.grid().bind_rect("Opacity").is_none());
 }

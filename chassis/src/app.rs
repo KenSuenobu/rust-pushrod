@@ -145,6 +145,7 @@ use crate::editors::menus::{self, MenusEditor, MenusEditorIds};
 use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
 use crate::editors::table;
 use crate::inspector;
+use crate::inspector::bind_dialog::{self, BindDialogIds, BindDialogState};
 use crate::inspector::icon_picker::{self, IconPicker, IconPickerIds};
 use crate::name_prompt::{self, NamePromptIds};
 use crate::output_panel::{self, OutputPanelIds};
@@ -396,6 +397,8 @@ pub struct WindowIds {
     pub from_struct: FromStructIds,
     /// The icon picker the inspector opens, hidden until then.
     pub icon_picker: IconPickerIds,
+    /// The dialog the inspector's bind buttons open, hidden until then.
+    pub bind_dialog: BindDialogIds,
 }
 
 /// Chassis's application state.
@@ -476,6 +479,8 @@ pub struct ChassisState {
     pub recipe_dialog: RecipeDialogState,
     /// The structs the New Form from Struct dialog lists.
     pub structs: Vec<StructInfo>,
+    /// The property the Bind dialog binds, and what it offers.
+    pub bind_dialog: BindDialogState,
     /// Run: whether a build or the application is running.
     pub build: BuildState,
     /// What the open icon picker shows.
@@ -706,6 +711,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let from_struct = from_struct_dialog::build(engine);
 
     let icon_picker = icon_picker::build(engine);
+    let bind_dialog = bind_dialog::build(engine);
     // The icon picker names each icon in a tooltip.  Without one it is still usable.
     let _ = engine.enable_tooltips();
 
@@ -716,6 +722,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         recipes.root,
         from_struct.root,
         icon_picker.root,
+        bind_dialog.root,
     ] {
         if let Some(dialog) = engine.widgets().get_mut(dialog) {
             dialog.set_layout_params(LayoutParams {
@@ -753,6 +760,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             recipes,
             from_struct,
             icon_picker,
+            bind_dialog,
         },
         actions,
         palette_action,
@@ -781,6 +789,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         orphans: OrphanDialogState::default(),
         recipe_dialog: RecipeDialogState::default(),
         structs: Vec::new(),
+        bind_dialog: BindDialogState::default(),
         build: BuildState::new(engine.sender()),
         name_request: None,
         drawer_selection: None,
@@ -829,6 +838,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     );
     inspector::grid::connect(engine, state.ids.inspector.grid);
     icon_picker::connect(engine, state.ids.icon_picker);
+    bind_dialog::connect(engine, state.ids.bind_dialog);
     selection::connect(engine);
     structure::connect(engine);
     // After the selection's, so a change is in the resource file before the layouts read it.
