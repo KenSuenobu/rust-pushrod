@@ -1521,6 +1521,9 @@ pub struct Engine<S = ()> {
     resources: Resources,
     /// The registered actions, their groups, and the controls bound to them.
     actions: Actions,
+    /// The functions of custom checks, given before forms are loaded; see
+    /// [`Engine::register_check`].
+    custom_checks: crate::form::validation::CustomChecks,
     /// The `on_action` callbacks, by action.
     action_callbacks: Vec<(ActionId, ActionCallback<S>)>,
     /// The undo and redo history.
@@ -1646,6 +1649,7 @@ impl<S> Engine<S> {
             modal_callbacks: Vec::new(),
             resources: Resources::new(),
             actions: Actions::default(),
+            custom_checks: crate::form::validation::CustomChecks::new(),
             action_callbacks: Vec::new(),
             undo: UndoStack::default(),
             title: WindowTitle::default(),
@@ -3001,10 +3005,54 @@ impl<S> Engine<S> {
         &mut self.widget_registry
     }
 
+    /// Gives a form's custom check its function before the form is loaded.  Every form loaded
+    /// afterwards ([`load_form`](Engine::load_form), [`load_form_into`](Engine::load_form_into),
+    /// [`load_resource_form`](Engine::load_resource_form)) and every validation set with
+    /// [`set_validation`](Engine::set_validation) binds its checks of this name to `check`.
+    ///
+    /// Once any check is registered, loading a form fails when one of its custom checks has no
+    /// registered function, and the error names the form, the field and the check.  A program that
+    /// registers none loads as in 1.0 and binds afterwards with
+    /// [`FormValidation::bind_custom`](crate::form::validation::FormValidation::bind_custom); a
+    /// check it leaves without a function accepts no value.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The name the form file stores the check by.
+    /// * `check` - Returns `true` when the value is acceptable.  Replaces any function registered
+    ///   under the same name.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(320, 200), 30);
+    ///
+    /// engine.register_check("strong", |password| password.chars().count() >= 12);
+    ///
+    /// assert_eq!(engine.custom_checks().names(), vec!["strong"]);
+    /// ```
+    pub fn register_check(&mut self, name: &str, check: impl Fn(&str) -> bool + 'static) {
+        self.custom_checks.add(name, check);
+    }
+
+    /// Returns the custom checks given with [`register_check`](Engine::register_check).
+    ///
+    /// # Returns
+    ///
+    /// The checks, by name.
+    pub fn custom_checks(&self) -> &crate::form::validation::CustomChecks {
+        &self.custom_checks
+    }
+
     /// Loads a form from a form file, as a child of the root `Widget`.
     ///
     /// Creates each object through the [`widget_registry`](Engine::widget_registry), applies its
-    /// properties, and queues [`EngineEvent::FormLoaded`].  See [`form::loader`](crate::form::loader).
+    /// properties, binds its custom checks to the functions given with
+    /// [`register_check`](Engine::register_check), and queues [`EngineEvent::FormLoaded`].  See
+    /// [`form::loader`](crate::form::loader).
     ///
     /// # Arguments
     ///
@@ -3018,8 +3066,9 @@ impl<S> Engine<S> {
     /// # Errors
     ///
     /// Returns an error naming the object and property if the file is invalid, the form is
-    /// missing, a widget type is not registered, or a property is wrong.  The window is unchanged
-    /// on error.
+    /// missing, a widget type is not registered, or a property is wrong; and, once any check is
+    /// registered, an error naming every custom check of the form with no registered function.
+    /// The window is unchanged on error.
     pub fn load_form(&mut self, file: &FormFile, name: &str) -> Result<FormHandle> {
         self.load_form_into(crate::widget::ROOT_WIDGET_ID, file, name)
     }
@@ -3046,12 +3095,13 @@ impl<S> Engine<S> {
         file: &FormFile,
         name: &str,
     ) -> Result<FormHandle> {
-        let mut handle = crate::form::loader::load(
+        let mut handle = crate::form::loader::load_with_checks(
             &mut self.widget_cache,
             &self.widget_registry,
             parent,
             file,
             name,
+            &self.custom_checks,
         )?;
 
         self.bind_form_actions(&mut handle);
@@ -3109,6 +3159,8 @@ impl<S> Engine<S> {
     /// fields are marked, and its default button is disabled while it shows an error.  See
     /// [`crate::form::validation`].  Messages that are string resources are looked up in the
     /// loaded resources, now and whenever [`set_resources`](Engine::set_resources) replaces them.
+    /// Custom checks with no function are bound to those given with
+    /// [`register_check`](Engine::register_check).
     ///
     /// # Arguments
     ///
@@ -3130,6 +3182,7 @@ impl<S> Engine<S> {
     /// assert!(engine.widgets().validation(dialog).is_some());
     /// ```
     pub fn set_validation(&mut self, mut form: crate::form::validation::FormValidation) {
+        form.bind_checks(&self.custom_checks);
         form.resolve(&self.resources);
         self.widget_cache.set_validation(form);
     }
@@ -3226,12 +3279,13 @@ impl<S> Engine<S> {
             crate::error::Error::form_file("resources", format!("no form with ID {}", id.get()))
         })?;
 
-        crate::form::loader::load(
+        crate::form::loader::load_with_checks(
             &mut self.widget_cache,
             &self.widget_registry,
             crate::widget::ROOT_WIDGET_ID,
             set.file(),
             name,
+            &self.custom_checks,
         )
     }
 

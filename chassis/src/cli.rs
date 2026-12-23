@@ -26,7 +26,9 @@
 //! * **Orphaned**: a function named `on_...` that matches no widget and event of its form, or a
 //!   handler file for a form that does not exist.
 //! * **Missing**: a generated file that does not exist or is out of date, so a handler is not
-//!   wired (or a removed handler is still wired).  `chassis generate` fixes it.
+//!   wired (or a removed handler is still wired).  `chassis generate` fixes it.  Also a custom
+//!   check with no `check_<name>` function: the wiring names it, so the build would stop.  Saving
+//!   in Chassis adds a stub to fill in.
 
 use std::collections::HashSet;
 use std::io::Write;
@@ -36,7 +38,7 @@ use clap::{Parser, Subcommand};
 use pushrod::form::codegen::generate_ids;
 use pushrod::registry::WidgetRegistry;
 
-use crate::codegen::wiring::{match_handlers, wiring_path};
+use crate::codegen::wiring::{match_checks, match_handlers, wiring_path};
 use crate::codegen::{format_source, write_generated};
 use crate::designer::from_struct;
 use crate::project::{Project, ProjectError, form_module};
@@ -295,6 +297,32 @@ pub fn check(project: &Project, registry: &WidgetRegistry) -> Vec<Problem> {
                             message: format!(
                                 "line {}: `{}` matches no widget and event of `{}`",
                                 h.line, h.name, form.name
+                            ),
+                        });
+                    }
+                }
+            }
+            Err(e) => problems.push(Problem {
+                kind: ProblemKind::Invalid,
+                file: Some(form.handler_file.clone()),
+                message: e.to_string(),
+            }),
+        }
+
+        // Custom checks with no function: the wiring names them, so the build would stop.
+        match match_checks(project, &form.name) {
+            Ok(checks) => {
+                for check in checks {
+                    if !project
+                        .handlers_for(&form.name)
+                        .any(|h| h.name == check.function)
+                    {
+                        problems.push(Problem {
+                            kind: ProblemKind::Missing,
+                            file: Some(form.handler_file.clone()),
+                            message: format!(
+                                "`{}` for the custom check {:?} of `{}` does not exist; save the project in Chassis to add it",
+                                check.function, check.name, form.name
                             ),
                         });
                     }

@@ -555,7 +555,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 221 | ✅ [#308](https://github.com/KenSuenobu/rust-pushrod/issues/308) | 4.15 · `extra-widgets` | ? | L | Rich text view (formatted, read-only) |
 | 222 | ✅ [#200](https://github.com/KenSuenobu/rust-pushrod/issues/200) | 1.5 · `chassis` | ? | S | Workspace settings |
 | 480 | ✅ [#957](https://github.com/KenSuenobu/rust-pushrod/issues/957) | 30.1 · `chassis` | N | M | Project storage behind one interface (*Chassis on the web*) |
-| 500 | ⬜ [#977](https://github.com/KenSuenobu/rust-pushrod/issues/977) | 6.15 · `pushrod` | N | M | A custom check with no function must not pass |
+| 500 | ✅ [#977](https://github.com/KenSuenobu/rust-pushrod/issues/977) | 6.15 · `pushrod` | N | M | A custom check with no function must not pass |
 | 223 | ✅ [#201](https://github.com/KenSuenobu/rust-pushrod/issues/201) | 2.7 · `chassis` | ? | L | Menu editor |
 | 224 | ✅ [#202](https://github.com/KenSuenobu/rust-pushrod/issues/202) | 3.9 · `chassis` | ? | M | Form preview |
 | 225 | ✅ [#203](https://github.com/KenSuenobu/rust-pushrod/issues/203) | 4.5 · `chassis` | ? | M | Multiple selection editing |
@@ -4497,10 +4497,10 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] A custom check with no function never accepts a value
-- [ ] The error names the form, the field and the check
-- [ ] In Chassis, a missing function stops the build
-- [ ] A form file saved by Pushrod 1.0 still loads
+- [x] A custom check with no function never accepts a value
+- [x] The error names the form, the field and the check
+- [x] In Chassis, a missing function stops the build
+- [x] A form file saved by Pushrod 1.0 still loads
 
 ### Step 228: Packaging and releases
 

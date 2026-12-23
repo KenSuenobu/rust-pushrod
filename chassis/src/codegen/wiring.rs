@@ -31,14 +31,28 @@
 //! The output depends only on the form file, the handler names, and the registry, and entries are
 //! sorted, so the same input always gives the same file.  Functions whose names match no widget
 //! and event (helpers) are left alone.
+//!
+//! **Custom checks.**  Each custom check the form's validators name gets a function in the same
+//! file, `check_<name>` in snake case ([`check_function`]), and the wiring binds the check to it:
+//!
+//! ```text
+//! if let Some(validation) = engine.widgets().validation_mut(form.root()) {
+//!     validation.bind_custom("strong", check_strong);
+//! }
+//! ```
+//!
+//! The wiring imports every such function, so a missing one stops the build, and a check is never
+//! left without a function.  Saving adds a stub for a new check ([`insert_check_stubs`]), as
+//! choosing an event adds a handler.  Checks named `chassis.` ([`CHASSIS_CHECK_PREFIX`]) belong
+//! to forms made from structs, whose generated binding binds them.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use pushrod::form::{FormFile, SymbolKind};
+use pushrod::form::{FormFile, Property, SymbolKind};
 use pushrod::registry::WidgetRegistry;
 
-use super::write_generated;
+use super::{insert_handler_stub, write_generated};
 use crate::project::{GENERATED_DIR, Project, ProjectError, form_module};
 
 /// One handler matched to a widget and event.
@@ -52,6 +66,222 @@ pub struct Wiring {
     pub event: String,
     /// The engine registration method, such as `on_click`.
     pub callback: String,
+}
+
+/// The prefix of the custom checks Chassis names itself, for forms made from structs; their
+/// binding files bind them, so the wiring leaves them alone.
+pub const CHASSIS_CHECK_PREFIX: &str = "chassis.";
+
+/// The kind code a form file stores for a custom check.
+const CUSTOM_KIND: u8 = 5;
+
+/// One custom check matched to the function the wiring binds it to.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CheckWiring {
+    /// The check's name, as the form file stores it.
+    pub name: String,
+    /// The function's name, such as `check_strong`.
+    pub function: String,
+}
+
+/// Returns the name of the function a custom check is bound to.
+///
+/// # Arguments
+///
+/// * `name` - The check's name, such as `strong` or `Strong Password`.
+///
+/// # Returns
+///
+/// `check_` and the name in snake case, such as `check_strong_password`; `None` when the name has
+/// no letter or digit.
+pub fn check_function(name: &str) -> Option<String> {
+    let words = form_module(name);
+
+    (!words.is_empty()).then(|| format!("check_{words}"))
+}
+
+/// Writes the stub of a custom check's function, which accepts nothing until it is filled in.
+///
+/// # Arguments
+///
+/// * `check` - The check's name.
+/// * `function` - The function's name, from [`check_function`].
+///
+/// # Returns
+///
+/// The function's source.
+pub fn check_stub(check: &str, function: &str) -> String {
+    let doc = format!("/// The custom check {check:?}: returns `true` when `value` is acceptable.");
+    let body =
+        "    // Nothing is accepted until this check is written.\n    let _ = value;\n    false";
+
+    format!("{doc}\npub fn {function}(value: &str) -> bool {{\n{body}\n}}")
+}
+
+/// Lists the custom checks the validators of one form name, leaving out Chassis's own
+/// ([`CHASSIS_CHECK_PREFIX`]).
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `root` - The form's root object.
+///
+/// # Returns
+///
+/// Each name once, sorted.
+pub fn custom_checks(file: &FormFile, root: u32) -> Vec<String> {
+    let mut names: Vec<String> = form_objects(file, root)
+        .into_iter()
+        .filter_map(|number| file.objects.get(number as usize))
+        .flat_map(|object| object.properties.iter())
+        .filter_map(|property| match property {
+            Property::Validator(record)
+                if record.kind == CUSTOM_KIND && !record.text.starts_with(CHASSIS_CHECK_PREFIX) =>
+            {
+                Some(record.text.clone())
+            }
+            _ => None,
+        })
+        .collect();
+
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Matches a form's custom checks to the functions the wiring binds them to.  The functions need
+/// not exist yet: the wiring names them anyway, so a missing one stops the build.
+///
+/// # Arguments
+///
+/// * `project` - The project; its resource file and handler files are read.
+/// * `form` - The form's name in the resource file.
+///
+/// # Returns
+///
+/// One [`CheckWiring`] per check, sorted by check name.
+///
+/// # Errors
+///
+/// [`ProjectError::Handlers`] if the project has no resource file or no such form, a check's name
+/// cannot name a function, two checks would share one function, or the function is not `pub`.
+pub fn match_checks(project: &Project, form: &str) -> Result<Vec<CheckWiring>, ProjectError> {
+    let file: &FormFile = project.resource_file().ok_or_else(|| {
+        fail(
+            project,
+            form,
+            "the project has no resource file".to_string(),
+        )
+    })?;
+    let Some(entry) = file.forms.iter().find(|f| f.name == form) else {
+        return Err(fail(
+            project,
+            form,
+            "the project has no such form".to_string(),
+        ));
+    };
+    let mut out: Vec<CheckWiring> = Vec::new();
+
+    for name in custom_checks(file, entry.root) {
+        let Some(function) = check_function(&name) else {
+            return Err(fail(
+                project,
+                form,
+                format!("the custom check {name:?} cannot name a function; rename it"),
+            ));
+        };
+
+        if let Some(other) = out.iter().find(|c| c.function == function) {
+            return Err(fail(
+                project,
+                form,
+                format!(
+                    "the custom checks {:?} and {name:?} would both use `{function}`; rename one",
+                    other.name
+                ),
+            ));
+        }
+
+        if let Some(handler) = project.handlers_for(form).find(|h| h.name == function)
+            && !handler.signature.trim_start().starts_with("pub")
+        {
+            return Err(fail(
+                project,
+                form,
+                format!("`{function}` must be `pub` so the generated wiring can use it"),
+            ));
+        }
+
+        out.push(CheckWiring { name, function });
+    }
+
+    Ok(out)
+}
+
+/// Adds a stub ([`check_stub`]) to a form's handler file for each custom check that has no
+/// function yet, leaving every existing byte as it was.  A form with no handler file is left
+/// alone: its wiring names the functions, so the build says what is missing.
+///
+/// # Arguments
+///
+/// * `project` - The project, which is reloaded after each stub.
+/// * `form` - The form's name in the resource file.
+///
+/// # Returns
+///
+/// The names of the functions added.
+///
+/// # Errors
+///
+/// The errors of [`match_checks`] and [`insert_handler_stub`].
+pub fn insert_check_stubs(project: &mut Project, form: &str) -> Result<Vec<String>, ProjectError> {
+    let has_file = project
+        .forms()
+        .iter()
+        .find(|f| f.name == form)
+        .is_some_and(|f| project.has_file(&f.handler_file));
+
+    if !has_file {
+        return Ok(Vec::new());
+    }
+
+    let mut added = Vec::new();
+
+    for check in match_checks(project, form)? {
+        if project.handlers_for(form).any(|h| h.name == check.function) {
+            continue;
+        }
+
+        added.push(insert_handler_stub(
+            project,
+            form,
+            &check_stub(&check.name, &check.function),
+        )?);
+    }
+
+    Ok(added)
+}
+
+/// Returns the object numbers of a form: its root and everything under it.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `root` - The form's root object.
+///
+/// # Returns
+///
+/// The objects, parents before their children.
+fn form_objects(file: &FormFile, root: u32) -> Vec<u32> {
+    let mut objects = vec![root];
+    let mut at = 0;
+
+    while let Some(&object) = objects.get(at) {
+        objects.extend(file.children(object));
+        at += 1;
+    }
+
+    objects
 }
 
 /// Returns the project-relative path of a form's wiring file.
@@ -147,13 +377,7 @@ pub fn form_handler_names(
     registry: &WidgetRegistry,
     root: u32,
 ) -> Vec<(u32, String, Wiring)> {
-    let mut objects = vec![root];
-    let mut at = 0;
-
-    while let Some(&object) = objects.get(at) {
-        objects.extend(file.children(object));
-        at += 1;
-    }
+    let objects = form_objects(file, root);
 
     handler_names(file, registry)
         .into_iter()
@@ -299,13 +523,14 @@ pub fn match_handlers(
 ///
 /// # Errors
 ///
-/// The errors of [`match_handlers`].
+/// The errors of [`match_handlers`] and [`match_checks`].
 pub fn generate_wiring(
     project: &Project,
     registry: &WidgetRegistry,
     form: &str,
 ) -> Result<String, ProjectError> {
     let wiring = match_handlers(project, registry, form)?;
+    let checks = match_checks(project, form)?;
     let module = form_module(form);
     let mut out = format!(
         "// Generated by Chassis from the form `{}`.  Do not edit: this file is rewritten in full.\n\n",
@@ -316,7 +541,7 @@ pub fn generate_wiring(
         "use crate::AppState;\nuse pushrod::engine::Engine;\nuse pushrod::form::FormHandle;\n",
     );
 
-    if wiring.is_empty() {
+    if wiring.is_empty() && checks.is_empty() {
         out.push_str(
             "\n/// Registers the form's handlers; the form has none yet.\npub fn wire(_engine: &mut Engine<AppState>, _form: &FormHandle) {}\n",
         );
@@ -324,21 +549,48 @@ pub fn generate_wiring(
         return Ok(out);
     }
 
-    let names: Vec<&str> = wiring.iter().map(|w| w.handler.as_str()).collect();
+    let mut names: Vec<&str> = wiring
+        .iter()
+        .map(|w| w.handler.as_str())
+        .chain(checks.iter().map(|c| c.function.as_str()))
+        .collect();
 
+    names.sort_unstable();
     out.push_str(&format!(
-        "use crate::forms::{module}::{{{}}};\nuse super::ids;\n",
+        "use crate::forms::{module}::{{{}}};\n",
         names.join(", ")
     ));
-    out.push_str(
-        "\n/// Registers each of the form's handlers with the engine, by widget ID and event.\npub fn wire(engine: &mut Engine<AppState>, form: &FormHandle) {\n",
-    );
+
+    if !wiring.is_empty() {
+        out.push_str("use super::ids;\n");
+    }
+
+    out.push_str(if checks.is_empty() {
+        "\n/// Registers each of the form's handlers with the engine, by widget ID and event.\npub fn wire(engine: &mut Engine<AppState>, form: &FormHandle) {\n"
+    } else {
+        "\n/// Registers each of the form's handlers with the engine, by widget ID and event, and binds\n/// each of its custom checks to its function.\npub fn wire(engine: &mut Engine<AppState>, form: &FormHandle) {\n"
+    });
 
     for w in &wiring {
         out.push_str(&format!(
             "    if let Some(id) = form.widget(ids::{module}::{}) {{\n        engine.{}(id, {});\n    }}\n",
             w.widget, w.callback, w.handler
         ));
+    }
+
+    if !checks.is_empty() {
+        out.push_str(
+            "    if let Some(validation) = engine.widgets().validation_mut(form.root()) {\n",
+        );
+
+        for c in &checks {
+            out.push_str(&format!(
+                "        validation.bind_custom({:?}, {});\n",
+                c.name, c.function
+            ));
+        }
+
+        out.push_str("    }\n");
     }
 
     out.push_str("}\n");

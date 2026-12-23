@@ -69,7 +69,7 @@
 use super::format::{
     ChildLayout, FormFile, FormValue, LayoutSpec, NO_OBJECT, ObjectRecord, Property, SymbolKind,
 };
-use super::validation::{FormValidation, Validator};
+use super::validation::{CustomChecks, FormValidation, Validator, missing_checks_error};
 use crate::error::{Error, Result};
 use crate::event::{EngineEvent, Event};
 use crate::geometry::{point, size};
@@ -179,6 +179,12 @@ impl FormHandle {
     }
 
     /// Returns the action names no registered action had when the form loaded.
+    ///
+    /// Unlike a custom check with no function, an action with nothing behind it is not an
+    /// error: its widget does nothing when used, which is safe, while a check with no function
+    /// would let a wrong value through.  `Engine::load_form` queues one
+    /// [`EngineEvent::FormActionUnbound`] for each name, and an action registered later can still
+    /// be bound to the widget.
     ///
     /// # Returns
     ///
@@ -857,6 +863,23 @@ fn build(
     Ok(widget)
 }
 
+/// Names an object for an error: its ID symbol, or its object number when it has none.
+///
+/// # Arguments
+///
+/// * `file` - The form file.
+/// * `number` - The object number.
+///
+/// # Returns
+///
+/// Such as `PASSWORD`, or `object 3`.
+fn object_label(file: &FormFile, number: u32) -> String {
+    file.symbols
+        .iter()
+        .find(|s| s.kind == SymbolKind::Id && s.id == number)
+        .map_or_else(|| format!("object {number}"), |s| s.name.clone())
+}
+
 /// Reads the validation stored with a form: the settings on its root and the validators of its
 /// objects.  The validation refers to object numbers, not widget IDs, until it is remapped.
 ///
@@ -1008,6 +1031,42 @@ pub fn load(
     file: &FormFile,
     name: &str,
 ) -> Result<FormHandle> {
+    load_with_checks(cache, registry, parent, file, name, &CustomChecks::new())
+}
+
+/// Loads a form as [`load`] does, giving its custom checks their functions first.
+///
+/// Each [`Rule::Custom`](super::validation::Rule::Custom) check stored with the form is bound to
+/// the function of the same name in `checks`.  When `checks` is not empty, loading fails if any
+/// check is still missing a function, and the error names the form, and each field (by its ID
+/// symbol, else its object number) and check.  With no checks given, the form loads as in 1.0:
+/// bind its checks afterwards with `FormValidation::bind_custom`; until then they accept no value.
+///
+/// # Arguments
+///
+/// * `cache` - The widget tree to add to.
+/// * `registry` - The widget registry that creates each object.
+/// * `parent` - The widget the form's root becomes a child of.
+/// * `file` - The form file.
+/// * `name` - The form's name.
+/// * `checks` - The functions of the form's custom checks, by name.
+///
+/// # Returns
+///
+/// The [`FormHandle`] for the new widgets.
+///
+/// # Errors
+///
+/// The errors of [`load`], and [`Error::FormFile`] naming every check with no function when
+/// `checks` is not empty.  The tree is unchanged on error.
+pub fn load_with_checks(
+    cache: &mut crate::cache::WidgetCache,
+    registry: &WidgetRegistry,
+    parent: WidgetId,
+    file: &FormFile,
+    name: &str,
+    checks: &CustomChecks,
+) -> Result<FormHandle> {
     file.validate()
         .map_err(|e| Error::form_file(name, e.to_string()))?;
 
@@ -1030,7 +1089,22 @@ pub fn load(
         built.push(build(registry, file, name, number)?);
     }
 
-    let validation = stored_validation(file, name, entry.root, &order)?;
+    let mut validation = stored_validation(file, name, entry.root, &order)?;
+
+    if let Some(stored) = validation.as_mut() {
+        stored.bind_checks(checks);
+
+        let missing = stored.unbound_checks();
+
+        if !checks.is_empty() && !missing.is_empty() {
+            let named: Vec<(String, String)> = missing
+                .into_iter()
+                .map(|(number, check)| (object_label(file, number), check))
+                .collect();
+
+            return Err(missing_checks_error(name, &named));
+        }
+    }
 
     if cache.get(parent).is_none() {
         return Err(Error::UnknownWidget { id: parent });
@@ -1115,7 +1189,9 @@ pub fn load(
         unbound_actions: Vec::new(),
     };
 
-    if let Some(mut validation) = validation {
+    if let Some(validation) = validation {
+        let mut validation = validation.named(name);
+
         validation.remap(|number| handle.ids.get(&number).copied());
         cache.set_validation(validation);
     }

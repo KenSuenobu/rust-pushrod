@@ -146,7 +146,30 @@ See [Engine events](../events/engine-events.md).
 
 ## Form files
 
-Validators are stored with the form, on each field's object (property tag 4), and the form's timing and `disable_default_when_invalid` on its root (tag 5); see [Form file format](../forms/form-file-format.md). `FormWriter::add_form` saves the validation of the widgets it writes, and `Engine::load_form` installs it again. A custom validator is stored by name only: bind its function after loading:
+Validators are stored with the form, on each field's object (property tag 4), and the form's timing and `disable_default_when_invalid` on its root (tag 5); see [Form file format](../forms/form-file-format.md). `FormWriter::add_form` saves the validation of the widgets it writes, and `Engine::load_form` installs it again.
+
+### Custom checks
+
+A custom validator is stored by name only, so the program gives it its function. **A custom check with no function never accepts a value**, not even an empty one: a forgotten or misspelled check keeps the form from being accepted instead of letting every value through.
+
+The recommended way is to register the functions before loading. Loading then binds them, and fails, naming the form, each field and check, if any check of the form is still missing:
+
+```rust checked title="src/register.rs"
+use pushrod::engine::Engine;
+use pushrod::form::{FormFile, FormHandle};
+use pushrod::error::Result;
+
+/// Registers the "even" check, then loads the Contact form.  Loading fails if the form names a
+/// check that has no registered function.
+pub fn load(engine: &mut Engine, file: &FormFile) -> Result<FormHandle> {
+    engine.register_check("even", |s| s.len() % 2 == 0);
+    engine.load_form(file, "Contact")
+}
+```
+
+The error reads, for example, `form file "Contact": field PASSWORD: custom check "strong" has no function`. Fields are named by their ID symbol, or `object <number>` when they have none.
+
+A program that registers no check loads as in Pushrod 1.0, and binds each function after loading:
 
 ```rust checked title="src/load.rs"
 use pushrod::engine::Engine;
@@ -165,7 +188,23 @@ pub fn load(engine: &mut Engine, file: &FormFile) -> Result<FormHandle> {
 }
 ```
 
-An unbound custom check accepts every value.
+Until it is bound, a custom check accepts no value. At the form's first check, Pushrod reports every check still missing a function as an `EngineEvent::Error` (naming the form, the field and the check), the field shows `Check "<name>" is missing`, and the form's OK stays disabled.
+
+```mermaid
+flowchart TD
+    load[Load the form] --> registered{Any check registered?}
+    registered -->|yes| bound{Every check bound?}
+    bound -->|no| fail[Loading fails, naming each missing check]
+    bound -->|yes| ok[The form loads]
+    registered -->|no| loaded[The form loads; bind afterwards]
+    loaded --> first{Unbound at the first check?}
+    first -->|yes| report[EngineEvent::Error, the field shows the check is missing, OK stays off]
+    first -->|no| ok
+```
+
+In a Chassis project the generated wiring binds each check to a `check_<name>` function, so a missing one stops the build; see [Custom checks](../chassis/projects-and-resources.md#custom-checks).
+
+Actions are different: a widget whose `action` names no registered action is listed by `FormHandle::unbound_actions()` and reported with `EngineEvent::FormActionUnbound`, but loading does not fail. Such a widget does nothing when used, which is safe; a check with nothing behind it would let a wrong value through.
 
 ## Reference
 
@@ -175,6 +214,8 @@ An unbound custom check accepts every value.
 | `.field(id, validators)` / `.field_when(id, when)` | Adds a field's validators / gives it its own timing. |
 | `.when(when)` / `.disable_default_when_invalid(on)` | The form's timing / whether OK is disabled while invalid. |
 | `FormValidation::bind_custom(name, fn)` | Binds every custom check named `name`. |
+| `FormValidation::bind_checks(checks)` / `unbound_checks()` | Binds every check with no function from a `CustomChecks` set / lists the checks still missing one. |
+| `Engine::register_check(name, fn)` | Gives a custom check its function before forms are loaded; loading then fails if a check is still missing. |
 | `Engine::set_validation(form)` | Validates a form, looking messages up in the resources. |
 | `WidgetCache::set_validation(form)` / `remove_validation(root)` | The same without resources / stops validating and clears the marks. |
 | `WidgetCache::validation(root)` / `validation_mut(root)` / `validations()` | A form's validation, for reading or changing / every validation. |
