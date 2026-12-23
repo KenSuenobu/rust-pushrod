@@ -55,9 +55,12 @@ LEVELS = ["patch", "minor", "major"]
 # minor: a user could notice it.
 SECTION_LEVELS = {
     "Breaking": "major",
-    "Removed": "major",
     "Added": "minor",
     "Changed": "minor",
+    "Deprecated": "minor",
+    # Only what was deprecated, once the date in its warning has passed (docs/decisions/0004-*.md).
+    # Anything else that disappears is Breaking.
+    "Removed": "minor",
     "Fixed": "patch",
     "Examples, tests, and CI": "patch",
     "Documentation and project": "patch",

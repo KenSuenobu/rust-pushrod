@@ -45,6 +45,8 @@ The section says what someone who uses Pushrod notices, and it decides the versi
 | **Breaking** | Code written for this version stops compiling, or a documented promise no longer holds | Major (2.0.0) |
 | **Added** | There is something new | Minor (1.1.0) |
 | **Changed** | Something that worked behaves differently, and a correct program could notice, even if the old behavior was a bug. Say what to do about it | Minor |
+| **Deprecated** | Something public is going away. The entry and the compiler's warning give the date, at least six months after the release | Minor |
+| **Removed** | Something deprecated is gone, and its date has passed. Anything else that disappears is **Breaking** | Minor |
 | **Fixed** | A bug is gone that nobody could rely on | Patch (1.0.1) |
 | **Examples, tests, and CI**, **Documentation and project** | Users of the crates notice nothing | Patch |
 

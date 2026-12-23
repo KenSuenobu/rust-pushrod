@@ -8,7 +8,7 @@ Pushrod may stay at 1.x for good: a new SDL would arrive as a crate of its own, 
 
 ## Decision
 
-**Pushrod stays current. The types of `sdl2`, `sdl3`, and `accesskit` are the one exception to its version promise: they may change in a minor release, and the changelog says "Breaking change" when they do.**
+**Pushrod stays current. The types of `sdl2`, `sdl3`, and `accesskit` are an exception to its version promise: they may change in a minor release, and the changelog says "Breaking change" when they do.**
 
 - The entry goes under **Changed**, starts with *Breaking change*, and names the crate, its new version, and who is affected.
 - Everything that is Pushrod's own keeps the promise in full. So does `regex`, which is at 1.x.

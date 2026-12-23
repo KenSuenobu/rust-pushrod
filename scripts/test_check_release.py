@@ -241,7 +241,7 @@ class CheckPullRequestTest(unittest.TestCase):
         self.assertEqual(self.release("1.0.2", {"Fixed": ["[#2] Two [ada]"]}), [])
 
     def test_a_feature_or_a_change_needs_a_minor(self):
-        for section in ("Added", "Changed", "A new section"):
+        for section in ("Added", "Changed", "Deprecated", "Removed", "A new section"):
             entries = {"Fixed": ["[#2] Two [ada]"], section: ["[#3] Three [ada]"]}
             problems = self.release("1.0.2", entries)
             self.assertEqual(len(problems), 1, section)

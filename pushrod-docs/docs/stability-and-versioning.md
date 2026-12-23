@@ -17,7 +17,7 @@ The review behind it is
 |---|---|
 | Patch (1.0.1) | Fixes only |
 | Minor (1.1) | New features; behavior that changed where a correct program could notice, listed under **Changed** with what to do about it; new items, new enum variants, new struct fields, new trait methods with defaults, a higher minimum Rust version |
-| Major (2.0) | Anything that breaks code written for 1.x |
+| Major (2.0) | Anything else that breaks code written for 1.x |
 
 Before 1.0, a minor release (0.4 to 0.5) is the breaking one, as Cargo treats it.
 
@@ -91,7 +91,7 @@ and `pushrod_sdl3::sdl3`. Use them, and your types always match Pushrod's.
 ### Types that aren't Pushrod's
 
 The `sdl2`, `sdl3`, and `accesskit` crates are at 0.x and make breaking releases of their own. Pushrod
-stays current with them, so **their types are the one exception to the promise above: they may change
+stays current with them, so **their types are an exception to the promise above: they may change
 in a minor release of Pushrod.** The changelog says so, under **Changed**, in an entry that starts with
 *Breaking change* and names the crate.
 
@@ -104,6 +104,23 @@ This matters only when your program uses those types itself:
 - **You use neither.** Nothing changes for you: no type of theirs appears anywhere else.
 
 `regex` is at 1.x, and is part of the promise.
+
+### When something is going to be removed
+
+The other exception, and it always comes with a warning. A public item can be removed in a minor
+release **at least six months after a release deprecated it**:
+
+1. A minor release marks it as deprecated. Your program still compiles and works, and the compiler
+   warns you, with what to use instead and the date after which the item goes. The changelog lists it
+   under **Deprecated**.
+2. After that date, a minor release removes it, and the changelog lists it under **Removed**.
+
+The date in the warning stands. If you need the item for something the replacement can't do,
+[open an issue](https://github.com/KenSuenobu/rust-pushrod/issues) and show what, well before that
+date. Nothing public is ever removed without this warning in 1.x.
+
+So build your program with the newest Pushrod now and then, and read the warnings. To make sure that you
+can't miss one, let them stop your build: `RUSTFLAGS="-D deprecated" cargo build`.
 
 ## Backends
 
