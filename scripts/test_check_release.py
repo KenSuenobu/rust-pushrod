@@ -182,32 +182,101 @@ class CheckChangelogTest(unittest.TestCase):
             self.assertEqual(check_release.check_changelog(changelog.read(), "0.1.0", None), [])
 
 
-class CheckBumpTest(unittest.TestCase):
-    CHANGELOG = "# Changelog\n\n## [Unreleased]\n\n## [1.0.2] - 2026-01-01\n"
+def changelog(*releases):
+    """Builds a changelog.
 
-    def test_documentation_ci_and_scripts_need_no_bump(self):
+    Args:
+        *releases: `(heading, sections)` pairs, newest first. `sections` maps a section's name to
+            its entries' texts.
+
+    Returns:
+        The changelog's text.
+    """
+    lines = ["# Changelog", ""]
+    for heading, sections in releases:
+        lines += [f"## [{heading}]" + ("" if heading == "Unreleased" else " - 2026-01-01"), ""]
+        for section, entries in sections.items():
+            lines += [f"### {section}", "", *(f"- {entry}" for entry in entries), ""]
+    return "\n".join(lines)
+
+
+class CheckPullRequestTest(unittest.TestCase):
+    EMPTY = changelog(("Unreleased", {}), ("1.0.1", {"Added": ["[#1] One [ada]"]}))
+
+    def check(self, changed, version, before, after):
+        """Checks a pull request that starts from version 1.0.1."""
+        return check_release.check_pull_request(changed, "1.0.1", version, before, after)
+
+    def test_documentation_ci_and_scripts_need_no_entry(self):
         changed = ["AGENTS.md", "docs/OOE.md", "pushrod-docs/package.json", ".github/a.yml",
-                   "scripts/a.py", "pushrod-widgets/README.md"]
-        self.assertEqual(check_release.check_bump(changed, "1.0.1", "1.0.1", self.CHANGELOG), [])
+                   "scripts/a.py", "pushrod-widgets/README.md", "release.sh"]
+        self.assertEqual(self.check(changed, "1.0.1", self.EMPTY, self.EMPTY), [])
 
-    def test_code_change_without_bump_fails(self):
-        changed = ["pushrod-extra-widgets/src/lib.rs"]
-        problems = check_release.check_bump(changed, "1.0.1", "1.0.1", self.CHANGELOG)
+    def test_code_without_an_entry_fails(self):
+        problems = self.check(["src/lib.rs"], "1.0.1", self.EMPTY, self.EMPTY)
         self.assertEqual(len(problems), 1)
-        self.assertIn("was not bumped", problems[0])
+        self.assertIn("no new entry", problems[0])
 
-    def test_lower_version_fails(self):
-        problems = check_release.check_bump(["src/lib.rs"], "1.0.10", "1.0.9", self.CHANGELOG)
-        self.assertEqual(len(problems), 1)
+    def test_code_with_an_entry_passes_without_a_new_version(self):
+        after = changelog(("Unreleased", {"Added": ["[#2] Two [ada]"]}))
+        self.assertEqual(self.check(["src/lib.rs"], "1.0.1", self.EMPTY, after), [])
 
-    def test_bump_with_changelog_section_passes(self):
-        self.assertEqual(
-            check_release.check_bump(["src/lib.rs"], "1.0.1", "1.0.2", self.CHANGELOG), []
+    def test_an_entry_that_was_already_there_is_not_enough(self):
+        waiting = changelog(("Unreleased", {"Added": ["[#2] Two [ada]"]}))
+        self.assertEqual(len(self.check(["src/lib.rs"], "1.0.1", waiting, waiting)), 1)
+
+    def test_an_entry_under_a_released_version_is_not_enough(self):
+        after = changelog(
+            ("Unreleased", {}), ("1.0.1", {"Added": ["[#1] One [ada]", "[#2] Two [ada]"]})
         )
+        self.assertEqual(len(self.check(["src/lib.rs"], "1.0.1", self.EMPTY, after)), 1)
 
-    def test_bump_without_changelog_section_fails(self):
-        problems = check_release.check_bump(["src/lib.rs"], "1.0.2", "1.0.3", self.CHANGELOG)
-        self.assertEqual(problems, ["CHANGELOG.md has no `## [1.0.3]` section"])
+    def release(self, version, sections, waiting=None, left=None):
+        """Checks a release of `version` whose changelog section holds `sections`."""
+        before = changelog(("Unreleased", sections if waiting is None else waiting))
+        after = changelog(("Unreleased", left or {}), (version, sections))
+        return self.check(["Cargo.toml"], version, before, after)
+
+    def test_fixes_may_go_out_as_a_patch(self):
+        self.assertEqual(self.release("1.0.2", {"Fixed": ["[#2] Two [ada]"]}), [])
+
+    def test_a_feature_or_a_change_needs_a_minor(self):
+        for section in ("Added", "Changed", "Deprecated", "Removed", "A new section"):
+            entries = {"Fixed": ["[#2] Two [ada]"], section: ["[#3] Three [ada]"]}
+            problems = self.release("1.0.2", entries)
+            self.assertEqual(len(problems), 1, section)
+            self.assertIn("must be 1.1.0 (minor)", problems[0])
+            self.assertEqual(self.release("1.1.0", entries), [], section)
+
+    def test_a_breaking_change_needs_a_major(self):
+        entries = {"Breaking": ["[#2] Two [ada]"]}
+        self.assertIn("must be 2.0.0 (major)", self.release("1.1.0", entries)[0])
+        self.assertEqual(self.release("2.0.0", entries), [])
+
+    def test_a_larger_release_than_needed_is_allowed(self):
+        self.assertEqual(self.release("1.1.0", {"Fixed": ["[#2] Two [ada]"]}), [])
+
+    def test_a_version_that_does_not_follow_fails(self):
+        for version in ("1.0.0", "1.0.3", "1.1.1", "3.0.0"):
+            problems = self.release(version, {"Fixed": ["[#2] Two [ada]"]})
+            self.assertIn("doesn't follow 1.0.1", problems[0], version)
+
+    def test_a_release_without_its_section_fails(self):
+        problems = self.check(["Cargo.toml"], "1.0.2", self.EMPTY, self.EMPTY)
+        self.assertEqual(problems, ["CHANGELOG.md has no `## [1.0.2]` section"])
+
+    def test_a_lost_entry_fails(self):
+        waiting = {"Fixed": ["[#2] Two [ada]", "[#3] Three [ada]"]}
+        problems = self.release("1.0.2", {"Fixed": ["[#2] Two [ada]"]}, waiting=waiting)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("[#3] Three", problems[0])
+
+    def test_an_entry_left_behind_fails(self):
+        problems = self.release(
+            "1.0.2", {"Fixed": ["[#2] Two [ada]"]}, left={"Added": ["[#4] Four [ada]"]}
+        )
+        self.assertEqual(len(problems), 1)
+        self.assertIn("left in Unreleased", problems[0])
 
     def test_manifest_version_reads_the_package_section(self):
         manifest = '[workspace.package]\nedition = "2024"\n[package]\nname = "a"\nversion = "1.2.3"\n'

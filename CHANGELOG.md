@@ -19,6 +19,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [0] The memory check (Miri) passes again: the translations test that writes a file is skipped there, like the others that do [kenji]
 
+## [1.0.85] - 2026-12-23
+
+### Added
+
+- [#220] Chassis forms can derive from a base form and keep overrides [kenji]
+
 ## [1.0.84] - 2026-12-23
 
 ### Examples, tests, and CI

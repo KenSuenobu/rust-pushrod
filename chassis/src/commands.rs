@@ -191,6 +191,9 @@ pub enum Command {
     NewFromTemplate,
     /// Adds a form, asking for its name.
     AddForm,
+    /// Adds a form derived from the open form, asking for its name
+    /// ([`inheritance`](crate::designer::inheritance)).
+    AddDerivedForm,
     /// Adds a menu, asking for its name.
     AddMenu,
     /// Adds a string, asking for its name.
@@ -249,7 +252,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 56] = [
+    pub const ALL: [Command; 57] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -292,6 +295,7 @@ impl Command {
         Command::OrphanedHandlers,
         Command::Recipes,
         Command::AddForm,
+        Command::AddDerivedForm,
         Command::AddMenu,
         Command::AddString,
         Command::AddImage,
@@ -357,6 +361,7 @@ impl Command {
             Command::OrphanedHandlers => "Orphaned Handlers…",
             Command::Recipes => "Recipes…",
             Command::AddForm => "Add Form…",
+            Command::AddDerivedForm => "Add Derived Form…",
             Command::AddMenu => "Add Menu…",
             Command::AddString => "Add String…",
             Command::AddImage => "Add Image…",
@@ -422,6 +427,7 @@ impl Command {
             Command::NewFormFromStruct
             | Command::NewFromTemplate
             | Command::AddForm
+            | Command::AddDerivedForm
             | Command::AddMenu
             | Command::AddString
             | Command::AddImage
@@ -561,6 +567,7 @@ impl Command {
             | Command::Preview
             | Command::OrphanedHandlers
             | Command::Recipes
+            | Command::AddDerivedForm
             | Command::LayoutNone
             | Command::LayoutColumn
             | Command::LayoutRow
@@ -699,6 +706,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
             "Project",
             &[
                 Item(AddForm),
+                Item(AddDerivedForm),
                 Item(AddMenu),
                 Item(AddString),
                 Item(AddImage),

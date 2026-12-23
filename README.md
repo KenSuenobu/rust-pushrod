@@ -137,7 +137,7 @@ Pushrod requires Rust 1.100 or newer (edition 2024).
 ## Stability and versioning
 
 `pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and `pushrod-sdl3` are released together and follow
-[semantic versioning](https://semver.org/): from 1.0, nothing public breaks until 2.0, and
+[semantic versioning](https://semver.org/): from 1.0, nothing public breaks without a warning six months ahead, and
 `cargo semver-checks` runs in CI against the latest release on crates.io.
 
 - **Minimum Rust version (MSRV):** stays near the latest stable release (the current one or the
