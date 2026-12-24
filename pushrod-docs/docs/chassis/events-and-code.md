@@ -234,6 +234,36 @@ flowchart LR
 | Language | `Rust` |
 | Hint, or the latest message | `Generated lines are read-only` |
 
+## Code intelligence
+
+When [rust-analyzer](https://rust-analyzer.github.io/) is installed, Chassis runs it for the open project and the Code tab understands your code:
+
+| You | You see |
+|---|---|
+| Press **Ctrl+Space**, or type `.` or `::` | A completion list below the word you are typing, filtered as you type. **Up** and **Down** choose, **Return** or **Tab** (or a click) puts the choice in place, **Escape** closes it. |
+| Rest the pointer on a name | What rust-analyzer says about it, such as its type and documentation, in a popup above the line. An error or warning there comes first. |
+| Type `(` or `,` in a call | The signature of the function you are calling, until you type `)`. |
+| Type | Errors underlined in red and warnings in amber, each with a marker of the same color in the gutter, as rust-analyzer finds them. |
+
+The popups and underlines are flat, in Pushrod's style: a white panel with a black border, the chosen completion inverted, and straight lines under errors.
+
+rust-analyzer is optional. Chassis looks for the `rust-analyzer` program on your `PATH` when you open a project. Install it with `rustup component add rust-analyzer`. Without it, the status bar says `rust-analyzer not found: completion and inline errors are off` once, and everything else in the Code tab works as before. If rust-analyzer stops, the status bar says so, and Chassis does not start it again until you open another project. A completion that would change a generated line is refused, like typing there.
+
+rust-analyzer sees your unsaved code as you type: Chassis sends it the handler file's text after every edit, and the file on disk only changes when you save.
+
+```mermaid
+sequenceDiagram
+    participant You
+    participant Code as Code tab
+    participant RA as rust-analyzer
+    You->>Code: type "state."
+    Code->>RA: the new text, then a completion request
+    RA-->>Code: completions
+    Code-->>You: the completion list
+    RA-->>Code: errors and warnings
+    Code-->>You: underlines and gutter markers
+```
+
 ## Undo and the clipboard
 
 While the Code tab is active, **Undo** and **Redo** work on the code, from the keys, the **Edit** menu, and the toolbar. Cut, Copy, Paste, Delete, and Select All work on the code with their usual keys; their **Edit** menu items act on widgets, so they are dimmed. Opening another form, or renaming a widget that has handlers, starts a new undo history for the code.
@@ -290,5 +320,16 @@ The Code tab lives in `chassis::code::view`:
 | `function_at`, `function_at_caret` | Find the function a line, or the caret, is in, and the widget it belongs to. |
 | `status_fields` | The status bar's fields. |
 | `edits`, `saved` | The edited files for Save, and what happens after it. |
+
+Code intelligence lives in `chassis::code::lsp`, the Language Server Protocol client, and `chassis::code::intelligence`, which connects it to the editor:
+
+| Item | Does |
+|---|---|
+| `LanguageServer` | Starts a language server (`start`), sends documents (`open`, `change`, `close`), asks for completions, hover text, and signatures (`request`), and stops it (`shutdown`). A reader thread posts each answer to the window as an `LspEvent`. |
+| `RUST_ANALYZER` | The program Chassis runs, found through `PATH`. |
+| `lsp_position`, `byte_offset` | Convert between the editor's byte offsets and the protocol's lines and UTF-16 columns. |
+| `completion_items`, `hover_text`, `signature_text`, `diagnostics_of` | Read the server's answers. |
+| `CodeIntelligence` | The state's link to the server: `program` (`None` turns code intelligence off; the `chassis` command sets `RUST_ANALYZER`), `is_running`, `unavailable`, `diagnostics`. |
+| `sync`, `handle` | Keep the server in step with the Code tab, and show its answers in the editor. |
 
 `chassis::project::io::save_project_with_code` writes the project with its edited handler files. It checks every file before it writes the first one. The guards are the code editor's `add_guarded_lines`; see [Code editor API](./code-editor-api.md).

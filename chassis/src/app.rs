@@ -117,6 +117,7 @@ use pushrod_widgets::tooltip::TooltipExt;
 
 use crate::build::{self, BuildState};
 use crate::code::handlers;
+use crate::code::intelligence::{self, CodeIntelligence};
 use crate::code::orphans::{self, OrphanDialogIds, OrphanDialogState};
 use crate::code::recipe_dialog::{self, RecipeDialogIds, RecipeDialogState};
 use crate::code::view::{self as code_view, CodeState};
@@ -495,6 +496,8 @@ pub struct ChassisState {
     pub search: SearchState,
     /// The problems the checks panel lists.
     pub checks: ChecksState,
+    /// The Code tab's link to rust-analyzer: completion, hover, and inline errors.
+    pub intelligence: CodeIntelligence,
 }
 
 impl ChassisState {
@@ -802,6 +805,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         language_items,
         search: SearchState::default(),
         checks: ChecksState::default(),
+        intelligence: CodeIntelligence::new(engine.sender()),
     };
 
     refresh(engine, &state);
@@ -842,6 +846,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     // After the selection's, so a change is in the resource file before the layouts read it.
     layouts::connect(engine);
     code_view::connect(engine, state.ids.code);
+    intelligence::connect(engine, state.ids.code);
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
