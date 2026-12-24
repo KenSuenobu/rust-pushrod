@@ -729,7 +729,7 @@ pub fn read_message(from: &mut impl BufRead) -> io::Result<Option<Value>> {
 ///
 /// # Returns
 ///
-/// The URI, such as `file:///home/ada/My%20App/src/main.rs`.
+/// The URI, such as `file:///home/user/My%20App/src/main.rs`.
 pub fn file_uri(path: &Path) -> String {
     let text = path.to_string_lossy().replace('\\', "/");
     let mut uri = String::from("file://");
@@ -998,8 +998,8 @@ mod tests {
     #[test]
     fn paths_become_file_uris() {
         assert_eq!(
-            file_uri(Path::new("/home/ada/My App/src/a.rs")),
-            "file:///home/ada/My%20App/src/a.rs"
+            file_uri(Path::new("/home/user/My App/src/a.rs")),
+            "file:///home/user/My%20App/src/a.rs"
         );
         assert_eq!(file_uri(Path::new("C:\\work\\app")), "file:///C:/work/app");
     }
