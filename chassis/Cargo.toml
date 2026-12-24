@@ -46,7 +46,7 @@ miniz_oxide = "0.8"
 pushrod = { path = "..", version = "1.0.85" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.85" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.11" }
-syn = { version = "2", features = ["full"] }
+syn = { version = "2.0.81", features = ["full"] }
 quote = "1.0.44"
 serde_json = { version = "1.0.150", features = ["preserve_order"] }
 toml_edit = "0.25"
@@ -54,6 +54,10 @@ tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
 git2 = { version = "0.22.0", default-features = false }
 lsp-types = "0.97"
+# The command catalog's typed arguments, and the JSON schema derived from each
+# (`src/commands/catalog.rs`).
+serde = { version = "1.0.228", features = ["derive"] }
+schemars = "1.2"
 
 [dev-dependencies]
 # The golden-image test reads PNGs (through Pushrod's harness,

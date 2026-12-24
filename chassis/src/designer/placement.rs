@@ -485,13 +485,46 @@ impl PlaceWidget {
                 .design_mode()
                 .and_then(|mode| object_of(file, form, mode.root()))
         })?;
-        let kind = LayoutKind::of_type(&preview.type_name);
+
+        Self::at(
+            state,
+            container,
+            &preview.type_name,
+            &unique_name(file, &preview.display),
+            preview.bounds,
+        )
+    }
+
+    /// Describes a placement on the open form in a container given by its object number, as
+    /// the [command catalog](crate::commands::catalog) places a widget, without making it.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state: the open form and the parking.
+    /// * `container` - The container's object number.
+    /// * `type_name` - The palette type, such as `pushrod.button` or a layout's type.
+    /// * `name` - The new widget's ID symbol name.
+    /// * `bounds` - The widget's origin (relative to the container) and size.
+    ///
+    /// # Returns
+    ///
+    /// The command to push; `None` when no form is open or the type cannot be built.
+    pub(crate) fn at(
+        state: &ChassisState,
+        container: u32,
+        type_name: &str,
+        name: &str,
+        bounds: Rect,
+    ) -> Option<Self> {
+        let form = state.designer.form()?;
+        let display = PaletteEntry::of(type_name).name;
+        let kind = LayoutKind::of_type(type_name);
         let (type_name, properties) = match kind {
             // A layout is a panel that arranges its children.
             Some(_) => (layouts::LAYOUT_PANEL.to_string(), Vec::new()),
             None => (
-                preview.type_name.clone(),
-                starting_properties(&app::registry(), &preview.type_name, &preview.display)
+                type_name.to_string(),
+                starting_properties(&app::registry(), type_name, &display)
                     .ok()?
                     .0,
             ),
@@ -499,9 +532,9 @@ impl PlaceWidget {
 
         Some(Self {
             type_name,
-            name: unique_name(file, &preview.display),
+            name: name.to_string(),
             container,
-            bounds: preview.bounds,
+            bounds,
             properties,
             layout: kind.map(LayoutKind::default_spec),
             form_root: form.root(),

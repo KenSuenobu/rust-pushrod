@@ -574,7 +574,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 236 | ✅ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | XL | Code intelligence with rust-analyzer |
 | 429 | ✅ [#887](https://github.com/KenSuenobu/rust-pushrod/issues/887) | 5.9 · `chassis` | Y | M | Editor themes in the Code tab: Light, Dark, High contrast, and standard themes from VS Code and IntelliJ |
 | 237 | ✅ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | S | Backend choice: SDL2 or SDL3 |
-| 238 | ⬜ [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | 9.1 · `chassis` | ? | L | Command catalog: every designer command by name, with typed arguments |
+| 238 | ✅ [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | 9.1 · `chassis` | ? | L | Command catalog: every designer command by name, with typed arguments |
 | 239 | ⬜ [#313](https://github.com/KenSuenobu/rust-pushrod/issues/313) | 9.2 · `chassis` | ? | L | MCP server inside Chassis |
 | 240 | ⬜ [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) | 9.3 · `chassis` | ? | M | Assistant tools: read the project |
 | 241 | ⬜ [#315](https://github.com/KenSuenobu/rust-pushrod/issues/315) | 9.4 · `chassis` | ? | L | Assistant tools: edit forms and resources |
@@ -4720,14 +4720,16 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Delivers:** Each designer command gets a stable name, typed arguments, a description, and a JSON schema, and can be run without the mouse or menus.
 
+**Status:** done (issue closed). Its video can be a recap of the finished work.
+
 **Builds on:** step 107, step 171, step 189, step 60, step 61.
 
 **Show on video:**
 
-- [ ] Every designer command is in the catalog with a name, argument schema, and description
-- [ ] `run` validates, executes through undo, and reports what changed
-- [ ] Readable errors with suggestions for near misses
-- [ ] A group of commands undoes as one step
+- [x] Every designer command is in the catalog with a name, argument schema, and description
+- [x] `run` validates, executes through undo, and reports what changed
+- [x] Readable errors with suggestions for near misses
+- [x] A group of commands undoes as one step
 
 ### Step 239: MCP server inside Chassis
 

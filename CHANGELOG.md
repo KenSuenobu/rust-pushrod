@@ -25,6 +25,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#624] `Ui::open_url` opens a URL in the system browser from any callback [kenji]
 - [#887] Chassis's Code tab has editor themes, chosen in View ▸ Editor Theme [kenji]
 - [#224] Chassis chooses a project's backend, SDL2 or SDL3, next to Run [kenji]
+- [#312] Chassis's command catalog runs designer commands by name with JSON arguments [kenji]
 
 ### Deprecated
 

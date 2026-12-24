@@ -61,6 +61,10 @@
 //! The command modifier follows the platform ([`StandardShortcut`]): Ctrl on Windows and Linux,
 //! Cmd on macOS, where Redo is Cmd+Shift+Z.
 //!
+//! Every command is also in the [command catalog](catalog), by a name such as `edit.undo`, with
+//! the commands that take arguments (`form.add_widget`, `widget.set_property`, `form.create`),
+//! so an assistant, a script, or a test can run them with data.
+//!
 //! [`Command::applies`] decides from a [`CommandContext`]; [`update_enabled`] enables and
 //! disables every command's action to match, which also enables and disables the menu items and
 //! tool buttons bound to it.  A disabled action's shortcut does nothing.
@@ -75,6 +79,8 @@
 //!     enabled --> key[Shortcut]
 //!     enabled --> palette[Command palette entry]
 //! ```
+
+pub mod catalog;
 
 use pushrod::action::{ActionId, Shortcut, StandardShortcut};
 use pushrod::cache::WidgetCache;
