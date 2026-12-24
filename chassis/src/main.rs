@@ -58,12 +58,15 @@ fn open_window() -> i32 {
     let mut state = chassis::app::build(&mut engine);
 
     state.settings = settings;
+    // Code intelligence, when rust-analyzer is installed; without it the Code tab works as before.
+    state.intelligence.program = Some(chassis::code::lsp::RUST_ANALYZER.into());
     chassis::app::restore_session(&mut state, &mut engine);
 
     match pushrod_sdl2::run(engine, window, state) {
-        Ok(state) => {
+        Ok(mut state) => {
             // An application started with Run ends with Chassis.
             state.build.shutdown();
+            state.intelligence.shutdown();
             chassis::cli::EXIT_OK
         }
         Err(error) => {

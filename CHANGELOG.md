@@ -19,6 +19,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#222] Chassis binds a property to another from the inspector, written as one line of Rust [kenji]
 - [#222] The extra-widgets `PropertyGrid` can show bind buttons and link marks on its rows [kenji]
+- [#221] Chassis checks forms for missing labels, Tab order gaps, duplicate mnemonics, dialogs without default or cancel buttons, and tiny controls, in a checks panel and in `chassis check` [kenji]
+- [#223] Chassis's Code tab uses rust-analyzer, when installed, for completion, hover, signature help, and inline errors [kenji]
 
 ### Examples, tests, and CI
 

@@ -20,10 +20,16 @@
 //! (the before and after pictures of highlighting). `--brackets` puts the caret after the `{` of
 //! line 4, so it and its closing `}` are boxed (the auto-indent and bracket matching picture).
 //! Return after a `{` indents one level, and `}` typed on a blank line outdents it.
+//!
+//! Code assistance is answered by the example itself, as Chassis answers it from rust-analyzer:
+//! Ctrl+Space, `.`, or `::` opens a completion list of the sample's names; resting the pointer on
+//! a name shows how often it is used; typing `(` shows the name of the call. `ids::NAME_FIELD`
+//! is underlined as an error and `retries` as a warning, each with a gutter marker.
 
 use chassis_code_editor::{
-    CodeEditor, EditorSelectionChanged, EditorTextChanged, FindChanged, IndentUnit, RUST,
-    Selection, register_monospace,
+    CodeEditor, CompletionItem, CompletionRequested, DecorationKind, EditorSelectionChanged,
+    EditorTextChanged, FindChanged, HoverRequested, IndentUnit, InfoKind, RUST, Selection,
+    SignatureRequested, register_monospace,
 };
 use pushrod::action::{Action, StandardShortcut};
 use pushrod::backend::Backend;
@@ -82,6 +88,89 @@ fn sample_text() -> String {
 /// The label.
 fn viewport_label(first: usize) -> String {
     format!("First visible line: {} of {LINES}", first + 1)
+}
+
+/// The names the example's completion list offers, each with a detail.
+const NAMES: &[(&str, &str)] = &[
+    ("alert", "fn(&mut self, &str)"),
+    ("is_empty", "fn(&self) -> bool"),
+    ("retries", "u32"),
+    ("row", "fn(&self, usize) -> Row"),
+    ("save", "fn(&mut self, &str)"),
+    ("text", "fn(&self, WidgetId) -> String"),
+];
+
+/// Answers the editor's code assistance requests, as a language server would, and marks an
+/// error and a warning in the sample.
+///
+/// # Arguments
+///
+/// * `engine` - The engine.
+/// * `editor` - The editor.
+fn assist(engine: &mut Engine, editor: WidgetId) {
+    engine.on_custom::<CompletionRequested, _>(move |_, ui, _, asked| {
+        if let Some(editor) = ui.widgets().get_as_mut::<CodeEditor>(editor) {
+            let items = NAMES
+                .iter()
+                .map(|(name, detail)| CompletionItem::new(*name).with_detail(*detail))
+                .collect();
+
+            editor.show_completions(asked.offset, items);
+        }
+    });
+    engine.on_custom::<HoverRequested, _>(move |_, ui, _, asked| {
+        if let Some(editor) = ui.widgets().get_as_mut::<CodeEditor>(editor) {
+            let text = editor.text();
+            let start = chassis_code_editor::assist::name_start(&text, asked.offset);
+            let end = text[asked.offset..]
+                .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+                .map_or(text.len(), |at| asked.offset + at);
+            let name = &text[start..end];
+
+            if !name.is_empty() {
+                let uses = text.matches(name).count();
+
+                editor.show_info(
+                    asked.offset,
+                    &format!("`{name}`: {uses} uses"),
+                    InfoKind::Hover,
+                );
+            }
+        }
+    });
+    engine.on_custom::<SignatureRequested, _>(move |_, ui, _, asked| {
+        if let Some(editor) = ui.widgets().get_as_mut::<CodeEditor>(editor) {
+            let text = editor.text();
+            let before = &text[..asked.offset.saturating_sub(1).min(text.len())];
+            let name = &before[chassis_code_editor::assist::name_start(before, before.len())..];
+
+            if !name.is_empty() {
+                editor.show_info(asked.offset, &format!("fn {name}(…)"), InfoKind::Signature);
+            }
+        }
+    });
+
+    if let Some(editor) = engine.widgets().get_as_mut::<CodeEditor>(editor) {
+        let text = editor.text();
+
+        for (needle, underline, marker) in [
+            (
+                "ids::NAME_FIELD",
+                DecorationKind::ErrorUnderline,
+                DecorationKind::ErrorMarker,
+            ),
+            (
+                "retries",
+                DecorationKind::WarningUnderline,
+                DecorationKind::WarningMarker,
+            ),
+        ] {
+            if let Some(at) = text.find(needle) {
+                editor.add_decoration(at..at + needle.len(), underline);
+                editor.add_decoration(at..at + needle.len(), marker);
+            }
+        }
+    }
 }
 
 /// Where Ctrl+S saves when the example was not given a file.
@@ -269,7 +358,10 @@ pub fn main() -> Result<(), pushrod::error::Error> {
         None => (sample_text(), default_save_path()),
     };
 
-    build(&mut engine, true, &text, path);
+    let editor = build(&mut engine, true, &text, path);
+
+    // Only in the window: the screenshots show the editor without the marked error and warning.
+    assist(&mut engine, editor);
     pushrod_sdl2::run(
         engine,
         WindowSettings::new("Chassis code editor", size(WINDOW_W, WINDOW_H)),

@@ -567,11 +567,11 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 231 | ✅ [#218](https://github.com/KenSuenobu/rust-pushrod/issues/218) | 2.9 · `chassis` | ? | L | Localization |
 | 232 | ✅ [#219](https://github.com/KenSuenobu/rust-pushrod/issues/219) | 2.10 · `chassis` | ? | M | Source control status |
 | 233 | ✅ [#220](https://github.com/KenSuenobu/rust-pushrod/issues/220) | 3.10 · `chassis` | ? | XL | Visual form inheritance |
-| 234 | ⬜ [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) | 3.11 · `chassis` | ? | M | Accessibility and usability checks |
+| 234 | ✅ [#221](https://github.com/KenSuenobu/rust-pushrod/issues/221) | 3.11 · `chassis` | ? | M | Accessibility and usability checks |
 | 501 | ⬜ [#989](https://github.com/KenSuenobu/rust-pushrod/issues/989) | 6.16 · `pushrod` | Y | S | First deprecation, and a check that every deprecation has a date |
 | 235 | ✅ [#222](https://github.com/KenSuenobu/rust-pushrod/issues/222) | 4.6 · `chassis` | ? | L | Data bindings in the inspector |
 | 331 | ⬜ [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) | 22.4 · `chassis` | N | L | Common actions chosen in the inspector, written as Rust (*RAD ease*) |
-| 236 | ⬜ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | XL | Code intelligence with rust-analyzer |
+| 236 | ✅ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | XL | Code intelligence with rust-analyzer |
 | 429 | ⬜ [#887](https://github.com/KenSuenobu/rust-pushrod/issues/887) | 5.9 · `chassis` | Y | M | Editor themes in the Code tab: Light, Dark, High contrast, and standard themes from VS Code and IntelliJ |
 | 237 | ⬜ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | S | Backend choice: SDL2 or SDL3 |
 | 238 | ⬜ [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | 9.1 · `chassis` | ? | L | Command catalog: every designer command by name, with typed arguments |
@@ -4608,9 +4608,9 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] Each check detects its problem on a test form
-- [ ] Problems navigate to the widget
-- [ ] `chassis check` reports them
+- [x] Each check detects its problem on a test form
+- [x] Problems navigate to the widget
+- [x] `chassis check` reports them
 
 ### Step 501: First deprecation, and a check that every deprecation has a date
 
@@ -4672,9 +4672,9 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] Completion and hover work in handler files
-- [ ] Errors appear inline while typing
-- [ ] Chassis works when rust-analyzer is absent
+- [x] Completion and hover work in handler files
+- [x] Errors appear inline while typing
+- [x] Chassis works when rust-analyzer is absent
 
 ### Step 429: Editor themes in the Code tab
 

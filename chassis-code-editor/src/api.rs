@@ -84,6 +84,16 @@ pub enum DecorationKind {
     Highlight,
     /// A marker in the gutter, beside the line the range starts on.
     GutterMarker,
+    /// A straight red line under the text of the range, for an error such as a compiler's.
+    /// An empty range is underlined one character wide.
+    ErrorUnderline,
+    /// A straight amber line under the text of the range, for a warning.
+    /// An empty range is underlined one character wide.
+    WarningUnderline,
+    /// A red marker in the gutter, beside the line the range starts on, for an error.
+    ErrorMarker,
+    /// An amber marker in the gutter, beside the line the range starts on, for a warning.
+    WarningMarker,
 }
 
 /// A highlighted range or a gutter marker, such as one marking a handler of the selected

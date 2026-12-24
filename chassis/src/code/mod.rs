@@ -24,9 +24,13 @@
 //! * [`imports`] works out how the types in a handler's signature are written.
 //! * [`recipes`] reads the handler recipes and works out how to insert one, and
 //!   [`recipe_dialog`] is the searchable list the **Recipes…** button opens.
+//! * [`lsp`] runs rust-analyzer and talks to it, and [`intelligence`] shows what it says in the
+//!   editor: completion, hover text, signature help, and errors and warnings.
 
 pub mod handlers;
 pub mod imports;
+pub mod intelligence;
+pub mod lsp;
 pub mod orphans;
 pub mod recipe_dialog;
 pub mod recipes;

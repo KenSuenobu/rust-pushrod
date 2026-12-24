@@ -32,6 +32,9 @@
 //! and reports every edit and selection with its range. With a language set
 //! ([`CodeEditor::set_language`]) the visible lines are drawn in the colors of a
 //! [`HighlightTheme`], and Ctrl+F opens a find bar in the upper right ([`CodeEditor::open_find`]).
+//! The [`assist`] module adds a completion list, hover text, and signature help, which the
+//! application fills (Chassis asks rust-analyzer), and errors and warnings are drawn underlined
+//! with [decorations](DecorationKind::ErrorUnderline).
 //! Build with `default-features = false`
 //! for the core alone.
 //!
@@ -55,6 +58,8 @@
 //! ```
 
 pub mod api;
+#[cfg(feature = "view")]
+pub mod assist;
 pub mod buffer;
 pub mod command;
 pub mod find;
@@ -73,6 +78,11 @@ pub mod transaction;
 pub mod view;
 
 pub use api::{Anchor, Decoration, DecorationId, DecorationKind, GuardId};
+#[cfg(feature = "view")]
+pub use assist::{
+    AssistPopup, CompletionItem, CompletionRequested, HOVER_DELAY, HoverRequested, InfoKind,
+    SignatureRequested,
+};
 pub use buffer::{Document, EditError, Position};
 pub use command::{AppliedEdit, Command, DEFAULT_PAGE_LINES, EditorState, Movement};
 pub use find::{FindOptions, FindState, MAX_MATCHES};

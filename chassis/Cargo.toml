@@ -53,6 +53,7 @@ toml_edit = "0.25"
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
 git2 = { version = "0.22.0", default-features = false }
+lsp-types = "0.97"
 
 [dev-dependencies]
 # The golden-image test reads PNGs (through Pushrod's harness,

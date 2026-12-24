@@ -44,6 +44,8 @@
 //! * **Deleting a widget never silently deletes its handlers**; see [`sync`](super::sync).
 //! * **Undo and Redo** work on the code while the Code tab is active ([`undo`]); the editor
 //!   handles the clipboard keys and Delete itself.
+//! * **Code intelligence**: completion, hover text, signature help, and errors and warnings
+//!   from rust-analyzer, when it is installed; see [`intelligence`].
 //!
 //! ```mermaid
 //! flowchart LR
@@ -69,6 +71,7 @@ use pushrod::layout::{ChildInfo, Layout, SizeHint};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::tab_view::TabView;
 
+use super::intelligence;
 use crate::app::{self, ChassisState, STATUS_FIELDS};
 use crate::codegen::wiring::form_handler_names;
 use crate::commands::{Command, CommandHost};
@@ -138,7 +141,7 @@ pub struct CodeState {
     /// Each form's code, by the form's stable ID.
     buffers: HashMap<u32, CodeBuffer>,
     /// The form whose code the editor shows.
-    shown: Option<u32>,
+    pub(crate) shown: Option<u32>,
     /// The open form's handler names, each with its widget's object number.
     targets: HashMap<String, u32>,
     /// The handlers whose generated lines are guarded, each with its form's stable ID.  Undo and
@@ -539,6 +542,7 @@ pub fn load(state: &mut ChassisState, host: &mut impl CommandHost) {
         state.code.shown = None;
         state.code.targets.clear();
         (state.code.can_undo, state.code.can_redo) = (false, false);
+        intelligence::sync(state, host);
         return;
     };
 
@@ -549,6 +553,7 @@ pub fn load(state: &mut ChassisState, host: &mut impl CommandHost) {
 
     state.code.shown = Some(form.id);
     show_buffer(state, host.widgets(), reload);
+    intelligence::sync(state, host);
 }
 
 /// Reads a form's handler file into its buffer, or a stub when it has none.  Code with unsaved
@@ -827,6 +832,7 @@ fn edited(state: &mut ChassisState, host: &mut impl CommandHost, changes: &[Edit
 
     (code.can_undo, code.can_redo) = history;
     state.message.clear();
+    intelligence::sync(state, host);
     follow_caret(state, host);
 
     if modified && !state.status.modified {

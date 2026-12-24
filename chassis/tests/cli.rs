@@ -208,7 +208,13 @@ fn the_command_line_exits_non_zero_on_problems() {
 
     let (code, out, err) = cli(&["chassis", "check", path]);
 
-    assert_eq!((code, out.as_str(), err.as_str()), (0, "ok\n", ""));
+    // Accessibility warnings (issue #221) do not change the exit code.
+    assert_eq!((code, out.as_str()), (0, "ok\n"));
+    assert!(
+        err.lines()
+            .all(|line| line.starts_with(chassis::cli::ACCESSIBILITY_PREFIX)),
+        "{err}"
+    );
 }
 
 #[test]

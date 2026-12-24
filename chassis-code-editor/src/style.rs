@@ -109,6 +109,30 @@ pub const FIND_PREFILL_LIMIT: usize = 100;
 /// The thickness of the line under an input method's composition text, in pixels.
 pub const COMPOSITION_UNDERLINE: u32 = 1;
 
+/// The color of an error: the line under its text and its gutter marker. Flat red.
+pub const ERROR_COLOR: Color = Color::RGB(204, 0, 0);
+
+/// The color of a warning: the line under its text and its gutter marker. Flat amber.
+pub const WARNING_COLOR: Color = Color::RGB(214, 140, 0);
+
+/// The thickness of the straight line under an error's or a warning's text, in pixels.
+pub const DIAGNOSTIC_UNDERLINE: u32 = 2;
+
+/// The most rows the completion list shows at once; it scrolls to keep the selected one shown.
+pub const COMPLETION_ROWS: usize = 8;
+
+/// The completion list's width, in pixels.
+pub const COMPLETION_WIDTH: u32 = 320;
+
+/// The most lines an information popup (hover text, a signature) shows; the rest is cut.
+pub const INFO_LINES: usize = 10;
+
+/// The widest an information popup gets, in pixels; longer lines are cut.
+pub const INFO_WIDTH: u32 = 480;
+
+/// The space between a popup's border and its text, in pixels.
+pub const POPUP_PADDING: i32 = 4;
+
 /// How the editor estimates a character's width before anything is drawn: this fraction of the
 /// font size (a typical monospace advance). Only the horizontal scroll range, and the mouse until
 /// the first line is drawn, use it; text and the caret are placed with the font's real
