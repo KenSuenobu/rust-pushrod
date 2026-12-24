@@ -2046,6 +2046,8 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 9.2 ([#313](https://github.com/KenSuenobu/rust-pushrod/issues/313)); Pushrod: Pushrod 6.1 [#60](https://github.com/KenSuenobu/rust-pushrod/issues/60) Widget registry and factory, Pushrod 6.2 [#61](https://github.com/KenSuenobu/rust-pushrod/issues/61) Property introspection: list, get, and set widget properties by name
 
+**Status:** done (#314). `chassis/src/assistant/tools_read.rs`: the read tools `project_info`, `list_forms`, `get_form` (`form`, `root`, and `depth` read a large form by subtree), `list_widget_types`, `describe_widget_type`, `get_selection`, `list_resources`, `get_resource`, and `get_build_errors`, all taking the state and widget cache by shared reference, so none can change anything. The server lists them before the catalog's commands and offers the same data as MCP resources at `chassis://` addresses. Types come from Chassis's widget registry, which holds the standard widgets. Tests in `chassis/tests/read_tools.rs`. Docs: `pushrod-docs/docs/chassis/assistant.md`.
+
 **Technical Stack.** Rust, Pushrod, rmcp (the official Rust SDK for MCP)
 
 **Documentation.** `pushrod-docs/docs/chassis/assistant.md` ("Working with an AI assistant", Chassis group, update).
