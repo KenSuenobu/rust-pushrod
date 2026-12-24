@@ -115,6 +115,7 @@ use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use pushrod_widgets::tooltip::TooltipExt;
 
+use crate::assistant::connect_dialog::{self, ConnectDialogIds};
 use crate::assistant::{self, AssistantState};
 use crate::build::backend::Backend;
 use crate::build::{self, BuildState};
@@ -409,6 +410,8 @@ pub struct WindowIds {
     pub bind_dialog: BindDialogIds,
     /// The dialog a row of the Events tab opens to choose a common action, hidden until then.
     pub action_dialog: ActionDialogIds,
+    /// The dialog **Tools ▸ Assistant ▸ Connect…** opens, hidden until then.
+    pub connect_dialog: ConnectDialogIds,
 }
 
 /// Chassis's application state.
@@ -752,6 +755,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let icon_picker = icon_picker::build(engine);
     let bind_dialog = bind_dialog::build(engine);
     let action_dialog = action_dialog::build(engine);
+    let connect_dialog = connect_dialog::build(engine);
     // The icon picker names each icon in a tooltip.  Without one it is still usable.
     let _ = engine.enable_tooltips();
 
@@ -764,6 +768,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         icon_picker.root,
         bind_dialog.root,
         action_dialog.root,
+        connect_dialog.root,
     ] {
         if let Some(dialog) = engine.widgets().get_mut(dialog) {
             dialog.set_layout_params(LayoutParams {
@@ -804,6 +809,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             icon_picker,
             bind_dialog,
             action_dialog,
+            connect_dialog,
         },
         actions,
         palette_action,
@@ -853,7 +859,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         assistant: AssistantState::new(engine.sender()),
     };
 
-    state.assistant.item = assistant_item;
+    state.assistant.item =
+        assistant_item.and_then(|item| assistant::allow_item(engine.widgets(), item));
+    state.assistant.connect_item =
+        assistant_item.and_then(|item| assistant::connect_item(engine.widgets(), item));
 
     refresh(engine, &state);
 
@@ -904,7 +913,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     layouts::connect(engine);
     code_view::connect(engine, state.ids.code);
     intelligence::connect(engine, state.ids.code);
-    assistant::connect(engine, state.assistant.item);
+    assistant::connect(engine, state.assistant.item, state.assistant.connect_item);
+    connect_dialog::connect(engine, state.ids.connect_dialog);
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
@@ -1101,7 +1111,7 @@ fn add_menu_bar(
                     themes = language_menu::entries(engine.widgets(), item);
                 }
                 MenuEntry::Assistant => {
-                    allow = assistant::allow_item(engine.widgets(), item);
+                    allow = Some(item);
                 }
                 MenuEntry::Separator => {}
             }

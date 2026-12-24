@@ -45,6 +45,7 @@
 use std::convert::Infallible;
 use std::io;
 use std::net::{SocketAddr, TcpListener};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -404,6 +405,8 @@ pub struct Server {
     shutdown: Mutex<Option<oneshot::Sender<()>>>,
     /// The server thread; `None` once it has ended.
     thread: Mutex<Option<JoinHandle<()>>>,
+    /// How many requests carried the token (or needed none) and reached the MCP path.
+    requests: Arc<AtomicU64>,
 }
 
 impl Server {
@@ -452,11 +455,13 @@ impl Server {
             config,
         );
         let token: Option<Arc<str>> = token.map(Arc::from);
+        let requests = Arc::new(AtomicU64::new(0));
+        let counted = requests.clone();
         let (shutdown, stopped) = oneshot::channel();
         let thread = std::thread::Builder::new()
             .name("chassis-mcp".into())
             .spawn(move || {
-                runtime.block_on(accept(listener, service, token, stopped));
+                runtime.block_on(accept(listener, service, token, counted, stopped));
                 sessions.cancel();
                 // Dropping the runtime drops every connection and session at once.
                 drop(runtime);
@@ -466,7 +471,19 @@ impl Server {
             address,
             shutdown: Mutex::new(Some(shutdown)),
             thread: Mutex::new(Some(thread)),
+            requests,
         })
+    }
+
+    /// Returns how many requests an MCP client has made: those that carried the token (or
+    /// needed none) and asked for the MCP path.  The Connect dialog's **Test** button uses it
+    /// to tell whether a client has connected.
+    ///
+    /// # Returns
+    ///
+    /// The count since the server started.
+    pub(crate) fn requests(&self) -> u64 {
+        self.requests.load(Ordering::Relaxed)
     }
 
     /// Returns the address the server listens on, with the port it chose.
@@ -514,11 +531,13 @@ impl Drop for Server {
 /// * `listener` - The socket, already bound.
 /// * `service` - rmcp's Streamable HTTP service.
 /// * `token` - The token requests must carry, if any.
+/// * `requests` - Counts the requests that reach the MCP path.
 /// * `stopped` - Resolves when the server is told to stop, or its handle is dropped.
 async fn accept(
     listener: TcpListener,
     service: StreamableHttpService<Chassis, LocalSessionManager>,
     token: Option<Arc<str>>,
+    requests: Arc<AtomicU64>,
     mut stopped: oneshot::Receiver<()>,
 ) {
     let Ok(listener) = tokio::net::TcpListener::from_std(listener) else {
@@ -534,14 +553,18 @@ async fn accept(
                 };
                 let service = service.clone();
                 let token = token.clone();
+                let requests = requests.clone();
 
                 tokio::spawn(async move {
                     let respond = service_fn(move |request| {
                         let service = service.clone();
                         let token = token.clone();
+                        let requests = requests.clone();
 
                         async move {
-                            Ok::<_, Infallible>(respond(&service, token.as_deref(), request).await)
+                            Ok::<_, Infallible>(
+                                respond(&service, token.as_deref(), &requests, request).await,
+                            )
                         }
                     });
 
@@ -561,6 +584,7 @@ async fn accept(
 ///
 /// * `service` - rmcp's Streamable HTTP service.
 /// * `token` - The token the request must carry, if any.
+/// * `requests` - Counts the request when it reaches the MCP path.
 /// * `request` - The request.
 ///
 /// # Returns
@@ -569,6 +593,7 @@ async fn accept(
 async fn respond(
     service: &StreamableHttpService<Chassis, LocalSessionManager>,
     token: Option<&str>,
+    requests: &AtomicU64,
     request: Request<Incoming>,
 ) -> Response<BoxBody<Bytes, Infallible>> {
     if let Some(token) = token
@@ -586,6 +611,7 @@ async fn respond(
         return plain(StatusCode::NOT_FOUND, "Chassis answers MCP at /mcp");
     }
 
+    requests.fetch_add(1, Ordering::Relaxed);
     service.handle(request).await
 }
 
