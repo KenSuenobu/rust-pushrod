@@ -1,0 +1,90 @@
+{
+  "description": "Add a Cancel button in several calls of one turn, then undo the turn with one Edit > Undo.",
+  "calls": [
+    {
+      "tool": "add_widget",
+      "arguments": {
+        "request": "add a Cancel button",
+        "type": "Button",
+        "x": 16,
+        "y": 16
+      },
+      "expect": {
+        "undo_step": "Assistant: add a Cancel button",
+        "changes": [
+          { "kind": "widget_added", "form": "MainWindow", "name": "Button1", "type": "pushrod.button" }
+        ]
+      }
+    },
+    {
+      "tool": "rename",
+      "arguments": {
+        "request": "add a Cancel button",
+        "widget": "Button1",
+        "name": "CancelButton"
+      },
+      "expect": {
+        "undo_step": "Assistant: add a Cancel button",
+        "changes": [
+          { "kind": "widget_renamed", "old": "Button1", "new": "CancelButton" }
+        ]
+      }
+    },
+    {
+      "tool": "set_properties",
+      "arguments": {
+        "request": "add a Cancel button",
+        "widget": "CancelButton",
+        "properties": { "text": "Cancel" }
+      }
+    },
+    {
+      "tool": "move_widget",
+      "arguments": {
+        "request": "add a Cancel button",
+        "widget": "CancelButton",
+        "x": 200,
+        "width": 96
+      },
+      "expect": {
+        "changes": [
+          { "kind": "widget_moved", "widget": "CancelButton", "container": "MainWindow", "x": 200, "y": 16, "width": 96 }
+        ]
+      }
+    },
+    {
+      "tool": "get_form",
+      "arguments": {},
+      "expect": {
+        "children": [
+          { "name": "CancelButton", "x": 200, "properties": { "text": "Cancel" } }
+        ]
+      }
+    },
+    {
+      "tool": "edit.undo",
+      "arguments": null,
+      "expect": {
+        "changes": [{ "kind": "ran" }]
+      }
+    },
+    {
+      "tool": "get_form",
+      "arguments": {},
+      "absent": ["CancelButton", "Button1"]
+    },
+    {
+      "tool": "edit.redo",
+      "arguments": null
+    },
+    {
+      "tool": "get_form",
+      "arguments": {},
+      "expect": {
+        "children": [
+          { "name": "CancelButton", "x": 200, "width": 96 }
+        ]
+      }
+    }
+  ]
+}

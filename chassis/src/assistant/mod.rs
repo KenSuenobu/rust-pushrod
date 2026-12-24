@@ -32,7 +32,9 @@
 //!
 //! The [read tools](tools_read) show the assistant the project: its forms and their widget trees,
 //! the widget types and properties that exist, the selection, the resources, and the build
-//! errors.  They change nothing.  The tools that edit are the [command catalog](Catalog)'s.
+//! errors.  They change nothing.  The [write tools](tools_write) edit forms and resources:
+//! each is made of [command catalog](Catalog) commands, and the calls of one request are one
+//! undo step, such as `Assistant: add a Cancel button`.  The catalog's commands are tools too.
 //!
 //! `chassis --mcp-stdio <project>` opens the project and serves MCP on standard input and
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
@@ -50,6 +52,8 @@
 //!     start --> call[Tool call posted to the UI thread]
 //!     serve --> call
 //!     call --> read[Read tools: look, never change]
+//!     call --> write[Write tools: one undo step per request]
+//!     write --> catalog
 //!     call --> catalog[Command catalog: runs through undo]
 //! ```
 
@@ -57,6 +61,7 @@ pub mod connect_dialog;
 pub mod server;
 pub mod tools_read;
 mod tools_view;
+pub mod tools_write;
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -454,7 +459,9 @@ pub fn restore(state: &mut ChassisState, host: &mut impl CommandHost) {
     }
 }
 
-/// Runs a tool call in the window, through the [command catalog](crate::commands::catalog).
+/// Runs a tool call in the window, as the server does for each call: a [read tool](tools_read),
+/// a view tool, a [write tool](tools_write), or else a command of the
+/// [command catalog](crate::commands::catalog).  Tests replay recorded tool calls through it.
 ///
 /// # Arguments
 ///
@@ -466,7 +473,7 @@ pub fn restore(state: &mut ChassisState, host: &mut impl CommandHost) {
 /// # Returns
 ///
 /// What the command changed, as JSON; or the catalog's message for a command it refused.
-fn run_tool(
+pub fn run_tool(
     state: &mut ChassisState,
     ui: &mut pushrod::engine::Ui<ChassisState>,
     name: &str,
@@ -479,6 +486,8 @@ fn run_tool(
 
     let result = if tools_view::is_view_tool(name) {
         tools_view::run(state, ui, name, arguments)
+    } else if let Some(reply) = tools_write::run(state, ui, name, arguments) {
+        reply
     } else {
         Catalog::new()
             .run(state, ui, name, arguments)

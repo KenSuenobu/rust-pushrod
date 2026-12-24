@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 title: Working with an AI assistant
-description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
+description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its tools read the project and edit forms and resources, one undo step per request. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
 ---
 
 # Working with an AI assistant
@@ -120,7 +120,7 @@ Chassis opens the window with that project and serves MCP on standard input and 
 
 When a client connects, Chassis gives it a short description of itself and of how Pushrod forms are made: widgets with types, names, positions, sizes, and properties, in containers that may have layouts, with events handled by Rust functions.
 
-Its **tools** are the [read tools](#reading-the-project), which only look, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema; and last two [picture tools](#pictures-of-the-form). A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
+Its **tools** are the [read tools](#reading-the-project), which only look, the [write tools](#editing-the-project), which edit forms and resources, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema; and last two [picture tools](#pictures-of-the-form). A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
 
 ### How a tool call runs
 
@@ -207,13 +207,114 @@ flowchart LR
     read -->|compact JSON| client
 ```
 
+## Editing the project
+
+The write tools change forms and resources. An assistant's edits are exactly as safe as yours: each write tool is made of [catalog commands](#the-commands), so it is checked the same way, goes through the same undo history, and shows on the canvas at once, with what it changed selected. The tools are coarse, so building a form takes a few calls, not hundreds.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `create_form` | `name` | Adds an empty form and opens it in the Designer. |
+| `add_widget` | `type`; optional `name`, `parent`, `x`, `y`, `width`, `height`, `index`, `properties` | Adds a widget to the open form, in the form or in the container `parent`, with its properties set. |
+| `set_properties` | `widget`, `properties` | Sets several properties of one widget at once. |
+| `move_widget` | `widget`; optional `x`, `y`, `width`, `height`, `parent`, `index` | Moves or resizes a widget, or puts it in another container or place. Only what is given changes. |
+| `delete_widget` | `widget` | Deletes a widget and the widgets inside it. Its handlers stay in the code, as [orphaned handlers](./events-and-code.md). |
+| `set_layout` | `layout`; optional `widget` | Gives a container, or the open form when `widget` is left out, a `column`, `row`, or `form` layout, or `none`. |
+| `rename` | `widget`, `name` | Renames a widget, and its handlers with it. |
+| `add_resource` | `kind`, `name`; optional `text` | Adds a menu, string, image, icon, or file (`menus`, `strings`, `images`, `icons`, `files`). A string gets `text`. |
+| `set_string` | `name`, `text` | Sets a string's text, adding the string when there is none of the name. A property set to `@strings.NAME` shows it. |
+| `apply_form` | `form`, `widgets`; optional `root`, `layout` | Builds a whole form in one call. |
+
+Every write tool also takes **`request`**: the request it is part of, in a few words, such as `add a Cancel button`.
+
+- **`properties`** is an object of property names and values, such as `{"text": "Cancel", "enabled": false}`. Each value is JSON of the property's kind, as for [`widget.set_property`](#arguments).
+- **`index`** is the widget's place among its container's widgets, from 0: the order a layout arranges them in, and the Tab order. Left out, a new widget goes last.
+- **`x`** and **`y`** are 0 when left out, which suits a widget in a layout: the layout places it.
+- A widget added without a `name` is numbered from its type, as `Button1`, `Button2`, and so on. The result says the name it got.
+
+### One request, one undo step
+
+The calls an assistant makes for one of your requests are **one undo step**, named for the request: `Assistant: add a Cancel button`. **Edit ▸ Undo** takes the whole turn back, however many calls it took, and **Edit ▸ Redo** brings it all back.
+
+The calls of a turn share the same `request`. A call with another request starts a new step, and so does any change you make in between: an assistant never folds its edits into yours. Read tools and pictures don't end a turn.
+
+### All or nothing
+
+A call's commands run in order, as a group. If one is refused, the ones before it are taken back, nothing changes, and the error says which step failed and why:
+
+```
+`set_properties`: step 2 (widget.set_property): `txet` is not a property of `OkButton`; did you mean `text`?
+```
+
+### Building a whole form
+
+`apply_form` creates the form when the project has none of the name, opens it, and replaces its widgets with the ones described. With `root`, it replaces the widgets of that container instead, and leaves the rest of the form alone. `layout` sets the layout of the form, or of `root`.
+
+Each widget in `widgets` takes `type`, and optionally `name`, `x`, `y`, `width`, `height`, `properties`, and, for a group box, frame, panel, or palette layout such as `Column` or `Row`, a `layout` and the `children` inside it:
+
+```json
+{
+  "request": "build a login dialog",
+  "form": "LoginDialog",
+  "layout": "column",
+  "widgets": [
+    { "type": "Label", "name": "Title", "properties": { "text": "Sign in" } },
+    { "type": "Group Box", "name": "Fields", "layout": "form", "children": [
+      { "type": "Text Field", "name": "UserField" },
+      { "type": "Text Field", "name": "PasswordField" }
+    ] },
+    { "type": "Row", "name": "Buttons", "children": [
+      { "type": "Button", "name": "CancelButton", "properties": { "text": "Cancel" } },
+      { "type": "Button", "name": "SignInButton", "properties": { "text": "Sign In" } }
+    ] }
+  ]
+}
+```
+
+The whole description is checked **before anything changes**: every type, every name (unique, UpperCamelCase, not taken), every property and value, and that only containers hold widgets or have a layout. If anything is wrong, the error says what, nothing changes, and no undo step is recorded:
+
+```
+`apply_form`: `Buton` is not a widget type; did you mean `Button`?
+```
+
+### What a write tool returns
+
+The result lists what changed, as the [catalog reports it](#running-a-command), and the name of the undo step:
+
+```json
+{
+  "undo_step": "Assistant: add a Cancel button",
+  "changes": [
+    { "kind": "widget_added", "form": "MainWindow", "name": "CancelButton", "type": "pushrod.button", "object": 4 },
+    { "kind": "property_changed", "widget": "CancelButton", "property": "text", "old": "Button", "new": "Cancel" }
+  ]
+}
+```
+
+`undo_step` is `null` when the call changed nothing, such as giving a container the layout it already has.
+
+```mermaid
+flowchart LR
+    call[Write tool call] --> steps[Catalog commands]
+    steps --> group[Run as a group]
+    group -->|a step refused| error[Error: nothing changed]
+    group --> turn[Undo step: Assistant: request]
+    turn -->|same request as the last step| merge[Joins the turn]
+    turn -->|otherwise| step[A new step]
+    merge --> select[The canvas selects what changed]
+    step --> select
+```
+
+:::note Review before applying
+Edits apply as the calls arrive. Holding a turn's edits as a preview to apply or discard comes with the assistant activity panel, which is planned.
+:::
+
 ## A first session on the contacts sample
 
 This walk-through uses the **Contacts sample** (**File ▸ New from Template… ▸ Contacts sample**, see [Getting started](./getting-started.md)). Open `ContactDialog` in the Designer, connect your assistant as above, and keep the Chassis window where you can see it: the assistant works in that window, and every change is one undo step.
 
 1. **Connect.** Choose **Tools ▸ Assistant ▸ Connect…**, check **Allow assistants…**, copy the Claude Code command, and run it in the project's folder. Press **Test**; once the client has asked its first question, the status reads `Status: a client has connected`.
-2. **Ask:** *add a phone field under e-mail.* The assistant calls `form.add_widget` for a label and a `Text Field`, a few pixels below the **Email** field, and `widget.set_property` to set the label's `text` to `Phone`. The new widgets appear on the form at once; **Edit ▸ Undo** takes each back.
-3. **Ask:** *change the phone label's text to Mobile.* The assistant calls `widget.set_property` for the label's `text`. It can do only what the catalog offers: today it adds widgets, sets their properties, and runs menu commands (see [The commands](#the-commands)). Tools that set a button's default and write a handler's code, such as *make OK the default button* or *when OK is clicked, validate the e-mail*, are planned and come later. Until then, do those two by hand: **Default** is a check box under **Behavior** in the inspector, and the handler is written in the [Code tab](./events-and-code.md) or with a [recipe](./handler-recipes.md).
+2. **Ask:** *add a phone field under e-mail.* The assistant calls `add_widget` for a label, with its `text` set to `Phone`, and for a `Text Field`, a few pixels below the **Email** field, both with the request `add a phone field under e-mail`. The new widgets appear on the form at once, selected. They are one undo step, `Assistant: add a phone field under e-mail`: one **Edit ▸ Undo** takes both back.
+3. **Ask:** *change the phone label's text to Mobile.* The assistant calls `set_properties` for the label's `text`. It can do only what the tools offer: it adds, moves, renames, and deletes widgets, sets their properties and layouts, builds whole forms, edits strings and other resources, and runs menu commands (see [Editing the project](#editing-the-project) and [The commands](#the-commands)). Tools that set a button's default and write a handler's code, such as *make OK the default button* or *when OK is clicked, validate the e-mail*, are planned and come later. Until then, do those two by hand: **Default** is a check box under **Behavior** in the inspector, and the handler is written in the [Code tab](./events-and-code.md) or with a [recipe](./handler-recipes.md).
 4. **Review.** Look at the form. Use **Edit ▸ Undo** for anything you don't want, then **File ▸ Save**.
 
 Turn **Allow Connections** off when you are done: every connection closes at once.
@@ -226,6 +327,12 @@ Turn **Allow Connections** off when you are done: every connection closes at onc
 | `form.open` | `name` | Opens a form of the project in the Designer. |
 | `form.add_widget` | `type`, `x`, `y`; optional `width`, `height`, `name`, `container` | Places a widget on the open form, in the form or in a container. |
 | `widget.set_property` | `widget`, `property`, `value` | Sets one property of a widget on the open form, as the inspector does. |
+| `widget.move` | `widget`; optional `x`, `y`, `width`, `height`, `container`, `index` | Moves or resizes a widget on the open form, or puts it in another container or place. |
+| `widget.delete` | `widget` | Deletes a widget, and the widgets inside it, from the open form. Its handlers stay. |
+| `widget.set_layout` | `layout`; optional `widget` | Gives a container, or the open form, a `column`, `row`, or `form` layout, or `none`. |
+| `widget.rename` | `widget`, `name` | Renames a widget on the open form, and its handlers with it. |
+| `resource.add` | `kind`, `name` | Adds an empty menu, string, image, icon, or file to the project. |
+| `resource.set_string` | `name`, `text` | Sets a string's text, adding the string when there is none of the name. |
 | `<menu>.<command>` | none | Runs a menu command, as its menu item does. |
 
 Every command in the menus is in the catalog. Its name is the menu and the command, in lower case with underscores:
@@ -282,7 +389,7 @@ let outcome = catalog.run(
 `run` does three things, in this order:
 
 1. **It checks the arguments.** The arguments must match the schema: no missing fields and no unknown ones. The widget type must be in the widget registry, the widget and property must exist, and the value must be of the property's kind. A widget of the type, made fresh, must also accept the value. When a check fails, nothing changes.
-2. **It runs the command through undo.** `form.create`, `form.add_widget`, and `widget.set_property` are each one undo step. **Edit ▸ Undo**, or the `edit.undo` command, takes the step back, as it does for a change made with the mouse.
+2. **It runs the command through undo.** Each edit (every command but `form.open` and the menu commands) is one undo step. An edit that would change nothing, such as a layout the container already has, records none. **Edit ▸ Undo**, or the `edit.undo` command, takes the step back, as it does for a change made with the mouse.
 3. **It reports what changed.** The outcome lists each change. As JSON, it reads:
 
 ```json
@@ -300,6 +407,12 @@ let outcome = catalog.run(
 | `form_opened` | the opened form's name |
 | `widget_added` | the form, the new widget's name, its type, and its object number in the resource file |
 | `property_changed` | the widget, the property, and its `old` and `new` values |
+| `widget_moved` | the widget, its `container` and `index` there, and its `x`, `y`, `width`, and `height` |
+| `widget_deleted` | the form, the widget, and the names of every widget `deleted` with it |
+| `layout_set` | the container (or the form), and its `old` and `new` layouts |
+| `widget_renamed` | the widget's `old` and `new` names |
+| `resource_added` | the `resource` kind, such as `strings`, its name, and its ID |
+| `string_set` | the string's name, and its `old` text (`null` when the string was added) and `new` text |
 | `ran` | for a menu command, the undo step it made (`undo_step`), if any |
 
 ```mermaid
@@ -355,7 +468,7 @@ Catalog::new().run_group(state, ui, "Add a Save button", &steps)?;
 - A later step can use what an earlier one made, such as the new `SaveButton`.
 - One **Edit ▸ Undo** takes the whole group back.
 - If a step fails, the steps before it are taken back, nothing is recorded, and the error names the step: `` step 2: `colour` is not a property of `SaveButton`; did you mean `color`? ``
-- A group can hold the edits (`form.create`, `form.add_widget`, `widget.set_property`) and `form.open`. Menu commands run on their own.
+- A group can hold every command but the menu commands: the edits and `form.open`. Menu commands run on their own.
 
 ## Pictures of the form
 

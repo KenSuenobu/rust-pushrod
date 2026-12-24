@@ -1,0 +1,102 @@
+{
+  "description": "Move a greeting into the string table, point a label at it, give the form a layout, and tidy up.",
+  "calls": [
+    {
+      "tool": "add_resource",
+      "arguments": {
+        "request": "translate the greeting",
+        "kind": "strings",
+        "name": "GREETING",
+        "text": "Hello"
+      },
+      "expect": {
+        "changes": [
+          { "kind": "resource_added", "resource": "strings", "name": "GREETING" },
+          { "kind": "string_set", "name": "GREETING", "old": "", "new": "Hello" }
+        ]
+      }
+    },
+    {
+      "tool": "add_widget",
+      "arguments": {
+        "request": "translate the greeting",
+        "type": "Label",
+        "name": "Greeting",
+        "properties": { "text": "@strings.GREETING" }
+      }
+    },
+    {
+      "tool": "set_string",
+      "arguments": {
+        "request": "translate the greeting",
+        "name": "GREETING",
+        "text": "Hello there"
+      },
+      "expect": {
+        "changes": [
+          { "kind": "string_set", "name": "GREETING", "old": "Hello", "new": "Hello there" }
+        ]
+      }
+    },
+    {
+      "tool": "list_resources",
+      "arguments": { "kind": "strings" }
+    },
+    {
+      "tool": "set_layout",
+      "arguments": {
+        "request": "stack the form",
+        "layout": "column"
+      },
+      "expect": {
+        "undo_step": "Assistant: stack the form",
+        "changes": [
+          { "kind": "layout_set", "widget": "MainWindow", "old": "none", "new": "column" }
+        ]
+      }
+    },
+    {
+      "tool": "add_widget",
+      "arguments": {
+        "request": "stack the form",
+        "type": "Button",
+        "name": "OkButton",
+        "index": 0
+      }
+    },
+    {
+      "tool": "get_form",
+      "arguments": {},
+      "expect": {
+        "layout": { "kind": "Column" },
+        "children": [{ "name": "OkButton" }, { "name": "Greeting" }]
+      }
+    },
+    {
+      "tool": "delete_widget",
+      "arguments": {
+        "request": "remove the OK button",
+        "widget": "OkButton"
+      },
+      "expect": {
+        "undo_step": "Assistant: remove the OK button",
+        "changes": [
+          { "kind": "widget_deleted", "form": "MainWindow", "widget": "OkButton", "deleted": ["OkButton"] }
+        ]
+      }
+    },
+    {
+      "tool": "get_form",
+      "arguments": {},
+      "absent": ["OkButton"]
+    },
+    {
+      "tool": "delete_widget",
+      "arguments": {
+        "request": "remove the OK button",
+        "widget": "OkButton"
+      },
+      "error": "`OkButton` is not a widget on the open form"
+    }
+  ]
+}

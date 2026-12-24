@@ -1,0 +1,83 @@
+{
+  "description": "The assistant sends apply_form with a misspelled type deep in the tree and is refused before anything changes; it reads the suggestion, sends the corrected description, and the form is built.",
+  "calls": [
+    {
+      "tool": "apply_form",
+      "arguments": {
+        "request": "build a settings dialog",
+        "form": "SettingsDialog",
+        "widgets": [
+          {
+            "type": "Group Box",
+            "name": "Options",
+            "children": [
+              { "type": "Check Box", "name": "DarkMode" },
+              { "type": "Buton", "name": "ApplyButton" }
+            ]
+          }
+        ]
+      },
+      "error": "`Buton` is not a widget type; did you mean `Button`?"
+    },
+    {
+      "tool": "list_forms",
+      "arguments": null,
+      "absent": ["SettingsDialog"]
+    },
+    {
+      "tool": "apply_form",
+      "arguments": {
+        "request": "build a settings dialog",
+        "form": "SettingsDialog",
+        "widgets": [
+          {
+            "type": "Group Box",
+            "name": "Options",
+            "children": [
+              { "type": "Button", "name": "ApplyButton", "properties": { "enabled": "no" } }
+            ]
+          }
+        ]
+      },
+      "error": "`enabled` takes true or false"
+    },
+    {
+      "tool": "list_forms",
+      "arguments": null,
+      "absent": ["SettingsDialog"]
+    },
+    {
+      "tool": "apply_form",
+      "arguments": {
+        "request": "build a settings dialog",
+        "form": "SettingsDialog",
+        "widgets": [
+          {
+            "type": "Group Box",
+            "name": "Options",
+            "layout": "column",
+            "children": [
+              { "type": "Button", "name": "ApplyButton", "properties": { "enabled": false, "text": "Apply" } }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "undo_step": "Assistant: build a settings dialog"
+      }
+    },
+    {
+      "tool": "get_form",
+      "arguments": { "form": "SettingsDialog" },
+      "expect": {
+        "children": [
+          {
+            "name": "Options",
+            "layout": { "kind": "Column" },
+            "children": [{ "name": "ApplyButton" }]
+          }
+        ]
+      }
+    }
+  ]
+}
