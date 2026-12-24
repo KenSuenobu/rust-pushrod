@@ -1991,12 +1991,14 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Acceptance Criteria.**
 
-- Every designer command is in the catalog with a name, argument schema, and description
-- `run` validates, executes through undo, and reports what changed
-- Readable errors with suggestions for near misses
-- A group of commands undoes as one step
+- [x] Every designer command is in the catalog with a name, argument schema, and description
+- [x] `run` validates, executes through undo, and reports what changed
+- [x] Readable errors with suggestions for near misses
+- [x] A group of commands undoes as one step
 
 **Parallelism / Dependencies.** Not parallelizable. Chassis: 1.4 ([#170](https://github.com/KenSuenobu/rust-pushrod/issues/170)), 3.3 ([#181](https://github.com/KenSuenobu/rust-pushrod/issues/181)), 4.2 ([#187](https://github.com/KenSuenobu/rust-pushrod/issues/187)); Pushrod: Pushrod 6.1 [#60](https://github.com/KenSuenobu/rust-pushrod/issues/60) Widget registry and factory, Pushrod 6.2 [#61](https://github.com/KenSuenobu/rust-pushrod/issues/61) Property introspection: list, get, and set widget properties by name
+
+**Status:** done (#312). `chassis/src/commands/catalog.rs` (`Catalog`, `CatalogEntry`, `Catalog::run`, `Catalog::run_group`, `Outcome`, `Change`, `CommandError`, `name_of`): every menu command by name (`edit.undo`, `form.align_left`, ...) and the edits `form.create`, `form.open`, `form.add_widget`, and `widget.set_property`, each with a typed argument struct and a JSON schema derived from it (`schemars`). Arguments are checked against the widget registry and the open form, errors suggest near misses, and a group is one undo step. Tests in `chassis/tests/catalog.rs`. Docs: `pushrod-docs/docs/chassis/assistant.md`.
 
 **Technical Stack.** Rust, Pushrod, rmcp (the official Rust SDK for MCP)
 

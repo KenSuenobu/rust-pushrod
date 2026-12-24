@@ -925,124 +925,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     );
 
     for &(command, action) in &state.actions {
-        engine.on_action(action, move |state: &mut ChassisState, ui| match command {
-            Command::ToggleInspector => {
-                state.last_command = Some(command);
-                workspace::toggle_inspector(ui.widgets(), &state.ids.workspace);
-            }
-            Command::ToggleOutput => {
-                state.last_command = Some(command);
-                // The output, not the search or the checks, shows when the pane opens again.
-                search::hide(state, ui.widgets());
-                checks_panel::hide(state, ui.widgets());
-                output_panel::toggle(ui.widgets(), &state.ids.workspace);
-            }
-            Command::FindInProject => {
-                state.last_command = Some(command);
-                checks_panel::hide(state, ui.widgets());
-                search::open(state, ui);
-            }
-            Command::CheckAccessibility => {
-                state.last_command = Some(command);
-                checks_panel::open(state, ui);
-            }
-            Command::Run => {
-                state.last_command = Some(command);
-                build::run(state, ui);
-            }
-            Command::Stop => {
-                state.last_command = Some(command);
-                build::stop(state);
-            }
-            Command::BackendSdl2 | Command::BackendSdl3 => {
-                state.last_command = Some(command);
-
-                if let Some(backend) = command.backend() {
-                    build::backend::choose(state, ui, backend);
-                }
-            }
-            Command::SwitchTab => {
-                state.last_command = Some(command);
-                state.editor.switch();
-                code_view::switched(state, ui);
-            }
-            Command::ToggleGrid | Command::LargerGrid | Command::SmallerGrid => {
-                state.last_command = Some(command);
-                change_grid(state, ui.widgets(), command);
-            }
-            Command::OrphanedHandlers => {
-                state.last_command = Some(command);
-                orphans::open(state, ui);
-            }
-            Command::Recipes => {
-                state.last_command = Some(command);
-                recipe_dialog::open(state, ui);
-            }
-            Command::Preview => {
-                state.last_command = Some(command);
-                preview::open(state, ui);
-            }
-            Command::NewFormFromStruct => {
-                state.last_command = Some(command);
-                from_struct_dialog::open(state, ui);
-            }
-            Command::New => {
-                state.last_command = Some(command);
-                confirm_discard(state, ui, choose_new_project);
-            }
-            Command::NewFromTemplate => {
-                state.last_command = Some(command);
-                confirm_discard(state, ui, choose_template);
-            }
-            Command::Open => {
-                state.last_command = Some(command);
-                confirm_discard(state, ui, choose_project);
-            }
-            Command::Save => {
-                state.last_command = Some(command);
-                save(state, ui);
-            }
-            Command::Quit => {
-                state.last_command = Some(command);
-                // Like closing the window: ask to save unsaved changes, then end Chassis.
-                confirm_discard(state, ui, quit);
-            }
-            Command::Undo => {
-                state.last_command = Some(command);
-
-                if !code_view::undo(state, ui, command) {
-                    ui.undo(state);
-                    resource_commands::sync_history(state, ui);
-                }
-            }
-            Command::Redo => {
-                state.last_command = Some(command);
-
-                if !code_view::undo(state, ui, command) {
-                    ui.redo(state);
-                    resource_commands::sync_history(state, ui);
-                }
-            }
-            command if command.arrange().is_some() => {
-                state.last_command = Some(command);
-
-                if let Some(arrange) = command.arrange() {
-                    arrange_selection(state, ui, arrange);
-                }
-            }
-            command if history::handles(command) => {
-                history::run(state, ui, command);
-            }
-            command if structure::handles(command) => {
-                structure::run(state, ui, command);
-            }
-            command if layouts::handles(command) => {
-                layouts::run(state, ui, command);
-            }
-            command if resource_commands::handles(command) => {
-                resource_commands::run(state, ui, command);
-            }
-            _ => run_stub(state, ui.widgets(), command),
+        engine.on_action(action, move |state: &mut ChassisState, ui| {
+            run_command(state, ui, command);
         });
     }
 
@@ -1477,6 +1361,136 @@ pub fn arrange_selection(
     ui.push_command(edit, state);
     resource_commands::sync_history(state, ui);
     true
+}
+
+/// Runs a command, as its menu item, tool button, shortcut, or command palette entry does, and
+/// as the [command catalog](crate::commands::catalog) runs it by name.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `command` - The command.
+pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, command: Command) {
+    match command {
+        Command::ToggleInspector => {
+            state.last_command = Some(command);
+            workspace::toggle_inspector(ui.widgets(), &state.ids.workspace);
+        }
+        Command::ToggleOutput => {
+            state.last_command = Some(command);
+            // The output, not the search or the checks, shows when the pane opens again.
+            search::hide(state, ui.widgets());
+            checks_panel::hide(state, ui.widgets());
+            output_panel::toggle(ui.widgets(), &state.ids.workspace);
+        }
+        Command::FindInProject => {
+            state.last_command = Some(command);
+            checks_panel::hide(state, ui.widgets());
+            search::open(state, ui);
+        }
+        Command::CheckAccessibility => {
+            state.last_command = Some(command);
+            checks_panel::open(state, ui);
+        }
+        Command::Run => {
+            state.last_command = Some(command);
+            build::run(state, ui);
+        }
+        Command::Stop => {
+            state.last_command = Some(command);
+            build::stop(state);
+        }
+        Command::BackendSdl2 | Command::BackendSdl3 => {
+            state.last_command = Some(command);
+
+            if let Some(backend) = command.backend() {
+                build::backend::choose(state, ui, backend);
+            }
+        }
+        Command::SwitchTab => {
+            state.last_command = Some(command);
+            state.editor.switch();
+            code_view::switched(state, ui);
+        }
+        Command::ToggleGrid | Command::LargerGrid | Command::SmallerGrid => {
+            state.last_command = Some(command);
+            change_grid(state, ui.widgets(), command);
+        }
+        Command::OrphanedHandlers => {
+            state.last_command = Some(command);
+            orphans::open(state, ui);
+        }
+        Command::Recipes => {
+            state.last_command = Some(command);
+            recipe_dialog::open(state, ui);
+        }
+        Command::Preview => {
+            state.last_command = Some(command);
+            preview::open(state, ui);
+        }
+        Command::NewFormFromStruct => {
+            state.last_command = Some(command);
+            from_struct_dialog::open(state, ui);
+        }
+        Command::New => {
+            state.last_command = Some(command);
+            confirm_discard(state, ui, choose_new_project);
+        }
+        Command::NewFromTemplate => {
+            state.last_command = Some(command);
+            confirm_discard(state, ui, choose_template);
+        }
+        Command::Open => {
+            state.last_command = Some(command);
+            confirm_discard(state, ui, choose_project);
+        }
+        Command::Save => {
+            state.last_command = Some(command);
+            save(state, ui);
+        }
+        Command::Quit => {
+            state.last_command = Some(command);
+            // Like closing the window: ask to save unsaved changes, then end Chassis.
+            confirm_discard(state, ui, quit);
+        }
+        Command::Undo => {
+            state.last_command = Some(command);
+
+            if !code_view::undo(state, ui, command) {
+                ui.undo(state);
+                resource_commands::sync_history(state, ui);
+            }
+        }
+        Command::Redo => {
+            state.last_command = Some(command);
+
+            if !code_view::undo(state, ui, command) {
+                ui.redo(state);
+                resource_commands::sync_history(state, ui);
+            }
+        }
+        command if command.arrange().is_some() => {
+            state.last_command = Some(command);
+
+            if let Some(arrange) = command.arrange() {
+                arrange_selection(state, ui, arrange);
+            }
+        }
+        command if history::handles(command) => {
+            history::run(state, ui, command);
+        }
+        command if structure::handles(command) => {
+            structure::run(state, ui, command);
+        }
+        command if layouts::handles(command) => {
+            layouts::run(state, ui, command);
+        }
+        command if resource_commands::handles(command) => {
+            resource_commands::run(state, ui, command);
+        }
+        _ => run_stub(state, ui.widgets(), command),
+    }
 }
 
 /// Opens a resource in its editor, as a double-click in the project drawer does.  A form opens
