@@ -377,7 +377,8 @@ fn the_form_menu_holds_the_align_size_and_distribute_commands() {
             chassis::commands::MenuEntry::Separator
             | chassis::commands::MenuEntry::Recent
             | chassis::commands::MenuEntry::Languages
-            | chassis::commands::MenuEntry::EditorThemes => None,
+            | chassis::commands::MenuEntry::EditorThemes
+            | chassis::commands::MenuEntry::Assistant => None,
         })
         .collect();
 

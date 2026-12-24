@@ -27,7 +27,7 @@ ropey = { version = "1.6", default-features = false, features = ["simd"] }
 unicode-segmentation = "1"
 pushrod = { path = "..", version = "1.0.85", optional = true }
 pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.85", optional = true }
-log = { version = "0.4.8", optional = true }
+log = { version = "0.4.21", optional = true }
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
 

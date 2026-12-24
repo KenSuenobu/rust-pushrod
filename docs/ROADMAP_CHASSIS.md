@@ -2016,12 +2016,14 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Acceptance Criteria.**
 
-- Off by default; with default settings, listens on localhost only and rejects requests without the token
-- Tool calls run on the UI thread and never block painting
-- Works with Streamable HTTP and stdio
-- Turning it off disconnects clients at once
+- [x] Off by default; with default settings, listens on localhost only and rejects requests without the token
+- [x] Tool calls run on the UI thread and never block painting
+- [x] Works with Streamable HTTP and stdio
+- [x] Turning it off disconnects clients at once
 
 **Parallelism / Dependencies.** Not parallelizable. Chassis: 9.1 ([#312](https://github.com/KenSuenobu/rust-pushrod/issues/312)); Pushrod: Pushrod 1.13 [#78](https://github.com/KenSuenobu/rust-pushrod/issues/78) Custom application events with payloads
+
+**Status:** done (#313). `chassis/src/assistant/mod.rs` (`AssistantSettings`, `AssistantState`, `allow_connections`, `restore`, `connect`) and `chassis/src/assistant/server.rs` (`Server`, `serve_stdio`): **Tools ▸ Assistant ▸ Allow Connections** starts rmcp's Streamable HTTP server on `127.0.0.1`, on a free port (the last one is tried first), at `/mcp`, behind a random 64-digit bearer token; `chassis --mcp-stdio <project>` serves stdio. The server runs on its own thread with its own Tokio runtime and posts each tool call to the UI thread as a custom event. The tools are the command catalog's commands (9.1) until 9.3 to 9.6 add theirs. Settings are per user, in Chassis's `settings.json`. Tests in `chassis/tests/assistant.rs`. Docs: `pushrod-docs/docs/chassis/assistant.md`.
 
 **Technical Stack.** Rust, Pushrod, rmcp (the official Rust SDK for MCP)
 

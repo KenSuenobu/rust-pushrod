@@ -228,4 +228,36 @@ fn bad_arguments_and_unloadable_projects_fail_with_code_two() {
 
     assert_eq!(code, 0);
     assert!(out.contains("generate") && out.contains("check"));
+    assert!(out.contains("--mcp-stdio <PROJECT>"), "{out}");
+}
+
+#[test]
+fn mcp_stdio_names_the_project_for_the_window_to_open() {
+    assert_eq!(
+        chassis::cli::mcp_stdio_project(["chassis", "--mcp-stdio", "examples/chassis/hello"]),
+        Some(std::path::PathBuf::from("examples/chassis/hello"))
+    );
+    assert_eq!(
+        chassis::cli::mcp_stdio_project(["chassis", "--mcp-stdio=hello"]),
+        Some(std::path::PathBuf::from("hello"))
+    );
+    assert_eq!(
+        chassis::cli::mcp_stdio_project(["chassis", "check", "."]),
+        None
+    );
+    assert_eq!(
+        chassis::cli::mcp_stdio_project(["chassis", "--mcp-stdio"]),
+        None
+    );
+    assert_eq!(
+        chassis::cli::mcp_stdio_project(["chassis", "--mcp-stdio", "a", "check"]),
+        None,
+        "a subcommand can't come with it"
+    );
+
+    // The window serves it; the command-line generator says so.
+    let (code, _, err) = cli(&["chassis", "--mcp-stdio", "hello"]);
+
+    assert_eq!(code, 2);
+    assert!(err.contains("opens the Chassis window"), "{err}");
 }

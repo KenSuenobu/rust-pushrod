@@ -175,7 +175,7 @@ fn everything_applies(engine: &mut Engine<ChassisState>, state: &mut ChassisStat
 }
 
 #[test]
-fn the_menu_bar_has_the_seven_menus_in_order() {
+fn the_menu_bar_has_the_eight_menus_in_order() {
     let (mut engine, state) = start();
     let titles = engine
         .widgets()
@@ -189,7 +189,9 @@ fn the_menu_bar_has_the_seven_menus_in_order() {
 
     assert_eq!(
         titles,
-        ["File", "Edit", "View", "Form", "Project", "Run", "Help"]
+        [
+            "File", "Edit", "View", "Form", "Project", "Run", "Tools", "Help"
+        ]
     );
 }
 

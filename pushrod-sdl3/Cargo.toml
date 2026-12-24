@@ -19,7 +19,7 @@ path = "src/lib.rs"
 
 [dependencies]
 pushrod = { path = "..", version = "1.0.85" }
-log = "0.4.8"
+log = "0.4.21"
 imagesize = "0.15.0"
 
 [dependencies.sdl3]

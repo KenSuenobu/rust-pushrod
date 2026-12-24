@@ -115,6 +115,7 @@ use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use pushrod_widgets::tooltip::TooltipExt;
 
+use crate::assistant::{self, AssistantState};
 use crate::build::backend::Backend;
 use crate::build::{self, BuildState};
 use crate::code::handlers;
@@ -512,6 +513,8 @@ pub struct ChassisState {
     pub checks: ChecksState,
     /// The Code tab's link to rust-analyzer: completion, hover, and inline errors.
     pub intelligence: CodeIntelligence,
+    /// The AI assistant's MCP server, and **Tools ▸ Assistant ▸ Allow Connections**.
+    pub assistant: AssistantState,
 }
 
 impl ChassisState {
@@ -699,7 +702,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         }));
     }
 
-    let (menu_bar, recent_items, language_items, theme_items) =
+    let (menu_bar, recent_items, language_items, theme_items, assistant_item) =
         add_menu_bar(engine, width, &action_of);
     let toolbar = add_toolbar(engine, width, &action_of);
 
@@ -773,7 +776,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     // The undo stack holds changes to the project only, not typing in the dialogs' fields.
     engine.set_text_undo(false);
 
-    let state = ChassisState {
+    let mut state = ChassisState {
         ids: WindowIds {
             menu_bar,
             toolbar,
@@ -847,7 +850,10 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         search: SearchState::default(),
         checks: ChecksState::default(),
         intelligence: CodeIntelligence::new(engine.sender()),
+        assistant: AssistantState::new(engine.sender()),
     };
+
+    state.assistant.item = assistant_item;
 
     refresh(engine, &state);
 
@@ -898,6 +904,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     layouts::connect(engine);
     code_view::connect(engine, state.ids.code);
     intelligence::connect(engine, state.ids.code);
+    assistant::connect(engine, state.assistant.item);
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
@@ -1013,12 +1020,19 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 /// # Returns
 ///
 /// The menu bar's ID, the entries of **File ▸ Open Recent**, the entries of **View ▸
-/// Preview Language**, and the entries of **View ▸ Editor Theme**.
+/// Preview Language**, the entries of **View ▸ Editor Theme**, and **Tools ▸ Assistant ▸ Allow
+/// Connections**.
 fn add_menu_bar(
     engine: &mut Engine<ChassisState>,
     width: u32,
     action_of: &dyn Fn(Command) -> Option<ActionId>,
-) -> (WidgetId, Vec<WidgetId>, Vec<WidgetId>, Vec<WidgetId>) {
+) -> (
+    WidgetId,
+    Vec<WidgetId>,
+    Vec<WidgetId>,
+    Vec<WidgetId>,
+    Option<WidgetId>,
+) {
     let mut bar = MenuBar::new().size(width, BAR_HEIGHT);
 
     for (title, entries) in MENUS {
@@ -1038,6 +1052,7 @@ fn add_menu_bar(
                 MenuEntry::Recent => menu.item(settings::recent_item()),
                 MenuEntry::Languages => menu.item(language_menu::item()),
                 MenuEntry::EditorThemes => menu.item(theme_menu::item()),
+                MenuEntry::Assistant => menu.item(assistant::menu_item()),
                 MenuEntry::Separator => menu.separator(),
             };
         }
@@ -1057,6 +1072,7 @@ fn add_menu_bar(
     let mut recent = Vec::new();
     let mut languages = Vec::new();
     let mut themes = Vec::new();
+    let mut allow = None;
 
     for ((_, entries), menu) in MENUS.iter().zip(menus) {
         let items = engine
@@ -1084,12 +1100,15 @@ fn add_menu_bar(
                     // The same lookup as Preview Language's: the entries of an item's submenu.
                     themes = language_menu::entries(engine.widgets(), item);
                 }
+                MenuEntry::Assistant => {
+                    allow = assistant::allow_item(engine.widgets(), item);
+                }
                 MenuEntry::Separator => {}
             }
         }
     }
 
-    (bar, recent, languages, themes)
+    (bar, recent, languages, themes, allow)
 }
 
 /// Adds the toolbar and binds every button to its command's action.

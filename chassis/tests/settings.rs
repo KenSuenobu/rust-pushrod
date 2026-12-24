@@ -122,6 +122,36 @@ fn a_missing_file_gives_the_defaults_and_saving_creates_it() {
     assert_eq!(Settings::load_from(path).window, Some((900, 600)));
 }
 
+#[cfg(unix)]
+#[test]
+fn the_settings_file_is_readable_by_its_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("settings.json");
+    let temporary = dir.path().join("settings.json.tmp");
+
+    // An older file, and a temporary one left by a crash, both readable by everybody.
+    std::fs::write(&path, "{}").unwrap();
+    std::fs::write(&temporary, "{}").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    let mut settings = Settings::load_from(path.clone());
+
+    settings.assistant.token = Some("ab".repeat(32));
+    settings.save().unwrap();
+
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+
+    assert_eq!(mode, 0o600);
+    assert!(!temporary.exists());
+    assert_eq!(
+        Settings::load_from(path).assistant.token,
+        Some("ab".repeat(32))
+    );
+}
+
 #[test]
 fn settings_without_a_path_save_nothing() {
     assert!(Settings::default().save().is_ok());

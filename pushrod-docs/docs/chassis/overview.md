@@ -178,6 +178,7 @@ Chassis remembers how you left it, so restarting brings the same workspace back:
 - **The last project.** Chassis reopens it at start. If it was moved or deleted, Chassis starts empty and forgets it.
 - **Each project's form and tab.** A project opens with the form you had open and the Designer or Code tab you were on.
 - **The editor theme.** The Code tab's colors, chosen in **View ▸ Editor Theme** (see [Editor themes](./events-and-code.md#editor-themes)). This one is saved as soon as you choose it.
+- **The assistant settings.** Whether AI assistants may connect, where Chassis listens for them, and their token (see [Working with an AI assistant](./assistant.md#where-the-settings-live)). These are saved as soon as you change them.
 - **Recent projects.** **File ▸ Open Recent** lists the last eight projects you opened, newest first. Choose one to open it; like **Open**, it first asks to save unsaved changes. A project that can no longer be opened is dropped from the list.
 
 Chassis saves them when it closes (**File ▸ Quit** or the window's close button), in a file named `settings.json` in your configuration folder, never in the project:
@@ -245,6 +246,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **Form** | Bring to Front, Send to Back, Tab Order, Preview, [Check Accessibility](./designing-forms.md#accessibility-and-usability-checks), Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
 | **Project** | Generate Code, Check Project |
 | **Run** | Run, Stop |
+| **Tools** | Assistant ▸ Allow Connections (see [Working with an AI assistant](./assistant.md#letting-an-assistant-connect)) |
 | **Help** | About Chassis |
 
 Each menu item, its toolbar button, its keyboard shortcut (shown on the right of the menu item), and its entry in the command palette (**Ctrl+Shift+P**) run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). A command that does not apply is dimmed everywhere and its shortcut does nothing: **Save** needs an open project, **Cut** a selected widget. See [Keyboard shortcuts](keyboard-shortcuts.md) for every shortcut and when each command applies.
