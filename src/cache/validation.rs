@@ -22,7 +22,7 @@ use super::WidgetCache;
 use crate::error::{Error, Result};
 use crate::event::{EngineEvent, Event};
 use crate::form::validation::{
-    FormValidation, ValidationError, When, missing_check_message, missing_checks_error,
+    FormValidation, ValidationError, When, check_missing_text, missing_checks_error,
 };
 use crate::registry::PropertyValue;
 use crate::resource::Resources;
@@ -422,8 +422,8 @@ impl WidgetCache {
                 match validator.rule().unbound_name() {
                     Some(name) => ValidationError {
                         id,
-                        message: missing_check_message(name),
-                        summary: missing_check_message(name),
+                        message: check_missing_text(name),
+                        summary: check_missing_text(name),
                     },
                     None => ValidationError {
                         id,

@@ -4624,8 +4624,8 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] A program that uses the function compiles with a warning that names the date
-- [ ] A deprecation without a date fails the check
+- [x] A program that uses the function compiles with a warning that names the date
+- [x] A deprecation without a date fails the check
 
 ### Step 235: Data bindings in the inspector
 

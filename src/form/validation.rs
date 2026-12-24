@@ -52,7 +52,7 @@
 //! A [`Rule::Custom`] check is stored by name only.  Give its function before loading, with
 //! `Engine::register_check` (loading then fails, naming every check still missing), or bind it
 //! after loading, with [`FormValidation::bind_custom`].  A check with no function never accepts a
-//! value: its field shows [`missing_check_message`], the default button stays disabled, and the
+//! value: its field shows `Check "name" is missing`, the default button stays disabled, and the
 //! form's first check reports the missing names as an `EngineEvent::Error`.
 //!
 //! ```
@@ -259,8 +259,25 @@ pub type CustomCheck = Rc<dyn Fn(&str) -> bool>;
 /// # Returns
 ///
 /// Such as `Check "odd" is missing`.
-pub fn missing_check_message(name: &str) -> String {
+pub(crate) fn check_missing_text(name: &str) -> String {
     format!("Check {name:?} is missing")
+}
+
+/// Returns the text a field shows when one of its [`Rule::Custom`] checks has no function.
+///
+/// # Arguments
+///
+/// * `name` - The check's name.
+///
+/// # Returns
+///
+/// Such as `Check "odd" is missing`.
+#[deprecated(
+    since = "1.1.0",
+    note = "It is a detail of Pushrod's own forms and has no replacement. It will be removed after 2027-07-15."
+)]
+pub fn missing_check_message(name: &str) -> String {
+    check_missing_text(name)
 }
 
 /// Builds the error that reports a form's [`Rule::Custom`] checks with no function.
@@ -1366,7 +1383,10 @@ mod tests {
         assert!(!unbound.accepts("ab", None));
         assert!(!unbound.accepts("", None));
         assert_eq!(unbound.unbound_name(), Some("even"));
-        assert_eq!(missing_check_message("even"), "Check \"even\" is missing");
+        assert_eq!(check_missing_text("even"), "Check \"even\" is missing");
+        #[allow(deprecated)]
+        let old = missing_check_message("even");
+        assert_eq!(old, check_missing_text("even"));
     }
 
     #[test]
