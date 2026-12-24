@@ -431,12 +431,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          # `check_deprecations.py --base` reads the PR base's files with `git show`.
+          fetch-depth: 0
       - name: Every standard and extra widget module has a page
         run: python3 scripts/check_widget_pages.py
       - name: Tests of the deprecation check
         run: python3 scripts/test_check_deprecations.py
       - name: Every deprecation says since, why, and the date of its removal
         run: python3 scripts/check_deprecations.py
+      - name: A new deprecation is at least six months from removal
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/check_deprecations.py --base "${{ github.event.pull_request.base.sha }}"
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@stable

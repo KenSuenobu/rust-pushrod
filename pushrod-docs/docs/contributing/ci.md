@@ -99,7 +99,7 @@ Code security) and add **cargo-deny** to the required status checks for `main`.
 - no `note`, or a note that gives no reason or replacement, or
 - no removal date in the note, written `YYYY-MM-DD`.
 
-With `--base REF`, a deprecation that `REF` doesn't have is new, and its date must be at least six months from today. It also lists the deprecations whose date has passed: only those may be removed. This is [decision 4](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/decisions/0004-deprecate-wait-six-months-remove.md). The semver job still refuses every removal; it has to learn the rule before the first removal, in July 2027 at the earliest.
+With `--base REF`, a deprecation that `REF` doesn't have is new, and its date must be at least six months from today. On pull requests CI runs it this way, with the PR's base commit. It also lists the deprecations whose date has passed: only those may be removed. This is [decision 4](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/decisions/0004-deprecate-wait-six-months-remove.md). The semver job still refuses every removal; it has to learn the rule before the first removal, in July 2027 at the earliest.
 
 Run it, and its tests, locally:
 
