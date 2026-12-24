@@ -28,6 +28,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ### Examples, tests, and CI
 
+- [0] The Windows and Linux builds pass again after #223: its tests compile on Windows, and its folder check is marked as allowed [kenji]
 - [#989] `scripts/check_deprecations.py` fails CI for a `#[deprecated]` with no `since`, reason, or removal date, or a new one with a date less than six months away [kenji]
 - [0] The memory check (Miri) passes again: the translations test that writes a file is skipped there, like the others that do [kenji]
 
