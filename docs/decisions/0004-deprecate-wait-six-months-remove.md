@@ -28,7 +28,7 @@ Dead code isn't free: it is read, tested, documented, and worked around. Six mon
 ## What it costs
 
 - This departs from semantic versioning, so the documentation has to say it plainly. A `cargo update` can break the build of a program whose author ignored the warning, or who hasn't built it for six months.
-- Somebody has to remember the date. A check lists the deprecations whose date has passed ([#989](https://github.com/KenSuenobu/rust-pushrod/issues/989)).
+- Somebody has to remember the date. `scripts/check_deprecations.py` lists the deprecations whose date has passed ([#989](https://github.com/KenSuenobu/rust-pushrod/issues/989)).
 
 ## How hard it is to undo
 
@@ -36,5 +36,4 @@ Easy: a deprecation can be taken back at any time before the removal. Afterwards
 
 ## What doesn't match yet
 
-- `missing_check_message`, and the check that every deprecation has a date: [#989](https://github.com/KenSuenobu/rust-pushrod/issues/989).
 - `cargo semver-checks` refuses every removal in a minor release. It has to learn this rule before the first one, in July 2027 at the earliest.

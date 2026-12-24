@@ -38,8 +38,17 @@ def strip_code(line):
 def doc_block(lines, n):
     """Returns the /// lines directly above line n, skipping attributes."""
     i = n - 1
-    while i >= 0 and lines[i].strip().startswith("#["):
-        i -= 1
+    while i >= 0:
+        text = lines[i].strip()
+        if text.startswith("#["):
+            i -= 1
+        elif text.endswith(")]") and not text.startswith("///"):
+            # The end of an attribute rustfmt spread over several lines: skip back to its start.
+            while i >= 0 and not lines[i].strip().startswith("#["):
+                i -= 1
+            i -= 1
+        else:
+            break
     block = []
     while i >= 0 and lines[i].strip().startswith("///"):
         block.insert(0, lines[i].strip()[3:].strip())

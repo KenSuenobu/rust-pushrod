@@ -22,6 +22,7 @@ A change cannot merge while any job fails. The badge at the top of the
 | **cargo-deny** | Ubuntu | `cargo deny check advisories licenses bans sources` against [`deny.toml`](https://github.com/KenSuenobu/rust-pushrod/blob/main/deny.toml): a RustSec vulnerability or unmaintained crate, a license outside the allowed list, or a non-crates.io source fails; a yanked crate and a duplicate version warn (see [Supply chain](#supply-chain)) |
 | **Conformance** | the **Rust** job | `cargo test --workspace` includes `tests/conformance/`, which checks every guarantee in the [specifications](specs.md) |
 | **Semver checks** | Ubuntu | `cargo semver-checks` (through `obi1kenobi/cargo-semver-checks-action`) for `pushrod`, `pushrod-widgets`, and `pushrod-sdl2` against their latest release on crates.io (`pushrod-sdl3` joins them after its first release): a breaking change fails unless the version in `Cargo.toml` allows it. Between releases the version is one crates.io already has, so a change is checked as part of the next minor release (see [Stability and versioning](../stability-and-versioning.md)) |
+| **Documentation checks** | Ubuntu | `python3 scripts/check_widget_pages.py`, and `python3 scripts/check_deprecations.py` ([the deprecation check](#the-deprecation-check)) |
 | **Sample data** | Ubuntu | `python3 scripts/check_sample_data.py` |
 | **Release readiness** | Ubuntu | `python3 scripts/test_check_release.py`, `python3 scripts/test_prepare_release.py`, `python3 scripts/check_release.py` (matching versions, crates.io metadata, an `Unreleased` changelog section), on pull requests `check_release.py --base` (a change to code has a changelog entry, and a release has the right version), and `cargo publish --workspace --dry-run` (see [Changelog, Cargo metadata, and crates.io release](changelog-cargo-metadata-and-crates-io-release.md)) |
 
@@ -89,6 +90,23 @@ flowchart LR
 
 Maintainer steps outside the repository: turn on **private vulnerability reporting** (Settings,
 Code security) and add **cargo-deny** to the required status checks for `main`.
+
+## The deprecation check
+
+`scripts/check_deprecations.py` reads every `#[deprecated]` in the published crates (`pushrod`, `pushrod-widgets`, `pushrod-sdl2`, `pushrod-sdl3`) and fails, printing the file and line, when one has:
+
+- no `since = "X.Y.Z"`,
+- no `note`, or a note that gives no reason or replacement, or
+- no removal date in the note, written `YYYY-MM-DD`.
+
+With `--base REF`, a deprecation that `REF` doesn't have is new, and its date must be at least six months from today. On pull requests CI runs it this way, with the PR's base commit. It also lists the deprecations whose date has passed: only those may be removed. This is [decision 4](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/decisions/0004-deprecate-wait-six-months-remove.md). The semver job still refuses every removal; it has to learn the rule before the first removal, in July 2027 at the earliest.
+
+Run it, and its tests, locally:
+
+```bash
+python3 scripts/test_check_deprecations.py
+python3 scripts/check_deprecations.py
+```
 
 ## The sample-data check
 

@@ -24,9 +24,14 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#624] Chassis's Events tab writes common actions (show or close a form, message, property, action, URL) as Rust [kenji]
 - [#624] `Ui::open_url` opens a URL in the system browser from any callback [kenji]
 
+### Deprecated
+
+- [#989] `pushrod::form::validation::missing_check_message` is deprecated, has no replacement, and will be removed after 2027-07-15 [kenji]
+
 ### Examples, tests, and CI
 
 - [0] The Windows and Linux builds pass again after #223: its tests compile on Windows, and its folder check is marked as allowed [kenji]
+- [#989] `scripts/check_deprecations.py` fails CI for a `#[deprecated]` with no `since`, reason, or removal date, or a new one with a date less than six months away [kenji]
 - [0] The memory check (Miri) passes again: the translations test that writes a file is skipped there, like the others that do [kenji]
 
 ## [1.0.85] - 2026-12-23
