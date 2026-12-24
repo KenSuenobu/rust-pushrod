@@ -19,7 +19,7 @@ path = "src/lib.rs"
 
 [dependencies]
 pushrod = { path = "..", version = "1.0.85" }
-log = "0.4.8"
+log = "0.4.21"
 
 [build-dependencies]
 pushrod = { path = "..", version = "1.0.85" }

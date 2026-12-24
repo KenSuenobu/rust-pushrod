@@ -27,7 +27,7 @@ pushrod-icons = { path = "../../pushrod-icons", version = "0.1.0" }
 # Installs a logger so `RUST_LOG=pushrod=debug` shows what Pushrod is doing.
 env_logger = { version = "0.11", default-features = false }
 # Logs a window state file that cannot be read or written.
-log = "0.4.8"
+log = "0.4.21"
 
 [dev-dependencies]
 # The hand-written Showcase: the tour compares each page with its golden image.

@@ -229,17 +229,20 @@ fn write_owner_only(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
     {
+        // storage-check: allow (the settings live in the user's configuration folder, not a project)
         std::fs::create_dir_all(parent)?;
     }
 
     let temporary = path.with_extension("json.tmp");
 
     // A temporary file left by a crash may have wider permissions; `create_new` never reuses it.
+    // storage-check: allow (the settings live in the user's configuration folder, not a project)
     match std::fs::remove_file(&temporary) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
         _ => {}
     }
 
+    // storage-check: allow (the settings live in the user's configuration folder, not a project)
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -250,6 +253,7 @@ fn write_owner_only(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     file.sync_all()?;
     drop(file);
 
+    // storage-check: allow (the settings live in the user's configuration folder, not a project)
     std::fs::rename(&temporary, path)
 }
 

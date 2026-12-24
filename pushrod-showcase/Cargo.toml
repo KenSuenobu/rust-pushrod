@@ -28,7 +28,7 @@ pushrod-sdl3 = { path = "../pushrod-sdl3", version = "1.0.85", optional = true }
 # Installs a logger so `RUST_LOG=pushrod=debug` shows what Pushrod is doing.
 env_logger = { version = "0.11", default-features = false }
 # Logs a window state file that cannot be read or written.
-log = "0.4.8"
+log = "0.4.21"
 # PNG reading for the tour.
 png = "0.18"
 
