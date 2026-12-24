@@ -579,7 +579,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 240 | ⬜ [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) | 9.3 · `chassis` | ? | M | Assistant tools: read the project |
 | 241 | ⬜ [#315](https://github.com/KenSuenobu/rust-pushrod/issues/315) | 9.4 · `chassis` | ? | L | Assistant tools: edit forms and resources |
 | 242 | ⬜ [#316](https://github.com/KenSuenobu/rust-pushrod/issues/316) | 9.5 · `chassis` | ? | M | Assistant tools: events, handler code, and builds |
-| 243 | ⬜ [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) | 9.6 · `chassis` | ? | S | Assistant tool: a picture of the form |
+| 243 | ✅ [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) | 9.6 · `chassis` | ? | S | Assistant tool: a picture of the form |
 | 244 | ⬜ [#318](https://github.com/KenSuenobu/rust-pushrod/issues/318) | 9.7 · `chassis` | ? | L | Assistant activity, review mode, and safety |
 | 245 | ⬜ [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) | 9.8 · `chassis` | ? | M | Connect dialog and assistant guide |
 | 246 | ⬜ [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) | 9.10 · `chassis` | ? | M | Assistant settings: every check is configurable |

@@ -31,6 +31,9 @@
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
 //! so it needs neither the menu item nor the token.
 //!
+//! Two read-only tools, `view.render_form` and `view.render_widget`, return a picture of the form
+//! as a PNG; see the `tools_view` module.  They change nothing and leave no undo step.
+//!
 //! ```mermaid
 //! flowchart LR
 //!     menu[Tools ▸ Assistant ▸ Allow Connections] -->|on| start[Server::start on 127.0.0.1]
@@ -43,6 +46,7 @@
 //! ```
 
 pub mod server;
+mod tools_view;
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -431,10 +435,14 @@ fn run_tool(
     name: &str,
     arguments: &Value,
 ) -> ToolReply {
-    let result = Catalog::new()
-        .run(state, ui, name, arguments)
-        .map_err(|error| error.to_string())
-        .and_then(|outcome| serde_json::to_value(outcome).map_err(|error| error.to_string()));
+    let result = if tools_view::is_view_tool(name) {
+        tools_view::run(state, ui, name, arguments)
+    } else {
+        Catalog::new()
+            .run(state, ui, name, arguments)
+            .map_err(|error| error.to_string())
+            .and_then(|outcome| serde_json::to_value(outcome).map_err(|error| error.to_string()))
+    };
 
     app::refresh(ui, state);
     result

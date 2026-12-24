@@ -27,6 +27,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#224] Chassis chooses a project's backend, SDL2 or SDL3, next to Run [kenji]
 - [#312] Chassis's command catalog runs designer commands by name with JSON arguments [kenji]
 - [#313] Chassis serves MCP to AI assistants, local and token-protected, or over stdio [kenji]
+- [#317] Chassis's assistant can see a form: `view.render_form` and `view.render_widget` return a PNG [kenji]
 
 ### Deprecated
 

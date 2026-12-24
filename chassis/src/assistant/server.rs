@@ -70,6 +70,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
+use super::tools_view;
 use crate::commands::catalog::Catalog;
 
 /// The path the Streamable HTTP transport answers at, as in `http://127.0.0.1:47821/mcp`.
@@ -235,9 +236,7 @@ impl ServerHandler for Chassis {
         let arguments = request.arguments.map_or(Value::Null, Value::Object);
 
         match self.ask(request.name.into_owned(), arguments).await {
-            Some(Ok(result)) => {
-                Ok(CallToolResult::success(vec![ContentBlock::text(result.to_string())]).into())
-            }
+            Some(Ok(result)) => Ok(CallToolResult::success(content(result)).into()),
             Some(Err(message)) => {
                 Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into())
             }
@@ -249,22 +248,53 @@ impl ServerHandler for Chassis {
     }
 }
 
+/// Turns a tool's result into the content a client receives: the result as JSON text and, when
+/// it holds a [picture](tools_view::PNG_KEY), the picture as an image ahead of it, without its
+/// base64 repeated in the text.
+///
+/// # Arguments
+///
+/// * `result` - The result as JSON.
+///
+/// # Returns
+///
+/// The content blocks.
+fn content(mut result: Value) -> Vec<ContentBlock> {
+    let png = result
+        .as_object_mut()
+        .and_then(|object| object.remove(tools_view::PNG_KEY))
+        .and_then(|png| png.as_str().map(str::to_string));
+    let mut blocks = Vec::new();
+
+    if let Some(png) = png {
+        blocks.push(ContentBlock::image(png, "image/png"));
+    }
+
+    blocks.push(ContentBlock::text(result.to_string()));
+    blocks
+}
+
 /// Returns the tools the server advertises: one per command of the [command
-/// catalog](crate::commands::catalog), with its name, description, and argument schema.
+/// catalog](crate::commands::catalog), with its name, description, and argument schema, then
+/// the [view tools](tools_view).
 ///
 /// # Returns
 ///
 /// The tools, in the catalog's order.
 fn tools() -> Vec<Tool> {
-    Catalog::new()
-        .entries()
-        .iter()
-        .map(|entry| {
-            let schema = entry.schema.as_object().cloned().unwrap_or_default();
+    let catalog = Catalog::new();
+    let commands = catalog.entries().iter().map(|entry| {
+        let schema = entry.schema.as_object().cloned().unwrap_or_default();
 
-            Tool::new(entry.name.clone(), entry.description.clone(), schema)
-        })
-        .collect()
+        Tool::new(entry.name.clone(), entry.description.clone(), schema)
+    });
+    let views = tools_view::tools().into_iter().map(|tool| {
+        let schema = tool.schema.as_object().cloned().unwrap_or_default();
+
+        Tool::new(tool.name, tool.description, schema)
+    });
+
+    commands.chain(views).collect()
 }
 
 /// The Streamable HTTP server, listening on its own thread until [`Server::stop`] or until it
@@ -604,7 +634,10 @@ mod tests {
         let tools = tools();
         let catalog = Catalog::new();
 
-        assert_eq!(tools.len(), catalog.entries().len());
+        assert_eq!(
+            tools.len(),
+            catalog.entries().len() + tools_view::tools().len()
+        );
 
         for (tool, entry) in tools.iter().zip(catalog.entries()) {
             assert_eq!(tool.name, entry.name);
@@ -614,6 +647,31 @@ mod tests {
             );
             assert_eq!(tool.input_schema.get("type"), Some(&Value::from("object")));
         }
+    }
+
+    #[test]
+    fn the_view_tools_are_listed_after_the_commands() {
+        let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
+
+        assert!(names.ends_with(&[
+            tools_view::RENDER_FORM.to_string(),
+            tools_view::RENDER_WIDGET.to_string()
+        ]));
+    }
+
+    #[test]
+    fn a_picture_is_sent_as_an_image_and_not_as_text() {
+        let blocks = content(json!({"width": 2, "png": "AAAA"}));
+
+        assert_eq!(blocks.len(), 2);
+        assert!(matches!(blocks[0], ContentBlock::Image(_)));
+
+        let ContentBlock::Text(text) = &blocks[1] else {
+            panic!("the second block is text");
+        };
+
+        assert!(!text.text.contains("AAAA"));
+        assert_eq!(content(json!({"ok": true})).len(), 1);
     }
 
     #[test]
