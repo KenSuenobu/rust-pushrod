@@ -27,6 +27,10 @@
 //! The settings are per user: they are kept with Chassis's own [settings](crate::settings),
 //! never in the project, so opening someone else's project can't turn the connection on.
 //!
+//! The [read tools](tools_read) show the assistant the project: its forms and their widget trees,
+//! the widget types and properties that exist, the selection, the resources, and the build
+//! errors.  They change nothing.  The tools that edit are the [command catalog](Catalog)'s.
+//!
 //! `chassis --mcp-stdio <project>` opens the project and serves MCP on standard input and
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
 //! so it needs neither the menu item nor the token.
@@ -39,10 +43,12 @@
 //!     stdio[chassis --mcp-stdio project] --> serve[serve_stdio]
 //!     start --> call[Tool call posted to the UI thread]
 //!     serve --> call
+//!     call --> read[Read tools: look, never change]
 //!     call --> catalog[Command catalog: runs through undo]
 //! ```
 
 pub mod server;
+pub mod tools_read;
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -431,6 +437,11 @@ fn run_tool(
     name: &str,
     arguments: &Value,
 ) -> ToolReply {
+    // A read tool only looks, so it runs before anything that could change the project.
+    if let Some(reply) = tools_read::run(state, ui.widgets(), name, arguments) {
+        return reply;
+    }
+
     let result = Catalog::new()
         .run(state, ui, name, arguments)
         .map_err(|error| error.to_string())
