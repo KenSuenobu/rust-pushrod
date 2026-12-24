@@ -64,6 +64,10 @@
 //! ```
 
 use crate::api::{Anchor, Decoration, DecorationId, DecorationKind, GuardId};
+use crate::assist::{
+    AssistPopup, CompletionItem, CompletionList, CompletionRequested, HOVER_DELAY, HoverRequested,
+    Info, InfoKind, SignatureRequested, name_at, name_start,
+};
 use crate::buffer::EditError;
 use crate::command::{AppliedEdit, Command, EditorState};
 use crate::find::{FindOptions, FindState};
@@ -76,12 +80,13 @@ use crate::input::{
 };
 use crate::selection::Selection;
 use crate::style::{
-    BRACKET_OUTLINE_COLOR, CARET_WIDTH, CHAR_WIDTH_EM, COMPOSITION_UNDERLINE, CURRENT_LINE_COLOR,
-    DEFAULT_LINE_HEIGHT, DEFAULT_TAB_WIDTH, FIND_BUTTON, FIND_BUTTON_X, FIND_BUTTON_Y, FIND_COUNT,
-    FIND_FIELD, FIND_FONT_SIZE, FIND_HEIGHT, FIND_MARGIN, FIND_PREFILL_LIMIT, FIND_WIDTH,
-    GUARDED_COLOR, GUTTER_COLOR, HIGHLIGHT_COLOR, INSET, MATCH_OUTLINE_COLOR, NUMBER_COLOR,
-    NUMBER_FONT_SIZE, SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING, TOP_PADDING, code_font,
-    display_columns, expand_tabs,
+    BRACKET_OUTLINE_COLOR, CARET_WIDTH, CHAR_WIDTH_EM, COMPLETION_WIDTH, COMPOSITION_UNDERLINE,
+    CURRENT_LINE_COLOR, DEFAULT_LINE_HEIGHT, DEFAULT_TAB_WIDTH, DIAGNOSTIC_UNDERLINE, ERROR_COLOR,
+    FIND_BUTTON, FIND_BUTTON_X, FIND_BUTTON_Y, FIND_COUNT, FIND_FIELD, FIND_FONT_SIZE, FIND_HEIGHT,
+    FIND_MARGIN, FIND_PREFILL_LIMIT, FIND_WIDTH, GUARDED_COLOR, GUTTER_COLOR, HIGHLIGHT_COLOR,
+    INFO_LINES, INFO_WIDTH, INSET, MARKER_COLOR, MATCH_OUTLINE_COLOR, NUMBER_COLOR,
+    NUMBER_FONT_SIZE, POPUP_PADDING, SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING,
+    TOP_PADDING, WARNING_COLOR, code_font, display_columns, expand_tabs,
 };
 use crate::transaction::Transaction;
 use pushrod::cache::{CacheHint, WidgetCache};
@@ -165,6 +170,8 @@ pub struct EditorLine {
     matches: Vec<Range<usize>>,
     /// The byte columns of the brackets boxed: the one next to the caret and its partner.
     brackets: Vec<Range<usize>>,
+    /// The byte columns of the errors and warnings, each with the color of its underline.
+    underlines: Vec<(Range<usize>, Color)>,
 }
 
 impl EditorLine {
@@ -199,6 +206,7 @@ impl EditorLine {
             highlighted: Vec::new(),
             matches: Vec::new(),
             brackets: Vec::new(),
+            underlines: Vec::new(),
         };
 
         // Each line keeps a texture of its own, so changing one line never repaints another.
@@ -228,7 +236,8 @@ impl EditorLine {
             || self.guarded != look.guarded
             || self.highlighted != look.highlighted
             || self.matches != look.matches
-            || self.brackets != look.brackets;
+            || self.brackets != look.brackets
+            || self.underlines != look.underlines;
 
         self.index = Some(index);
         self.text = text;
@@ -244,6 +253,7 @@ impl EditorLine {
         self.highlighted = look.highlighted;
         self.matches = look.matches;
         self.brackets = look.brackets;
+        self.underlines = look.underlines;
 
         if changed {
             self.set_invalidated(true);
@@ -263,6 +273,7 @@ impl EditorLine {
             self.highlighted.clear();
             self.matches.clear();
             self.brackets.clear();
+            self.underlines.clear();
             self.set_invalidated(true);
         }
     }
@@ -371,6 +382,16 @@ impl EditorLine {
     pub fn bracket_columns(&self) -> &[Range<usize>] {
         &self.brackets
     }
+
+    /// Returns the byte columns of the errors and warnings underlined on the line.
+    ///
+    /// # Returns
+    ///
+    /// Each underlined range with its color (red for an error, amber for a warning); an empty
+    /// range is drawn one character wide.
+    pub fn underlined_columns(&self) -> &[(Range<usize>, Color)] {
+        &self.underlines
+    }
 }
 
 /// How a bound line is drawn, apart from its text.
@@ -400,6 +421,8 @@ struct LineLook {
     matches: Vec<Range<usize>>,
     /// The byte columns of the boxed brackets.
     brackets: Vec<Range<usize>>,
+    /// The byte columns of the errors and warnings, with their colors.
+    underlines: Vec<(Range<usize>, Color)>,
 }
 
 impl Widget for EditorLine {
@@ -424,7 +447,8 @@ impl Widget for EditorLine {
     /// Draws the line: a white background (the light band on the current line), the light gray
     /// band behind guarded text (not on the current line, whose band is drawn over it, as in the
     /// mockup), the pale band behind highlighted text, the text in
-    /// its syntax colors (black where it is plain) with its tabs expanded, the selection inverted (white on black), the input method's
+    /// its syntax colors (black where it is plain) with its tabs expanded, a straight red or
+    /// amber line under errors and warnings, the selection inverted (white on black), the input method's
     /// composition underlined at the caret, and the two-pixel caret. The text is never wrapped;
     /// what does not fit is cropped at the line's edges.
     ///
@@ -529,6 +553,27 @@ impl Widget for EditorLine {
             let x = x_at(p, from);
 
             p.text(Rect::new(x, 0, width, bounds.h), &text_style, color, &piece);
+        }
+
+        for (bytes, color) in &self.underlines {
+            let from = columns(bytes.start);
+            let to = columns(bytes.end).max(from + 1);
+            let x0 = x_at(p, from);
+            let x1 = if to > shown.chars().count() {
+                x0 + p.text_width(&text_style, " ").max(1) as i32 * (to - from) as i32
+            } else {
+                x_at(p, to)
+            };
+
+            p.fill_rect(
+                Rect::new(
+                    x0,
+                    bounds.h.saturating_sub(DIAGNOSTIC_UNDERLINE + 1) as i32,
+                    (x1 - x0).max(1) as u32,
+                    DIAGNOSTIC_UNDERLINE,
+                ),
+                *color,
+            );
         }
 
         if let (Some(selection), None) = (self.selection, &self.composition) {
@@ -715,6 +760,11 @@ pub struct CodeEditorParts {
     pub find_next: WidgetId,
     /// The find bar's close button: a `GlyphButton`.
     pub find_close: WidgetId,
+    /// The completion list: an [`AssistPopup`], hidden while closed.
+    pub completion: WidgetId,
+    /// The information popup (hover text and signatures): an [`AssistPopup`], hidden while
+    /// closed.
+    pub info: WidgetId,
 }
 
 /// Where the editor's parts go for its current size and content.
@@ -813,6 +863,13 @@ pub struct CodeEditor {
     /// Whether the boxed brackets must be found again at the next arrangement: the text, the
     /// caret, or the language changed.
     brackets_stale: bool,
+    /// The open completion list; `None` while it is closed.
+    completion: Option<CompletionList>,
+    /// The open information popup (hover text or a signature); `None` while it is closed.
+    info: Option<Info>,
+    /// The offset under the resting pointer, how long it has rested, and whether a
+    /// [`HoverRequested`] was posted for it; `None` while the pointer is not over the text.
+    hover: Option<(usize, Duration, bool)>,
 }
 
 /// A change made through the API, reported with engine events at the next arrangement.
@@ -922,6 +979,9 @@ impl CodeEditor {
             find_work: FindWork::default(),
             brackets: None,
             brackets_stale: true,
+            completion: None,
+            info: None,
+            hover: None,
         };
 
         editor.set_behavior(Behavior::FOCUSABLE);
@@ -1072,7 +1132,7 @@ impl CodeEditor {
     }
 
     /// Replaces the whole text, puts the caret at its start, and scrolls to the top.  Guarded
-    /// ranges, decorations, and the undo history are cleared.
+    /// ranges, decorations, and the undo history are cleared, and the popups closed.
     ///
     /// # Arguments
     ///
@@ -1088,6 +1148,8 @@ impl CodeEditor {
         self.widest = widest_line(text, self.tab_width);
         self.top = 0;
         self.scroll_x = 0;
+        self.completion = None;
+        self.info = None;
         self.request_arrange_parts();
     }
 
@@ -2210,7 +2272,9 @@ impl CodeEditor {
             .collect()
     }
 
-    /// Returns the lines with a gutter marker among some lines.
+    /// Returns the lines with a gutter marker among some lines, each with its marker's color.
+    /// A line with several markers shows the most serious: an error's, then a warning's, then
+    /// a plain one.
     ///
     /// # Arguments
     ///
@@ -2218,21 +2282,641 @@ impl CodeEditor {
     ///
     /// # Returns
     ///
-    /// The marked lines, in order, each once.
-    fn markers(&self, lines: Range<usize>) -> Vec<usize> {
+    /// The marked lines, in order, each once, with the color of its marker.
+    fn markers(&self, lines: Range<usize>) -> Vec<(usize, Color)> {
         let document = self.state.document();
-        let mut marked: Vec<usize> = self
+        let mut marked: Vec<(usize, u8, Color)> = self
             .state
             .decorations()
             .iter()
-            .filter(|decoration| decoration.kind == DecorationKind::GutterMarker)
-            .map(|decoration| document.line_of(decoration.range.start.min(document.len())))
-            .filter(|line| lines.contains(line))
+            .filter_map(|decoration| {
+                let (rank, color) = match decoration.kind {
+                    DecorationKind::ErrorMarker => (0, ERROR_COLOR),
+                    DecorationKind::WarningMarker => (1, WARNING_COLOR),
+                    DecorationKind::GutterMarker => (2, MARKER_COLOR),
+                    _ => return None,
+                };
+
+                Some((
+                    document.line_of(decoration.range.start.min(document.len())),
+                    rank,
+                    color,
+                ))
+            })
+            .filter(|(line, _, _)| lines.contains(line))
             .collect();
 
-        marked.sort_unstable();
-        marked.dedup();
+        marked.sort_unstable_by_key(|(line, rank, _)| (*line, *rank));
+        marked.dedup_by_key(|(line, _, _)| *line);
         marked
+            .into_iter()
+            .map(|(line, _, color)| (line, color))
+            .collect()
+    }
+
+    /// Returns the underlined parts of a line: its errors and warnings.
+    ///
+    /// # Arguments
+    ///
+    /// * `line` - The line, from zero.
+    ///
+    /// # Returns
+    ///
+    /// The underlined byte columns and the color of each line, warnings first so an error over
+    /// one is drawn on top. An empty range, or one that starts at the end of the line, is
+    /// returned empty; the line draws it one character wide.
+    fn line_underlines(&self, line: usize) -> Vec<(Range<usize>, Color)> {
+        let document = self.state.document();
+        let start = document.line_start(line);
+        let end = document.line_end(line);
+        let mut underlines: Vec<(Range<usize>, Color)> = self
+            .state
+            .decorations()
+            .iter()
+            .filter_map(|decoration| {
+                let color = match decoration.kind {
+                    DecorationKind::ErrorUnderline => ERROR_COLOR,
+                    DecorationKind::WarningUnderline => WARNING_COLOR,
+                    _ => return None,
+                };
+                let range = &decoration.range;
+
+                // A range that ends where the line starts, and is not empty, is the line before's.
+                if range.start > end
+                    || range.end < start
+                    || (range.end == start && range.start < start)
+                {
+                    return None;
+                }
+
+                Some((
+                    range.start.max(start) - start..range.end.min(end).max(start) - start,
+                    color,
+                ))
+            })
+            .collect();
+
+        underlines.sort_by_key(|(_, color)| *color == ERROR_COLOR);
+        underlines
+    }
+}
+
+/// Code assistance: the completion list, hover text, and signature help.  See the
+/// [`assist`](crate::assist) module.
+impl CodeEditor {
+    /// Opens the completion list below the word being typed at the caret, for a
+    /// [`CompletionRequested`].  The list shows the items that match what is typed between the
+    /// start of the word and the caret, and follows the typing.  Nothing opens when the caret
+    /// has since left the line of `offset`, no item matches, or `items` is empty; an open list
+    /// is replaced.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - The offset the completions were asked for, from the request.
+    /// * `items` - The completions, in the order to show them.
+    pub fn show_completions(&mut self, offset: usize, items: Vec<CompletionItem>) {
+        let document = self.state.document();
+        let caret = self.state.selection().caret();
+
+        self.completion = None;
+
+        if items.is_empty()
+            || offset > document.len()
+            || document.line_of(offset) != document.line_of(caret)
+            || caret < offset
+        {
+            self.request_arrange_parts();
+            return;
+        }
+
+        let (line_start, text) = self.caret_line();
+        let start = line_start + name_start(&text, caret - line_start);
+        let mut list = CompletionList::new(start, items);
+
+        list.filter(&text[start - line_start..caret - line_start]);
+
+        if !list.is_empty() {
+            self.completion = Some(list);
+        }
+
+        self.request_arrange_parts();
+    }
+
+    /// Closes the completion list.
+    pub fn close_completions(&mut self) {
+        if self.completion.take().is_some() {
+            self.request_arrange_parts();
+        }
+    }
+
+    /// Returns the completions the open list shows: those that match what is typed.
+    ///
+    /// # Returns
+    ///
+    /// The items, in order; empty while the list is closed.
+    pub fn completions(&self) -> Vec<&CompletionItem> {
+        self.completion
+            .as_ref()
+            .map_or_else(Vec::new, CompletionList::shown)
+    }
+
+    /// Returns the completion that Return or Tab would put in place.
+    ///
+    /// # Returns
+    ///
+    /// The chosen item; `None` while the list is closed.
+    pub fn selected_completion(&self) -> Option<&CompletionItem> {
+        self.completion.as_ref()?.selected()
+    }
+
+    /// Opens the information popup with some text: hover text for a [`HoverRequested`], or a
+    /// signature for a [`SignatureRequested`].  It is drawn above the line of `offset` (below
+    /// when there is no room), and replaces any popup open.  Empty text closes it.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - The offset it was asked for, from the request.
+    /// * `text` - What it says; at most [`INFO_LINES`] lines are shown.
+    /// * `kind` - What it shows, which decides when it closes.
+    pub fn show_info(&mut self, offset: usize, text: &str, kind: InfoKind) {
+        let text = text.trim();
+
+        self.info = (!text.is_empty() && offset <= self.state.document().len()).then(|| Info {
+            anchor: offset,
+            text: text.to_string(),
+            kind,
+        });
+        self.request_arrange_parts();
+    }
+
+    /// Closes the information popup.
+    pub fn hide_info(&mut self) {
+        if self.info.take().is_some() {
+            self.request_arrange_parts();
+        }
+    }
+
+    /// Returns what the information popup says.
+    ///
+    /// # Returns
+    ///
+    /// The text and what it shows; `None` while it is closed.
+    pub fn info(&self) -> Option<(&str, InfoKind)> {
+        self.info
+            .as_ref()
+            .map(|info| (info.text.as_str(), info.kind))
+    }
+
+    /// Returns the caret's line.
+    ///
+    /// # Returns
+    ///
+    /// The byte offset of its start and its text.
+    fn caret_line(&self) -> (usize, String) {
+        let document = self.state.document();
+        let line = document.line_of(self.state.selection().caret());
+
+        (document.line_start(line), document.line(line))
+    }
+
+    /// Closes both popups.
+    fn close_popups(&mut self) {
+        self.close_completions();
+        self.hide_info();
+    }
+
+    /// Keeps the popups in step with the text and the caret: the completion list follows what
+    /// is typed and closes when the caret leaves the word, and a signature closes when the
+    /// caret leaves the line or moves before where it was asked.
+    fn refresh_assist(&mut self) {
+        let caret = self.state.selection().caret();
+        let selected = !self.state.selection().is_empty();
+        let document = self.state.document();
+        let caret_line = document.line_of(caret);
+
+        if let Some(list) = &self.completion {
+            let start = list.start;
+            let (line_start, text) = self.caret_line();
+            let keep = !selected
+                && start >= line_start
+                && start <= caret
+                && document.line_of(start.min(document.len())) == caret_line
+                && name_start(&text, caret - line_start) + line_start == start;
+
+            if keep {
+                let typed = text[start - line_start..caret - line_start].to_string();
+
+                if let Some(list) = self.completion.as_mut() {
+                    if list.typed() != typed {
+                        list.filter(&typed);
+                    }
+
+                    if list.is_empty() {
+                        self.completion = None;
+                    }
+                }
+            } else {
+                self.completion = None;
+            }
+        }
+
+        if let Some(info) = &self.info
+            && info.kind == InfoKind::Signature
+            && (selected
+                || caret < info.anchor
+                || info.anchor > document.len()
+                || document.line_of(info.anchor) != caret_line)
+        {
+            self.info = None;
+        }
+
+        if let Some(info) = &self.info
+            && info.anchor > document.len()
+        {
+            self.info = None;
+        }
+    }
+
+    /// Handles a key that belongs to code assistance: Ctrl+Space asks for completions; while
+    /// the list is open, the arrows, Page Up and Page Down choose, Return and Tab put the choice
+    /// in place, and Escape closes it; Escape also closes the information popup.
+    ///
+    /// # Arguments
+    ///
+    /// * `key` - The key.
+    /// * `modifiers` - The modifier keys held.
+    /// * `ctx` - Queues the events.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the key was handled.
+    fn assist_key(&mut self, key: Key, modifiers: Modifiers, ctx: &mut EventCtx) -> bool {
+        if key == Key::Char(' ') && modifiers.contains(Modifiers::CTRL) {
+            self.request_completions(ctx);
+            return true;
+        }
+
+        let plain = !modifiers.intersects(Modifiers::CTRL | Modifiers::ALT | Modifiers::GUI);
+
+        if let Some(list) = self.completion.as_mut()
+            && plain
+        {
+            let page = crate::style::COMPLETION_ROWS as isize;
+
+            match key {
+                Key::Up => list.step(-1),
+                Key::Down => list.step(1),
+                Key::PageUp => list.step(-page),
+                Key::PageDown => list.step(page),
+                Key::Return | Key::KpEnter | Key::Tab if !modifiers.contains(Modifiers::SHIFT) => {
+                    self.accept_completion(ctx);
+                }
+                Key::Escape => self.completion = None,
+                _ => return false,
+            }
+
+            self.request_arrange_parts();
+            return true;
+        }
+
+        if key == Key::Escape && self.info.is_some() {
+            self.hide_info();
+            return true;
+        }
+
+        false
+    }
+
+    /// Posts a [`CompletionRequested`] for the caret.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - Queues the event.
+    fn request_completions(&mut self, ctx: &mut EventCtx) {
+        ctx.post(
+            EventTarget::ApplicationOnly,
+            CompletionRequested {
+                id: self.get_id(),
+                offset: self.state.selection().caret(),
+            },
+        );
+    }
+
+    /// Puts the chosen completion in place of the word being typed, as one edit the user made,
+    /// and closes the list.  An edit inside a guarded range is refused, as typing there is.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - Queues the events.
+    fn accept_completion(&mut self, ctx: &mut EventCtx) {
+        let Some(list) = self.completion.take() else {
+            return;
+        };
+        let Some(item) = list.selected().cloned() else {
+            return;
+        };
+        let caret = self.state.selection().caret();
+
+        self.state
+            .set_selection(Selection::new(list.start.min(caret), caret));
+        self.user_command(Command::Insert(item.insert), ctx);
+        self.request_arrange_parts();
+    }
+
+    /// Chooses and puts in place the completion under a click on the list.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - Where, in the editor's own coordinates.
+    /// * `ctx` - Queues the events.
+    fn click_completion(&mut self, at: Point, ctx: &mut EventCtx) {
+        let (Some(rect), _) = self.popup_rects() else {
+            return;
+        };
+        let row = (at.y - rect.y - 1).max(0) as usize / self.line_height.max(1) as usize;
+
+        if let Some(list) = self.completion.as_mut() {
+            list.select(list.first_row() + row);
+        }
+
+        self.accept_completion(ctx);
+    }
+
+    /// Asks for completions or a signature after the user typed: `.` and `::` ask for
+    /// completions, `(` and `,` for a signature, and `)` closes a signature.  Any typing closes
+    /// hover text.
+    ///
+    /// # Arguments
+    ///
+    /// * `typed` - What was typed.
+    /// * `ctx` - Queues the requests.
+    fn after_typing(&mut self, typed: &str, ctx: &mut EventCtx) {
+        if self
+            .info
+            .as_ref()
+            .is_some_and(|info| info.kind == InfoKind::Hover)
+        {
+            self.info = None;
+        }
+
+        let caret = self.state.selection().caret();
+        let (line_start, text) = self.caret_line();
+        let before = &text[..caret - line_start];
+
+        match typed.chars().last() {
+            Some('.') => self.request_completions(ctx),
+            Some(':') if before.ends_with("::") => self.request_completions(ctx),
+            Some('(' | ',') => ctx.post(
+                EventTarget::ApplicationOnly,
+                SignatureRequested {
+                    id: self.get_id(),
+                    offset: caret,
+                },
+            ),
+            Some(')')
+                if self
+                    .info
+                    .as_ref()
+                    .is_some_and(|info| info.kind == InfoKind::Signature) =>
+            {
+                self.info = None;
+            }
+            _ => {}
+        }
+
+        self.request_arrange_parts();
+    }
+
+    /// Follows the pointer over the text, for hover text: it starts resting over a name, and
+    /// hover text about another name closes.
+    ///
+    /// # Arguments
+    ///
+    /// * `at` - Where the pointer is, in the editor's own coordinates.
+    fn pointer_moved(&mut self, at: Point) {
+        let geometry = self.geometry();
+        let over_text = self.in_text(at) && at.x >= geometry.text_left;
+        let offset = over_text.then(|| self.offset_at(at));
+        let word = |offset: usize| self.word_at(offset);
+        let left_hover = self.info.as_ref().is_some_and(|info| {
+            let anchor = word(info.anchor);
+
+            info.kind == InfoKind::Hover
+                && offset.is_none_or(|offset| !(anchor.start..=anchor.end).contains(&offset))
+        });
+        let hover = match offset {
+            Some(offset) if !word(offset).is_empty() => {
+                let same = self
+                    .hover
+                    .is_some_and(|(rested, _, _)| word(rested) == word(offset));
+
+                if same {
+                    self.hover
+                } else {
+                    Some((offset, Duration::ZERO, false))
+                }
+            }
+            _ => None,
+        };
+
+        self.hover = hover;
+
+        if left_hover {
+            self.hide_info();
+        }
+    }
+
+    /// Finds the name around an offset of the document.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - A byte offset on a character boundary.
+    ///
+    /// # Returns
+    ///
+    /// The byte range of the name, empty when there is none.
+    fn word_at(&self, offset: usize) -> Range<usize> {
+        let document = self.state.document();
+        let offset = offset.min(document.len());
+        let line = document.line_of(offset);
+        let start = document.line_start(line);
+        let range = name_at(&document.line(line), offset - start);
+
+        start + range.start..start + range.end
+    }
+
+    /// Counts how long the pointer has rested, and posts a [`HoverRequested`] once it has
+    /// rested for [`HOVER_DELAY`] while the editor has the focus.
+    ///
+    /// # Arguments
+    ///
+    /// * `elapsed` - The time since the last tick.
+    /// * `ctx` - Queues the request.
+    fn rest_pointer(&mut self, elapsed: Duration, ctx: &mut EventCtx) {
+        let Some((offset, rested, posted)) = self.hover.as_mut() else {
+            return;
+        };
+
+        if *posted || !self.focused || self.dragging {
+            return;
+        }
+
+        *rested += elapsed;
+
+        if *rested >= HOVER_DELAY {
+            *posted = true;
+
+            let offset = *offset;
+
+            ctx.post(
+                EventTarget::ApplicationOnly,
+                HoverRequested {
+                    id: self.get_id(),
+                    offset,
+                },
+            );
+        }
+    }
+
+    /// Says whether a part is one of the popups.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The part.
+    ///
+    /// # Returns
+    ///
+    /// `true` for the completion list and the information popup.
+    fn is_popup_part(&self, id: WidgetId) -> bool {
+        ["popup:completion", "popup:info"]
+            .into_iter()
+            .any(|name| self.parts.get(name) == Some(id))
+    }
+
+    /// Returns where an offset is drawn, if its line is in view.
+    ///
+    /// # Arguments
+    ///
+    /// * `offset` - The byte offset.
+    ///
+    /// # Returns
+    ///
+    /// The left edge of the character there and the top of its line, in the editor's own
+    /// coordinates; `None` when the line is scrolled out of view.
+    fn offset_point(&self, offset: usize) -> Option<Point> {
+        let document = self.state.document();
+        let offset = offset.min(document.len());
+        let line = document.line_of(offset);
+
+        if line < self.top || line >= self.top + self.visible_lines() {
+            return None;
+        }
+
+        let prefix = document
+            .slice(document.line_start(line)..offset)
+            .unwrap_or_default();
+        let columns = display_columns(&prefix, self.tab_width);
+        let x = self.geometry().text_left + TEXT_PADDING - self.scroll_x as i32
+            + (columns as f32 * self.advance()).round() as i32;
+        let y = (INSET + TOP_PADDING + (line - self.top) as u32 * self.line_height) as i32;
+
+        Some(point(x, y))
+    }
+
+    /// Works out where the popups go: the completion list below the word being typed and the
+    /// information popup above the line it was asked for, each moved to the other side when
+    /// there is no room, and kept inside the editor.
+    ///
+    /// # Returns
+    ///
+    /// The completion list's rectangle and the information popup's, each `None` while it is
+    /// closed or its line is out of view.
+    fn popup_rects(&self) -> (Option<Rect>, Option<Rect>) {
+        let geometry = self.geometry();
+        let frame = self.get_size();
+        let right = (geometry.text_left + geometry.text_width as i32).max(1);
+        let bottom = geometry.text_bottom as i32;
+        let line = self.line_height as i32;
+        let fit_x = |x: i32, width: u32| x.min(right - width as i32).max(geometry.text_left);
+        let place = |anchor: Point, width: u32, height: u32, below: bool| {
+            let under = anchor.y + line;
+            let over = anchor.y - height as i32;
+            let y = match (below, under + height as i32 <= bottom, over >= 0) {
+                (true, true, _) | (false, true, false) => under,
+                (true, false, true) | (false, _, true) => over,
+                _ => under.min(bottom - height as i32).max(0),
+            };
+
+            Rect::new(fit_x(anchor.x, width), y, width, height)
+        };
+        let completion = self.completion.as_ref().and_then(|list| {
+            let anchor = self.offset_point(list.start)?;
+            let width = COMPLETION_WIDTH.min(frame.w.saturating_sub(geometry.gutter));
+            let height = list.rows() as u32 * self.line_height + 2;
+
+            Some(place(anchor, width, height, true))
+        });
+        let info = self.info.as_ref().and_then(|info| {
+            let anchor = self.offset_point(info.anchor)?;
+            let lines: Vec<&str> = info.text.lines().take(INFO_LINES).collect();
+            let longest = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0);
+            let width =
+                ((longest as f32 * self.advance()).ceil() as u32 + 2 * POPUP_PADDING as u32 + 2)
+                    .min(INFO_WIDTH)
+                    .min(geometry.text_width.max(1));
+            let height = lines.len().max(1) as u32 * self.line_height + 2;
+
+            Some(place(anchor, width, height, false))
+        });
+
+        (completion, info)
+    }
+
+    /// Fills the popups with what they show, and hides those that are closed or out of view.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the parts.
+    /// * `parts` - The editor's parts.
+    fn sync_popups(&self, cache: &mut WidgetCache, parts: &CodeEditorParts) {
+        let (completion_rect, info_rect) = self.popup_rects();
+        let font = self.font.clone();
+
+        if let Some(popup) = cache.get_as_mut::<AssistPopup>(parts.completion) {
+            let (rows, selected) = self.completion.as_ref().map_or((Vec::new(), None), |list| {
+                let rows = list
+                    .shown()
+                    .into_iter()
+                    .skip(list.first_row())
+                    .take(list.rows())
+                    .map(|item| (item.label.clone(), item.detail.clone()))
+                    .collect();
+
+                (rows, Some(list.selected_index() - list.first_row()))
+            });
+
+            popup.bind(rows, selected, font.clone(), self.line_height);
+        }
+
+        if let Some(popup) = cache.get_as_mut::<AssistPopup>(parts.info) {
+            let rows = self.info.as_ref().map_or_else(Vec::new, |info| {
+                info.text
+                    .lines()
+                    .take(INFO_LINES)
+                    .map(|line| (line.to_string(), String::new()))
+                    .collect()
+            });
+
+            popup.bind(rows, None, font, self.line_height);
+        }
+
+        for (id, rect) in [(parts.completion, completion_rect), (parts.info, info_rect)] {
+            if let Some(widget) = cache.get_mut(id)
+                && widget.is_hidden() != rect.is_none()
+            {
+                widget.set_hidden(rect.is_none());
+            }
+        }
     }
 }
 
@@ -2780,6 +3464,10 @@ impl CodeEditor {
     /// [`Propagation::Stop`] for the editor's keys and character keys (their text arrives as
     /// `TextEntered`); [`Propagation::Continue`] for the rest, such as Escape and Ctrl+Tab.
     fn on_key(&mut self, key: Key, modifiers: Modifiers, ctx: &mut EventCtx) -> Propagation {
+        if self.assist_key(key, modifiers, ctx) {
+            return Propagation::Stop;
+        }
+
         // Return in the editor is a new line: only the search field steps with it.
         match find_key(key, modifiers, self.find_open) {
             Some(FindKey::Next | FindKey::Previous)
@@ -2846,6 +3534,8 @@ impl CodeEditor {
     /// * `ctx` - The context: the modifiers held, and the events.
     fn on_press(&mut self, at: Point, count: u8, ctx: &mut EventCtx) {
         let offset = self.offset_at(at);
+
+        self.close_popups();
 
         match count {
             0 | 1 => {
@@ -3146,6 +3836,25 @@ impl Widget for CodeEditor {
         // never edit the text.
         if let Some(target) = event.widget_id()
             && target != self.get_id()
+            && self.is_popup_part(target)
+        {
+            if let Event::PointerPressed {
+                button: MouseButton::Left,
+                position,
+                ..
+            } = event
+                && self.parts.get("popup:completion") == Some(target)
+            {
+                let at = point(position.x - ctx.origin().x, position.y - ctx.origin().y);
+
+                self.click_completion(at, ctx);
+            }
+
+            return Propagation::Stop;
+        }
+
+        if let Some(target) = event.widget_id()
+            && target != self.get_id()
             && self.is_find_part(target)
         {
             return match event {
@@ -3168,6 +3877,7 @@ impl Widget for CodeEditor {
 
                 if !text.chars().all(char::is_control) {
                     self.user_command(Command::Type(text.clone()), ctx);
+                    self.after_typing(text, ctx);
                 } else {
                     self.request_arrange_parts();
                 }
@@ -3217,6 +3927,12 @@ impl Widget for CodeEditor {
                 self.user_select(Selection::new(anchor, offset), ctx);
                 Propagation::Stop
             }
+            Event::PointerMoved { position, .. } => {
+                let at = point(position.x - ctx.origin().x, position.y - ctx.origin().y);
+
+                self.pointer_moved(at);
+                Propagation::Continue
+            }
             Event::PointerReleased {
                 button: MouseButton::Left,
                 ..
@@ -3249,11 +3965,16 @@ impl Widget for CodeEditor {
                 self.focused = false;
                 self.dragging = false;
                 self.composition = None;
+                self.completion = None;
+                self.info = None;
+                self.hover = None;
                 self.set_invalidated(true);
                 self.request_arrange_parts();
                 Propagation::Continue
             }
             Event::Tick { elapsed } => {
+                self.rest_pointer(*elapsed, ctx);
+
                 if self.focused {
                     if self.effective_drawing_mode(ctx).is_outline() {
                         // No blinking in outline mode: the caret stays on.
@@ -3300,8 +4021,8 @@ impl Widget for CodeEditor {
 }
 
 impl Composite for CodeEditor {
-    /// Creates the line pool, then the gutter and the scroll bars (so they are drawn over the
-    /// lines).
+    /// Creates the line pool, then the gutter, the scroll bars, the find bar, and the popups
+    /// (so each is drawn over the ones before).
     ///
     /// # Arguments
     ///
@@ -3337,6 +4058,8 @@ impl Composite for CodeEditor {
             "find:close",
             GlyphButton::new('×').size(FIND_BUTTON, FIND_BUTTON),
         );
+        parts.add("popup:info", AssistPopup::new());
+        parts.add("popup:completion", AssistPopup::new());
     }
 
     /// Returns the editor's parts.
@@ -3383,6 +4106,7 @@ impl Composite for CodeEditor {
         let (vertical_moved, horizontal_moved) = std::mem::take(&mut self.bar_moved);
 
         self.sync_find(cache, &parts, ctx);
+        self.refresh_assist();
 
         if vertical_moved && let Some(bar) = cache.get_as::<ScrollBar>(parts.vertical) {
             self.top = (bar.get_value() * self.max_top() as f64).round() as usize;
@@ -3455,6 +4179,7 @@ impl Composite for CodeEditor {
                             highlighted: self.line_highlights(line),
                             matches: self.line_matches(line),
                             brackets: self.line_brackets(line),
+                            underlines: self.line_underlines(line),
                         },
                     );
                 }
@@ -3510,6 +4235,8 @@ impl Composite for CodeEditor {
             f64::from(self.content_width()),
             f64::from(HORIZONTAL_STEP_CHARS * self.char_width()),
         );
+
+        self.sync_popups(cache, &parts);
 
         if self.reported != (self.top, self.scroll_x) {
             self.reported = (self.top, self.scroll_x);
@@ -3636,6 +4363,14 @@ impl Composite for CodeEditor {
             }
         }
 
+        let (completion, info) = self.popup_rects();
+
+        for (name, rect) in [("popup:completion", completion), ("popup:info", info)] {
+            if let (Some(id), Some(rect)) = (self.parts.get(name), rect) {
+                placed.push((id, rect));
+            }
+        }
+
         placed
     }
 
@@ -3690,6 +4425,8 @@ impl TypedParts for CodeEditor {
             find_previous: self.parts.get("find:previous").unwrap_or(own),
             find_next: self.parts.get("find:next").unwrap_or(own),
             find_close: self.parts.get("find:close").unwrap_or(own),
+            completion: self.parts.get("popup:completion").unwrap_or(own),
+            info: self.parts.get("popup:info").unwrap_or(own),
         }
     }
 }

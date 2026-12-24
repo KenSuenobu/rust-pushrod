@@ -1352,11 +1352,13 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Acceptance Criteria.**
 
-- Completion and hover work in handler files
-- Errors appear inline while typing
-- Chassis works when rust-analyzer is absent
+- [x] Completion and hover work in handler files
+- [x] Errors appear inline while typing
+- [x] Chassis works when rust-analyzer is absent
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189)); Pushrod: Pushrod 11.8 [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) Chassis: Code editor API for the Chassis designer
+
+**Status:** done (#223). The Code tab runs rust-analyzer for the open project through the Language Server Protocol (`chassis/src/code/lsp.rs`, with `lsp-types`) and connects it to the editor (`chassis/src/code/intelligence.rs`): Ctrl+Space, `.` and `::` open a completion list, resting the pointer shows hover text, `(` and `,` show the signature, and errors and warnings are underlined (red, amber) with gutter markers, from new `DecorationKind`s in `chassis-code-editor`. The editor's popups and requests are generic (`chassis-code-editor/src/assist.rs`). Without rust-analyzer the status bar says so once and the Code tab works as before. Tests: `chassis/tests/code_intelligence.rs`, `chassis-code-editor/tests/assist.rs`, and the protocol tests in `lsp.rs`. Docs: `pushrod-docs/docs/chassis/events-and-code.md` (Code intelligence), `pushrod-docs/docs/chassis/code-editor-api.md` (Decorations, Code assistance).
 
 **Technical Stack.** Rust, lsp-types, rust-analyzer
 

@@ -15,6 +15,9 @@ The crate is called `pushrod-chassis` on crates.io; the program it installs is `
 it needs SDL2, SDL2_ttf, and SDL2_image, installed as the
 [installation guide](https://pushrod.nobudata.com/getting-started/installation) describes.
 
+For completion, hover text, and inline errors in the code editor, also install rust-analyzer
+(`rustup component add rust-analyzer`). It is optional: without it, Chassis works as before.
+
 Builds for Linux, macOS, and Windows that need nothing installed are attached to each
 [GitHub release](https://github.com/KenSuenobu/rust-pushrod/releases): unpack the archive and run
 `chassis` (`chassis.exe` on Windows).

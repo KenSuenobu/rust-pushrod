@@ -133,12 +133,18 @@ fn main() {
 
 ## Decorations
 
-`add_decoration(range, kind)` marks a range and returns a `DecorationId`. Use decorations to show which handlers belong to the selected control. There are two kinds:
+`add_decoration(range, kind)` marks a range and returns a `DecorationId`. Use decorations to show which handlers belong to the selected control, and where the code has errors and warnings. The kinds:
 
 | Kind | How it looks |
 |---|---|
 | `DecorationKind::Highlight` | A pale yellow band behind the range's text. |
 | `DecorationKind::GutterMarker` | A dark bar at the gutter's left edge, beside the line the range starts on. |
+| `DecorationKind::ErrorUnderline` | A straight red line, two pixels thick, under the range's text. An empty range is underlined one character wide. |
+| `DecorationKind::WarningUnderline` | The same line in amber. |
+| `DecorationKind::ErrorMarker` | A red bar at the gutter's left edge, beside the line the range starts on. |
+| `DecorationKind::WarningMarker` | The same bar in amber. |
+
+A line with several gutter markers shows the most serious: an error's, then a warning's, then a plain one. The lines are flat, like the rest of the editor: no wavy lines, no shadows.
 
 Decorations move with the text, like guards. `remove_decoration(id)` removes one, `clear_decorations()` removes all of them (for example, when the designer selects another control), and `decorations()` lists them.
 
@@ -167,6 +173,45 @@ fn main() {
         println!("bytes {:?} are read-only", blocked.range);
     });
     engine.on_text_change(editor, |_, _ui| println!("edited"));
+}
+```
+
+## Code assistance
+
+The editor shows completions, hover text, and signatures, but does not work them out: it asks the application, which may ask a language server. Chassis asks rust-analyzer; see [Events and code](./events-and-code.md#code-intelligence).
+
+| The user | The editor posts | Answer with |
+|---|---|---|
+| Presses **Ctrl+Space**, or types `.` or `::` | `CompletionRequested { id, offset }` | `show_completions(offset, items)` |
+| Rests the pointer on a name for `HOVER_DELAY` (0.6 s) while the editor has the focus | `HoverRequested { id, offset }` | `show_info(offset, text, InfoKind::Hover)` |
+| Types `(` or `,` | `SignatureRequested { id, offset }` | `show_info(offset, text, InfoKind::Signature)` |
+
+The requests are posted to the application only; register with `on_custom`. Leave a request unanswered when there is nothing to show.
+
+- **The completion list** opens below the word being typed: a white panel with a black border, each `CompletionItem`'s label in black and its detail in gray, the chosen one inverted, white on black. It shows eight rows and scrolls. Typing filters it (items whose label starts with what was typed, ignoring case; when none does, those that contain it). **Up** and **Down**, **Page Up** and **Page Down** choose; **Return**, **Tab**, or a click puts the item's `insert` text in place of the word; **Escape**, a character that cannot be part of a name, or moving the caret out of the word closes it. A guarded range refuses the completion as it refuses typing.
+- **The information popup** opens above the line it was asked for (below when there is no room), up to ten lines. Hover text closes when the pointer leaves the name, the text changes, or **Escape** is pressed. A signature stays while the caret is on the line after the place it was asked for, and closes when `)` is typed.
+
+`completions()`, `selected_completion()`, and `info()` say what is shown; `close_completions()` and `hide_info()` close the popups. Both are parts of the editor (`typed_parts().completion` and `typed_parts().info`, each an `AssistPopup`), hidden while closed.
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::{CodeEditor, CompletionItem, CompletionRequested};
+use pushrod::engine::Engine;
+use pushrod::geometry::size;
+
+fn main() {
+    let mut engine: Engine = Engine::new(size(620, 420), 60);
+
+    engine.add_widget(CodeEditor::from_text("let name = String::new();\nname.").size(580, 380));
+    engine.on_custom::<CompletionRequested, _>(|_, ui, _source, asked| {
+        if let Some(editor) = ui.widgets().get_as_mut::<CodeEditor>(asked.id) {
+            let items = vec![
+                CompletionItem::new("len").with_detail("fn(&self) -> usize"),
+                CompletionItem::new("push_str").with_detail("fn(&mut self, &str)"),
+            ];
+
+            editor.show_completions(asked.offset, items);
+        }
+    });
 }
 ```
 
