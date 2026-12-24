@@ -120,6 +120,7 @@ use crate::code::handlers;
 use crate::code::intelligence::{self, CodeIntelligence};
 use crate::code::orphans::{self, OrphanDialogIds, OrphanDialogState};
 use crate::code::recipe_dialog::{self, RecipeDialogIds, RecipeDialogState};
+use crate::code::theme_menu;
 use crate::code::view::{self as code_view, CodeState};
 use crate::commands::{self, CommandContext, CommandHost};
 pub use crate::commands::{Command, MENUS, MenuEntry, TOOLBAR};
@@ -502,6 +503,8 @@ pub struct ChassisState {
     /// The entries of **View ▸ Preview Language**, first to last: **Default Text**, then one
     /// per language.
     pub language_items: Vec<WidgetId>,
+    /// The entries of **View ▸ Editor Theme**, first to last, one per built-in theme.
+    pub theme_items: Vec<WidgetId>,
     /// The search panel's query and results.
     pub search: SearchState,
     /// The problems the checks panel lists.
@@ -678,7 +681,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         }));
     }
 
-    let (menu_bar, recent_items, language_items) = add_menu_bar(engine, width, &action_of);
+    let (menu_bar, recent_items, language_items, theme_items) =
+        add_menu_bar(engine, width, &action_of);
     let toolbar = add_toolbar(engine, width, &action_of);
 
     let workspace = workspace::build(engine);
@@ -821,6 +825,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         settings: Settings::default(),
         recent_items,
         language_items,
+        theme_items,
         search: SearchState::default(),
         checks: ChecksState::default(),
         intelligence: CodeIntelligence::new(engine.sender()),
@@ -847,6 +852,14 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
             if let Some(language) = language_menu::language_of(slot, &languages) {
                 set_preview_language(state, ui, language);
+            }
+        });
+    }
+
+    for (slot, &item) in state.theme_items.iter().enumerate() {
+        engine.on_activate(item, move |state: &mut ChassisState, ui| {
+            if let Some(theme) = theme_menu::theme_at(slot) {
+                code_view::set_editor_theme(state, ui, theme);
             }
         });
     }
@@ -1090,13 +1103,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 ///
 /// # Returns
 ///
-/// The menu bar's ID, the entries of **File ▸ Open Recent**, and the entries of **View ▸
-/// Preview Language**.
+/// The menu bar's ID, the entries of **File ▸ Open Recent**, the entries of **View ▸
+/// Preview Language**, and the entries of **View ▸ Editor Theme**.
 fn add_menu_bar(
     engine: &mut Engine<ChassisState>,
     width: u32,
     action_of: &dyn Fn(Command) -> Option<ActionId>,
-) -> (WidgetId, Vec<WidgetId>, Vec<WidgetId>) {
+) -> (WidgetId, Vec<WidgetId>, Vec<WidgetId>, Vec<WidgetId>) {
     let mut bar = MenuBar::new().size(width, BAR_HEIGHT);
 
     for (title, entries) in MENUS {
@@ -1115,6 +1128,7 @@ fn add_menu_bar(
                 }
                 MenuEntry::Recent => menu.item(settings::recent_item()),
                 MenuEntry::Languages => menu.item(language_menu::item()),
+                MenuEntry::EditorThemes => menu.item(theme_menu::item()),
                 MenuEntry::Separator => menu.separator(),
             };
         }
@@ -1133,6 +1147,7 @@ fn add_menu_bar(
 
     let mut recent = Vec::new();
     let mut languages = Vec::new();
+    let mut themes = Vec::new();
 
     for ((_, entries), menu) in MENUS.iter().zip(menus) {
         let items = engine
@@ -1156,12 +1171,16 @@ fn add_menu_bar(
                     languages = language_menu::entries(engine.widgets(), item);
                     language_menu::show(engine.widgets(), &languages, &[], None);
                 }
+                MenuEntry::EditorThemes => {
+                    // The same lookup as Preview Language's: the entries of an item's submenu.
+                    themes = language_menu::entries(engine.widgets(), item);
+                }
                 MenuEntry::Separator => {}
             }
         }
     }
 
-    (bar, recent, languages)
+    (bar, recent, languages, themes)
 }
 
 /// Adds the toolbar and binds every button to its command's action.
@@ -2240,9 +2259,9 @@ fn quit(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     ui.quit();
 }
 
-/// Restores the last session: the workspace's panes and, if the last project can still be
-/// opened, that project with its form and tab.  Run once after [`build()`], with the settings
-/// loaded into `state`.
+/// Restores the last session: the workspace's panes, the Code tab's editor theme, and, if the
+/// last project can still be opened, that project with its form and tab.  Run once after
+/// [`build()`], with the settings loaded into `state`.
 ///
 /// # Arguments
 ///
@@ -2254,6 +2273,7 @@ pub fn restore_session(state: &mut ChassisState, engine: &mut Engine<ChassisStat
     }
 
     show_recent(engine.widgets(), state);
+    code_view::apply_editor_theme(state, engine.widgets());
 
     let Some(last) = state.settings.last_project.clone() else {
         return;

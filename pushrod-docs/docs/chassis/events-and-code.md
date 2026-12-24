@@ -267,6 +267,43 @@ sequenceDiagram
     Code-->>You: underlines and gutter markers
 ```
 
+## Editor themes
+
+**View ▸ Editor Theme** chooses the colors of the Code tab's editor. Choosing a theme recolors the open Code tab at once: the file stays open, with its text, selection, and scroll position.
+
+| Theme | Colors |
+|---|---|
+| **Light** | Today's colors, from the mockups: black text on white, a light gray gutter, the selection inverted. The default. |
+| **Dark** | Light gray text on near black, the selection inverted. |
+| **High contrast** | White text on black, bright syntax colors, a yellow selection. |
+| **Dark+**, **Light+**, **Monokai**, **Solarized Dark**, **Solarized Light** | The colors of VS Code's themes of those names. |
+| **Darcula**, **IntelliJ Light** | The colors of IntelliJ IDEA's color schemes of those names. |
+
+A theme covers the syntax colors (keywords, strings, numbers, comments, function names, and types) and the editor's own colors: the background and text, the gutter and its line numbers, the current line, the selection, the caret, the outline of find matches, the box around matching brackets, and the shading of generated lines. Only the editor is themed: the rest of Chassis, the find bar's field and buttons, and the completion and hover popups keep Pushrod's look.
+
+Every theme is drawn flat, in Pushrod's style: plain colors and one-pixel outlines, with no gradients, shadows, or rounded corners. Where a VS Code theme uses a see-through color, it is blended over the background.
+
+**Contrast.** Dark and High contrast meet [WCAG 2](https://www.w3.org/TR/WCAG21/#contrast-minimum) level AA: at least 4.5:1 for text, line numbers, and selected text, and 3:1 for the outline of a find match. The VS Code and IntelliJ themes keep their own colors, even where they fall short. A theme that falls short is listed in the menu with **(low contrast)** after its name:
+
+| Theme | Falls short in |
+|---|---|
+| Light | Line numbers (the mockup's gray, 2.5:1) |
+| Solarized Dark | Line numbers, selection |
+| Solarized Light | Text, line numbers, selection |
+| Darcula | Line numbers, find matches |
+| IntelliJ Light | Line numbers, find matches |
+
+**Where it is kept.** The choice is saved at once in `settings.json`, in your configuration folder (see [Workspace settings](./overview.md#workspace-settings)), never in the project, and comes back when Chassis starts. A theme that does not exist (from a newer version of Chassis, say) draws Light.
+
+```mermaid
+flowchart LR
+    choose[View ▸ Editor Theme] --> recolor[Code tab redrawn in the theme]
+    choose --> save[settings.json, in the configuration folder]
+    start[Chassis starts] --> load[Read settings.json] --> recolor
+```
+
+**Credits.** Dark+, Light+, Monokai, Solarized Dark, and Solarized Light take their colors from Visual Studio Code (MIT); Darcula and IntelliJ Light from IntelliJ IDEA Community Edition (Apache-2.0). Only the colors are taken, and the names describe the color schemes; the source files and licenses are listed in `chassis-code-editor/THIRD_PARTY_NOTICES.md`.
+
 ## Undo and the clipboard
 
 While the Code tab is active, **Undo** and **Redo** work on the code, from the keys, the **Edit** menu, and the toolbar. Cut, Copy, Paste, Delete, and Select All work on the code with their usual keys; their **Edit** menu items act on widgets, so they are dimmed. Opening another form, or renaming a widget that has handlers, starts a new undo history for the code.
@@ -323,6 +360,12 @@ The Code tab lives in `chassis::code::view`:
 | `function_at`, `function_at_caret` | Find the function a line, or the caret, is in, and the widget it belongs to. |
 | `status_fields` | The status bar's fields. |
 | `edits`, `saved` | The edited files for Save, and what happens after it. |
+| `set_editor_theme` | Draws the Code tab in a theme, marks it in **View ▸ Editor Theme**, and saves it in the settings. |
+| `apply_editor_theme` | Draws the Code tab in the theme the settings name; `restore_session` runs it at start. |
+
+**View ▸ Editor Theme** lives in `chassis::code::theme_menu`: `item` builds the submenu, `label` adds **(low contrast)** to a theme below AA, `theme_of` and `theme_at` find a theme by its saved id or its entry, and `show` marks the theme drawn. The settings keep the theme's id as `editor_theme` (`Settings::editor_theme`).
+
+The themes themselves are in the code editor crate: `chassis_code_editor::EditorTheme` holds every color, `CodeEditor::set_editor_theme` applies one, `EditorTheme::contrast_shortfalls` checks it against AA, and `chassis_code_editor::themes` has the built-in ones (`themes::BUILT_IN`, `themes::find`).
 
 Code intelligence lives in `chassis::code::lsp`, the Language Server Protocol client, and `chassis::code::intelligence`, which connects it to the editor:
 

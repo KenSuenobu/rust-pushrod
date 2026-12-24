@@ -21,7 +21,9 @@
 //!   the inspector, and the output panel);
 //! * the **last project**, which Chassis reopens at start;
 //! * the **recent projects**, listed in **File ▸ Open Recent**, newest first;
-//! * for each project, the **form that was open** and the **active tab** (Designer or Code).
+//! * for each project, the **form that was open** and the **active tab** (Designer or Code);
+//! * the Code tab's **editor theme**, chosen in **View ▸ Editor Theme**
+//!   ([`theme_menu`](crate::code::theme_menu)).
 //!
 //! They live in a JSON file, `settings.json`, in the user's configuration directory
 //! ([`config_dir`]), never in the project:
@@ -126,6 +128,9 @@ pub struct Settings {
     pub recent: Vec<PathBuf>,
     /// The projects' settings, newest first, at most [`MAX_PROJECTS`].
     pub projects: Vec<(PathBuf, ProjectSettings)>,
+    /// The [id](chassis_code_editor::EditorTheme::id) of the Code tab's editor theme; `None` for
+    /// the default, Light. An id no built-in theme has is kept, and Light is drawn.
+    pub editor_theme: Option<String>,
 }
 
 /// Returns the folder the settings file lives in.
@@ -319,6 +324,11 @@ impl Settings {
             last_project: root.get("last_project").and_then(path_from),
             recent,
             projects,
+            editor_theme: root
+                .get("editor_theme")
+                .and_then(Value::as_str)
+                .filter(|id| !id.is_empty())
+                .map(str::to_string),
         })
     }
 
@@ -370,6 +380,10 @@ impl Settings {
 
         root.insert("recent".into(), Value::Array(recent));
         root.insert("projects".into(), Value::Array(projects));
+
+        if let Some(theme) = &self.editor_theme {
+            root.insert("editor_theme".into(), json!(theme));
+        }
 
         serde_json::to_string_pretty(&Value::Object(root)).unwrap_or_default()
     }

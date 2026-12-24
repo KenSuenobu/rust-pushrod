@@ -25,11 +25,16 @@
 //! Ctrl+Space, `.`, or `::` opens a completion list of the sample's names; resting the pointer on
 //! a name shows how often it is used; typing `(` shows the name of the call. `ids::NAME_FIELD`
 //! is underlined as an error and `retries` as a warning, each with a gutter marker.
+//!
+//! `--theme <id>` draws the editor, in the window or the screenshot, in a built-in theme:
+//! `light` (the default), `dark`, `high-contrast`, `dark-plus`, `light-plus`, `monokai`,
+//! `solarized-dark`, `solarized-light`, `darcula`, or `intellij-light`. An unknown id lists them
+//! and stops.
 
 use chassis_code_editor::{
     CodeEditor, CompletionItem, CompletionRequested, DecorationKind, EditorSelectionChanged,
     EditorTextChanged, FindChanged, HoverRequested, IndentUnit, InfoKind, RUST, Selection,
-    SignatureRequested, register_monospace,
+    SignatureRequested, register_monospace, themes,
 };
 use pushrod::action::{Action, StandardShortcut};
 use pushrod::backend::Backend;
@@ -271,6 +276,7 @@ fn build(engine: &mut Engine, highlight: bool, text: &str, save_path: PathBuf) -
 /// * `highlight` - Highlight the text as Rust.
 /// * `brackets` - Put the caret after the `{` on line 4, at the top of the file, so the bracket
 ///   pair is boxed.
+/// * `args` - The command line, for `--theme`.
 ///
 /// # Errors
 ///
@@ -280,6 +286,7 @@ fn screenshot(
     top: bool,
     highlight: bool,
     brackets: bool,
+    args: &[String],
 ) -> Result<(), pushrod::error::Error> {
     // SAFETY: called from the main thread before SDL starts, and nothing else reads these.
     unsafe {
@@ -295,6 +302,9 @@ fn screenshot(
     let window = size(WINDOW_W, WINDOW_H);
     let mut engine: Engine = Engine::new(window, 30);
     let editor = build(&mut engine, highlight, &sample_text(), default_save_path());
+
+    apply_theme(&mut engine, editor, args);
+
     let mut backend = Sdl2Backend::new(&WindowSettings::new("Code editor", window))?;
 
     backend.set_fonts(engine.fonts().clone());
@@ -327,8 +337,35 @@ fn screenshot(
     backend.save_screenshot(path)
 }
 
+/// Draws the editor in the theme `--theme <id>` names, if any.
+///
+/// # Arguments
+///
+/// * `engine` - The engine holding the editor.
+/// * `editor` - The editor.
+/// * `args` - The command line.
+///
+/// When the id is unknown, prints the built-in themes' ids and exits with status 2.
+fn apply_theme(engine: &mut Engine, editor: WidgetId, args: &[String]) {
+    let Some(at) = args.iter().position(|a| a == "--theme") else {
+        return;
+    };
+    let id = args.get(at + 1).map_or("", String::as_str);
+    let Some(theme) = themes::find(id) else {
+        let ids: Vec<&str> = themes::BUILT_IN.iter().map(|t| t.id).collect();
+
+        eprintln!("no theme \"{id}\"; the themes are {}", ids.join(", "));
+        std::process::exit(2);
+    };
+
+    if let Some(widget) = engine.widgets().get_as_mut::<CodeEditor>(editor) {
+        widget.set_editor_theme(theme);
+    }
+}
+
 /// Opens the editor window (on `--file <path>` if given), or saves a screenshot with
-/// `--screenshot <file.png>` (and optionally `--top`, `--plain`, and `--brackets`).
+/// `--screenshot <file.png>` (and optionally `--top`, `--plain`, and `--brackets`); either one
+/// in the theme `--theme <id>` names.
 ///
 /// # Errors
 ///
@@ -341,7 +378,13 @@ pub fn main() -> Result<(), pushrod::error::Error> {
 
         let flag = |name: &str| args.iter().any(|a| a == name);
 
-        return screenshot(path, flag("--top"), !flag("--plain"), flag("--brackets"));
+        return screenshot(
+            path,
+            flag("--top"),
+            !flag("--plain"),
+            flag("--brackets"),
+            &args,
+        );
     }
 
     let mut engine: Engine = Engine::new(size(WINDOW_W, WINDOW_H), 60);
@@ -359,6 +402,8 @@ pub fn main() -> Result<(), pushrod::error::Error> {
     };
 
     let editor = build(&mut engine, true, &text, path);
+
+    apply_theme(&mut engine, editor, &args);
 
     // Only in the window: the screenshots show the editor without the marked error and warning.
     assist(&mut engine, editor);

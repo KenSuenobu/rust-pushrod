@@ -1,19 +1,18 @@
 //! The gutter: the column of line numbers at the editor's left edge.
 //!
 //! The [`Gutter`] is one part of the [`CodeEditor`](crate::CodeEditor), with a texture of its
-//! own. It draws the numbers of the visible lines on a light gray background, the current line's
-//! number in black and the others in gray, with a gray line between it and the text, and a dark
-//! bar at its left edge beside each line with a gutter marker
+//! own. It draws, in the colors of the editor's [`EditorTheme`], the numbers
+//! of the visible lines on the gutter's background (a light gray in the default theme), the
+//! current line's number set apart (black) from the others (gray), with a line between it and the
+//! text, and a bar at its left edge beside each line with a gutter marker
 //! ([`DecorationKind::GutterMarker`](crate::DecorationKind::GutterMarker)), red for an error
 //! ([`DecorationKind::ErrorMarker`](crate::DecorationKind::ErrorMarker)) and amber for a warning
 //! ([`DecorationKind::WarningMarker`](crate::DecorationKind::WarningMarker)). It is repainted only
 //! when the first visible line, the current line, the markers, the line height, or the number
 //! of lines changes, so typing on a line repaints the line and not the gutter.
 
-use crate::style::{
-    GUTTER_COLOR, MARKER_WIDTH, NUMBER_COLOR, NUMBER_FONT_SIZE, SEPARATOR_COLOR, TOP_PADDING,
-    digits,
-};
+use crate::style::{MARKER_WIDTH, NUMBER_FONT_SIZE, TOP_PADDING, digits};
+use crate::theme::EditorTheme;
 use pushrod::cache::CacheHint;
 use pushrod::color::Color;
 use pushrod::font::Font;
@@ -78,6 +77,8 @@ pub struct Gutter {
     markers: Vec<usize>,
     /// The color of each marker in `markers`.
     marker_colors: Vec<Color>,
+    /// The colors of the background, the numbers, and the separator.
+    theme: EditorTheme,
 }
 
 impl Gutter {
@@ -100,6 +101,7 @@ impl Gutter {
             ),
             markers: Vec::new(),
             marker_colors: Vec::new(),
+            theme: crate::themes::LIGHT,
         };
 
         gutter.set_cache_hint(CacheHint::Own);
@@ -117,6 +119,8 @@ impl Gutter {
     /// * `font` - The font of the numbers.
     /// * `marked` - The visible lines with a gutter marker, from zero, in order, each with the
     ///   marker's color.
+    /// * `theme` - The colors of the background, the numbers, and the separator.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn bind(
         &mut self,
         first: usize,
@@ -125,6 +129,7 @@ impl Gutter {
         line_height: u32,
         font: Font,
         marked: Vec<(usize, Color)>,
+        theme: EditorTheme,
     ) {
         let (markers, marker_colors): (Vec<usize>, Vec<Color>) = marked.into_iter().unzip();
         let changed = self.first != first
@@ -133,10 +138,12 @@ impl Gutter {
             || self.line_height != line_height
             || self.font != font
             || self.markers != markers
-            || self.marker_colors != marker_colors;
+            || self.marker_colors != marker_colors
+            || self.theme != theme;
 
         self.markers = markers;
         self.marker_colors = marker_colors;
+        self.theme = theme;
 
         self.first = first;
         self.count = count;
@@ -220,10 +227,10 @@ impl Widget for Gutter {
         &mut self.core
     }
 
-    /// Draws the gray background, each visible line's number right-aligned (shown from one,
-    /// the current line's in black), a bar at the left edge beside each marked line (dark, red
-    /// for an error, amber for a warning), and
-    /// the separator along the right edge. A style set with
+    /// Draws, in the theme's colors, the background, each visible line's number right-aligned
+    /// (shown from one, the current line's in its own color), a bar at the left edge beside each
+    /// marked line (the marker color, red for an error, amber for a warning), and the separator
+    /// along the right edge. A style set with
     /// `set_style` replaces the background color.
     ///
     /// # Arguments
@@ -231,7 +238,7 @@ impl Widget for Gutter {
     /// * `p` - The painter, targeting the gutter.
     fn paint(&self, p: &mut dyn Painter) {
         let bounds = self.get_size();
-        let background = self.style().background.unwrap_or(GUTTER_COLOR);
+        let background = self.style().background.unwrap_or(self.theme.gutter);
 
         paint::fill(p, background);
 
@@ -244,9 +251,9 @@ impl Widget for Gutter {
             let width = p.text_width(&style, &number).max(1);
             let y = (TOP_PADDING + slot as u32 * self.line_height) as i32;
             let color = if self.current == Some(line) {
-                Color::BLACK
+                self.theme.current_line_number
             } else {
-                NUMBER_COLOR
+                self.theme.line_number
             };
 
             p.text(
@@ -271,6 +278,10 @@ impl Widget for Gutter {
 
         let x = bounds.w as i32 - 1;
 
-        p.line(point(x, 0), point(x, bounds.h as i32 - 1), SEPARATOR_COLOR);
+        p.line(
+            point(x, 0),
+            point(x, bounds.h as i32 - 1),
+            self.theme.gutter_separator,
+        );
     }
 }

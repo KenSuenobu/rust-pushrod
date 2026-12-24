@@ -46,6 +46,10 @@
 //!   handles the clipboard keys and Delete itself.
 //! * **Code intelligence**: completion, hover text, signature help, and errors and warnings
 //!   from rust-analyzer, when it is installed; see [`intelligence`].
+//! * **Editor themes**: **View ▸ Editor Theme** draws the editor in Light (the default), Dark,
+//!   High contrast, or the colors of a VS Code or IntelliJ theme ([`set_editor_theme`]; see
+//!   [`theme_menu`]).  The choice is kept in the user's settings and comes
+//!   back at the next start ([`apply_editor_theme`]).
 //!
 //! ```mermaid
 //! flowchart LR
@@ -61,7 +65,8 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use chassis_code_editor::{
-    CodeEditor, EditorSelectionChanged, EditorTextChanged, RUST, Selection, register_monospace,
+    CodeEditor, EditorSelectionChanged, EditorTextChanged, EditorTheme, RUST, Selection,
+    register_monospace,
 };
 use pushrod::cache::WidgetCache;
 use pushrod::engine::Engine;
@@ -72,6 +77,7 @@ use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::tab_view::TabView;
 
 use super::intelligence;
+use super::theme_menu;
 use crate::app::{self, ChassisState, STATUS_FIELDS};
 use crate::codegen::wiring::form_handler_names;
 use crate::commands::{Command, CommandHost};
@@ -1071,4 +1077,38 @@ pub fn clear(state: &mut ChassisState) {
     state.code.buffers.clear();
     state.code.guarded.clear();
     state.code.shown = None;
+}
+
+/// Draws every open Code tab in a theme and remembers it: the choice of **View ▸ Editor Theme**.
+/// The editors change at once, keeping their text, selection, and scroll position; the theme's
+/// id is saved in the user's settings (never in the project), and the menu marks it.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+/// * `theme` - The theme chosen.
+pub fn set_editor_theme(state: &mut ChassisState, host: &mut impl CommandHost, theme: EditorTheme) {
+    state.settings.editor_theme = Some(theme.id.to_string());
+    apply_editor_theme(state, host.widgets());
+
+    // Failing to save is not reported: the theme still changed, and quitting saves again.
+    let _ = state.settings.save();
+}
+
+/// Draws every open Code tab in the theme the settings name, and marks it in **View ▸ Editor
+/// Theme**.  Light is drawn when the settings name none, or a theme that does not exist.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `cache` - The widget cache.
+pub fn apply_editor_theme(state: &ChassisState, cache: &mut WidgetCache) {
+    let theme = theme_menu::theme_of(state.settings.editor_theme.as_deref());
+
+    if let Some(editor) = cache.get_as_mut::<CodeEditor>(state.ids.code) {
+        editor.set_editor_theme(theme);
+    }
+
+    theme_menu::show(cache, &state.theme_items, &theme);
 }

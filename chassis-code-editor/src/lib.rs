@@ -31,7 +31,9 @@
 //! mouse, the clipboard, and input methods as a code editor should (see the [`input`] module),
 //! and reports every edit and selection with its range. With a language set
 //! ([`CodeEditor::set_language`]) the visible lines are drawn in the colors of a
-//! [`HighlightTheme`], and Ctrl+F opens a find bar in the upper right ([`CodeEditor::open_find`]).
+//! [`HighlightTheme`]; an [`EditorTheme`] colors the whole editor, and the [`themes`] module has
+//! the built-in ones (Light, Dark, High contrast, and themes from VS Code and IntelliJ). Ctrl+F
+//! opens a find bar in the upper right ([`CodeEditor::open_find`]).
 //! The [`assist`] module adds a completion list, hover text, and signature help, which the
 //! application fills (Chassis asks rust-analyzer), and errors and warnings are drawn underlined
 //! with [decorations](DecorationKind::ErrorUnderline).
@@ -73,6 +75,10 @@ pub mod input;
 pub mod selection;
 #[cfg(feature = "view")]
 pub mod style;
+#[cfg(feature = "view")]
+pub mod theme;
+#[cfg(feature = "view")]
+pub mod themes;
 pub mod transaction;
 #[cfg(feature = "view")]
 pub mod view;
@@ -101,6 +107,8 @@ pub use input::{EditorSelectionChanged, EditorTextChanged, FindChanged, GuardedE
 pub use selection::Selection;
 #[cfg(feature = "view")]
 pub use style::{MONOSPACE_FAMILY, code_font, register_monospace};
+#[cfg(feature = "view")]
+pub use theme::EditorTheme;
 pub use transaction::{Change, Transaction};
 #[cfg(feature = "view")]
 pub use view::{CodeEditor, CodeEditorParts, EditorLine};
