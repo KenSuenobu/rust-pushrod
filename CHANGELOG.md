@@ -26,6 +26,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ### Examples, tests, and CI
 
+- [0] The Windows and Linux builds pass again after #223: its tests compile on Windows, and its folder check is marked as allowed [kenji]
 - [0] The memory check (Miri) passes again: the translations test that writes a file is skipped there, like the others that do [kenji]
 
 ## [1.0.85] - 2026-12-23

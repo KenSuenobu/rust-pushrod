@@ -15,6 +15,9 @@
 //! Tests for code intelligence in the Code tab: Chassis without rust-analyzer, and the
 //! server's answers shown in the editor, driven headless.
 
+// The stand-in server is a shell script, so the tests that use it, and what only they need, are for Unix.
+#![cfg_attr(not(unix), allow(dead_code, unused_imports))]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;

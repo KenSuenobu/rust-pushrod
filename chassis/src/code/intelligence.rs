@@ -202,6 +202,7 @@ pub fn sync(state: &mut ChassisState, host: &mut impl CommandHost) {
         .project
         .as_ref()
         .map(|project| project.root().to_path_buf())
+        // storage-check: allow (rust-analyzer reads a project folder on disk; there is none without one)
         .filter(|root| root.is_dir());
 
     if state.intelligence.root != root {
