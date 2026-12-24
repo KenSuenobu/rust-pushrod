@@ -487,6 +487,20 @@ fn list_events(state: &ChassisState, args: WidgetArgs) -> ToolReply {
     }))
 }
 
+/// Writes a project-relative path the way the tools give it: with `/` between its parts on
+/// every platform, so an assistant sees the same path on Windows as elsewhere.
+///
+/// # Arguments
+///
+/// * `path` - The path, relative to the project's folder.
+///
+/// # Returns
+///
+/// The path with `/` separators.
+fn slash_path(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
+}
+
 /// Writes a handler's body as the tools give it: without the braces, the blank lines at its
 /// ends, or the indentation every line shares.
 ///
@@ -588,7 +602,7 @@ fn get_handler(state: &ChassisState, args: HandlerArgs) -> ToolReply {
         "widget": args.widget,
         "event": event.info.name,
         "handler": event.handler,
-        "file": path.display().to_string(),
+        "file": slash_path(&path),
         "exists": false,
     });
 
@@ -762,7 +776,7 @@ fn set_handler(
         "event": event,
         "handler": handler,
         "created": created,
-        "file": path.display().to_string(),
+        "file": slash_path(&path),
         "line": function.as_ref().map(|f| f.line),
         "body": function
             .and_then(|f| f.body)
@@ -940,7 +954,7 @@ fn get_state_type(state: &ChassisState) -> ToolReply {
         return Ok(json!({
             "name": STATE_TYPE,
             "path": format!("crate::{STATE_TYPE}"),
-            "file": path.display().to_string(),
+            "file": slash_path(&path),
             "line": found.line,
             "definition": found.definition,
             "methods": found.methods,
