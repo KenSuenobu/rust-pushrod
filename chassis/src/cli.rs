@@ -30,6 +30,11 @@
 //!   check with no `check_<name>` function: the wiring names it, so the build would stop.  Saving
 //!   in Chassis adds a stub to fill in.
 //!
+//! `chassis --mcp-stdio <project>` opens the project in the Chassis window and serves MCP on
+//! standard input and output, for an AI assistant's client that launches Chassis itself (see
+//! [`assistant`](crate::assistant)).  The `chassis` command handles it, since it opens the
+//! window; [`mcp_stdio_project`] finds the project on its command line.
+//!
 //! `check` also prints the forms' [accessibility and usability
 //! problems](crate::designer::checks), one per line, as `accessibility: <form> ▸ <widget>:
 //! <message>`.  They are warnings: they do not change the exit code, since a form may leave one
@@ -57,11 +62,36 @@ pub const EXIT_FAILURE: i32 = 2;
 
 /// The command line of `chassis`.
 #[derive(Debug, Parser)]
-#[command(name = "chassis", about = "The Pushrod form designer's code generator")]
+#[command(
+    name = "chassis",
+    about = "The Pushrod form designer's code generator",
+    args_conflicts_with_subcommands = true
+)]
 pub struct Cli {
+    /// Opens the project in the Chassis window and serves MCP on standard input and output,
+    /// for an AI assistant's client that launches Chassis itself.
+    #[arg(long, value_name = "PROJECT")]
+    pub mcp_stdio: Option<PathBuf>,
     /// What to do.
     #[command(subcommand)]
-    pub command: Command,
+    pub command: Option<Command>,
+}
+
+/// Returns the project of `chassis --mcp-stdio <project>`.
+///
+/// # Arguments
+///
+/// * `args` - The arguments, starting with the program name.
+///
+/// # Returns
+///
+/// The project's directory; `None` for any other command line.
+pub fn mcp_stdio_project<I, T>(args: I) -> Option<PathBuf>
+where
+    I: IntoIterator<Item = T>,
+    T: Into<std::ffi::OsString> + Clone,
+{
+    Cli::try_parse_from(args).ok()?.mcp_stdio
 }
 
 /// The subcommands of `chassis`.
@@ -446,8 +476,23 @@ where
         }
     };
     let (dir, checking) = match cli.command {
-        Command::Generate { project } => (project, false),
-        Command::Check { project } => (project, true),
+        Some(Command::Generate { project }) => (project, false),
+        Some(Command::Check { project }) => (project, true),
+        None if cli.mcp_stdio.is_some() => {
+            let _ = writeln!(
+                err,
+                "--mcp-stdio opens the Chassis window: run it with the chassis command"
+            );
+            return EXIT_FAILURE;
+        }
+        None => {
+            let _ = writeln!(
+                err,
+                "chassis: name a subcommand (generate or check), or --mcp-stdio <project>; \
+                 see chassis --help"
+            );
+            return EXIT_FAILURE;
+        }
     };
     let project = match Project::load(&dir) {
         Ok(p) => p,

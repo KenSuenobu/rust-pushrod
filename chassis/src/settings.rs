@@ -23,7 +23,9 @@
 //! * the **recent projects**, listed in **File ▸ Open Recent**, newest first;
 //! * for each project, the **form that was open** and the **active tab** (Designer or Code);
 //! * the Code tab's **editor theme**, chosen in **View ▸ Editor Theme**
-//!   ([`theme_menu`](crate::code::theme_menu)).
+//!   ([`theme_menu`](crate::code::theme_menu));
+//! * the **assistant settings**: whether AI assistants may connect, and where, with their token
+//!   ([`assistant`](crate::assistant)).
 //!
 //! They live in a JSON file, `settings.json`, in the user's configuration directory
 //! ([`config_dir`]), never in the project:
@@ -58,6 +60,7 @@ use pushrod_widgets::menu::{Menu, MenuItem};
 use pushrod_widgets::split_view::SplitView;
 use serde_json::{Map, Value, json};
 
+use crate::assistant::AssistantSettings;
 use crate::editor_tabs::EditorTab;
 use crate::project::storage::{FolderStorage, ProjectStorage};
 use crate::workspace::{self, WorkspaceIds};
@@ -131,6 +134,8 @@ pub struct Settings {
     /// The [id](chassis_code_editor::EditorTheme::id) of the Code tab's editor theme; `None` for
     /// the default, Light. An id no built-in theme has is kept, and Light is drawn.
     pub editor_theme: Option<String>,
+    /// Whether AI assistants may connect, where Chassis listens for them, and their token.
+    pub assistant: AssistantSettings,
 }
 
 /// Returns the folder the settings file lives in.
@@ -329,6 +334,7 @@ impl Settings {
                 .and_then(Value::as_str)
                 .filter(|id| !id.is_empty())
                 .map(str::to_string),
+            assistant: AssistantSettings::from_json(root.get("assistant")),
         })
     }
 
@@ -384,6 +390,8 @@ impl Settings {
         if let Some(theme) = &self.editor_theme {
             root.insert("editor_theme".into(), json!(theme));
         }
+
+        root.insert("assistant".into(), self.assistant.to_json());
 
         serde_json::to_string_pretty(&Value::Object(root)).unwrap_or_default()
     }

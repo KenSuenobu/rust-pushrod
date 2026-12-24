@@ -635,6 +635,8 @@ The project defaults to the current directory. `generate` writes `src/generated/
 
 `check` also prints each form's [accessibility and usability problems](./designing-forms.md#accessibility-and-usability-checks) as warnings, one per line, such as `accessibility: ContactDialog ▸ SendButton: mnemonic Alt+S is also SaveButton's`. Warnings don't change the exit code.
 
+`chassis --mcp-stdio path/to/project` opens the project in the Chassis window and serves MCP on standard input and output, for an AI assistant's client that launches Chassis itself (see [Working with an AI assistant](./assistant.md#over-standard-input-and-output)). It can't be combined with `generate` or `check`.
+
 | Exit code | Meaning |
 |---|---|
 | `0` | Success; `check` found nothing. |

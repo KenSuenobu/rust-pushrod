@@ -58,6 +58,16 @@ lsp-types = "0.97"
 # (`src/commands/catalog.rs`).
 serde = { version = "1.0.228", features = ["derive"] }
 schemars = "1.2"
+# The MCP server that lets an AI assistant work on the open project (`src/assistant/`): rmcp's
+# Streamable HTTP and stdio transports, served by hyper on Tokio, on a thread of its own.
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
+tokio = { version = "1.55", features = ["rt", "net", "sync", "macros", "io-std", "io-util"] }
+hyper = { version = "1.13", features = ["server", "http1"] }
+hyper-util = { version = "0.1.22", features = ["tokio"] }
+http-body-util = "0.1.5"
+bytes = "1.12"
+# The assistant's random token.
+getrandom = "0.4.4"
 
 [dev-dependencies]
 # The golden-image test reads PNGs (through Pushrod's harness,

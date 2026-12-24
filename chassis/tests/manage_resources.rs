@@ -203,7 +203,8 @@ fn the_project_menu_lists_the_resource_commands() {
             chassis::commands::MenuEntry::Separator
             | chassis::commands::MenuEntry::Recent
             | chassis::commands::MenuEntry::Languages
-            | chassis::commands::MenuEntry::EditorThemes => None,
+            | chassis::commands::MenuEntry::EditorThemes
+            | chassis::commands::MenuEntry::Assistant => None,
         })
         .collect();
 

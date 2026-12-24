@@ -189,7 +189,9 @@ fn the_menu_bar_has_the_seven_menus_in_order() {
 
     assert_eq!(
         titles,
-        ["File", "Edit", "View", "Form", "Project", "Run", "Help"]
+        [
+            "File", "Edit", "View", "Form", "Project", "Run", "Tools", "Help"
+        ]
     );
 }
 

@@ -1,12 +1,81 @@
 ---
 sidebar_position: 8
 title: Working with an AI assistant
-description: Chassis's command catalog names every designer command, with typed arguments and a JSON schema, so an AI assistant, a script, or a test can run it with data, through undo, and see what changed.
+description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
 ---
 
 # Working with an AI assistant
 
-An AI assistant, a script, or a test can't click menus or drag widgets. To drive Chassis it has to call each command **by name, with data**, and know which arguments each command takes. The **command catalog** gives it that. The catalog is the base the assistant features build on: the MCP server and its tools come later, and they run their commands through it.
+An AI assistant, a script, or a test can't click menus or drag widgets. To drive Chassis it has to call each command **by name, with data**, and know which arguments each command takes. The **command catalog** gives it that. An assistant reaches the catalog through the **MCP server** inside Chassis: it talks to the running Chassis, not to the project's files behind its back, and you see and can undo every change it makes.
+
+## Letting an assistant connect
+
+**Tools ▸ Assistant ▸ Allow Connections** turns the MCP server on and off. It is off until you turn it on. While it is on, the menu item is checked and the status bar shows the address, such as:
+
+```text
+Assistants can connect at http://127.0.0.1:47821/mcp
+```
+
+With the default settings, Chassis:
+
+- **listens on this computer only**, on `127.0.0.1`, so no other computer can reach it;
+- takes a **free port** the first time, and tries the same port again next time, so the address stays the same;
+- answers at the path **`/mcp`**, with MCP's **Streamable HTTP** transport;
+- refuses every request without the **token**: a random string of 64 hexadecimal digits, made the first time you turn the server on and kept. A client sends it as the header `Authorization: Bearer <token>`. A request without it, or with another token, gets `401 Unauthorized`.
+
+Turning **Allow Connections** off closes every connection at once: a connected client's next request fails, and nothing listens any more. If the server can't start, for example because the port is taken, the item stays unchecked and the status bar says why.
+
+With Claude Code, for example, run this once in your project folder, with your address and token:
+
+```bash
+claude mcp add --transport http chassis http://127.0.0.1:47821/mcp --header "Authorization: Bearer <token>"
+```
+
+### Where the settings live
+
+The assistant settings are **yours, not the project's**. They are kept with Chassis's other settings in `settings.json`, in your configuration folder (see [Workspace settings](./overview.md#workspace-settings)), under `assistant`, and never in the project. Opening someone else's project can't turn the server on. Chassis remembers whether you left it on, and listens again when it next starts.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `allow_connections` | `false` | Chassis listens for assistants. **Allow Connections** sets it. |
+| `address` | `"127.0.0.1"` | The address to listen on. |
+| `port` | `0` | The port to listen on; `0` takes a free one. |
+| `require_token` | `true` | Requests must carry the token. |
+| `token` | made when first needed | The token. Until Chassis has a Connect dialog that shows it, read it from this file. |
+| `last_port` | the port taken last | Tried first next time, when `port` is `0`. |
+
+### Over standard input and output
+
+Some clients prefer to launch the server themselves. For them, run:
+
+```bash
+chassis --mcp-stdio path/to/project
+```
+
+Chassis opens the window with that project and serves MCP on standard input and output. Only the client that launched it can reach it, so it needs neither **Allow Connections** nor the token. It stops serving when the client closes standard input.
+
+### What the assistant sees
+
+When a client connects, Chassis gives it a short description of itself and of how Pushrod forms are made: widgets with types, names, positions, sizes, and properties, in containers that may have layouts, with events handled by Rust functions.
+
+Its **tools** are the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema. A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
+
+### How a tool call runs
+
+The server runs on its own thread. Each tool call is handed to the window, which runs it between frames, through the same undo history as the menus, and sends the result back. The window never waits for a client, so it goes on drawing while a request is out.
+
+```mermaid
+sequenceDiagram
+    participant Client as MCP client
+    participant Server as Server thread
+    participant Window as Chassis window
+    Client->>Server: tools/call, with the token
+    Server->>Server: check the token
+    Server->>Window: the tool call
+    Window->>Window: run the command between frames, through undo
+    Window-->>Server: what changed
+    Server-->>Client: the tool result
+```
 
 The catalog lists every designer command. Each one has:
 

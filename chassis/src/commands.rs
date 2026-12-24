@@ -685,14 +685,17 @@ pub enum MenuEntry {
     /// The **Editor Theme** submenu, which lists the Code tab's editor themes
     /// ([`theme_menu`](crate::code::theme_menu)).
     EditorThemes,
+    /// The **Assistant** submenu, whose **Allow Connections** lets AI assistants connect
+    /// ([`assistant`](crate::assistant)).
+    Assistant,
     /// A separator line.
     Separator,
 }
 
 /// The menu bar: each menu's title and its entries, left to right.
-pub const MENUS: [(&str, &[MenuEntry]); 7] = {
+pub const MENUS: [(&str, &[MenuEntry]); 8] = {
     use Command::*;
-    use MenuEntry::{EditorThemes, Item, Languages, Recent, Separator};
+    use MenuEntry::{Assistant, EditorThemes, Item, Languages, Recent, Separator};
 
     [
         (
@@ -802,6 +805,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(BackendSdl3),
             ],
         ),
+        ("Tools", &[Assistant]),
         ("Help", &[Item(About)]),
     ]
 };
