@@ -58,7 +58,7 @@ Chassis opens the window with that project and serves MCP on standard input and 
 
 When a client connects, Chassis gives it a short description of itself and of how Pushrod forms are made: widgets with types, names, positions, sizes, and properties, in containers that may have layouts, with events handled by Rust functions.
 
-Its **tools** are the [read tools](#reading-the-project), which only look, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema. A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
+Its **tools** are the [read tools](#reading-the-project), which only look, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema; and last two [picture tools](#pictures-of-the-form). A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
 
 ### How a tool call runs
 
@@ -283,6 +283,40 @@ Catalog::new().run_group(state, ui, "Add a Save button", &steps)?;
 - One **Edit ▸ Undo** takes the whole group back.
 - If a step fails, the steps before it are taken back, nothing is recorded, and the error names the step: `` step 2: `colour` is not a property of `SaveButton`; did you mean `color`? ``
 - A group can hold the edits (`form.create`, `form.add_widget`, `widget.set_property`) and `form.open`. Menu commands run on their own.
+
+## Pictures of the form
+
+A widget tree says what is on a form, not whether it looks right: overlapping widgets and awkward spacing show only in a picture. Two read-only tools return one as a PNG, in the tool result's image content. They change nothing, leave no undo step, and need no project to be saved first: the form is drawn as it is now, in the language the designer shows.
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `view.render_form` | `width`, `height`, `labels`, `selection`, `max_size` | The open form, drawn off-screen. |
+| `view.render_widget` | `name`, `max_size` | One widget's area. |
+
+| Argument | Meaning |
+|---|---|
+| `width`, `height` | Draw the form at this size, from 1 to 8192 pixels. Anchored widgets follow, as they do when the preview window is resized. The form's own size when left out. |
+| `labels` | `true` outlines every widget and writes its name on a badge (capitals; a name wider than the widget is cut short). The reply's `widgets` list gives each widget's `label` number, `name`, `type`, and rectangle (`x`, `y`, `width`, `height`, on the form). Off by default. |
+| `selection` | `true` marks the widgets selected in the designer with a heavy blue outline. Off by default. |
+| `max_size` | The longest side of the picture in pixels, from 16 to 4096; 1024 by default. A larger form is scaled down to fit, a smaller one is never scaled up. |
+| `name` | The widget's name on the open form, such as `OkButton`. A name that is wrong gets the closest one in the error. |
+
+The reply's text holds the picture's `width` and `height` in pixels, its `scale`, and the form's own size as `form_width` and `form_height`.
+
+```mermaid
+flowchart LR
+    call[view.render_form] --> build[Build the form as the preview does]
+    build --> size[Resize to width and height]
+    size --> draw[Draw off-screen at the scale max_size allows]
+    draw --> mark[Labels and selection marks]
+    mark --> png[PNG, with the widget list]
+```
+
+The picture is flat, in Pushrod's style: solid fills and plain outlines, with no bevels, gradients, shadows, glass, or rounded corners.
+
+:::note No text in the picture
+The assistant's connection draws with Pushrod's software rasterizer, which paints fills, outlines, lines, and dithers but not text or images. A widget's caption is not in the picture, and the badges spell widget names with a small built-in letter shape for that reason. To read a caption, use the widget's properties.
+:::
 
 ## Listing the catalog
 

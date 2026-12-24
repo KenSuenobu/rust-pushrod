@@ -2114,6 +2114,8 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Documentation.** `pushrod-docs/docs/chassis/assistant.md` ("Working with an AI assistant", Chassis group, update).
 
+**Status:** done (#317). `chassis/src/assistant/tools_view.rs`: `view.render_form` (`width`, `height`, `labels`, `selection`, `max_size`) and `view.render_widget` (`name`, `max_size`) build the form as the preview does, draw it off-screen with Pushrod's software rasterizer, and return a PNG as image content; labels are numbered badges with a widget list, because that rasterizer draws no text. Tests in `chassis/src/assistant/tools_view.rs`. Docs: `pushrod-docs/docs/chassis/assistant.md`.
+
 ### 9.7: Assistant activity, review mode, and safety
 
 *Issue [#318](https://github.com/KenSuenobu/rust-pushrod/issues/318) · Chassis v2*
