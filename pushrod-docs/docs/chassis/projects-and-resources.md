@@ -580,6 +580,8 @@ pub fn wire(engine: &mut Engine<AppState>, form: &FormHandle) {
 
 The converters its lines use, such as `convert::number_to_text`, are generated in `src/generated/convert.rs` while any form has bindings.
 
+The handlers that [common actions](./common-actions.md) write call `src/generated/common_actions.rs`, which is generated while any form's code uses it. Each form's wiring then starts with `super::common_actions::remember(engine, form);`.
+
 ## Try it
 
 ```bash

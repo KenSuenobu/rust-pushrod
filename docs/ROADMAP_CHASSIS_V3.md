@@ -2801,6 +2801,8 @@ flowchart LR
 
 **Issue:** [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) · `chassis:` · Complexity **M** · Parallel **N**
 
+**Status:** done (#624). A click on an Events tab row with no code, an empty handler, or a handler Chassis wrote opens the Action dialog (`chassis/src/inspector/action_dialog.rs`): show a form (modal or not), close this form (accepted or canceled), show a message, set a property (to a value or another property), run an action from the action list, or open a URL. Chassis writes the handler's body as short, commented Rust whose first line names the action (`chassis/src/inspector/behaviors.rs`); the form file does not change. A body changed by hand shows `edited in code` and is never overwritten. The handlers call the generated `src/generated/common_actions.rs`, which opens any form in a window of its own and records how it was closed, and each wiring tells it which form a window shows. Renaming a widget or form keeps Chassis's actions in step. Pushrod gains `Ui::open_url`. Handler generation lives in `behaviors.rs`; there is no `chassis/src/code/generate.rs`. Tests: `chassis/tests/common_actions.rs`. Docs: `pushrod-docs/docs/chassis/common-actions.md`, `events-and-code.md`, `projects-and-resources.md`. Mockup: `docs/mockups/22.4-1.png`.
+
 **Problem Statement.** Visual Basic succeeded partly because its language was easy. Rust isn't, and a beginner who wants a button to open a second form shouldn't have to learn closures and ownership first. Delphi's actions and LiveBindings showed that the common cases need no code at all.
 
 **Solution / Scope.**

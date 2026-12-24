@@ -46,6 +46,8 @@
 //!     close[F4 or the close button] --> collapse[Collapse or restore the pane]
 //! ```
 
+pub mod action_dialog;
+pub mod behaviors;
 pub mod bind_dialog;
 pub mod bindings;
 pub mod editors;

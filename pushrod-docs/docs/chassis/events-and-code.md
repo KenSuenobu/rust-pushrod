@@ -105,7 +105,8 @@ EVENTS  (dot = has code)
 ```
 
 - **A dot and the handler's name** mean the form's handler file has that handler. **`add...`** means it does not.
-- **Click a row** to open the handler in the Code tab, with the caret in its body. A row that says `add...` adds the handler first, exactly as a double-click does. See [Create or open a handler](#create-or-open-a-handler).
+- **Click a row** to open the handler in the Code tab, with the caret in its body. A row that says `add...`, an empty handler, or a handler Chassis wrote for a common action opens the **Action** dialog first: choose a [common action](./common-actions.md), or keep **Write the code myself** and press OK to add the handler, exactly as a double-click does. See [Create or open a handler](#create-or-open-a-handler).
+- **A common action shows after the handler's name**, such as `show form Settings, modal`, and a handler changed since shows `edited in code`. See [Common actions](./common-actions.md#written-by-chassis-or-edited-in-code).
 - **The tab's label counts the events with code**: `Events (2)` for the list above. With none, it reads `Events`. The count follows the code: adding a handler, undoing it, or deleting it changes the count.
 - **`!` marks a handler with errors** from the last build, with their number after its name: `!  Clicked   on_ok_button_clicked   1 error`. See [The error list](./getting-started.md#the-error-list).
 - **Events that share a registration method**, such as `FocusGained` and `FocusLost`, share one handler, so both rows show it once it exists.
@@ -118,7 +119,9 @@ flowchart LR
     select[Select a widget] --> list[Events tab: registry events and the file's handlers]
     list --> dot[Dot and handler name, or add...]
     list --> count[Events count on the tab label]
-    dot -->|click a row| open[Open or add the handler] --> code[Code tab]
+    dot -->|click a row| choose{No code, empty, or a common action?}
+    choose -->|yes| dialog[Action dialog] --> code[Code tab, or the action written]
+    choose -->|no| open[Open the handler] --> code
 ```
 
 ## The code indicator

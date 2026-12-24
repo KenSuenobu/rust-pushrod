@@ -31,6 +31,8 @@
 //! * **Bindings follow.**  The property bindings Chassis wrote name the new constant
 //!   ([`bindings::rename`]); a binding line changed by hand keeps the old one, so the status bar
 //!   says where and the build stops.
+//! * **Common actions follow.**  The handlers Chassis wrote in the Events tab name the new
+//!   widget ([`behaviors::rename_widget`]); a handler changed by hand keeps the old name.
 //! * **The numeric ID never changes.**  The inspector's details line shows it.
 //!
 //! ```mermaid
@@ -63,8 +65,8 @@ use crate::codegen::wiring::{Wiring, handler_names};
 use crate::designer::history::subtree;
 use crate::designer::placement;
 use crate::designer::selection;
-use crate::inspector::bindings;
 use crate::inspector::grid::Snapshot;
+use crate::inspector::{behaviors, bindings};
 use crate::project::form_module;
 use crate::project::handlers::{first_use, scan_functions};
 use crate::project::resources::ResourceError;
@@ -411,6 +413,11 @@ impl RenameWidget {
             to.and_then(|name| constant_name(name).ok()),
         ) {
             renamed = bindings::rename(&renamed, &old, &new);
+        }
+
+        // So do the common actions Chassis wrote in the Events tab.
+        if let (Some(old), Some(new)) = (from, to) {
+            renamed = behaviors::rename_widget(&renamed, &form_module(&form.name), old, new);
         }
 
         if renamed != code {

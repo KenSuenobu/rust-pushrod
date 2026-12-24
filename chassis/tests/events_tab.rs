@@ -312,10 +312,33 @@ fn a_click_on_a_row_opens_or_adds_its_handler() {
         .position(|row| row.contains("Clicked"))
         .unwrap();
 
+    // An event with no code offers its common actions first; OK keeps "Write the code myself".
     f.click_row(row);
+
+    let dialog = f.state.ids.action_dialog;
+
+    assert_eq!(f.engine.widgets().top_modal(), Some(dialog.root));
+
+    let ok = f.engine.widgets().absolute_origin(dialog.ok);
+    let extent = f.engine.widgets().get(dialog.ok).unwrap().get_size();
+
+    f.click(point(
+        ok.x + extent.w as i32 / 2,
+        ok.y + extent.h as i32 / 2,
+    ));
     assert_eq!(f.state.editor.active(), EditorTab::Code);
     assert!(f.code().contains("pub fn on_ok_button_clicked("));
     assert_eq!(f.label(), "Events (1)");
+
+    // A handler with code of its own opens at once.
+    // Typed with the caret in the handler's body, where opening it left it.
+    f.engine
+        .dispatch(InputEvent::Text("println!(\"ok\");".into()), &mut f.state);
+    f.settle();
+    assert!(f.code().contains("println!(\"ok\");"));
+    f.click_row(row);
+    assert_eq!(f.engine.widgets().top_modal(), None);
+    assert_eq!(f.state.editor.active(), EditorTab::Code);
 }
 
 #[test]

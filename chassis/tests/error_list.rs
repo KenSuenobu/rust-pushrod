@@ -175,6 +175,8 @@ fn an_event_with_errors_is_marked() {
         handler: "on_ok_button_clicked".to_string(),
         has_code: true,
         errors,
+        note: String::new(),
+        takes_action: false,
     };
 
     assert_eq!(row(0).text(), "•  Clicked   on_ok_button_clicked");

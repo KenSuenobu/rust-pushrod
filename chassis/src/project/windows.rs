@@ -203,7 +203,7 @@ pub fn windows_path() -> PathBuf {
 /// # Returns
 ///
 /// `../../<resource file>`, with forward slashes.
-fn include_path(project: &Project) -> String {
+pub(crate) fn include_path(project: &Project) -> String {
     let rel = project
         .resource_path()
         .and_then(|p| p.strip_prefix(project.root()).ok())
