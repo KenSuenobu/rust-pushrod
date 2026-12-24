@@ -576,7 +576,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 237 | ✅ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | S | Backend choice: SDL2 or SDL3 |
 | 238 | ✅ [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | 9.1 · `chassis` | ? | L | Command catalog: every designer command by name, with typed arguments |
 | 239 | ✅ [#313](https://github.com/KenSuenobu/rust-pushrod/issues/313) | 9.2 · `chassis` | ? | L | MCP server inside Chassis |
-| 240 | ⬜ [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) | 9.3 · `chassis` | ? | M | Assistant tools: read the project |
+| 240 | ✅ [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) | 9.3 · `chassis` | ? | M | Assistant tools: read the project |
 | 241 | ⬜ [#315](https://github.com/KenSuenobu/rust-pushrod/issues/315) | 9.4 · `chassis` | ? | L | Assistant tools: edit forms and resources |
 | 242 | ⬜ [#316](https://github.com/KenSuenobu/rust-pushrod/issues/316) | 9.5 · `chassis` | ? | M | Assistant tools: events, handler code, and builds |
 | 243 | ⬜ [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) | 9.6 · `chassis` | ? | S | Assistant tool: a picture of the form |

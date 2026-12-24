@@ -61,7 +61,9 @@ use pushrod::engine::Sender;
 use pushrod::event::EventTarget;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
+    ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
+    ServerConfig, Tool,
 };
 use rmcp::service::RequestContext;
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
@@ -70,6 +72,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
+use crate::assistant::tools_read;
 use crate::commands::catalog::Catalog;
 
 /// The path the Streamable HTTP transport answers at, as in `http://127.0.0.1:47821/mcp`.
@@ -176,9 +179,14 @@ impl ServerHandler for Chassis {
     ///
     /// The server's configuration, sent as the answer to `initialize`.
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources()
+                .build(),
+        )
+        .with_server_info(Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION")))
+        .with_instructions(INSTRUCTIONS)
     }
 
     /// Lists every tool.
@@ -212,6 +220,84 @@ impl ServerHandler for Chassis {
         self.tools.iter().find(|tool| tool.name == name).cloned()
     }
 
+    /// Lists the MCP resources: the project, forms, widget types, selection, resources, and build
+    /// errors that the read tools show, at `chassis://` addresses.
+    ///
+    /// # Arguments
+    ///
+    /// * `_request` - The page asked for; the list is always whole.
+    /// * `_context` - The request's context.
+    ///
+    /// # Returns
+    ///
+    /// The resources.
+    ///
+    /// # Errors
+    ///
+    /// An internal error when the window closed before answering.
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        let list = self
+            .ask("resources/list".into(), Value::Null)
+            .await
+            .ok_or_else(closed)?
+            .map_err(|message| ErrorData::internal_error(message, None))?;
+        let resources = list
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|item| {
+                let text = |key: &str| item.get(key)?.as_str().map(str::to_string);
+
+                Some(
+                    Resource::new(text("uri")?, text("name")?)
+                        .with_description(text("description")?)
+                        .with_mime_type("application/json"),
+                )
+            })
+            .collect();
+
+        Ok(ListResourcesResult::with_all_items(resources))
+    }
+
+    /// Reads one MCP resource, as the tool of the same data would.
+    ///
+    /// # Arguments
+    ///
+    /// * `request` - The resource's address.
+    /// * `_context` - The request's context.
+    ///
+    /// # Returns
+    ///
+    /// The resource's JSON as text.
+    ///
+    /// # Errors
+    ///
+    /// Resource-not-found for an address Chassis does not offer, and an internal error when the
+    /// window closed before answering.
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        let uri = request.uri;
+
+        match self
+            .ask("resources/read".into(), serde_json::json!({ "uri": uri }))
+            .await
+        {
+            Some(Ok(result)) => Ok(ReadResourceResult::new(vec![
+                ResourceContents::text(result.to_string(), uri).with_mime_type("application/json"),
+            ])
+            .into()),
+            Some(Err(message)) => Err(ErrorData::resource_not_found(message, None)),
+            None => Err(closed()),
+        }
+    }
+
     /// Runs a tool on the UI thread and returns its result.  A command the catalog refused
     /// is a tool error the client sees, with the catalog's message.
     ///
@@ -241,30 +327,41 @@ impl ServerHandler for Chassis {
             Some(Err(message)) => {
                 Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into())
             }
-            None => Err(ErrorData::internal_error(
-                "Chassis closed before the tool ran",
-                None,
-            )),
+            None => Err(closed()),
         }
     }
 }
 
-/// Returns the tools the server advertises: one per command of the [command
-/// catalog](crate::commands::catalog), with its name, description, and argument schema.
+/// The error for a window that closed before it ran a call.
 ///
 /// # Returns
 ///
-/// The tools, in the catalog's order.
-fn tools() -> Vec<Tool> {
-    Catalog::new()
-        .entries()
-        .iter()
-        .map(|entry| {
-            let schema = entry.schema.as_object().cloned().unwrap_or_default();
+/// An internal error.
+fn closed() -> ErrorData {
+    ErrorData::internal_error("Chassis closed before the tool ran", None)
+}
 
-            Tool::new(entry.name.clone(), entry.description.clone(), schema)
-        })
-        .collect()
+/// Returns the tools the server advertises: the [read tools](tools_read), then one per command of
+/// the [command catalog](crate::commands::catalog), each with its name, description, and
+/// argument schema.
+///
+/// # Returns
+///
+/// The tools.
+fn tools() -> Vec<Tool> {
+    let read = tools_read::tools().into_iter().map(|tool| {
+        let schema = tool.schema.as_object().cloned().unwrap_or_default();
+
+        Tool::new(tool.name, tool.description, schema)
+    });
+    let catalog = Catalog::new();
+    let commands = catalog.entries().iter().map(|entry| {
+        let schema = entry.schema.as_object().cloned().unwrap_or_default();
+
+        Tool::new(entry.name.clone(), entry.description.clone(), schema)
+    });
+
+    read.chain(commands).collect()
 }
 
 /// The Streamable HTTP server, listening on its own thread until [`Server::stop`] or until it
@@ -604,9 +701,11 @@ mod tests {
         let tools = tools();
         let catalog = Catalog::new();
 
-        assert_eq!(tools.len(), catalog.entries().len());
+        let read = tools_read::tools().len();
 
-        for (tool, entry) in tools.iter().zip(catalog.entries()) {
+        assert_eq!(tools.len(), read + catalog.entries().len());
+
+        for (tool, entry) in tools[read..].iter().zip(catalog.entries()) {
             assert_eq!(tool.name, entry.name);
             assert_eq!(
                 tool.description.as_deref(),

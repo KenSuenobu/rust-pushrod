@@ -58,7 +58,7 @@ Chassis opens the window with that project and serves MCP on standard input and 
 
 When a client connects, Chassis gives it a short description of itself and of how Pushrod forms are made: widgets with types, names, positions, sizes, and properties, in containers that may have layouts, with events handled by Rust functions.
 
-Its **tools** are the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema. A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
+Its **tools** are the [read tools](#reading-the-project), which only look, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema. A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
 
 ### How a tool call runs
 
@@ -82,6 +82,68 @@ The catalog lists every designer command. Each one has:
 - a **name**, such as `form.add_widget`, `widget.set_property`, or `edit.undo`
 - a **one-line description**
 - a **JSON schema** of its arguments, derived from the command's typed argument struct
+
+## Reading the project
+
+An assistant can only help with what it can see, so it starts by looking. The read tools show it the project and, above all, the widget types and properties that exist, so it doesn't invent them. They change nothing, never touch the undo history, and answer in compact JSON.
+
+| Tool | Arguments | What it returns |
+|---|---|---|
+| `project_info` | none | The package name and version, its resource file, how many forms it has, the open form, and how many of each resource. |
+| `list_forms` | none | Each form: `name`, `id`, `root`, `widgets` (how many), and whether it is `open`. |
+| `get_form` | `form`, `root`, `depth` (all optional) | A form's widget tree. |
+| `list_widget_types` | none | Every widget type, by palette section: its registered `type` and its palette `name`. |
+| `describe_widget_type` | `type` | One type's section, whether it holds widgets (`container`), its `properties` (name, kind, default), and its `events` (name, description, payload). |
+| `get_selection` | none | The widgets selected on the design surface, and the rectangle around them. |
+| `list_resources` | `kind` (optional): `strings`, `images`, `icons`, or `files` | Each resource's kind, ID, and name. |
+| `get_resource` | `kind`, `id` | One resource: a string's text and translations, an image's size and format, an icon's image and caption, or a file's type, size, and text when it is short. |
+| `get_build_errors` | none | The compiler errors of the last build, with the form and handler each is in. |
+
+`describe_widget_type` takes a registered name such as `pushrod.button` or a palette name such as `Button`, whatever the case. Every type in the widget registry can be described.
+
+### Reading a form
+
+`get_form` writes each widget as an object with its `name`, `type`, and bounds (`x`, `y`, `width`, `height`, relative to its parent). It adds only what there is to say:
+
+- `properties`: the properties that differ from a new widget of the type, such as `{"text":"OK"}`. A colour is `#rrggbb`; a property that points at a resource is `{"string":3}` or `{"image_resource":2}`.
+- `layout` and `child_layout`: the layout a container applies, and how a child sits in it.
+- `events`: the events that have a handler, as `{"event":"Clicked","handler":"on_ok_button_clicked"}`.
+- `children`: the widgets inside it.
+
+A large form doesn't have to be read whole. `depth` says how many levels to read below the starting widget (3 when left out), and `root` names the widget to start from. A widget cut short has `"truncated":true` and its `child_count`; read it with `get_form` and its name as `root`.
+
+```json
+{"form":"MainWindow","name":"MainWindow","type":"pushrod.panel","x":0,"y":0,"width":480,"height":320,
+ "children":[{"name":"Box","type":"pushrod.panel","x":10,"y":20,"width":120,"height":36,"truncated":true,"child_count":1},
+             {"name":"OkButton","type":"pushrod.button","x":10,"y":60,"width":120,"height":36,
+              "properties":{"text":"OK"},"events":[{"event":"Clicked","handler":"on_ok_button_clicked"}]}]}
+```
+
+### Resources for clients that browse
+
+The same data is offered as MCP resources, each a JSON document at a `chassis://` address:
+
+| Address | The data of |
+|---|---|
+| `chassis://project` | `project_info` |
+| `chassis://forms` | `list_forms` |
+| `chassis://form/<name>` | `get_form` for that form |
+| `chassis://widget-types` | `list_widget_types` |
+| `chassis://widget-type/<type>` | `describe_widget_type` for that type |
+| `chassis://selection` | `get_selection` |
+| `chassis://resources/<kind>` | `list_resources` for `strings`, `images`, `icons`, or `files` |
+| `chassis://build-errors` | `get_build_errors` |
+
+```mermaid
+flowchart LR
+    client[MCP client] -->|tools/call or resources/read| server[Server thread]
+    server -->|posted to the UI thread| window[Chassis window]
+    window --> read[Read tools]
+    read --> project[Project and forms]
+    read --> registry[Widget registry]
+    read --> selection[Selection]
+    read -->|compact JSON| client
+```
 
 ## The commands
 

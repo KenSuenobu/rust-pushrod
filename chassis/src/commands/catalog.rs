@@ -1469,7 +1469,7 @@ fn parse_color(text: &str) -> Option<Color> {
 /// # Returns
 ///
 /// The JSON value.
-fn json_of(value: &PropertyValue) -> Value {
+pub(crate) fn json_of(value: &PropertyValue) -> Value {
     match value {
         PropertyValue::Bool(b) => json!(b),
         PropertyValue::Int(n) => json!(n),
