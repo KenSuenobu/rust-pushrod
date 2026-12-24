@@ -80,7 +80,7 @@ impl CustomEditor for Percent {
 
         (0.0..=100.0)
             .contains(&percent)
-            .then(|| PropertyValue::Float(percent / 100.0))
+            .then_some(PropertyValue::Float(percent / 100.0))
     }
 }
 

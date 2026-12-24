@@ -159,7 +159,7 @@ pub fn read(
         branch: branch(&repo),
         marks: HashMap::new(),
     };
-    let (Some(current), Some(resource_rel)) = (current, resource_path.and_then(&relative)) else {
+    let (Some(current), Some(resource_rel)) = (current, resource_path.and_then(relative)) else {
         return Some(status);
     };
     let committed = committed_file(&repo, &resource_rel);
