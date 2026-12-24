@@ -1076,14 +1076,38 @@ impl LayoutEdit {
     /// The command to push; `None` when no form is open, the selection is not one container,
     /// or the container already has that kind of layout.
     pub fn new(cache: &WidgetCache, state: &ChassisState, kind: LayoutKind) -> Option<Self> {
-        let before = state.resources.clone()?;
         let form = state.designer.form()?;
         let target = match cache.design_selection() {
             [] => form.root(),
             [one] => *one,
             _ => return None,
         };
-        let object = object_of(&before, form, target)?;
+        let object = object_of(state.resources.as_ref()?, form, target)?;
+
+        Self::for_object(cache, state, object, kind)
+    }
+
+    /// Describes giving one container a layout, without doing it, whatever is selected.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The widget cache, for where the children are now.
+    /// * `state` - The application state: the resource file and the open form.
+    /// * `object` - The container's object, or the form's root.
+    /// * `kind` - The layout.
+    ///
+    /// # Returns
+    ///
+    /// The command to push; `None` when no form is open, the object cannot have a layout
+    /// ([`can_have_layout`]), or it already has that kind of layout.
+    pub(crate) fn for_object(
+        cache: &WidgetCache,
+        state: &ChassisState,
+        object: u32,
+        kind: LayoutKind,
+    ) -> Option<Self> {
+        let before = state.resources.clone()?;
+        let form = state.designer.form()?;
 
         if !can_have_layout(&before, form, object) || kind_of(&before, object) == kind {
             return None;
