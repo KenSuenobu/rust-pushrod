@@ -29,14 +29,14 @@
 //!   they do when the preview window is resized); both default to the form's own.  The picture is
 //!   scaled down so its longer side is at most `max_size` pixels ([`DEFAULT_MAX_SIZE`] by
 //!   default, at most [`LIMIT_MAX_SIZE`]); it is never scaled up.
-//! * **Labels.**  `labels` outlines every widget and puts a numbered badge on it; the reply's
-//!   `widgets` list says which number is which name, with the widget's type and rectangle.
+//! * **Labels.**  `labels` outlines every widget and puts a badge with its name on it; the
+//!   reply's `widgets` list gives each one's number, type and rectangle.
 //! * **Selection.**  `selection` marks the widgets selected in the designer with a heavy outline.
 //! * **Flat.**  Drawn in Pushrod's style: solid fills and plain outlines, with no bevels,
 //!   gradients, shadows, glass, or rounded corners.
 //! * **The picture has no text.**  The assistant's connection draws with Pushrod's software
 //!   rasterizer, which paints fills, outlines, lines and dithers but not text or images, so a
-//!   widget's caption is not in the picture; the badges are numbers for the same reason.  Read a
+//!   widget's caption is not in the picture; the badges spell names with a small built-in letter shape for the same reason.  Read a
 //!   caption from the widget's properties.
 //!
 //! ```mermaid
@@ -96,10 +96,10 @@ const LABEL_COLOR: [u8; 4] = [0xE0, 0x3E, 0x52, 0xFF];
 /// The heavy outline of a selected widget.
 const SELECTION_COLOR: [u8; 4] = [0x1C, 0x7E, 0xD6, 0xFF];
 
-/// The fill of a number badge.
+/// The fill of a name badge.
 const BADGE_COLOR: [u8; 4] = [0x21, 0x25, 0x29, 0xFF];
 
-/// The digits of a number badge.
+/// The letters of a name badge.
 const BADGE_TEXT: [u8; 4] = [0xFF, 0xFF, 0xFF, 0xFF];
 
 /// The arguments of `view.render_form`.
@@ -110,8 +110,8 @@ pub(crate) struct RenderFormArgs {
     pub(crate) width: Option<u32>,
     /// Draw the form this tall, in pixels (1 to 8192); the form's own height when left out.
     pub(crate) height: Option<u32>,
-    /// Outline every widget and mark it with a number; the reply's `widgets` list names each
-    /// number.  Off by default.
+    /// Outline every widget and write its name on it; the reply's `widgets` list gives each
+    /// one's number, type and rectangle.  Off by default.
     #[serde(default)]
     pub(crate) labels: bool,
     /// Mark the widgets selected in the designer with a heavy outline.  Off by default.
@@ -154,7 +154,7 @@ pub(crate) fn tools() -> Vec<ViewTool> {
             name: RENDER_FORM,
             description: "Draws the open form off-screen and returns it as a PNG, to check \
 what a widget tree cannot show: overlaps and spacing. Optional width and height draw it at \
-another size; labels outlines each widget with a number and lists the names; selection marks \
+another size; labels outlines each widget, writes its name on it, and lists it; selection marks \
 the selected widgets; max_size limits the picture's longer side. Text is not drawn.",
             schema: schemars::schema_for!(RenderFormArgs).to_value(),
         },
@@ -382,7 +382,7 @@ fn draw(
             if args.labels {
                 for (index, rect) in rects.iter().enumerate() {
                     canvas.outline(rect.rect, scale, 1, LABEL_COLOR);
-                    canvas.badge(rect.rect, scale, index as u32 + 1);
+                    canvas.badge(rect.rect, scale, &rect.name);
                     widgets.push(rect.to_json(index as u32 + 1));
                 }
             }
@@ -579,7 +579,37 @@ struct Canvas {
     rgba: Vec<u8>,
 }
 
-/// The digits 0 to 9, each 3 cells wide and 5 tall, one row per 3 bits (the high bit is left).
+/// The letters A to Z, each 3 cells wide and 5 tall, one row per 3 bits (the high bit is left).
+const LETTERS: [[u8; 5]; 26] = [
+    [0b010, 0b101, 0b111, 0b101, 0b101],
+    [0b110, 0b101, 0b110, 0b101, 0b110],
+    [0b011, 0b100, 0b100, 0b100, 0b011],
+    [0b110, 0b101, 0b101, 0b101, 0b110],
+    [0b111, 0b100, 0b110, 0b100, 0b111],
+    [0b111, 0b100, 0b110, 0b100, 0b100],
+    [0b011, 0b100, 0b101, 0b101, 0b011],
+    [0b101, 0b101, 0b111, 0b101, 0b101],
+    [0b111, 0b010, 0b010, 0b010, 0b111],
+    [0b001, 0b001, 0b001, 0b101, 0b010],
+    [0b101, 0b101, 0b110, 0b101, 0b101],
+    [0b100, 0b100, 0b100, 0b100, 0b111],
+    [0b101, 0b111, 0b111, 0b101, 0b101],
+    [0b110, 0b101, 0b101, 0b101, 0b101],
+    [0b010, 0b101, 0b101, 0b101, 0b010],
+    [0b110, 0b101, 0b110, 0b100, 0b100],
+    [0b010, 0b101, 0b101, 0b111, 0b011],
+    [0b110, 0b101, 0b110, 0b101, 0b101],
+    [0b011, 0b100, 0b010, 0b001, 0b110],
+    [0b111, 0b010, 0b010, 0b010, 0b010],
+    [0b101, 0b101, 0b101, 0b101, 0b111],
+    [0b101, 0b101, 0b101, 0b101, 0b010],
+    [0b101, 0b101, 0b111, 0b111, 0b101],
+    [0b101, 0b101, 0b010, 0b101, 0b101],
+    [0b101, 0b101, 0b010, 0b010, 0b010],
+    [0b111, 0b001, 0b010, 0b100, 0b111],
+];
+
+/// The digits 0 to 9, in the same cells as [`LETTERS`].
 const DIGITS: [[u8; 5]; 10] = [
     [0b111, 0b101, 0b101, 0b101, 0b111],
     [0b010, 0b110, 0b010, 0b010, 0b111],
@@ -592,6 +622,27 @@ const DIGITS: [[u8; 5]; 10] = [
     [0b111, 0b101, 0b111, 0b101, 0b111],
     [0b111, 0b101, 0b111, 0b001, 0b111],
 ];
+
+/// Returns the cells of a character of a widget's name.
+///
+/// # Arguments
+///
+/// * `c` - The character; a letter in either case, a digit, `_`, `-`, or `.`.
+///
+/// # Returns
+///
+/// Its cells; a question mark for any other character.
+fn glyph(c: char) -> [u8; 5] {
+    match c {
+        'a'..='z' => LETTERS[usize::from(c as u8 - b'a')],
+        'A'..='Z' => LETTERS[usize::from(c as u8 - b'A')],
+        '0'..='9' => DIGITS[usize::from(c as u8 - b'0')],
+        '_' => [0b000, 0b000, 0b000, 0b000, 0b111],
+        '-' => [0b000, 0b000, 0b111, 0b000, 0b000],
+        '.' => [0b000, 0b000, 0b000, 0b000, 0b010],
+        _ => [0b111, 0b001, 0b011, 0b000, 0b010],
+    }
+}
 
 impl Canvas {
     /// Copies a picture to draw on.
@@ -660,27 +711,25 @@ impl Canvas {
         self.fill(x + w - weight, y, weight, h, color);
     }
 
-    /// Draws a number on a dark badge in a rectangle's top-left corner.
+    /// Draws a widget's name on a dark badge in a rectangle's top-left corner.
     ///
     /// # Arguments
     ///
     /// * `rect` - The widget's rectangle, in logical pixels.
     /// * `scale` - Pixels per logical pixel.
-    /// * `number` - The number to show.
-    fn badge(&mut self, rect: Rect, scale: f32, number: u32) {
+    /// * `name` - The name to show; letters are drawn in capitals, and what does not fit across
+    ///   the widget is left off (the first character always shows).
+    fn badge(&mut self, rect: Rect, scale: f32, name: &str) {
         let cell = ((scale * 2.0).round() as i64).max(1);
-        let digits: Vec<usize> = number
-            .to_string()
-            .bytes()
-            .map(|b| usize::from(b - b'0'))
-            .collect();
         let (x, y) = (scaled(rect.x, scale), scaled(rect.y, scale));
-        let width = (digits.len() as i64 * 4 + 1) * cell;
+        let room = scaled(rect.w as i32, scale) / (4 * cell);
+        let shown: Vec<char> = name.chars().take(room.max(1) as usize).collect();
+        let width = (shown.len() as i64 * 4 + 1) * cell;
 
         self.fill(x, y, width, 7 * cell, BADGE_COLOR);
 
-        for (index, digit) in digits.iter().enumerate() {
-            for (row, bits) in DIGITS[*digit].iter().enumerate() {
+        for (index, c) in shown.iter().enumerate() {
+            for (row, bits) in glyph(*c).iter().enumerate() {
                 for column in 0..3 {
                     if bits & (0b100 >> column) != 0 {
                         self.fill(
@@ -793,14 +842,14 @@ mod tests {
         let mut canvas = Canvas::new(&image);
 
         canvas.outline(Rect::new(0, 0, 40, 40), 1.0, 1, LABEL_COLOR);
-        canvas.badge(Rect::new(5, 5, 20, 20), 1.0, 12);
+        canvas.badge(Rect::new(5, 5, 20, 20), 1.0, "I2");
         canvas.outline(Rect::new(30, 30, 40, 40), 1.0, 2, SELECTION_COLOR);
 
         let image = canvas.finish().unwrap();
 
         assert_eq!(image.pixel(0, 0), Some(LABEL_COLOR));
         assert_eq!(image.pixel(5, 5), Some(BADGE_COLOR));
-        // The first digit, a 1, has its stem in the middle column.
+        // The first letter, an I, has its stem in the middle column.
         assert_eq!(image.pixel(9, 7), Some(BADGE_TEXT));
         assert_eq!(image.pixel(30, 30), Some(SELECTION_COLOR));
         assert_eq!(image.pixel(20, 20), Some([255, 255, 255, 255]));

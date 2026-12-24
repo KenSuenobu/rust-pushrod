@@ -234,7 +234,7 @@ A widget tree says what is on a form, not whether it looks right: overlapping wi
 | Argument | Meaning |
 |---|---|
 | `width`, `height` | Draw the form at this size, from 1 to 8192 pixels. Anchored widgets follow, as they do when the preview window is resized. The form's own size when left out. |
-| `labels` | `true` outlines every widget and marks it with a number. The reply's `widgets` list gives each number's widget `name`, `type`, and rectangle (`x`, `y`, `width`, `height`, on the form). Off by default. |
+| `labels` | `true` outlines every widget and writes its name on a badge (capitals; a name wider than the widget is cut short). The reply's `widgets` list gives each widget's `label` number, `name`, `type`, and rectangle (`x`, `y`, `width`, `height`, on the form). Off by default. |
 | `selection` | `true` marks the widgets selected in the designer with a heavy blue outline. Off by default. |
 | `max_size` | The longest side of the picture in pixels, from 16 to 4096; 1024 by default. A larger form is scaled down to fit, a smaller one is never scaled up. |
 | `name` | The widget's name on the open form, such as `OkButton`. A name that is wrong gets the closest one in the error. |
@@ -253,7 +253,7 @@ flowchart LR
 The picture is flat, in Pushrod's style: solid fills and plain outlines, with no bevels, gradients, shadows, glass, or rounded corners.
 
 :::note No text in the picture
-The assistant's connection draws with Pushrod's software rasterizer, which paints fills, outlines, lines, and dithers but not text or images. A widget's caption is not in the picture, and the badges are numbers for that reason. To read a caption, use the widget's properties.
+The assistant's connection draws with Pushrod's software rasterizer, which paints fills, outlines, lines, and dithers but not text or images. A widget's caption is not in the picture, and the badges spell widget names with a small built-in letter shape for that reason. To read a caption, use the widget's properties.
 :::
 
 ## Listing the catalog
