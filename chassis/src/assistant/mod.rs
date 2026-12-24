@@ -24,6 +24,9 @@
 //! `127.0.0.1` only, on a free port, and refuses every request without the random token.
 //! Turning it off closes every connection at once.
 //!
+//! **Tools ▸ Assistant ▸ Connect…** opens the [Connect dialog](connect_dialog): the address, the
+//! token, and the setup to copy for each kind of client.
+//!
 //! The settings are per user: they are kept with Chassis's own [settings](crate::settings),
 //! never in the project, so opening someone else's project can't turn the connection on.
 //!
@@ -42,6 +45,7 @@
 //!     call --> catalog[Command catalog: runs through undo]
 //! ```
 
+pub mod connect_dialog;
 pub mod server;
 
 use std::io;
@@ -64,6 +68,9 @@ pub const MENU_TITLE: &str = "Assistant";
 
 /// The label of the submenu's item that turns connections on and off.
 pub const ALLOW_CONNECTIONS: &str = "Allow Connections";
+
+/// The label of the submenu's item that opens the [Connect dialog](connect_dialog).
+pub const CONNECT: &str = "Connect…";
 
 /// The address Chassis listens on by default: this computer only.
 pub const DEFAULT_ADDRESS: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
@@ -218,6 +225,8 @@ pub struct AssistantState {
     sender: Sender,
     /// The **Allow Connections** item; `None` until the menu bar is built.
     pub item: Option<WidgetId>,
+    /// The **Connect…** item; `None` until the menu bar is built.
+    pub connect_item: Option<WidgetId>,
     /// The server while it listens.
     server: Option<Arc<Server>>,
 }
@@ -236,6 +245,7 @@ impl AssistantState {
         Self {
             sender,
             item: None,
+            connect_item: None,
             server: None,
         }
     }
@@ -321,14 +331,17 @@ impl AssistantState {
 }
 
 /// Returns the **Tools** menu's **Assistant** item, with its submenu: **Allow Connections**,
-/// unchecked.
+/// unchecked, and **Connect…**.
 ///
 /// # Returns
 ///
 /// The item.
 pub fn menu_item() -> MenuItem {
-    MenuItem::new(MENU_TITLE)
-        .submenu(Menu::new(MENU_TITLE).item(MenuItem::new(ALLOW_CONNECTIONS).checkable(false)))
+    MenuItem::new(MENU_TITLE).submenu(
+        Menu::new(MENU_TITLE)
+            .item(MenuItem::new(ALLOW_CONNECTIONS).checkable(false))
+            .item(MenuItem::new(CONNECT)),
+    )
 }
 
 /// Returns the **Allow Connections** item of the item [`menu_item`] made.
@@ -347,6 +360,24 @@ pub fn allow_item(cache: &WidgetCache, item: WidgetId) -> Option<WidgetId> {
         .and_then(MenuItem::submenu_id)
         .and_then(|id| cache.get_as::<Menu>(id))
         .and_then(|menu| menu.items().first().copied())
+}
+
+/// Returns the **Connect…** item of the item [`menu_item`] made.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `item` - The **Assistant** item, once it is in the menu.
+///
+/// # Returns
+///
+/// The item; `None` if `item` has no submenu.
+pub fn connect_item(cache: &WidgetCache, item: WidgetId) -> Option<WidgetId> {
+    cache
+        .get_as::<MenuItem>(item)
+        .and_then(MenuItem::submenu_id)
+        .and_then(|id| cache.get_as::<Menu>(id))
+        .and_then(|menu| menu.items().get(1).copied())
 }
 
 /// Checks **Allow Connections** while Chassis listens, and unchecks it otherwise.
@@ -447,12 +478,23 @@ fn run_tool(
 ///
 /// * `engine` - The engine.
 /// * `item` - The **Allow Connections** item; `None` to connect the tool calls only.
-pub fn connect(engine: &mut Engine<ChassisState>, item: Option<WidgetId>) {
+/// * `connect_item` - The **Connect…** item; `None` for none.
+pub fn connect(
+    engine: &mut Engine<ChassisState>,
+    item: Option<WidgetId>,
+    connect_item: Option<WidgetId>,
+) {
     if let Some(item) = item {
         engine.on_activate(item, |state: &mut ChassisState, ui| {
             let allow = !state.assistant.is_listening();
 
             allow_connections(state, ui, allow);
+        });
+    }
+
+    if let Some(item) = connect_item {
+        engine.on_click(item, |state: &mut ChassisState, ui| {
+            connect_dialog::open(state, ui);
         });
     }
 

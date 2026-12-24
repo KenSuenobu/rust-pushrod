@@ -25,11 +25,73 @@ With the default settings, Chassis:
 
 Turning **Allow Connections** off closes every connection at once: a connected client's next request fails, and nothing listens any more. If the server can't start, for example because the port is taken, the item stays unchecked and the status bar says why.
 
-With Claude Code, for example, run this once in your project folder, with your address and token:
+### The Connect dialog
+
+**Tools ▸ Assistant ▸ Connect…** puts everything a client needs in one place, so connecting takes under a minute.
+
+![The Connect an Assistant dialog: a checked box reading Allow assistants on this computer to connect to Chassis; the address http://127.0.0.1:47821/mcp with a Copy button; the token as dots with Copy and Regenerate buttons; tabs for Claude Code, Claude desktop app, and Other MCP client, the Claude Code tab showing the claude mcp add command with a Copy button; the sentence that the assistant can read and change this project only and that Chassis sends nothing anywhere; and the status Waiting for a client, with Test and Done buttons](/img/screenshots/chassis-assistant-connect.png)
+
+- **Allow assistants on this computer to connect to Chassis** is the same switch as **Allow Connections**. While it is off, the address says `Off`, the setup box says why, and the buttons that need a server are dimmed.
+- **Address** is where clients connect. **Copy** puts it on the clipboard.
+- **Token** is shown as dots. **Copy** puts the real token on the clipboard. **Regenerate** makes a new one and restarts the server with it; every client must then be set up again, and the status line says so.
+- The **tabs** hold the exact setup, with your address and token already in it. **Copy** puts the shown tab's text on the clipboard.
+- **Test** says whether a client has connected. Chassis counts every request that reached the server with the right token, so a request with a wrong token doesn't count. The status line reads `Status: waiting for a client` until one has, then `Status: a client has connected`. Press **Test** to see the answer at once, or `Status: no client has connected yet; run the setup, then press Test`.
+- **Done** closes the dialog (**Return** or **Escape** too). It doesn't turn connections off.
+
+```mermaid
+flowchart LR
+    menu["Tools ▸ Assistant ▸ Connect…"] --> dialog[Connect dialog]
+    dialog -->|check the box| on[Server listens]
+    on --> copy[Copy the setup of your client]
+    copy --> client[Client connects]
+    client -->|Test| ok[A client has connected]
+```
+
+#### Claude Code
+
+Run this once in your project folder, with your address and token. The dialog fills both in:
 
 ```bash
 claude mcp add --transport http chassis http://127.0.0.1:47821/mcp --header "Authorization: Bearer <token>"
 ```
+
+#### Claude desktop app
+
+The app starts local servers itself, so the entry runs [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) (it needs Node.js), which passes the requests on to Chassis. Add the entry to `mcpServers` in `claude_desktop_config.json`, then restart the app:
+
+```json
+{
+  "mcpServers": {
+    "chassis": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:47821/mcp", "--header", "Authorization:${AUTH}"],
+      "env": { "AUTH": "Bearer <token>" }
+    }
+  }
+}
+```
+
+#### Another MCP client
+
+Any client that speaks Streamable HTTP can connect with the address and a bearer token:
+
+```json
+{
+  "mcpServers": {
+    "chassis": {
+      "type": "http",
+      "url": "http://127.0.0.1:47821/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+When you have turned the token requirement off in `settings.json`, the setup leaves the token out.
+
+### What leaves your computer
+
+The assistant can read and change **this project only**, and only by calling the commands of the catalog. **Chassis sends nothing anywhere.** The server listens on this computer, and the assistant is your own MCP client: what it sends to a model, and which model, is decided by that client and its settings, not by Chassis. Read your client's privacy terms before you connect a project you wouldn't paste into a chat. The dialog says the same in one sentence.
 
 ### Where the settings live
 
@@ -41,7 +103,7 @@ The assistant settings are **yours, not the project's**. They are kept with Chas
 | `address` | `"127.0.0.1"` | The address to listen on. |
 | `port` | `0` | The port to listen on; `0` takes a free one. |
 | `require_token` | `true` | Requests must carry the token. |
-| `token` | made when first needed | The token. Until Chassis has a Connect dialog that shows it, read it from this file. |
+| `token` | made when first needed | The token. The Connect dialog shows it, and **Regenerate** replaces it. |
 | `last_port` | the port taken last | Tried first next time, when `port` is `0`. |
 
 ### Over standard input and output
@@ -82,6 +144,17 @@ The catalog lists every designer command. Each one has:
 - a **name**, such as `form.add_widget`, `widget.set_property`, or `edit.undo`
 - a **one-line description**
 - a **JSON schema** of its arguments, derived from the command's typed argument struct
+
+## A first session on the contacts sample
+
+This walk-through uses the **Contacts sample** (**File ▸ New from Template… ▸ Contacts sample**, see [Getting started](./getting-started.md)). Open `ContactDialog` in the Designer, connect your assistant as above, and keep the Chassis window where you can see it: the assistant works in that window, and every change is one undo step.
+
+1. **Connect.** Choose **Tools ▸ Assistant ▸ Connect…**, check **Allow assistants…**, copy the Claude Code command, and run it in the project's folder. Press **Test**; once the client has asked its first question, the status reads `Status: a client has connected`.
+2. **Ask:** *add a phone field under e-mail.* The assistant calls `form.add_widget` for a label and a `Text Field`, a few pixels below the **Email** field, and `widget.set_property` to set the label's `text` to `Phone`. The new widgets appear on the form at once; **Edit ▸ Undo** takes each back.
+3. **Ask:** *make OK the default button.* and *when OK is clicked, validate the e-mail.* The assistant can do only what the catalog offers. Today it lists forms, widgets, and properties and runs menu commands (see [The commands](#the-commands)); changes to a button's behavior and to a handler's code are planned tools. When a tool doesn't exist, the assistant says so and tells you the step to take yourself: **Default** is a check box under **Behavior** in the inspector, and the handler is written in the [Code tab](./events-and-code.md) or with a [recipe](./handler-recipes.md).
+4. **Review.** Look at the form. Use **Edit ▸ Undo** for anything you don't want, then **File ▸ Save**.
+
+Turn **Allow Connections** off when you are done: every connection closes at once.
 
 ## The commands
 
