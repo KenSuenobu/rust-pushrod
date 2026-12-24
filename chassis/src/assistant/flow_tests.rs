@@ -537,6 +537,25 @@ fn tools_outside_the_project_are_refused() {
 }
 
 #[test]
+fn quitting_and_saving_held_changes_are_refused() {
+    let mut f = Fixture::new();
+    let quit = f.call("file.quit", Value::Null).expect("answered at once");
+
+    assert!(quit.unwrap_err().contains("ends Chassis"));
+
+    f.ok(
+        "add_widget",
+        add_button("add a Help button", "HelpButton", "Help"),
+    );
+    assert!(f.state.assistant.review.is_pending());
+
+    let save = f.call("file.save", Value::Null).expect("answered at once");
+
+    assert!(save.unwrap_err().contains("review"));
+    assert!(f.state.assistant.review.is_pending());
+}
+
+#[test]
 fn deleting_a_form_asks_the_person_first() {
     let mut f = Fixture::new();
 

@@ -435,10 +435,11 @@ With review off, edits apply as they arrive, each request one undo step.
 
 - **Deleting asks first.** `project.delete_resource`, which deletes a form or another resource, opens an alert naming the assistant and the resource: *Claude Code wants to delete the form AboutDialog*. The call waits for your answer. **Delete** deletes it as one undo step. **Cancel**, the default, tells the assistant you declined. A resource that something still uses is refused without asking.
 - **Only the open project.** No tool takes a file path: forms, handlers, and resources are named, and found inside the open project. The commands that would leave it, `file.new`, `file.new_from_template`, and `file.open`, are refused, and so is `run.run`, which runs the application. The `build` tool builds the project and runs nothing.
+- **Only you quit, or save held changes.** `file.quit` is refused, and so is `file.save` while changes wait for review: held changes reach the project file only after you press **Apply**.
 
 ```mermaid
 flowchart LR
-    call[Tool call] --> outside{Leaves the project, or runs the app?}
+    call[Tool call] --> outside{Leaves the project, runs the app, quits, or saves held changes?}
     outside -->|yes| refused[Refused, with the reason]
     outside -->|no| stopped{Turn stopped, and the call changes something?}
     stopped -->|yes| refusedStop[Refused: you pressed Stop]

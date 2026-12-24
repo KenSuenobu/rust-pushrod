@@ -25,10 +25,13 @@
 //!   run anything but the project's build, are refused ([`refusal`]): **New**, **New from
 //!   Template**, and **Open** (another project), and **Run** (the application itself).  The
 //!   `build` tool builds the project and runs nothing.
+//! * **Only the person ends Chassis or saves held changes.**  **Quit** is refused, and so is
+//!   **Save** while changes wait for review: held changes reach the project file only after
+//!   **Apply**.
 //!
 //! ```mermaid
 //! flowchart LR
-//!     call[Tool call] --> outside{Reaches outside the project, or runs the app?}
+//!     call[Tool call] --> outside{Reaches outside the project, runs the app, quits, or saves held changes?}
 //!     outside -->|yes| refused[Refused, with the reason]
 //!     outside -->|no| destructive{Deletes a resource?}
 //!     destructive -->|yes| ask[Alert: Delete or Cancel]
@@ -47,12 +50,14 @@ use crate::commands::catalog::name_of;
 use crate::project::resources;
 use crate::resource_commands;
 
-/// The commands an assistant may never run: they open another project, or run the application.
-const OUTSIDE: [Command; 4] = [
+/// The commands an assistant may never run: they open another project, run the application,
+/// or end Chassis.
+const OUTSIDE: [Command; 5] = [
     Command::New,
     Command::NewFromTemplate,
     Command::Open,
     Command::Run,
+    Command::Quit,
 ];
 
 /// The commands that destroy part of the project, so they ask the person first.
@@ -67,22 +72,31 @@ const DELETE_CHOICE: usize = 0;
 /// The position of **Cancel** in [`BUTTONS`], the default.
 const CANCEL_CHOICE: usize = 1;
 
-/// Returns why a tool is refused, when it reaches outside the open project or runs anything
-/// but the project's build.
+/// Returns why a tool is refused: it reaches outside the open project, runs anything but the
+/// project's build, ends Chassis, or saves while changes wait for the person's review.
 ///
 /// # Arguments
 ///
 /// * `tool` - The tool's name, such as `file.open`.
+/// * `review_pending` - Whether changes are waiting for review; `file.save` is refused then,
+///   so held changes never reach the project file before **Apply** or **Discard**.
 ///
 /// # Returns
 ///
 /// The reason the assistant is told; `None` when the tool may run.
-pub fn refusal(tool: &str) -> Option<String> {
+pub fn refusal(tool: &str, review_pending: bool) -> Option<String> {
+    if review_pending && tool == name_of(Command::Save) {
+        return Some(format!(
+            "`{tool}` is not available while changes wait for the person's review: they are \
+             saved once the person applies them"
+        ));
+    }
+
     let command = OUTSIDE.iter().find(|&&command| name_of(command) == tool)?;
-    let what = if *command == Command::Run {
-        "it runs the application; use `build` to check that the project compiles"
-    } else {
-        "it would leave the open project; an assistant works on the open project only"
+    let what = match command {
+        Command::Run => "it runs the application; use `build` to check that the project compiles",
+        Command::Quit => "it ends Chassis; only the person may quit",
+        _ => "it would leave the open project; an assistant works on the open project only",
     };
 
     Some(format!("`{tool}` is not available to an assistant: {what}"))
@@ -177,13 +191,31 @@ mod tests {
     #[test]
     fn tools_that_leave_the_project_are_refused() {
         for tool in ["file.new", "file.new_from_template", "file.open", "run.run"] {
-            assert!(refusal(tool).is_some(), "{tool}");
+            assert!(refusal(tool, false).is_some(), "{tool}");
         }
 
-        assert!(refusal("run.run").unwrap().contains("build"));
-        assert_eq!(refusal("file.save"), None);
-        assert_eq!(refusal("build"), None);
-        assert_eq!(refusal("add_widget"), None);
+        assert!(refusal("run.run", false).unwrap().contains("build"));
+        assert_eq!(refusal("file.save", false), None);
+        assert_eq!(refusal("build", false), None);
+        assert_eq!(refusal("add_widget", false), None);
+    }
+
+    #[test]
+    fn quitting_chassis_is_refused() {
+        for pending in [false, true] {
+            let reason = refusal("file.quit", pending).expect("file.quit is refused");
+
+            assert!(reason.contains("ends Chassis"), "{reason}");
+        }
+    }
+
+    #[test]
+    fn saving_is_refused_while_changes_wait_for_review() {
+        let reason = refusal("file.save", true).expect("file.save is refused");
+
+        assert!(reason.contains("review"), "{reason}");
+        assert_eq!(refusal("file.save", false), None);
+        assert_eq!(refusal("add_widget", true), None);
     }
 
     #[test]

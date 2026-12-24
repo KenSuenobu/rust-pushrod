@@ -577,8 +577,8 @@ pub fn changes_nothing(name: &str) -> bool {
 
 /// Handles a client's tool call in the window, with the person's safeguards around it:
 ///
-/// 1. A tool that reaches outside the project, or runs anything but the build, is refused
-///    ([`safety::refusal`]).
+/// 1. A tool that reaches outside the project, runs anything but the build, or ends Chassis
+///    is refused, and so is saving while changes wait for review ([`safety::refusal`]).
 /// 2. The call is listed in its turn; after **Stop**, a call of the turn that changes something
 ///    is refused ([`Activity::begin`]).
 /// 3. A destructive tool asks the person first, and answers once they choose
@@ -602,7 +602,7 @@ fn handle_call(
         state.assistant.activity.set_client(Some(client.clone()));
     }
 
-    if let Some(reason) = safety::refusal(&call.name) {
+    if let Some(reason) = safety::refusal(&call.name, state.assistant.review.is_pending()) {
         call.answer(Err(reason));
         return;
     }
