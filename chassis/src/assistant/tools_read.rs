@@ -322,7 +322,7 @@ pub fn resources(state: &ChassisState) -> Vec<(String, String, String)> {
         "Every widget type that exists",
     ));
 
-    for name in app::registry().names() {
+    for name in read_registry().names() {
         list.push((
             format!("{SCHEME}widget-type/{name}"),
             name.to_string(),
@@ -819,7 +819,7 @@ fn get_form(state: &ChassisState, args: FormArgs) -> ToolReply {
         }
         _ => (form.root, form.name.clone()),
     };
-    let registry = app::registry();
+    let registry = read_registry();
     let known: HashSet<&str> = state
         .project
         .as_ref()
@@ -856,13 +856,26 @@ fn get_form(state: &ChassisState, args: FormArgs) -> ToolReply {
     Ok(result)
 }
 
+/// The registry the read tools describe: the standard widgets the palette offers, and the
+/// extra widgets of `pushrod-extra-widgets`.
+///
+/// # Returns
+///
+/// A new registry.
+fn read_registry() -> WidgetRegistry {
+    let mut registry = app::registry();
+
+    pushrod_extra_widgets::register(&mut registry);
+    registry
+}
+
 /// Implements `list_widget_types`.
 ///
 /// # Returns
 ///
 /// The palette's sections, each with its types' registered names and palette names.
 fn list_widget_types() -> Value {
-    let groups: Vec<Value> = palette::groups(&app::registry())
+    let groups: Vec<Value> = palette::groups(&read_registry())
         .into_iter()
         .map(|group| {
             json!({
@@ -893,7 +906,7 @@ fn list_widget_types() -> Value {
 ///
 /// A message naming the nearest types when none has the name.
 fn describe_widget_type(args: TypeArgs) -> ToolReply {
-    let registry = app::registry();
+    let registry = read_registry();
     let entries: Vec<PaletteEntry> = palette::groups(&registry)
         .into_iter()
         .flat_map(|group| group.entries)

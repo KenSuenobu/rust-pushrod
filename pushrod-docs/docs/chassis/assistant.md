@@ -99,7 +99,7 @@ An assistant can only help with what it can see, so it starts by looking. The re
 | `get_resource` | `kind`, `id` | One resource: a string's text and translations, an image's size and format, an icon's image and caption, or a file's type, size, and text when it is short. |
 | `get_build_errors` | none | The compiler errors of the last build, with the form and handler each is in. |
 
-`describe_widget_type` takes a registered name such as `pushrod.button` or a palette name such as `Button`, whatever the case. Every type in the widget registry can be described.
+`describe_widget_type` takes a registered name such as `pushrod.button` or a palette name such as `Button`, whatever the case. Every type in the widget registry can be described: the standard widgets and the extra widgets of `pushrod-extra-widgets`.
 
 ### Reading a form
 

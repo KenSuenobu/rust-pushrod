@@ -258,7 +258,9 @@ fn a_large_form_is_read_by_subtree() {
 #[test]
 fn every_registered_type_is_listed_and_described() {
     let mut f = Fixture::new();
-    let registered = app::registry();
+    let mut registered = app::registry();
+
+    pushrod_extra_widgets::register(&mut registered);
     let sections = f.ok("list_widget_types", Value::Null);
     let listed: Vec<&str> = sections
         .as_array()
@@ -267,6 +269,8 @@ fn every_registered_type_is_listed_and_described() {
         .flat_map(|section| section["types"].as_array().unwrap())
         .filter_map(|entry| entry["type"].as_str())
         .collect();
+
+    assert!(listed.contains(&"extra.canvas_view"), "extra widgets are listed");
 
     for type_name in registered.names() {
         assert!(listed.contains(&type_name), "{type_name} is not listed");
