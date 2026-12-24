@@ -1,0 +1,74 @@
+{
+  "description": "Build a login dialog: the assistant looks at what exists, builds the whole form with apply_form, reads it back, and fills in a button's text.",
+  "calls": [
+    {
+      "tool": "list_widget_types",
+      "arguments": null
+    },
+    {
+      "tool": "apply_form",
+      "arguments": {
+        "request": "build a login dialog",
+        "form": "LoginDialog",
+        "layout": "column",
+        "widgets": [
+          { "type": "Label", "name": "Title", "properties": { "text": "Sign in" } },
+          {
+            "type": "Group Box",
+            "name": "Fields",
+            "layout": "form",
+            "children": [
+              { "type": "Text Field", "name": "UserField" },
+              { "type": "Text Field", "name": "PasswordField" }
+            ]
+          },
+          {
+            "type": "Row",
+            "name": "Buttons",
+            "children": [
+              { "type": "Button", "name": "CancelButton", "properties": { "text": "Cancel" } },
+              { "type": "Button", "name": "SignInButton" }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "undo_step": "Assistant: build a login dialog"
+      }
+    },
+    {
+      "tool": "get_form",
+      "arguments": { "form": "LoginDialog", "depth": 1 },
+      "expect": {
+        "name": "LoginDialog",
+        "children": [
+          { "name": "Title" },
+          { "name": "Fields" },
+          { "name": "Buttons" }
+        ]
+      }
+    },
+    {
+      "tool": "set_properties",
+      "arguments": {
+        "request": "build a login dialog",
+        "widget": "SignInButton",
+        "properties": { "text": "Sign In" }
+      },
+      "expect": {
+        "undo_step": "Assistant: build a login dialog",
+        "changes": [
+          { "kind": "property_changed", "widget": "SignInButton", "property": "text", "new": "Sign In" }
+        ]
+      }
+    },
+    {
+      "tool": "list_forms",
+      "arguments": null,
+      "expect": [
+        { "name": "MainWindow", "open": false },
+        { "name": "LoginDialog", "open": true }
+      ]
+    }
+  ]
+}

@@ -26,6 +26,12 @@
 //! | `form.open` | [`OpenFormArgs`] | Opens a form in the Designer |
 //! | `form.add_widget` | [`AddWidgetArgs`] | Places a widget on the open form |
 //! | `widget.set_property` | [`SetPropertyArgs`] | Sets one property of a widget on the open form |
+//! | `widget.move` | [`MoveWidgetArgs`] | Moves, resizes, or reparents a widget on the open form |
+//! | `widget.delete` | [`WidgetArgs`] | Deletes a widget, and the widgets inside it; its handlers stay |
+//! | `widget.set_layout` | [`SetLayoutArgs`] | Gives a container, or the open form, a layout |
+//! | `widget.rename` | [`RenameWidgetArgs`] | Renames a widget, and its handlers with it |
+//! | `resource.add` | [`AddResourceArgs`] | Adds an empty menu, string, image, icon, or file |
+//! | `resource.set_string` | [`SetStringArgs`] | Sets a string's text, adding the string when missing |
 //! | `<menu>.<command>` | [`NoArgs`] | Runs a menu command, such as `edit.undo` or `form.align_left` |
 //!
 //! Every [`Command`] of the menus is in the catalog, named from its menu and its name in
@@ -37,14 +43,16 @@
 //!   type that is not registered, a property the widget does not have, or a value of the wrong
 //!   kind is refused before anything changes, and the error says what was wrong and, for a near
 //!   miss, what was meant: "`Buton` is not a widget type; did you mean `Button`?"
-//! * **Edits go through undo.**  `form.create`, `form.add_widget`, and `widget.set_property`
-//!   are each one undo step, which **Edit ▸ Undo** (or `edit.undo`) takes back.
+//! * **Edits go through undo.**  Each edit (every command above but `form.open` and the menu
+//!   commands) is one undo step, which **Edit ▸ Undo** (or `edit.undo`) takes back.  An edit
+//!   that would change nothing, such as a layout the container already has, records none.
 //! * **A group is one step.**  [`Catalog::run_group`] runs several commands in order and records
 //!   them as one undo step; if one fails, the ones before it are taken back and nothing is
 //!   recorded.  A group holds edits and `form.open`; menu commands are run on their own.
 //! * **What changed comes back.**  Each run returns an [`Outcome`]: the new widget's name and
-//!   object number, a property's old and new values, the form created or opened, or the undo
-//!   step a menu command made.
+//!   object number, a property's old and new values, where a widget moved, what was deleted, a
+//!   layout's or a string's old and new values, the form or resource added, or the undo step a
+//!   menu command made.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -57,6 +65,8 @@
 //!     menu --> undo
 //!     undo --> outcome[Outcome: what changed]
 //! ```
+
+mod edits;
 
 use std::fmt;
 
@@ -95,6 +105,27 @@ pub const ADD_WIDGET: &str = "form.add_widget";
 
 /// The name of the command that sets a property of a widget on the open form.
 pub const SET_PROPERTY: &str = "widget.set_property";
+
+/// The name of the command that moves, resizes, or reparents a widget on the open form.
+pub const MOVE_WIDGET: &str = "widget.move";
+
+/// The name of the command that deletes a widget, and the widgets inside it, from the open form.
+pub const DELETE_WIDGET: &str = "widget.delete";
+
+/// The name of the command that gives a container, or the open form, a layout.
+pub const SET_LAYOUT: &str = "widget.set_layout";
+
+/// The name of the command that renames a widget on the open form, with its handlers.
+pub const RENAME_WIDGET: &str = "widget.rename";
+
+/// The name of the command that adds an empty menu, string, image, icon, or file.
+pub const ADD_RESOURCE: &str = "resource.add";
+
+/// The name of the command that sets a string's text, adding the string when there is none.
+pub const SET_STRING: &str = "resource.set_string";
+
+/// Edits already applied, in the order made, not yet recorded in the undo history.
+pub(crate) type Applied = Vec<Box<dyn UndoCommand<ChassisState>>>;
 
 /// The arguments of a command that takes none, such as every menu command.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
@@ -158,6 +189,165 @@ pub struct SetPropertyArgs {
     pub value: Value,
 }
 
+/// The arguments of `widget.move`.  Only what is given changes; at least one of the fields
+/// after `widget` must be.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MoveWidgetArgs {
+    /// The widget's name, such as `OkButton`.
+    pub widget: String,
+    /// The new left edge, in pixels from the container's left edge.
+    #[serde(default)]
+    pub x: Option<i32>,
+    /// The new top edge, in pixels from the container's top edge.
+    #[serde(default)]
+    pub y: Option<i32>,
+    /// The new width in pixels.
+    #[serde(default)]
+    pub width: Option<u32>,
+    /// The new height in pixels.
+    #[serde(default)]
+    pub height: Option<u32>,
+    /// The name of the container to move it into, such as `DetailsBox`, or the open form's
+    /// name for the form itself.  It stays in its container when left out.
+    #[serde(default)]
+    pub container: Option<String>,
+    /// Its place among the container's widgets, from 0: the order a layout arranges them in,
+    /// and the Tab order.  Last when left out and the container changes; unchanged otherwise.
+    #[serde(default)]
+    pub index: Option<usize>,
+}
+
+/// The arguments of a command on one widget, such as `widget.delete`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WidgetArgs {
+    /// The widget's name, such as `OkButton`.
+    pub widget: String,
+}
+
+/// A layout a container can have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum LayoutName {
+    /// No layout: the widgets keep the positions they are given.
+    None,
+    /// The widgets top to bottom.
+    Column,
+    /// The widgets left to right.
+    Row,
+    /// Aligned "Label: field" rows.
+    Form,
+}
+
+impl LayoutName {
+    /// Returns the designer's layout of this name.
+    ///
+    /// # Returns
+    ///
+    /// The layout kind.
+    pub fn kind(self) -> LayoutKind {
+        match self {
+            LayoutName::None => LayoutKind::None,
+            LayoutName::Column => LayoutKind::Column,
+            LayoutName::Row => LayoutKind::Row,
+            LayoutName::Form => LayoutKind::Form,
+        }
+    }
+
+    /// Returns the name of a designer's layout.
+    ///
+    /// # Arguments
+    ///
+    /// * `kind` - The layout kind.
+    ///
+    /// # Returns
+    ///
+    /// The layout's name.
+    pub fn of(kind: LayoutKind) -> Self {
+        match kind {
+            LayoutKind::None => LayoutName::None,
+            LayoutKind::Column => LayoutName::Column,
+            LayoutKind::Row => LayoutName::Row,
+            LayoutKind::Form => LayoutName::Form,
+        }
+    }
+}
+
+/// The arguments of `widget.set_layout`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetLayoutArgs {
+    /// The container's name, such as `DetailsBox`; the open form itself when left out.
+    #[serde(default)]
+    pub widget: Option<String>,
+    /// The layout: `none`, `column`, `row`, or `form`.
+    pub layout: LayoutName,
+}
+
+/// The arguments of `widget.rename`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RenameWidgetArgs {
+    /// The widget's name now, such as `Button1`.
+    pub widget: String,
+    /// Its new name, in UpperCamelCase, such as `CancelButton`.
+    pub name: String,
+}
+
+/// A kind of resource `resource.add` adds.  Forms are added with `form.create`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ResourceType {
+    /// A menu bar or pop-up menu, with no items.
+    Menus,
+    /// A string of the string table, with no text.
+    Strings,
+    /// An image, with no picture.
+    Images,
+    /// An icon, showing the project's first image.
+    Icons,
+    /// A file, with no bytes.
+    Files,
+}
+
+impl ResourceType {
+    /// Returns the project's kind of resource.
+    ///
+    /// # Returns
+    ///
+    /// The kind.
+    pub fn kind(self) -> ResourceKind {
+        match self {
+            ResourceType::Menus => ResourceKind::Menus,
+            ResourceType::Strings => ResourceKind::Strings,
+            ResourceType::Images => ResourceKind::Images,
+            ResourceType::Icons => ResourceKind::Icons,
+            ResourceType::Files => ResourceKind::Files,
+        }
+    }
+}
+
+/// The arguments of `resource.add`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AddResourceArgs {
+    /// The kind: `menus`, `strings`, `images`, `icons`, or `files`.
+    pub kind: ResourceType,
+    /// The new resource's name, in capitals, such as `SAVE_FAILED`.
+    pub name: String,
+}
+
+/// The arguments of `resource.set_string`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetStringArgs {
+    /// The string's name, such as `SAVE_FAILED`; added when the project has none of the name.
+    pub name: String,
+    /// Its text, in the project's own language.
+    pub text: String,
+}
+
 /// One command of a group, for [`Catalog::run_group`].
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -206,6 +396,67 @@ pub enum Change {
         old: Value,
         /// The value after, as JSON.
         new: Value,
+    },
+    /// A widget was moved, resized, or put in another container or place.
+    WidgetMoved {
+        /// The widget's name.
+        widget: String,
+        /// The container it is in now: a container's name, or the form's.
+        container: String,
+        /// Its place among the container's widgets, from 0.
+        index: usize,
+        /// Its left edge, in pixels from the container's.
+        x: i32,
+        /// Its top edge, in pixels from the container's.
+        y: i32,
+        /// Its width in pixels.
+        width: u32,
+        /// Its height in pixels.
+        height: u32,
+    },
+    /// A widget, and the widgets inside it, were deleted from a form.
+    WidgetDeleted {
+        /// The form it was on.
+        form: String,
+        /// Its name.
+        widget: String,
+        /// The names of every widget deleted with it, itself first.
+        deleted: Vec<String>,
+    },
+    /// A container, or a form, was given a layout.
+    LayoutSet {
+        /// The container's name, or the form's.
+        widget: String,
+        /// The layout before.
+        old: LayoutName,
+        /// The layout after.
+        new: LayoutName,
+    },
+    /// A widget was renamed, with its handlers.
+    WidgetRenamed {
+        /// Its name before.
+        old: String,
+        /// Its name now.
+        new: String,
+    },
+    /// A resource was added to the project.
+    ResourceAdded {
+        /// Its kind, such as `strings`.
+        #[serde(rename = "resource")]
+        kind: ResourceType,
+        /// Its name.
+        name: String,
+        /// Its ID.
+        id: u32,
+    },
+    /// A string's text was set.
+    StringSet {
+        /// The string's name.
+        name: String,
+        /// The text before; `None` when the string was added.
+        old: Option<String>,
+        /// The text after.
+        new: String,
     },
     /// A menu command ran.
     Ran {
@@ -375,6 +626,18 @@ enum Kind {
     AddWidget,
     /// `widget.set_property`.
     SetProperty,
+    /// `widget.move`.
+    MoveWidget,
+    /// `widget.delete`.
+    DeleteWidget,
+    /// `widget.set_layout`.
+    SetLayout,
+    /// `widget.rename`.
+    RenameWidget,
+    /// `resource.add`.
+    AddResource,
+    /// `resource.set_string`.
+    SetString,
     /// A menu command.
     Menu(Command),
 }
@@ -468,6 +731,36 @@ impl Catalog {
                 SET_PROPERTY,
                 "Sets one property of a widget on the open form, as the inspector does.",
                 Kind::SetProperty,
+            ),
+            entry::<MoveWidgetArgs>(
+                MOVE_WIDGET,
+                "Moves or resizes a widget on the open form, or puts it in another container or place.",
+                Kind::MoveWidget,
+            ),
+            entry::<WidgetArgs>(
+                DELETE_WIDGET,
+                "Deletes a widget, and the widgets inside it, from the open form; its handlers stay.",
+                Kind::DeleteWidget,
+            ),
+            entry::<SetLayoutArgs>(
+                SET_LAYOUT,
+                "Gives a container, or the open form, a Column, Row, or Form layout, or none.",
+                Kind::SetLayout,
+            ),
+            entry::<RenameWidgetArgs>(
+                RENAME_WIDGET,
+                "Renames a widget on the open form, and its handlers with it.",
+                Kind::RenameWidget,
+            ),
+            entry::<AddResourceArgs>(
+                ADD_RESOURCE,
+                "Adds an empty menu, string, image, icon, or file to the project.",
+                Kind::AddResource,
+            ),
+            entry::<SetStringArgs>(
+                SET_STRING,
+                "Sets a string's text, adding the string when the project has none of the name.",
+                Kind::SetString,
             ),
         ];
 
@@ -584,7 +877,42 @@ impl Catalog {
         description: &str,
         steps: &[Step],
     ) -> Result<Vec<Outcome>, CommandError> {
-        let mut applied: Vec<Box<dyn UndoCommand<ChassisState>>> = Vec::new();
+        let (outcomes, applied) = self.apply_steps(state, ui, steps)?;
+
+        if !applied.is_empty() {
+            ui.record_command(Edits {
+                description: description.to_string(),
+                steps: applied,
+            });
+            resource_commands::sync_history(state, ui);
+        }
+
+        Ok(outcomes)
+    }
+
+    /// Runs several commands in order, as [`Catalog::run_group`] does, but records nothing: the
+    /// caller records the edits it gets back, as one undo step of its own.
+    ///
+    /// # Arguments
+    ///
+    /// * `state` - The application state.
+    /// * `ui` - The window.
+    /// * `steps` - The commands, each an edit or `form.open`.
+    ///
+    /// # Returns
+    ///
+    /// What each command changed, in order, and the edits made, already applied, in order.
+    ///
+    /// # Errors
+    ///
+    /// As [`Catalog::run_group`]; the steps before the failing one are taken back.
+    pub(crate) fn apply_steps(
+        &self,
+        state: &mut ChassisState,
+        ui: &mut Ui<ChassisState>,
+        steps: &[Step],
+    ) -> Result<(Vec<Outcome>, Applied), CommandError> {
+        let mut applied: Applied = Vec::new();
         let mut outcomes = Vec::new();
 
         for (index, step) in steps.iter().enumerate() {
@@ -625,15 +953,7 @@ impl Catalog {
             }
         }
 
-        if !applied.is_empty() {
-            ui.record_command(Edits {
-                description: description.to_string(),
-                steps: applied,
-            });
-            resource_commands::sync_history(state, ui);
-        }
-
-        Ok(outcomes)
+        Ok((outcomes, applied))
     }
 
     /// Finds the entry of a name.
@@ -942,6 +1262,12 @@ fn stage(
         Kind::OpenForm => open_form(state, ui, name, parse(name, arguments)?),
         Kind::AddWidget => add_widget(state, name, parse(name, arguments)?),
         Kind::SetProperty => set_property(state, ui, name, parse(name, arguments)?),
+        Kind::MoveWidget => edits::move_widget(state, name, parse(name, arguments)?),
+        Kind::DeleteWidget => edits::delete_widget(state, ui, name, parse(name, arguments)?),
+        Kind::SetLayout => edits::set_layout(state, ui, name, parse(name, arguments)?),
+        Kind::RenameWidget => edits::rename_widget(state, name, parse(name, arguments)?),
+        Kind::AddResource => edits::add_resource(state, name, parse(name, arguments)?),
+        Kind::SetString => edits::set_string(state, name, parse(name, arguments)?),
         Kind::Menu(_) => Err(CommandError::NotGroupable {
             command: name.to_string(),
         }),
@@ -1124,7 +1450,7 @@ pub(crate) fn find_widget(state: &ChassisState, name: &str) -> Result<u32, Comma
 /// # Errors
 ///
 /// [`CommandError::UnknownWidgetType`], with the closest palette name.
-fn find_type(name: &str) -> Result<PaletteEntry, CommandError> {
+pub(crate) fn find_type(name: &str) -> Result<PaletteEntry, CommandError> {
     let entries: Vec<PaletteEntry> = palette::groups(&app::registry())
         .into_iter()
         .flat_map(|group| group.entries)
@@ -1361,6 +1687,72 @@ fn set_property(
     })
 }
 
+/// Checks, before a widget of a type is placed, what `widget.set_property` checks once it is:
+/// that it has the property and takes the value.
+///
+/// # Arguments
+///
+/// * `type_name` - The registered type name, such as `pushrod.button`.
+/// * `widget` - The widget's name to be, for the error.
+/// * `property` - The property's name.
+/// * `value` - The value, as JSON.
+///
+/// # Returns
+///
+/// `Ok(())` when it does, or when no fresh widget of the type can be made to ask.
+///
+/// # Errors
+///
+/// [`CommandError::UnknownProperty`] with the closest property's name, or
+/// [`CommandError::Refused`] for a value of the wrong kind or one the widget refuses.
+pub(crate) fn check_new_property(
+    type_name: &str,
+    widget: &str,
+    property: &str,
+    value: &Value,
+) -> Result<(), CommandError> {
+    let registry = app::registry();
+    let display = PaletteEntry::of(type_name).name;
+    let Ok((required, _)) = placement::starting_properties(&registry, type_name, &display) else {
+        return Ok(());
+    };
+    let mut props = Properties::new();
+
+    for (name, text) in required {
+        props.set(name, PropertyValue::Text(text));
+    }
+
+    let Ok(fresh) = registry.create(type_name, &props) else {
+        return Ok(());
+    };
+    let properties = fresh.properties();
+    let refused = |message: String| CommandError::Refused {
+        command: SET_PROPERTY.to_string(),
+        message,
+    };
+    let Some(found) = properties.iter().find(|p| p.name == property) else {
+        return Err(CommandError::UnknownProperty {
+            widget: widget.to_string(),
+            property: property.to_string(),
+            suggestion: closest(property, properties.iter().map(|p| p.name.as_str())),
+        });
+    };
+    let new = value_of(value, found.kind).ok_or_else(|| {
+        refused(format!(
+            "`{property}` takes {}, not {value}",
+            kind_noun(found.kind)
+        ))
+    })?;
+    let is_reference =
+        matches!(&new, PropertyValue::Text(text) if editors::looks_like_reference(text));
+
+    if is_reference {
+        return Ok(());
+    }
+
+    fresh_accepts(type_name, property, &new).map_err(refused)
+}
+
 /// Checks that a widget of a type, made fresh, takes a value for a property.
 ///
 /// # Arguments
@@ -1500,7 +1892,10 @@ pub(crate) fn json_of(value: &PropertyValue) -> Value {
 /// # Returns
 ///
 /// The closest candidate; `None` when none is near.
-fn closest<'a>(name: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<String> {
+pub(crate) fn closest<'a>(
+    name: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<String> {
     let wanted = name.to_lowercase();
     let limit = (wanted.chars().count() / 3).max(1);
 

@@ -73,7 +73,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
-use super::{tools_read, tools_view};
+use super::{tools_read, tools_view, tools_write};
 use crate::commands::catalog::Catalog;
 
 /// The path the Streamable HTTP transport answers at, as in `http://127.0.0.1:47821/mcp`.
@@ -92,7 +92,11 @@ or enabled). Containers (group boxes, frames, panels) hold other widgets and may
 layout (column, row, or form). Events, such as a button's click, are handled by Rust \
 functions in the project's handler files; Chassis writes the code that wires them. Each tool \
 is a Chassis command: it runs in the open window, through the same undo history as the menus, \
-so the person can see and undo every change.";
+so the person can see and undo every change. The write tools (create_form, add_widget, \
+set_properties, move_widget, delete_widget, set_layout, rename, add_resource, set_string, and \
+apply_form) each take `request`: the person's request in a few words; pass the same request to \
+every call made for it, so they are one undo step. Use apply_form to build a whole form in one \
+call.";
 
 /// A tool call, posted to the UI thread as a custom event.  The window runs it between frames
 /// and answers it with [`ToolCall::answer`].
@@ -366,15 +370,20 @@ fn closed() -> ErrorData {
     ErrorData::internal_error("Chassis closed before the tool ran", None)
 }
 
-/// Returns the tools the server advertises: the [read tools](tools_read), then one per command of
-/// the [command catalog](crate::commands::catalog), then the [view tools](tools_view), each with
-/// its name, description, and argument schema.
+/// Returns the tools the server advertises: the [read tools](tools_read), the
+/// [write tools](tools_write), one per command of the [command catalog](crate::commands::catalog),
+/// then the [view tools](tools_view), each with its name, description, and argument schema.
 ///
 /// # Returns
 ///
 /// The tools.
 fn tools() -> Vec<Tool> {
     let read = tools_read::tools().into_iter().map(|tool| {
+        let schema = tool.schema.as_object().cloned().unwrap_or_default();
+
+        Tool::new(tool.name, tool.description, schema)
+    });
+    let write = tools_write::tools().into_iter().map(|tool| {
         let schema = tool.schema.as_object().cloned().unwrap_or_default();
 
         Tool::new(tool.name, tool.description, schema)
@@ -392,7 +401,7 @@ fn tools() -> Vec<Tool> {
         Tool::new(tool.name, tool.description, schema)
     });
 
-    read.chain(commands).chain(views).collect()
+    read.chain(write).chain(commands).chain(views).collect()
 }
 
 /// The Streamable HTTP server, listening on its own thread until [`Server::stop`] or until it
@@ -757,7 +766,7 @@ mod tests {
         let tools = tools();
         let catalog = Catalog::new();
 
-        let read = tools_read::tools().len();
+        let read = tools_read::tools().len() + tools_write::tools().len();
         let views = tools_view::tools().len();
 
         assert_eq!(tools.len(), read + catalog.entries().len() + views);

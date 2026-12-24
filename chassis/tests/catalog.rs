@@ -23,7 +23,8 @@ use std::time::Instant;
 use chassis::app::{self, ChassisState, OpenForm, WINDOW_H, WINDOW_W};
 use chassis::commands::Command;
 use chassis::commands::catalog::{
-    ADD_WIDGET, CREATE_FORM, Catalog, Change, CommandError, OPEN_FORM, Outcome, SET_PROPERTY, Step,
+    ADD_RESOURCE, ADD_WIDGET, CREATE_FORM, Catalog, Change, CommandError, DELETE_WIDGET,
+    MOVE_WIDGET, OPEN_FORM, Outcome, RENAME_WIDGET, SET_LAYOUT, SET_PROPERTY, SET_STRING, Step,
     name_of,
 };
 use pushrod::backend::headless::HeadlessBackend;
@@ -214,7 +215,20 @@ fn every_menu_command_is_in_the_catalog_with_a_name_schema_and_description() {
         assert_eq!(entry.schema["type"], "object", "{command:?} has a schema");
     }
 
-    for name in [CREATE_FORM, OPEN_FORM, ADD_WIDGET, SET_PROPERTY] {
+    let edits = [
+        CREATE_FORM,
+        OPEN_FORM,
+        ADD_WIDGET,
+        SET_PROPERTY,
+        MOVE_WIDGET,
+        DELETE_WIDGET,
+        SET_LAYOUT,
+        RENAME_WIDGET,
+        ADD_RESOURCE,
+        SET_STRING,
+    ];
+
+    for name in edits {
         let entry = catalog.entry(name).expect("the edit is in the catalog");
 
         assert!(!entry.description.is_empty());
@@ -224,10 +238,14 @@ fn every_menu_command_is_in_the_catalog_with_a_name_schema_and_description() {
 
     let mut names: Vec<&str> = catalog.entries().iter().map(|e| e.name.as_str()).collect();
 
-    assert_eq!(names.len(), Command::ALL.len() + 4);
+    assert_eq!(names.len(), Command::ALL.len() + edits.len());
     names.sort_unstable();
     names.dedup();
-    assert_eq!(names.len(), Command::ALL.len() + 4, "every name is unique");
+    assert_eq!(
+        names.len(),
+        Command::ALL.len() + edits.len(),
+        "every name is unique"
+    );
 }
 
 #[test]
@@ -758,5 +776,115 @@ fn set_property_takes_a_color_as_hex() {
     assert_eq!(
         bad.to_string(),
         "`widget.set_property`: `color` takes a color such as \"#336699\", not \"blue\""
+    );
+}
+
+#[test]
+fn widget_and_resource_edits_run_by_name_through_undo() {
+    let (mut engine, mut state, answer) = start();
+    let calls = [
+        (
+            MOVE_WIDGET,
+            json!({ "widget": "Button1", "x": 4, "y": 6, "container": "Box1" }),
+        ),
+        (MOVE_WIDGET, json!({ "widget": "Box1", "index": 1 })),
+        (DELETE_WIDGET, json!({ "widget": "Box1" })),
+        (SET_LAYOUT, json!({ "widget": "Box1", "layout": "row" })),
+        (SET_LAYOUT, json!({ "layout": "column" })),
+        (
+            RENAME_WIDGET,
+            json!({ "widget": "Button1", "name": "OkButton" }),
+        ),
+        (ADD_RESOURCE, json!({ "kind": "strings", "name": "TITLE" })),
+        (SET_STRING, json!({ "name": "TITLE", "text": "Contact" })),
+    ];
+
+    for (name, arguments) in calls {
+        let before = state.resources.clone();
+        let steps = engine.undo_stack().undo_len();
+        let outcome = run(&mut engine, &mut state, &answer, name, arguments.clone())
+            .unwrap_or_else(|error| panic!("{name} {arguments}: {error}"));
+
+        assert_eq!(outcome.command, name);
+        assert_ne!(state.resources, before, "{name} {arguments}");
+        assert_eq!(engine.undo_stack().undo_len(), steps + 1, "{name}");
+
+        run(&mut engine, &mut state, &answer, "edit.undo", Value::Null).unwrap();
+        assert_eq!(state.resources, before, "{name} {arguments} is undone");
+    }
+
+    let moved = run(
+        &mut engine,
+        &mut state,
+        &answer,
+        MOVE_WIDGET,
+        json!({ "widget": "Button1", "x": 4, "y": 6, "container": "Box1" }),
+    )
+    .unwrap();
+
+    assert_eq!(
+        moved.changes,
+        [Change::WidgetMoved {
+            widget: "Button1".into(),
+            container: "Box1".into(),
+            index: 0,
+            x: 4,
+            y: 6,
+            width: 90,
+            height: 28,
+        }]
+    );
+    assert_eq!(
+        state.resources.as_ref().unwrap().objects[2].parent,
+        object_named(&state, "Box1").unwrap()
+    );
+}
+
+#[test]
+fn widget_and_resource_edits_are_refused_readably() {
+    let (mut engine, mut state, answer) = start();
+    let mut error = |name: &str, arguments: Value| {
+        run(&mut engine, &mut state, &answer, name, arguments)
+            .unwrap_err()
+            .to_string()
+    };
+
+    assert_eq!(
+        error(MOVE_WIDGET, json!({ "widget": "Box1" })),
+        "`widget.move`: say what changes: `x`, `y`, `width`, `height`, `container`, or `index`"
+    );
+    assert_eq!(
+        error(
+            MOVE_WIDGET,
+            json!({ "widget": "Box1", "container": "Button1" })
+        ),
+        "`widget.move`: `Button1` is not a container, so it cannot hold widgets"
+    );
+    assert_eq!(
+        error(
+            MOVE_WIDGET,
+            json!({ "widget": "Box1", "container": "Box1" })
+        ),
+        "`widget.move`: `Box1` is inside `Box1`"
+    );
+    assert_eq!(
+        error(MOVE_WIDGET, json!({ "widget": FORM, "x": 3 })),
+        format!("`widget.move`: `{FORM}` is the form itself, which does not move")
+    );
+    assert_eq!(
+        error(DELETE_WIDGET, json!({ "widget": "Buton1" })),
+        "`Buton1` is not a widget on the open form; did you mean `Button1`?"
+    );
+    assert_eq!(
+        error(SET_LAYOUT, json!({ "widget": "Button1", "layout": "row" })),
+        "`widget.set_layout`: `Button1` is not a container, so it cannot have a layout"
+    );
+    assert!(error(SET_LAYOUT, json!({ "layout": "grid" })).starts_with("`widget.set_layout`: "));
+    assert!(
+        error(
+            ADD_RESOURCE,
+            json!({ "kind": "strings", "name": "two words" })
+        )
+        .starts_with("`resource.add`: ")
     );
 }

@@ -2073,6 +2073,8 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Documentation.** `pushrod-docs/docs/chassis/assistant.md` ("Working with an AI assistant", Chassis group, update).
 
+**Status:** done (#315). `chassis/src/assistant/tools_write.rs`: the write tools `create_form`, `add_widget` (`parent`, `index` in the layout, and `properties`), `set_properties`, `move_widget`, `delete_widget`, `set_layout`, `rename`, `add_resource`, `set_string`, and `apply_form` (creates or replaces a form's, or a container's, whole widget tree, checked before anything changes). Each is made of command catalog commands run as one group, all or nothing, and selects what it changed on the canvas. Every write tool takes `request`; the calls of one request in a row are one undo step, `Assistant: <request>` (`TurnEdit`, which merges them), and any other change in between ends the turn. The catalog gains `widget.move`, `widget.delete`, `widget.set_layout`, `widget.rename`, `resource.add`, and `resource.set_string`, and `Catalog::apply_steps`. Review mode is left to 9.7 (#318). Tests in `chassis/tests/write_tools.rs`, which replays the recorded tool-call transcripts in `chassis/tests/transcripts/` with no model, and `chassis/tests/catalog.rs`. Docs: `pushrod-docs/docs/chassis/assistant.md`.
+
 ### 9.5: Assistant tools: events, handler code, and builds
 
 *Issue [#316](https://github.com/KenSuenobu/rust-pushrod/issues/316) · Chassis v2*
