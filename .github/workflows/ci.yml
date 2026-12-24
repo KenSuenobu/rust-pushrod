@@ -433,6 +433,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Every standard and extra widget module has a page
         run: python3 scripts/check_widget_pages.py
+      - name: Tests of the deprecation check
+        run: python3 scripts/test_check_deprecations.py
+      - name: Every deprecation says since, why, and the date of its removal
+        run: python3 scripts/check_deprecations.py
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - uses: dtolnay/rust-toolchain@stable
