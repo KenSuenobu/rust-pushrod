@@ -66,7 +66,7 @@ use rmcp::model::{
     ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
     ServerConfig, Tool,
 };
-use rmcp::service::RequestContext;
+use rmcp::service::{NotificationContext, Peer, RequestContext};
 use rmcp::transport::streamable_http_server::session::local::LocalSessionManager;
 use rmcp::transport::{StreamableHttpServerConfig, StreamableHttpService};
 use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
@@ -114,8 +114,41 @@ pub(crate) struct ToolCall {
     pub(crate) name: String,
     /// Its arguments, as a JSON object; `null` for none.
     pub(crate) arguments: Value,
+    /// The name of the client that made the call, as it gave it when it connected; `None` when
+    /// it is not known.
+    pub(crate) client: Option<String>,
     /// Where the answer goes; the server thread waits on the other end.
     reply: mpsc::UnboundedSender<ToolReply>,
+}
+
+/// An MCP client connected, or the one connected over standard input and output went away;
+/// posted to the UI thread, so the status bar can say so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ClientConnected {
+    /// The client's name, such as `Claude Code`; empty when it gave none, and `None` when it
+    /// went away.
+    pub(crate) name: Option<String>,
+}
+
+/// Returns the name a client gave when it connected: its title, or else its name.
+///
+/// # Arguments
+///
+/// * `peer` - The client.
+///
+/// # Returns
+///
+/// The name, such as `Claude Code`; `None` before it has said who it is.
+fn client_name(peer: &Peer<RoleServer>) -> Option<String> {
+    peer.peer_info().map(|info| {
+        let client = &info.client_info;
+
+        client
+            .title
+            .clone()
+            .filter(|title| !title.trim().is_empty())
+            .unwrap_or_else(|| client.name.clone())
+    })
 }
 
 /// The answer to a tool call: its result as JSON, or the error's message.
@@ -142,6 +175,7 @@ impl ToolCall {
             Self {
                 name,
                 arguments,
+                client: None,
                 reply,
             },
             answer,
@@ -223,13 +257,20 @@ impl Chassis {
     ///
     /// * `name` - The tool's name.
     /// * `arguments` - Its arguments.
+    /// * `client` - The name of the client that asked; `None` when not known.
     ///
     /// # Returns
     ///
     /// The answer; `None` if the window dropped the call unanswered (it closed).
-    async fn ask(&self, name: String, arguments: Value) -> Option<ToolReply> {
-        let (call, mut answer) = ToolCall::new(name, arguments);
+    async fn ask(
+        &self,
+        name: String,
+        arguments: Value,
+        client: Option<String>,
+    ) -> Option<ToolReply> {
+        let (mut call, mut answer) = ToolCall::new(name, arguments);
 
+        call.client = client;
         self.sender.post(EventTarget::ApplicationOnly, call);
         answer.recv().await
     }
@@ -250,6 +291,21 @@ impl ServerHandler for Chassis {
         )
         .with_server_info(Implementation::new(SERVER_NAME, env!("CARGO_PKG_VERSION")))
         .with_instructions(INSTRUCTIONS)
+    }
+
+    /// Tells the window a client has connected, with the name it gave, so the status bar says
+    /// `Assistant connected: <client>`.
+    ///
+    /// # Arguments
+    ///
+    /// * `context` - The notification's context, which names the client.
+    async fn on_initialized(&self, context: NotificationContext<RoleServer>) {
+        let name = client_name(&context.peer).unwrap_or_default();
+
+        self.sender.post(
+            EventTarget::ApplicationOnly,
+            ClientConnected { name: Some(name) },
+        );
     }
 
     /// Lists every tool.
@@ -304,7 +360,7 @@ impl ServerHandler for Chassis {
         _context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
         let list = self
-            .ask("resources/list".into(), Value::Null)
+            .ask("resources/list".into(), Value::Null, None)
             .await
             .ok_or_else(closed)?
             .map_err(|message| ErrorData::internal_error(message, None))?;
@@ -351,7 +407,11 @@ impl ServerHandler for Chassis {
         let uri = request.uri;
 
         match self
-            .ask("resources/read".into(), serde_json::json!({ "uri": uri }))
+            .ask(
+                "resources/read".into(),
+                serde_json::json!({ "uri": uri }),
+                None,
+            )
             .await
         {
             Some(Ok(Value::String(text))) => Ok(ReadResourceResult::new(vec![
@@ -373,7 +433,7 @@ impl ServerHandler for Chassis {
     /// # Arguments
     ///
     /// * `request` - The tool's name and arguments.
-    /// * `_context` - The request's context.
+    /// * `context` - The request's context, which names the client.
     ///
     /// # Returns
     ///
@@ -385,11 +445,12 @@ impl ServerHandler for Chassis {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.map_or(Value::Null, Value::Object);
+        let client = client_name(&context.peer);
 
-        match self.ask(request.name.into_owned(), arguments).await {
+        match self.ask(request.name.into_owned(), arguments, client).await {
             Some(Ok(result)) => Ok(CallToolResult::success(content(result)).into()),
             Some(Err(message)) => {
                 Ok(CallToolResult::error(vec![ContentBlock::text(message)]).into())
@@ -798,9 +859,12 @@ where
         .name("chassis-mcp-stdio".into())
         .spawn(move || {
             runtime.block_on(async move {
-                if let Ok(running) = Chassis::new(sender).serve(streams()).await {
+                if let Ok(running) = Chassis::new(sender.clone()).serve(streams()).await {
                     let _ = running.waiting().await;
                 }
+
+                // The client closed the streams: it is gone.
+                sender.post(EventTarget::ApplicationOnly, ClientConnected { name: None });
             });
         })
 }

@@ -83,6 +83,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::app::{self, ChassisState};
+use crate::assistant::review;
 use crate::commands::{Command, MENUS};
 use crate::designer::layouts::{self, LayoutKind};
 use crate::designer::palette::{self, PaletteEntry};
@@ -840,8 +841,20 @@ impl Catalog {
             change,
         } = stage(state, ui, entry, arguments)?;
 
-        if let Some(mut command) = edit {
-            command.apply(state, ui);
+        let Some(mut command) = edit else {
+            return Ok(outcome(state, name, change));
+        };
+
+        command.apply(state, ui);
+
+        let done = outcome(state, name, change);
+
+        // An assistant's edit waits for review when the person asked to review them.
+        if review::is_holding(state) {
+            let tool = done.command.clone();
+
+            review::hold_edits(state, &tool, "", vec![command], std::slice::from_ref(&done));
+        } else {
             ui.record_command(Edits {
                 description: command.description(),
                 steps: vec![command],
@@ -849,7 +862,7 @@ impl Catalog {
             resource_commands::sync_history(state, ui);
         }
 
-        Ok(outcome(state, name, change))
+        Ok(done)
     }
 
     /// Runs several commands in order as one undo step.  When one fails, the ones before it are

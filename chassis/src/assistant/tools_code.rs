@@ -73,6 +73,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tree_sitter::{Node, Parser};
 
+use super::review;
 use super::server::{LaterReply, ToolReply};
 use super::tools_read::{descendants, file_of, get_build_errors, no_args, open_form, parse};
 use crate::app::{self, ChassisState};
@@ -87,6 +88,9 @@ use crate::project::handlers::{FunctionSource, scan_functions};
 /// The name of the tool that builds the project.  It answers later, so the window runs it apart
 /// from the others; see [`build`].
 pub const BUILD: &str = "build";
+
+/// The name of the `set_handler` tool, whose new body waits for review while review is on.
+pub const SET_HANDLER: &str = "set_handler";
 
 /// The address of the MCP resource that holds the [API summary](API_SUMMARY).
 pub const API_URI: &str = "chassis://api";
@@ -207,7 +211,12 @@ pub fn run(
     let reply = match name {
         "list_events" => parse(arguments).and_then(|args| list_events(state, args)),
         "get_handler" => parse(arguments).and_then(|args| get_handler(state, args)),
-        "set_handler" => parse(arguments).and_then(|args| set_handler(state, host, args)),
+        SET_HANDLER if review::is_holding(state) => parse(arguments)
+            .and_then(|args| propose_handler(state, &args))
+            .and_then(|(handler, before, after)| {
+                review::hold_code(state, &handler, arguments, before, after)
+            }),
+        SET_HANDLER => parse(arguments).and_then(|args| set_handler(state, host, args)),
         "get_state_type" => no_args(arguments).and_then(|()| get_state_type(state)),
         _ => return None,
     };
@@ -709,29 +718,7 @@ fn set_handler(
     host: &mut impl CommandHost,
     args: SetHandlerArgs,
 ) -> ToolReply {
-    let (object, form_name, event) = {
-        let (file, form) = find_form(state, None)?;
-        let object = find_widget(file, form, &args.widget)?;
-        let events = widget_events(file, object);
-        let event = find_event(&events, &args.widget, &args.event)?;
-
-        if params_json(event.info).is_none() {
-            return Err(format!(
-                "{} has no handler of its own: use Engine::on_event",
-                event.info.name
-            ));
-        }
-
-        // Check the body before the handler is added, so a refused body leaves no stub behind.
-        replace_body("fn handler() {\n}\n", "handler", &args.body).map_err(|_| {
-            format!(
-                "the body does not fit in `{}`: it must parse, and keep its braces balanced",
-                event.handler
-            )
-        })?;
-
-        (object, form.name.clone(), event.info.name)
-    };
+    let (object, form_name, event, _) = check_handler(state, &args)?;
     let opened = handlers::open(state, host, object, event).ok_or_else(|| state.message.clone())?;
     let (handler, created) = match opened {
         Opened::Existing(name) => (name, false),
@@ -784,6 +771,88 @@ fn set_handler(
             .unwrap_or_default(),
         "saved": false,
     }))
+}
+
+/// Checks a `set_handler` call before anything changes: the open form has the widget, the
+/// widget has the event, the event gets a handler of its own, and the body parses.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `args` - The widget, the event, and the new body.
+///
+/// # Returns
+///
+/// The widget's object number, the form's name, the event's name, and the handler's name.
+///
+/// # Errors
+///
+/// A message for no open form, an unknown widget or event, an event that gets no handler of its
+/// own, or a body that would not parse.
+fn check_handler(
+    state: &ChassisState,
+    args: &SetHandlerArgs,
+) -> Result<(u32, String, &'static str, String), String> {
+    let (file, form) = find_form(state, None)?;
+    let object = find_widget(file, form, &args.widget)?;
+    let events = widget_events(file, object);
+    let event = find_event(&events, &args.widget, &args.event)?;
+
+    if params_json(event.info).is_none() {
+        return Err(format!(
+            "{} has no handler of its own: use Engine::on_event",
+            event.info.name
+        ));
+    }
+
+    // Check the body before the handler is added, so a refused body leaves no stub behind.
+    replace_body("fn handler() {\n}\n", "handler", &args.body).map_err(|_| {
+        format!(
+            "the body does not fit in `{}`: it must parse, and keep its braces balanced",
+            event.handler
+        )
+    })?;
+
+    Ok((
+        object,
+        form.name.clone(),
+        event.info.name,
+        event.handler.clone(),
+    ))
+}
+
+/// Works out what a `set_handler` call would change, for review, without changing anything.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `args` - The widget, the event, and the new body.
+///
+/// # Returns
+///
+/// The handler's name, its body now (empty when there is no handler yet), and the new body.
+///
+/// # Errors
+///
+/// The messages of `set_handler`'s checks.
+fn propose_handler(
+    state: &ChassisState,
+    args: &SetHandlerArgs,
+) -> Result<(String, String, String), String> {
+    let (_, form, event, handler) = check_handler(state, args)?;
+    let before = get_handler(
+        state,
+        HandlerArgs {
+            widget: args.widget.clone(),
+            event: event.to_string(),
+            form: Some(form),
+        },
+    )
+    .ok()
+    .and_then(|current| current["body"].as_str().map(str::to_string))
+    .unwrap_or_default();
+
+    Ok((handler, before, args.body.clone()))
 }
 
 /// A type found in Rust source.

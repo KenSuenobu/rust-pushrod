@@ -48,6 +48,12 @@
 //! Two read-only tools, `view.render_form` and `view.render_widget`, return a picture of the form
 //! as a PNG; see the `tools_view` module.  They change nothing and leave no undo step.
 //!
+//! The person always sees and can refuse what an assistant does.  The status bar says
+//! `Assistant connected: <client>`, and clicking it opens the [Assistant panel](panel): each
+//! turn's tool calls, with **Undo** ([activity]), **Review changes before applying** (on by
+//! default: edits wait for **Apply** or **Discard**, see [review]), and **Stop**.  Deleting a
+//! resource asks first, and nothing outside the open project is reachable ([safety]).
+//!
 //! ```mermaid
 //! flowchart LR
 //!     menu[Tools ▸ Assistant ▸ Allow Connections] -->|on| start[Server::start on 127.0.0.1]
@@ -56,14 +62,22 @@
 //!     stdio[chassis --mcp-stdio project] --> serve[serve_stdio]
 //!     start --> call[Tool call posted to the UI thread]
 //!     serve --> call
-//!     call --> read[Read tools: look, never change]
-//!     call --> code[Code tools: handlers and builds]
-//!     call --> write[Write tools: one undo step per request]
+//!     call --> guard[Safety, Stop, and the activity log]
+//!     guard --> read[Read tools: look, never change]
+//!     guard --> code[Code tools: handlers and builds]
+//!     guard --> write[Write tools: one undo step per request]
+//!     write --> review[Review: held until Apply or Discard]
 //!     write --> catalog
-//!     call --> catalog[Command catalog: runs through undo]
+//!     guard --> catalog[Command catalog: runs through undo]
 //! ```
 
+pub mod activity;
 pub mod connect_dialog;
+#[cfg(test)]
+mod flow_tests;
+pub mod panel;
+pub mod review;
+pub mod safety;
 pub mod server;
 pub mod tools_code;
 pub mod tools_read;
@@ -72,7 +86,7 @@ pub mod tools_write;
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use pushrod::cache::WidgetCache;
 use pushrod::engine::{Engine, Sender};
@@ -84,7 +98,9 @@ use crate::app::{self, ChassisState};
 use crate::build::BuildEvent;
 use crate::commands::CommandHost;
 use crate::commands::catalog::Catalog;
-use server::{LaterReply, Server, ToolCall, ToolReply};
+use activity::Activity;
+use review::Review;
+use server::{ClientConnected, LaterReply, Server, ToolCall, ToolReply};
 
 /// The title of the **Tools** menu's submenu that holds the assistant's commands.
 pub const MENU_TITLE: &str = "Assistant";
@@ -120,10 +136,15 @@ pub struct AssistantSettings {
     /// The free port taken last time, tried first next time so the address stays the same;
     /// used only when [`port`](AssistantSettings::port) is 0.
     pub last_port: Option<u16>,
+    /// An assistant's edits wait for the person to apply or discard them
+    /// ([review mode](review)): **Review changes before applying** in the Assistant panel.  On
+    /// by default.
+    pub review_changes: bool,
 }
 
 impl Default for AssistantSettings {
-    /// Returns the safe defaults: off, on this computer only, on a free port, with a token.
+    /// Returns the safe defaults: off, on this computer only, on a free port, with a token,
+    /// and with changes reviewed before they apply.
     ///
     /// # Returns
     ///
@@ -136,6 +157,7 @@ impl Default for AssistantSettings {
             require_token: true,
             token: None,
             last_port: None,
+            review_changes: true,
         }
     }
 }
@@ -183,6 +205,10 @@ impl AssistantSettings {
                 .filter(|token| !token.is_empty())
                 .map(str::to_string),
             last_port: port("last_port").filter(|&port| port != 0),
+            review_changes: value
+                .get("review_changes")
+                .and_then(Value::as_bool)
+                .unwrap_or(defaults.review_changes),
         }
     }
 
@@ -197,6 +223,7 @@ impl AssistantSettings {
             "address": self.address.to_string(),
             "port": self.port,
             "require_token": self.require_token,
+            "review_changes": self.review_changes,
         });
 
         if let Some(token) = &self.token {
@@ -254,6 +281,12 @@ pub struct AssistantState {
     server: Option<Arc<Server>>,
     /// The `build` calls waiting for the build to end.
     pub(crate) builds: Vec<LaterReply>,
+    /// What the assistant has done: the client, and each turn's calls.
+    pub activity: Activity,
+    /// The changes waiting for review.
+    pub review: Review,
+    /// The [Assistant panel](panel) is open.
+    pub panel_open: bool,
 }
 
 impl AssistantState {
@@ -273,6 +306,9 @@ impl AssistantState {
             connect_item: None,
             server: None,
             builds: Vec::new(),
+            activity: Activity::default(),
+            review: Review::default(),
+            panel_open: false,
         }
     }
 
@@ -294,10 +330,12 @@ impl AssistantState {
         self.server.is_some()
     }
 
-    /// Stops the server, if it runs, and closes every connection at once.
+    /// Stops the server, if it runs, and closes every connection at once: no client is
+    /// connected any more.
     pub fn stop(&mut self) {
         if let Some(server) = self.server.take() {
             server.stop();
+            self.activity.set_client(None);
         }
     }
 
@@ -512,6 +550,97 @@ pub fn run_tool(
     result
 }
 
+/// Returns whether a tool only looks: a read tool, a view tool, or a code tool that reads.
+/// Such a tool changes nothing, so it is never held for review, and still answers after
+/// **Stop**.
+///
+/// # Arguments
+///
+/// * `name` - The tool's name.
+///
+/// # Returns
+///
+/// `true` when it changes nothing.
+pub fn changes_nothing(name: &str) -> bool {
+    static READERS: OnceLock<Vec<&'static str>> = OnceLock::new();
+
+    let readers = READERS.get_or_init(|| {
+        let mut names: Vec<&'static str> =
+            tools_read::tools().iter().map(|tool| tool.name).collect();
+
+        names.extend(["list_events", "get_handler", "get_state_type"]);
+        names
+    });
+
+    name.starts_with("resources/") || readers.contains(&name) || tools_view::is_view_tool(name)
+}
+
+/// Handles a client's tool call in the window, with the person's safeguards around it:
+///
+/// 1. A tool that reaches outside the project, or runs anything but the build, is refused
+///    ([`safety::refusal`]).
+/// 2. The call is listed in its turn; after **Stop**, a call of the turn that changes something
+///    is refused ([`Activity::begin`]).
+/// 3. A destructive tool asks the person first, and answers once they choose
+///    ([`safety::confirm`]).
+/// 4. With review on, the call's edits wait for review instead of being recorded
+///    ([review mode](review)).
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `call` - The tool call; answered now, or later for `build` and a destructive tool.
+fn handle_call(
+    state: &mut ChassisState,
+    ui: &mut pushrod::engine::Ui<ChassisState>,
+    call: &ToolCall,
+) {
+    if let Some(client) = &call.client
+        && state.assistant.activity.client() != Some(client.as_str())
+    {
+        state.assistant.activity.set_client(Some(client.clone()));
+    }
+
+    if let Some(reason) = safety::refusal(&call.name) {
+        call.answer(Err(reason));
+        return;
+    }
+
+    let changes = !changes_nothing(&call.name);
+
+    // The resource list and reads are how a client looks around; they are not listed.
+    if !call.name.starts_with("resources/")
+        && let Err(message) = state
+            .assistant
+            .activity
+            .begin(&call.name, &call.arguments, changes)
+    {
+        call.answer(Err(message));
+        return;
+    }
+
+    // `build` answers when the build ends, so it takes the call's answer with it.
+    if call.name == tools_code::BUILD {
+        tools_code::build(state, ui, &call.arguments, call.later());
+        return;
+    }
+
+    if safety::is_destructive(&call.name) {
+        safety::confirm(state, ui, call.later());
+        return;
+    }
+
+    state.assistant.review.holding = changes && state.settings.assistant.review_changes;
+    state.assistant.review.call = Some((call.name.clone(), call.arguments.clone()));
+
+    let reply = run_tool(state, ui, &call.name, &call.arguments);
+
+    state.assistant.review.holding = false;
+    state.assistant.review.call = None;
+    call.answer(reply);
+}
+
 /// Connects the assistant to the window: **Allow Connections** turns connections on and off,
 /// and tool calls run on the UI thread as they arrive.
 ///
@@ -540,15 +669,12 @@ pub fn connect(
     }
 
     engine.on_custom::<ToolCall, _>(|state: &mut ChassisState, ui, _source, call| {
-        // `build` answers when the build ends, so it takes the call's answer with it.
-        if call.name == tools_code::BUILD {
-            tools_code::build(state, ui, &call.arguments, call.later());
-            return;
-        }
-
-        let reply = run_tool(state, ui, &call.name, &call.arguments);
-
-        call.answer(reply);
+        handle_call(state, ui, call);
+        panel::refresh(state, ui);
+    });
+    engine.on_custom::<ClientConnected, _>(|state: &mut ChassisState, ui, _source, client| {
+        state.assistant.activity.set_client(client.name.clone());
+        panel::refresh(state, ui);
     });
     engine.on_custom::<BuildEvent, _>(|state: &mut ChassisState, _ui, _source, event| {
         if let BuildEvent::Finished(outcome) = event {
@@ -569,6 +695,7 @@ mod tests {
         assert_eq!(settings.address, IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)));
         assert_eq!(settings.port, 0);
         assert!(settings.require_token);
+        assert!(settings.review_changes);
         assert_eq!(AssistantSettings::from_json(None), settings);
         assert_eq!(AssistantSettings::from_json(Some(&json!({}))), settings);
     }
@@ -582,6 +709,7 @@ mod tests {
             require_token: false,
             token: Some("abc123".into()),
             last_port: Some(50000),
+            review_changes: false,
         };
 
         assert_eq!(
@@ -599,6 +727,7 @@ mod tests {
             "require_token": 1,
             "token": "",
             "last_port": 0,
+            "review_changes": "no",
         })));
 
         assert_eq!(settings, AssistantSettings::default());
@@ -623,5 +752,28 @@ mod tests {
         assert_eq!(first.len(), TOKEN_BYTES * 2);
         assert!(first.chars().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(first, second);
+    }
+
+    #[test]
+    fn only_tools_that_look_change_nothing() {
+        for tool in [
+            "get_form",
+            "list_events",
+            "get_handler",
+            "view.render_form",
+            "resources/list",
+        ] {
+            assert!(changes_nothing(tool), "{tool}");
+        }
+
+        for tool in [
+            "add_widget",
+            "set_handler",
+            "build",
+            "form.add_widget",
+            "edit.undo",
+        ] {
+            assert!(!changes_nothing(tool), "{tool}");
+        }
     }
 }

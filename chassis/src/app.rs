@@ -116,6 +116,7 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use pushrod_widgets::tooltip::TooltipExt;
 
 use crate::assistant::connect_dialog::{self, ConnectDialogIds};
+use crate::assistant::panel::{self as assistant_panel, AssistantPanelIds};
 use crate::assistant::{self, AssistantState};
 use crate::build::backend::Backend;
 use crate::build::{self, BuildState};
@@ -412,6 +413,8 @@ pub struct WindowIds {
     pub action_dialog: ActionDialogIds,
     /// The dialog **Tools ▸ Assistant ▸ Connect…** opens, hidden until then.
     pub connect_dialog: ConnectDialogIds,
+    /// The Assistant panel and the review banner, hidden until opened or needed.
+    pub assistant: AssistantPanelIds,
 }
 
 /// Chassis's application state.
@@ -756,6 +759,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let bind_dialog = bind_dialog::build(engine);
     let action_dialog = action_dialog::build(engine);
     let connect_dialog = connect_dialog::build(engine);
+    // After the dialogs' panels, so it is drawn over the workspace; it floats on its own.
+    let assistant_ids = assistant_panel::build(engine);
     // The icon picker names each icon in a tooltip.  Without one it is still usable.
     let _ = engine.enable_tooltips();
 
@@ -810,6 +815,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             bind_dialog,
             action_dialog,
             connect_dialog,
+            assistant: assistant_ids,
         },
         actions,
         palette_action,
@@ -915,6 +921,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     intelligence::connect(engine, state.ids.code);
     assistant::connect(engine, state.assistant.item, state.assistant.connect_item);
     connect_dialog::connect(engine, state.ids.connect_dialog);
+    assistant_panel::connect(engine, state.ids.assistant);
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
@@ -1009,9 +1016,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         |state: &mut ChassisState, ui, event| {
             if let EngineEvent::LayoutChanged { container } = event
                 && *container == ROOT_WIDGET_ID
-                && !status_fits(ui.widgets(), state)
             {
-                refresh_status(ui.widgets(), state);
+                if !status_fits(ui.widgets(), state) {
+                    refresh_status(ui.widgets(), state);
+                }
+
+                // The Assistant panel and the review banner follow the workspace's size.
+                assistant_panel::show(ui.widgets(), state);
             }
         },
     );
@@ -1305,6 +1316,7 @@ fn show_designed_form(state: &mut ChassisState, host: &mut impl CommandHost) {
     state.layouts = LayoutState::default();
     layouts::show_marks(host.widgets(), state);
     crate::designer::overlay::show(host.widgets(), state);
+    crate::assistant::review::show_outlines(host.widgets(), state);
     breadcrumb::show_path(host.widgets(), state);
 }
 
@@ -1664,6 +1676,7 @@ pub fn set_history(
 pub fn refresh(host: &mut impl CommandHost, state: &ChassisState) {
     host.set_window_title(&state.status.window_title());
     refresh_status(host.widgets(), state);
+    assistant_panel::show(host.widgets(), state);
     editor_tabs::show(host.widgets(), &state.ids.editor_tabs, &state.editor);
 
     let file = state.resources.as_ref();
@@ -1756,7 +1769,9 @@ pub fn field_width(text: &str) -> u32 {
 /// Writes the state's status into the status bar: each field's text and width, then the
 /// message in a last field that takes the rest of the bar, so the fields sit on the left as in
 /// the mockup.  While the Code tab is active, they describe the code
-/// ([`code_view::status_fields`]).
+/// ([`code_view::status_fields`]).  While an assistant is connected, or its changes wait for
+/// review, their fields ([`assistant::activity::status_fields`]) go before the last project
+/// field, and the bar gains a field for each.
 ///
 /// # Arguments
 ///
@@ -1773,7 +1788,13 @@ pub fn refresh_status(cache: &mut WidgetCache, state: &ChassisState) {
     } else {
         &state.message
     };
-    let fields = code.unwrap_or_else(|| state.status.fields());
+    let mut fields: Vec<String> = code.unwrap_or_else(|| state.status.fields()).to_vec();
+    let last = fields.pop();
+
+    fields.extend(assistant::activity::status_fields(state));
+    fields.extend(last);
+    fit_field_count(cache, bar, fields.len() + 1);
+
     let mut used = 0;
 
     for (index, text) in fields.iter().enumerate() {
@@ -1787,8 +1808,8 @@ pub fn refresh_status(cache: &mut WidgetCache, state: &ChassisState) {
     // The border takes a pixel on each side.
     let rest = bar_width.saturating_sub(used + 2);
 
-    let _ = StatusBar::set_field_width(cache, bar, STATUS_FIELDS, rest);
-    let _ = StatusBar::set_field_text(cache, bar, STATUS_FIELDS, message);
+    let _ = StatusBar::set_field_width(cache, bar, fields.len(), rest);
+    let _ = StatusBar::set_field_text(cache, bar, fields.len(), message);
 
     let parts = cache
         .get_as::<StatusBar>(bar)
@@ -1801,6 +1822,30 @@ pub fn refresh_status(cache: &mut WidgetCache, state: &ChassisState) {
         {
             text.set_color(SHELL_COLOR);
         }
+    }
+}
+
+/// Adds fields to the end of the status bar, or takes them off, until it has a number of them.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `bar` - The status bar.
+/// * `count` - How many fields it should have, the message's included.
+fn fit_field_count(cache: &mut WidgetCache, bar: WidgetId, count: usize) {
+    let Some(mut have) = cache
+        .get_as::<StatusBar>(bar)
+        .map(|bar| bar.field_widths().len())
+    else {
+        return;
+    };
+
+    while have < count && StatusBar::add_field(cache, bar, "", 0).is_ok() {
+        have += 1;
+    }
+
+    while have > count && StatusBar::remove_field(cache, bar, have - 1).is_ok() {
+        have -= 1;
     }
 }
 
