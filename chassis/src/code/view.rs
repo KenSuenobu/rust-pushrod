@@ -44,6 +44,8 @@
 //! * **Deleting a widget never silently deletes its handlers**; see [`sync`](super::sync).
 //! * **Undo and Redo** work on the code while the Code tab is active ([`undo`]); the editor
 //!   handles the clipboard keys and Delete itself.
+//! * **Changes on disk are picked up.**  Code with no unsaved edits is read again when its
+//!   handler file changes on disk, as when an assistant edits it ([`reload_changed`]).
 //! * **Code intelligence**: completion, hover text, signature help, and errors and warnings
 //!   from rust-analyzer, when it is installed; see [`intelligence`].
 //! * **Editor themes**: **View ▸ Editor Theme** draws the editor in Light (the default), Dark,
@@ -63,6 +65,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use std::time::Duration;
 
 use chassis_code_editor::{
     CodeEditor, EditorSelectionChanged, EditorTextChanged, EditorTheme, RUST, Selection,
@@ -94,6 +97,10 @@ pub const READ_ONLY_HINT: &str = "Generated lines are read-only";
 
 /// The language named in the status bar.
 pub const LANGUAGE: &str = "Rust";
+
+/// How often the Code tab checks whether the open form's handler file changed on disk; see
+/// [`reload_changed`].
+pub const DISK_CHECK: Duration = Duration::from_secs(1);
 
 /// The most lines the editor shows at once; the line pool is made this large, so a tall window
 /// fills with code.
@@ -263,6 +270,64 @@ pub fn connect(engine: &mut Engine<ChassisState>, editor: WidgetId) {
     engine.on_viewport_change(editor, |state: &mut ChassisState, ui, _| {
         remember_place(ui.widgets(), state);
     });
+    engine.on_timer(DISK_CHECK, true, |state: &mut ChassisState, ui| {
+        reload_changed(state, ui);
+    });
+}
+
+/// Reloads the open form's code when its handler file changed on disk since it was loaded or
+/// saved, as when another editor or an assistant such as Claude Code wrote it, and says so in the
+/// status bar.  Code with unsaved edits is left as it is: Save then refuses to overwrite the
+/// file, and says why.  Chassis checks every [`DISK_CHECK`].
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+///
+/// # Returns
+///
+/// `true` if the code was reloaded.
+pub fn reload_changed(state: &mut ChassisState, host: &mut impl CommandHost) -> bool {
+    let changed = {
+        let (Some(form), Some(project), Some(name)) = (
+            state.code.shown,
+            state.project.as_ref(),
+            state.editor.form(),
+        ) else {
+            return false;
+        };
+        let Some(buffer) = state.code.buffers.get(&form) else {
+            return false;
+        };
+
+        if buffer.is_modified() {
+            return false;
+        }
+
+        match project.read_code(form, name) {
+            Ok(Some(text)) => !buffer.on_disk || text != buffer.original,
+            Ok(None) => buffer.on_disk,
+            // A file that can't be read now is tried again at the next check.
+            Err(_) => false,
+        }
+    };
+
+    if !changed {
+        return false;
+    }
+
+    load(state, host);
+
+    if let Some(form) = state.editor.form() {
+        state.message = format!(
+            "{}.rs changed on disk and was reloaded",
+            crate::project::form_module(form)
+        );
+    }
+
+    app::refresh_status(host.widgets(), state);
+    true
 }
 
 /// Returns whether the Code tab is what the editor pane shows: a form is open in it, and no
@@ -855,7 +920,7 @@ fn edited(state: &mut ChassisState, host: &mut impl CommandHost, changes: &[Edit
 ///
 /// * `state` - The application state; its code parses.
 /// * `host` - The engine or a `Ui` handle.
-pub(super) fn added(state: &mut ChassisState, host: &mut impl CommandHost) {
+pub(crate) fn added(state: &mut ChassisState, host: &mut impl CommandHost) {
     edited(state, host, &[]);
     show_buffer(state, host.widgets(), false);
 }

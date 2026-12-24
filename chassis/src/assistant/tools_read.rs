@@ -38,6 +38,8 @@
 //!
 //! The same data is offered as MCP resources, for clients that browse: [`resources`] lists them
 //! and `run` reads one with the pseudo tool `resources/read`, each by a `chassis://` address.
+//! `chassis://api` is the summary of Pushrod's API for handlers, from the [code
+//! tools](super::tools_code).
 //!
 //! ```mermaid
 //! flowchart LR
@@ -61,7 +63,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use super::server::ToolReply;
+use super::server::{MARKDOWN, ToolReply};
+use super::tools_code;
 use crate::app::{self, ChassisState};
 use crate::codegen::wiring::form_handler_names;
 use crate::commands::catalog::{NoArgs, json_of};
@@ -276,10 +279,10 @@ pub fn run(
             resources(state)
                 .into_iter()
                 .map(|(uri, name, description)| json!({
+                    "mimeType": if uri == tools_code::API_URI { MARKDOWN } else { "application/json" },
                     "uri": uri,
                     "name": name,
                     "description": description,
-                    "mimeType": "application/json",
                 }))
                 .collect::<Vec<_>>()
         )),
@@ -299,7 +302,7 @@ pub fn run(
 /// # Returns
 ///
 /// `(address, name, description)` for the project, the forms, the widget types, the selection,
-/// the resources, and the build errors.
+/// the resources, the build errors, and the summary of Pushrod's API that handlers call.
 pub fn resources(state: &ChassisState) -> Vec<(String, String, String)> {
     let mut list = vec![
         entry("project", "Project", "The open project"),
@@ -348,6 +351,11 @@ pub fn resources(state: &ChassisState) -> Vec<(String, String, String)> {
         "build-errors",
         "Build errors",
         "The compiler errors of the last build",
+    ));
+    list.push((
+        tools_code::API_URI.to_string(),
+        "Pushrod API summary".to_string(),
+        "The methods of Pushrod's Ui and of the common widgets, for writing handlers".to_string(),
     ));
     list
 }
@@ -401,6 +409,7 @@ fn read_resource(state: &ChassisState, cache: &WidgetCache, arguments: &Value) -
             "widget-types" => ("list_widget_types", Value::Null),
             "selection" => ("get_selection", Value::Null),
             "build-errors" => ("get_build_errors", Value::Null),
+            "api" => return Ok(json!(tools_code::API_SUMMARY)),
             _ => return Err(format!("`{uri}` is not a Chassis resource")),
         },
         Some(("form", form)) => ("get_form", json!({ "form": form })),
@@ -427,7 +436,7 @@ fn read_resource(state: &ChassisState, cache: &WidgetCache, arguments: &Value) -
 /// # Errors
 ///
 /// A message saying what is wrong with them.
-fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, String> {
+pub(super) fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, String> {
     let arguments = if arguments.is_null() {
         json!({})
     } else {
@@ -443,10 +452,14 @@ fn parse<T: DeserializeOwned>(arguments: &Value) -> Result<T, String> {
 ///
 /// * `arguments` - The JSON object; `null` for none.
 ///
+/// # Returns
+///
+/// `Ok(())` when there are none.
+///
 /// # Errors
 ///
 /// A message when there are arguments.
-fn no_args(arguments: &Value) -> Result<(), String> {
+pub(super) fn no_args(arguments: &Value) -> Result<(), String> {
     parse::<NoArgs>(arguments).map(|_| ())
 }
 
@@ -463,7 +476,7 @@ fn no_args(arguments: &Value) -> Result<(), String> {
 /// # Errors
 ///
 /// A message when no project is open.
-fn file_of(state: &ChassisState) -> Result<&FormFile, String> {
+pub(super) fn file_of(state: &ChassisState) -> Result<&FormFile, String> {
     state
         .resources
         .as_ref()
@@ -518,7 +531,7 @@ fn project_info(state: &ChassisState) -> ToolReply {
 /// # Returns
 ///
 /// The name; `None` when no form is open.
-fn open_form(state: &ChassisState) -> Option<String> {
+pub(super) fn open_form(state: &ChassisState) -> Option<String> {
     state
         .designer
         .form()
@@ -569,7 +582,7 @@ fn list_forms(state: &ChassisState) -> ToolReply {
 /// # Returns
 ///
 /// The object numbers, parents before children; the root is first.
-fn descendants(file: &FormFile, root: u32) -> Vec<u32> {
+pub(super) fn descendants(file: &FormFile, root: u32) -> Vec<u32> {
     let mut found = Vec::new();
     let mut pending = vec![root];
 
@@ -1209,7 +1222,7 @@ fn image_format(data: &[u8]) -> &'static str {
 /// # Errors
 ///
 /// Never; the signature matches the other tools'.
-fn get_build_errors(state: &ChassisState) -> ToolReply {
+pub(super) fn get_build_errors(state: &ChassisState) -> ToolReply {
     let file = state.resources.as_ref();
     let errors: Vec<Value> = state
         .build

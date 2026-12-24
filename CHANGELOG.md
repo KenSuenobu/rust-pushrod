@@ -30,6 +30,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#314] Chassis's MCP server has read-only tools and resources that show an assistant the project, its forms, and the widget types that exist [kenji]
 - [#317] Chassis's assistant can see a form: `view.render_form` and `view.render_widget` return a PNG [kenji]
 - [#319] Chassis's Connect dialog shows the MCP address and token, with setup to copy and a Test button [kenji]
+- [#316] Chassis's assistant lists events, writes handler bodies, and builds with errors tied to handlers [kenji]
 
 ### Deprecated
 

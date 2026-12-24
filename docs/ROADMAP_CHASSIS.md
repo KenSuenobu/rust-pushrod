@@ -2094,6 +2094,8 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Documentation.** `pushrod-docs/docs/chassis/assistant.md` ("Working with an AI assistant", Chassis group, update).
 
+**Status:** done (#316). `chassis/src/assistant/tools_code.rs`: `list_events`, `get_handler`, `set_handler` (through `code::handlers::open` and the Code tab's editor, refusing a body that would not parse), `get_state_type`, and `build` (`build::build_only`: saves, runs `cargo build` without launching, and answers when `BuildEvent::Finished` arrives, with each error's form and handler); `get_build_errors` stays a read tool. The `chassis://api` resource is `chassis/src/assistant/api_summary.md`, generated from Pushrod's source by the test `the_api_summary_matches_the_source` (`UPDATE_API_SUMMARY=1` writes it again). The Code tab reloads a handler file changed on disk (`code::view::reload_changed`, every second). Tests in `chassis/src/assistant/tools_code.rs` and `chassis/tests/code_tools.rs`. Docs: `pushrod-docs/docs/chassis/assistant.md`, `pushrod-docs/docs/chassis/events-and-code.md`.
+
 ### 9.6: Assistant tool: a picture of the form
 
 *Issue [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) · Chassis v2*
