@@ -25,6 +25,7 @@
 //!     Idle --> Building: Run (save, then cargo build)
 //!     Building --> Running: built, application launched
 //!     Building --> Idle: build failed, or Stop
+//!     Building --> Idle: built, when only a build was asked for
 //!     Running --> Idle: application exited, or Stop
 //! ```
 //!
@@ -50,6 +51,9 @@
 //!
 //! The errors among the diagnostics are also listed above the panel's lines, each one opening
 //! its place in the Code tab; see [`errors`].
+//!
+//! An assistant's `build` tool builds without launching ([`build_only`]): the same save and
+//! the same `cargo build`, ending with [`Outcome::Built`] when it works.
 //!
 //! The project's backend, SDL2 or SDL3, is a feature of its `Cargo.toml`, chosen next to **Run**
 //! (see [`backend`]).  The build says which backend it uses, and where the program it built is
@@ -148,6 +152,8 @@ pub enum Outcome {
     Exited(Option<i32>),
     /// **Stop** ended the build or the application.
     Stopped,
+    /// The project was built and, as asked, not launched: an assistant's `build` tool.
+    Built,
 }
 
 /// What the worker thread tells the window.
@@ -310,13 +316,14 @@ impl BuildState {
     }
 
     /// Starts building a project on a worker thread, which launches the application when the
-    /// build succeeds.
+    /// build succeeds and `launch` asks for it.
     ///
     /// # Arguments
     ///
     /// * `root` - The project's folder.
     /// * `package` - The package's name, for messages.
     /// * `backend` - The backend the project's `Cargo.toml` chooses, for messages.
+    /// * `launch` - `true` to launch the application once it is built; `false` to stop there.
     ///
     /// # Returns
     ///
@@ -325,7 +332,13 @@ impl BuildState {
     /// # Errors
     ///
     /// The operating system's error if the thread could not be started.
-    fn start(&mut self, root: &Path, package: &str, backend: Backend) -> io::Result<()> {
+    fn start(
+        &mut self,
+        root: &Path,
+        package: &str,
+        backend: Backend,
+        launch: bool,
+    ) -> io::Result<()> {
         let stop = Arc::new(AtomicBool::new(false));
         let (cargo, root) = (self.cargo.clone(), root.to_path_buf());
         let (sender, stopping) = (self.sender.clone(), stop.clone());
@@ -333,7 +346,8 @@ impl BuildState {
             .name("chassis-run".to_string())
             .spawn(move || {
                 let mut reporter = Reporter::new(sender);
-                let outcome = build_and_launch(&cargo, &root, backend, &stopping, &mut reporter);
+                let outcome =
+                    build_and_launch(&cargo, &root, backend, launch, &stopping, &mut reporter);
 
                 reporter.flush();
                 reporter.post(BuildEvent::Finished(outcome));
@@ -442,11 +456,13 @@ enum Ended {
     Stopped,
 }
 
-/// Builds the project and, when that works, runs the application until it ends.
+/// Builds the project and, when that works and `launch` asks for it, runs the application until
+/// it ends.
 fn build_and_launch(
     cargo: &Path,
     root: &Path,
     backend: Backend,
+    launch: bool,
     stop: &AtomicBool,
     reporter: &mut Reporter,
 ) -> Outcome {
@@ -520,6 +536,11 @@ fn build_and_launch(
         format!("Built {} with {}", program.display(), backend.label()),
         LogLevel::Info,
     ));
+
+    if !launch {
+        return Outcome::Built;
+    }
+
     reporter.line(OutputLine::new(
         format!("Running {}", program.display()),
         LogLevel::Info,
@@ -659,6 +680,54 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         return;
     }
 
+    // Why it did not start is already in the status bar, or in an alert.
+    let _ = start(state, ui, true);
+}
+
+/// Builds the project without launching it, as an assistant's `build` tool asks: saves the
+/// unsaved changes first, as **Run** does, and shows the build in the output panel.  The build
+/// ends with a [`BuildEvent::Finished`], holding [`Outcome::Built`] when it worked.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+///
+/// # Returns
+///
+/// `Ok(())` once the build runs.
+///
+/// # Errors
+///
+/// What stopped it from starting: a build or the application already running, no project, a
+/// save that failed, or a worker that could not start.  No [`BuildEvent::Finished`] follows.
+pub fn build_only(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> Result<(), String> {
+    if state.build.is_active() {
+        return Err(
+            "a build or the application is running: stop it with run.stop, then build".into(),
+        );
+    }
+
+    start(state, ui, false)
+}
+
+/// Saves what needs saving, then starts the build, launching the application after it when
+/// `launch` asks for it.
+///
+/// # Arguments
+///
+/// * `state` - The application state; nothing is running.
+/// * `ui` - The callback's `Ui` handle.
+/// * `launch` - `true` to launch the application once it is built.
+///
+/// # Returns
+///
+/// `Ok(())` once the build runs.
+///
+/// # Errors
+///
+/// Why it did not start; the status bar or an alert says so too.
+fn start(state: &mut ChassisState, ui: &mut Ui<ChassisState>, launch: bool) -> Result<(), String> {
     // A sample file edited outside Chassis leaves the shipped rows behind, with nothing unsaved.
     let stale = matches!(
         (&state.project, &state.resources),
@@ -666,13 +735,13 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     );
 
     if (state.status.modified || stale) && !app::save(state, ui) {
-        return;
+        return Err("the project could not be saved, so it was not built".to_string());
     }
 
     let Some(project) = &state.project else {
         state.message = "Run: no project is open".to_string();
         app::refresh(ui, state);
-        return;
+        return Err("no project is open".to_string());
     };
     let (root, package) = (project.root().to_path_buf(), project.package().name.clone());
     let backend = project.package().backend.unwrap_or_default();
@@ -684,7 +753,7 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     crate::designer::checks_panel::hide(state, ui.widgets());
     output_panel::show(ui.widgets(), &state.ids.workspace, true);
 
-    match state.build.start(&root, &package, backend) {
+    match state.build.start(&root, &package, backend, launch) {
         Ok(()) => {
             state.message = format!("Building {package} with {}…", backend.label());
             output_panel::append(
@@ -693,8 +762,14 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
                 &[OutputLine::new(&state.message, LogLevel::Info)],
             );
             app::refresh(ui, state);
+            Ok(())
         }
-        Err(error) => finish(state, ui, &Outcome::BuildFailed(error.to_string())),
+        Err(error) => {
+            let outcome = Outcome::BuildFailed(error.to_string());
+
+            finish(state, ui, &outcome);
+            Err(state.message.clone())
+        }
     }
 }
 
@@ -777,5 +852,6 @@ pub fn describe(outcome: &Outcome, package: &str) -> (String, bool) {
         Outcome::Exited(Some(code)) => (format!("{package} exited with code {code}"), true),
         Outcome::Exited(None) => (format!("{package} was ended by a signal"), true),
         Outcome::Stopped => (format!("{package} stopped"), false),
+        Outcome::Built => (format!("Built {package}"), false),
     }
 }

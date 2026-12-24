@@ -308,6 +308,10 @@ flowchart LR
 
 While the Code tab is active, **Undo** and **Redo** work on the code, from the keys, the **Edit** menu, and the toolbar. Cut, Copy, Paste, Delete, and Select All work on the code with their usual keys; their **Edit** menu items act on widgets, so they are dimmed. Opening another form, or renaming a widget that has handlers, starts a new undo history for the code.
 
+## Changes made in another editor
+
+When the open form's handler file changes on disk, for example because you edited it in another editor or an [AI assistant](./assistant.md) such as Claude Code wrote it, the Code tab reads it again within a second and the status bar says `main_window.rs changed on disk and was reloaded`. Code you have edited and not saved is never replaced: Save then refuses to overwrite the file, as below.
+
 ## Saving
 
 **File ▸ Save** (**Ctrl+S**) writes every handler file you edited, along with the rest of the project. Unsaved code is kept while you work on other forms, and when you rename the form.

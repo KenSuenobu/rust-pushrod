@@ -40,6 +40,11 @@
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
 //! so it needs neither the menu item nor the token.
 //!
+//! The [code tools](tools_code) work on the form's behavior: they list a widget's events, read
+//! and write a handler's body, describe the application state, and build the project, answering
+//! when the build is done with its errors.  The MCP resource `chassis://api` summarizes the
+//! methods of Pushrod's `Ui` and of the common widgets, generated from their source.
+//!
 //! Two read-only tools, `view.render_form` and `view.render_widget`, return a picture of the form
 //! as a PNG; see the `tools_view` module.  They change nothing and leave no undo step.
 //!
@@ -52,6 +57,7 @@
 //!     start --> call[Tool call posted to the UI thread]
 //!     serve --> call
 //!     call --> read[Read tools: look, never change]
+//!     call --> code[Code tools: handlers and builds]
 //!     call --> write[Write tools: one undo step per request]
 //!     write --> catalog
 //!     call --> catalog[Command catalog: runs through undo]
@@ -59,6 +65,7 @@
 
 pub mod connect_dialog;
 pub mod server;
+pub mod tools_code;
 pub mod tools_read;
 mod tools_view;
 pub mod tools_write;
@@ -74,9 +81,10 @@ use pushrod_widgets::menu::{Menu, MenuItem};
 use serde_json::{Value, json};
 
 use crate::app::{self, ChassisState};
+use crate::build::BuildEvent;
 use crate::commands::CommandHost;
 use crate::commands::catalog::Catalog;
-use server::{Server, ToolCall, ToolReply};
+use server::{LaterReply, Server, ToolCall, ToolReply};
 
 /// The title of the **Tools** menu's submenu that holds the assistant's commands.
 pub const MENU_TITLE: &str = "Assistant";
@@ -244,6 +252,8 @@ pub struct AssistantState {
     pub connect_item: Option<WidgetId>,
     /// The server while it listens.
     server: Option<Arc<Server>>,
+    /// The `build` calls waiting for the build to end.
+    pub(crate) builds: Vec<LaterReply>,
 }
 
 impl AssistantState {
@@ -262,6 +272,7 @@ impl AssistantState {
             item: None,
             connect_item: None,
             server: None,
+            builds: Vec::new(),
         }
     }
 
@@ -484,7 +495,9 @@ pub fn run_tool(
         return reply;
     }
 
-    let result = if tools_view::is_view_tool(name) {
+    let result = if let Some(reply) = tools_code::run(state, ui, name, arguments) {
+        reply
+    } else if tools_view::is_view_tool(name) {
         tools_view::run(state, ui, name, arguments)
     } else if let Some(reply) = tools_write::run(state, ui, name, arguments) {
         reply
@@ -527,9 +540,20 @@ pub fn connect(
     }
 
     engine.on_custom::<ToolCall, _>(|state: &mut ChassisState, ui, _source, call| {
+        // `build` answers when the build ends, so it takes the call's answer with it.
+        if call.name == tools_code::BUILD {
+            tools_code::build(state, ui, &call.arguments, call.later());
+            return;
+        }
+
         let reply = run_tool(state, ui, &call.name, &call.arguments);
 
         call.answer(reply);
+    });
+    engine.on_custom::<BuildEvent, _>(|state: &mut ChassisState, _ui, _source, event| {
+        if let BuildEvent::Finished(outcome) = event {
+            tools_code::build_finished(state, outcome);
+        }
     });
 }
 

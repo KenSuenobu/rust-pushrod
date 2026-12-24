@@ -73,7 +73,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
-use super::{tools_read, tools_view, tools_write};
+use super::{tools_code, tools_read, tools_view, tools_write};
 use crate::commands::catalog::Catalog;
 
 /// The path the Streamable HTTP transport answers at, as in `http://127.0.0.1:47821/mcp`.
@@ -81,6 +81,12 @@ pub const PATH: &str = "/mcp";
 
 /// The name the server gives clients.
 pub const SERVER_NAME: &str = "chassis";
+
+/// The media type of a resource read as JSON.
+const JSON: &str = "application/json";
+
+/// The media type of a resource read as Markdown text.
+pub(crate) const MARKDOWN: &str = "text/markdown";
 
 /// What the server tells a client about Chassis when it connects: what Chassis is, and how
 /// Pushrod's forms are made.
@@ -90,13 +96,15 @@ form is a window or dialog: a tree of widgets, each with a type (such as pushrod
 unique name (such as SaveButton), a position and size, and properties (such as text, color, \
 or enabled). Containers (group boxes, frames, panels) hold other widgets and may give them a \
 layout (column, row, or form). Events, such as a button's click, are handled by Rust \
-functions in the project's handler files; Chassis writes the code that wires them. Each tool \
-is a Chassis command: it runs in the open window, through the same undo history as the menus, \
-so the person can see and undo every change. The write tools (create_form, add_widget, \
-set_properties, move_widget, delete_widget, set_layout, rename, add_resource, set_string, and \
-apply_form) each take `request`: the person's request in a few words; pass the same request to \
-every call made for it, so they are one undo step. Use apply_form to build a whole form in one \
-call.";
+functions in the project's handler files; Chassis writes the code that wires them. list_events, \
+get_handler, and set_handler read and write a handler's body; read the chassis://api resource \
+for the real methods of Pushrod's Ui and widgets before writing one, and call build to check \
+that it compiles. Each tool is a Chassis command: it runs in the open window, through the same \
+undo history as the menus, so the person can see and undo every change. The write tools \
+(create_form, add_widget, set_properties, move_widget, delete_widget, set_layout, rename, \
+add_resource, set_string, and apply_form) each take `request`: the person's request in a few \
+words; pass the same request to every call made for it, so they are one undo step. Use \
+apply_form to build a whole form in one call.";
 
 /// A tool call, posted to the UI thread as a custom event.  The window runs it between frames
 /// and answers it with [`ToolCall::answer`].
@@ -114,8 +122,65 @@ pub(crate) struct ToolCall {
 pub(crate) type ToolReply = Result<Value, String>;
 
 impl ToolCall {
+    /// Makes a tool call, and the receiver its answer arrives on.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The tool's name.
+    /// * `arguments` - Its arguments, as a JSON object; `null` for none.
+    ///
+    /// # Returns
+    ///
+    /// The call, to post to the UI thread, and where its answer arrives.
+    pub(crate) fn new(
+        name: String,
+        arguments: Value,
+    ) -> (Self, mpsc::UnboundedReceiver<ToolReply>) {
+        let (reply, answer) = mpsc::unbounded_channel();
+
+        (
+            Self {
+                name,
+                arguments,
+                reply,
+            },
+            answer,
+        )
+    }
+
+    /// Returns a handle that answers the call later, after its event has been handled: a tool
+    /// such as `build` answers when its work is done.  The client waits until then.
+    ///
+    /// # Returns
+    ///
+    /// The handle.
+    pub(crate) fn later(&self) -> LaterReply {
+        LaterReply {
+            reply: self.reply.clone(),
+        }
+    }
+
     /// Sends the answer back to the server thread.  An answer nobody waits for any more (the
     /// client went away, or the server stopped) is dropped.
+    ///
+    /// # Arguments
+    ///
+    /// * `reply` - The result as JSON, or the error's message.
+    pub(crate) fn answer(&self, reply: ToolReply) {
+        let _ = self.reply.send(reply);
+    }
+}
+
+/// Answers a tool call after its event has been handled; see [`ToolCall::later`].
+#[derive(Debug, Clone)]
+pub(crate) struct LaterReply {
+    /// Where the answer goes; the server thread waits on the other end.
+    reply: mpsc::UnboundedSender<ToolReply>,
+}
+
+impl LaterReply {
+    /// Sends the answer back to the server thread.  An answer nobody waits for any more is
+    /// dropped.
     ///
     /// # Arguments
     ///
@@ -163,16 +228,9 @@ impl Chassis {
     ///
     /// The answer; `None` if the window dropped the call unanswered (it closed).
     async fn ask(&self, name: String, arguments: Value) -> Option<ToolReply> {
-        let (reply, mut answer) = mpsc::unbounded_channel();
+        let (call, mut answer) = ToolCall::new(name, arguments);
 
-        self.sender.post(
-            EventTarget::ApplicationOnly,
-            ToolCall {
-                name,
-                arguments,
-                reply,
-            },
-        );
+        self.sender.post(EventTarget::ApplicationOnly, call);
         answer.recv().await
     }
 }
@@ -260,7 +318,7 @@ impl ServerHandler for Chassis {
                 Some(
                     Resource::new(text("uri")?, text("name")?)
                         .with_description(text("description")?)
-                        .with_mime_type("application/json"),
+                        .with_mime_type(text("mimeType").unwrap_or_else(|| JSON.to_string())),
                 )
             })
             .collect();
@@ -268,7 +326,9 @@ impl ServerHandler for Chassis {
         Ok(ListResourcesResult::with_all_items(resources))
     }
 
-    /// Reads one MCP resource, as the tool of the same data would.
+    /// Reads one MCP resource, as the tool of the same data would.  A resource whose data is a
+    /// JSON string, such as the [API summary](super::tools_code::API_URI), is sent as that
+    /// Markdown text; any other as JSON.
     ///
     /// # Arguments
     ///
@@ -294,8 +354,12 @@ impl ServerHandler for Chassis {
             .ask("resources/read".into(), serde_json::json!({ "uri": uri }))
             .await
         {
+            Some(Ok(Value::String(text))) => Ok(ReadResourceResult::new(vec![
+                ResourceContents::text(text, uri).with_mime_type(MARKDOWN),
+            ])
+            .into()),
             Some(Ok(result)) => Ok(ReadResourceResult::new(vec![
-                ResourceContents::text(result.to_string(), uri).with_mime_type("application/json"),
+                ResourceContents::text(result.to_string(), uri).with_mime_type(JSON),
             ])
             .into()),
             Some(Err(message)) => Err(ErrorData::resource_not_found(message, None)),
@@ -370,8 +434,9 @@ fn closed() -> ErrorData {
     ErrorData::internal_error("Chassis closed before the tool ran", None)
 }
 
-/// Returns the tools the server advertises: the [read tools](tools_read), the
-/// [write tools](tools_write), one per command of the [command catalog](crate::commands::catalog),
+/// Returns the tools the server advertises: the [read tools](tools_read), the [code
+/// tools](tools_code), the [write tools](tools_write), one per command of the [command
+/// catalog](crate::commands::catalog),
 /// then the [view tools](tools_view), each with its name, description, and argument schema.
 ///
 /// # Returns
@@ -379,6 +444,11 @@ fn closed() -> ErrorData {
 /// The tools.
 fn tools() -> Vec<Tool> {
     let read = tools_read::tools().into_iter().map(|tool| {
+        let schema = tool.schema.as_object().cloned().unwrap_or_default();
+
+        Tool::new(tool.name, tool.description, schema)
+    });
+    let code = tools_code::tools().into_iter().map(|tool| {
         let schema = tool.schema.as_object().cloned().unwrap_or_default();
 
         Tool::new(tool.name, tool.description, schema)
@@ -401,7 +471,11 @@ fn tools() -> Vec<Tool> {
         Tool::new(tool.name, tool.description, schema)
     });
 
-    read.chain(write).chain(commands).chain(views).collect()
+    read.chain(code)
+        .chain(write)
+        .chain(commands)
+        .chain(views)
+        .collect()
 }
 
 /// The Streamable HTTP server, listening on its own thread until [`Server::stop`] or until it
@@ -766,7 +840,8 @@ mod tests {
         let tools = tools();
         let catalog = Catalog::new();
 
-        let read = tools_read::tools().len() + tools_write::tools().len();
+        let read =
+            tools_read::tools().len() + tools_code::tools().len() + tools_write::tools().len();
         let views = tools_view::tools().len();
 
         assert_eq!(tools.len(), read + catalog.entries().len() + views);
@@ -789,6 +864,17 @@ mod tests {
             tools_view::RENDER_FORM.to_string(),
             tools_view::RENDER_WIDGET.to_string()
         ]));
+    }
+
+    #[test]
+    fn the_code_tools_follow_the_read_tools() {
+        let names: Vec<String> = tools().iter().map(|t| t.name.to_string()).collect();
+        let read = tools_read::tools().len();
+        let code: Vec<&str> = tools_code::tools().iter().map(|t| t.name).collect();
+
+        assert_eq!(names[read..read + code.len()], code);
+        assert!(code.contains(&tools_code::BUILD));
+        assert!(code.contains(&"set_handler"));
     }
 
     #[test]

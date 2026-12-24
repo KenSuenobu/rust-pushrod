@@ -15,10 +15,12 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-# What the published package holds: the sources, the embedded icons and handler recipes, and the
-# examples (the tests and their golden images stay in the repository).
+# What the published package holds: the sources, the assistant's API summary, the embedded icons
+# and handler recipes, and the examples (the tests and their golden images stay in the
+# repository).
 include = [
     "src/**/*.rs",
+    "src/**/*.md",
     "assets/**/*.png",
     "recipes/**/*.rs",
     "examples/**/*.rs",

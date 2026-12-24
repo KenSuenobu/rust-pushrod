@@ -31,6 +31,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#317] Chassis's assistant can see a form: `view.render_form` and `view.render_widget` return a PNG [kenji]
 - [#319] Chassis's Connect dialog shows the MCP address and token, with setup to copy and a Test button [kenji]
 - [#315] Chassis's assistant edits forms and resources with write tools, one undo step per request [kenji]
+- [#316] Chassis's assistant lists events, writes handler bodies, and builds with errors tied to handlers [kenji]
 
 ### Deprecated
 

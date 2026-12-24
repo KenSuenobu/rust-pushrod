@@ -120,7 +120,7 @@ Chassis opens the window with that project and serves MCP on standard input and 
 
 When a client connects, Chassis gives it a short description of itself and of how Pushrod forms are made: widgets with types, names, positions, sizes, and properties, in containers that may have layouts, with events handled by Rust functions.
 
-Its **tools** are the [read tools](#reading-the-project), which only look, the [write tools](#editing-the-project), which edit forms and resources, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema; and last two [picture tools](#pictures-of-the-form). A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
+Its **tools** are the [read tools](#reading-the-project), which only look, the [code tools](#handlers-and-builds), which write handlers and build the project, the [write tools](#editing-the-project), which edit forms and resources, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema; and last two [picture tools](#pictures-of-the-form). A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
 
 ### How a tool call runs
 
@@ -195,6 +195,7 @@ The same data is offered as MCP resources, each a JSON document at a `chassis://
 | `chassis://selection` | `get_selection` |
 | `chassis://resources/<kind>` | `list_resources` for `strings`, `images`, `icons`, or `files` |
 | `chassis://build-errors` | `get_build_errors` |
+| `chassis://api` | The [API summary](#the-api-summary), in Markdown (`text/markdown`) |
 
 ```mermaid
 flowchart LR
@@ -206,6 +207,74 @@ flowchart LR
     read --> selection[Selection]
     read -->|compact JSON| client
 ```
+
+## Handlers and builds
+
+Half of a form is its behavior. The code tools let an assistant attach a handler to a widget's event, write its body, and check that it compiles. They use Chassis's own model of which event belongs to which widget: the handler of `OkButton`'s `Clicked` is `on_ok_button_clicked`, in the form's handler file `src/forms/main_window.rs`, as the [Code tab](./events-and-code.md) shows it.
+
+| Tool | Arguments | What it does |
+|---|---|---|
+| `list_events` | `widget`; `form` (optional) | The widget's `type` and its `events`: each one's `event`, `description`, whether it is the `default`, its `handler` name, whether the handler exists (`has_handler`), whether it can have one of its own (`can_have_handler`), and the `params` the handler receives after `state` and `ui`. |
+| `get_handler` | `widget`, `event`; `form` (optional) | The handler's `file`, and whether it `exists`; when it does, its `line`, `signature`, and `body`. Unsaved edits in the Code tab are included. |
+| `set_handler` | `widget`, `event`, `body` | Replaces the handler's body on the open form, adding the handler first when there is none (`created`). Answers with the handler's `file`, `line`, and `body` now. |
+| `get_state_type` | none | `AppState`, the application state every handler receives as `state`: its `file`, `line`, `definition`, `methods`, and the `handler_signature`. |
+| `build` | none | Saves the project and builds it with `cargo build`, without running it. Answers when the build is done. |
+
+`form` is a form's name; it is the open form when left out. An event's name is matched whatever its case, so `clicked` finds `Clicked`.
+
+### A handler's body
+
+A body goes in and comes out as the statements inside the braces, without the braces and without the function's indentation:
+
+```json
+{ "widget": "OkButton", "event": "Clicked", "body": "if !state.email.contains('@') {\n    state.error = \"Enter an e-mail address\".into();\n}" }
+```
+
+`set_handler` works as choosing the event in the inspector does (see [Create or open a handler](./events-and-code.md#create-or-open-a-handler)):
+
+- The **Code tab** opens on the form's code, so you see what changes.
+- A missing handler is **added first**, with the parameters its event passes, such as `checked: bool` for a check box's `Toggled`.
+- Adding the handler and writing its body are each **one step of the Code tab's undo history**.
+- The code is **unsaved** until **File ▸ Save**, `file.save`, or `build`, which saves first.
+- A body that wouldn't parse, or that would end the function early (such as `}` followed by another function), is **refused**, and nothing changes.
+- An event with no handler of its own, such as one handled only through `Engine::on_event`, is refused with the reason. Two events that share one registration method, such as `FocusGained` and `FocusLost`, share one handler; `get_handler` names it as `handled_by`.
+
+### Building
+
+`build` answers when the build has ended, not when it starts. The window keeps running while it waits, and the build shows in the output panel as **Run**'s does. It answers with:
+
+```json
+{
+  "built": false,
+  "summary": "Build failed: the errors are listed above",
+  "errors": [
+    { "file": "src/forms/main_window.rs", "line": 5, "column": 22, "code": "E0308",
+      "message": "mismatched types", "form": "MainWindow", "handler": "on_ok_button_clicked" }
+  ]
+}
+```
+
+Each error names the `form` and the `handler` it is in, when it is in one. `get_build_errors` reads the last build's errors again. A build is refused while another build or the application is running; stop it with `run.stop` first. A project that can't be saved isn't built.
+
+```mermaid
+sequenceDiagram
+    participant Client as MCP client
+    participant Window as Chassis window
+    participant Cargo as cargo build
+    Client->>Window: build
+    Window->>Window: save the project
+    Window->>Cargo: start the build
+    Cargo-->>Window: errors, each placed in its handler
+    Window-->>Client: built, summary, errors
+```
+
+### The API summary
+
+The resource `chassis://api` lists the methods of Pushrod's `Ui`, of the widget cache (`ui.widgets()`), and of the common widgets (button, check box, radio button, label, text field, text area, slider, spin box, combo box, list view, progress bar): each method's signature and the first sentence of its documentation. A handler written from it calls functions that exist. The summary is generated from Pushrod's source, not written by hand, so it matches the version of Pushrod that Chassis was built with.
+
+### Edits made outside Chassis
+
+An assistant that edits the handler files itself, such as Claude Code, needs none of these tools to write code. Chassis checks the open form's handler file every second, and when it has changed on disk, the Code tab reads it again (see [Changes made in another editor](./events-and-code.md#changes-made-in-another-editor)). Code you have edited and not saved is never replaced.
 
 ## Editing the project
 
@@ -314,8 +383,9 @@ This walk-through uses the **Contacts sample** (**File ▸ New from Template… 
 
 1. **Connect.** Choose **Tools ▸ Assistant ▸ Connect…**, check **Allow assistants…**, copy the Claude Code command, and run it in the project's folder. Press **Test**; once the client has asked its first question, the status reads `Status: a client has connected`.
 2. **Ask:** *add a phone field under e-mail.* The assistant calls `add_widget` for a label, with its `text` set to `Phone`, and for a `Text Field`, a few pixels below the **Email** field, both with the request `add a phone field under e-mail`. The new widgets appear on the form at once, selected. They are one undo step, `Assistant: add a phone field under e-mail`: one **Edit ▸ Undo** takes both back.
-3. **Ask:** *change the phone label's text to Mobile.* The assistant calls `set_properties` for the label's `text`. It can do only what the tools offer: it adds, moves, renames, and deletes widgets, sets their properties and layouts, builds whole forms, edits strings and other resources, and runs menu commands (see [Editing the project](#editing-the-project) and [The commands](#the-commands)). Tools that set a button's default and write a handler's code, such as *make OK the default button* or *when OK is clicked, validate the e-mail*, are planned and come later. Until then, do those two by hand: **Default** is a check box under **Behavior** in the inspector, and the handler is written in the [Code tab](./events-and-code.md) or with a [recipe](./handler-recipes.md).
-4. **Review.** Look at the form. Use **Edit ▸ Undo** for anything you don't want, then **File ▸ Save**.
+3. **Ask:** *change the phone label's text to Mobile.* The assistant calls `set_properties` for the label's `text`. It can do only what the tools offer: it adds, moves, renames, and deletes widgets, sets their properties and layouts, builds whole forms, edits strings and other resources, writes handlers and builds, and runs menu commands (see [Editing the project](#editing-the-project), [Handlers and builds](#handlers-and-builds), and [The commands](#the-commands)).
+4. **Ask:** *when OK is clicked, check that the e-mail has an @.* The assistant calls `list_events` for `OkButton` to learn the handler's name, `get_state_type` and the `chassis://api` resource to see what it can call, and `set_handler` to write the body of `on_ok_button_clicked`. The Code tab opens on the new handler. Then it calls `build`, and fixes the handler if `build` reports errors in it. A tool that sets a button's default, such as *make OK the default button*, is planned and comes later; until then, **Default** is a check box under **Behavior** in the inspector.
+5. **Review.** Look at the form and the code. Use **Edit ▸ Undo** for anything you don't want (in the Code tab, it takes back the code), then **File ▸ Save**.
 
 Turn **Allow Connections** off when you are done: every connection closes at once.
 
