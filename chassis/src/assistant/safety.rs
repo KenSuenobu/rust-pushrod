@@ -18,8 +18,9 @@
 //!
 //! * **Destructive tools ask first.**  Deleting a form or another resource
 //!   (`project.delete_resource`) opens an alert that names the assistant and the resource; the
-//!   call waits for the answer.  **Delete** deletes it as one undo step; **Cancel**
-//!   (the default) tells the assistant the person declined.
+//!   call waits for the answer.  **Delete** deletes it as one undo step, listed under the call
+//!   in the Assistant panel with its own **Undo**; **Cancel** (the default) tells the assistant
+//!   the person declined.
 //! * **Only the open project.**  No tool takes a file path: forms, handlers, and resources are
 //!   named, and found inside the open project.  The commands that would reach outside it, or
 //!   run anything but the project's build, are refused ([`refusal`]): **New**, **New from
@@ -41,14 +42,17 @@
 //! ```
 
 use pushrod::engine::Ui;
+use pushrod::undo::Command as UndoCommand;
 use pushrod_widgets::alert::{AlertExt, AlertKind};
 use serde_json::json;
 
+use super::activity;
 use super::server::LaterReply;
+use super::tools_write::undo_name;
 use crate::app::{self, ChassisState, Command};
 use crate::commands::catalog::name_of;
-use crate::project::resources;
-use crate::resource_commands;
+use crate::project::resources::{self, ResourceKind};
+use crate::resource_commands::{self, ResourceEdit};
 
 /// The commands an assistant may never run: they open another project, run the application,
 /// or end Chassis.
@@ -152,6 +156,7 @@ pub(crate) fn confirm(state: &mut ChassisState, ui: &mut Ui<ChassisState>, reply
         .filter(|client| !client.is_empty())
         .unwrap_or("The assistant")
         .to_string();
+    let call = state.assistant.activity.last_call();
     let title = format!("{client} wants to delete the {} {name}", kind.noun());
     let message = format!(
         "Delete it? {}",
@@ -172,16 +177,67 @@ pub(crate) fn confirm(state: &mut ChassisState, ui: &mut Ui<ChassisState>, reply
                 return;
             }
 
-            resource_commands::delete(state, ui, kind, &name);
-            reply.answer(Ok(json!({
-                "deleted": name,
-                "undo_step": ui.undo_stack().undo_description(),
-            })));
+            match delete(state, ui, kind, &name, call) {
+                Ok(()) => reply.answer(Ok(json!({
+                    "deleted": name,
+                    "undo_step": ui.undo_stack().undo_description(),
+                }))),
+                Err(message) => reply.answer(Err(message)),
+            }
+
             app::refresh(ui, state);
         },
     );
 
     app::float(ui, alert.id());
+}
+
+/// Deletes a resource for the assistant, as one undo step listed under the call that asked,
+/// so the call's **Undo** in the Assistant panel brings it back.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `kind` - The resource's kind.
+/// * `name` - The resource's name.
+/// * `call` - The call that asked, as [`activity::Activity::last_call`] gave it.
+///
+/// # Errors
+///
+/// Why it can't be deleted, such as a resource that is still in use; nothing changed then.
+fn delete(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    kind: ResourceKind,
+    name: &str,
+    call: Option<(usize, usize)>,
+) -> Result<(), String> {
+    let before = state.resources.clone().ok_or("no project is open")?;
+    let mut after = before.clone();
+
+    resources::delete(&mut after, kind, name).map_err(|error| error.to_string())?;
+
+    let description = format!("Delete {} {name}", kind.noun());
+    let mut edit = ResourceEdit {
+        description: description.clone(),
+        before,
+        after,
+        select: None,
+        selected_before: state.drawer_selection.clone(),
+    };
+
+    state.message.clear();
+    edit.apply(state, ui);
+    activity::record(
+        state,
+        ui,
+        undo_name("", &description),
+        "",
+        call,
+        vec![Box::new(edit)],
+    );
+    Ok(())
 }
 
 #[cfg(test)]

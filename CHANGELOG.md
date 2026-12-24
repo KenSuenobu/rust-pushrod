@@ -32,7 +32,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#319] Chassis's Connect dialog shows the MCP address and token, with setup to copy and a Test button [kenji]
 - [#315] Chassis's assistant edits forms and resources with write tools, one undo step per request [kenji]
 - [#316] Chassis's assistant lists events, writes handler bodies, and builds with errors tied to handlers [kenji]
-- [#318] Chassis shows a connected assistant's turns with Undo, reviews its changes before applying, has Stop, and refuses an assistant quitting Chassis or saving changes waiting for review [kenji]
+- [#318] Chassis shows a connected assistant's turns and each change with its own Undo, reviews its changes before applying, has Stop, and refuses an assistant quitting Chassis or saving changes waiting for review [kenji]
 
 ### Deprecated
 

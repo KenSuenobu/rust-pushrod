@@ -30,7 +30,7 @@
 //!   the middle.  A ticked call that needed an unticked one fails, and the status bar says why.
 //!   **Discard** ([`discard`]) takes every change back.
 //!
-//! With review off, edits apply as they arrive, each request one undo step.
+//! With review off, edits apply as they arrive, each call one undo step.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -51,14 +51,13 @@ use pushrod::paint::Painter;
 use pushrod::widget::{Widget, WidgetCore, WidgetId};
 use serde_json::{Value, json};
 
-use super::activity::SharedEdits;
+use super::activity::{self, SharedEdits};
 use super::server::ToolReply;
 use super::tools_code;
 use super::tools_write::{self, undo_name};
 use crate::app::{self, ChassisState};
 use crate::commands::catalog::{Applied, Change, Outcome, find_widget};
 use crate::designer::surface::clear_layer;
-use crate::resource_commands;
 
 /// What a held call answers the assistant, under `review`.
 pub const WAITING: &str = "waiting for the person to apply or discard it in Chassis";
@@ -400,18 +399,14 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
     }
 
     if !applied.is_empty() {
-        let edits = SharedEdits::new(applied);
-        let live = state
-            .assistant
-            .activity
-            .record_edits(&request, edits.clone());
-
-        ui.record_command(tools_write::turn_edit(
+        activity::record(
+            state,
+            ui,
             undo_name(&request, "edit"),
-            edits,
-            live,
-        ));
-        resource_commands::sync_history(state, ui);
+            &request,
+            None,
+            applied,
+        );
     }
 
     tools_write::rebuild(state, ui);

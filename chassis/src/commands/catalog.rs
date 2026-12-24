@@ -83,7 +83,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::app::{self, ChassisState};
-use crate::assistant::review;
+use crate::assistant::tools_write::undo_name;
+use crate::assistant::{activity, review};
 use crate::commands::{Command, MENUS};
 use crate::designer::layouts::{self, LayoutKind};
 use crate::designer::palette::{self, PaletteEntry};
@@ -849,11 +850,16 @@ impl Catalog {
 
         let done = outcome(state, name, change);
 
-        // An assistant's edit waits for review when the person asked to review them.
+        // An assistant's edit waits for review when the person asked to review them, and is
+        // otherwise an undo step of its own, listed under its call with an Undo.
         if review::is_holding(state) {
             let tool = done.command.clone();
 
             review::hold_edits(state, &tool, "", vec![command], std::slice::from_ref(&done));
+        } else if let Some(call) = activity::running_call(state) {
+            let description = undo_name("", &command.description());
+
+            activity::record(state, ui, description, "", Some(call), vec![command]);
         } else {
             ui.record_command(Edits {
                 description: command.description(),

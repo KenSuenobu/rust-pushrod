@@ -336,7 +336,7 @@ fn review_holds_edits_until_apply_makes_one_undo_step() {
 
     // The turn's Undo takes the whole step back.
     assert!(f.state.assistant.activity.turns()[0].can_undo());
-    f.run(|state, ui| assert_eq!(activity::undo_turn(state, ui, 0), 1));
+    f.run(|state, ui| assert_eq!(activity::undo(state, ui, 0, None), 1));
     assert!(!f.has("HelpButton"));
     assert!(!f.state.assistant.activity.turns()[0].can_undo());
 }
@@ -438,26 +438,16 @@ fn with_review_off_each_turn_is_undone_on_its_own() {
     assert_eq!(f.state.assistant.activity.turns().len(), 2);
     assert_eq!(f.outlines(), 0);
 
-    // The first turn is not the last step: going back to it moves the second to Redo.
-    f.run(|state, ui| assert_eq!(activity::undo_turn(state, ui, 0), 2));
+    // The first turn is not the last step: going back to it, then making the second turn's
+    // call again, takes only the first back.
+    f.run(|state, ui| assert_eq!(activity::undo(state, ui, 0, None), 2));
     assert!(!f.has("HelpButton"));
-    assert!(!f.has("CancelButton"));
-    assert!(
-        f.state.message.contains("Redo brings them back"),
-        "{}",
-        f.state.message
-    );
-    assert!(!f.state.assistant.activity.turns()[0].can_undo());
-
-    // Redo brings both back, with their Undo links.
-    f.engine.redo(&mut f.state);
-    f.engine.redo(&mut f.state);
-    f.settle();
-    assert!(f.has("HelpButton"));
     assert!(f.has("CancelButton"));
-    assert!(f.state.assistant.activity.turns()[0].can_undo());
+    assert_eq!(f.state.message, "Undid add Help");
+    assert!(!f.state.assistant.activity.turns()[0].can_undo());
+    assert!(f.state.assistant.activity.turns()[1].can_undo());
 
-    // The list draws a link for each turn that can still be undone.
+    // The list draws a link for each turn and call that can still be undone.
     panel::show(f.engine.widgets(), &f.state);
 
     let list = f.state.ids.assistant.list;
@@ -468,25 +458,160 @@ fn with_review_off_each_turn_is_undone_on_its_own() {
         .unwrap()
         .rows()
         .to_vec();
-    let links: Vec<&RowKind> = rows
-        .iter()
-        .map(|row| &row.kind)
-        .filter(|kind| matches!(kind, RowKind::Turn { .. }))
-        .collect();
+    let links: Vec<&RowKind> = rows.iter().map(|row| &row.kind).collect();
 
     assert_eq!(
         links,
         [
             &RowKind::Turn {
                 turn: 0,
-                undo: UndoLink::Available
+                undo: UndoLink::Undone
+            },
+            &RowKind::Call {
+                turn: 0,
+                call: 0,
+                undo: UndoLink::Undone
             },
             &RowKind::Turn {
                 turn: 1,
                 undo: UndoLink::Available
             },
+            &RowKind::Call {
+                turn: 1,
+                call: 0,
+                undo: UndoLink::Available
+            },
         ]
     );
+}
+
+#[test]
+fn each_change_of_a_turn_is_undone_on_its_own() {
+    let mut f = Fixture::new();
+
+    f.review(false);
+
+    for (name, text) in [
+        ("HelpButton", "Help"),
+        ("CancelButton", "Cancel"),
+        ("OkButton", "OK"),
+    ] {
+        f.ok("add_widget", add_button("add buttons", name, text));
+    }
+
+    let steps = f.engine.undo_stack().undo_len();
+    let turn = &f.state.assistant.activity.turns()[0];
+
+    assert_eq!(f.state.assistant.activity.turns().len(), 1);
+    assert!((0..3).all(|call| turn.can_undo_call(call)));
+
+    // The middle change goes; the ones before and after it stay, each still undoable.
+    f.run(|state, ui| assert_eq!(activity::undo(state, ui, 0, Some(1)), 2));
+    assert!(f.has("HelpButton"));
+    assert!(!f.has("CancelButton"));
+    assert!(f.has("OkButton"));
+    assert_eq!(
+        f.state.message,
+        "Undid add_widget  Button  CancelButton  text"
+    );
+    assert_eq!(f.engine.undo_stack().undo_len(), steps - 1);
+
+    let turn = &f.state.assistant.activity.turns()[0];
+
+    assert!(turn.can_undo_call(0));
+    assert!(!turn.can_undo_call(1) && turn.call_changed(1));
+    assert!(turn.can_undo_call(2));
+
+    // The oldest goes too, alone.
+    f.run(|state, ui| assert_eq!(activity::undo(state, ui, 0, Some(0)), 2));
+    assert!(!f.has("HelpButton"));
+    assert!(f.has("OkButton"));
+
+    // A click on a call's Undo in the panel does the same.
+    f.state.assistant.panel_open = true;
+    panel::show(f.engine.widgets(), &f.state);
+    f.settle();
+
+    let list = f.state.ids.assistant.list;
+    let origin = f.engine.widgets().absolute_origin(list);
+    let width = f.engine.widgets().get(list).unwrap().get_size().w as i32;
+    let (x, y) = {
+        let widget = f.engine.widgets().get_as::<ActivityList>(list).unwrap();
+        let y = (0..400)
+            .find(|&y| {
+                widget.hit(width - 20, y)
+                    == Some(Ok(panel::UndoClicked {
+                        turn: 0,
+                        call: Some(2),
+                    }))
+            })
+            .expect("the last call has an Undo");
+
+        (origin.x + width - 20, origin.y + y)
+    };
+
+    f.click_at(x, y);
+    assert!(!f.has("OkButton"));
+    assert!(!f.state.assistant.activity.turns()[0].can_undo());
+}
+
+#[test]
+fn a_change_a_later_one_needed_says_so() {
+    let mut f = Fixture::new();
+
+    f.review(false);
+    f.ok("add_widget", add_button("add Help", "HelpButton", "Help"));
+    f.ok(
+        "set_properties",
+        json!({ "request": "add Help", "widget": "HelpButton",
+                "properties": { "enabled": false } }),
+    );
+
+    f.run(|state, ui| assert_eq!(activity::undo(state, ui, 0, Some(0)), 2));
+    assert!(!f.has("HelpButton"));
+    assert!(
+        f.state
+            .message
+            .starts_with("Undid add_widget  Button  HelpButton  text; a later change could not"),
+        "{}",
+        f.state.message
+    );
+}
+
+#[test]
+fn a_persons_edit_after_a_change_waits_on_redo() {
+    let mut f = Fixture::new();
+
+    f.review(false);
+    f.ok("add_widget", add_button("add Help", "HelpButton", "Help"));
+    // The person's own edit, not the assistant's.
+    f.run(|state, ui| {
+        crate::commands::catalog::Catalog::new()
+            .run(
+                state,
+                ui,
+                "form.add_widget",
+                &json!({ "type": "Button", "name": "MineButton", "x": 40, "y": 40 }),
+            )
+            .unwrap();
+    });
+    assert!(f.has("MineButton"));
+
+    f.run(|state, ui| assert_eq!(activity::undo(state, ui, 0, Some(0)), 2));
+    assert!(!f.has("HelpButton"));
+    assert!(!f.has("MineButton"));
+    assert!(
+        f.state.message.contains("Redo brings them back"),
+        "{}",
+        f.state.message
+    );
+
+    // Redo brings both back, with the call's Undo.
+    f.engine.redo(&mut f.state);
+    f.engine.redo(&mut f.state);
+    f.settle();
+    assert!(f.has("HelpButton") && f.has("MineButton"));
+    assert!(f.state.assistant.activity.turns()[0].can_undo_call(0));
 }
 
 #[test]
@@ -615,6 +740,32 @@ fn deleting_a_form_asks_the_person_first() {
         answer.try_recv().unwrap().unwrap()["deleted"],
         "AboutDialog"
     );
+
+    // The deletion is listed under its call, and its Undo brings the form back.
+    let (turn, call) = f.state.assistant.activity.last_call().unwrap();
+
+    assert!(f.state.assistant.activity.turns()[turn].can_undo_call(call));
+    f.run(move |state, ui| assert_eq!(activity::undo(state, ui, turn, Some(call)), 1));
+    assert!(f.has("AboutDialog"));
+}
+
+#[test]
+fn a_catalog_edit_is_listed_with_its_own_undo() {
+    let mut f = Fixture::new();
+
+    f.review(false);
+    f.ok(
+        "form.add_widget",
+        json!({ "type": "Button", "name": "OtherButton", "x": 40, "y": 40 }),
+    );
+    assert!(f.has("OtherButton"));
+    assert!(f.last_step().unwrap().starts_with(tools_write::UNDO_PREFIX));
+
+    let turn = &f.state.assistant.activity.turns()[0];
+
+    assert!(turn.can_undo_call(0));
+    f.run(|state, ui| assert_eq!(activity::undo(state, ui, 0, Some(0)), 1));
+    assert!(!f.has("OtherButton"));
 }
 
 #[test]

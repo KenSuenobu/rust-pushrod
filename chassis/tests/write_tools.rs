@@ -15,8 +15,8 @@
 //! Tests for the assistant's write tools, driven headless on a new project: recorded tool-call
 //! transcripts (`tests/transcripts/*.json`) are replayed through the same entry point the MCP
 //! server uses, with no model.  Each write tool validates, applies through undo, and reports
-//! what changed; `apply_form` builds a whole form or changes nothing; and the calls of one
-//! request are one undo step.
+//! what changed; `apply_form` builds a whole form or changes nothing; and each call is one undo
+//! step of its own, named for its request.
 //!
 //! A transcript is a JSON object with a `description` and `calls`.  Each call has a `tool` and
 //! its `arguments`, and says what to expect: `expect`, a part of the result it must hold
@@ -390,7 +390,7 @@ fn a_refused_call_changes_nothing_and_says_why() {
 }
 
 #[test]
-fn one_request_is_one_undo_step() {
+fn each_call_is_one_undo_step() {
     let mut f = Fixture::new();
     let before = f.file();
     let steps = f.undo_len();
@@ -400,11 +400,14 @@ fn one_request_is_one_undo_step() {
         "add_widget",
         json!({ "request": turn, "type": "Button", "name": "CancelButton", "x": 10, "y": 10 }),
     );
+
+    let added = f.file();
+
     f.ok(
         "set_properties",
         json!({ "request": turn, "widget": "CancelButton", "properties": { "text": "Cancel" } }),
     );
-    // Reading in between does not end the turn.
+    // Reading in between records nothing.
     f.ok("get_form", json!({}));
     f.ok(
         "move_widget",
@@ -415,7 +418,8 @@ fn one_request_is_one_undo_step() {
         json!({ "request": turn, "kind": "strings", "name": "CANCEL", "text": "Cancel" }),
     );
 
-    assert_eq!(f.undo_len(), steps + 1);
+    // Each change is a step of its own, named for the request.
+    assert_eq!(f.undo_len(), steps + 4);
     assert_eq!(
         f.undo_name().as_deref(),
         Some("Assistant: add a Cancel button")
@@ -423,23 +427,30 @@ fn one_request_is_one_undo_step() {
 
     let turn_done = f.file();
 
-    // Another request is another step.
     f.ok(
         "add_widget",
         json!({ "request": "add a Help button", "type": "Button", "name": "HelpButton" }),
     );
-    assert_eq!(f.undo_len(), steps + 2);
+    assert_eq!(f.undo_len(), steps + 5);
 
     f.ok("edit.undo", Value::Null);
     assert_eq!(f.file(), turn_done);
 
-    // One undo takes the whole turn back.
+    // One undo takes back one change; the first call's change is still there.
+    for _ in 0..3 {
+        f.ok("edit.undo", Value::Null);
+    }
+
+    assert_eq!(f.file(), added);
     f.ok("edit.undo", Value::Null);
     assert_eq!(f.file(), before);
     assert!(!f.has_widget("CancelButton"));
 
     // Redo brings it all back, and the canvas shows the file.
-    f.ok("edit.redo", Value::Null);
+    for _ in 0..4 {
+        f.ok("edit.redo", Value::Null);
+    }
+
     assert_eq!(f.file(), turn_done);
 
     let form = f.ok("get_form", json!({}));

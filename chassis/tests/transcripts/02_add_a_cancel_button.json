@@ -1,5 +1,5 @@
 {
-  "description": "Add a Cancel button in several calls of one turn, then undo the turn with one Edit > Undo.",
+  "description": "Add a Cancel button in several calls of one turn: each call is its own undo step, so one Edit > Undo takes back only the last, and one per call takes back the turn.",
   "calls": [
     {
       "tool": "add_widget",
@@ -71,7 +71,40 @@
     {
       "tool": "get_form",
       "arguments": {},
+      "expect": {
+        "children": [
+          { "name": "CancelButton", "x": 16, "properties": { "text": "Cancel" } }
+        ]
+      }
+    },
+    {
+      "tool": "edit.undo",
+      "arguments": null
+    },
+    {
+      "tool": "edit.undo",
+      "arguments": null
+    },
+    {
+      "tool": "edit.undo",
+      "arguments": null
+    },
+    {
+      "tool": "get_form",
+      "arguments": {},
       "absent": ["CancelButton", "Button1"]
+    },
+    {
+      "tool": "edit.redo",
+      "arguments": null
+    },
+    {
+      "tool": "edit.redo",
+      "arguments": null
+    },
+    {
+      "tool": "edit.redo",
+      "arguments": null
     },
     {
       "tool": "edit.redo",

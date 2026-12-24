@@ -33,8 +33,9 @@
 //! The [read tools](tools_read) show the assistant the project: its forms and their widget trees,
 //! the widget types and properties that exist, the selection, the resources, and the build
 //! errors.  They change nothing.  The [write tools](tools_write) edit forms and resources:
-//! each is made of [command catalog](Catalog) commands, and the calls of one request are one
-//! undo step, such as `Assistant: add a Cancel button`.  The catalog's commands are tools too.
+//! each is made of [command catalog](Catalog) commands, and each call is one undo step, named
+//! for its request, such as `Assistant: add a Cancel button`.  The catalog's commands are tools
+//! too.
 //!
 //! `chassis --mcp-stdio <project>` opens the project and serves MCP on standard input and
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
@@ -50,7 +51,7 @@
 //!
 //! The person always sees and can refuse what an assistant does.  The status bar says
 //! `Assistant connected: <client>`, and clicking it opens the [Assistant panel](panel): each
-//! turn's tool calls, with **Undo** ([activity]), **Review changes before applying** (on by
+//! turn's tool calls, each change with its own **Undo** ([activity]), **Review changes before applying** (on by
 //! default: edits wait for **Apply** or **Discard**, see [review]), and **Stop**.  Deleting a
 //! resource asks first, and nothing outside the open project is reachable ([safety]).
 //!
@@ -65,7 +66,7 @@
 //!     call --> guard[Safety, Stop, and the activity log]
 //!     guard --> read[Read tools: look, never change]
 //!     guard --> code[Code tools: handlers and builds]
-//!     guard --> write[Write tools: one undo step per request]
+//!     guard --> write[Write tools: one undo step per call]
 //!     write --> review[Review: held until Apply or Discard]
 //!     write --> catalog
 //!     guard --> catalog[Command catalog: runs through undo]

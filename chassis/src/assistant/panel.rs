@@ -21,8 +21,9 @@
 //!   Panel (hidden until opened)
 //!    ├── caption   Text          ASSISTANT                                ×  (close)
 //!    ├── client    Text          Claude Code
-//!    ├── list      ActivityList  each turn with Undo, its tool calls, and the changes waiting
-//!    │                           for review, each with a check box
+//!    ├── list      ActivityList  each turn with Undo, its tool calls, each that changed the
+//!    │                           project with Undo, and the changes waiting for review, each
+//!    │                           with a check box
 //!    ├── review    CheckBox      Review changes before applying
 //!    └── stop      Button        Stop
 //! ```
@@ -34,15 +35,15 @@
 //!   The assistant proposes 1 change to ContactDialog.        [Apply] [Discard]
 //! ```
 //!
-//! The list is an [`ActivityList`]: it draws its rows itself, and a click on a turn's **Undo**
-//! or on a change's check box posts [`TurnUndoClicked`] or [`ChangeToggled`].  [`show`] brings
+//! The list is an [`ActivityList`]: it draws its rows itself, and a click on a turn's or a
+//! call's **Undo**, or on a change's check box, posts [`UndoClicked`] or [`ChangeToggled`].  [`show`] brings
 //! the panel, the banner, and the canvas's outlines up to date after every call.
 //!
 //! ```mermaid
 //! flowchart LR
 //!     indicator[Assistant connected, in the status bar] -->|click| open[open]
 //!     open --> panel[Panel: turns, calls, Undo]
-//!     panel -->|Undo| undo[activity::undo_turn]
+//!     panel -->|a turn's or a call's Undo| undo[activity::undo]
 //!     panel -->|check box| toggle[Review::toggle]
 //!     panel -->|Stop| stop[Activity::stop]
 //!     banner[Banner] -->|Apply| apply[review::apply]
@@ -103,8 +104,8 @@ const CHANGE_INDENT: i32 = 40;
 /// The side of a change's check box, in pixels.
 const BOX: u32 = 14;
 
-/// The width of the strip at a turn row's right end that a click on **Undo** lands in, in
-/// pixels.
+/// The width of the strip at a turn's or a call's row's right end that a click on **Undo**
+/// lands in, in pixels.
 const UNDO_W: u32 = 72;
 
 /// The color of the panel's caption, a tool call's line, and an undone turn's note.
@@ -146,11 +147,14 @@ pub struct AssistantPanelIds {
     pub discard: WidgetId,
 }
 
-/// A click on a turn's **Undo**, posted to the application by the [`ActivityList`].
+/// A click on a turn's or a call's **Undo**, posted to the application by the
+/// [`ActivityList`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TurnUndoClicked {
+pub struct UndoClicked {
     /// The turn's position in [`Activity::turns`].
     pub turn: usize,
+    /// The call's position in the turn's calls; `None` for the turn's own **Undo**.
+    pub call: Option<usize>,
 }
 
 /// A click on a change's check box, posted to the application by the [`ActivityList`].
@@ -160,14 +164,14 @@ pub struct ChangeToggled {
     pub change: usize,
 }
 
-/// What a turn's row offers on its right.
+/// What a turn's or a call's row offers on its right.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UndoLink {
-    /// **Undo**: the turn changed the project, and its edits are still in it.
+    /// **Undo**: the turn or call changed the project, and its edits are still in it.
     Available,
-    /// `Undone`: the turn's edits have been taken back.
+    /// `Undone`: its edits have been taken back.
     Undone,
-    /// Nothing: the turn changed nothing.
+    /// Nothing: it changed nothing it can undo on its own.
     None,
 }
 
@@ -182,7 +186,14 @@ pub enum RowKind {
         undo: UndoLink,
     },
     /// One of the turn's tool calls, set in.
-    Call,
+    Call {
+        /// The turn's position in [`Activity::turns`].
+        turn: usize,
+        /// The call's position in the turn's calls.
+        call: usize,
+        /// What its right end offers.
+        undo: UndoLink,
+    },
     /// A heading, such as [`WAITING_HEADING`].
     Heading,
     /// A change waiting for review, with its check box.
@@ -250,9 +261,23 @@ pub fn rows(activity: &Activity, review: &Review) -> Vec<Row> {
                 turn.title()
             },
         });
-        rows.extend(turn.calls.iter().map(|call| Row {
-            kind: RowKind::Call,
-            text: call.line(),
+        rows.extend(turn.calls.iter().enumerate().map(|(call, entry)| {
+            let undo = if turn.can_undo_call(call) {
+                UndoLink::Available
+            } else if turn.call_changed(call) {
+                UndoLink::Undone
+            } else {
+                UndoLink::None
+            };
+
+            Row {
+                kind: RowKind::Call {
+                    turn: index,
+                    call,
+                    undo,
+                },
+                text: entry.line(),
+            }
         }));
     }
 
@@ -313,9 +338,9 @@ fn code_rows(label: &str, body: &str) -> Vec<Row> {
 }
 
 /// The list in the Assistant panel: each turn on a gray band with its **Undo**, its tool calls
-/// set in below it, and the changes waiting for review with their check boxes.  It draws its
-/// rows itself, keeps the newest in view, and posts [`TurnUndoClicked`] and [`ChangeToggled`]
-/// when they are clicked.
+/// set in below it, each with its own **Undo** when it changed the project, and the changes
+/// waiting for review with their check boxes.  It draws its rows itself, keeps the newest in
+/// view, and posts [`UndoClicked`] and [`ChangeToggled`] when they are clicked.
 #[derive(Debug)]
 pub struct ActivityList {
     /// Position, size, flags, and state.
@@ -410,8 +435,8 @@ impl ActivityList {
     ///
     /// # Returns
     ///
-    /// The turn to undo, or the change to tick or untick; `None` for a click on neither.
-    pub fn hit(&self, x: i32, y: i32) -> Option<Result<TurnUndoClicked, ChangeToggled>> {
+    /// The turn or call to undo, or the change to tick or untick; `None` for a click on none.
+    pub fn hit(&self, x: i32, y: i32) -> Option<Result<UndoClicked, ChangeToggled>> {
         let (index, _) = self
             .shown()
             .into_iter()
@@ -423,13 +448,21 @@ impl ActivityList {
             return None;
         }
 
+        let on_link = x >= self.get_size().w as i32 - UNDO_W as i32;
+
         match row.kind {
             RowKind::Turn {
                 turn,
                 undo: UndoLink::Available,
-            } if x >= self.get_size().w as i32 - UNDO_W as i32 => {
-                Some(Ok(TurnUndoClicked { turn }))
-            }
+            } if on_link => Some(Ok(UndoClicked { turn, call: None })),
+            RowKind::Call {
+                turn,
+                call,
+                undo: UndoLink::Available,
+            } if on_link => Some(Ok(UndoClicked {
+                turn,
+                call: Some(call),
+            })),
             RowKind::Change { change, .. } => Some(Err(ChangeToggled { change })),
             _ => None,
         }
@@ -478,7 +511,8 @@ impl Widget for ActivityList {
     }
 
     /// Draws the rows, flat: a gray band behind each turn, with **Undo** in the link color on
-    /// its right; the calls set in, in gray; each change with a square check box.
+    /// its right; the calls set in, in gray, each with its **Undo** on its right; each change
+    /// with a square check box.
     ///
     /// # Arguments
     ///
@@ -503,44 +537,46 @@ impl Widget for ActivityList {
                 )
             };
 
+            let link = Rect::new(
+                width.saturating_sub(UNDO_W) as i32,
+                top,
+                UNDO_W - INSET as u32,
+                height,
+            );
+            let before_link =
+                |x: i32| Rect::new(x, top, width.saturating_sub(UNDO_W + x as u32), height);
+            let draw_link = |p: &mut dyn Painter, undo: &UndoLink| match undo {
+                UndoLink::Available => {
+                    paint::text(p, link, &right, LINK_INK, "Undo", Truncate::End);
+                }
+                UndoLink::Undone => {
+                    paint::text(p, link, &right, QUIET_INK, "Undone", Truncate::End);
+                }
+                UndoLink::None => {}
+            };
+
             match &row.kind {
                 RowKind::Turn { undo, .. } => {
                     p.fill_rect(Rect::new(0, top, width, height), SHELL_COLOR);
-
-                    let link = Rect::new(
-                        width.saturating_sub(UNDO_W) as i32,
-                        top,
-                        UNDO_W - INSET as u32,
-                        height,
-                    );
-                    let text = Rect::new(
-                        INSET,
-                        top,
-                        width.saturating_sub(UNDO_W + INSET as u32),
-                        height,
-                    );
-
-                    paint::text(p, text, &style, Color::BLACK, &row.text, Truncate::End);
-
-                    match undo {
-                        UndoLink::Available => {
-                            paint::text(p, link, &right, LINK_INK, "Undo", Truncate::End);
-                        }
-                        UndoLink::Undone => {
-                            paint::text(p, link, &right, QUIET_INK, "Undone", Truncate::End);
-                        }
-                        UndoLink::None => {}
-                    }
-                }
-                RowKind::Call => {
                     paint::text(
                         p,
-                        line(CALL_INDENT),
+                        before_link(INSET),
                         &style,
-                        QUIET_INK,
+                        Color::BLACK,
                         &row.text,
                         Truncate::End,
                     );
+                    draw_link(p, undo);
+                }
+                RowKind::Call { undo, .. } => {
+                    let text = if *undo == UndoLink::None {
+                        line(CALL_INDENT)
+                    } else {
+                        before_link(CALL_INDENT)
+                    };
+
+                    paint::text(p, text, &style, QUIET_INK, &row.text, Truncate::End);
+                    draw_link(p, undo);
                 }
                 RowKind::Heading => {
                     paint::text(
@@ -591,8 +627,8 @@ impl Widget for ActivityList {
         }
     }
 
-    /// Posts [`TurnUndoClicked`] for a click on a turn's **Undo**, and [`ChangeToggled`] for a
-    /// click on a change.
+    /// Posts [`UndoClicked`] for a click on a turn's or a call's **Undo**, and
+    /// [`ChangeToggled`] for a click on a change.
     ///
     /// # Arguments
     ///
@@ -938,7 +974,7 @@ pub fn indicator(cache: &WidgetCache, state: &ChassisState) -> Option<WidgetId> 
 
 /// Connects the panel: clicking the status bar's indicator opens it, `×` closes it, the check
 /// box turns review mode on and off (and saves the choice), **Stop** stops the turn, the list's
-/// clicks undo a turn or tick a change, and the banner's buttons apply or discard.
+/// clicks undo a turn or a call or tick a change, and the banner's buttons apply or discard.
 ///
 /// # Arguments
 ///
@@ -968,8 +1004,8 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: AssistantPanelIds) {
         review::discard(state, ui);
         refresh(state, ui);
     });
-    engine.on_custom::<TurnUndoClicked, _>(|state: &mut ChassisState, ui, _source, click| {
-        if activity::undo_turn(state, ui, click.turn) > 0 {
+    engine.on_custom::<UndoClicked, _>(|state: &mut ChassisState, ui, _source, click| {
+        if activity::undo(state, ui, click.turn, click.call) > 0 {
             app::refresh(ui, state);
         }
 
@@ -1043,11 +1079,19 @@ mod tests {
                     text: "Add Help".into()
                 },
                 Row {
-                    kind: RowKind::Call,
+                    kind: RowKind::Call {
+                        turn: 0,
+                        call: 0,
+                        undo: UndoLink::None
+                    },
                     text: "get_form  ContactDialog".into()
                 },
                 Row {
-                    kind: RowKind::Call,
+                    kind: RowKind::Call {
+                        turn: 0,
+                        call: 1,
+                        undo: UndoLink::None
+                    },
                     text: "add_widget  HelpButton".into()
                 },
             ]
@@ -1093,8 +1137,20 @@ mod tests {
                 text: "Add Help".into(),
             },
             Row {
-                kind: RowKind::Call,
+                kind: RowKind::Call {
+                    turn: 0,
+                    call: 0,
+                    undo: UndoLink::Available,
+                },
                 text: "add_widget".into(),
+            },
+            Row {
+                kind: RowKind::Call {
+                    turn: 0,
+                    call: 1,
+                    undo: UndoLink::None,
+                },
+                text: "get_form".into(),
             },
             Row {
                 kind: RowKind::Change {
@@ -1106,12 +1162,27 @@ mod tests {
         ]);
         let right = PANEL_W as i32 - 20;
 
-        assert_eq!(list.hit(right, 4), Some(Ok(TurnUndoClicked { turn: 0 })));
+        assert_eq!(
+            list.hit(right, 4),
+            Some(Ok(UndoClicked {
+                turn: 0,
+                call: None
+            }))
+        );
         // The turn's title is not a link.
         assert_eq!(list.hit(20, 4), None);
         assert_eq!(list.hit(20, TURN_H as i32 + 4), None);
+        // Each call that changed the project has an Undo of its own.
         assert_eq!(
-            list.hit(20, (TURN_H + ROW_H) as i32 + 4),
+            list.hit(right, TURN_H as i32 + 4),
+            Some(Ok(UndoClicked {
+                turn: 0,
+                call: Some(0)
+            }))
+        );
+        assert_eq!(list.hit(right, (TURN_H + ROW_H) as i32 + 4), None);
+        assert_eq!(
+            list.hit(20, (TURN_H + 2 * ROW_H) as i32 + 4),
             Some(Err(ChangeToggled { change: 0 }))
         );
         assert_eq!(list.hit(20, 390), None);
@@ -1134,7 +1205,11 @@ mod tests {
     fn the_newest_rows_stay_in_view() {
         let rows = (0..40)
             .map(|n| Row {
-                kind: RowKind::Call,
+                kind: RowKind::Call {
+                    turn: 0,
+                    call: n,
+                    undo: UndoLink::None,
+                },
                 text: format!("call {n}"),
             })
             .collect();
