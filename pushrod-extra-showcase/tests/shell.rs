@@ -1285,3 +1285,33 @@ fn clicking_a_rich_text_link_reports_it_and_opens_it_only_when_asked() {
         Some("https://example.com/upgrade")
     );
 }
+
+#[test]
+fn a_bind_button_on_the_property_grid_page_is_logged() {
+    let (mut engine, mut state) = start_on("Property Grid");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let grid = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<PropertyGrid>(id).is_some())
+        .unwrap();
+    let shown = engine.widgets().get_as::<PropertyGrid>(grid).unwrap();
+
+    assert!(shown.is_linked("Text"));
+
+    let button = shown.bind_rect("Disabled").unwrap();
+    let origin = engine.widgets().absolute_origin(grid);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + button.x + 8, origin.y + button.y + 10),
+    );
+
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("PropertyBindRequested") && line.contains("name: Disabled"))
+    );
+}

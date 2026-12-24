@@ -149,6 +149,8 @@ A drag value posts one `PropertyChanged`, on release, so a drag is one undo step
 
 A row can stand for several values that differ, such as one property of several selected objects: build it with `GridProperty::new(...).mixed(true)`. Its value is drawn blank (a check box empty, a color with no swatch), never in bold, and any value committed to it is applied and posts `PropertyChanged`, even the one the row holds, so a single edit sets them all. A click on a mixed check box checks it. Delete resets a mixed row that has a default. A `PropertyList` clears the mark once a value is set.
 
+Rows can have a **bind button**, for an application that lets a property follow another: `set_bindable(names)` gives the named rows a small link mark at the right of their name, in gray (`UNLINKED_COLOR`), `BIND_BUTTON` pixels wide; clicking it selects the row and posts `PropertyBindRequested`, and edits nothing. `set_linked(names)` marks the named rows as bound: their link mark is drawn in ink, also on a row with no bind button. Both replace the names given before. Chassis uses them for [property bindings](../chassis/inspector.md#binding-a-property).
+
 A custom editor is any type implementing `CustomEditor`:
 
 ```rust checked title="src/percent.rs"
@@ -211,6 +213,8 @@ Register it with `.with_editor("percent", Percent)`, and give a row `PropertyEdi
 | `rows()` / `row_at(point)` / `row_rect(row)` / `value_rect(name)` | Where each row and value is. |
 | `display_text(property)` / `parse_text(property, text)` | How a value is shown, and how typed text is read. |
 | `invalid()` | The property whose typed value was not applied, marked in the grid. |
+| `set_bindable(names)` / `is_bindable(name)` / `bind_rect(name)` | The rows with a bind button, and where a row's button is. |
+| `set_linked(names)` / `is_linked(name)` | The rows marked as bound. |
 | `scrubbing()` | The drag value being dragged and the value it shows. |
 | `register_editor(kind, editor)` | Adds a custom editor after the grid is made. |
 | `editor()` / `menu()` | The text field and menu parts. |
@@ -224,6 +228,7 @@ Every [common widget method](../widgets) works too. A `background` or `font` set
 |---|---|
 | Click a category header | Collapses or expands it. |
 | Click a name | Selects the property. |
+| Click a bind button | Selects the property and posts `PropertyBindRequested`. |
 | Click a value | Selects it and edits it: a check box toggles, a choice opens its list, anything else opens the text field in place. Read-only values are only selected. |
 | Drag a drag value sideways | Changes it; the change is applied on release. A click without moving types it instead. |
 | Return | In the text field: commits, or marks text that is not valid and keeps the field open. On a selected property: edits it, as a click on the value does. |
@@ -247,8 +252,9 @@ A screen reader hears a group named "Properties", with the selected property and
 | `PropertyChanged { id, name, old, new }` | A value is committed: typed, chosen, toggled, reset, or set with `set_value` | `on_property_change(id, \|state, ui, id, change\| ..)` |
 | `PropertyRefused { id, name, text }` | A value is not applied: the typed text is not valid, or the source refuses it | `on_property_refused(id, \|state, ui, id, refused\| ..)` |
 | `PropertyPickRequested { id, name }` | A `Picker` value is clicked, or Return is pressed on it | `on_property_pick(id, \|state, ui, id, request\| ..)` |
+| `PropertyBindRequested { id, name }` | A row's bind button is clicked (see `set_bindable`) | `on_custom::<PropertyBindRequested, _>(\|state, ui, source, request\| ..)` |
 
-All three are [custom events](../events/custom-events.md) whose payloads are the structs `property_grid::PropertyChanged`, `property_grid::PropertyRefused`, and `property_grid::PropertyPickRequested`; `old` and `new` are `PropertyValue`s, so recording undo steps needs nothing else. Nothing is posted when the new value equals the old one. Use `PropertyRefused` to tell the user why a value was refused; `text` is what was typed. The callbacks come from the `PropertyGridCallbacks` trait, implemented for `Engine`. With a `WidgetProperties` source the core's own `EngineEvent::PropertyChanged` is emitted too.
+All four are [custom events](../events/custom-events.md) whose payloads are the structs `property_grid::PropertyChanged`, `property_grid::PropertyRefused`, `property_grid::PropertyPickRequested`, and `property_grid::PropertyBindRequested`; `old` and `new` are `PropertyValue`s, so recording undo steps needs nothing else. Nothing is posted when the new value equals the old one. Use `PropertyRefused` to tell the user why a value was refused; `text` is what was typed. The callbacks of the first three come from the `PropertyGridCallbacks` trait, implemented for `Engine`. With a `WidgetProperties` source the core's own `EngineEvent::PropertyChanged` is emitted too.
 
 Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own, and its parts emit the usual engine events (`MenuOpened`, `MenuClosed`, and the text field's own).
 

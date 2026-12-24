@@ -660,7 +660,19 @@ pub fn save_project_with_code(
     }
 
     for (edit, form) in targets {
-        project.write_code(&form, &edit.text)?;
+        // Code edited under a form's old name still names its old ID module in its bindings.
+        let text = changes.renamed.iter().filter(|(_, new)| *new == form).fold(
+            edit.text.clone(),
+            |text, (old, new)| {
+                crate::inspector::bindings::rename_module(
+                    &text,
+                    &form_module(old),
+                    &form_module(new),
+                )
+            },
+        );
+
+        project.write_code(&form, &text)?;
     }
 
     project.save_resources(file)?;

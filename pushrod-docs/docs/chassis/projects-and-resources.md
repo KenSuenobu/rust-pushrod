@@ -476,7 +476,7 @@ flowchart LR
 - `write_generated` writes under `src/generated` only; a path that leaves the folder (for example `src/generated/../main.rs`) is refused. `remove_generated` removes a file there that is no longer generated.
 - `create_stub` creates a form's handler file only if it does not exist. If it exists, it is yours and stays untouched.
 - `save_resources` and `create_resource_file` write the resource file, after checking it is valid.
-- `rename_form_files` runs on Save for a renamed form (see [Managing resources](#managing-resources)). It moves the handler file, refusing if the new one exists, and changes only the form's `mod` line in `src/forms/mod.rs` and the form's name in quotes and its `<form>_wiring` module in `src/main.rs`. Those are the only edits Chassis ever makes to `src/main.rs`.
+- `rename_form_files` runs on Save for a renamed form (see [Managing resources](#managing-resources)). It moves the handler file, refusing if the new one exists, points its property bindings (`bind_properties`) at the new ID module, and changes only the form's `mod` line in `src/forms/mod.rs` and the form's name in quotes and its `<form>_wiring` module in `src/main.rs`. Those are the only edits Chassis ever makes to `src/main.rs`.
 
 ## Code generation rules
 
@@ -567,6 +567,18 @@ pub fn check_strong_password(value: &str) -> bool {
 | Two checks that would use one function (`Strong Password` and `strong password`) | Refused; rename one. |
 | A check name with no letter or digit | Refused; rename it. |
 | A check named `chassis.` (a form made from a struct) | Left to the form's generated binding, which binds it. |
+
+### Property bindings
+
+When the form's handler file has `bind_properties`, the function the inspector's bind buttons write (see [Binding a property](./inspector.md#binding-a-property)), `wire` calls it last:
+
+```rust
+pub fn wire(engine: &mut Engine<AppState>, form: &FormHandle) {
+    bind_properties(engine, form);
+}
+```
+
+The converters its lines use, such as `convert::number_to_text`, are generated in `src/generated/convert.rs` while any form has bindings.
 
 ## Try it
 

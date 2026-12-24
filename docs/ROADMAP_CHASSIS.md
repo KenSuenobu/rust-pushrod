@@ -1162,6 +1162,8 @@ The right-hand drawer: identity, typed property editors, names and IDs.
 
 **Documentation.** `pushrod-docs/docs/chassis/inspector.md` ("The inspector", Chassis group, update).
 
+**Status:** done (#222). Each property row of one selected, named widget has a bind button; the Bind dialog (`chassis/src/inspector/bind_dialog.rs`) chooses the source widget, property, and converter (as is, not, number to text) and writes one `engine.bind(...)` line in the form's `bind_properties` function (`chassis/src/inspector/bindings.rs`), which the generated wiring calls; the converters are generated in `src/generated/convert.rs`. The form file does not change. Bound properties are marked, read back from the code; Bind, Unbind, and their undo are one `BindingEdit`. Renaming a widget renames Chassis's lines; a line changed by hand is never changed and keeps the old constant, so the build stops. A source in the application state is not offered: Pushrod's bindings join two widgets' properties. The extra-widgets `PropertyGrid` gains `set_bindable`, `set_linked`, and `PropertyBindRequested`. Tests: `chassis/tests/bindings.rs`, `pushrod-extra-widgets/tests/property_grid.rs`. Docs: `pushrod-docs/docs/chassis/inspector.md`, `pushrod-docs/docs/chassis/projects-and-resources.md`, `pushrod-docs/docs/extra-widgets/property-grid.md`.
+
 ## Epic 5: Events and code ([#161](https://github.com/KenSuenobu/rust-pushrod/issues/161))
 
 Events menu with code indicators, inspector Events tab, handler creation, the code view, and generated wiring.

@@ -20,7 +20,7 @@
 //!
 //! | Change | On Save |
 //! |---|---|
-//! | A form is renamed | `src/forms/<old>.rs` becomes `src/forms/<new>.rs`; its `mod` line in `src/forms/mod.rs` and, in `src/main.rs`, the form's name in quotes and `<old>_wiring` are changed to match.  Nothing else in those files is touched. |
+//! | A form is renamed | `src/forms/<old>.rs` becomes `src/forms/<new>.rs`, and its property bindings name the new ID module; its `mod` line in `src/forms/mod.rs` and, in `src/main.rs`, the form's name in quotes and `<old>_wiring` are changed to match.  Nothing else in those files is touched. |
 //! | A form is deleted | its handler file is kept (Chassis never deletes the developer's code); its generated wiring is removed. |
 //! | Either | the old `src/generated/<old>_wiring.rs` is removed, and `src/generated/` is regenerated. |
 //!
@@ -171,6 +171,16 @@ impl Project {
                 self.storage
                     .rename(&from, &to)
                     .map_err(|e| self.io_error(&from, e))?;
+
+                // The property bindings name the form's ID module.
+                if let Some(text) = self.read_text(&to) {
+                    let changed =
+                        crate::inspector::bindings::rename_module(&text, &old_module, &new_module);
+
+                    if changed != text {
+                        self.write(&to, changed.as_bytes())?;
+                    }
+                }
             }
 
             let mods = Path::new(FORMS_MOD_FILE);

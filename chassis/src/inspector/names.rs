@@ -28,6 +28,9 @@
 //!   on the surface, and the widget's handlers in the form's code.  Only the bytes of each
 //!   handler's name change, never a function's body: if the code still uses an old name, the
 //!   status bar says where.  Save writes the constants and the wiring.
+//! * **Bindings follow.**  The property bindings Chassis wrote name the new constant
+//!   ([`bindings::rename`]); a binding line changed by hand keeps the old one, so the status bar
+//!   says where and the build stops.
 //! * **The numeric ID never changes.**  The inspector's details line shows it.
 //!
 //! ```mermaid
@@ -60,6 +63,7 @@ use crate::codegen::wiring::{Wiring, handler_names};
 use crate::designer::history::subtree;
 use crate::designer::placement;
 use crate::designer::selection;
+use crate::inspector::bindings;
 use crate::inspector::grid::Snapshot;
 use crate::project::form_module;
 use crate::project::handlers::{first_use, scan_functions};
@@ -399,7 +403,15 @@ impl RenameWidget {
 
         // `new` has read the file; should it be gone since, there is no handler to rename.
         let code = view::code_of(state, form.id, &form.name).unwrap_or_default();
-        let renamed = rename_functions(&code, &renames);
+        let mut renamed = rename_functions(&code, &renames);
+
+        // The property bindings Chassis wrote name the widget's constant too.
+        if let (Some(old), Some(new)) = (
+            from.and_then(|name| constant_name(name).ok()),
+            to.and_then(|name| constant_name(name).ok()),
+        ) {
+            renamed = bindings::rename(&renamed, &old, &new);
+        }
 
         if renamed != code {
             view::replace_code(state, form.id, &form.name, renamed.clone());
