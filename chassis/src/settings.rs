@@ -208,6 +208,51 @@ fn storage_of(path: &Path) -> (FolderStorage, PathBuf) {
     (FolderStorage::new(folder), name)
 }
 
+/// Writes a file that only its owner may read or write (`0600`), through a temporary file
+/// created with those permissions and then moved into place, so neither the temporary file nor
+/// the result is ever readable by other users.  Creates the file's folder.
+///
+/// # Arguments
+///
+/// * `path` - The file.
+/// * `bytes` - Its new contents.
+///
+/// # Returns
+///
+/// The error if the file could not be written.
+#[cfg(unix)]
+fn write_owner_only(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    let temporary = path.with_extension("json.tmp");
+
+    // A temporary file left by a crash may have wider permissions; `create_new` never reuses it.
+    match std::fs::remove_file(&temporary) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temporary)?;
+
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+
+    std::fs::rename(&temporary, path)
+}
+
 impl Settings {
     /// Reads the settings from the user's configuration folder, and remembers where, so
     /// [`Settings::save`] writes them back there.
@@ -399,6 +444,11 @@ impl Settings {
     /// Writes the settings to their file, creating its folder.  Does nothing without a
     /// [`path`](Settings::path).
     ///
+    /// The file holds the assistant's bearer token, so on Unix it is written readable and
+    /// writable by its owner only (`0600`), even when it already existed with wider
+    /// permissions.  Like [`Settings::write_to`], it is written to a temporary file first and
+    /// then moved into place.
+    ///
     /// # Returns
     ///
     /// The error if the file could not be written.
@@ -406,9 +456,18 @@ impl Settings {
         let Some(path) = &self.path else {
             return Ok(());
         };
-        let (storage, name) = storage_of(path);
 
-        self.write_to(&storage, &name)
+        #[cfg(unix)]
+        {
+            write_owner_only(path, self.to_json().as_bytes())
+        }
+
+        #[cfg(not(unix))]
+        {
+            let (storage, name) = storage_of(path);
+
+            self.write_to(&storage, &name)
+        }
     }
 
     /// Writes the settings to a file in any storage, such as the browser's.  They are written to

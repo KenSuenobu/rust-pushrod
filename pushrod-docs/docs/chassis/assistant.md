@@ -33,7 +33,7 @@ claude mcp add --transport http chassis http://127.0.0.1:47821/mcp --header "Aut
 
 ### Where the settings live
 
-The assistant settings are **yours, not the project's**. They are kept with Chassis's other settings in `settings.json`, in your configuration folder (see [Workspace settings](./overview.md#workspace-settings)), under `assistant`, and never in the project. Opening someone else's project can't turn the server on. Chassis remembers whether you left it on, and listens again when it next starts.
+The assistant settings are **yours, not the project's**. They are kept with Chassis's other settings in `settings.json`, in your configuration folder (see [Workspace settings](./overview.md#workspace-settings)), under `assistant`, and never in the project. On macOS and Linux the file is readable by you only (`0600`), since it holds the token. Opening someone else's project can't turn the server on. Chassis remembers whether you left it on, and listens again when it next starts.
 
 | Setting | Default | What it does |
 |---|---|---|
