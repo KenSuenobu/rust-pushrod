@@ -13,12 +13,13 @@
 // limitations under the License.
 
 //! Tests for the workspace settings: the file, the recent projects, and restoring the layout, the
-//! last project, its tab, and its form.
+//! last project, its tab, and its form, and the Code tab's editor theme.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
+use chassis::code::{theme_menu, view as code_view};
 use chassis::editor_tabs::EditorTab;
 use chassis::project::new_project;
 use chassis::settings::{
@@ -26,6 +27,7 @@ use chassis::settings::{
     restore_layout,
 };
 use chassis::workspace;
+use chassis_code_editor::{CodeEditor, themes};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::geometry::size;
@@ -73,6 +75,7 @@ fn settings_round_trip_through_json() {
     let mut settings = Settings {
         window: Some((1000, 700)),
         layout: Some(PaneLayout::default()),
+        editor_theme: Some("solarized-dark".into()),
         ..Settings::default()
     };
 
@@ -294,4 +297,177 @@ fn closing_the_window_with_nothing_unsaved_saves_the_settings() {
 
     assert!(!engine.is_running(), "the window closed");
     assert!(config.exists(), "closing saved the settings");
+}
+
+/// The theme the Code tab's editor draws with.
+fn code_theme(
+    engine: &mut Engine<ChassisState>,
+    state: &ChassisState,
+) -> chassis_code_editor::EditorTheme {
+    engine
+        .widgets()
+        .get_as::<CodeEditor>(state.ids.code)
+        .unwrap()
+        .get_editor_theme()
+}
+
+/// The entries of View ▸ Editor Theme that are marked, by text.
+fn checked_themes(engine: &mut Engine<ChassisState>, state: &ChassisState) -> Vec<String> {
+    state
+        .theme_items
+        .iter()
+        .filter_map(|&id| {
+            let item = engine.widgets().get_as::<MenuItem>(id).unwrap();
+
+            item.is_checked().then(|| item.get_text())
+        })
+        .collect()
+}
+
+/// Every file under a folder, relative to it, sorted.
+fn files_under(root: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut folders = vec![root.to_path_buf()];
+
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                files.push(path.strip_prefix(root).unwrap().to_path_buf());
+            }
+        }
+    }
+
+    files.sort();
+    files
+}
+
+#[test]
+fn the_editor_theme_menu_lists_every_built_in_theme() {
+    let (mut engine, state) = start();
+    let texts: Vec<String> = state
+        .theme_items
+        .iter()
+        .map(|&id| engine.widgets().get_as::<MenuItem>(id).unwrap().get_text())
+        .collect();
+    let expected: Vec<String> = themes::BUILT_IN.iter().map(theme_menu::label).collect();
+
+    assert_eq!(texts, expected);
+    assert_eq!(texts[1], "Dark");
+    assert_eq!(texts[2], "High contrast");
+    // Light is the default, drawn and marked.
+    assert_eq!(code_theme(&mut engine, &state), themes::LIGHT);
+    assert_eq!(
+        checked_themes(&mut engine, &state),
+        vec![theme_menu::label(&themes::LIGHT)]
+    );
+}
+
+#[test]
+fn every_built_in_theme_recolors_the_code_tab_at_once() {
+    let dir = TempDir::new().unwrap();
+    let root = make_project(dir.path(), "themed");
+    let (mut engine, mut state) = start();
+
+    app::set_project(
+        &mut state,
+        &mut engine,
+        chassis::project::open_project(&root).unwrap(),
+    );
+    state.editor.select(EditorTab::Code);
+    settle(&mut engine, &mut state);
+
+    let text = engine
+        .widgets()
+        .get_as::<CodeEditor>(state.ids.code)
+        .unwrap()
+        .editor()
+        .document()
+        .text();
+
+    for (slot, theme) in themes::BUILT_IN.iter().enumerate() {
+        let chosen = theme_menu::theme_at(slot).unwrap();
+
+        code_view::set_editor_theme(&mut state, &mut engine, chosen);
+        settle(&mut engine, &mut state);
+
+        assert_eq!(code_theme(&mut engine, &state), *theme);
+        assert_eq!(state.settings.editor_theme.as_deref(), Some(theme.id));
+        assert_eq!(
+            checked_themes(&mut engine, &state),
+            vec![theme_menu::label(theme)]
+        );
+    }
+
+    // The file stayed open, unchanged.
+    let after = engine
+        .widgets()
+        .get_as::<CodeEditor>(state.ids.code)
+        .unwrap()
+        .editor()
+        .document()
+        .text();
+
+    assert_eq!(after, text);
+}
+
+#[test]
+fn the_editor_theme_comes_back_and_nothing_is_written_to_the_project() {
+    let dir = TempDir::new().unwrap();
+    let root = make_project(dir.path(), "themed");
+    let config = dir.path().join("config").join("settings.json");
+    let before = files_under(&root);
+    let (mut engine, mut state) = start();
+
+    state.settings = Settings::load_from(config.clone());
+    app::set_project(
+        &mut state,
+        &mut engine,
+        chassis::project::open_project(&root).unwrap(),
+    );
+    code_view::set_editor_theme(&mut state, &mut engine, themes::DARCULA);
+
+    // Choosing saves at once, in the configuration folder.
+    assert!(
+        std::fs::read_to_string(&config)
+            .unwrap()
+            .contains("\"editor_theme\": \"darcula\"")
+    );
+    app::save_settings(&mut state, engine.widgets());
+
+    // A new session.
+    let (mut engine, mut state) = start();
+
+    state.settings = Settings::load_from(config);
+    app::restore_session(&mut state, &mut engine);
+    settle(&mut engine, &mut state);
+
+    assert_eq!(code_theme(&mut engine, &state), themes::DARCULA);
+    assert_eq!(
+        checked_themes(&mut engine, &state),
+        vec!["Darcula (low contrast)"]
+    );
+    assert_eq!(
+        files_under(&root),
+        before,
+        "the project's files are unchanged"
+    );
+}
+
+#[test]
+fn an_unknown_saved_theme_draws_light() {
+    let (mut engine, mut state) = start();
+
+    state.settings.editor_theme = Some("no-such-theme".into());
+    app::restore_session(&mut state, &mut engine);
+
+    assert_eq!(code_theme(&mut engine, &state), themes::LIGHT);
+    assert_eq!(
+        state.settings.editor_theme.as_deref(),
+        Some("no-such-theme"),
+        "the saved id is kept"
+    );
 }

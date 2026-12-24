@@ -1376,13 +1376,13 @@ Events menu with code indicators, inspector Events tab, handler creation, the co
 
 **Acceptance Criteria.**
 
-- View ▸ Editor Theme switches the Code tab between every built-in theme, and every open Code tab changes at once
-Dark+, Light+, Monokai, Solarized Dark, Solarized Light, Darcula and IntelliJ Light show the same Rust file in the same colors as their source editor (side-by-side screenshots)
-- Light reproduces today's colors (the code editor goldens don't change)
-- The chosen theme is restored after restarting Chassis, and nothing is written to the project
-- Text, line numbers, selection and find matches meet WCAG AA contrast in Light, Dark and High contrast; the editor-derived themes keep their source colors, and any that fall short are marked in the menu
-The origin and license of each editor-derived theme are recorded in the third-party notices
-- The menu and each theme match their mockups
+- [x] View ▸ Editor Theme switches the Code tab between every built-in theme, and every open Code tab changes at once
+- [ ] Dark+, Light+, Monokai, Solarized Dark, Solarized Light, Darcula and IntelliJ Light show the same Rust file in the same colors as their source editor (side-by-side screenshots)
+- [x] Light reproduces today's colors (the code editor goldens don't change)
+- [x] The chosen theme is restored after restarting Chassis, and nothing is written to the project
+- [ ] Text, line numbers, selection and find matches meet WCAG AA contrast in Light, Dark and High contrast; the editor-derived themes keep their source colors, and any that fall short are marked in the menu
+- [x] The origin and license of each editor-derived theme are recorded in the third-party notices
+- [ ] The menu and each theme match their mockups
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 5.4 ([#189](https://github.com/KenSuenobu/rust-pushrod/issues/189)); Pushrod: Pushrod 11.5 [#146](https://github.com/KenSuenobu/rust-pushrod/issues/146) Chassis: Code editor syntax highlighting with tree-sitter, Pushrod 11.8 [#149](https://github.com/KenSuenobu/rust-pushrod/issues/149) Chassis: Code editor API for the Chassis designer
 

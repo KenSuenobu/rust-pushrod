@@ -532,6 +532,57 @@ fn main() {
 }
 ```
 
+### Editor themes
+
+An `EditorTheme` holds every color the editor draws with: the syntax colors (its `syntax` field, a `HighlightTheme`) and the editor's own colors: `background`, `text`, `gutter`, `gutter_separator`, `line_number`, `current_line_number`, `current_line`, `selection`, `selected_text`, `caret`, `find_match`, `find_count`, `bracket_match`, `guarded`, `highlight`, and `marker`. `CodeEditor::set_editor_theme` (or `editor_theme`, for chaining) applies one: the visible lines, the gutter, and the find bar repaint, and the text, the selection, and the scroll position stay as they are. `set_highlight_theme` still changes only the syntax colors.
+
+The `themes` module has the built-in themes, listed in `themes::BUILT_IN` and found by id with `themes::find`:
+
+| Constant | Id | Colors |
+|---|---|---|
+| `themes::LIGHT` | `light` | The mockups' colors, and the default |
+| `themes::DARK` | `dark` | Pushrod's dark theme |
+| `themes::HIGH_CONTRAST` | `high-contrast` | White on black, bright syntax colors |
+| `themes::DARK_PLUS`, `LIGHT_PLUS`, `MONOKAI`, `SOLARIZED_DARK`, `SOLARIZED_LIGHT` | `dark-plus`, `light-plus`, `monokai`, `solarized-dark`, `solarized-light` | VS Code's themes (MIT) |
+| `themes::DARCULA`, `INTELLIJ_LIGHT` | `darcula`, `intellij-light` | IntelliJ IDEA's color schemes (Apache-2.0) |
+
+`EditorTheme::contrast_shortfalls` lists the parts of a theme below WCAG 2 level AA (`ContrastPart::Text`, `LineNumbers`, `Selection`, `FindMatches`), and `meets_aa` says whether there are none; `theme::contrast_ratio` is the WCAG formula. Where the VS Code and IntelliJ colors come from is recorded in the crate's `THIRD_PARTY_NOTICES.md`.
+
+```rust checked title="src/main.rs"
+use chassis_code_editor::theme::EditorTheme;
+use chassis_code_editor::{CodeEditor, RUST, themes};
+use pushrod::color::Color;
+
+fn main() {
+    let mut editor = CodeEditor::from_text("fn main() {}").language(RUST);
+    assert_eq!(editor.get_editor_theme(), themes::LIGHT);
+
+    editor.set_editor_theme(themes::find("dark").unwrap());
+    assert!(editor.get_editor_theme().meets_aa());
+
+    // A theme of your own: Dark with a red caret.
+    let mine = EditorTheme {
+        id: "dark-red-caret",
+        name: "Dark, red caret",
+        caret: Color::RGB(220, 40, 40),
+        ..themes::DARK
+    };
+    editor.set_editor_theme(mine);
+}
+```
+
+**Dark**
+
+![The example editor at the top of its file in the Dark theme: light gray text on near black, a dark gray gutter with gray line numbers and the current line's number in near white, blue keywords such as fn, let, and if, a purple function name on_save_clicked, a green string, an orange 0, and a slightly lighter band on line 3 with the caret after let](/img/screenshots/chassis-code-editor-theme-dark.png)
+
+**Monokai**
+
+![The same editor in the Monokai theme: off-white text on dark olive, pink keywords, a green function name, a yellow string, purple numbers, an olive band on line 4, and the braces on lines 4 and 7 boxed in gray](/img/screenshots/chassis-code-editor-theme-monokai.png)
+
+The example draws any built-in theme: `cargo run -p chassis-code-editor --example editor -- --theme dark` (add `--screenshot dark.png --top` for the picture above).
+
+In Chassis, **View ▸ Editor Theme** chooses the Code tab's theme; see [Editor themes](./events-and-code.md#editor-themes).
+
 ### Staying correct while typing
 
 Highlighting has to follow every keystroke, but parsing the whole file at each one would be slow. The editor keeps a `Highlighter` that does three things:

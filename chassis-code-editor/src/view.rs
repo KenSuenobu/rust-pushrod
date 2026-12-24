@@ -80,14 +80,14 @@ use crate::input::{
 };
 use crate::selection::Selection;
 use crate::style::{
-    BRACKET_OUTLINE_COLOR, CARET_WIDTH, CHAR_WIDTH_EM, COMPLETION_WIDTH, COMPOSITION_UNDERLINE,
-    CURRENT_LINE_COLOR, DEFAULT_LINE_HEIGHT, DEFAULT_TAB_WIDTH, DIAGNOSTIC_UNDERLINE, ERROR_COLOR,
-    FIND_BUTTON, FIND_BUTTON_X, FIND_BUTTON_Y, FIND_COUNT, FIND_FIELD, FIND_FONT_SIZE, FIND_HEIGHT,
-    FIND_MARGIN, FIND_PREFILL_LIMIT, FIND_WIDTH, GUARDED_COLOR, GUTTER_COLOR, HIGHLIGHT_COLOR,
-    INFO_LINES, INFO_WIDTH, INSET, MARKER_COLOR, MATCH_OUTLINE_COLOR, NUMBER_COLOR,
-    NUMBER_FONT_SIZE, POPUP_PADDING, SELECTED_TEXT_COLOR, SELECTION_COLOR, TEXT_PADDING,
-    TOP_PADDING, WARNING_COLOR, code_font, display_columns, expand_tabs,
+    CARET_WIDTH, CHAR_WIDTH_EM, COMPLETION_WIDTH, COMPOSITION_UNDERLINE, DEFAULT_LINE_HEIGHT,
+    DEFAULT_TAB_WIDTH, DIAGNOSTIC_UNDERLINE, ERROR_COLOR, FIND_BUTTON, FIND_BUTTON_X,
+    FIND_BUTTON_Y, FIND_COUNT, FIND_FIELD, FIND_FONT_SIZE, FIND_HEIGHT, FIND_MARGIN,
+    FIND_PREFILL_LIMIT, FIND_WIDTH, INFO_LINES, INFO_WIDTH, INSET, NUMBER_FONT_SIZE, POPUP_PADDING,
+    TEXT_PADDING, TOP_PADDING, WARNING_COLOR, code_font, display_columns, expand_tabs,
 };
+use crate::theme::EditorTheme;
+use crate::themes;
 use crate::transaction::Transaction;
 use pushrod::cache::{CacheHint, WidgetCache};
 use pushrod::color::Color;
@@ -172,6 +172,8 @@ pub struct EditorLine {
     brackets: Vec<Range<usize>>,
     /// The byte columns of the errors and warnings, each with the color of its underline.
     underlines: Vec<(Range<usize>, Color)>,
+    /// The colors the line is drawn in.
+    theme: EditorTheme,
 }
 
 impl EditorLine {
@@ -207,6 +209,7 @@ impl EditorLine {
             matches: Vec::new(),
             brackets: Vec::new(),
             underlines: Vec::new(),
+            theme: themes::LIGHT,
         };
 
         // Each line keeps a texture of its own, so changing one line never repaints another.
@@ -237,7 +240,8 @@ impl EditorLine {
             || self.highlighted != look.highlighted
             || self.matches != look.matches
             || self.brackets != look.brackets
-            || self.underlines != look.underlines;
+            || self.underlines != look.underlines
+            || self.theme != look.theme;
 
         self.index = Some(index);
         self.text = text;
@@ -254,6 +258,7 @@ impl EditorLine {
         self.matches = look.matches;
         self.brackets = look.brackets;
         self.underlines = look.underlines;
+        self.theme = look.theme;
 
         if changed {
             self.set_invalidated(true);
@@ -423,6 +428,8 @@ struct LineLook {
     brackets: Vec<Range<usize>>,
     /// The byte columns of the errors and warnings, with their colors.
     underlines: Vec<(Range<usize>, Color)>,
+    /// The colors to draw the line in.
+    theme: EditorTheme,
 }
 
 impl Widget for EditorLine {
@@ -444,12 +451,13 @@ impl Widget for EditorLine {
         &mut self.core
     }
 
-    /// Draws the line: a white background (the light band on the current line), the light gray
-    /// band behind guarded text (not on the current line, whose band is drawn over it, as in the
-    /// mockup), the pale band behind highlighted text, the text in
-    /// its syntax colors (black where it is plain) with its tabs expanded, a straight red or
-    /// amber line under errors and warnings, the selection inverted (white on black), the input method's
-    /// composition underlined at the caret, and the two-pixel caret. The text is never wrapped;
+    /// Draws the line in its [`EditorTheme`]'s colors: the background (the current line's band on
+    /// the current line), the band behind guarded text (not on the current line, whose band is
+    /// drawn over it, as in the mockup), the band behind highlighted text, the text in its syntax
+    /// colors (the text color where it is plain) with its tabs expanded, a straight red or amber
+    /// line under errors and warnings, the selection, the input method's composition underlined
+    /// at the caret, and the two-pixel caret. A style set with `set_style` replaces the
+    /// background, and its foreground replaces the text and caret colors. The text is never wrapped;
     /// what does not fit is cropped at the line's edges.
     ///
     /// # Arguments
@@ -458,12 +466,13 @@ impl Widget for EditorLine {
     fn paint(&self, p: &mut dyn Painter) {
         let bounds = self.get_size();
         let style = self.style();
+        let theme = &self.theme;
         let background = if self.current {
-            CURRENT_LINE_COLOR
+            theme.current_line
         } else {
-            style.background.unwrap_or(Color::WHITE)
+            style.background.unwrap_or(theme.background)
         };
-        let foreground = style.foreground.unwrap_or(Color::BLACK);
+        let foreground = style.foreground.unwrap_or(theme.text);
         let text_style = TextStyle::new(self.font.clone(), foreground, TextJustify::Left);
         let left = TEXT_PADDING - self.scroll_x as i32;
 
@@ -501,12 +510,12 @@ impl Widget for EditorLine {
 
         if !self.current {
             for (bytes, full) in &self.guarded {
-                band(p, bytes, *full, GUARDED_COLOR);
+                band(p, bytes, *full, theme.guarded);
             }
         }
 
         for bytes in &self.highlighted {
-            band(p, bytes, false, HIGHLIGHT_COLOR);
+            band(p, bytes, false, theme.highlight);
         }
 
         for bytes in &self.matches {
@@ -518,7 +527,7 @@ impl Widget for EditorLine {
                 bounds.h.saturating_sub(2).max(1),
             );
 
-            paint::border_rect(p, outline, MATCH_OUTLINE_COLOR, 1);
+            paint::border_rect(p, outline, theme.find_match, 1);
         }
 
         for bytes in &self.brackets {
@@ -530,7 +539,7 @@ impl Widget for EditorLine {
                 bounds.h.saturating_sub(2).max(1),
             );
 
-            paint::border_rect(p, outline, BRACKET_OUTLINE_COLOR, 1);
+            paint::border_rect(p, outline, theme.bracket_match, 1);
         }
 
         let colors = match &self.composition {
@@ -588,7 +597,7 @@ impl Widget for EditorLine {
 
             p.fill_rect(
                 Rect::new(x0, 0, (x1 - x0).max(0) as u32, bounds.h),
-                SELECTION_COLOR,
+                theme.selection,
             );
 
             let piece: String = shown.chars().skip(from).take(to - from).collect();
@@ -599,7 +608,7 @@ impl Widget for EditorLine {
                 p.text(
                     Rect::new(x0, 0, width, bounds.h),
                     &text_style,
-                    SELECTED_TEXT_COLOR,
+                    theme.selected_text,
                     &piece,
                 );
             }
@@ -629,7 +638,7 @@ impl Widget for EditorLine {
 
             p.fill_rect(
                 Rect::new(x, 1, CARET_WIDTH, bounds.h.saturating_sub(2)),
-                foreground,
+                style.foreground.unwrap_or(theme.caret),
             );
         }
     }
@@ -641,6 +650,8 @@ struct FindPanel {
     core: WidgetCore,
     /// The count shown: `"1 of 4"`.
     label: String,
+    /// The colors of the panel and its count.
+    theme: EditorTheme,
 }
 
 impl FindPanel {
@@ -657,6 +668,19 @@ impl FindPanel {
         Self {
             core,
             label: String::new(),
+            theme: themes::LIGHT,
+        }
+    }
+
+    /// Draws the panel in another theme's colors, repainting if they changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `theme` - The colors.
+    fn set_theme(&mut self, theme: EditorTheme) {
+        if self.theme != theme {
+            self.theme = theme;
+            self.set_invalidated(true);
         }
     }
 
@@ -692,18 +716,18 @@ impl Widget for FindPanel {
         &mut self.core
     }
 
-    /// Draws the panel, its black border, and the match count.
+    /// Draws the panel in the theme's gutter color, its black border, and the match count.
     ///
     /// # Arguments
     ///
     /// * `p` - The painter, targeting the panel.
     fn paint(&self, p: &mut dyn Painter) {
-        paint::fill(p, GUTTER_COLOR);
+        paint::fill(p, self.theme.gutter);
         paint::border(p, self.get_size(), Color::BLACK, 1);
 
         let style = TextStyle::new(
             Font::default().with_size(FIND_FONT_SIZE),
-            NUMBER_COLOR,
+            self.theme.line_number,
             TextJustify::Left,
         );
         let width = p.text_width(&style, &self.label).max(1) + 2;
@@ -716,7 +740,7 @@ impl Widget for FindPanel {
                 FIND_HEIGHT - 2 * FIND_COUNT.1 as u32,
             ),
             &style,
-            Color::RGB(80, 80, 80),
+            self.theme.find_count,
             &self.label,
         );
     }
@@ -844,8 +868,8 @@ pub struct CodeEditor {
     key_bindings: Option<KeyBindings>,
     /// The syntax highlighter, fed every edit; plain text until a language is set.
     highlighter: Highlighter,
-    /// The colors of the highlight kinds.
-    theme: HighlightTheme,
+    /// Every color the editor draws with, the highlight kinds' too.
+    theme: EditorTheme,
     /// The edits and selection changes made through the API, reported at the next arrangement.
     pending: Vec<Pending>,
     /// A range to scroll into view at the next arrangement, after the caret.
@@ -970,7 +994,7 @@ impl CodeEditor {
             composition: None,
             key_bindings: None,
             highlighter,
-            theme: HighlightTheme::STANDARD,
+            theme: themes::LIGHT,
             pending: Vec::new(),
             reveal_target: None,
             focus_requested: false,
@@ -1313,7 +1337,7 @@ impl CodeEditor {
     ///
     /// * `theme` - The colors.
     pub fn set_highlight_theme(&mut self, theme: HighlightTheme) {
-        self.theme = theme;
+        self.theme.syntax = theme;
         self.request_arrange_parts();
     }
 
@@ -1338,6 +1362,51 @@ impl CodeEditor {
     ///
     /// The theme; [`HighlightTheme::STANDARD`] unless it was changed.
     pub fn get_highlight_theme(&self) -> HighlightTheme {
+        self.theme.syntax
+    }
+
+    /// Draws the editor in another theme's colors: the text, the gutter, the current line, the
+    /// selection, the caret, find matches, matched brackets, and the syntax colors. The visible
+    /// lines, the gutter, and the find bar repaint; the text, the selection, and the scroll
+    /// position stay as they are. Nothing is emitted.
+    ///
+    /// The scroll bars, the find bar's field and buttons, the completion list, and hover text
+    /// keep Pushrod's look.
+    ///
+    /// # Arguments
+    ///
+    /// * `theme` - The colors, such as one of the [built-in themes](crate::themes).
+    pub fn set_editor_theme(&mut self, theme: EditorTheme) {
+        if self.theme != theme {
+            self.theme = theme;
+            self.set_invalidated(true);
+            self.request_arrange_parts();
+        }
+    }
+
+    /// Draws the editor in a theme's colors, for chaining; see
+    /// [`set_editor_theme`](Self::set_editor_theme).
+    ///
+    /// # Arguments
+    ///
+    /// * `theme` - The colors.
+    ///
+    /// # Returns
+    ///
+    /// The editor, for chaining.
+    #[must_use]
+    pub fn editor_theme(mut self, theme: EditorTheme) -> Self {
+        self.set_editor_theme(theme);
+        self
+    }
+
+    /// Returns the colors the editor draws with.
+    ///
+    /// # Returns
+    ///
+    /// The theme; [`themes::LIGHT`] unless it was changed. Its syntax colors are the
+    /// [highlight theme](Self::get_highlight_theme).
+    pub fn get_editor_theme(&self) -> EditorTheme {
         self.theme
     }
 
@@ -2293,7 +2362,7 @@ impl CodeEditor {
                 let (rank, color) = match decoration.kind {
                     DecorationKind::ErrorMarker => (0, ERROR_COLOR),
                     DecorationKind::WarningMarker => (1, WARNING_COLOR),
-                    DecorationKind::GutterMarker => (2, MARKER_COLOR),
+                    DecorationKind::GutterMarker => (2, self.theme.marker),
                     _ => return None,
                 };
 
@@ -3228,6 +3297,7 @@ impl CodeEditor {
 
         if let Some(panel) = cache.get_as_mut::<FindPanel>(parts.find_panel) {
             panel.set_label(&self.find.label());
+            panel.set_theme(self.theme);
         }
 
         if work.focus_field {
@@ -3710,8 +3780,8 @@ impl Widget for CodeEditor {
         &mut self.core
     }
 
-    /// Draws what the parts do not cover: the white background, the gutter's color down the
-    /// left edge, and the frame, one pixel wide, or two while the editor has the focus.
+    /// Draws what the parts do not cover: the theme's background, the gutter's color down the
+    /// left edge, and the black frame, one pixel wide, or two while the editor has the focus.
     ///
     /// # Arguments
     ///
@@ -3720,11 +3790,8 @@ impl Widget for CodeEditor {
         let bounds = self.get_size();
         let gutter = self.geometry().gutter;
 
-        paint::fill(p, self.style().background.unwrap_or(Color::WHITE));
-        p.fill_rect(
-            Rect::new(0, 0, INSET + gutter, bounds.h),
-            crate::style::GUTTER_COLOR,
-        );
+        paint::fill(p, self.style().background.unwrap_or(self.theme.background));
+        p.fill_rect(Rect::new(0, 0, INSET + gutter, bounds.h), self.theme.gutter);
         paint::border(p, bounds, Color::BLACK, if self.focused { 2 } else { 1 });
     }
 
@@ -4173,13 +4240,16 @@ impl Composite for CodeEditor {
                                 .get(line - self.top)
                                 .into_iter()
                                 .flatten()
-                                .map(|span| (span.range.clone(), self.theme.color(span.kind)))
+                                .map(|span| {
+                                    (span.range.clone(), self.theme.syntax.color(span.kind))
+                                })
                                 .collect(),
                             guarded: self.line_guards(line),
                             highlighted: self.line_highlights(line),
                             matches: self.line_matches(line),
                             brackets: self.line_brackets(line),
                             underlines: self.line_underlines(line),
+                            theme: self.theme,
                         },
                     );
                 }
@@ -4208,6 +4278,7 @@ impl Composite for CodeEditor {
                 self.line_height,
                 self.font.with_size(NUMBER_FONT_SIZE),
                 markers,
+                self.theme,
             );
         }
 

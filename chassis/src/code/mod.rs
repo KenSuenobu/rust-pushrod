@@ -26,6 +26,7 @@
 //!   [`recipe_dialog`] is the searchable list the **Recipes…** button opens.
 //! * [`lsp`] runs rust-analyzer and talks to it, and [`intelligence`] shows what it says in the
 //!   editor: completion, hover text, signature help, and errors and warnings.
+//! * [`theme_menu`] is **View ▸ Editor Theme**, which picks the colors of the editor.
 
 pub mod handlers;
 pub mod imports;
@@ -35,4 +36,5 @@ pub mod orphans;
 pub mod recipe_dialog;
 pub mod recipes;
 pub mod sync;
+pub mod theme_menu;
 pub mod view;

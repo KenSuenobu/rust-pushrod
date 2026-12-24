@@ -306,7 +306,7 @@ fn a_bad_query_or_an_unknown_language_is_an_error() {
 mod view {
     use super::SAMPLE;
     use chassis_code_editor::{
-        CodeEditor, EditorLine, HighlightKind, HighlightTheme, RUST, Transaction,
+        CodeEditor, EditorLine, HighlightKind, HighlightTheme, RUST, Transaction, themes,
     };
     use pushrod::backend::headless::{HeadlessBackend, PaintCall};
     use pushrod::color::Color;
@@ -366,6 +366,32 @@ mod view {
                 .unwrap();
 
             self.engine.widgets().get_as::<EditorLine>(id).unwrap()
+        }
+
+        /// Every call a widget was last painted with.
+        fn calls(&self, id: WidgetId) -> Vec<PaintCall> {
+            self.backend
+                .painted
+                .iter()
+                .rev()
+                .find(|(painted, _)| *painted == id)
+                .map(|(_, calls)| calls.clone())
+                .unwrap_or_default()
+        }
+
+        /// The ID of the line widget showing a line.
+        fn line_id(&mut self, line: usize) -> WidgetId {
+            let ids = self.editor().text_area();
+
+            ids.into_iter()
+                .find(|&id| {
+                    self.engine
+                        .widgets()
+                        .get_as::<EditorLine>(id)
+                        .and_then(EditorLine::line_index)
+                        == Some(line)
+                })
+                .unwrap()
         }
 
         /// The text a line was last drawn with, piece by piece, with each piece's color.
@@ -503,6 +529,52 @@ mod view {
 
         assert!(f.editor().set_language(Some("no-such-language")).is_err());
         assert_eq!(f.editor().get_language(), None);
+    }
+
+    #[test]
+    fn an_editor_theme_recolors_the_lines_and_the_gutter_at_once() {
+        let mut f = Fixture::new(CodeEditor::from_text(SAMPLE).language(RUST));
+
+        assert_eq!(f.editor().get_editor_theme(), themes::LIGHT);
+
+        f.editor().set_editor_theme(themes::DARK);
+        f.frame();
+
+        assert_eq!(f.editor().get_editor_theme(), themes::DARK);
+        assert_eq!(f.editor().get_highlight_theme(), themes::DARK.syntax);
+        // The syntax colors and the plain text follow the theme, without reopening the text.
+        assert_eq!(
+            f.drawn(2)[1],
+            ("let".to_string(), themes::DARK.syntax.keyword)
+        );
+        assert!(
+            f.drawn(8)
+                .contains(&("    state.save(name);".to_string(), themes::DARK.text))
+        );
+
+        let line = f.line_id(2);
+
+        assert_eq!(
+            f.calls(line).first(),
+            Some(&PaintCall::Fill(themes::DARK.background))
+        );
+
+        let gutter = f.editor().gutter();
+        let calls = f.calls(gutter);
+
+        assert_eq!(calls.first(), Some(&PaintCall::Fill(themes::DARK.gutter)));
+        assert!(calls.iter().any(
+            |call| matches!(call, PaintCall::Text(_, n, c) if n == "3" && *c == themes::DARK.line_number)
+        ));
+
+        // Back to Light: today's colors.
+        f.editor().set_editor_theme(themes::LIGHT);
+        f.frame();
+        assert_eq!(
+            f.drawn(2)[1],
+            ("let".to_string(), HighlightTheme::STANDARD.keyword)
+        );
+        assert_eq!(f.calls(line).first(), Some(&PaintCall::Fill(Color::WHITE)));
     }
 
     #[test]
