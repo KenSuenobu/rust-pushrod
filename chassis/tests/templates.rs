@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, Command, WINDOW_H, WINDOW_W};
+use chassis::build::backend::Backend;
 use chassis::project::{Template, new_project, new_project_from};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::composite::TypedParts;
@@ -124,10 +125,20 @@ fn templates_have_names_and_descriptions() {
 /// Builds a template's project with `cargo`, using this workspace's Pushrod in place of the
 /// published release, and fails on an error or a warning of the project's own.
 fn builds_without_warnings(template: Template, name: &str) {
+    builds_on(template, name, None);
+}
+
+/// Builds a template's project as [`builds_without_warnings`] does, after choosing a backend
+/// as the toolbar does (`None` keeps the new project's SDL2).
+fn builds_on(template: Template, name: &str, backend: Option<Backend>) {
     let dir = TempDir::new().unwrap();
     let root = dir.path().join(name);
 
-    new_project_from(&root, &registry(), template).unwrap();
+    let mut project = new_project_from(&root, &registry(), template).unwrap();
+
+    if let Some(backend) = backend {
+        project.set_backend(backend).unwrap();
+    }
 
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let workspace = workspace.canonicalize().unwrap();
@@ -138,10 +149,12 @@ fn builds_without_warnings(template: Template, name: &str) {
          pushrod = {{ path = {:?} }}\n\
          pushrod-widgets = {{ path = {:?} }}\n\
          pushrod-sdl2 = {{ path = {:?} }}\n\
+         pushrod-sdl3 = {{ path = {:?} }}\n\
          \n[workspace]\n",
         workspace,
         workspace.join("pushrod-widgets"),
         workspace.join("pushrod-sdl2"),
+        workspace.join("pushrod-sdl3"),
     ));
     fs::write(root.join("Cargo.toml"), manifest).unwrap();
 
@@ -186,6 +199,14 @@ fn the_contacts_template_builds_without_edits() {
 #[ignore = "builds a whole crate; run by hand with --ignored"]
 fn the_windows_template_builds_without_edits() {
     builds_without_warnings(Template::Windows, "windowsapp");
+}
+
+#[test]
+#[ignore = "builds a whole crate and SDL3 from source (CMake); run by hand with --ignored"]
+fn the_templates_build_on_sdl3() {
+    builds_on(Template::Empty, "emptysdl3", Some(Backend::Sdl3));
+    builds_on(Template::Dialog, "dialogsdl3", Some(Backend::Sdl3));
+    builds_on(Template::Windows, "windowssdl3", Some(Backend::Sdl3));
 }
 
 fn start() -> (Engine<ChassisState>, ChassisState) {

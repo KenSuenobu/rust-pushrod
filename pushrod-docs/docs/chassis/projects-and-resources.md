@@ -23,7 +23,7 @@ flowchart LR
 
 | Path | Owner | What Chassis may do |
 |---|---|---|
-| `Cargo.toml` | You | Read it. |
+| `Cargo.toml` | You | Read it. Write only the backend feature, `[features] default`, when you choose **SDL2** or **SDL3** ([Choosing the backend](./getting-started.md#choosing-the-backend-sdl2-or-sdl3)). |
 | `*.prsc` (the resource file) | Chassis | Read and write it, through Pushrod's form reader and writer. |
 | `src/forms/<form>.rs` | You | Create a starter stub once, when the file does not exist. Write what you type in the [Code tab](./events-and-code.md) when you save; never overwrite a change made elsewhere. |
 | `src/generated/**` | Chassis | Write and replace freely; it is regenerated. |

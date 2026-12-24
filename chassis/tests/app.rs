@@ -212,16 +212,16 @@ fn the_toolbar_matches_the_mockup() {
 
     assert_eq!(
         tool_labels(&mut engine, &state),
-        ["New", "Open", "Save", "Undo", "Redo", "Run"]
+        ["New", "Open", "Save", "Undo", "Redo", "Run", "SDL2", "SDL3"]
     );
 
-    let run = *engine
+    let items = engine
         .widgets()
         .get_as::<Toolbar>(state.ids.toolbar)
         .unwrap()
-        .items()
-        .last()
-        .unwrap();
+        .items();
+    // The backend choice follows Run.
+    let run = items[items.len() - 3];
     let run = engine.widgets().get_as::<ImageButton>(run).unwrap();
 
     // Run ▶: the icon after the text.

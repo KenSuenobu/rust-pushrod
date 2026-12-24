@@ -118,9 +118,9 @@ Chassis creates a folder with that name and a crate inside it. The package is na
 
 | File | What it holds |
 |---|---|
-| `Cargo.toml` | The crate, its Pushrod dependencies (`pushrod`, `pushrod-widgets`, `pushrod-sdl2`), and `[package.metadata.chassis] resources = "<name>.prsc"`. |
+| `Cargo.toml` | The crate, its Pushrod dependencies (`pushrod`, `pushrod-widgets`, and the backends `pushrod-sdl2` and `pushrod-sdl3`), the `sdl2` and `sdl3` features that choose the backend (SDL2 to start with; see [Choosing the backend](#choosing-the-backend-sdl2-or-sdl3)), and `[package.metadata.chassis] resources = "<name>.prsc"`. |
 | `<name>.prsc` | The resource file, with one empty form, `MainWindow` (640 × 480). |
-| `src/main.rs` | Loads the resource file, opens `MainWindow` with its event wiring, and runs the window until it is closed. |
+| `src/main.rs` | Loads the resource file, opens `MainWindow` with its event wiring, and runs the window, on the chosen backend, until it is closed. |
 | `src/forms/mod.rs`, `src/forms/main_window.rs` | Your handler modules. |
 | `src/generated/` | The generated resource IDs and event wiring. |
 
@@ -173,6 +173,52 @@ Press **F5**, click **Run ▶** on the toolbar, or choose **Run ▸ Run**. Chass
 The first build also compiles Pushrod, so it takes longer than the ones after it. Chassis stays usable while it builds and while the application runs.
 
 ![The output panel below the Code tab after a failed build: the caption OUTPUT · 1 error and a dimmed Stop button, the error list with src/forms/contact_dialog.rs:7:24 saying that ids cannot be found, then the build's lines ending in Build failed, which the status bar repeats. In the inspector, the Clicked event is marked with ! and 1 error](/img/screenshots/chassis-output.png)
+
+### Choosing the backend: SDL2 or SDL3
+
+A project runs on one of Pushrod's backends: **SDL2** (`pushrod-sdl2`) or **SDL3** (`pushrod-sdl3`). The choice sits next to **Run ▶** on the toolbar, as two buttons, **SDL2** and **SDL3**; the project's backend is the one pressed. The **Run** menu has the same two items, with a check mark on the project's backend.
+
+Click the other one to switch. Chassis writes the choice into the project's `Cargo.toml`, the status bar says `Backend: SDL3 (feature sdl3 in Cargo.toml); the next Run builds with it`, and the next **Run** builds with it. The output panel says which backend the build used and where the program is: `Built /home/user/Projects/tip-calculator/target/debug/tip-calculator with SDL3`. The choice is saved with the project, so it opens with the same backend, and `cargo run` in a terminal uses it too. You cannot switch while a build or the application is running.
+
+The choice is a Cargo feature. A new project's `Cargo.toml` has both backends as optional dependencies, and the `default` feature names the chosen one:
+
+```toml
+[dependencies]
+pushrod-sdl2 = { version = "1.0.85", optional = true }
+pushrod-sdl3 = { version = "1.0.85", optional = true }
+
+# The backend: Chassis's choice next to Run writes `default`.
+[features]
+default = ["sdl2"]
+sdl2 = ["dep:pushrod-sdl2"]
+sdl3 = ["dep:pushrod-sdl3"]
+```
+
+`default` is the only line of `Cargo.toml` Chassis changes; it keeps the other features `default` names, and the rest of the file, comments included. `src/main.rs`, and the generated code that opens [separate windows](./projects-and-resources.md#windows-and-dialogs), pick the backend crate from the feature:
+
+```rust
+#[cfg(not(feature = "sdl3"))]
+use pushrod_sdl2 as backend;
+#[cfg(feature = "sdl3")]
+use pushrod_sdl3 as backend;
+```
+
+To build with the other backend once, without changing the choice, pass the feature to Cargo: `cargo run --no-default-features --features sdl3`.
+
+:::note
+`pushrod-sdl3` builds SDL3 from source the first time, so that first build needs [CMake](https://cmake.org) and a C compiler, and takes longer.
+:::
+
+A project made before Chassis offered the choice has no `sdl2` and `sdl3` features, and its `src/main.rs` names `pushrod_sdl2` itself. It stays on SDL2: clicking **SDL3** changes nothing, and an alert says why (`SDL3 is unavailable`). To let such a project choose, give its `Cargo.toml` the dependencies and features above, and replace `pushrod_sdl2::` in `src/main.rs` with the `backend` lines above and `backend::`.
+
+```mermaid
+flowchart LR
+    pick["SDL2 or SDL3, next to Run ▶"] --> available{Does Cargo.toml have the sdl2 and sdl3 features?}
+    available -->|no| reason["Alert: SDL3 is unavailable, and why"]
+    available -->|yes| write["Cargo.toml: default = the chosen feature"]
+    write --> run["Next Run: cargo build with that backend"]
+    run --> built["Output panel: Built … with SDL3"]
+```
 
 ### The output panel
 

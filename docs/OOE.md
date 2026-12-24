@@ -573,7 +573,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 331 | ✅ [#624](https://github.com/KenSuenobu/rust-pushrod/issues/624) | 22.4 · `chassis` | N | L | Common actions chosen in the inspector, written as Rust (*RAD ease*) |
 | 236 | ✅ [#223](https://github.com/KenSuenobu/rust-pushrod/issues/223) | 5.8 · `chassis` | ? | XL | Code intelligence with rust-analyzer |
 | 429 | ✅ [#887](https://github.com/KenSuenobu/rust-pushrod/issues/887) | 5.9 · `chassis` | Y | M | Editor themes in the Code tab: Light, Dark, High contrast, and standard themes from VS Code and IntelliJ |
-| 237 | ⬜ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | S | Backend choice: SDL2 or SDL3 |
+| 237 | ✅ [#224](https://github.com/KenSuenobu/rust-pushrod/issues/224) | 6.6 · `chassis` | ? | S | Backend choice: SDL2 or SDL3 |
 | 238 | ⬜ [#312](https://github.com/KenSuenobu/rust-pushrod/issues/312) | 9.1 · `chassis` | ? | L | Command catalog: every designer command by name, with typed arguments |
 | 239 | ⬜ [#313](https://github.com/KenSuenobu/rust-pushrod/issues/313) | 9.2 · `chassis` | ? | L | MCP server inside Chassis |
 | 240 | ⬜ [#314](https://github.com/KenSuenobu/rust-pushrod/issues/314) | 9.3 · `chassis` | ? | M | Assistant tools: read the project |

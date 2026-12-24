@@ -14,11 +14,15 @@
 
 //! # The crate's `Cargo.toml`
 //!
-//! Chassis reads the manifest with `toml_edit` and never writes it.
+//! Chassis reads the manifest with `toml_edit`.  The one thing it writes is the backend feature,
+//! `[features] default`, when the backend is chosen
+//! ([`Project::set_backend`](super::Project::set_backend)).
 
 use std::path::Path;
 
 use toml_edit::DocumentMut;
+
+use crate::build::backend::{self, Backend};
 
 use super::error::ProjectError;
 use super::storage::ProjectStorage;
@@ -38,6 +42,9 @@ pub struct Package {
     pub windows: Option<Vec<String>>,
     /// The window that opens first, named by `[package.metadata.chassis] startup`.
     pub startup: Option<String>,
+    /// The backend that `[features] default` chooses (see [`backend`]); `None` when the
+    /// manifest has no `sdl2` and `sdl3` features, so the project always runs on SDL2.
+    pub backend: Option<Backend>,
 }
 
 impl Package {
@@ -136,6 +143,7 @@ impl Package {
             resources: text_of("resources"),
             windows,
             startup: text_of("startup"),
+            backend: backend::read(&doc),
         })
     }
 }

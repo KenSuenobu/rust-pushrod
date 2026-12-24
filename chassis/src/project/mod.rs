@@ -19,14 +19,15 @@
 //!
 //! | Path | Owner | Chassis may |
 //! |---|---|---|
-//! | `Cargo.toml` | the developer | read |
+//! | `Cargo.toml` | the developer | read; write only the backend feature, `[features] default` ([`Project::set_backend`]) |
 //! | `*.prsc` (the resource file) | Chassis | read and write, through Pushrod |
 //! | `src/forms/<form>.rs` (handlers) | the developer | create once, as a stub; afterwards write only what the developer typed in the Code tab (see [`code_files`]) |
 //! | `src/generated/**` | Chassis | write freely; it is regenerated |
 //! | everything else | the developer | read |
 //!
-//! Every write goes through [`Project::write_generated`], [`Project::create_stub`], or
-//! [`Project::save_resources`], which refuse anything else with [`ProjectError::Ownership`].
+//! Every write goes through [`Project::write_generated`], [`Project::create_stub`],
+//! [`Project::save_resources`], or [`Project::set_backend`], which refuse anything else with
+//! [`ProjectError::Ownership`].
 //! The model reads the code on disk each time it loads, so it always matches what the developer
 //! has written.
 //!
@@ -58,6 +59,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use pushrod::form::FormFile;
+
+use crate::build::backend::Backend;
 
 pub use code_files::CodeEdit;
 pub use error::ProjectError;
@@ -693,6 +696,33 @@ impl Project {
         }
 
         self.write(rel, contents.as_bytes())
+    }
+
+    /// Chooses the project's backend: writes the backend's feature into `[features] default` of
+    /// `Cargo.toml`, the one part of the developer's manifest Chassis changes, and keeps the
+    /// rest of the file as it was (see [`backend`](crate::build::backend)).  The next build
+    /// uses the backend.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once `Cargo.toml` is written.
+    ///
+    /// # Errors
+    ///
+    /// [`ProjectError::Manifest`] if `Cargo.toml` is not TOML or has no `sdl2` and `sdl3`
+    /// features, and [`ProjectError::Io`] if it cannot be read or written.
+    pub fn set_backend(&mut self, backend: Backend) -> Result<(), ProjectError> {
+        let rel = Path::new("Cargo.toml");
+        let text = self.read_string(rel)?;
+        let text = crate::build::backend::set_feature(&text, backend)?;
+
+        self.write(rel, text.as_bytes())?;
+        self.package.backend = Some(backend);
+        Ok(())
     }
 
     /// Creates the handler file of a form with starter code, only if it does not exist yet.

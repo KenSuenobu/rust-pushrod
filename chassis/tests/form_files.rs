@@ -243,10 +243,12 @@ fn a_project_with_a_renamed_form_still_builds() {
          pushrod = {{ path = {:?} }}\n\
          pushrod-widgets = {{ path = {:?} }}\n\
          pushrod-sdl2 = {{ path = {:?} }}\n\
+         pushrod-sdl3 = {{ path = {:?} }}\n\
          \n[workspace]\n",
         workspace,
         workspace.join("pushrod-widgets"),
         workspace.join("pushrod-sdl2"),
+        workspace.join("pushrod-sdl3"),
     ));
     fs::write(root.join("Cargo.toml"), manifest).unwrap();
 

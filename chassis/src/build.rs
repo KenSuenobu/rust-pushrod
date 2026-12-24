@@ -50,6 +50,10 @@
 //!
 //! The errors among the diagnostics are also listed above the panel's lines, each one opening
 //! its place in the Code tab; see [`errors`].
+//!
+//! The project's backend, SDL2 or SDL3, is a feature of its `Cargo.toml`, chosen next to **Run**
+//! (see [`backend`]).  The build says which backend it uses, and where the program it built is
+//! (`Built <program> with SDL3`).
 
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
@@ -69,8 +73,10 @@ use crate::app::{self, ChassisState};
 use crate::designer::sample_data;
 use crate::output_panel::{self, LOG_LINES};
 
+pub mod backend;
 pub mod errors;
 
+use backend::Backend;
 use errors::CompileError;
 
 /// The program that builds projects, found through `PATH`.
@@ -310,6 +316,7 @@ impl BuildState {
     ///
     /// * `root` - The project's folder.
     /// * `package` - The package's name, for messages.
+    /// * `backend` - The backend the project's `Cargo.toml` chooses, for messages.
     ///
     /// # Returns
     ///
@@ -318,7 +325,7 @@ impl BuildState {
     /// # Errors
     ///
     /// The operating system's error if the thread could not be started.
-    fn start(&mut self, root: &Path, package: &str) -> io::Result<()> {
+    fn start(&mut self, root: &Path, package: &str, backend: Backend) -> io::Result<()> {
         let stop = Arc::new(AtomicBool::new(false));
         let (cargo, root) = (self.cargo.clone(), root.to_path_buf());
         let (sender, stopping) = (self.sender.clone(), stop.clone());
@@ -326,7 +333,7 @@ impl BuildState {
             .name("chassis-run".to_string())
             .spawn(move || {
                 let mut reporter = Reporter::new(sender);
-                let outcome = build_and_launch(&cargo, &root, &stopping, &mut reporter);
+                let outcome = build_and_launch(&cargo, &root, backend, &stopping, &mut reporter);
 
                 reporter.flush();
                 reporter.post(BuildEvent::Finished(outcome));
@@ -439,6 +446,7 @@ enum Ended {
 fn build_and_launch(
     cargo: &Path,
     root: &Path,
+    backend: Backend,
     stop: &AtomicBool,
     reporter: &mut Reporter,
 ) -> Outcome {
@@ -508,6 +516,10 @@ fn build_and_launch(
         return Outcome::BuildFailed("the project has no program to run".to_string());
     };
 
+    reporter.line(OutputLine::new(
+        format!("Built {} with {}", program.display(), backend.label()),
+        LogLevel::Info,
+    ));
     reporter.line(OutputLine::new(
         format!("Running {}", program.display()),
         LogLevel::Info,
@@ -663,6 +675,7 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
         return;
     };
     let (root, package) = (project.root().to_path_buf(), project.package().name.clone());
+    let backend = project.package().backend.unwrap_or_default();
     let panel = state.ids.output;
 
     output_panel::clear(ui.widgets(), &panel);
@@ -671,9 +684,9 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     crate::designer::checks_panel::hide(state, ui.widgets());
     output_panel::show(ui.widgets(), &state.ids.workspace, true);
 
-    match state.build.start(&root, &package) {
+    match state.build.start(&root, &package, backend) {
         Ok(()) => {
-            state.message = format!("Building {package}…");
+            state.message = format!("Building {package} with {}…", backend.label());
             output_panel::append(
                 ui.widgets(),
                 &panel,

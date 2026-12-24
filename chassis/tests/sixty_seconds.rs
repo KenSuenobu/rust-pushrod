@@ -337,7 +337,8 @@ impl Window {
 /// Points a new project's Pushrod dependencies at this workspace, keeps its build output in
 /// the workspace's `target` folder (so CI's cache holds Pushrod's compiled code), and has Cargo
 /// use the workspace's lock file and no network.  Only `pushrod` and `pushrod-widgets` are
-/// needed: the headless `main` does not open an SDL window.
+/// needed: the headless `main` does not open an SDL window, so the backend dependencies go and
+/// the `sdl2` and `sdl3` features that choose one stay, empty.
 fn point_at_workspace(root: &Path) {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let slash = |path: &Path| path.display().to_string().replace('\\', "/");
@@ -345,11 +346,15 @@ fn point_at_workspace(root: &Path) {
     let mut text = String::new();
 
     for line in manifest.lines() {
-        if line.starts_with("pushrod-sdl2") {
+        if line.starts_with("pushrod-sdl2") || line.starts_with("pushrod-sdl3") {
             continue;
         }
 
-        if line.starts_with("pushrod-widgets") {
+        if line.starts_with("sdl2 =") || line.starts_with("sdl3 =") {
+            let feature = &line[..4];
+
+            let _ = writeln!(text, "{feature} = []");
+        } else if line.starts_with("pushrod-widgets") {
             let path = slash(&workspace.join("pushrod-widgets"));
 
             let _ = writeln!(text, "pushrod-widgets = {{ path = \"{path}\" }}");

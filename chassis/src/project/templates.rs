@@ -608,7 +608,10 @@ use pushrod::engine::Engine;
 use pushrod::form::{{FormFile, FormHandle}};
 use pushrod::geometry::size;
 use pushrod::widget::WidgetId;
-use pushrod_sdl2::WindowSettings;
+
+{select}
+
+use backend::WindowSettings;
 
 /// The application's state, passed to every handler.
 #[derive(Debug, Default)]
@@ -668,7 +671,7 @@ fn main() {{
     generated::{main_mod}_wiring::wire(&mut engine, &main);
     generated::{dialog_mod}_wiring::wire(&mut engine, &dialog);
 
-    if let Err(error) = pushrod_sdl2::run(engine, WindowSettings::new("{name}", window), state) {{
+    if let Err(error) = backend::run(engine, WindowSettings::new("{name}", window), state) {{
         eprintln!("{{error}}");
         std::process::exit(1);
     }}
@@ -676,6 +679,7 @@ fn main() {{
 "#,
         data = app.data,
         dialog = app.dialog,
+        select = crate::build::backend::SELECT_SOURCE.trim_end(),
     )
 }
 
