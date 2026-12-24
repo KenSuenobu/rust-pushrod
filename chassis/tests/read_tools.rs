@@ -270,7 +270,10 @@ fn every_registered_type_is_listed_and_described() {
         .filter_map(|entry| entry["type"].as_str())
         .collect();
 
-    assert!(listed.contains(&"extra.canvas_view"), "extra widgets are listed");
+    assert!(
+        listed.contains(&"extra.canvas_view"),
+        "extra widgets are listed"
+    );
 
     for type_name in registered.names() {
         assert!(listed.contains(&type_name), "{type_name} is not listed");
