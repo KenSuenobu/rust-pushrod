@@ -78,7 +78,7 @@ With a subcommand, `chassis` runs the command-line generator instead (`chassis g
 ```mermaid
 flowchart TB
     M["Menu bar<br/>File · Edit · View · Form · Project · Run · Help"]
-    T["Toolbar<br/>New Open Save | Undo Redo | Run ▶"]
+    T["Toolbar<br/>New Open Save | Undo Redo | Run ▶ SDL2 SDL3"]
     W["Workspace<br/>(project drawer, editor, and inspector)"]
     S["Status bar<br/>resource file | form · widgets | selection | grid"]
     M --> T --> W --> S
@@ -87,7 +87,7 @@ flowchart TB
 | Area | What it holds |
 |---|---|
 | **Menu bar** | Every command, grouped into File, Edit, View, Form, Project, Run, and Help. |
-| **Toolbar** | The commands used most: **New**, **Open**, **Save**, then **Undo**, **Redo**, then **Run ▶**. |
+| **Toolbar** | The commands used most: **New**, **Open**, **Save**, then **Undo**, **Redo**, then **Run ▶** with the project's backend, **SDL2** or **SDL3**, beside it. |
 | **Workspace** | The project drawer, the form editor, and the inspector (see [The workspace](#the-workspace)). |
 | **Status bar** | The resource file, the open form and its widget count, the selected widget, and the grid size. |
 

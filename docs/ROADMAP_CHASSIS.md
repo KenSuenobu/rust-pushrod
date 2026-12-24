@@ -1522,9 +1522,11 @@ Code generation rules, a command-line generator, build and run, error list, temp
 
 **Acceptance Criteria.**
 
-- Switching between SDL2 and SDL3 changes the backend feature and the next build uses it
-- The choice is saved with the project and shown next to Run
-- SDL3 is shown as unavailable, with the reason, until Pushrod's SDL3 backend exists
+- [x] Switching between SDL2 and SDL3 changes the backend feature and the next build uses it
+- [x] The choice is saved with the project and shown next to Run
+- [x] SDL3 is shown as unavailable, with the reason, until Pushrod's SDL3 backend exists
+
+**Status:** done (#224). `chassis/src/build/backend.rs`: `Backend` (SDL2 or SDL3), read from and written to `[features] default` of the project's `Cargo.toml` (`Project::set_backend` changes only that line); the **SDL2** and **SDL3** commands next to **Run ▶** and in the **Run** menu, the project's backend checked. New projects and templates get both backends as optional dependencies with `sdl2` and `sdl3` features, and pick the crate with `cfg(feature = "sdl3")`; the build reports `Built <program> with SDL3`. Pushrod's SDL3 backend has shipped (10.5), so SDL3 is unavailable, with the reason, only in a project without the features. Tests: `chassis/tests/backend.rs`, `chassis/tests/build_run.rs`. Docs: `pushrod-docs/docs/chassis/getting-started.md`.
 
 **Parallelism / Dependencies.** Parallelizable. Chassis: 6.2 ([#196](https://github.com/KenSuenobu/rust-pushrod/issues/196)); Pushrod: Pushrod 10.5 [#135](https://github.com/KenSuenobu/rust-pushrod/issues/135) SDL3 backend (pushrod-sdl3)
 

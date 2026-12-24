@@ -284,10 +284,12 @@ fn a_new_project_builds_without_edits() {
          pushrod = {{ path = {:?} }}\n\
          pushrod-widgets = {{ path = {:?} }}\n\
          pushrod-sdl2 = {{ path = {:?} }}\n\
+         pushrod-sdl3 = {{ path = {:?} }}\n\
          \n[workspace]\n",
         workspace,
         workspace.join("pushrod-widgets"),
         workspace.join("pushrod-sdl2"),
+        workspace.join("pushrod-sdl3"),
     ));
     fs::write(root.join("Cargo.toml"), manifest).unwrap();
 

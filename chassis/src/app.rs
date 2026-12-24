@@ -19,7 +19,7 @@
 //! ```text
 //!   root (a column)
 //!    ├── MenuBar     File  Edit  View  Form  Project  Run  Help
-//!    ├── Toolbar     [New][Open][Save] | [Undo][Redo] | [Run ▶]
+//!    ├── Toolbar     [New][Open][Save] | [Undo][Redo] | [Run ▶][SDL2][SDL3]
 //!    ├── SplitView   the workspace: the project drawer, the editor, and the inspector
 //!    │               (the drawer lists the resource file: see [`project_drawer`]; the editor
 //!    │               holds the Designer and Code tabs: see [`editor_tabs`]; the Designer
@@ -115,6 +115,7 @@ use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use pushrod_widgets::tooltip::TooltipExt;
 
+use crate::build::backend::Backend;
 use crate::build::{self, BuildState};
 use crate::code::handlers;
 use crate::code::intelligence::{self, CodeIntelligence};
@@ -552,6 +553,10 @@ impl ChassisState {
             arrangeable: self.arrangeable,
             resource_selected: self.drawer_selection.is_some(),
             running: self.build.is_active(),
+            backend: self
+                .project
+                .as_ref()
+                .map(|project| project.package().backend.unwrap_or_default()),
             can_undo,
             can_redo,
         }
@@ -651,6 +656,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         .get(ROOT_WIDGET_ID)
         .map_or(WINDOW_W, |root| root.get_size().w);
 
+    // SDL2 and SDL3 are one choice: checking one unchecks the other.
+    let backends = engine.add_action_group(true);
     let actions: Vec<(Command, ActionId)> = Command::ALL
         .iter()
         .map(|&command| {
@@ -658,6 +665,17 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
 
             if let Some(shortcut) = command.shortcut() {
                 action = action.shortcut(shortcut);
+            }
+
+            if let Some(backend) = command.backend() {
+                action = action
+                    .checkable(backend == Backend::default())
+                    .tooltip(&format!(
+                        "Build and run the project with {} ({})",
+                        backend.label(),
+                        backend.package()
+                    ));
+                action.group = Some(backends);
             }
 
             if command == Command::Run {
@@ -935,6 +953,13 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             Command::Stop => {
                 state.last_command = Some(command);
                 build::stop(state);
+            }
+            Command::BackendSdl2 | Command::BackendSdl3 => {
+                state.last_command = Some(command);
+
+                if let Some(backend) = command.backend() {
+                    build::backend::choose(state, ui, backend);
+                }
             }
             Command::SwitchTab => {
                 state.last_command = Some(command);

@@ -107,8 +107,9 @@ pub fn crate_name(folder: &str) -> Option<String> {
 ///
 /// # Returns
 ///
-/// The manifest text: the package, Pushrod dependencies at [`PUSHROD_VERSION`], and the resource
-/// file `<name>.prsc`.
+/// The manifest text: the package, Pushrod dependencies at [`PUSHROD_VERSION`], both backends as
+/// optional dependencies with the `sdl2` and `sdl3` features that choose one (SDL2 by default;
+/// see [`backend`](crate::build::backend)), and the resource file `<name>.prsc`.
 pub fn manifest_text(name: &str) -> String {
     format!(
         "[package]\n\
@@ -119,7 +120,14 @@ pub fn manifest_text(name: &str) -> String {
          [dependencies]\n\
          pushrod = \"{PUSHROD_VERSION}\"\n\
          pushrod-widgets = \"{PUSHROD_VERSION}\"\n\
-         pushrod-sdl2 = \"{PUSHROD_VERSION}\"\n\
+         pushrod-sdl2 = {{ version = \"{PUSHROD_VERSION}\", optional = true }}\n\
+         pushrod-sdl3 = {{ version = \"{PUSHROD_VERSION}\", optional = true }}\n\
+         \n\
+         # The backend: Chassis's choice next to Run writes `default`.\n\
+         [features]\n\
+         default = [\"sdl2\"]\n\
+         sdl2 = [\"dep:pushrod-sdl2\"]\n\
+         sdl3 = [\"dep:pushrod-sdl3\"]\n\
          \n\
          [package.metadata.chassis]\n\
          resources = \"{name}.prsc\"\n"
@@ -174,7 +182,10 @@ mod generated;
 use pushrod::engine::Engine;
 use pushrod::form::FormFile;
 use pushrod::geometry::size;
-use pushrod_sdl2::WindowSettings;
+
+{select}
+
+use backend::WindowSettings;
 
 /// The application's state, passed to every handler.
 #[derive(Debug, Default)]
@@ -214,12 +225,13 @@ fn main() {{
 
     generated::{module}_wiring::wire(&mut engine, &form);
 
-    if let Err(error) = pushrod_sdl2::run(engine, WindowSettings::new("{name}", window), AppState::default()) {{
+    if let Err(error) = backend::run(engine, WindowSettings::new("{name}", window), AppState::default()) {{
         eprintln!("{{error}}");
         std::process::exit(1);
     }}
 }}
-"#
+"#,
+        select = crate::build::backend::SELECT_SOURCE.trim_end(),
     )
 }
 

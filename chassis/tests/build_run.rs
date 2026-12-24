@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use chassis::app::{self, ChassisState, Command, STATUS_FIELDS, WINDOW_H, WINDOW_W};
+use chassis::build::backend::Backend;
 use chassis::build::{self, CargoMessage, Outcome, OutputLine, Phase};
 use chassis::output_panel::{self, LOG_LINES};
 use chassis::project::new_project;
@@ -64,6 +65,40 @@ impl Window {
         Self::with_project(dir, root)
     }
 
+    /// Opens a project named `hello` that can choose its backend, SDL2 to start with.  Its
+    /// `sdl2` and `sdl3` features are empty, so it builds quickly with either.
+    fn open_choosing(main: &str) -> Self {
+        let dir = TempDir::new().unwrap();
+        let root = dir.path().join("hello");
+
+        new_project(&root, &app::registry()).unwrap();
+        fs::write(root.join("Cargo.toml"), CHOOSES).unwrap();
+        fs::write(root.join("src/main.rs"), main).unwrap();
+
+        Self::with_project(dir, root)
+    }
+
+    /// Chooses a backend with its command, as the toolbar's button does.
+    fn choose(&mut self, command: Command) {
+        let action = self.state.action(command).unwrap();
+
+        assert!(self.engine.trigger_action(action), "{command:?}");
+        self.settle();
+    }
+
+    /// Returns whether a command's action is checked.
+    fn checked(&self, command: Command) -> bool {
+        self.engine
+            .action(self.state.action(command).unwrap())
+            .unwrap()
+            .checked
+    }
+
+    /// Returns the project's `Cargo.toml`.
+    fn manifest(&self) -> String {
+        fs::read_to_string(self.root.join("Cargo.toml")).unwrap()
+    }
+
     /// Opens a project named `hello` created inside a Cargo workspace that does not list it.  Its
     /// `Cargo.toml` is the one Chassis wrote, without the dependencies.
     fn open_inside_a_workspace(main: &str) -> Self {
@@ -76,7 +111,12 @@ impl Window {
         let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
         let manifest: String = manifest
             .lines()
-            .filter(|line| !line.starts_with("pushrod"))
+            // The backends and the features that choose one go with the dependencies.
+            .filter(|line| {
+                !["pushrod", "sdl2", "sdl3", "default"]
+                    .iter()
+                    .any(|start| line.starts_with(start))
+            })
             .map(|line| format!("{line}\n"))
             .collect();
 
@@ -203,6 +243,15 @@ impl Window {
     }
 }
 
+/// The `Cargo.toml` of a project that can choose its backend, with empty backend features.
+const CHOOSES: &str = "[package]\nname = \"hello\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n\
+                       # The backend.\n[features]\ndefault = [\"sdl2\"]\nsdl2 = []\nsdl3 = []\n\n\
+                       [package.metadata.chassis]\nresources = \"hello.prsc\"\n\n[workspace]\n";
+
+/// A program that says which backend feature it was built with.
+const SAYS_BACKEND: &str = "fn main() {\n    \
+                            println!(\"backend {}\", if cfg!(feature = \"sdl3\") { \"sdl3\" } else { \"sdl2\" });\n}\n";
+
 /// A program that runs until it is stopped.
 const WAITS: &str = "fn main() {\n    println!(\"ready\");\n    \
                      loop { std::thread::sleep(std::time::Duration::from_millis(50)); }\n}\n";
@@ -221,7 +270,7 @@ fn f5_builds_and_launches_the_application() {
     assert!(window.panel_open(), "Run opens the panel");
     assert!(!window.enabled(Command::Run));
     assert!(window.enabled(Command::Stop));
-    assert_eq!(window.message(), "Building hello…");
+    assert_eq!(window.message(), "Building hello with SDL2…");
 
     window.wait_idle();
 
@@ -627,4 +676,84 @@ fn every_outcome_is_described() {
             (text.to_string(), failed)
         );
     }
+}
+
+#[test]
+fn switching_the_backend_changes_the_feature_and_the_next_build_uses_it() {
+    let mut window = Window::open_choosing(SAYS_BACKEND);
+
+    assert!(window.checked(Command::BackendSdl2));
+    assert!(!window.checked(Command::BackendSdl3));
+
+    window.press(Key::F(5), Modifiers::empty());
+    window.wait_idle();
+    assert!(window.logged("backend sdl2"), "{:?}", window.log());
+    assert!(window.logged(" with SDL2"), "{:?}", window.log());
+
+    window.choose(Command::BackendSdl3);
+    assert_eq!(window.state.last_command, Some(Command::BackendSdl3));
+    assert!(window.manifest().contains("default = [\"sdl3\"]"));
+    // Nothing else in the file changes.
+    assert_eq!(
+        window.manifest(),
+        CHOOSES.replace("default = [\"sdl2\"]", "default = [\"sdl3\"]")
+    );
+    assert!(window.checked(Command::BackendSdl3));
+    assert!(!window.checked(Command::BackendSdl2));
+    assert!(window.message().starts_with("Backend: SDL3"));
+
+    window.press(Key::F(5), Modifiers::empty());
+    assert_eq!(window.message(), "Building hello with SDL3…");
+    window.wait_idle();
+    assert!(window.logged("backend sdl3"), "{:?}", window.log());
+
+    let built = window
+        .log()
+        .into_iter()
+        .find(|(line, _)| line.starts_with("Built "))
+        .expect("where the program is");
+
+    assert!(built.0.ends_with(" with SDL3"), "{built:?}");
+
+    // The choice is saved with the project: it opens with SDL3 chosen.
+    let project = chassis::project::open_project(&window.root).unwrap();
+
+    assert_eq!(project.package().backend, Some(Backend::Sdl3));
+
+    window.choose(Command::BackendSdl2);
+    assert_eq!(window.manifest(), CHOOSES);
+    assert!(window.checked(Command::BackendSdl2));
+}
+
+#[test]
+fn sdl3_is_unavailable_with_the_reason_in_a_project_without_the_features() {
+    let mut window = Window::open("fn main() {}\n");
+    let before = window.manifest();
+
+    assert!(window.checked(Command::BackendSdl2));
+    assert!(window.enabled(Command::BackendSdl3));
+
+    window.choose(Command::BackendSdl3);
+
+    assert_eq!(window.manifest(), before, "Cargo.toml is left alone");
+    assert!(window.checked(Command::BackendSdl2));
+    assert!(!window.checked(Command::BackendSdl3));
+
+    let message = window.message();
+
+    assert!(message.starts_with("SDL3 is unavailable: "), "{message}");
+    assert!(message.contains("no sdl2 and sdl3 features"), "{message}");
+}
+
+#[test]
+fn the_backend_cannot_change_while_running() {
+    let mut window = Window::open_choosing(WAITS);
+
+    window.press(Key::F(5), Modifiers::empty());
+    assert!(!window.enabled(Command::BackendSdl2));
+    assert!(!window.enabled(Command::BackendSdl3));
+
+    window.press(Key::F(5), Modifiers::SHIFT);
+    window.wait_idle();
+    assert!(window.enabled(Command::BackendSdl3));
 }

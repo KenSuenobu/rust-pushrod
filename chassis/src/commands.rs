@@ -44,7 +44,12 @@
 //! | Generate Code, Check Project | | a project is open |
 //! | Run | F5 | a project is open, and no build or application is running |
 //! | Stop | Shift+F5 | a build or the application is running |
+//! | SDL2, SDL3 | | a project is open, and no build or application is running |
 //! | About Chassis | | always |
+//!
+//! **SDL2** and **SDL3** choose the project's backend ([`backend`](crate::build::backend)).  They
+//! sit next to **Run** on the toolbar and in the **Run** menu, and the project's backend is the
+//! one checked ([`Command::checked`]).
 //!
 //! **View ▸ Preview Language** is a submenu, not a command: it lists the project's languages
 //! ([`language_menu`](crate::designer::language_menu)).  **View ▸ Editor Theme** is one too: it
@@ -76,6 +81,7 @@ use pushrod::cache::WidgetCache;
 use pushrod::engine::{Engine, Ui};
 use pushrod::input::{Key, Modifiers};
 
+use crate::build::backend::Backend;
 use crate::designer::preview::PREVIEW_KEY;
 use crate::designer::snap::Arrange;
 use crate::workspace;
@@ -225,6 +231,10 @@ pub enum Command {
     Run,
     /// Ends the build or the running application.
     Stop,
+    /// Chooses SDL2 as the project's backend.
+    BackendSdl2,
+    /// Chooses SDL3 as the project's backend.
+    BackendSdl3,
     /// Shows what Chassis is.
     About,
 }
@@ -253,11 +263,13 @@ pub struct CommandContext {
     pub resource_selected: bool,
     /// A build or the application is running.
     pub running: bool,
+    /// The open project's backend; `None` when no project is open.
+    pub backend: Option<Backend>,
 }
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 58] = [
+    pub const ALL: [Command; 60] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -315,6 +327,8 @@ impl Command {
         Command::CheckProject,
         Command::Run,
         Command::Stop,
+        Command::BackendSdl2,
+        Command::BackendSdl3,
         Command::About,
     ];
 
@@ -382,6 +396,8 @@ impl Command {
             Command::CheckProject => "Check Project",
             Command::Run => "Run",
             Command::Stop => "Stop",
+            Command::BackendSdl2 => Backend::Sdl2.label(),
+            Command::BackendSdl3 => Backend::Sdl3.label(),
             Command::About => "About Chassis",
         }
     }
@@ -469,6 +485,8 @@ impl Command {
             | Command::Recipes
             | Command::GenerateCode
             | Command::CheckProject
+            | Command::BackendSdl2
+            | Command::BackendSdl3
             | Command::About => return None,
         };
 
@@ -510,6 +528,36 @@ impl Command {
         }
     }
 
+    /// Returns the backend the command chooses.
+    ///
+    /// # Returns
+    ///
+    /// The backend of **SDL2** or **SDL3**; `None` for every other command.
+    pub fn backend(self) -> Option<Backend> {
+        match self {
+            Command::BackendSdl2 => Some(Backend::Sdl2),
+            Command::BackendSdl3 => Some(Backend::Sdl3),
+            _ => None,
+        }
+    }
+
+    /// Returns whether the command's action is checked: **SDL2** or **SDL3**, whichever is the
+    /// open project's backend.
+    ///
+    /// # Arguments
+    ///
+    /// * `context` - What is open, with the project's backend.
+    ///
+    /// # Returns
+    ///
+    /// `Some(checked)` for **SDL2** and **SDL3** while a project is open; `None` for every other
+    /// command, and while no project is open, when the check is left as it is.
+    pub fn checked(self, context: &CommandContext) -> Option<bool> {
+        let backend = self.backend()?;
+
+        context.backend.map(|chosen| chosen == backend)
+    }
+
     /// Returns whether the command applies, so its action should be enabled.
     ///
     /// # Arguments
@@ -549,6 +597,7 @@ impl Command {
             | Command::About => true,
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
+            Command::BackendSdl2 | Command::BackendSdl3 => context.project_open && !context.running,
             Command::Save
             | Command::FindInProject
             | Command::CheckAccessibility
@@ -737,7 +786,16 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
                 Item(CheckProject),
             ],
         ),
-        ("Run", &[Item(Run), Item(Stop)]),
+        (
+            "Run",
+            &[
+                Item(Run),
+                Item(Stop),
+                Separator,
+                Item(BackendSdl2),
+                Item(BackendSdl3),
+            ],
+        ),
         ("Help", &[Item(About)]),
     ]
 };
@@ -746,7 +804,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 7] = {
 pub const TOOLBAR: [&[Command]; 3] = [
     &[Command::New, Command::Open, Command::Save],
     &[Command::Undo, Command::Redo],
-    &[Command::Run],
+    &[Command::Run, Command::BackendSdl2, Command::BackendSdl3],
 ];
 
 /// Something that holds the widgets, the actions, and the window title: the [`Engine`] while
@@ -771,6 +829,18 @@ pub trait CommandHost {
     ///
     /// `true` if the state changed.
     fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool;
+
+    /// Checks or unchecks a checkable action and every control bound to it.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `checked` - The new state.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the state changed.
+    fn set_action_checked(&mut self, id: ActionId, checked: bool) -> bool;
 
     /// Changes the window's title.
     ///
@@ -812,6 +882,20 @@ impl<S> CommandHost for Engine<S> {
     /// `true` if the state changed.
     fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool {
         Engine::set_action_enabled(self, id, enabled)
+    }
+
+    /// See [`CommandHost::set_action_checked`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `checked` - The new state.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the state changed.
+    fn set_action_checked(&mut self, id: ActionId, checked: bool) -> bool {
+        Engine::set_action_checked(self, id, checked)
     }
 
     /// See [`CommandHost::set_window_title`].
@@ -864,6 +948,20 @@ impl<S> CommandHost for Ui<'_, S> {
         Ui::set_action_enabled(self, id, enabled)
     }
 
+    /// See [`CommandHost::set_action_checked`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `checked` - The new state.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the state changed.
+    fn set_action_checked(&mut self, id: ActionId, checked: bool) -> bool {
+        Ui::set_action_checked(self, id, checked)
+    }
+
     /// See [`CommandHost::set_window_title`].
     ///
     /// # Arguments
@@ -890,7 +988,8 @@ impl<S> CommandHost for Ui<'_, S> {
     }
 }
 
-/// Enables the actions of the commands that apply and disables the rest.
+/// Enables the actions of the commands that apply and disables the rest, and checks the
+/// project's backend ([`Command::checked`]).
 ///
 /// # Arguments
 ///
@@ -904,5 +1003,9 @@ pub fn update_enabled(
 ) {
     for &(command, action) in actions {
         host.set_action_enabled(action, command.applies(context));
+
+        if let Some(checked) = command.checked(context) {
+            host.set_action_checked(action, checked);
+        }
     }
 }
