@@ -198,6 +198,22 @@ pub fn render(
         modules.push(crate::inspector::bindings::CONVERT_MODULE.to_string());
     }
 
+    // What the handlers of the Events tab's common actions call, when a form's code uses it.
+    if crate::inspector::behaviors::uses_common_actions(project) {
+        let include = crate::project::windows::include_path(project);
+        let source = crate::inspector::behaviors::common_actions_source(file, &include)
+            .ok_or_else(|| ProjectError::Resources {
+                path: PathBuf::from(crate::inspector::behaviors::MODULE_FILE),
+                message: "a form's name is not a usable Rust identifier".to_string(),
+            })?;
+
+        out.push((
+            crate::inspector::behaviors::module_path(),
+            format_source(&source)?,
+        ));
+        modules.push(crate::inspector::behaviors::MODULE.to_string());
+    }
+
     // The windows, when the project settings name them.
     if let Some(source) = crate::project::windows::windows_source(project)? {
         out.push((

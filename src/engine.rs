@@ -1251,6 +1251,38 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.take_open_url();
     }
 
+    /// Opens a URL in the system browser, as a link does, once this callback has returned.  Use
+    /// it for a Help button or a "Visit the website" menu item.
+    ///
+    /// Only the last URL asked for before the callbacks finish is opened, and
+    /// [`cancel_open_url`](Ui::cancel_open_url) still takes it back.  If the browser can't be
+    /// started, the failure is logged and nothing else happens.
+    ///
+    /// # Arguments
+    ///
+    /// * `url` - The URL, such as `https://example.com/help`.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::backend::headless::HeadlessBackend;
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::InputEvent;
+    ///
+    /// let mut engine: Engine<()> = Engine::new(size(320, 200), 30);
+    /// let mut backend = HeadlessBackend::new(size(320, 200));
+    ///
+    /// engine.on_start(|_, ui| ui.open_url("https://example.com/help"));
+    /// backend.push_event(InputEvent::Quit);
+    /// engine.run(&mut backend, ());
+    ///
+    /// assert_eq!(backend.opened_urls, ["https://example.com/help"]);
+    /// ```
+    pub fn open_url(&mut self, url: impl Into<String>) {
+        self.widgets.request_open_url(url.into());
+    }
+
     /// Ends the application at once, bypassing the [`Engine::on_close_request`] callbacks.  Call
     /// it when the application has decided to quit, for example after the user chose *Don't
     /// Save*.

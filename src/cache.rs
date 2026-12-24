@@ -494,6 +494,16 @@ impl WidgetCache {
         self.open_url.take()
     }
 
+    /// Asks to open a URL in the system browser once the callbacks have run, as a link does.
+    /// Only the last URL asked for before then is opened.
+    ///
+    /// # Arguments
+    ///
+    /// * `url` - The URL to open.
+    pub(crate) fn request_open_url(&mut self, url: String) {
+        self.open_url = Some(url);
+    }
+
     /// Returns the cache policy of the backend the cache paints with.
     ///
     /// Defaults to [`CachePolicy::TextureCache`].  `draw_loop` implements `TextureCache` only;

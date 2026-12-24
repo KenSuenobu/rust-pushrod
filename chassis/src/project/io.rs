@@ -664,11 +664,10 @@ pub fn save_project_with_code(
         let text = changes.renamed.iter().filter(|(_, new)| *new == form).fold(
             edit.text.clone(),
             |text, (old, new)| {
-                crate::inspector::bindings::rename_module(
-                    &text,
-                    &form_module(old),
-                    &form_module(new),
-                )
+                let (old, new) = (form_module(old), form_module(new));
+                let text = crate::inspector::bindings::rename_module(&text, &old, &new);
+
+                crate::inspector::behaviors::rename_module(&text, &old, &new)
             },
         );
 

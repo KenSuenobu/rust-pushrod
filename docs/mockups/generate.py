@@ -2707,6 +2707,81 @@ def chassis_from_struct():
             ("2. A struct with no editable member: Create is off", b, None),
             ("3. Create or Return: an ordinary form in a Form layout, opened in the designer", d, "one undo step")]
 
+# ---- Chassis 22.4: common actions chosen in the Events tab ----------------------------------
+def _events_list(c, x, y, w, rows):
+    """The Events tab of the inspector: a dot, the event, the handler or add..., and the note."""
+    c.rect(x, y, w, 30 + len(rows) * 26, fill=WHITE)
+    c.text(x + 10, y + 8, "EVENTS   (dot = has code)", DARK, 11)
+    y += 30
+    for ev, handler, note in rows:
+        if handler:
+            c.ellipse(x + 12, y + 6, 8, 8, fill=BLACK, outline=None)
+            c.text(x + 28, y + 2, ev, BLACK, 13); c.text(x + 132, y + 3, handler, DARK, 12)
+            if note: c.text(x + 330, y + 3, note, DARK, 12)
+        else:
+            c.text(x + 28, y + 2, ev, DARK, 13); c.text(x + 132, y + 3, "add\u2026", MID, 12)
+        c.line(x + 10, y + 24, x + w - 10, y + 24, (230, 230, 230))
+        y += 26
+
+def _action_dialog(c, x, y, title, kind, slots, preview, message="", ready=True):
+    """The Action dialog, 560 x 340, at x, y: the Action choice, up to four slots, the preview."""
+    W, H = 560, 340
+    c.rect(x - 3, y - 3, W + 6, H + 6, fill=None, outline=BLACK, width=1)
+    c.rect(x, y, W, H, fill=WHITE)
+    c.text(x + 16, y + 12, title, BLACK, 13)
+    rows = [("Action", kind, "choice")] + slots
+    for n, (label, value, how) in enumerate(rows):
+        ry = y + 44 + n * 34
+        c.text(x + 16, ry + 3, label, BLACK, 13)
+        if how == "choice":
+            _choice(c, x + 116, ry, 428, value)
+        else:
+            c.field(x + 116, ry, 428, value, h=26)
+    c.text(x + 16, y + 44 + 5 * 34, preview, DARK, 12)
+    c.text(x + 16, y + H - 74, message, BLACK, 13)
+    c.button(x + 16, y + H - 44, 96, 28, "Show Code", disabled=not ready)
+    c.button(x + W - 16 - 96 - 8 - 96, y + H - 44, 96, 28, "OK", default=True, disabled=not ready)
+    c.button(x + W - 16 - 96, y + H - 44, 96, 28, "Cancel")
+
+@sb("22.4", 1)
+def chassis_common_actions():
+    """Common actions chosen in the inspector, written as Rust (#624)."""
+    a = C(592, 244)
+    _events_list(a, 16, 16, 560, [("Clicked", None, None), ("FocusGained", None, None),
+                                  ("FocusLost", None, None), ("PointerEntered", None, None),
+                                  ("PointerExited", None, None), ("KeyPressed", None, None)])
+    b = C(592, 372, bg=MID)
+    _action_dialog(b, 16, 16, "Clicked of OpenButton: on_open_button_clicked", "Show a form",
+                   [("Form", "Settings", "choice"), ("Shown", "modal", "choice")],
+                   "common_actions::show_form(ui, ids::forms::SETTINGS, true);")
+    d = C(592, 372, bg=MID)
+    _action_dialog(d, 16, 16, "Clicked of FillButton: on_fill_button_clicked", "Set a property",
+                   [("Widget", "OkButton", "choice"), ("Property", "enabled", "choice"),
+                    ("To", "a value", "choice"), ("Value", "yes", "field")],
+                   "", "Type true or false.", ready=False)
+    lines = [
+        [("pub fn ", KW), ("on_open_button_clicked", FN_), ("(state: &", BLACK), ("mut ", KW), ("AppState, ui: &", BLACK), ("mut ", KW), ("Ui<'_, AppState>) {", BLACK)],
+        [("    // Chassis action: show form Settings, modal", COM)],
+        [("    // Chassis wrote this from the Events tab.  Change it, and it is yours.", COM)],
+        [("    use ", KW), ("crate::generated::{common_actions, ids};", BLACK)],
+        [("", BLACK)],
+        [("    // Open the Settings form in a window of its own.  `true` makes it modal.", COM)],
+        [("    common_actions::show_form(ui, ids::forms::SETTINGS, ", BLACK), ("true", KW), (");", BLACK)],
+        [("}", BLACK)],
+    ]
+    e = C(592, 4 + len(lines) * LH + 6 + 28)
+    _code(e, 14, 14, 564, 4 + len(lines) * LH + 6, lines=_clip_code(lines, 78), guarded=(1, 8))
+    f = C(592, 192)
+    _events_list(f, 16, 16, 560, [("Clicked", "on_open_button_clicked", "show form Settings, modal"),
+                                  ("FocusGained", None, None),
+                                  ("KeyPressed", "on_open_button_key_pressed", "edited in code"),
+                                  ("PointerEntered", None, None)])
+    return [("1. Events tab: a click on an event with no code opens the Action dialog", a, None),
+            ("2. Show a form: the form, modal or not, and the Rust OK writes", b, None),
+            ("3. Set a property: a value or another widget's property; OK waits for a value of the right kind", d, None),
+            ("4. OK: short, commented Rust in the form's handler file; the form file is unchanged", e, "one undo step"),
+            ("5. The tab tells Chassis's actions from handlers changed in code, which are never overwritten", f, None)]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

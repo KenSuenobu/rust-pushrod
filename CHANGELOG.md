@@ -21,6 +21,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#222] The extra-widgets `PropertyGrid` can show bind buttons and link marks on its rows [kenji]
 - [#221] Chassis checks forms for missing labels, Tab order gaps, duplicate mnemonics, dialogs without default or cancel buttons, and tiny controls, in a checks panel and in `chassis check` [kenji]
 - [#223] Chassis's Code tab uses rust-analyzer, when installed, for completion, hover, signature help, and inline errors [kenji]
+- [#624] Chassis's Events tab writes common actions (show or close a form, message, property, action, URL) as Rust [kenji]
+- [#624] `Ui::open_url` opens a URL in the system browser from any callback [kenji]
 
 ### Examples, tests, and CI
 

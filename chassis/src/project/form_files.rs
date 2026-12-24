@@ -176,6 +176,12 @@ impl Project {
                 if let Some(text) = self.read_text(&to) {
                     let changed =
                         crate::inspector::bindings::rename_module(&text, &old_module, &new_module);
+                    // So do the common actions that set a property.
+                    let changed = crate::inspector::behaviors::rename_module(
+                        &changed,
+                        &old_module,
+                        &new_module,
+                    );
 
                     if changed != text {
                         self.write(&to, changed.as_bytes())?;

@@ -23,12 +23,19 @@
 //!   • FocusGained  on_ok_focus_gained
 //!     FocusLost    add...             "add..." when it does not
 //!   ! Changed      on_name_changed   1 error    "!" when the last build found errors in it
+//!   • Activated    on_open_activated   show form Settings, modal    a common action Chassis wrote
+//!   • Toggled      on_agree_toggled    edited in code               one someone changed since
 //! ```
 //!
 //! * **The events are the registry's** ([`WidgetRegistry::all_events`]), the information the
 //!   context menu lists, so the two agree.
-//! * **A click on a row** runs [`handlers::open`]: it opens the
-//!   handler in the Code tab, adding it first when the row says `add...`.
+//! * **A click on a row** opens the [Action dialog](super::action_dialog) when an action can
+//!   be written for the event: it has no code, an empty handler, or a handler Chassis wrote for
+//!   a common action.  Otherwise it runs [`handlers::open`], which opens the handler in the Code
+//!   tab.
+//! * **Common actions are told apart from code** ([`behaviors::read`]): a handler Chassis
+//!   wrote shows its action after its name, and one someone changed shows
+//!   [`behaviors::EDITED`].
 //! * **Events that share a registration method share a handler**, so `FocusLost` shows the
 //!   handler of `FocusGained` when that exists, as [`handlers::open`]
 //!   would open it.
@@ -43,7 +50,9 @@
 //!     target[InspectorTarget] --> rows[rows: registry events and the file's functions]
 //!     rows --> list[Event list: dot, event, handler or add...]
 //!     rows --> label[Tab label: Events with the count]
-//!     list -->|click a row| open[handlers::open] --> code[Code tab]
+//!     list -->|click a row| choose{Can take an action?}
+//!     choose -->|yes| dialog[Action dialog]
+//!     choose -->|no| open[handlers::open] --> code[Code tab]
 //! ```
 
 use pushrod::cache::WidgetCache;
@@ -59,8 +68,11 @@ use pushrod_widgets::tab_view::TabView;
 use super::{InspectorTab, InspectorTarget};
 use crate::app::{self, ChassisState};
 use crate::build::errors::handler_errors;
-use crate::code::handlers;
+use crate::code::{handlers, view};
 use crate::codegen::wiring::handler_names;
+use crate::inspector::action_dialog;
+use crate::inspector::behaviors::{self, HandlerCode};
+use crate::project::form_module;
 
 /// The mark before an event that has code: a bullet, the filled dot that the UI font (Open Sans)
 /// has.
@@ -91,6 +103,12 @@ pub struct EventRow {
     pub has_code: bool,
     /// How many errors the last build found in the handler.
     pub errors: usize,
+    /// What the row says after the handler's name: the common action Chassis wrote, or
+    /// [`behaviors::EDITED`]; empty for code someone wrote.
+    pub note: String,
+    /// Whether the Action dialog can write the handler: it has no code, an empty body, or a
+    /// common action nobody changed.
+    pub takes_action: bool,
 }
 
 impl EventRow {
@@ -98,20 +116,27 @@ impl EventRow {
     ///
     /// # Returns
     ///
-    /// The dot (or blank space), the event, and the handler's name or `add...`.  A handler with
-    /// errors has [`ERROR_MARK`] instead of the dot, and the number of errors after its name.
+    /// The dot (or blank space), the event, the handler's name or `add...`, and the note.  A
+    /// handler with errors has [`ERROR_MARK`] instead of the dot, and the number of errors after
+    /// its name.
     pub fn text(&self) -> String {
         let (mark, handler) = if self.has_code {
             (DOT, self.handler.as_str())
         } else {
             (" ", ADD)
         };
-
-        match self.errors {
+        let mut text = match self.errors {
             0 => format!("{mark}  {}   {handler}", self.event),
             1 => format!("{ERROR_MARK}  {}   {handler}   1 error", self.event),
             n => format!("{ERROR_MARK}  {}   {handler}   {n} errors", self.event),
+        };
+
+        if !self.note.is_empty() {
+            text.push_str("   ");
+            text.push_str(&self.note);
         }
+
+        text
     }
 }
 
@@ -157,6 +182,8 @@ pub fn rows(
                 handler,
                 has_code,
                 errors: 0,
+                note: String::new(),
+                takes_action: !has_code,
             }
         })
         .collect()
@@ -244,10 +271,32 @@ fn code_rows_for(state: &ChassisState, target: &InspectorTarget) -> Vec<EventRow
     let Some(buffer) = state.code.buffer() else {
         return rows(file, &app::registry(), object, |_| false);
     };
-
-    rows(file, &app::registry(), object, |name| {
+    let mut rows = rows(file, &app::registry(), object, |name| {
         buffer.functions.iter().any(|f| f.name == name)
-    })
+    });
+
+    if let Some(form) = state.editor.form() {
+        with_code(&mut rows, &buffer.text, &form_module(form));
+    }
+
+    rows
+}
+
+/// Tells each row with code what its handler holds: a common action Chassis wrote, one someone
+/// changed, an empty body, or code.
+///
+/// # Arguments
+///
+/// * `rows` - The widget's events.
+/// * `source` - The form's code.
+/// * `module` - The form's module.
+pub fn with_code(rows: &mut [EventRow], source: &str, module: &str) {
+    for row in rows.iter_mut().filter(|row| row.has_code) {
+        let code = behaviors::read(source, module, &row.handler).unwrap_or(HandlerCode::Code);
+
+        row.note = code.note();
+        row.takes_action = code.replaceable();
+    }
 }
 
 /// Replaces the rows of a list of text and clears its selection, unless it has those rows already.
@@ -386,7 +435,7 @@ pub fn connect(engine: &mut Engine<ChassisState>, list: WidgetId) {
             return;
         };
         let target = rows_for_object(state, object);
-        let Some(event) = target.get(row).map(|r| r.event.clone()) else {
+        let Some(chosen) = target.get(row).cloned() else {
             return;
         };
 
@@ -394,7 +443,25 @@ pub fn connect(engine: &mut Engine<ChassisState>, list: WidgetId) {
             view.clear_selection();
         }
 
-        handlers::open(state, ui, object, &event);
+        let dialog =
+            action_dialog::target_of(state, object, &chosen.event).filter(|_| chosen.takes_action);
+
+        match dialog {
+            Some(target) => {
+                let current = chosen.has_code.then(|| {
+                    let module = form_module(&target.form_name);
+                    let source =
+                        view::code_of(state, target.form, &target.form_name).unwrap_or_default();
+
+                    behaviors::read(&source, &module, &chosen.handler).unwrap_or(HandlerCode::Code)
+                });
+
+                action_dialog::open(state, ui, target, current);
+            }
+            None => {
+                handlers::open(state, ui, object, &chosen.event);
+            }
+        }
     });
 }
 
@@ -413,10 +480,16 @@ fn rows_for_object(state: &ChassisState, object: u32) -> Vec<EventRow> {
         return Vec::new();
     };
 
-    rows(file, &app::registry(), object, |name| {
+    let mut rows = rows(file, &app::registry(), object, |name| {
         state
             .code
             .buffer()
             .is_some_and(|buffer| buffer.functions.iter().any(|f| f.name == name))
-    })
+    });
+
+    if let (Some(buffer), Some(form)) = (state.code.buffer(), state.editor.form()) {
+        with_code(&mut rows, &buffer.text, &form_module(form));
+    }
+
+    rows
 }
