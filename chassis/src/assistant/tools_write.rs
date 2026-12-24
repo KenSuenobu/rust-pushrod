@@ -729,7 +729,7 @@ fn apply_form(state: &ChassisState, args: ApplyFormInput) -> Result<Plan, String
     let (target, replaced) = match file.form(&args.form) {
         Some(form) => {
             let target = match &args.root {
-                Some(root) => container_on_form(file, form.root, root).map_err(&fail)?,
+                Some(root) => container_on_form(file, form.root, root).map_err(fail)?,
                 None => form.root,
             };
 
@@ -789,7 +789,7 @@ fn apply_form(state: &ChassisState, args: ApplyFormInput) -> Result<Plan, String
     }
 
     for spec in &args.widgets {
-        plan_widget(spec, args.root.as_deref(), &mut taken, &mut steps).map_err(&fail)?;
+        plan_widget(spec, args.root.as_deref(), &mut taken, &mut steps).map_err(fail)?;
     }
 
     Ok(Plan {
