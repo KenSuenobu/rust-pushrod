@@ -1,3 +1,6 @@
 # Rust files use \n on every system.  Chassis compiles recipes and handlers in, and its tests and
 # `chassis check` compare generated code byte for byte, always with \n.
 *.rs text eol=lf
+
+# The API summary is generated with \n and compared byte for byte by its test.
+chassis/src/assistant/api_summary.md text eol=lf
