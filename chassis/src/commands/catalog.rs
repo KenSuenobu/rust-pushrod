@@ -802,7 +802,10 @@ fn describe(command: Command) -> &'static str {
 /// # Errors
 ///
 /// [`CommandError::BadArguments`] with the JSON reader's message.
-fn parse<T: DeserializeOwned>(command: &str, arguments: &Value) -> Result<T, CommandError> {
+pub(crate) fn parse<T: DeserializeOwned>(
+    command: &str,
+    arguments: &Value,
+) -> Result<T, CommandError> {
     let arguments = if arguments.is_null() {
         Value::Object(serde_json::Map::new())
     } else {
@@ -1045,7 +1048,7 @@ fn open_form(
 /// # Errors
 ///
 /// [`CommandError::NotAvailable`] when no form is open.
-fn open_form_name(state: &ChassisState, command: &str) -> Result<String, CommandError> {
+pub(crate) fn open_form_name(state: &ChassisState, command: &str) -> Result<String, CommandError> {
     state
         .designer
         .form()
@@ -1070,7 +1073,7 @@ fn open_form_name(state: &ChassisState, command: &str) -> Result<String, Command
 /// # Errors
 ///
 /// [`CommandError::UnknownWidget`], with the closest widget's name.
-fn find_widget(state: &ChassisState, name: &str) -> Result<u32, CommandError> {
+pub(crate) fn find_widget(state: &ChassisState, name: &str) -> Result<u32, CommandError> {
     let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) else {
         return Err(CommandError::UnknownWidget {
             name: name.to_string(),
@@ -1469,7 +1472,7 @@ fn parse_color(text: &str) -> Option<Color> {
 /// # Returns
 ///
 /// The JSON value.
-fn json_of(value: &PropertyValue) -> Value {
+pub(crate) fn json_of(value: &PropertyValue) -> Value {
     match value {
         PropertyValue::Bool(b) => json!(b),
         PropertyValue::Int(n) => json!(n),

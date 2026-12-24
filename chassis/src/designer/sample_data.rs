@@ -357,7 +357,7 @@ fn parse_json(text: &str) -> Result<Sample, String> {
         .map(|item| match item {
             Value::Object(object) => header
                 .iter()
-                .map(|key| object.get(key).map(&shown).unwrap_or_default())
+                .map(|key| object.get(key).map(shown).unwrap_or_default())
                 .collect(),
             Value::Array(cells) => cells.iter().map(&shown).collect(),
             other => vec![shown(other)],

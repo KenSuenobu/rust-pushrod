@@ -30,9 +30,16 @@
 //! The settings are per user: they are kept with Chassis's own [settings](crate::settings),
 //! never in the project, so opening someone else's project can't turn the connection on.
 //!
+//! The [read tools](tools_read) show the assistant the project: its forms and their widget trees,
+//! the widget types and properties that exist, the selection, the resources, and the build
+//! errors.  They change nothing.  The tools that edit are the [command catalog](Catalog)'s.
+//!
 //! `chassis --mcp-stdio <project>` opens the project and serves MCP on standard input and
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
 //! so it needs neither the menu item nor the token.
+//!
+//! Two read-only tools, `view.render_form` and `view.render_widget`, return a picture of the form
+//! as a PNG; see the `tools_view` module.  They change nothing and leave no undo step.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -42,11 +49,14 @@
 //!     stdio[chassis --mcp-stdio project] --> serve[serve_stdio]
 //!     start --> call[Tool call posted to the UI thread]
 //!     serve --> call
+//!     call --> read[Read tools: look, never change]
 //!     call --> catalog[Command catalog: runs through undo]
 //! ```
 
 pub mod connect_dialog;
 pub mod server;
+pub mod tools_read;
+mod tools_view;
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -462,10 +472,19 @@ fn run_tool(
     name: &str,
     arguments: &Value,
 ) -> ToolReply {
-    let result = Catalog::new()
-        .run(state, ui, name, arguments)
-        .map_err(|error| error.to_string())
-        .and_then(|outcome| serde_json::to_value(outcome).map_err(|error| error.to_string()));
+    // A read tool only looks, so it runs before anything that could change the project.
+    if let Some(reply) = tools_read::run(state, ui.widgets(), name, arguments) {
+        return reply;
+    }
+
+    let result = if tools_view::is_view_tool(name) {
+        tools_view::run(state, ui, name, arguments)
+    } else {
+        Catalog::new()
+            .run(state, ui, name, arguments)
+            .map_err(|error| error.to_string())
+            .and_then(|outcome| serde_json::to_value(outcome).map_err(|error| error.to_string()))
+    };
 
     app::refresh(ui, state);
     result
