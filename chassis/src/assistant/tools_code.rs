@@ -688,7 +688,8 @@ fn replace_body(source: &str, name: &str, body: &str) -> Result<(Range<usize>, S
 ///
 /// A message for no open form, an unknown widget or event, an event that gets no handler of its
 /// own, code with syntax errors, or a body that would not parse.  Nothing changes then, except
-/// that the Code tab shows the form's code.
+/// that the Code tab shows the form's code; a body that would not parse is refused before a
+/// missing handler is added.
 fn set_handler(
     state: &mut ChassisState,
     host: &mut impl CommandHost,
@@ -706,6 +707,14 @@ fn set_handler(
                 event.info.name
             ));
         }
+
+        // Check the body before the handler is added, so a refused body leaves no stub behind.
+        replace_body("fn handler() {\n}\n", "handler", &args.body).map_err(|_| {
+            format!(
+                "the body does not fit in `{}`: it must parse, and keep its braces balanced",
+                event.handler
+            )
+        })?;
 
         (object, form.name.clone(), event.info.name)
     };

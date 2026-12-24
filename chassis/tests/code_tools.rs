@@ -290,6 +290,39 @@ fn a_body_that_would_break_the_code_changes_nothing() {
 }
 
 #[test]
+fn a_refused_body_adds_no_handler() {
+    let mut f = Fixture::new();
+
+    // Open the form's code with another handler, so there is text to compare.
+    f.ok(
+        "set_handler",
+        json!({ "widget": "AgreeBox", "event": "Toggled", "body": "state.agreed = checked;" }),
+    );
+
+    let before = f.editor_text();
+
+    for body in ["go(", "}\n\npub fn sneaky() {", "let = ;"] {
+        let error = f
+            .call(
+                "set_handler",
+                json!({ "widget": "OkButton", "event": "Clicked", "body": body }),
+            )
+            .unwrap_err();
+
+        assert!(error.contains("does not fit"), "{body}: {error}");
+        assert!(error.contains("on_ok_button_clicked"), "{body}: {error}");
+        assert_eq!(f.editor_text(), before, "{body}");
+    }
+
+    let read = f.ok(
+        "get_handler",
+        json!({ "widget": "OkButton", "event": "Clicked" }),
+    );
+
+    assert_eq!(read["exists"], false);
+}
+
+#[test]
 fn the_application_state_is_found_in_the_projects_sources() {
     let mut f = Fixture::new();
     let found = f.ok("get_state_type", Value::Null);
