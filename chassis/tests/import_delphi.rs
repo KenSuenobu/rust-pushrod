@@ -395,6 +395,78 @@ fn a_samples_panels_resize_as_in_the_original() {
     }
 }
 
+/// Controls that are lower than their text needs do not keep their container from a layout.
+#[test]
+fn aligned_lines_of_text_get_a_layout() {
+    for (class, height) in [
+        ("TCheckBox", 17),
+        ("TRadioButton", 17),
+        ("TEdit", 21),
+        ("TSpinEdit", 22),
+    ] {
+        let imported = import_text(&dfm(&format!(
+            "{}{}{}",
+            control("First", class, [0, 0, 200, height], "Align = alTop"),
+            control("Second", class, [0, height, 200, height], "Align = alTop"),
+            control(
+                "Body",
+                "TPanel",
+                [0, 2 * height, 200, 100 - 2 * height],
+                "Align = alClient"
+            ),
+        )));
+
+        assert!(
+            reports(
+                &imported,
+                Outcome::Brought,
+                "Form1: a column layout arranges what is in it"
+            ),
+            "{class}"
+        );
+        assert_eq!(
+            resized(&imported, (40, 30), &["First", "Second", "Body"]),
+            [
+                [0, 0, 240, height],
+                [0, height, 240, 2 * height],
+                [0, 2 * height, 240, 130],
+            ],
+            "{class}"
+        );
+    }
+}
+
+/// What is in a widget that holds none in Pushrod keeps its size, whatever is around it.
+#[test]
+fn aligned_controls_in_a_status_bar_keep_their_size() {
+    let status = control(
+        "Status",
+        "TStatusBar",
+        [0, 80, 200, 20],
+        &control("Done", "TProgressBar", [150, 0, 50, 20], "Align = alRight"),
+    );
+
+    for beside in [
+        control("Loose", "TButton", [10, 10, 50, 25], ""),
+        control("Body", "TPanel", [0, 0, 200, 80], "Align = alClient"),
+    ] {
+        let imported = import_text(&dfm(&format!("{beside}{status}")));
+
+        assert_eq!(bounds(&imported.file, "Done"), (150, 80, 50, 20));
+        assert!(
+            !imported
+                .file
+                .symbols
+                .iter()
+                .any(|s| s.name == "Status_Space")
+        );
+        assert_eq!(
+            resized(&imported, (40, 30), &["Status", "Done"]),
+            [[0, 110, 240, 130], [150, 80, 200, 100]]
+        );
+    }
+}
+
 /// Anchored controls, and aligned ones beside controls that are not, follow the edges they did.
 #[test]
 fn anchored_controls_follow_their_edges() {
@@ -862,6 +934,52 @@ fn forms_that_are_too_large_are_refused() {
     assert!(refused(dfm(&label.repeat(MAX_WIDGETS)).as_bytes()).contains("5000 components"));
     assert!(refused(dfm(&"OnA = B\n".repeat(20_001)).as_bytes()).contains("20000 events"));
     assert!(refused(dfm(&format!("A = ({})", "1 ".repeat(500_000))).as_bytes()).contains("values"));
+}
+
+/// The choices of all groups count as widgets, and their events as events, before they are made.
+#[test]
+fn groups_with_too_many_choices_are_refused() {
+    let group = |choices: usize, more: &str| {
+        control(
+            "Size",
+            "TRadioGroup",
+            [0, 0, 90, 60],
+            &format!("{more}Items.Strings = ({})", "'a' ".repeat(choices)),
+        )
+    };
+    let half = MAX_WIDGETS / 2;
+
+    Delphi
+        .read(dfm(&group(half, "").repeat(2)).as_bytes())
+        .unwrap();
+    assert!(refused(dfm(&group(MAX_WIDGETS + 1, "")).as_bytes()).contains("5000 widgets"));
+    assert!(refused(dfm(&group(half + 1, "").repeat(2)).as_bytes()).contains("5000 widgets"));
+    assert!(refused(dfm(&group(half, &"OnClick = B\n".repeat(9))).as_bytes()).contains("events"));
+}
+
+/// The choices of a group share a function, so its Pascal is kept once.
+#[test]
+fn only_the_first_choice_has_the_code() {
+    let text = dfm(&control(
+        "Size",
+        "TRadioGroup",
+        [0, 0, 90, 60],
+        "OnClick = SaveClick\nItems.Strings = ('a' 'b' 'c')",
+    ));
+    let forms = Delphi
+        .read_with(text.as_bytes(), &|_| Ok(UNIT.as_bytes().to_vec()))
+        .unwrap();
+    let with_code: Vec<bool> = forms[0].widgets[0]
+        .children
+        .iter()
+        .map(|choice| !choice.events[0].code.is_empty())
+        .collect();
+    let imported = import(&forms);
+    let code = code(&imported);
+
+    assert_eq!(with_code, [true, false, false]);
+    assert_eq!(code.matches("//       Save;\n").count(), 1);
+    assert_eq!(code.matches("    save_click(state, ui);").count(), 3);
 }
 
 /// Every place a form or its unit could be cut off, and every byte damaged.

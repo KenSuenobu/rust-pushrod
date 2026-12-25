@@ -121,6 +121,7 @@ Examples, tests, mockups, and documentation use fictional data only (see
 Use `jane.doe@example.com` and `/home/user/notes.txt` instead.
 
 Crate manifests (every `Cargo.toml`) are not checked: their `authors` and contact links are real on purpose.
+The licenses of third-party samples (every `LICENSES.md`) aren't either: a copyright notice has to stay as its author wrote it.
 
 ## Keeping the minimum Rust version current
 

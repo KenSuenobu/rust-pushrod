@@ -365,7 +365,7 @@ impl Converter<'_> {
     ///
     /// # Errors
     ///
-    /// An [`ImportError`] when what is in it handles too many events.
+    /// An [`ImportError`] when what is in it handles too many events, or is too many widgets.
     pub(super) fn control(
         &mut self,
         mut component: Component,
@@ -422,7 +422,11 @@ impl Converter<'_> {
 
         let to = type_of(&component.class);
 
-        if let Some((_, least)) = LINES.iter().find(|(name, _)| Some(*name) == to) {
+        // One that is aligned would be over the next, which leaves its container without a layout.
+        // A label never has one around it.
+        if (align == Align::None || to == Some("pushrod.text"))
+            && let Some((_, least)) = LINES.iter().find(|(name, _)| Some(*name) == to)
+        {
             let [_, top, _, height] = &mut bounds;
 
             self.changes.extend(fit_height(&name, top, height, *least));
@@ -436,6 +440,7 @@ impl Converter<'_> {
         let [x, y, width, height] = pixels;
 
         item.items = if component.is_a(&["TRadioGroup", "TDBRadioGroup", "TCheckGroup"]) {
+            self.count_choices(&component, events.len())?;
             choices(&mut component, (width, height), std::mem::take(&mut events))
         } else {
             let children = std::mem::take(&mut component.children);
@@ -1058,12 +1063,13 @@ impl Converter<'_> {
 ///
 /// * `group` - The group.
 /// * `size` - Its width and height, in pixels.
-/// * `events` - The group's events, which each of them gets.
+/// * `events` - The group's events, which each of them gets.  Only the first gets their code, since
+///   they share the functions.
 ///
 /// # Returns
 ///
 /// The buttons, in as many columns as the group has.
-fn choices(group: &mut Component, size: (i64, i64), events: Vec<ImportedEvent>) -> Vec<Item> {
+fn choices(group: &mut Component, size: (i64, i64), mut events: Vec<ImportedEvent>) -> Vec<Item> {
     /// The space inside the group's border, in pixels.
     const SPACE: i64 = 8;
 
@@ -1099,6 +1105,12 @@ fn choices(group: &mut Component, size: (i64, i64), events: Vec<ImportedEvent>) 
                 });
             }
 
+            let own = events.clone();
+
+            for event in &mut events {
+                event.code = String::new();
+            }
+
             Item {
                 widget: ImportedWidget {
                     class: class.to_string(),
@@ -1108,7 +1120,7 @@ fn choices(group: &mut Component, size: (i64, i64), events: Vec<ImportedEvent>) 
                     width: wide.max(1),
                     height: LINE as i64,
                     properties,
-                    events: events.clone(),
+                    events: own,
                     ..ImportedWidget::default()
                 },
                 ..Item::default()

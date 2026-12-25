@@ -63,7 +63,7 @@ use super::model::{
     ImportedEvent, ImportedForm, ImportedMenu, ImportedProperty, ImportedValue, ImportedWidget,
 };
 use super::pictures::{Decoder, Picture};
-use super::{Beside, ImportError, Reader};
+use super::{Beside, ImportError, MAX_WIDGETS, Reader};
 
 mod align;
 mod controls;
@@ -493,6 +493,7 @@ impl Reader for Delphi {
             actions: HashMap::new(),
             decoder: Decoder::default(),
             events: 0,
+            choices: 0,
             lazarus: form.get("LCLVersion").is_some(),
             changes: Vec::new(),
             notes,
@@ -515,6 +516,8 @@ struct Converter<'a> {
     decoder: Decoder,
     /// The events given to the components so far.
     events: usize,
+    /// The buttons made for the choices of groups so far.
+    choices: usize,
     /// Whether the form is of Lazarus.
     lazarus: bool,
     /// What is not as it was.
@@ -769,13 +772,7 @@ impl Converter<'_> {
                 _ => true,
             }
         });
-        self.events += events.len();
-
-        if self.events > MAX_EVENTS {
-            return Err(ImportError(format!(
-                "its components handle more than {MAX_EVENTS} events"
-            )));
-        }
+        self.count_events(events.len())?;
 
         Ok(events
             .into_iter()
@@ -791,6 +788,55 @@ impl Converter<'_> {
                 ..ImportedEvent::default()
             })
             .collect())
+    }
+
+    /// Counts events against the most a form may have.
+    ///
+    /// # Arguments
+    ///
+    /// * `more` - How many there are to add.
+    ///
+    /// # Errors
+    ///
+    /// An [`ImportError`] when the components handle more than [`MAX_EVENTS`].
+    fn count_events(&mut self, more: usize) -> Result<(), ImportError> {
+        self.events = self.events.saturating_add(more);
+
+        if self.events > MAX_EVENTS {
+            return Err(ImportError(format!(
+                "its components handle more than {MAX_EVENTS} events"
+            )));
+        }
+
+        Ok(())
+    }
+
+    /// Counts the choices of a group, and the events each gets, before they are made.
+    ///
+    /// # Arguments
+    ///
+    /// * `group` - The group.
+    /// * `events` - How many events the group has.
+    ///
+    /// # Errors
+    ///
+    /// An [`ImportError`] when the groups have more than [`MAX_WIDGETS`] choices, or the
+    /// components handle more than [`MAX_EVENTS`] events.
+    fn count_choices(&mut self, group: &Component, events: usize) -> Result<(), ImportError> {
+        let Some(Value::List(items)) = group.get("Items.Strings") else {
+            return Ok(());
+        };
+
+        self.choices = self.choices.saturating_add(items.len());
+
+        if self.choices > MAX_WIDGETS {
+            return Err(ImportError(format!(
+                "the form has more than {MAX_WIDGETS} widgets"
+            )));
+        }
+
+        // The group's own are counted.
+        self.count_events(events.saturating_mul(items.len().saturating_sub(1)))
     }
 
     /// Puts the parts of a font together, so that it is one line of the report.

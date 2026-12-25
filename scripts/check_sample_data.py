@@ -8,7 +8,8 @@ Two rules are enforced:
    (`/home/user/...`, `/Users/user/...`, `C:\\Users\\user\\...`), never a real account name.
 
 Crate manifests (`Cargo.toml`, anywhere in the repository) are not checked: their `authors` and
-contact links are real on purpose.
+contact links are real on purpose.  Neither are the licenses of third-party samples
+(`LICENSES.md`): a copyright notice has to stay as its author wrote it.
 
 Usage: python3 scripts/check_sample_data.py   (run from anywhere inside the repository)
 Exit status: 0 when nothing is flagged, 1 when any line is flagged (each hit is printed).
@@ -19,9 +20,10 @@ import subprocess
 import sys
 
 # Files that legitimately contain "@" or are generated/binary.  Every `Cargo.toml` is skipped:
-# crate manifests carry real contact details on purpose (`authors`, links).
+# crate manifests carry real contact details on purpose (`authors`, links).  So is every
+# `LICENSES.md`, which holds the copyright notices of third-party samples unchanged.
 SKIP_PATH = re.compile(
-    r"(^|/)Cargo\.toml$|^(Cargo\.lock|LICENSE)$|package-lock\.json|\.(png|ttf)$"
+    r"(^|/)(Cargo\.toml|LICENSES\.md)$|^(Cargo\.lock|LICENSE)$|package-lock\.json|\.(png|ttf)$"
 )
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 RESERVED_DOMAINS = {"example.com", "example.org", "example.net"}

@@ -41,6 +41,8 @@
 use pushrod::layout::Anchors;
 
 use super::super::model::{ImportedLayout, ImportedSlot, ImportedWidget};
+use super::type_of;
+use crate::designer::structure::is_container_type;
 
 /// The edge of its container a control fills.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -122,6 +124,15 @@ impl Item {
 
         [w.x, w.y, w.x + w.width, w.y + w.height]
     }
+
+    /// Returns whether what is in the widget stays in it.
+    ///
+    /// # Returns
+    ///
+    /// `false` when its type holds nothing in Pushrod, so what was in it goes beside it.
+    fn holds(&self) -> bool {
+        type_of(&self.widget.class).is_none_or(is_container_type)
+    }
 }
 
 /// Gives the widgets of a form their layouts and anchors.
@@ -157,7 +168,10 @@ pub(super) fn arrange(
 /// How they do.
 fn settle(items: &mut [Item], size: (i64, i64)) -> Mode {
     for item in items.iter_mut() {
-        item.mode = settle(&mut item.items, (item.widget.width, item.widget.height));
+        let mode = settle(&mut item.items, (item.widget.width, item.widget.height));
+
+        // Nothing resizes what does not stay in it.
+        item.mode = if item.holds() { mode } else { Mode::Still };
     }
 
     let moves =
@@ -188,6 +202,8 @@ fn can_lay_out(items: &[Item], size: (i64, i64)) -> bool {
         i.align != Align::None
             && !i.measured
             && i.mode != Mode::Anchored
+            // A layout would arrange what goes beside it too.
+            && (i.items.is_empty() || i.holds())
             && i.widget.width > 0
             && i.widget.height > 0
             // The pages of a page control are in the same place, and one of them is seen.
