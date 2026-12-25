@@ -425,6 +425,31 @@ fn pixels(value: u16, cell: i64) -> i64 {
     i64::from(characters) * cell + i64::from(offset as i8)
 }
 
+/// Widens widgets whose text doesn't fit, and those inside them, each within its container.
+///
+/// # Arguments
+///
+/// * `widgets` - The widgets of one container.
+/// * `width` - The container's width.
+/// * `beside` - The pixels a widget needs beside its text; none for one that isn't widened.
+///
+/// # Returns
+///
+/// What the report says about them.
+fn widen_all(
+    widgets: &mut [ImportedWidget],
+    width: i64,
+    beside: &dyn Fn(&ImportedWidget) -> Option<i64>,
+) -> Vec<String> {
+    let mut changes = widen(widgets, width, beside);
+
+    for widget in widgets {
+        changes.extend(widen_all(&mut widget.children, widget.width, beside));
+    }
+
+    changes
+}
+
 /// Returns a property.
 ///
 /// # Arguments
@@ -752,7 +777,7 @@ impl Converter<'_> {
         };
 
         self.changes
-            .extend(widen(&mut form.widgets, form.width, &beside));
+            .extend(widen_all(&mut form.widgets, form.width, &beside));
         form.changes = std::mem::take(&mut self.changes);
 
         Ok(form)
@@ -1146,7 +1171,17 @@ impl Converter<'_> {
             self.widget(tree, root, inside, child, depth + 1, &mut widget.children)?;
         }
 
-        out.extend(label);
+        // The label is part of the same object, so it is hidden or disabled with its field.
+        if let Some(mut label) = label {
+            let shared = widget
+                .properties
+                .iter()
+                .filter(|p| matches!(p.name.as_str(), "Enabled" | "Visible"));
+
+            label.properties.extend(shared.cloned());
+            out.push(label);
+        }
+
         out.push(widget);
 
         Ok(())

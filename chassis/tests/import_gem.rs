@@ -148,6 +148,58 @@ fn a_formatted_field_becomes_a_label_and_a_text_field() {
     );
 }
 
+/// Imports the sample dialog after changing the record of one of its objects.
+fn import_patched(index: usize, change: impl FnOnce(&mut [u8])) -> Imported {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("PREFS.RSC");
+    let mut bytes = fs::read(sample("PREFS.RSC")).unwrap();
+    // The header's second word is where the objects start; each takes 24 bytes.
+    let objects = usize::from(u16::from_be_bytes([bytes[2], bytes[3]]));
+    let at = objects + index * 24;
+
+    change(&mut bytes[at..at + 24]);
+    fs::write(&path, bytes).unwrap();
+    fs::copy(sample("PREFS.H"), folder.path().join("PREFS.H")).unwrap();
+    import_path(&path)
+}
+
+#[test]
+fn text_inside_a_box_is_widened() {
+    // SMALL, inside the box of sizes, gets a width of 4 characters.
+    let imported = import_patched(5, |record| record[20..22].copy_from_slice(&[0, 4]));
+
+    assert!(object(&imported.file, "SMALL").width > 36);
+    assert!(reports(
+        &imported,
+        Outcome::Changed,
+        "SMALL: its width of 36 is now"
+    ));
+}
+
+#[test]
+fn a_hidden_and_disabled_field_takes_its_label_with_it() {
+    // NAME gets the HIDETREE flag and the DISABLED state.
+    let imported = import_patched(12, |record| {
+        record[9] |= 0x80;
+        record[11] |= 0x08;
+    });
+
+    for id in ["NAME", "NAME_label"] {
+        let record = object(&imported.file, id);
+
+        assert_eq!(
+            property(record, "hidden"),
+            Some(&FormValue::Bool(true)),
+            "{id}"
+        );
+        assert_eq!(
+            property(record, "enabled"),
+            Some(&FormValue::Bool(false)),
+            "{id}"
+        );
+    }
+}
+
 #[test]
 fn an_icon_keeps_its_mask() {
     let imported = import_path(&sample("PREFS.RSC"));
