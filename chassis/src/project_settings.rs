@@ -287,7 +287,11 @@ fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     state.message = match project.set_file_chooser(style) {
         Err(error) => format!("The file chooser was not changed: {error}"),
-        Ok(()) => match crate::cli::generate(project, &registry) {
+        // The handler files may have changed outside Chassis since they were last read.
+        Ok(()) => match project
+            .reload_handlers()
+            .and_then(|()| crate::cli::generate(project, &registry))
+        {
             Ok(_) => "File chooser saved, and the code regenerated".to_string(),
             Err(error) => format!("File chooser saved, but the code was not regenerated: {error}"),
         },

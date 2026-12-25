@@ -24,7 +24,7 @@ use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
 use chassis::cli;
 use chassis::commands::{Command, CommandContext, MENUS, MenuEntry};
 use chassis::project::io::manifest_text;
-use chassis::project::{Package, Project, Template, new_project, new_project_from, open_project};
+use chassis::project::{Package, Project, Template, new_project_from, open_project};
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::file_dialog::FileChooserStyle;
@@ -209,9 +209,13 @@ struct Window {
 impl Window {
     /// Opens a new, empty project.
     fn open() -> Self {
-        let dir = TempDir::new().unwrap();
-        let root = dir.path().join("demo");
-        let project = new_project(&root, &app::registry()).unwrap();
+        Self::open_from(Template::Empty)
+    }
+
+    /// Opens a new project made from a template.
+    fn open_from(template: Template) -> Self {
+        let (dir, project) = project(template);
+        let root = project.root().to_path_buf();
         let mut engine: Engine<ChassisState> = Engine::new(size(WINDOW_W, WINDOW_H), 30);
         let mut state = app::build(&mut engine);
 
@@ -364,6 +368,34 @@ fn the_dialog_saves_the_choice_and_regenerates_the_code() {
     assert!(!window.manifest().contains("file_chooser"));
     assert_wiring(&window.root, false);
     assert_eq!(user_code(&window.root), code);
+}
+
+#[test]
+fn the_dialog_reads_handler_files_edited_outside_chassis() {
+    let mut window = Window::open_from(Template::Dialog);
+    let ids = window.state.ids.project_settings;
+    let handlers = window.root.join("src/forms/main_window.rs");
+    let wiring = window.root.join("src/generated/main_window_wiring.rs");
+    let name = "on_open_dialog_button_clicked";
+
+    assert!(fs::read_to_string(&wiring).unwrap().contains(name));
+
+    // Another editor renames the handler while the project is open.
+    let edited = fs::read_to_string(&handlers)
+        .unwrap()
+        .replace(name, "no_longer_a_handler");
+
+    fs::write(&handlers, &edited).unwrap();
+
+    window.open_settings();
+    window.click(ids.native);
+    window.click(ids.ok);
+
+    let text = fs::read_to_string(&wiring).unwrap();
+
+    assert!(text.contains(CALL), "{text}");
+    assert!(!text.contains(name), "{text}");
+    assert_eq!(fs::read_to_string(&handlers).unwrap(), edited);
 }
 
 #[test]
