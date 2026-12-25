@@ -21,7 +21,7 @@ use std::fs;
 use chassis::app;
 use chassis::build::backend::{self, Backend};
 use chassis::commands::{Command, CommandContext, MENUS, MenuEntry, TOOLBAR};
-use chassis::project::io::manifest_text;
+use chassis::project::io::{PUSHROD_VERSION, manifest_text};
 use chassis::project::{Package, Template, new_project, new_project_from, open_project};
 use tempfile::TempDir;
 
@@ -142,13 +142,13 @@ fn a_new_project_can_choose_and_starts_on_sdl2() {
     let manifest = manifest_text("demo");
 
     for line in [
-        "pushrod-sdl2 = { version = \"1.0.85\", optional = true }",
-        "pushrod-sdl3 = { version = \"1.0.85\", optional = true }",
-        "default = [\"sdl2\"]",
-        "sdl2 = [\"dep:pushrod-sdl2\"]",
-        "sdl3 = [\"dep:pushrod-sdl3\"]",
+        format!("pushrod-sdl2 = {{ version = \"{PUSHROD_VERSION}\", optional = true }}"),
+        format!("pushrod-sdl3 = {{ version = \"{PUSHROD_VERSION}\", optional = true }}"),
+        "default = [\"sdl2\"]".to_string(),
+        "sdl2 = [\"dep:pushrod-sdl2\"]".to_string(),
+        "sdl3 = [\"dep:pushrod-sdl3\"]".to_string(),
     ] {
-        assert!(manifest.contains(line), "{line}\n{manifest}");
+        assert!(manifest.contains(&line), "{line}\n{manifest}");
     }
 
     let package = Package::parse(&manifest).unwrap();
