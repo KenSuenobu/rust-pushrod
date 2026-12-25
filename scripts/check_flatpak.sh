@@ -62,7 +62,7 @@ flatpak run --user "$id" > "$log" 2>&1 &
 app=$!
 
 # The window's title is the package's name, the last part of the ID.
-window="$(timeout 60 xdotool search --sync --onlyvisible --name "^${id##*.}\$" | head -n 1)"
+window="$(timeout 60 xdotool search --sync --onlyvisible --name "^${id##*.}\$" | head -n 1)" || true
 
 if [ -z "$window" ]; then
   echo "The application's window did not open" >&2

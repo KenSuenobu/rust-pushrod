@@ -107,6 +107,7 @@ const SDL2_MODULES: &str = r#"  - name: sdl2-image
     buildsystem: cmake-ninja
     builddir: true
     config-opts:
+      - -DCMAKE_INSTALL_LIBDIR=lib
       - -DSDL2IMAGE_SAMPLES=OFF
       - -DSDL2IMAGE_TESTS=OFF
       - -DSDL2IMAGE_AVIF=OFF
@@ -122,6 +123,7 @@ const SDL2_MODULES: &str = r#"  - name: sdl2-image
     buildsystem: cmake-ninja
     builddir: true
     config-opts:
+      - -DCMAKE_INSTALL_LIBDIR=lib
       - -DSDL2TTF_SAMPLES=OFF
     cleanup:
       - /include
