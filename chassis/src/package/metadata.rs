@@ -22,7 +22,7 @@ use std::path::Path;
 
 use toml_edit::{DocumentMut, Item, TableLike};
 
-use crate::project::{Project, ProjectError};
+use crate::project::{Package, Project, ProjectError};
 
 /// The link used when `Cargo.toml` has neither a `homepage` nor a `repository`.
 pub(crate) const PLACEHOLDER_HOMEPAGE: &str = "https://example.com/";
@@ -315,6 +315,7 @@ fn check_self_contained(doc: &DocumentMut) -> Result<(), ProjectError> {
 /// # Arguments
 ///
 /// * `project` - The project.
+/// * `manifest` - Its `Cargo.toml`, as it is now.
 ///
 /// # Returns
 ///
@@ -324,7 +325,7 @@ fn check_self_contained(doc: &DocumentMut) -> Result<(), ProjectError> {
 ///
 /// [`ProjectError`] if `Cargo.toml` cannot be read, a dependency is outside the project's folder,
 /// the application ID is not one, or the description holds a web address, which AppStream refuses.
-pub(crate) fn read(project: &Project) -> Result<Metadata, ProjectError> {
+pub(crate) fn read(project: &Project, manifest: &Package) -> Result<Metadata, ProjectError> {
     let doc: DocumentMut = project
         .read_string("Cargo.toml")?
         .parse()
@@ -332,8 +333,8 @@ pub(crate) fn read(project: &Project) -> Result<Metadata, ProjectError> {
 
     check_self_contained(&doc)?;
 
-    let settings = &project.package().flatpak;
-    let package = &project.package().name;
+    let settings = &manifest.flatpak;
+    let package = &manifest.name;
     let table = doc.get("package").and_then(Item::as_table_like);
     let text = |key: &str| {
         table
@@ -443,7 +444,7 @@ pub(crate) fn read(project: &Project) -> Result<Metadata, ProjectError> {
         license,
         developer,
         homepage,
-        version: project.package().version.clone(),
+        version: manifest.version.clone(),
         network_crate,
         made_up,
     })

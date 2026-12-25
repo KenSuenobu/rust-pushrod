@@ -519,6 +519,50 @@ fn a_broad_filesystem_access_needs_a_reason() {
 }
 
 #[test]
+fn the_dialog_shows_settings_edited_outside_chassis() {
+    let mut window = Window::open();
+    let ids = window.state.ids.project_settings;
+    let [home, host, ..] = ids.access;
+    let path = window.root.join("Cargo.toml");
+    let before = window.manifest();
+
+    fs::write(
+        &path,
+        format!(
+            "{before}file_chooser = \"native\"\n\n[package.metadata.chassis.flatpak]\n\
+             filesystem = \"host\"\nreason = \"Edits system files\"\n"
+        ),
+    )
+    .unwrap();
+
+    window.open_settings();
+    assert!(window.checked(ids.native));
+    assert!(window.checked(host));
+    assert_eq!(field(&mut window, ids.reason), "Edits system files");
+
+    // Going back to what the project had when it was opened is a change, and is saved.
+    window.click(home);
+    type_over(
+        &mut window,
+        ids.reason,
+        FilesystemAccess::Home.default_reason(),
+    );
+    window.click(ids.ok);
+    assert_eq!(window.state.message, "Filesystem access saved");
+    assert!(!window.manifest().contains("filesystem"));
+
+    // A file that is not TOML is reported, and the dialog stays closed.
+    fs::write(&path, "[package\n").unwrap();
+    window.open_settings();
+    assert_eq!(window.engine.widgets().top_modal(), None);
+    assert!(
+        window.state.message.contains("settings can't be shown"),
+        "{}",
+        window.state.message
+    );
+}
+
+#[test]
 fn choosing_no_files_warns_when_the_project_opens_or_saves_some() {
     let mut window = Window::open();
     let ids = window.state.ids.project_settings;

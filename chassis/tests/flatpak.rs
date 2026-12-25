@@ -556,6 +556,87 @@ fn a_file_the_developer_wrote_is_never_replaced() {
 }
 
 #[test]
+fn an_icon_the_developer_drew_is_never_replaced_by_the_plain_one() {
+    let (_dir, project) = project();
+    let rel = "packaging/flatpak/com.example.tip_calculator.svg";
+    let icon = project.root().join(rel);
+    let plain = written(&project, "svg");
+
+    // The plain icon is written again, also after Git changed its line endings.
+    fs::write(&icon, plain.replace('\n', "\r\n")).unwrap();
+    assert_eq!(written(&project, "svg"), plain);
+
+    let drawn = plain.replace("#3b6ea5", "#a53b3b");
+
+    fs::write(&icon, &drawn).unwrap();
+
+    let error = flatpak::prepare(&project)
+        .unwrap()
+        .write(&project)
+        .unwrap_err();
+
+    assert!(error.to_string().contains("set icon in"), "{error}");
+    assert_eq!(fs::read_to_string(&icon).unwrap(), drawn);
+
+    // Doing what the message says keeps the drawing.
+    let project = change(&project, "", &format!("icon = \"{rel}\"\n"));
+
+    assert_eq!(written(&project, "svg"), drawn);
+
+    // The copy of an icon kept elsewhere follows it.
+    let path = project.root().join("Cargo.toml");
+    let text = fs::read_to_string(&path).unwrap().replace(rel, "logo.svg");
+
+    fs::write(&path, text).unwrap();
+
+    for logo in ["<svg/>\n", "<svg></svg>\n"] {
+        fs::write(project.root().join("logo.svg"), logo).unwrap();
+        assert_eq!(written(&project, "svg"), logo);
+    }
+}
+
+#[test]
+fn settings_edited_while_the_project_is_open_are_used() {
+    let (_dir, project) = project();
+
+    assert!(written(&project, "metainfo.xml").contains("version=\"0.1.0\""));
+
+    let path = project.root().join("Cargo.toml");
+    let text = fs::read_to_string(&path).unwrap().replacen(
+        "version = \"0.1.0\"",
+        "version = \"0.2.0\"",
+        1,
+    );
+
+    fs::write(
+        &path,
+        format!(
+            "{text}\n[package.metadata.chassis.flatpak]\napp_id = \"com.example.Tips\"\n\
+             name = \"Tips\"\nicon = \"logo.svg\"\nnetwork = true\nfilesystem = \"none\"\n"
+        ),
+    )
+    .unwrap();
+    fs::write(project.root().join("logo.svg"), "<svg/>\n").unwrap();
+
+    // The project is the one opened before the edit.
+    let metainfo = written(&project, "metainfo.xml");
+    let arguments = arguments(&project);
+
+    for text in [
+        "<id>com.example.Tips</id>",
+        "<name>Tips</name>",
+        "<release version=\"0.2.0\"",
+        "none of your files",
+    ] {
+        assert!(metainfo.contains(text), "{text}: {metainfo}");
+    }
+
+    assert_eq!(written(&project, "svg"), "<svg/>\n");
+    assert!(arguments.contains(&"--share=network".to_string()));
+    assert!(!arguments.iter().any(|a| a.starts_with("--filesystem")));
+}
+
+#[test]
 fn the_steps_build_the_bundle_from_the_files() {
     let (_dir, project) = project();
     let flatpak = flatpak::prepare(&project).unwrap();

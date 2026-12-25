@@ -23,7 +23,7 @@
 //! | `*.prsc` (the resource file) | Chassis | read and write, through Pushrod |
 //! | `src/forms/<form>.rs` (handlers) | the developer | create once, as a stub; afterwards write only what the developer typed in the Code tab (see [`code_files`]) |
 //! | `src/generated/**` | Chassis | write freely; it is regenerated |
-//! | `packaging/flatpak/**` | Chassis | write when packaging; a file without Chassis's first lines is the developer's, and is never replaced (see [`flatpak`](crate::package::flatpak)) |
+//! | `packaging/flatpak/**` | Chassis | write when packaging; a text file without Chassis's first lines, or an icon other than the plain one while the settings name none, is the developer's, and is never replaced (see [`flatpak`](crate::package::flatpak)) |
 //! | everything else | the developer | read |
 //!
 //! Every write goes through [`Project::write_generated`], [`Project::create_stub`],

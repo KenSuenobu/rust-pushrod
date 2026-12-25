@@ -47,7 +47,7 @@ use std::path::Path;
 use pushrod::file_dialog::FileChooserStyle;
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, TableLike, value};
 
-use super::{Project, ProjectError};
+use super::{Package, Project, ProjectError};
 
 /// The key of the file chooser setting in `[package.metadata.chassis]`.
 const FILE_CHOOSER_KEY: &str = "file_chooser";
@@ -466,6 +466,25 @@ fn write_filesystem(
 }
 
 impl Project {
+    /// Reads the file chooser and the Flatpak settings again, as `Cargo.toml` may have been edited
+    /// by hand since the project was opened.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the settings match the file.
+    ///
+    /// # Errors
+    ///
+    /// [`ProjectError`] if `Cargo.toml` cannot be read or a setting cannot be used; the settings
+    /// stay as they were.
+    pub(crate) fn reload_settings(&mut self) -> Result<(), ProjectError> {
+        let package = Package::read(self.storage.as_ref(), Path::new("Cargo.toml"))?;
+
+        self.package.file_chooser = package.file_chooser;
+        self.package.flatpak = package.flatpak;
+        Ok(())
+    }
+
     /// Chooses which file chooser the project's application shows: saves the choice in
     /// `Cargo.toml` (see [`settings`](super::settings)) and keeps the rest of the file as it was.
     /// The generated code follows at the next [`generate`](crate::cli::generate).

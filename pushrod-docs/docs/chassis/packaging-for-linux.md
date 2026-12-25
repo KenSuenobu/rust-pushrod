@@ -76,7 +76,7 @@ Chassis can't recognize every network crate. If it is wrong, set `network` to `t
 
 ## Settings
 
-The dialog writes `filesystem` and `reason`. Edit the others by hand in `Cargo.toml`:
+The dialog writes `filesystem` and `reason`. Edit the others by hand in `Cargo.toml`; the next package or check uses them, with no need to open the project again:
 
 ```toml
 [package.metadata.chassis.flatpak]
@@ -113,6 +113,8 @@ The rest comes from `[package]`: `version`, `description`, `license`, `homepage`
 Commit `packaging/flatpak/` if you like: packaging the same version again on the same project writes the same files.
 
 **Making them yours.** The manifest, the `.desktop` file, and the metadata start with a line that says Chassis generated them, and are replaced each time. Delete that line from a file to keep your own changes. Chassis then never replaces it: packaging stops and names the file, and you build with `flatpak-builder` yourself.
+
+**The icon** has no such line. Without an `icon` setting, Chassis writes a plain window, and never replaces another icon with it: if you drew over `<id>.svg`, packaging stops and asks you to set `icon`, which can name that same file. With the setting, the copy in `packaging/flatpak/` is replaced each time.
 
 To check the metadata as stores do, **run** `appstreamcli validate` on the `.metainfo.xml` file and `desktop-file-validate` on the `.desktop` file.
 

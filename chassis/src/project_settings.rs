@@ -446,19 +446,26 @@ fn show_problem(state: &ChassisState, cache: &mut WidgetCache) {
     }
 }
 
-/// Opens the dialog, showing the open project's settings.  Without an open project, or with a
-/// dialog already open, it does nothing.
+/// Opens the dialog, showing the open project's settings as `Cargo.toml` has them now.  Without an
+/// open project, or with a dialog already open, it does nothing.  When `Cargo.toml` cannot be
+/// read, the status bar says why, and the dialog stays closed.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
 /// * `ui` - The window.
 pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
-    let Some(project) = state.project.as_ref() else {
+    if ui.widgets().top_modal().is_some() {
+        return;
+    }
+
+    let Some(project) = state.project.as_mut() else {
         return;
     };
 
-    if ui.widgets().top_modal().is_some() {
+    if let Err(error) = project.reload_settings() {
+        state.message = format!("The project settings can't be shown: {error}");
+        app::refresh_status(ui.widgets(), state);
         return;
     }
 

@@ -27,7 +27,7 @@ flowchart LR
 | `*.prsc` (the resource file) | Chassis | Read and write it, through Pushrod's form reader and writer. |
 | `src/forms/<form>.rs` | You | Create a starter stub once, when the file does not exist. Write what you type in the [Code tab](./events-and-code.md) when you save; never overwrite a change made elsewhere. |
 | `src/generated/**` | Chassis | Write and replace freely; it is regenerated. |
-| `packaging/flatpak/**` | Chassis, until you make a file yours | Write and replace the files it generated, when you [package the project as a Flatpak](./packaging-for-linux.md#the-files); never replace one without its mark. |
+| `packaging/flatpak/**` | Chassis, until you make a file yours | Write and replace the files it generated, when you [package the project as a Flatpak](./packaging-for-linux.md#the-files); never replace a text file without its mark, or [an icon you drew](./packaging-for-linux.md#the-files) with the plain one. |
 | Everything else | You | Read it. |
 
 The resource file holds the forms, strings, images, icons, files, menus, and alerts. Its name comes from `[package.metadata.chassis] resources` in `Cargo.toml`; without that key, the project's only `*.prsc` file is used. A project with no resource file simply has no forms yet, and several `*.prsc` files without a named choice is an error.
