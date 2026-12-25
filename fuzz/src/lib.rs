@@ -30,12 +30,13 @@ use pushrod::form::{
 };
 
 /// The fuzz targets, by name, as `cargo fuzz list` prints them.
-pub const TARGETS: [&str; 5] = [
+pub const TARGETS: [&str; 6] = [
     "form_load",
     "form_roundtrip",
     "resource_set",
     "mask_and_validate",
     "import_outline",
+    "import_vb",
 ];
 
 /// Builds a small form file like the form tests' fixture: a panel holding a label, a text
@@ -265,7 +266,9 @@ fn mask_seed(template: &str, input: &str) -> Vec<u8> {
 /// Lists every seed file: the fuzz target it seeds, a file name, and its bytes.
 ///
 /// The form targets get the form and resource fixtures, the showcase's resource file, and a file
-/// with no forms; `import_outline` gets the sample outline and a small one; `mask_and_validate` gets the documented masks with fitting and unfitting input.
+/// with no forms; `import_outline` gets the sample outline and a small one;
+/// `import_vb` gets sample forms, one with its `.frx` file after a zero byte; `mask_and_validate`
+/// gets the documented masks with fitting and unfitting input.
 ///
 /// # Returns
 ///
@@ -300,6 +303,19 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
 
     out.push(("import_outline", "login.form.json".to_string(), outline));
     out.push(("import_outline", "small.form.json".to_string(), small.to_vec()));
+
+    let about = [
+        &include_bytes!("../../examples/chassis/import/vb6/Form_About.frm")[..],
+        &[0],
+        include_bytes!("../../examples/chassis/import/vb6/Form_About.frx"),
+    ]
+    .concat();
+    let chains = include_bytes!("../../examples/chassis/import/vb6/MC.frm").to_vec();
+    let editor = include_bytes!("../../examples/chassis/import/vb6/Main Editor.frm").to_vec();
+
+    out.push(("import_vb", "about.frm".to_string(), about));
+    out.push(("import_vb", "chains.frm".to_string(), chains));
+    out.push(("import_vb", "editor.frm".to_string(), editor));
 
     let masks = [
         ("date", "99/99/9999", "12/25/2026"),

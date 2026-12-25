@@ -809,6 +809,8 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
+**Status:** done (#928). `chassis/src/import/vb.rs` is the reader, with the file's blocks (`vb/blocks.rs`), the `.frx` records (`vb/frx.rs`), and the procedures (`vb/procedures.rs`); `pictures.rs` turns the pictures into PNG files for this and later importers. The model gained menus, control arrays, colors, and pictures. A form holds no menu bar, so menus become menu resources; events with no match get a function that nothing calls yet. Until 23.4, the widgets of a control array share one function. Samples: `examples/chassis/import/vb6/`. Mockup: `docs/mockups/27.2-1.png`. Tests: `chassis/tests/import_vb.rs`; fuzz target `import_vb`. Documented in `pushrod-docs/docs/chassis/import-visual-basic.md`.
+
 ### 27.3: Import Delphi and Lazarus forms
 
 **Issue:** [#929](https://github.com/KenSuenobu/rust-pushrod/issues/929) · `chassis:` · Complexity **M** · Phase **V2** · MVP **Y** · Parallel **Y**

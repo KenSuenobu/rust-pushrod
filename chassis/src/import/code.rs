@@ -17,6 +17,10 @@
 //! Each event with a match becomes an empty handler, with the original code in a comment above
 //! it.  The code of an event with no match is kept as a comment of its own.  Nothing from the
 //! original is ever code in the handler file: every line of it is a comment.
+//!
+//! A handler several widgets shared becomes one [`Function`] that gets the widget's number, and
+//! each widget's handler calls it.  A handler nothing in Pushrod calls may become a `Function`
+//! too.
 
 use std::collections::HashSet;
 
@@ -37,7 +41,41 @@ pub struct Handler {
     pub params: &'static [Param],
     /// The original handlers it stands for: each one's name and code.
     pub sources: Vec<(String, String)>,
+    /// What it does: the calls of the functions it shares with other widgets.
+    pub calls: Vec<Call>,
+    /// Whether the original handler must have a function even when this one cannot be added.
+    pub always: bool,
 }
+
+/// A handler's call of a [`Function`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Call {
+    /// The function, as an index into the functions written.
+    pub function: usize,
+    /// The widget's number.
+    pub index: usize,
+    /// The value `focused` must have, for an event that is only half of a registration method's.
+    pub focused: Option<bool>,
+}
+
+/// A function that is no widget's handler.
+#[derive(Debug, Clone)]
+pub struct Function {
+    /// The function's name, such as `digit_click`.
+    pub name: String,
+    /// Whether it gets the number of the widget the event is from.
+    pub indexed: bool,
+    /// Whether a handler calls it.
+    pub called: bool,
+    /// The original handler's name and code.
+    pub source: (String, String),
+}
+
+/// The parameter of a function several widgets share.
+const INDEX: &[Param] = &[Param {
+    name: "index",
+    type_path: "usize",
+}];
 
 /// Lists the functions of a handler file.
 ///
@@ -100,6 +138,7 @@ fn comment(title: &str, code: &str) -> String {
 ///
 /// * `source` - The handler file, which parses.
 /// * `handlers` - The handlers; none is in the file.
+/// * `functions` - The functions that are no widget's handler; none is in the file.
 /// * `kept` - The code of events with no handler: what it belongs to, and the code.
 ///
 /// # Returns
@@ -108,13 +147,13 @@ fn comment(title: &str, code: &str) -> String {
 pub(crate) fn handler_text(
     source: &str,
     handlers: &[Handler],
+    functions: &[Function],
     kept: &[(String, String)],
 ) -> String {
     let mut needed: Vec<&'static str> = Vec::new();
     let mut added = String::new();
-
-    for handler in handlers {
-        let (text, paths) = stub(source, &handler.name, handler.params);
+    let mut stub_of = |name: &str, params: &'static [Param]| {
+        let (text, paths) = stub(source, name, params);
 
         for path in paths {
             if !needed.contains(&path) {
@@ -122,13 +161,59 @@ pub(crate) fn handler_text(
             }
         }
 
+        text
+    };
+
+    for handler in handlers {
+        let text = stub_of(&handler.name, handler.params);
+
         added.push('\n');
 
         for (title, code) in &handler.sources {
             added.push_str(&comment(title, code));
         }
 
-        added.push_str(&text);
+        let calls: String = handler
+            .calls
+            .iter()
+            .filter_map(|call| {
+                let name = &functions.get(call.function)?.name;
+                let run = format!("{name}(state, ui, {});", call.index);
+
+                Some(match call.focused {
+                    None => format!("    {run}\n"),
+                    Some(true) => format!("    if focused {{\n        {run}\n    }}\n"),
+                    Some(false) => format!("    if !focused {{\n        {run}\n    }}\n"),
+                })
+            })
+            .collect();
+
+        match text.strip_suffix("    \n}") {
+            Some(signature) if !calls.is_empty() => {
+                added.push_str(signature);
+                added.push_str(&calls);
+                added.push('}');
+            }
+            _ => added.push_str(&text),
+        }
+
+        added.push('\n');
+    }
+
+    for function in functions {
+        let (title, code) = &function.source;
+        let params = if function.indexed { INDEX } else { &[] };
+
+        added.push('\n');
+
+        if function.called {
+            added.push_str(&comment(title, code));
+        } else {
+            added.push_str(&comment(&format!("{title}, which nothing calls yet"), code));
+            added.push_str("#[allow(dead_code)]\n");
+        }
+
+        added.push_str(&stub_of(&function.name, params));
         added.push('\n');
     }
 

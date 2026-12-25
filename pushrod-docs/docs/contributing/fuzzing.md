@@ -27,6 +27,7 @@ after every edit.
 | `resource_set` | Bytes into a `ResourceSet`, then every lookup by typed ID and by name, for IDs the file has and for IDs it doesn't | Every lookup agrees with the file's tables |
 | `mask_and_validate` | A random mask template, integer and decimal validator ranges, and random text, through `Mask`, `IntegerValidator`, `NumberValidator`, and text fields that use them | Typing never makes the text `Invalid`, and the caret stays on a cluster boundary |
 | `import_outline` | Bytes into the reader of [form outlines](../chassis/import-forms.md#form-outlines), then the forms into a resource file, a headless `Engine`, and Suggest a Layout | A damaged file gives an error, never a panic. What is imported builds, writes, and loads, and the original code is only in comments |
+| `import_vb` | Bytes into the reader of [Visual Basic forms](../chassis/import-visual-basic.md), with what follows the first zero byte as the `.frx` file, then the form into a resource file and a headless `Engine` | As for `import_outline`; the functions of a control array may also be called |
 
 ```mermaid
 flowchart LR
@@ -64,7 +65,7 @@ Nightly Rust builds the target with AddressSanitizer. On stable Rust, add `--san
 cargo fuzz run --sanitizer none form_load -- -max_total_time=600
 ```
 
-`cargo fuzz list` prints the five targets. The fuzz crate is its own Cargo workspace, so
+`cargo fuzz list` prints the six targets. The fuzz crate is its own Cargo workspace, so
 `cargo test --workspace` and `cargo clippy --workspace` don't build it.
 
 ### The nightly job

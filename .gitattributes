@@ -4,3 +4,7 @@
 
 # The API summary is generated with \n and compared byte for byte by its test.
 chassis/src/assistant/api_summary.md text eol=lf
+
+# Visual Basic's sample forms stay as Visual Basic wrote them: a .frx file is read by offset.
+*.frm -text
+*.frx binary

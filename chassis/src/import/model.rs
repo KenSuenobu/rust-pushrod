@@ -19,6 +19,8 @@
 //! [table](super::matching) does the matching.  What a reader could not put into the model goes
 //! into [`ImportedForm::notes`], so the report still lists it.
 
+use std::sync::Arc;
+
 /// A property's value as read from a file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ImportedValue {
@@ -28,6 +30,10 @@ pub enum ImportedValue {
     Number(f64),
     /// A true or false value.
     Bool(bool),
+    /// A color: red, green, and blue.
+    Color(u8, u8, u8),
+    /// A picture, as a PNG file.  Widgets that share one picture share its bytes.
+    Picture(Arc<[u8]>),
 }
 
 impl std::fmt::Display for ImportedValue {
@@ -54,6 +60,8 @@ impl std::fmt::Display for ImportedValue {
             }
             ImportedValue::Number(number) => write!(f, "{number}"),
             ImportedValue::Bool(value) => write!(f, "{value}"),
+            ImportedValue::Color(r, g, b) => write!(f, "#{r:02X}{g:02X}{b:02X}"),
+            ImportedValue::Picture(_) => f.write_str("a picture"),
         }
     }
 }
@@ -76,6 +84,13 @@ pub struct ImportedEvent {
     pub handler: String,
     /// The original handler's source, which becomes a comment; empty when it is not known.
     pub code: String,
+    /// The widget's number when several share the handler, as in a control array: the handler
+    /// becomes one function that gets the number, and each widget's own calls it.  Only one of
+    /// the events needs the code.
+    pub index: Option<usize>,
+    /// Whether the event gets a function even when no Pushrod event calls it, so that every
+    /// original handler has a place to be written.
+    pub always: bool,
 }
 
 /// One widget as read from a file.
@@ -101,6 +116,31 @@ pub struct ImportedWidget {
     pub children: Vec<ImportedWidget>,
 }
 
+/// One menu, or one item of a menu, as read from a file.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ImportedMenu {
+    /// The original name, such as `mnuFileOpen`; may be empty.
+    pub name: String,
+    /// The text shown, with a `_` before the letter that chooses it.
+    pub label: String,
+    /// Whether it is a divider line.
+    pub separator: bool,
+    /// Whether a menu of the form is opened by a right-click instead of from the menu bar.
+    pub context: bool,
+    /// The shortcut, such as `Ctrl+O`; empty for none.
+    pub shortcut: String,
+    /// Whether it cannot be chosen.
+    pub disabled: bool,
+    /// Whether it is a check item, and is checked.
+    pub checked: bool,
+    /// The properties with no place above.
+    pub properties: Vec<ImportedProperty>,
+    /// The events the original program handles.
+    pub events: Vec<ImportedEvent>,
+    /// The items it opens.
+    pub items: Vec<ImportedMenu>,
+}
+
 /// One form as read from a file.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportedForm {
@@ -116,6 +156,14 @@ pub struct ImportedForm {
     pub events: Vec<ImportedEvent>,
     /// The widgets on the form, back to front.
     pub widgets: Vec<ImportedWidget>,
+    /// The form's menus: those of its menu bar, and its context menus.
+    pub menus: Vec<ImportedMenu>,
+    /// The original program's code that belongs to no event, which becomes a comment; empty for
+    /// none.
+    pub code: String,
+    /// What the reader put into the model but not as it was, one sentence each; the report lists them
+    /// as changed.
+    pub changes: Vec<String>,
     /// What the reader found and could not put into the model, one sentence each; the report
     /// lists them as not supported.
     pub notes: Vec<String>,

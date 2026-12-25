@@ -2835,18 +2835,22 @@ def chassis_web_try_it():
     return [("Try It, F5, or Preview: the form with live widgets in the page; Close or Escape puts the designer back", c, None)]
 
 # ---- Chassis 27.1: import a form from another tool ------------------------------------------
-def _import_dialog(c, x, y, message, rows, selected=None):
-    """The Import Form dialog, 860 x 480, at x, y: the preview, and the report beside it."""
+def _sign_in_form(c, x, y):
+    """The form of the 27.1 mockup, 320 x 200, at x, y."""
+    c.rect(x, y, 320, 200, fill=WHITE, outline=None)
+    c.text(x + 16, y + 20, "User name", BLACK, 13); c.field(x + 104, y + 16, 192, "Jane Doe", h=26)
+    c.checkbox(x + 104, y + 52, "Remember me")
+    c.group(x + 16, y + 84, 280, 48, "clock: Clock1")
+    c.button(x + 212, y + 152, 84, 28, "Sign in")
+
+def _import_dialog(c, x, y, message, rows, selected=None, form=_sign_in_form):
+    """The Import Form dialog, 860 x 480, at x, y: the preview of a form, and the report beside it."""
     W, H = 860, 480
     c.rect(x - 3, y - 3, W + 6, H + 6, fill=None, outline=BLACK, width=1)
     c.rect(x, y, W, H, fill=WHITE)
     c.text(x + 16, y + 12, "Import form", BLACK, 13)
     c.rect(x + 16, y + 40, 420, 352, fill=PANEL)
-    c.rect(x + 17, y + 41, 320, 200, fill=WHITE, outline=None)
-    c.text(x + 33, y + 61, "User name", BLACK, 13); c.field(x + 121, y + 57, 192, "Jane Doe", h=26)
-    c.checkbox(x + 121, y + 93, "Remember me")
-    c.group(x + 33, y + 125, 280, 48, "clock: Clock1")
-    c.button(x + 229, y + 193, 84, 28, "Sign in")
+    form(c, x + 17, y + 41)
     c.rect(x + 452, y + 40, 392, 352, fill=WHITE)
     for n, r in enumerate(rows):
         ry = y + 41 + n * 20
@@ -2888,6 +2892,50 @@ def chassis_import_form():
             ("2. A line of the report is shown in full below", b, None),
             ("3. A damaged file: a message, and nothing changes", d, None),
             ("4. Form > Suggest a Layout: rows in a column, on request", e, "one undo step")]
+
+# ---- Chassis 27.2: import Visual Basic forms -------------------------------------------------
+def _vb_form(c, x, y):
+    """The form of the 27.2 mockup, 400 x 230, at x, y: a control array, a group, and a placeholder."""
+    c.rect(x, y, 400, 230, fill=PANEL, outline=None)
+    c.group(x + 12, y + 8, 180, 168, "Keypad")
+    for n in range(9):
+        c.button(x + 24 + n % 3 * 54, y + 36 + n // 3 * 44, 46, 36, str(n + 1))
+    c.text(x + 208, y + 16, "Total", BLACK, 13); c.field(x + 208, y + 36, 176, "0", h=26)
+    c.checkbox(x + 208, y + 72, "Round")
+    c.group(x + 208, y + 98, 204, 78, "MSComctlLib.Slider: Slider1")
+    c.button(x + 300, y + 190, 84, 28, "OK", mn=0)
+
+@sb("27.2", 1)
+def chassis_import_visual_basic():
+    """Import a Visual Basic form (#928): the dialog of 27.1, a missing .frx, a binary file, the code."""
+    rows = ["Brought across (14)", "    Form1: the form", "    Digit_1: CommandButton is a button, with C...",
+            "    Digit_2: CommandButton is a button, with C...",
+            "Changed (2)", "    Digit_1: named \"Digit(1)\" in the original",
+            "    Round: its height of 13 is now 20, which its...",
+            "Not supported (3)", "    Slider1: MSComctlLib.Slider has no match in...",
+            "    Timer1: a Timer is nothing to see, so it is not...",
+            "    Logo: its Picture is in Calc.frx: it is not besi..."]
+    a = C(892, 512, bg=MID)
+    _import_dialog(a, 16, 16, "Calc.frm: 14 brought across, 2 changed, 3 not supported", rows, form=_vb_form)
+    b = C(892, 512, bg=MID)
+    _import_dialog(b, 16, 16, "Logo: its Picture is in Calc.frx: it is not beside the form", rows, selected=10, form=_vb_form)
+    d = C(562, 180, bg=MID)
+    d.rect(13, 13, 536, 154, fill=None); d.rect(16, 16, 530, 148, fill=WHITE)
+    d.text(32, 32, "The form could not be imported", BLACK, 13)
+    d.text(32, 60, "OLD.FRM: it is in the binary format of early versions; open it in Visual Basic,", BLACK, 13)
+    d.text(32, 80, "save it with Save As Text chosen, then import it again", BLACK, 13)
+    d.button(446, 120, 84, 28, "OK", default=True)
+    e = C(562, 250, bg=WHITE)
+    for n, line in enumerate(["// Imported from Digit_Click", "//     Private Sub Digit_Click(Index As Integer)",
+                              "//         Total.Text = Total.Text & Digit(Index).Caption", "//     End Sub",
+                              "pub fn digit_click(state: &mut AppState, ui: &mut Ui<'_, AppState>, index: usize) {", "}", "",
+                              "pub fn on_digit_1_clicked(state: &mut AppState, ui: &mut Ui<'_, AppState>) {",
+                              "    digit_click(state, ui, 1);", "}"]):
+        e.text(12, 12 + n * 22, line, DARK if line.startswith("//") else BLACK, 12)
+    return [("1. File > Import Form...: a .frm file, in the dialog every format uses", a, "Command::ImportForm"),
+            ("2. The .frx file is missing: reported, and the rest still comes", b, None),
+            ("3. The binary format of early versions: how to save it as text", d, None),
+            ("4. The code: Basic as comments; a control array shares one function", e, None)]
 
 def main():
     for key, fn in SB.items():
