@@ -141,7 +141,8 @@ fn run_window(
     }
 }
 
-/// Hands the window to the browser, which draws it for as long as the page is open.
+/// Makes the folder new projects are offered in, then hands the window to the browser, which
+/// draws it for as long as the page is open.
 ///
 /// # Arguments
 ///
@@ -160,6 +161,13 @@ fn run_window(
     state: chassis::app::ChassisState,
     _mcp_stdio: Option<&std::path::Path>,
 ) -> i32 {
+    let home = chassis::project::FolderStorage::new(chassis::web::HOME);
+
+    if let Err(error) = home.create() {
+        eprintln!("{}: {error}", chassis::web::HOME);
+        return chassis::cli::EXIT_FAILURE;
+    }
+
     match chassis::web::run(engine, window, state) {
         Ok(()) => chassis::cli::EXIT_OK,
         Err(error) => {

@@ -18,7 +18,7 @@ WebAssembly is an **experimental** target. A project made in the page is kept in
 
 ## Design and try a form
 
-1. Click **New**, type a name such as `hello`, and click **Save**. The project goes in `/home/web_user`, in the page's memory.
+1. Click **New**, type a name such as `hello`, and click **Save**. The project goes in `/home/user`, in the page's memory.
 2. Drag a **Label** and a **Button** from the palette onto the form.
 3. Double-click the button and type the handler's code in the **Code** tab.
 4. Press **F5**, or click **Try It**.

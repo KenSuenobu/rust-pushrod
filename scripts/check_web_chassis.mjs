@@ -39,7 +39,7 @@ const start = compileFunction(
 const GENERATED = "src/generated";
 
 /** Where the project is, in the page's file system. */
-const PROJECT = "/home/web_user/project";
+const PROJECT = "/home/user/project";
 
 /** The manifest of a test project, which the Chassis tests write themselves. */
 const MANIFEST = '[package]\nname = "demo"\nversion = "1.0.0"\nedition = "2024"\n';

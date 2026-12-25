@@ -67,9 +67,9 @@ pub const QUIT: &str = "Not in a browser: close the tab to leave Chassis";
 pub const ASSISTANT: &str =
     "Not in a browser: a page can't let other programs connect. Use Chassis on a computer";
 
-/// The folder new projects are offered in, in the page's in-memory file system.  Emscripten makes
-/// it as the user's home.
-pub const HOME: &str = "/home/web_user";
+/// The folder new projects are offered in, in the page's in-memory file system.  Emscripten doesn't
+/// make it, so Chassis does before its window opens.
+pub const HOME: &str = "/home/user";
 
 /// Says why a command can't work in a browser.
 ///
