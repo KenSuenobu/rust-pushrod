@@ -69,6 +69,9 @@ use crate::event::{
     CustomEvent, EngineEvent, EngineEventKind, Event, EventKind, EventMask, EventTarget, MaskScope,
     Propagation, engine_filter_accepts,
 };
+use crate::file_dialog::{
+    AnswerCallback, FileChooserStyle, FileDialog, FileDialogAnswer, FileDialogs, PendingDialog,
+};
 use crate::filter::{FilterId, FilterTarget, Filters, InputFilter};
 use crate::focus::FocusRing;
 use crate::font::FontRegistry;
@@ -245,11 +248,20 @@ type IdleCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
 /// A callback for custom events carrying one payload type; see [`Engine::on_custom`].
 type CustomCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>, &CustomEvent)>;
 
-/// A callback run once when a modal dialog is dismissed; see [`Ui::open_modal`].  It receives
-/// the application state, a [`Ui`] handle, and the `Widget` that dismissed the dialog.
+/// A callback run when an action is triggered; see [`Engine::on_action`].
 type ActionCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>)>;
 
-type ModalCallback<S> = Box<dyn FnOnce(&mut S, &mut Ui<S>, WidgetId)>;
+/// A callback that receives the `Widget` that dismissed a modal dialog; see [`Ui::open_modal`].
+type DialogCallback<S> = Box<dyn FnOnce(&mut S, &mut Ui<S>, WidgetId)>;
+
+/// A callback run once when a modal dialog is dismissed.  It receives the application state, a
+/// [`Ui`] handle, and what dismissed the dialog.
+enum ModalCallback<S> {
+    /// Given to [`Ui::open_modal`]: receives the dismissing `Widget`.
+    Dialog(DialogCallback<S>),
+    /// Given to [`Ui::open_file_dialog`], whose chooser drawn by Pushrod is the dialog.
+    FileChooser(AnswerCallback<S>),
+}
 
 /// A callback run when the user asks to close the window; see [`Engine::on_close_request`].
 type CloseCallback<S> = Box<dyn FnMut(&mut S, &mut Ui<S>) -> CloseDecision>;
@@ -333,6 +345,7 @@ pub struct Ui<'a, S = ()> {
     posted: &'a mut Vec<Event>,
     timers: &'a mut TimerSchedule,
     modals: &'a mut Vec<(WidgetId, ModalCallback<S>)>,
+    file_dialogs: &'a mut FileDialogs<S>,
     resources: &'a Resources,
     actions: &'a mut Actions,
     bindings: &'a mut Bindings,
@@ -895,7 +908,146 @@ impl<'a, S> Ui<'a, S> {
         F: FnOnce(&mut S, &mut Ui<S>, WidgetId) + 'static,
     {
         self.widgets.open_modal(root)?;
-        self.modals.push((root, Box::new(callback)));
+        self.modals
+            .push((root, ModalCallback::Dialog(Box::new(callback))));
+
+        Ok(())
+    }
+
+    /// Returns which file chooser the application shows.  See
+    /// [`Engine::set_file_chooser_style`].
+    ///
+    /// # Returns
+    ///
+    /// The style.
+    pub fn file_chooser_style(&self) -> FileChooserStyle {
+        chosen_file_style(self.file_dialogs, self.app)
+    }
+
+    /// Chooses which file chooser the application shows from a callback, such as a settings
+    /// check box.  See [`Engine::set_file_chooser_style`].
+    ///
+    /// # Arguments
+    ///
+    /// * `style` - The style for the choosers opened from now on, in every window.
+    pub fn set_file_chooser_style(&mut self, style: FileChooserStyle) {
+        choose_file_style(self.file_dialogs, self.app, style);
+    }
+
+    /// Returns whether the operating system's own Open and Save dialogs can be shown here, for
+    /// offering [`FileChooserStyle::NativeWhereAvailable`] only where it makes a difference.
+    ///
+    /// # Returns
+    ///
+    /// `true` once the window's run loop has started with a backend that has them.
+    pub fn has_native_file_dialog(&self) -> bool {
+        self.file_dialogs.available
+    }
+
+    /// Opens a file chooser in the application's style: the operating system's dialog, or a
+    /// chooser drawn by Pushrod.  Widget libraries build their choosers on it; an application
+    /// normally calls `ui.file_chooser(..)` from `pushrod-widgets` instead.
+    ///
+    /// With [`FileChooserStyle::NativeWhereAvailable`], and a backend that has native dialogs,
+    /// `root` is hidden and the system's dialog opens once the current event's callbacks have
+    /// run.  The window waits until the user closes it.  If it can't be shown, a warning is
+    /// logged and `root` opens instead.  Otherwise `root` opens at once, like any dialog given to
+    /// [`Ui::open_modal`].
+    ///
+    /// Emits [`EngineEvent::FileChooserOpened`], and [`EngineEvent::FileChooserClosed`] after
+    /// `callback` has run.  If `root` is removed first, `callback` never runs.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The root `Widget` of the chooser drawn by Pushrod.
+    /// * `dialog` - What the operating system's dialog shows.
+    /// * `callback` - Runs once with the application state, a [`Ui`], and the answer.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the chooser is open or about to open.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Ui::open_modal`]; `callback` is dropped without running.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::file_dialog::{FileDialog, FileDialogAnswer};
+    /// use pushrod::geometry::size;
+    /// use pushrod::root_widget::RootWidget;
+    /// use std::path::PathBuf;
+    ///
+    /// let mut engine: Engine<Option<PathBuf>> = Engine::new(size(640, 480), 30);
+    /// let chooser = engine.add_widget(RootWidget::new(size(200, 100)));
+    ///
+    /// engine.on_start(move |_, ui| {
+    ///     let opened = ui.open_file_dialog(
+    ///         chooser,
+    ///         FileDialog::new(false, "."),
+    ///         |chosen, _ui, answer| {
+    ///             if let FileDialogAnswer::Native(path) = answer {
+    ///                 *chosen = path;
+    ///             }
+    ///         },
+    ///     );
+    ///
+    ///     assert!(opened.is_ok());
+    /// });
+    /// ```
+    pub fn open_file_dialog<F>(
+        &mut self,
+        root: WidgetId,
+        dialog: FileDialog,
+        callback: F,
+    ) -> Result<()>
+    where
+        F: FnOnce(&mut S, &mut Ui<S>, FileDialogAnswer) + 'static,
+    {
+        let native = self.file_dialogs.available
+            && self.file_chooser_style() == FileChooserStyle::NativeWhereAvailable;
+
+        // The window's root can't be a dialog; `open_modal` reports it.
+        if native
+            && root != crate::widget::ROOT_WIDGET_ID
+            && let Some(widget) = self.widgets.get_mut(root)
+        {
+            widget.set_hidden(true);
+            self.file_dialogs.pending.push_back(PendingDialog {
+                root,
+                dialog,
+                callback: Box::new(callback),
+            });
+        } else {
+            self.open_drawn_chooser(root, Box::new(callback))?;
+        }
+
+        self.widgets
+            .queue_event(Event::Engine(EngineEvent::FileChooserOpened { id: root }));
+
+        Ok(())
+    }
+
+    /// Opens a chooser drawn by Pushrod as a modal dialog.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The chooser's root `Widget`.
+    /// * `callback` - Runs once when the chooser is dismissed.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the chooser is open.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Ui::open_modal`].
+    fn open_drawn_chooser(&mut self, root: WidgetId, callback: AnswerCallback<S>) -> Result<()> {
+        self.widgets.open_modal(root)?;
+        self.modals
+            .push((root, ModalCallback::FileChooser(callback)));
 
         Ok(())
     }
@@ -1496,6 +1648,40 @@ fn change_string(
     true
 }
 
+/// Returns the file chooser style in use.
+///
+/// # Arguments
+///
+/// * `dialogs` - The window's file dialog state.
+/// * `app` - The application the window belongs to, if any; its choice counts for every window.
+///
+/// # Returns
+///
+/// The style; [`FileChooserStyle::Pushrod`] until the application chooses one.
+fn chosen_file_style<S>(dialogs: &FileDialogs<S>, app: Option<&AppLink<S>>) -> FileChooserStyle {
+    app.map_or(dialogs.style, |app| app.borrow().file_chooser_style)
+        .unwrap_or_default()
+}
+
+/// Chooses the file chooser style, for every window of the application.
+///
+/// # Arguments
+///
+/// * `dialogs` - The window's file dialog state.
+/// * `app` - The application the window belongs to, if any.
+/// * `style` - The style.
+fn choose_file_style<S>(
+    dialogs: &mut FileDialogs<S>,
+    app: Option<&AppLink<S>>,
+    style: FileChooserStyle,
+) {
+    dialogs.style = Some(style);
+
+    if let Some(app) = app {
+        app.borrow_mut().file_chooser_style = Some(style);
+    }
+}
+
 /// The run loop: owns the window's widget tree, routes input to `Widget`s, calls the application's
 /// callbacks, and draws.
 ///
@@ -1549,6 +1735,8 @@ pub struct Engine<S = ()> {
     minimum_size: Option<Size>,
     /// The dismissal callbacks of the open modal dialogs, by dialog root, first opened first.
     modal_callbacks: Vec<(WidgetId, ModalCallback<S>)>,
+    /// The file chooser style, and the native file dialogs waiting to be shown.
+    file_dialogs: FileDialogs<S>,
     /// The resource sets the application loaded.
     resources: Resources,
     /// The registered actions, their groups, and the controls bound to them.
@@ -1679,6 +1867,7 @@ impl<S> Engine<S> {
             scale_factor: 1.0,
             minimum_size: None,
             modal_callbacks: Vec::new(),
+            file_dialogs: FileDialogs::default(),
             resources: Resources::new(),
             actions: Actions::default(),
             custom_checks: crate::form::validation::CustomChecks::new(),
@@ -2340,6 +2529,7 @@ impl<S> Engine<S> {
                 posted: &mut self.posted,
                 timers: &mut self.timers,
                 modals: &mut self.modal_callbacks,
+                file_dialogs: &mut self.file_dialogs,
                 resources: &self.resources,
                 actions: &mut self.actions,
                 bindings: &mut self.bindings,
@@ -2380,6 +2570,7 @@ impl<S> Engine<S> {
             posted: &mut self.posted,
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
+            file_dialogs: &mut self.file_dialogs,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -4478,6 +4669,104 @@ impl<S> Engine<S> {
         self.widget_cache.text_scale_percent()
     }
 
+    /// Chooses which file chooser the application shows: Pushrod's own, the default, or the
+    /// operating system's where the backend has one.  See the
+    /// [`file_dialog`](crate::file_dialog) module.
+    ///
+    /// The style belongs to the application, so it counts for all of its windows.  It applies to
+    /// the choosers opened from now on; the code that opens them stays the same.
+    ///
+    /// # Arguments
+    ///
+    /// * `style` - The style.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::engine::Engine;
+    /// use pushrod::file_dialog::FileChooserStyle;
+    /// use pushrod::geometry::size;
+    ///
+    /// let mut engine: Engine = Engine::new(size(400, 300), 30);
+    ///
+    /// // The system's dialogs on Windows and macOS, and Pushrod's chooser everywhere else.
+    /// engine.set_file_chooser_style(FileChooserStyle::NativeWhereAvailable);
+    /// ```
+    pub fn set_file_chooser_style(&mut self, style: FileChooserStyle) {
+        choose_file_style(&mut self.file_dialogs, self.app.as_ref(), style);
+    }
+
+    /// Returns which file chooser the application shows.  See
+    /// [`Engine::set_file_chooser_style`].
+    ///
+    /// # Returns
+    ///
+    /// The style.
+    pub fn file_chooser_style(&self) -> FileChooserStyle {
+        chosen_file_style(&self.file_dialogs, self.app.as_ref())
+    }
+
+    /// Shows the next native file dialog the callbacks asked for, and gives its answer to its
+    /// callback.  The window is drawn first, because it can't be while the dialog is open.  A
+    /// dialog that can't be shown is replaced by Pushrod's own chooser.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that shows the dialog.
+    /// * `state` - The application state passed to the callback.
+    ///
+    /// # Returns
+    ///
+    /// `true` if one was waiting, so there may be events to deliver and another dialog.
+    pub(crate) fn show_file_dialog(&mut self, backend: &mut dyn Backend, state: &mut S) -> bool {
+        if !self.running {
+            return false;
+        }
+
+        let Some(PendingDialog {
+            root,
+            dialog,
+            callback,
+        }) = self.file_dialogs.pending.pop_front()
+        else {
+            return false;
+        };
+
+        // As with a modal dialog, nobody waits for a chooser that was removed.
+        if self.widget_cache.get(root).is_none() {
+            return true;
+        }
+
+        if self.widget_cache.draw_loop(backend) {
+            backend.present();
+        }
+
+        match backend.show_file_dialog(&dialog) {
+            Ok(path) => {
+                callback(state, &mut self.ui(), FileDialogAnswer::Native(path));
+                self.queue_engine_event(EngineEvent::FileChooserClosed { id: root });
+            }
+            Err(error) => {
+                log::warn!(
+                    "[Engine::show_file_dialog] Could not open the native file dialog, so Pushrod's is used: {error}"
+                );
+
+                // The chooser may have put off work, such as reading a folder, until now.
+                if let Some(widget) = self.widget_cache.get_mut(root) {
+                    widget.request_arrange_parts();
+                }
+
+                if let Err(error) = self.ui().open_drawn_chooser(root, callback) {
+                    log::warn!(
+                        "[Engine::show_file_dialog] Could not open Pushrod's file chooser: {error}"
+                    );
+                }
+            }
+        }
+
+        true
+    }
+
     /// Reads the operating system's display preferences from the backend when a run loop
     /// starts, and has it watch for changes, unless the application follows none.
     ///
@@ -4885,6 +5174,7 @@ impl<S> Engine<S> {
             posted: &mut self.posted,
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
+            file_dialogs: &mut self.file_dialogs,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -5063,6 +5353,7 @@ impl<S> Engine<S> {
                     posted: &mut self.posted,
                     timers: &mut self.timers,
                     modals: &mut self.modal_callbacks,
+                    file_dialogs: &mut self.file_dialogs,
                     resources: &self.resources,
                     actions: &mut self.actions,
                     bindings: &mut self.bindings,
@@ -5101,6 +5392,7 @@ impl<S> Engine<S> {
                     posted: &mut self.posted,
                     timers: &mut self.timers,
                     modals: &mut self.modal_callbacks,
+                    file_dialogs: &mut self.file_dialogs,
                     resources: &self.resources,
                     actions: &mut self.actions,
                     bindings: &mut self.bindings,
@@ -5112,7 +5404,13 @@ impl<S> Engine<S> {
                     app: self.app.as_ref(),
                 };
 
-                callback(state, &mut ui, *dismissed_by);
+                match callback {
+                    ModalCallback::Dialog(callback) => callback(state, &mut ui, *dismissed_by),
+                    ModalCallback::FileChooser(callback) => {
+                        callback(state, &mut ui, FileDialogAnswer::Dismissed(*dismissed_by));
+                        self.queue_engine_event(EngineEvent::FileChooserClosed { id: *root });
+                    }
+                }
             }
             Event::Engine(EngineEvent::WidgetRemoved { id, .. }) => {
                 self.modal_callbacks.retain(|(root, _)| root != id);
@@ -5161,6 +5459,7 @@ impl<S> Engine<S> {
             posted: &mut self.posted,
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
+            file_dialogs: &mut self.file_dialogs,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -5695,6 +5994,7 @@ impl<S> Engine<S> {
             posted: &mut self.posted,
             timers: &mut self.timers,
             modals: &mut self.modal_callbacks,
+            file_dialogs: &mut self.file_dialogs,
             resources: &self.resources,
             actions: &mut self.actions,
             bindings: &mut self.bindings,
@@ -5896,6 +6196,7 @@ impl<S> Engine<S> {
         }
 
         self.adopt_system_preferences(backend);
+        self.file_dialogs.available = backend.has_native_file_dialog();
         self.start(state);
         self.restore_at_start();
         self.widget_cache.invalidate_all();
@@ -5917,6 +6218,20 @@ impl<S> Engine<S> {
         self.sync_backend(backend, applied);
         self.custom_budget = MAX_CUSTOM_EVENTS_PER_FRAME;
         self.flush_pending(state);
+        self.answer_file_dialogs(backend, state);
+    }
+
+    /// Shows the waiting native file dialogs, then delivers the events that caused.  A callback
+    /// may ask for another dialog, so it goes on until none is waiting.
+    ///
+    /// # Arguments
+    ///
+    /// * `backend` - The backend that shows the dialogs.
+    /// * `state` - The application state passed to the callbacks.
+    fn answer_file_dialogs(&mut self, backend: &mut dyn Backend, state: &mut S) {
+        while self.show_file_dialog(backend, state) {
+            self.flush_pending(state);
+        }
     }
 
     /// Returns how long the loop may block waiting for input.
@@ -5978,6 +6293,7 @@ impl<S> Engine<S> {
             self.flush_clipboard(backend);
             self.flush_pending(state);
             self.flush_open_url(backend);
+            self.answer_file_dialogs(backend, state);
         }
     }
 
@@ -6042,6 +6358,11 @@ impl<S> Engine<S> {
     ///
     /// * `app` - The application's shared window list.
     pub(crate) fn join_app(&mut self, app: AppLink<S>) {
+        // A style chosen before the window opened counts for the whole application.
+        if let Some(style) = self.file_dialogs.style {
+            app.borrow_mut().file_chooser_style = Some(style);
+        }
+
         self.app = Some(app);
     }
 
@@ -6260,6 +6581,7 @@ impl<S> Engine<S> {
         self.adopt_backend_scale(backend.as_ref());
         self.adopt_system_locale(backend.as_ref());
         self.adopt_system_preferences(backend.as_mut());
+        self.file_dialogs.available = backend.has_native_file_dialog();
 
         EventLoop {
             backend,
@@ -6329,6 +6651,12 @@ impl<S> Engine<S> {
 
                 self.release_secure_input(events.backend.as_mut());
                 return None;
+            }
+
+            if let Some(state) = state.as_deref_mut()
+                && self.show_file_dialog(events.backend.as_mut(), state)
+            {
+                continue;
             }
 
             self.sync_backend(events.backend.as_mut(), &mut events.applied_mask);
@@ -6455,6 +6783,11 @@ impl<S> Engine<S> {
             if !drained.is_empty() {
                 queue.pending.extend(drained);
                 continue;
+            }
+
+            // A native file dialog opens before the input that follows the click asking for it.
+            if state.is_some() && !self.file_dialogs.pending.is_empty() {
+                return None;
             }
 
             let raw = queue.raw.pop_front()?;

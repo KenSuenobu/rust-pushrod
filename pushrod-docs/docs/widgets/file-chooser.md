@@ -1,12 +1,12 @@
 ---
 sidebar_position: 18.98
 title: File Chooser
-description: A modal Open or Save dialog drawn by Pushrod, with a folder field, a filter, a file list, and a completion closure that gets the chosen path or None.
+description: A modal Open or Save dialog drawn by Pushrod, with a folder field, a filter, a file list, and a completion closure that gets the chosen path or None. Optionally, the system's own dialogs on Windows and macOS.
 ---
 
 # File Chooser
 
-`FileChooser` (module `pushrod_widgets::file_chooser`): a modal dialog for choosing a file to open or a name to save under. Pushrod draws it from its own widgets, so it looks the same on every platform; the operating system's dialog is never used. `ui.file_chooser(..)` builds it, opens it as a [modal dialog](../forms/modal-dialogs.md), and removes it when it closes. A completion closure then gets `Some(path)`, or `None` if the user cancelled.
+`FileChooser` (module `pushrod_widgets::file_chooser`): a modal dialog for choosing a file to open or a name to save under. Pushrod draws it from its own widgets, so it looks the same on every platform. An application can opt in to the [system's own dialogs](#native-chooser-on-windows-and-macos) on Windows and macOS. `ui.file_chooser(..)` builds it, opens it as a [modal dialog](../forms/modal-dialogs.md), and removes it when it closes. A completion closure then gets `Some(path)`, or `None` if the user cancelled.
 
 The file chooser is a [composite widget](../guides/composite-widgets.md): its fields are [Text Fields](text-field.md), its list is a [List View](list-view.md), and its buttons are [Buttons](button.md), so each can be retrieved and restyled.
 
@@ -126,6 +126,50 @@ pub fn follow_new_folder(ui: &mut Ui<Option<PathBuf>>, event: &Event) {
 }
 ```
 
+## Native chooser on Windows and macOS
+
+Pushrod's chooser is the default on every platform. An application whose users expect the system's Open and Save dialogs (with iCloud, OneDrive, and network locations), or that runs in a sandbox, can opt in to them:
+
+```rust checked title="src/native.rs"
+use pushrod::engine::Engine;
+use pushrod::file_dialog::FileChooserStyle;
+
+/// Shows the system's dialogs on Windows and macOS, and Pushrod's chooser everywhere else.
+pub fn use_native_dialogs<S>(engine: &mut Engine<S>) {
+    engine.set_file_chooser_style(FileChooserStyle::NativeWhereAvailable);
+}
+```
+
+Nothing else changes: `ui.file_chooser(..)` takes the same arguments, and the completion closure gets the same `Some(path)` or `None`. The style counts for every window of the application. A callback can change it with `ui.set_file_chooser_style(..)`, for example from a settings page, and `ui.has_native_file_dialog()` tells whether the choice makes a difference here.
+
+| Platform and backend | `Pushrod` (default) | `NativeWhereAvailable` |
+|---|---|---|
+| Windows, `pushrod-sdl2` | Pushrod's chooser | The system's dialogs (`IFileOpenDialog`, `IFileSaveDialog`) |
+| macOS, `pushrod-sdl2` | Pushrod's chooser | The system's panels (`NSOpenPanel`, `NSSavePanel`), as a sheet of the window |
+| Linux, the BSDs, the browser, and every other system | Pushrod's chooser | Pushrod's chooser; no desktop portal, GTK, or Qt dialog is used |
+| Any platform, `pushrod-sdl3` | Pushrod's chooser | Pushrod's chooser |
+
+```mermaid
+flowchart TD
+    A["ui.file_chooser(..)"] --> S{Style}
+    S -->|Pushrod| P[Pushrod's chooser]
+    S -->|NativeWhereAvailable| B{Does the backend have native dialogs?}
+    B -->|no| P
+    B -->|yes| N[The system's dialog]
+    N -->|could not open| W[A warning is logged] --> P
+    N -->|a file, or cancelled| C[Completion closure]
+    P -->|a file, or cancelled| C
+```
+
+What to know about the native dialogs:
+
+- **They open once the current callbacks have returned,** and the window waits until the user closes them: timers, animations, and the application's other windows stand still.
+- **The start folder and the filter are passed on.** Windows offers the filter as the file type. The macOS Open panel grays out files that don't match; its Save panel has no filter.
+- **Overwriting.** The macOS Save panel asks before replacing a file, and an application can't turn that off. The Windows dialog doesn't ask, like Pushrod's chooser, so the application still decides.
+- **Parts belong to Pushrod's chooser.** Restyling parts, `add_button`, and `add_filter_choice` have no effect on a native dialog. The calls are harmless, and they do show if the native dialog can't open and Pushrod's chooser takes its place.
+
+To try it, run the [Showcase](../guides/showcase.md) on Windows or macOS (`cargo run -p pushrod-showcase`), open the **File Chooser** page, and tick **Use the system's dialogs**.
+
 ## Methods
 
 | Method | Does |
@@ -154,7 +198,7 @@ Every widget also has the methods of the `Widget` trait: `get_id`, `get_parent`,
 |---|---|---|
 | (completion) | The default button chooses a file, or `Cancel` | The completion closure `FnOnce(&mut S, &mut Ui<S>, Option<PathBuf>)` |
 
-The chooser emits no event of its own. Its parts emit theirs (`SelectionChanged` from the list, `TextChanged` from the fields, `Clicked` from the buttons), and opening and closing it emits the [engine events](../events/engine-events.md) of any modal dialog: `ModalOpened`, `DialogDismissRequested`, `ModalClosed`, and `WidgetRemoved`. Like every widget it can also receive application-defined custom events in `handle_event`.
+The chooser emits no event of its own. Its parts emit theirs (`SelectionChanged` from the list, `TextChanged` from the fields, `Clicked` from the buttons), and opening and closing it emits the [engine events](../events/engine-events.md) of any modal dialog: `ModalOpened`, `DialogDismissRequested`, `ModalClosed`, and `WidgetRemoved`. `FileChooserOpened { id }` and `FileChooserClosed { id }` are emitted as well, also when a [native dialog](#native-chooser-on-windows-and-macos) is shown. Like every widget it can also receive application-defined custom events in `handle_event`.
 
 ## Parts
 

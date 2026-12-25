@@ -39,6 +39,10 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn redo(&mut self, state: &mut S) -> bool`: Redoes the last undone command.
 - `fn clear_undo(&mut self)`: Forgets all undo and redo history.
 - `fn open_modal<F>(&mut self, root: WidgetId, callback: F) -> Result<()> where F: FnOnce(&mut S, &mut Ui<S>, WidgetId) + 'static,`: Opens a modal dialog and runs `callback` once when it is dismissed.
+- `fn file_chooser_style(&self) -> FileChooserStyle`: Returns which file chooser the application shows.
+- `fn set_file_chooser_style(&mut self, style: FileChooserStyle)`: Chooses which file chooser the application shows from a callback, such as a settings check box.
+- `fn has_native_file_dialog(&self) -> bool`: Returns whether the operating system's own Open and Save dialogs can be shown here, for offering `FileChooserStyle::NativeWhereAvailable` only where it makes a difference.
+- `fn open_file_dialog<F>(&mut self, root: WidgetId, dialog: FileDialog, callback: F) -> Result<()> where F: FnOnce(&mut S, &mut Ui<S>, FileDialogAnswer) + 'static,`: Opens a file chooser in the application's style: the operating system's dialog, or a chooser drawn by Pushrod.
 - `fn open_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()>`: Opens a pop-up such as a menu: shows it in the overlay layer above every other `Widget` and sends it the keys until it closes.
 - `fn open_modal_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()>`: Opens a modal pop-up: like `Ui::open_popup`, but the rest of the window is blocked until it closes, and an outside press does not close it.
 - `fn open_passive_popup(&mut self, popup: WidgetId, owner: WidgetId) -> Result<()>`: Opens a pop-up that takes no keys: like `Ui::open_popup`, but the focused `Widget` keeps receiving them, as a text field does above a list of suggestions.

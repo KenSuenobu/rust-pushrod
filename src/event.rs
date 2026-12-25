@@ -503,6 +503,10 @@ pub enum EngineEventKind {
     DesignChanged,
     /// See [`EngineEvent::PreferencesChanged`].
     PreferencesChanged,
+    /// See [`EngineEvent::FileChooserOpened`].
+    FileChooserOpened,
+    /// See [`EngineEvent::FileChooserClosed`].
+    FileChooserClosed,
     /// See [`EngineEvent::DragMoved`].
     // Kept after the variants published before it, so they keep their discriminants.
     DragMoved,
@@ -1197,6 +1201,20 @@ pub enum EngineEvent {
         /// The whole new reading.
         preferences: crate::preferences::SystemPreferences,
     },
+    /// A file chooser opened, whether Pushrod's own or the operating system's (see
+    /// [`FileChooserStyle`](crate::file_dialog::FileChooserStyle)).
+    FileChooserOpened {
+        /// The root `Widget` of Pushrod's chooser.  It stays hidden while the operating
+        /// system's dialog is shown.
+        id: WidgetId,
+    },
+    /// A file chooser closed, because a file was chosen or the user cancelled.  The callback that
+    /// receives the path has already run.
+    FileChooserClosed {
+        /// The root `Widget` of Pushrod's chooser, as in [`EngineEvent::FileChooserOpened`].  It
+        /// may have been removed from the window since.
+        id: WidgetId,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1314,6 +1332,8 @@ impl EngineEvent {
             EngineEvent::DesignSelectionChanged { .. } => EngineEventKind::DesignSelectionChanged,
             EngineEvent::DesignChanged { .. } => EngineEventKind::DesignChanged,
             EngineEvent::PreferencesChanged { .. } => EngineEventKind::PreferencesChanged,
+            EngineEvent::FileChooserOpened { .. } => EngineEventKind::FileChooserOpened,
+            EngineEvent::FileChooserClosed { .. } => EngineEventKind::FileChooserClosed,
         }
     }
 }

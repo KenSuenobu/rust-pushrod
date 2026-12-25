@@ -540,6 +540,9 @@ impl<S, W: WindowSystem> WindowSet<S, W> {
             let mut waiting = false;
 
             for window in &mut self.windows {
+                waiting |= window
+                    .engine
+                    .show_file_dialog(&mut window.backend, &mut self.state);
                 window
                     .engine
                     .draw_frame(&mut window.backend, &mut window.applied_mask);

@@ -81,6 +81,22 @@ pub fn matches_pattern(name: &str, pattern: &str) -> bool {
     pattern[p..].iter().all(|c| *c == '*')
 }
 
+/// Splits a filter into its patterns.
+///
+/// # Arguments
+///
+/// * `filter` - The filter text; see [`matches_filter`].
+///
+/// # Returns
+///
+/// The patterns without the space around them, leaving out empty ones.
+pub(super) fn patterns(filter: &str) -> impl Iterator<Item = &str> {
+    filter
+        .split([',', ';'])
+        .map(str::trim)
+        .filter(|pattern| !pattern.is_empty())
+}
+
 /// Returns whether a name passes a filter: a list of patterns separated by commas or
 /// semicolons, such as `*.png, *.bmp`.  An empty filter passes every name.
 ///
@@ -93,11 +109,7 @@ pub fn matches_pattern(name: &str, pattern: &str) -> bool {
 ///
 /// `true` if the filter is empty or the name matches any of its patterns.
 pub fn matches_filter(name: &str, filter: &str) -> bool {
-    let mut patterns = filter
-        .split([',', ';'])
-        .map(str::trim)
-        .filter(|pattern| !pattern.is_empty())
-        .peekable();
+    let mut patterns = patterns(filter).peekable();
 
     patterns.peek().is_none() || patterns.any(|pattern| matches_pattern(name, pattern))
 }

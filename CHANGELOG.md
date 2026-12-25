@@ -15,6 +15,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#488] Applications can opt in to the system's Open and Save dialogs on Windows and macOS (`pushrod-sdl2`) with `Engine::set_file_chooser_style`; Pushrod's chooser stays the default [kenji]
+- [#488] Engine events `FileChooserOpened` and `FileChooserClosed` [kenji]
+
 ### Examples, tests, and CI
 
 - [0] The new-project backend test reads `PUSHROD_VERSION` instead of a fixed version, so a release no longer breaks it [kenji]

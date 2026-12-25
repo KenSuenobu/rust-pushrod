@@ -15,7 +15,8 @@
 //! # File Chooser
 //!
 //! A modal dialog for choosing a file to open or a name to save under, drawn by Pushrod so it
-//! looks the same on every platform.  The operating system's own dialog is never used.
+//! looks the same on every platform.  An application may opt in to the operating system's own
+//! dialogs instead (see [Native dialogs](#native-dialogs)).
 //!
 //! [`FileChooserExt::file_chooser`] builds a [`FileChooser`] from existing `Widget`s, centers it
 //! in the window, and opens it as a modal dialog ([`Ui::open_modal`]).  When it closes it is
@@ -69,6 +70,18 @@
 //! [`FileChooser::add_button`] adds a button at the lower left (for example `New Folder`), and
 //! [`FileChooser::add_filter_choice`] adds a button beside the Filter field that puts its
 //! pattern in the field.
+//!
+//! # Native dialogs
+//!
+//! With `engine.set_file_chooser_style(FileChooserStyle::NativeWhereAvailable)` (see
+//! [`pushrod::file_dialog`]), `ui.file_chooser(..)` shows the system's Open or Save dialog on
+//! Windows and macOS, with the same folder, filter, and completion closure.  Every other system,
+//! and every backend without native dialogs, still shows Pushrod's chooser.
+//!
+//! The parts belong to Pushrod's chooser: while a native dialog is shown they exist but are
+//! hidden, so restyling them, [`FileChooser::add_button`], and
+//! [`FileChooser::add_filter_choice`] have no visible effect.  They show if the native dialog
+//! can't open and Pushrod's chooser takes its place.
 
 pub mod listing;
 
@@ -78,7 +91,7 @@ use crate::list_view::{ListView, VecModel};
 use crate::strings;
 use crate::text::Text;
 use crate::text_field::TextField;
-use listing::{Entry, PARENT, list_folder};
+use listing::{Entry, PARENT, list_folder, patterns};
 use pushrod::accessibility::{AccessInfo, Role};
 use pushrod::cache::WidgetCache;
 use pushrod::color::Color;
@@ -86,6 +99,7 @@ use pushrod::composite::{Composite, PartList, PartsBuilder, TypedParts};
 use pushrod::engine::Ui;
 use pushrod::error::{Error, Result};
 use pushrod::event::{EngineEvent, Event, EventCtx};
+use pushrod::file_dialog::{FileChooserStyle, FileDialog, FileDialogAnswer};
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::MouseButton;
 use pushrod::locale::Locale;
@@ -285,6 +299,10 @@ pub struct FileChooser {
     result: Option<PathBuf>,
     /// Whether the locale changed, so the parts showing Pushrod's own text are written again.
     relabel: bool,
+    /// Whether the operating system's dialog is shown in the chooser's place.  Until the chooser
+    /// is shown after all, it doesn't read the folder: on macOS that could ask the user for
+    /// permission.
+    replaced: bool,
 }
 
 impl Widget for FileChooser {
@@ -495,7 +513,10 @@ impl Composite for FileChooser {
             self.relabel_parts(cache);
         }
 
-        if !self.listed && !self.parts.is_empty() {
+        // Shown after all: the operating system's dialog could not open.
+        self.replaced &= self.is_hidden();
+
+        if !self.listed && !self.replaced && !self.parts.is_empty() {
             self.listed = true;
             self.refresh(cache);
         }
@@ -652,6 +673,7 @@ impl FileChooser {
             listed: false,
             result: None,
             relabel: false,
+            replaced: false,
         };
 
         chooser.set_color(CHOOSER_COLOR);
@@ -733,6 +755,17 @@ impl FileChooser {
     /// `Cancel`.
     pub fn result(&self) -> Option<&Path> {
         self.result.as_deref()
+    }
+
+    /// Hides the chooser while the operating system's dialog is shown in its place.
+    ///
+    /// # Returns
+    ///
+    /// The chooser, for chaining.
+    fn replaced_by_native(mut self) -> Self {
+        self.set_hidden(true);
+        self.replaced = true;
+        self
     }
 
     /// Adds a button to the bottom row, at the lower left (for example `New Folder`).  It does
@@ -1178,9 +1211,14 @@ pub trait FileChooserExt<S>: crate::sealed::Sealed {
     /// button (or Return, or a double-click on a file) chose a file, or `None` for `Cancel` or
     /// Escape.  `completion` does not run if the chooser is removed another way.
     ///
+    /// If the application chose the native style and the system has a dialog, that is shown
+    /// instead, once the current callbacks have returned; see the
+    /// [module documentation](self#native-dialogs).  `completion` runs the same way.
+    ///
     /// Building and closing it emits the usual engine events: `WidgetAdded` for the chooser and
-    /// each part, `PartsArranged`, `ModalOpened`, `DialogDismissRequested`, `ModalClosed`, and
-    /// `WidgetRemoved`.
+    /// each part, `PartsArranged`, `ModalOpened`, `FileChooserOpened`, `DialogDismissRequested`,
+    /// `ModalClosed`, `WidgetRemoved`, and `FileChooserClosed`.  A native dialog leaves out
+    /// `ModalOpened`, `DialogDismissRequested`, and `ModalClosed`.
     ///
     /// # Arguments
     ///
@@ -1249,7 +1287,22 @@ impl<S> FileChooserExt<S> for Ui<'_, S> {
     where
         F: FnOnce(&mut S, &mut Ui<S>, Option<PathBuf>) + 'static,
     {
-        let widget = FileChooser::new(mode, start).filter(filter);
+        let start = start.as_ref();
+        let mut widget = FileChooser::new(mode, start).filter(filter);
+
+        if self.has_native_file_dialog()
+            && self.file_chooser_style() == FileChooserStyle::NativeWhereAvailable
+        {
+            widget = widget.replaced_by_native();
+        }
+
+        // Not the chooser's own folder: Windows' dialogs refuse the `\\?\` paths that
+        // `canonicalize` returns.
+        let folder = std::path::absolute(start).unwrap_or_else(|_| start.to_path_buf());
+        let mut dialog = FileDialog::new(mode == FileChooserMode::Save, folder);
+
+        dialog.patterns = patterns(filter).map(str::to_string).collect();
+
         let id = self.widgets().add_child(ROOT_WIDGET_ID, Box::new(widget));
         let parts = self
             .get::<FileChooser>(id)
@@ -1262,13 +1315,16 @@ impl<S> FileChooserExt<S> for Ui<'_, S> {
                 buttons: Vec::new(),
             });
 
-        let opened = self.open_modal(id, move |state, ui, dismissed_by| {
-            // Only the default button carries a result; Cancel leaves it out.
-            let path = ui.get::<FileChooser>(id).and_then(|chooser| {
-                let by_default = chooser.parts.list(BUTTON_LIST).first() == Some(&dismissed_by);
-
-                chooser.result.clone().filter(|_| by_default)
-            });
+        let opened = self.open_file_dialog(id, dialog, move |state, ui, answer| {
+            let path = match answer {
+                FileDialogAnswer::Native(path) => path,
+                // Only the default button carries a result; Cancel leaves it out.
+                FileDialogAnswer::Dismissed(by) => ui
+                    .get::<FileChooser>(id)
+                    .filter(|chooser| chooser.parts.list(BUTTON_LIST).first() == Some(&by))
+                    .and_then(|chooser| chooser.result.clone()),
+                _ => None,
+            };
 
             // The chooser was built for this one use; it is closed, so take it out of the window.
             let _ = ui.widgets().remove(id);
