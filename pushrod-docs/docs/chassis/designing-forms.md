@@ -252,10 +252,11 @@ Grid, Stack, and Flow layouts are planned for a later release.
 
 ### Giving a container a layout
 
-There are two ways:
+There are three ways:
 
 - **Drag Column, Row, or Form** from the **Layouts** section of the palette onto the form. It is a panel with that layout, named `Column1`, `Row1`, or `Form1`, and you can drop widgets into it at once, even while it is empty.
 - **Choose Form ▸ Column Layout, Row Layout, or Form Layout** to give a layout to the selected group box, frame, or panel, or to the form itself when nothing is selected. **Form ▸ No Layout** takes the layout away and leaves every widget exactly where the layout put it.
+- **Choose Form ▸ Suggest a Layout** to put widgets that have fixed positions in rows and columns where they already line up (see [Suggest a layout](./import-forms.md#suggest-a-layout)).
 
 Each change is one undo step, written to the resource file at once.
 

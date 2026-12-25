@@ -5,7 +5,9 @@ use std::fs;
 use std::path::Path;
 
 use chassis::Project;
-use chassis::cli::{Problem, ProblemKind, check, generate, render, run};
+use chassis::cli::{
+    EXIT_FAILURE, EXIT_OK, EXIT_PROBLEMS, Problem, ProblemKind, check, generate, render, run,
+};
 use pushrod::form::{FormFile, ObjectRecord, SymbolKind};
 use pushrod::registry::WidgetRegistry;
 use tempfile::TempDir;
@@ -260,4 +262,124 @@ fn mcp_stdio_names_the_project_for_the_window_to_open() {
 
     assert_eq!(code, 2);
     assert!(err.contains("opens the Chassis window"), "{err}");
+}
+
+/// An outline with one form of a name.
+fn outline(name: &str) -> String {
+    format!(
+        r#"{{"forms": [{{"name": "{name}", "width": 200, "height": 100, "widgets": [
+            {{"type": "button", "name": "Go", "x": 10, "y": 10, "width": 80, "height": 24,
+              "properties": {{"text": "Go", "glow": 3}},
+              "events": {{"click": {{"code": "go()"}}}}}}]}}]}}"#
+    )
+}
+
+/// A new project, with a folder of files to import beside it.
+fn import_project() -> (TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let dir = TempDir::new().unwrap();
+    let (project, forms) = (dir.path().join("club"), dir.path().join("forms"));
+
+    chassis::project::new_project(&project, &registry()).unwrap();
+    fs::create_dir(&forms).unwrap();
+
+    (dir, project, forms)
+}
+
+#[test]
+fn import_adds_a_form_and_prints_the_report() {
+    let (_dir, project, forms) = import_project();
+    let source = forms.join("order.form.json");
+
+    fs::write(&source, outline("Order")).unwrap();
+
+    let args = [
+        "chassis",
+        "import",
+        source.to_str().unwrap(),
+        project.to_str().unwrap(),
+    ];
+    let (code, out, err) = cli(&args);
+
+    assert_eq!((code, err.as_str()), (EXIT_OK, ""));
+
+    for line in [
+        "order.form.json: 2 brought across, 0 changed, 1 not supported",
+        "    Go: button is a button, with text; a handler for click",
+        "    Go: glow = 3",
+    ] {
+        assert!(out.contains(line), "{out}");
+    }
+
+    // The project is whole: the form, its handler, and the generated code.
+    assert!(problems(&project).is_empty());
+    assert!(
+        fs::read_to_string(project.join("src/forms/order.rs"))
+            .unwrap()
+            .contains("//     go()\npub fn on_go_clicked(")
+    );
+
+    // Again: the form's name is taken, so it gets another.
+    let (code, out, _) = cli(&args);
+
+    assert_eq!(code, EXIT_OK);
+    assert!(out.contains("Order_2: the form was named \"Order\""));
+    assert!(problems(&project).is_empty());
+}
+
+#[test]
+fn import_takes_a_folder_and_goes_on_past_damaged_files() {
+    let (_dir, project, forms) = import_project();
+
+    fs::create_dir(forms.join("more")).unwrap();
+    fs::write(forms.join("a.form.json"), outline("First")).unwrap();
+    fs::write(forms.join("b.form.json"), "{ damaged").unwrap();
+    fs::write(forms.join("more/c.form.json"), outline("Second")).unwrap();
+
+    let args = [
+        "chassis",
+        "import",
+        forms.to_str().unwrap(),
+        project.to_str().unwrap(),
+    ];
+    let (code, out, err) = cli(&args);
+
+    assert_eq!(code, EXIT_PROBLEMS);
+    assert!(err.starts_with("b.form.json: it is damaged: "), "{err}");
+    assert!(out.contains("First: the form") && out.contains("Second: the form"));
+
+    let names: Vec<String> = Project::load(&project)
+        .unwrap()
+        .forms()
+        .iter()
+        .map(|f| f.name.clone())
+        .collect();
+
+    assert_eq!(names, ["MainWindow", "First", "Second"]);
+    assert!(problems(&project).is_empty());
+}
+
+#[test]
+fn import_with_nothing_to_import_changes_nothing() {
+    let (_dir, project, forms) = import_project();
+    let resources = project.join("club.prsc");
+    let before = fs::read(&resources).unwrap();
+    let import = |source: &Path| {
+        cli(&[
+            "chassis",
+            "import",
+            source.to_str().unwrap(),
+            project.to_str().unwrap(),
+        ])
+    };
+    let (code, _, err) = import(&forms);
+
+    assert_eq!(code, EXIT_FAILURE);
+    assert!(err.contains("no file to import (*.form.json)"), "{err}");
+
+    let damaged = forms.join("b.form.json");
+
+    fs::write(&damaged, "{").unwrap();
+    assert_eq!(import(&damaged).0, EXIT_FAILURE);
+    assert_eq!(import(&forms.join("gone.form.json")).0, EXIT_FAILURE);
+    assert_eq!(fs::read(&resources).unwrap(), before);
 }

@@ -32,6 +32,7 @@ pub mod commands;
 pub mod designer;
 pub mod editor_tabs;
 pub mod editors;
+pub mod import;
 pub mod inspector;
 pub mod name_prompt;
 pub mod output_panel;

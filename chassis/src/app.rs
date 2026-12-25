@@ -147,6 +147,7 @@ use crate::designer::sample_data;
 use crate::designer::selection::{self, InspectorIds};
 use crate::designer::snap;
 use crate::designer::structure::{self, TabOrderState};
+use crate::designer::suggest_layout;
 use crate::designer::surface::{self, DesignSurface, SurfaceIds};
 use crate::editor_tabs::{self, EditorTabIds, EditorTabs};
 use crate::editors::files::{self, FilesEditor, FilesEditorIds};
@@ -155,6 +156,7 @@ use crate::editors::images::{self, ImagesEditor, ImagesEditorIds};
 use crate::editors::menus::{self, MenusEditor, MenusEditorIds};
 use crate::editors::strings::{self, StringsEditor, StringsEditorIds};
 use crate::editors::table;
+use crate::import::dialog::{self as import_dialog, ImportIds};
 use crate::inspector;
 use crate::inspector::action_dialog::{self, ActionDialogIds, ActionDialogState};
 use crate::inspector::bind_dialog::{self, BindDialogIds, BindDialogState};
@@ -412,6 +414,8 @@ pub struct WindowIds {
     pub recipes: RecipeDialogIds,
     /// The dialog **New Form from Struct…** opens, hidden until then.
     pub from_struct: FromStructIds,
+    /// The Import Form dialog.
+    pub import: ImportIds,
     /// The icon picker the inspector opens, hidden until then.
     pub icon_picker: IconPickerIds,
     /// The dialog the inspector's bind buttons open, hidden until then.
@@ -506,6 +510,8 @@ pub struct ChassisState {
     pub recipe_dialog: RecipeDialogState,
     /// The structs the New Form from Struct dialog lists.
     pub structs: Vec<StructInfo>,
+    /// What the Import Form dialog shows; `None` while it is closed.
+    pub import: Option<import_dialog::Pending>,
     /// The property the Bind dialog binds, and what it offers.
     pub bind_dialog: BindDialogState,
     /// The event the Action dialog writes the handler of, and what it offers.
@@ -765,6 +771,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let orphan_dialog = orphans::build(engine);
     let recipes = recipe_dialog::build(engine);
     let from_struct = from_struct_dialog::build(engine);
+    let import = import_dialog::build(engine);
 
     let icon_picker = icon_picker::build(engine);
     let bind_dialog = bind_dialog::build(engine);
@@ -783,6 +790,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         orphan_dialog.root,
         recipes.root,
         from_struct.root,
+        import.root,
         icon_picker.root,
         bind_dialog.root,
         action_dialog.root,
@@ -827,6 +835,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             orphans: orphan_dialog,
             recipes,
             from_struct,
+            import,
             icon_picker,
             bind_dialog,
             action_dialog,
@@ -862,6 +871,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         orphans: OrphanDialogState::default(),
         recipe_dialog: RecipeDialogState::default(),
         structs: Vec::new(),
+        import: None,
         bind_dialog: BindDialogState::default(),
         action_dialog: ActionDialogState::default(),
         build: BuildState::new(engine.sender()),
@@ -944,6 +954,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
     from_struct_dialog::connect(engine, state.ids.from_struct);
+    import_dialog::connect(engine, state.ids.import);
     build::connect(engine);
     build::errors::connect(engine, state.ids.output.errors);
     search::connect(engine, state.ids.search);
@@ -1491,6 +1502,14 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
         Command::NewFormFromStruct => {
             state.last_command = Some(command);
             from_struct_dialog::open(state, ui);
+        }
+        Command::ImportForm => {
+            state.last_command = Some(command);
+            import_dialog::choose(state, ui);
+        }
+        Command::SuggestLayout => {
+            state.last_command = Some(command);
+            suggest_layout::run(state, ui);
         }
         Command::New => {
             state.last_command = Some(command);

@@ -2782,6 +2782,61 @@ def chassis_common_actions():
             ("4. OK: short, commented Rust in the form's handler file; the form file is unchanged", e, "one undo step"),
             ("5. The tab tells Chassis's actions from handlers changed in code, which are never overwritten", f, None)]
 
+# ---- Chassis 27.1: import a form from another tool ------------------------------------------
+def _import_dialog(c, x, y, message, rows, selected=None):
+    """The Import Form dialog, 860 x 480, at x, y: the preview, and the report beside it."""
+    W, H = 860, 480
+    c.rect(x - 3, y - 3, W + 6, H + 6, fill=None, outline=BLACK, width=1)
+    c.rect(x, y, W, H, fill=WHITE)
+    c.text(x + 16, y + 12, "Import form", BLACK, 13)
+    c.rect(x + 16, y + 40, 420, 352, fill=PANEL)
+    c.rect(x + 17, y + 41, 320, 200, fill=WHITE, outline=None)
+    c.text(x + 33, y + 61, "User name", BLACK, 13); c.field(x + 121, y + 57, 192, "Jane Doe", h=26)
+    c.checkbox(x + 121, y + 93, "Remember me")
+    c.group(x + 33, y + 125, 280, 48, "clock: Clock1")
+    c.button(x + 229, y + 193, 84, 28, "Sign in")
+    c.rect(x + 452, y + 40, 392, 352, fill=WHITE)
+    for n, r in enumerate(rows):
+        ry = y + 41 + n * 20
+        if n == selected:
+            c.rect(x + 453, ry, 390, 20, fill=BLACK, outline=None); c.text(x + 458, ry, r, WHITE, 13)
+        else:
+            c.text(x + 458, ry, r, BLACK, 13)
+    c.text(x + 16, y + 400, message, BLACK, 13)
+    c.button(x + W - 16 - 84 - 8 - 84, y + H - 44, 84, 28, "Import", default=True)
+    c.button(x + W - 16 - 84, y + H - 44, 84, 28, "Cancel")
+
+@sb("27.1", 1)
+def chassis_import_form():
+    """Import a form (#927): File, then the preview with the report; then Suggest a Layout."""
+    rows = ["Brought across (5)", "    Login: the form", "    UserLabel: label is a text, with text",
+            "    UserName: textfield is a text field, with text", "    Remember: checkbox is a check box, with text",
+            "    SignIn: button is a button, with text",
+            "Changed (1)", "    SignIn: named \"Sign In\" in the original",
+            "Not supported (2)", "    Clock1: clock has no match in Pushrod; a labelled...",
+            "    Clock1: interval = 500"]
+    a = C(892, 512, bg=MID)
+    _import_dialog(a, 16, 16, "login.form.json: 5 brought across, 1 changed, 2 not supported", rows)
+    b = C(892, 512, bg=MID)
+    _import_dialog(b, 16, 16, "Clock1: clock has no match in Pushrod; a labelled placeholder is in its place", rows, selected=9)
+    d = C(432, 160, bg=MID)
+    d.rect(13, 13, 406, 134, fill=None); d.rect(16, 16, 400, 128, fill=WHITE)
+    d.text(32, 32, "The form could not be imported", BLACK, 13)
+    d.text(32, 60, "login.form.json: it is damaged: EOF while parsing", BLACK, 13)
+    d.button(316, 100, 84, 28, "OK", default=True)
+    e = C(352, 232, bg=MID)
+    e.rect(16, 16, 320, 200, fill=WHITE)
+    for ry, rh in ((36, 26), (72, 20), (104, 48), (172, 28)):
+        e.dotted(28, ry - 4, 296, rh + 8)
+    e.text(32, 40, "User name", BLACK, 13); e.field(120, 36, 192, "Jane Doe", h=26)
+    e.checkbox(120, 72, "Remember me")
+    e.group(32, 104, 280, 48, "clock: Clock1")
+    e.button(228, 172, 84, 28, "Sign in")
+    return [("1. File > Import Form...: the form as it will be, and what came across", a, "Command::ImportForm"),
+            ("2. A line of the report is shown in full below", b, None),
+            ("3. A damaged file: a message, and nothing changes", d, None),
+            ("4. Form > Suggest a Layout: rows in a column, on request", e, "one undo step")]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

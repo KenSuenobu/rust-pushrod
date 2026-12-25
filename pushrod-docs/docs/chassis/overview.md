@@ -71,7 +71,7 @@ From a clone of the repository, run it with Cargo instead:
 cargo run -p pushrod-chassis
 ```
 
-With a subcommand, `chassis` runs the command-line generator instead (`chassis generate` and `chassis check`; see [Projects and resources](./projects-and-resources.md)).
+With a subcommand, `chassis` runs the command-line generator instead (`chassis generate`, `chassis check`, and `chassis import`; see [Projects and resources](./projects-and-resources.md)).
 
 ## The window
 
@@ -240,10 +240,10 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 
 | Menu | Items |
 |---|---|
-| **File** | New, Open, Open Recent, [New Form from Struct…](./form-from-struct.md), Save, Quit |
+| **File** | New, Open, Open Recent, [New Form from Struct…](./form-from-struct.md), [Import Form…](./import-forms.md), Save, Quit |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All, [Find in Project…](#find-in-project) |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid, Preview Language ▸ (see [Languages](./projects-and-resources.md#languages)), Editor Theme ▸ (see [Editor themes](./events-and-code.md#editor-themes)) |
-| **Form** | Bring to Front, Send to Back, Tab Order, Preview, [Check Accessibility](./designing-forms.md#accessibility-and-usability-checks), Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
+| **Form** | Bring to Front, Send to Back, Tab Order, Preview, [Check Accessibility](./designing-forms.md#accessibility-and-usability-checks), Column Layout, Row Layout, Form Layout, No Layout, [Suggest a Layout](./import-forms.md#suggest-a-layout), Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
 | **Project** | Generate Code, Check Project |
 | **Run** | Run, Stop |
 | **Tools** | Assistant ▸ Allow Connections (see [Working with an AI assistant](./assistant.md#letting-an-assistant-connect)) |

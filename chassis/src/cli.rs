@@ -30,6 +30,10 @@
 //!   check with no `check_<name>` function: the wiring names it, so the build would stop.  Saving
 //!   in Chassis adds a stub to fill in.
 //!
+//! `chassis import <file or folder> [project]` adds the forms of a file another tool saved, or
+//! of every such file in a folder, to the project, saves it, and prints the
+//! [report](crate::import::report) of what came across.
+//!
 //! `chassis --mcp-stdio <project>` opens the project in the Chassis window and serves MCP on
 //! standard input and output, for an AI assistant's client that launches Chassis itself (see
 //! [`assistant`](crate::assistant)).  The `chassis` command handles it, since it opens the
@@ -42,7 +46,7 @@
 
 use std::collections::HashSet;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 use pushrod::form::codegen::generate_ids;
@@ -51,7 +55,9 @@ use pushrod::registry::WidgetRegistry;
 use crate::codegen::wiring::{match_checks, match_handlers, wiring_path};
 use crate::codegen::{format_source, write_generated};
 use crate::designer::{checks, from_struct};
-use crate::project::{Project, ProjectError, form_module};
+use crate::import::{ImportError, import_file};
+use crate::project::io::{handler_stub_text, save_project_with_code};
+use crate::project::{CodeEdit, Project, ProjectError, form_module};
 
 /// The exit code when everything is fine.
 pub const EXIT_OK: i32 = 0;
@@ -106,6 +112,15 @@ pub enum Command {
     /// Reports missing or orphaned handlers and invalid names, and warns of accessibility
     /// problems; exits non-zero on problems.
     Check {
+        /// The project directory, where `Cargo.toml` is.
+        #[arg(default_value = ".")]
+        project: PathBuf,
+    },
+    /// Imports the forms of a file another tool saved, or of every such file in a folder, and
+    /// reports what came across.
+    Import {
+        /// The file, or the folder.
+        source: PathBuf,
         /// The project directory, where `Cargo.toml` is.
         #[arg(default_value = ".")]
         project: PathBuf,
@@ -440,6 +455,118 @@ pub fn check(project: &Project, registry: &WidgetRegistry) -> Vec<Problem> {
     problems
 }
 
+/// Imports the forms of a file, or of every file in a folder a reader takes, into a project.
+///
+/// Every file is converted first and the project is saved once, so a project that cannot be saved
+/// is left as it was.  A damaged file is reported and the others go on.
+///
+/// # Arguments
+///
+/// * `project` - The project.
+/// * `source` - The file or folder.
+/// * `registry` - The widget registry.
+/// * `out` - Where the reports go.
+/// * `err` - Where errors go.
+///
+/// # Returns
+///
+/// The exit code: [`EXIT_OK`], [`EXIT_PROBLEMS`] when some files could not be imported, or
+/// [`EXIT_FAILURE`] when none could or the project could not be saved.
+fn import(
+    project: &mut Project,
+    source: &Path,
+    registry: &WidgetRegistry,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
+    // storage-check: allow (the source is where the user said, outside the project)
+    let files = if source.is_dir() {
+        crate::import::files_in(source)
+    } else {
+        Ok(vec![source.to_path_buf()])
+    };
+    let files = match files {
+        Ok(files) if files.is_empty() => {
+            let _ = writeln!(
+                err,
+                "{}: it has no file to import ({})",
+                source.display(),
+                crate::import::file_filter()
+            );
+            return EXIT_FAILURE;
+        }
+        Ok(files) => files,
+        Err(e) => {
+            let _ = writeln!(err, "{e}");
+            return EXIT_FAILURE;
+        }
+    };
+    let Some(mut file) = project.resource_file().cloned() else {
+        let _ = writeln!(err, "the project has no resource file");
+        return EXIT_FAILURE;
+    };
+    let mut edits = Vec::new();
+    let mut reports = Vec::new();
+    let mut failed = false;
+
+    for path in &files {
+        let imported = import_file(path, &file, registry, &|id, name| {
+            project
+                .read_code(id, name)
+                .map(|code| code.unwrap_or_else(|| handler_stub_text(name)))
+                .map_err(|e| e.to_string())
+        });
+        let read = imported.and_then(|imported| {
+            let mut code = Vec::new();
+
+            for form in &imported.forms {
+                if let Some(text) = &form.code {
+                    code.push(CodeEdit {
+                        form: form.id,
+                        original: project
+                            .read_code(form.id, &form.name)
+                            .map_err(|e| ImportError(e.to_string()))?,
+                        text: text.clone(),
+                    });
+                }
+            }
+
+            Ok((imported, code))
+        });
+
+        match read {
+            Ok((imported, code)) => {
+                file = imported.file;
+                edits.extend(code);
+                reports.push((path, imported.report));
+            }
+            Err(e) => {
+                failed = true;
+                let _ = writeln!(err, "{e}");
+            }
+        }
+    }
+
+    if reports.is_empty() {
+        return EXIT_FAILURE;
+    }
+
+    if let Err(e) = save_project_with_code(project, file, &edits, registry) {
+        let _ = writeln!(err, "nothing was imported: {e}");
+        return EXIT_FAILURE;
+    }
+
+    for (path, report) in reports {
+        let _ = writeln!(out, "{}: {}", path.display(), report.summary());
+
+        for (text, _) in report.rows() {
+            let _ = writeln!(out, "  {text}");
+        }
+    }
+
+    if failed { EXIT_PROBLEMS } else { EXIT_OK }
+}
+
 /// Runs the command line.
 ///
 /// # Arguments
@@ -451,7 +578,8 @@ pub fn check(project: &Project, registry: &WidgetRegistry) -> Vec<Problem> {
 ///
 /// # Returns
 ///
-/// The exit code: [`EXIT_OK`], [`EXIT_PROBLEMS`] (`check` found problems), or [`EXIT_FAILURE`]
+/// The exit code: [`EXIT_OK`], [`EXIT_PROBLEMS`] (`check` found problems, or `import` could
+/// not read some files), or [`EXIT_FAILURE`]
 /// (bad arguments, or the project could not be loaded or written).  `--help` prints to `out`
 /// and returns [`EXIT_OK`].
 pub fn run<I, T>(
@@ -475,9 +603,10 @@ where
             return EXIT_FAILURE;
         }
     };
-    let (dir, checking) = match cli.command {
-        Some(Command::Generate { project }) => (project, false),
-        Some(Command::Check { project }) => (project, true),
+    let (dir, checking, source) = match cli.command {
+        Some(Command::Generate { project }) => (project, false, None),
+        Some(Command::Check { project }) => (project, true, None),
+        Some(Command::Import { source, project }) => (project, false, Some(source)),
         None if cli.mcp_stdio.is_some() => {
             let _ = writeln!(
                 err,
@@ -488,19 +617,23 @@ where
         None => {
             let _ = writeln!(
                 err,
-                "chassis: name a subcommand (generate or check), or --mcp-stdio <project>; \
+                "chassis: name a subcommand (generate, check, or import), or --mcp-stdio <project>; \
                  see chassis --help"
             );
             return EXIT_FAILURE;
         }
     };
-    let project = match Project::load(&dir) {
+    let mut project = match Project::load(&dir) {
         Ok(p) => p,
         Err(e) => {
             let _ = writeln!(err, "{e}");
             return EXIT_FAILURE;
         }
     };
+
+    if let Some(source) = source {
+        return import(&mut project, &source, registry, out, err);
+    }
 
     if checking {
         let problems = check(&project, registry);

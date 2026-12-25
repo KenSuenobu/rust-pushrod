@@ -1091,6 +1091,10 @@ fn describe(command: Command) -> &'static str {
         Command::NewFormFromStruct => {
             "Makes a form from one of the project's structs, asking which."
         }
+        Command::ImportForm => "Imports forms another tool saved, asking for the file.",
+        Command::SuggestLayout => {
+            "Puts the widgets of the selected container, or the form, in rows and columns."
+        }
         Command::Save => "Saves the project.",
         Command::Quit => "Ends Chassis, asking to save first when the project has changes.",
         Command::Undo => "Undoes the last change.",

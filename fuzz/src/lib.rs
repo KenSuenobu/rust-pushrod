@@ -30,11 +30,12 @@ use pushrod::form::{
 };
 
 /// The fuzz targets, by name, as `cargo fuzz list` prints them.
-pub const TARGETS: [&str; 4] = [
+pub const TARGETS: [&str; 5] = [
     "form_load",
     "form_roundtrip",
     "resource_set",
     "mask_and_validate",
+    "import_outline",
 ];
 
 /// Builds a small form file like the form tests' fixture: a panel holding a label, a text
@@ -264,7 +265,7 @@ fn mask_seed(template: &str, input: &str) -> Vec<u8> {
 /// Lists every seed file: the fuzz target it seeds, a file name, and its bytes.
 ///
 /// The form targets get the form and resource fixtures, the showcase's resource file, and a file
-/// with no forms; `mask_and_validate` gets the documented masks with fitting and unfitting input.
+/// with no forms; `import_outline` gets the sample outline and a small one; `mask_and_validate` gets the documented masks with fitting and unfitting input.
 ///
 /// # Returns
 ///
@@ -293,6 +294,12 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
             out.push((target, (*name).to_string(), bytes.clone()));
         }
     }
+
+    let outline = include_bytes!("../../examples/chassis/import/login.form.json").to_vec();
+    let small = br#"{"forms":[{"widgets":[{"type":"group","children":[{"type":"slider"}]}]}]}"#;
+
+    out.push(("import_outline", "login.form.json".to_string(), outline));
+    out.push(("import_outline", "small.form.json".to_string(), small.to_vec()));
 
     let masks = [
         ("date", "99/99/9999", "12/25/2026"),

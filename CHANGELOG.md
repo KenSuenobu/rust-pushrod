@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#322] Chassis's assistant checks, confirmations, and limits are settings with safe defaults, which a project's `assistant.toml` can only tighten [kenji]
 - [#322] Assistants can read files in the project and listed folders with `read_file`, and run listed commands with `build` [kenji]
+- [#927] Chassis imports forms with a preview and a report (File ▸ Import Form…, `chassis import`), and Form ▸ Suggest a Layout puts widgets in rows and columns [kenji]
 
 ### Changed
 

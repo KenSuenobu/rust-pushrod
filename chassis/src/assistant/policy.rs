@@ -322,6 +322,8 @@ fn command_needs(command: Command) -> Needs {
         | Command::Delete
         | Command::Duplicate
         | Command::NewFormFromStruct
+        | Command::ImportForm
+        | Command::SuggestLayout
         | Command::BringToFront
         | Command::SendToBack
         | Command::TabOrder

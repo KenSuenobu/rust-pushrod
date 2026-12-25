@@ -1,0 +1,891 @@
+// Pushrod
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! # Matching imported widgets to Pushrod's
+//!
+//! Each reader has a [`Table`]: which Pushrod widget stands for each of the original's, and which
+//! property and event each of their names becomes.  [`convert`] turns the model a reader filled
+//! in into forms of a resource file with it, and accounts for everything in the [`Report`]: a
+//! widget with no match becomes a labelled group box where it was, and a property or event with
+//! no match is listed with its value.
+//!
+//! Positions stay as they were.  A widget inside one that cannot hold others in Pushrod goes
+//! into the nearest one that can, at the same place on the form.
+
+use std::collections::{HashMap, HashSet};
+
+use pushrod::form::codegen::constant_name;
+use pushrod::form::{FormFile, FormValue, ObjectRecord, Property, SymbolKind};
+use pushrod::geometry::Size;
+use pushrod::registry::WidgetRegistry;
+
+use super::code::{Handler, handler_text};
+use super::model::{ImportedEvent, ImportedForm, ImportedProperty, ImportedValue, ImportedWidget};
+use super::report::{Outcome, Report};
+use super::{ImportError, MAX_DEPTH, MAX_WIDGETS};
+use crate::code::handlers::callback_params;
+use crate::designer::placement::{UNKNOWN_SIZE, starting_properties};
+use crate::designer::structure::is_container_type;
+use crate::editors::import::unused_name;
+use crate::project::form_module;
+use crate::project::resources::{self, ResourceKind};
+
+/// The widget that stands for one with no match: a group box, since it shows a label and can
+/// hold the widgets that were inside.
+pub const PLACEHOLDER: &str = "pushrod.group_box";
+
+/// The longest form or widget name kept, in characters.
+const MAX_NAME: usize = 64;
+
+/// The largest width or height kept, in pixels.
+const MAX_SIZE: i64 = 8192;
+
+/// The farthest position kept, in pixels.
+const MAX_POSITION: i64 = 32_767;
+
+/// The largest number a property keeps.
+const MAX_NUMBER: f64 = 1e9;
+
+/// What a property's value becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Text.
+    Text,
+    /// A number.
+    Number,
+    /// A whole number.
+    Whole,
+    /// True or false.
+    Bool,
+    /// The opposite of a true or false value, as when `Visible` becomes `hidden`.
+    Not,
+}
+
+/// A property and the Pushrod property it becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PropertyMatch {
+    /// The original name, compared without regard to case.
+    pub from: &'static str,
+    /// The Pushrod property.
+    pub to: &'static str,
+    /// What its value becomes.
+    pub kind: Kind,
+}
+
+/// An event and the Pushrod event it becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventMatch {
+    /// The original name, compared without regard to case.
+    pub from: &'static str,
+    /// The Pushrod event, such as `Clicked`.
+    pub to: &'static str,
+}
+
+/// A widget and the Pushrod widget it becomes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WidgetMatch {
+    /// The original type, compared without regard to case.
+    pub from: &'static str,
+    /// The registered Pushrod type, such as `pushrod.button`.
+    pub to: &'static str,
+    /// Its properties, besides the table's common ones.
+    pub properties: &'static [PropertyMatch],
+    /// Its events, besides the table's common ones.
+    pub events: &'static [EventMatch],
+}
+
+/// What a reader's names become in Pushrod.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Table {
+    /// The widgets.
+    pub widgets: &'static [WidgetMatch],
+    /// The properties every matched widget has.
+    pub properties: &'static [PropertyMatch],
+    /// The events every matched widget has.
+    pub events: &'static [EventMatch],
+}
+
+/// A form that was imported.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewForm {
+    /// The form's name in the resource file.
+    pub name: String,
+    /// Its stable ID.
+    pub id: u32,
+    /// Its handler file's new text; `None` when it handles no event.
+    pub code: Option<String>,
+}
+
+/// Returns a form's handler file as it is now, from the form's ID and name, or why it cannot be
+/// read.
+pub type CodeOf<'a> = dyn Fn(u32, &str) -> Result<String, String> + 'a;
+
+/// The result of an import.
+#[derive(Debug, Clone)]
+pub struct Imported {
+    /// The resource file with the new forms added.
+    pub file: FormFile,
+    /// The new forms.
+    pub forms: Vec<NewForm>,
+    /// What came across.
+    pub report: Report,
+}
+
+/// Turns a property's value into what a Pushrod property holds.
+///
+/// # Arguments
+///
+/// * `value` - The original value.
+/// * `kind` - What it becomes.
+///
+/// # Returns
+///
+/// The value; `None` when it cannot become that, such as `abc` a number.
+fn value_as(value: &ImportedValue, kind: Kind) -> Option<FormValue> {
+    let number = || {
+        let n = match value {
+            ImportedValue::Number(n) => *n,
+            ImportedValue::Text(text) => text.trim().parse().ok()?,
+            ImportedValue::Bool(_) => return None,
+        };
+
+        // Also refuses NaN.
+        (n.abs() <= MAX_NUMBER).then_some(n)
+    };
+    let truth = || match value {
+        ImportedValue::Bool(b) => Some(*b),
+        ImportedValue::Number(n) => Some(*n != 0.0),
+        ImportedValue::Text(text) => text.trim().to_ascii_lowercase().parse().ok(),
+    };
+
+    Some(match kind {
+        Kind::Text => FormValue::Text(match value {
+            ImportedValue::Text(text) => text.clone(),
+            other => other.to_string(),
+        }),
+        Kind::Number => FormValue::Float(number()?),
+        Kind::Whole => FormValue::Int(number().filter(|n| n.fract() == 0.0)? as i64),
+        Kind::Bool => FormValue::Bool(truth()?),
+        Kind::Not => FormValue::Bool(!truth()?),
+    })
+}
+
+/// Turns a name into an identifier the generated code can use.
+///
+/// # Arguments
+///
+/// * `name` - The original name.
+/// * `default` - The name used when it has no letters or digits, and put before one that starts
+///   with a digit.
+///
+/// # Returns
+///
+/// The identifier.
+fn identifier(name: &str, default: &str) -> String {
+    let mapped: String = name
+        .chars()
+        .take(MAX_NAME)
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let trimmed = mapped.trim_matches('_');
+
+    match trimmed.chars().next() {
+        None => default.to_string(),
+        Some(c) if c.is_ascii_digit() => format!("{default}_{trimmed}"),
+        Some(_) => trimmed.to_string(),
+    }
+}
+
+/// Checks that a form is not too large or too deep to import.
+///
+/// # Arguments
+///
+/// * `form` - The form.
+///
+/// # Returns
+///
+/// The number of widgets.
+///
+/// # Errors
+///
+/// An [`ImportError`] naming the limit it passes.
+fn check_size(form: &ImportedForm) -> Result<usize, ImportError> {
+    let mut count = 0;
+    let mut stack: Vec<(&ImportedWidget, usize)> = form.widgets.iter().map(|w| (w, 1)).collect();
+
+    while let Some((widget, depth)) = stack.pop() {
+        count += 1;
+
+        if depth > MAX_DEPTH {
+            return Err(ImportError(format!(
+                "widgets are inside each other more than {MAX_DEPTH} deep"
+            )));
+        }
+
+        if count > MAX_WIDGETS {
+            return Err(ImportError(format!(
+                "a form has more than {MAX_WIDGETS} widgets"
+            )));
+        }
+
+        stack.extend(widget.children.iter().map(|c| (c, depth + 1)));
+    }
+
+    Ok(count)
+}
+
+/// Where a widget's children go.
+#[derive(Clone, Copy)]
+struct Place {
+    /// The object that holds them.
+    parent: u32,
+    /// What is added to their positions, for a container that was left out.
+    offset: (i64, i64),
+    /// Whether the widget they were in cannot hold them.
+    moved: bool,
+}
+
+/// Adds the widgets of one form.
+struct Builder<'a> {
+    /// The resource file.
+    file: &'a mut FormFile,
+    /// The widget registry.
+    registry: &'a WidgetRegistry,
+    /// The reader's table.
+    table: &'static Table,
+    /// The report.
+    report: &'a mut Report,
+    /// The form's index in the report.
+    form: usize,
+    /// The constants of the IDs used.
+    used: HashSet<String>,
+    /// The next number to try after each ID that was taken.
+    numbers: HashMap<String, usize>,
+    /// Each type's required text properties and default size.
+    defaults: HashMap<String, (Vec<String>, Size)>,
+    /// The widgets added, by ID, with their types.
+    added: Vec<(String, &'static str)>,
+    /// The handlers to write, in the original's order.
+    handlers: Vec<Handler>,
+    /// The code of events with no match: what it belongs to, and the code.
+    kept: Vec<(String, String)>,
+}
+
+impl Builder<'_> {
+    /// Adds a line to the report.
+    ///
+    /// # Arguments
+    ///
+    /// * `outcome` - What happened.
+    /// * `text` - The line.
+    fn say(&mut self, outcome: Outcome, text: String) {
+        self.report.add(outcome, self.form, text);
+    }
+
+    /// Returns an ID no other widget of the form has.
+    ///
+    /// # Arguments
+    ///
+    /// * `base` - The identifier wanted.
+    ///
+    /// # Returns
+    ///
+    /// The ID: `base`, else `base_2`, `base_3`, and so on.
+    fn unique(&mut self, base: &str) -> String {
+        let constant = |name: &str| constant_name(name).unwrap_or_else(|_| name.to_uppercase());
+        let mut name = base.to_string();
+        let next = self.numbers.entry(constant(base)).or_insert(2);
+
+        while !self.used.insert(constant(&name)) {
+            name = format!("{base}_{next}");
+            *next += 1;
+        }
+
+        name
+    }
+
+    /// Returns what a type needs to be built: its required text properties and default size.
+    ///
+    /// # Arguments
+    ///
+    /// * `type_name` - The registered type.
+    ///
+    /// # Returns
+    ///
+    /// The properties' names, and the size.
+    fn defaults(&mut self, type_name: &str) -> (Vec<String>, Size) {
+        let registry = self.registry;
+
+        self.defaults
+            .entry(type_name.to_string())
+            .or_insert_with(|| {
+                starting_properties(registry, type_name, "").map_or_else(
+                    |_| (Vec::new(), UNKNOWN_SIZE),
+                    |(required, size)| (required.into_iter().map(|(n, _)| n).collect(), size),
+                )
+            })
+            .clone()
+    }
+
+    /// Fits a widget's position and size into what a form holds, and reports what changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `record` - The object.
+    /// * `widget` - The widget.
+    /// * `place` - Where it goes.
+    /// * `id` - Its ID, for the report.
+    /// * `default` - The size used when it has none.
+    fn set_bounds(
+        &mut self,
+        record: &mut ObjectRecord,
+        widget: &ImportedWidget,
+        place: Place,
+        id: &str,
+        default: Size,
+    ) {
+        let x = widget.x.saturating_add(place.offset.0);
+        let y = widget.y.saturating_add(place.offset.1);
+        let at = |v: i64| v.clamp(-MAX_POSITION, MAX_POSITION);
+        let extent = |v: i64, default: u32| {
+            if v <= 0 {
+                default
+            } else {
+                v.min(MAX_SIZE) as u32
+            }
+        };
+
+        record.x = at(x) as i32;
+        record.y = at(y) as i32;
+        record.width = extent(widget.width, default.w);
+        record.height = extent(widget.height, default.h);
+
+        if (at(x), at(y)) != (x, y) {
+            self.say(
+                Outcome::Changed,
+                format!(
+                    "{id}: moved from {x}, {y} to {}, {}, the farthest a form holds",
+                    record.x, record.y
+                ),
+            );
+        }
+
+        if (i64::from(record.width), i64::from(record.height)) != (widget.width, widget.height) {
+            self.say(
+                Outcome::Changed,
+                format!(
+                    "{id}: its size of {} by {} is now {} by {}",
+                    widget.width, widget.height, record.width, record.height
+                ),
+            );
+        }
+    }
+
+    /// Sets the properties that have a match and reports the others.
+    ///
+    /// # Arguments
+    ///
+    /// * `record` - The object.
+    /// * `properties` - The original properties.
+    /// * `matched` - The widget's row of the table; `None` for a placeholder.
+    /// * `id` - Its ID, for the report.
+    ///
+    /// # Returns
+    ///
+    /// The names of the properties that were set.
+    fn set_properties(
+        &mut self,
+        record: &mut ObjectRecord,
+        properties: &[ImportedProperty],
+        matched: Option<&WidgetMatch>,
+        id: &str,
+    ) -> Vec<String> {
+        let mut set: Vec<(&str, String)> = Vec::new();
+
+        for property in properties {
+            let what = format!("{id}: {} = {}", property.name, property.value);
+            let found = matched.and_then(|m| {
+                m.properties
+                    .iter()
+                    .chain(self.table.properties)
+                    .find(|p| p.from.eq_ignore_ascii_case(&property.name))
+            });
+            let Some(found) = found else {
+                self.say(Outcome::NotSupported, what);
+                continue;
+            };
+            let Some(value) = value_as(&property.value, found.kind) else {
+                self.say(
+                    Outcome::NotSupported,
+                    format!("{what} is not a value {} takes", found.to),
+                );
+                continue;
+            };
+
+            if let Some((_, first)) = set.iter().find(|(to, _)| *to == found.to) {
+                let first = first.clone();
+
+                self.say(
+                    Outcome::NotSupported,
+                    format!("{what}, since {first} already sets {}", found.to),
+                );
+                continue;
+            }
+
+            set.push((found.to, property.name.clone()));
+            record.properties.push(Property::named(found.to, value));
+        }
+
+        set.into_iter().map(|(_, from)| from).collect()
+    }
+
+    /// Notes the handler of each event that has a match and reports the others.
+    ///
+    /// # Arguments
+    ///
+    /// * `events` - The original events.
+    /// * `matched` - The widget's row of the table; `None` for a placeholder or the form.
+    /// * `id` - The widget's ID, or the form's name.
+    ///
+    /// # Returns
+    ///
+    /// The names of the events that get a handler.
+    fn add_events(
+        &mut self,
+        events: &[ImportedEvent],
+        matched: Option<&WidgetMatch>,
+        id: &str,
+    ) -> Vec<String> {
+        let mut handled = Vec::new();
+
+        for event in events {
+            let known = matched.and_then(|m| {
+                let to = m
+                    .events
+                    .iter()
+                    .chain(self.table.events)
+                    .find(|e| e.from.eq_ignore_ascii_case(&event.name))?
+                    .to;
+                let callback = self
+                    .registry
+                    .all_events(m.to)?
+                    .into_iter()
+                    .find(|e| e.name == to)?
+                    .callback?;
+
+                Some((to, callback, callback_params(callback)?))
+            });
+            let source = if event.handler.is_empty() {
+                format!("{id} {}", event.name)
+            } else {
+                event.handler.clone()
+            };
+
+            if let Some((to, callback, params)) = known {
+                let name = format!("on_{}_{}", form_module(id), form_module(to));
+
+                handled.push(event.name.clone());
+
+                // One handler gets every event with the same registration method, as getting and
+                // losing the focus.
+                let shared = self
+                    .handlers
+                    .iter_mut()
+                    .find(|h| h.widget == id && h.callback == callback);
+
+                match shared {
+                    Some(handler) => handler.sources.push((source, event.code.clone())),
+                    None => self.handlers.push(Handler {
+                        name,
+                        widget: id.to_string(),
+                        callback,
+                        params,
+                        sources: vec![(source, event.code.clone())],
+                    }),
+                }
+            } else {
+                let handler = if event.handler.is_empty() {
+                    String::new()
+                } else {
+                    format!(", handled by {}", event.handler)
+                };
+                let code = if event.code.is_empty() {
+                    ""
+                } else {
+                    "; its code is a comment in the handler file"
+                };
+
+                if !event.code.is_empty() {
+                    self.kept.push((source, event.code.clone()));
+                }
+
+                self.say(
+                    Outcome::NotSupported,
+                    format!("{id}: event {}{handler}{code}", event.name),
+                );
+            }
+        }
+
+        handled
+    }
+
+    /// Adds a widget and what is inside it.
+    ///
+    /// # Arguments
+    ///
+    /// * `widget` - The widget.
+    /// * `place` - Where it goes.
+    fn add(&mut self, widget: &ImportedWidget, place: Place) {
+        let table = self.table;
+        let matched = table
+            .widgets
+            .iter()
+            .find(|m| m.from.eq_ignore_ascii_case(&widget.class));
+        let type_name = matched.map_or(PLACEHOLDER, |m| m.to);
+        let base = identifier(
+            &widget.name,
+            &identifier(&widget.class, "widget").to_ascii_lowercase(),
+        );
+        let id = self.unique(&base);
+        let (required, default) = self.defaults(type_name);
+        let mut record = ObjectRecord::new(type_name);
+
+        if !widget.name.is_empty() && widget.name != id {
+            self.say(
+                Outcome::Changed,
+                format!(
+                    "{id}: named {} in the original",
+                    ImportedValue::Text(widget.name.clone())
+                ),
+            );
+        }
+
+        self.set_bounds(&mut record, widget, place, &id, default);
+
+        if place.moved {
+            self.say(
+                Outcome::Changed,
+                format!("{id}: no longer inside its widget, which holds none in Pushrod"),
+            );
+        }
+
+        if matched.is_none() {
+            let class: String = widget.class.chars().take(MAX_NAME).collect();
+            let label = format!("{class}: {id}");
+
+            record
+                .properties
+                .push(Property::named("title", FormValue::Text(label)));
+            self.say(
+                Outcome::NotSupported,
+                format!(
+                    "{id}: {} has no match in Pushrod; a labelled placeholder is in its place",
+                    widget.class
+                ),
+            );
+        }
+
+        let set = self.set_properties(&mut record, &widget.properties, matched, &id);
+        let handled = self.add_events(&widget.events, matched, &id);
+
+        for name in required {
+            let missing = !record
+                .properties
+                .iter()
+                .any(|p| matches!(p, Property::Named { name: n, .. } if *n == name));
+
+            if missing {
+                record
+                    .properties
+                    .push(Property::named(&name, FormValue::Text(String::new())));
+            }
+        }
+
+        if matched.is_some() {
+            let kind = type_name.trim_start_matches("pushrod.").replace('_', " ");
+            let mut line = format!("{id}: {} is a {kind}", widget.class);
+
+            if !set.is_empty() {
+                line.push_str(&format!(", with {}", set.join(", ")));
+            }
+
+            if !handled.is_empty() {
+                line.push_str(&format!("; a handler for {}", handled.join(", ")));
+            }
+
+            self.say(Outcome::Brought, line);
+        }
+
+        let (x, y) = (i64::from(record.x), i64::from(record.y));
+        let number = self.file.add_object(Some(place.parent), record);
+
+        self.file.add_symbol(SymbolKind::Id, number, &id);
+        self.added.push((id, type_name));
+
+        let inside = if is_container_type(type_name) {
+            Place {
+                parent: number,
+                offset: (0, 0),
+                moved: false,
+            }
+        } else {
+            Place {
+                parent: place.parent,
+                offset: (x, y),
+                moved: true,
+            }
+        };
+
+        for child in &widget.children {
+            self.add(child, inside);
+        }
+    }
+
+    /// Takes out the handlers whose name would mean two widgets, or that the form's file already
+    /// has, and reports them.
+    ///
+    /// # Arguments
+    ///
+    /// * `existing` - The functions the handler file has already.
+    fn check_handlers(&mut self, existing: &HashSet<String>) {
+        if self.handlers.is_empty() {
+            return;
+        }
+
+        let mut names: HashMap<String, usize> = HashMap::new();
+
+        for (id, type_name) in &self.added {
+            for event in self.registry.all_events(type_name).unwrap_or_default() {
+                let name = format!("on_{}_{}", form_module(id), form_module(event.name));
+
+                *names.entry(name).or_default() += 1;
+            }
+        }
+
+        for handler in std::mem::take(&mut self.handlers) {
+            let why = if names.get(&handler.name).is_some_and(|n| *n > 1) {
+                "would be the handler of two widgets"
+            } else if existing.contains(&handler.name) {
+                "is already in the handler file"
+            } else {
+                self.handlers.push(handler);
+                continue;
+            };
+
+            self.say(
+                Outcome::Changed,
+                format!(
+                    "{} {why}, so none was added; the original code is a comment in the handler file",
+                    handler.name
+                ),
+            );
+            self.kept.extend(
+                handler
+                    .sources
+                    .into_iter()
+                    .filter(|(_, code)| !code.is_empty()),
+            );
+        }
+    }
+}
+
+/// Adds the forms a reader found to a resource file.
+///
+/// # Arguments
+///
+/// * `file` - The resource file; it is not changed.
+/// * `registry` - The widget registry.
+/// * `table` - The reader's table.
+/// * `forms` - The forms.
+/// * `code_of` - Returns a form's handler file as it is now, from its ID and name.
+///
+/// # Returns
+///
+/// The file with the forms added, their handler code, and the report.
+///
+/// # Errors
+///
+/// An [`ImportError`] when there is no form, one is too large ([`MAX_WIDGETS`], [`MAX_DEPTH`]),
+/// or a handler file cannot be read.
+pub fn convert(
+    file: &FormFile,
+    registry: &WidgetRegistry,
+    table: &'static Table,
+    forms: &[ImportedForm],
+    code_of: &CodeOf<'_>,
+) -> Result<Imported, ImportError> {
+    if forms.is_empty() {
+        return Err(ImportError("it holds no form".to_string()));
+    }
+
+    let mut count = 0;
+
+    for form in forms {
+        count += check_size(form)?;
+    }
+
+    if count > MAX_WIDGETS {
+        return Err(ImportError(format!(
+            "its forms have more than {MAX_WIDGETS} widgets"
+        )));
+    }
+
+    let mut out = Imported {
+        file: file.clone(),
+        forms: Vec::new(),
+        report: Report::default(),
+    };
+
+    for (index, form) in forms.iter().enumerate() {
+        let new = add_form(&mut out, registry, table, index, form, code_of)?;
+
+        out.forms.push(new);
+    }
+
+    out.file
+        .validate()
+        .map_err(|e| ImportError(e.to_string()))?;
+
+    Ok(out)
+}
+
+/// Adds one form.
+///
+/// # Arguments
+///
+/// * `out` - The import so far.
+/// * `registry` - The widget registry.
+/// * `table` - The reader's table.
+/// * `index` - The form's index.
+/// * `form` - The form.
+/// * `code_of` - Returns a form's handler file as it is now.
+///
+/// # Returns
+///
+/// The form added.
+///
+/// # Errors
+///
+/// An [`ImportError`] when the form cannot be added or its handler file cannot be read.
+fn add_form(
+    out: &mut Imported,
+    registry: &WidgetRegistry,
+    table: &'static Table,
+    index: usize,
+    form: &ImportedForm,
+    code_of: &CodeOf<'_>,
+) -> Result<NewForm, ImportError> {
+    let base = identifier(&form.name, "Form");
+    let name = unused_name(&out.file, ResourceKind::Forms, &base);
+    let id = resources::add(&mut out.file, ResourceKind::Forms, &name)
+        .map_err(|e| ImportError(e.to_string()))?;
+    let root = out
+        .file
+        .form_by_id(id)
+        .map(|entry| entry.root)
+        .ok_or_else(|| ImportError(format!("the form {name} was not added")))?;
+    let mut builder = Builder {
+        file: &mut out.file,
+        registry,
+        table,
+        report: &mut out.report,
+        form: index,
+        used: HashSet::new(),
+        numbers: HashMap::new(),
+        defaults: HashMap::new(),
+        added: Vec::new(),
+        handlers: Vec::new(),
+        kept: Vec::new(),
+    };
+
+    builder.say(Outcome::Brought, format!("{name}: the form"));
+
+    if name != form.name {
+        builder.say(
+            Outcome::Changed,
+            if form.name.is_empty() {
+                format!("{name}: the form had no name")
+            } else {
+                format!(
+                    "{name}: the form was named {}",
+                    ImportedValue::Text(form.name.clone())
+                )
+            },
+        );
+    }
+
+    // The form's own size: what it does not give stays as a new form has it.
+    let sizes = [form.width, form.height];
+    let record = &mut builder.file.objects[root as usize];
+    let mut fitted = [record.width, record.height];
+
+    for (fitted, given) in fitted.iter_mut().zip(sizes) {
+        if given > 0 {
+            *fitted = given.min(MAX_SIZE) as u32;
+        }
+    }
+
+    [record.width, record.height] = fitted;
+
+    if fitted.map(i64::from) != sizes {
+        builder.say(
+            Outcome::Changed,
+            format!(
+                "{name}: its size of {} by {} is now {} by {}",
+                sizes[0], sizes[1], fitted[0], fitted[1]
+            ),
+        );
+    }
+
+    for property in &form.properties {
+        builder.say(
+            Outcome::NotSupported,
+            format!("{name}: {} = {}", property.name, property.value),
+        );
+    }
+
+    builder.add_events(&form.events, None, &name);
+
+    for note in &form.notes {
+        builder.say(Outcome::NotSupported, format!("{name}: {note}"));
+    }
+
+    for widget in &form.widgets {
+        builder.add(
+            widget,
+            Place {
+                parent: root,
+                offset: (0, 0),
+                moved: false,
+            },
+        );
+    }
+
+    let code = if builder.handlers.is_empty() && builder.kept.is_empty() {
+        None
+    } else {
+        let source = code_of(id, &name).map_err(ImportError)?;
+        let functions = super::code::functions(&source).ok_or_else(|| {
+            ImportError(format!(
+                "fix the syntax errors in {}.rs, then import again",
+                form_module(&name)
+            ))
+        })?;
+
+        builder.check_handlers(&functions);
+        Some(handler_text(&source, &builder.handlers, &builder.kept))
+    };
+
+    Ok(NewForm { name, id, code })
+}

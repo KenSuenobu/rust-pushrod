@@ -587,7 +587,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 248 | ⬜ [#488](https://github.com/KenSuenobu/rust-pushrod/issues/488) | 2.27 · `pushrod` | ? | M | File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else |
 | 249 | ⬜ [#489](https://github.com/KenSuenobu/rust-pushrod/issues/489) | 6.7 · `chassis` | ? | S | Project setting: file chooser (Pushrod, or native on Windows and macOS) |
 | 250 | ⬜ [#490](https://github.com/KenSuenobu/rust-pushrod/issues/490) | 7.5 · `chassis` | ? | M | Package apps as Flatpak with justified filesystem permissions |
-| 430 | ⬜ [#927](https://github.com/KenSuenobu/rust-pushrod/issues/927) | 27.1 · `chassis` | Y | M | Import forms: the shared part (*form importers*) |
+| 430 | ✅ [#927](https://github.com/KenSuenobu/rust-pushrod/issues/927) | 27.1 · `chassis` | Y | M | Import forms: the shared part (*form importers*) |
 | 431 | ⬜ [#928](https://github.com/KenSuenobu/rust-pushrod/issues/928) | 27.2 · `chassis` | Y | M | Import Visual Basic forms (*form importers*) |
 | 432 | ⬜ [#929](https://github.com/KenSuenobu/rust-pushrod/issues/929) | 27.3 · `chassis` | Y | M | Import Delphi and Lazarus forms (*form importers*) |
 | 433 | ⬜ [#931](https://github.com/KenSuenobu/rust-pushrod/issues/931) | 27.5 · `chassis` | Y | S | Import GEM resource files (*form importers*) |
@@ -4959,9 +4959,9 @@ Open Visual Basic, Delphi, Lazarus and GEM forms in Chassis. They need only the 
 
 **Show on video:**
 
-- [ ] Everything in the original is in the form or in the report
-- [ ] Import is one undo step
-- [ ] Damaged files give a message, never a crash
+- [x] Everything in the original is in the form or in the report
+- [x] Import is one undo step
+- [x] Damaged files give a message, never a crash
 
 ### Step 431: Import Visual Basic forms
 
