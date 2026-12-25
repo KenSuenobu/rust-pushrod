@@ -251,6 +251,9 @@ pub enum Command {
     BackendSdl2,
     /// Chooses SDL3 as the project's backend.
     BackendSdl3,
+    /// Opens the project's settings, such as which file chooser its application shows
+    /// ([`project_settings`](crate::project_settings)).
+    ProjectSettings,
     /// Shows what Chassis is.
     About,
 }
@@ -285,7 +288,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 62] = [
+    pub const ALL: [Command; 63] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -347,6 +350,7 @@ impl Command {
         Command::Stop,
         Command::BackendSdl2,
         Command::BackendSdl3,
+        Command::ProjectSettings,
         Command::About,
     ];
 
@@ -419,6 +423,7 @@ impl Command {
             Command::Stop => "Stop",
             Command::BackendSdl2 => Backend::Sdl2.label(),
             Command::BackendSdl3 => Backend::Sdl3.label(),
+            Command::ProjectSettings => "Project Settings…",
             Command::About => "About Chassis",
         }
     }
@@ -510,6 +515,7 @@ impl Command {
             | Command::CheckProject
             | Command::BackendSdl2
             | Command::BackendSdl3
+            | Command::ProjectSettings
             | Command::About => return None,
         };
 
@@ -626,7 +632,9 @@ impl Command {
             Command::Run if web::BROWSER => context.form_open,
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
-            Command::BackendSdl2 | Command::BackendSdl3 => context.project_open && !context.running,
+            Command::BackendSdl2 | Command::BackendSdl3 | Command::ProjectSettings => {
+                context.project_open && !context.running
+            }
             Command::Save
             | Command::FindInProject
             | Command::CheckAccessibility
@@ -820,6 +828,8 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Separator,
                 Item(GenerateCode),
                 Item(CheckProject),
+                Separator,
+                Item(ProjectSettings),
             ],
         ),
         (

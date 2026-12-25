@@ -1538,6 +1538,8 @@ Code generation rules, a command-line generator, build and run, error list, temp
 
 *Issue [#489](https://github.com/KenSuenobu/rust-pushrod/issues/489) · Chassis v2*
 
+**Status:** done (#489). `chassis/src/project/settings.rs`: the `file_chooser` setting of `[package.metadata.chassis]` (`Project::set_file_chooser`); `chassis/src/codegen/wiring.rs` writes `set_file_chooser_style` into each form's generated `wire` when it is `"native"`; **Project ▸ Project Settings…** (`chassis/src/project_settings.rs`) saves it and regenerates. Tests: `chassis/tests/project_settings.rs`. Docs: `pushrod-docs/docs/chassis/projects-and-resources.md`.
+
 **Problem Statement.** A project should decide in one place whether its Open and Save dialogs are Pushrod's chooser or the system's (Pushrod 2.27).
 
 **Solution / Scope.**

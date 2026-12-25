@@ -23,7 +23,7 @@ flowchart LR
 
 | Path | Owner | What Chassis may do |
 |---|---|---|
-| `Cargo.toml` | You | Read it. Write only the backend feature, `[features] default`, when you choose **SDL2** or **SDL3** ([Choosing the backend](./getting-started.md#choosing-the-backend-sdl2-or-sdl3)). |
+| `Cargo.toml` | You | Read it. Write only the backend feature, `[features] default`, when you choose **SDL2** or **SDL3** ([Choosing the backend](./getting-started.md#choosing-the-backend-sdl2-or-sdl3)), and the `file_chooser` setting, when you change it in the project settings ([File chooser](#file-chooser)). |
 | `*.prsc` (the resource file) | Chassis | Read and write it, through Pushrod's form reader and writer. |
 | `src/forms/<form>.rs` | You | Create a starter stub once, when the file does not exist. Write what you type in the [Code tab](./events-and-code.md) when you save; never overwrite a change made elsewhere. |
 | `src/generated/**` | Chassis | Write and replace freely; it is regenerated. |
@@ -70,7 +70,7 @@ startup = "MainWindow"
 | `windows` | The forms that open as separate windows, as a list of form names. Every other form is a dialog. | The first form is the only window, and `src/main.rs` opens it. |
 | `startup` | The window that opens first; it must be one of `windows`. | The first form named in `windows`. |
 
-Chassis reads these settings and never writes `Cargo.toml`; edit them by hand. The **Two windows** template ([Start from a template](./getting-started.md#start-from-a-template)) starts with both set.
+Chassis reads these two settings and never writes them; edit them by hand. The **Two windows** template ([Start from a template](./getting-started.md#start-from-a-template)) starts with both set.
 
 When `windows` is set, code generation also writes `src/generated/windows.rs`. It holds:
 
@@ -104,6 +104,37 @@ flowchart LR
 ```
 
 A setting that names a form the resource file does not have, names a form twice, or a `startup` that is not one of the windows stops code generation; `chassis check` reports it. Renaming a form in the designer does not change `Cargo.toml`, so rename it there too.
+
+## File chooser
+
+A project decides in one place whether its application's Open and Save dialogs are Pushrod's own [file chooser](../widgets/file-chooser.md) or the system's. **Choose Project ▸ Project Settings…**, pick a **File chooser** under **Platform**, and **click OK**:
+
+![The Project Settings dialog: a Platform group with the File chooser choice, Pushrod (same on every platform) selected above Native on Windows and macOS, Pushrod elsewhere; help text under the choice; OK and Cancel buttons](/img/screenshots/chassis-project-file-chooser.png)
+
+| Choice | Windows and macOS | Linux and other systems | In `Cargo.toml` |
+|---|---|---|---|
+| **Pushrod (same on every platform)**, the default | Pushrod's chooser | Pushrod's chooser | no setting |
+| **Native on Windows and macOS, Pushrod elsewhere** | the system's dialog | Pushrod's chooser | `file_chooser = "native"` |
+
+```toml
+[package.metadata.chassis]
+resources = "demo.prsc"
+file_chooser = "native"
+```
+
+**OK** saves the choice and regenerates `src/generated/`: each form's `wire` function then calls `set_file_chooser_style`, which counts for every window of the application.
+
+```rust
+engine.set_file_chooser_style(FileChooserStyle::NativeWhereAvailable);
+```
+
+- **Your code is never changed.** The call is in generated code only. Your `ui.file_chooser(..)` calls stay as they are.
+- **Command line.** `chassis generate` writes the same call, so you can also edit `Cargo.toml` by hand.
+- **SDL3.** The system's dialogs come with the SDL2 backend. A project that runs on SDL3 always shows Pushrod's chooser.
+- **Designer and preview.** Chassis's own dialogs are always Pushrod's chooser. The form preview runs no handlers, so it opens no chooser.
+- **Flatpak.** Linux always uses Pushrod's chooser, so a Flatpak build of the application needs a filesystem permission for it to see your user's files.
+- **Pushrod version.** The call needs a Pushrod release later than 1.1.0. A project whose `Cargo.lock` holds an older one needs `cargo update`.
+- **Templates.** Every new project starts with Pushrod's chooser.
 
 ## The project drawer
 
@@ -157,7 +188,7 @@ flowchart LR
 
 The **Project** menu adds, renames, copies, and deletes resources, and copies the ID constant your code uses for one. The commands are also in the command palette (**Ctrl+Shift+P**).
 
-![The Project menu open: Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File…, then Rename… (F2), Duplicate, Delete Resource…, then Copy ID Constant, then Generate Code and Check Project](/img/screenshots/chassis-project-menu.png)
+![The Project menu open: Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File…, then Rename… (F2), Duplicate, Delete Resource…, then Copy ID Constant, then Generate Code and Check Project, then Project Settings…](/img/screenshots/chassis-project-menu.png)
 
 | Command | Works on | What it does |
 |---|---|---|
@@ -167,6 +198,7 @@ The **Project** menu adds, renames, copies, and deletes resources, and copies th
 | **Duplicate** | the selected entry | Adds a copy named `<name>Copy` (or `<NAME>_COPY` for a name in capitals, then `…Copy2` and so on). A form's copy has the same widgets and widget IDs, and no handler file. |
 | **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon or a widget shows, an icon a widget shows, a string an alert or a widget uses, or a form another form derives from, cannot be deleted; the status bar names what uses it, and for a string a warning lists every user (see [The string table](#the-string-table)). |
 | **Copy ID Constant** | the selected entry | Puts its generated constant on the clipboard, such as `ids::images::LOGO` or `ids::forms::CONTACT_DIALOG`, and says so in the status bar. |
+| **Project Settings…** | the project | Opens the project's platform settings (see [File chooser](#file-chooser)). Not available while a build or the application is running. |
 
 ![The name prompt: Rename form ContactDialog, with PersonDialog typed in the field and the OK and Cancel buttons](/img/screenshots/chassis-rename-prompt.png)
 

@@ -40,6 +40,7 @@
 //! `--assistant` shows the assistant's settings, the alert that asks before review is turned off,
 //! the Connect dialog, or the chat, with a conversation or before a key is entered.
 //! `--from-struct` shows the New Form from Struct dialog on a fictional model.
+//! `--project-settings` shows the Project Settings dialog of a new project.
 //! `--import` shows the Import Form dialog on the sample outline.
 //!
 //! `--search` shows the search panel below the editor, as **Ctrl+Shift+F** opens it, with the
@@ -76,6 +77,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-layout-insert.png --inserting
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-sample-data.png --sample-data
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-from-struct.png --from-struct
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-project-file-chooser.png --project-settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-settings.png --assistant settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-lower.png --assistant review
@@ -303,7 +305,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import] [--project-settings] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
@@ -357,6 +359,9 @@ fn main() -> ExitCode {
     } else if has("--from-struct") {
         use_software_drivers();
         render_from_struct(path)
+    } else if has("--project-settings") {
+        use_software_drivers();
+        render_project_settings(path)
     } else if has("--import") {
         use_software_drivers();
         render_import(path)
@@ -899,6 +904,38 @@ fn render_from_struct(path: &str) -> Result<(), String> {
         window.engine.run_idle(&mut window.state);
     }
 
+    save_window(&mut window, path)
+}
+
+/// Opens the Project Settings dialog on a new project, and saves the window.
+///
+/// # Arguments
+///
+/// * `path` - Where to save the PNG.
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// A message if the project, the window, or the file fails.
+fn render_project_settings(path: &str) -> Result<(), String> {
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let root = folder.path().join("club");
+
+    chassis::project::new_project(&root, &app::registry()).map_err(|e| e.to_string())?;
+
+    let project = chassis::project::open_project(&root).map_err(|e| e.to_string())?;
+    let mut window = open_window(folder.path())?;
+
+    app::set_project(&mut window.state, &mut window.engine, project);
+
+    if let Some(action) = window.state.action(Command::ProjectSettings) {
+        window.engine.trigger_action(action);
+    }
+
+    settle(&mut window);
     save_window(&mut window, path)
 }
 

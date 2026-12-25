@@ -169,6 +169,7 @@ use crate::project::{
     vcs::{self, VcsStatus},
 };
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
+use crate::project_settings::{self, ProjectSettingsIds};
 use crate::resource_commands::{self, NameRequest};
 use crate::search::{self, SearchPanelIds, SearchState};
 use crate::settings::{self, ProjectSettings, Settings};
@@ -414,6 +415,8 @@ pub struct WindowIds {
     pub orphans: OrphanDialogIds,
     /// The dialog **Recipes…** opens, hidden until then.
     pub recipes: RecipeDialogIds,
+    /// The dialog **Project Settings…** opens, hidden until then.
+    pub project_settings: ProjectSettingsIds,
     /// The dialog **New Form from Struct…** opens, hidden until then.
     pub from_struct: FromStructIds,
     /// The Import Form dialog.
@@ -780,6 +783,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let name_prompt = name_prompt::build(engine);
     let orphan_dialog = orphans::build(engine);
     let recipes = recipe_dialog::build(engine);
+    let project_settings = project_settings::build(engine);
     let from_struct = from_struct_dialog::build(engine);
     let import = import_dialog::build(engine);
 
@@ -799,6 +803,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         name_prompt.root,
         orphan_dialog.root,
         recipes.root,
+        project_settings.root,
         from_struct.root,
         import.root,
         icon_picker.root,
@@ -844,6 +849,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             name_prompt,
             orphans: orphan_dialog,
             recipes,
+            project_settings,
             from_struct,
             import,
             icon_picker,
@@ -969,6 +975,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
+    project_settings::connect(engine, state.ids.project_settings);
     from_struct_dialog::connect(engine, state.ids.from_struct);
     import_dialog::connect(engine, state.ids.import);
     build::connect(engine);
@@ -1521,6 +1528,10 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
         Command::Recipes => {
             state.last_command = Some(command);
             recipe_dialog::open(state, ui);
+        }
+        Command::ProjectSettings => {
+            state.last_command = Some(command);
+            project_settings::open(state, ui);
         }
         Command::Preview => {
             state.last_command = Some(command);

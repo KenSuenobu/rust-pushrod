@@ -14,17 +14,20 @@
 
 //! # The crate's `Cargo.toml`
 //!
-//! Chassis reads the manifest with `toml_edit`.  The one thing it writes is the backend feature,
+//! Chassis reads the manifest with `toml_edit`.  It writes two things: the backend feature,
 //! `[features] default`, when the backend is chosen
-//! ([`Project::set_backend`](super::Project::set_backend)).
+//! ([`Project::set_backend`](super::Project::set_backend)), and the file chooser setting
+//! ([`Project::set_file_chooser`](super::Project::set_file_chooser)).
 
 use std::path::Path;
 
+use pushrod::file_dialog::FileChooserStyle;
 use toml_edit::DocumentMut;
 
 use crate::build::backend::{self, Backend};
 
 use super::error::ProjectError;
+use super::settings;
 use super::storage::ProjectStorage;
 
 /// The parts of `Cargo.toml` the project model uses.
@@ -45,6 +48,9 @@ pub struct Package {
     /// The backend that `[features] default` chooses (see [`backend`]); `None` when the
     /// manifest has no `sdl2` and `sdl3` features, so the project always runs on SDL2.
     pub backend: Option<Backend>,
+    /// The file chooser the application shows, named by `[package.metadata.chassis]
+    /// file_chooser` (see [`settings`](super::settings)).
+    pub file_chooser: FileChooserStyle,
 }
 
 impl Package {
@@ -84,8 +90,9 @@ impl Package {
     ///
     /// # Errors
     ///
-    /// [`ProjectError::Manifest`] if the text is not TOML, has no `[package]` with a `name`, or
-    /// its `windows` setting is not a list of form names.
+    /// [`ProjectError::Manifest`] if the text is not TOML, has no `[package]` with a `name`,
+    /// its `windows` setting is not a list of form names, or its `file_chooser` setting is not
+    /// `"pushrod"` or `"native"`.
     pub fn parse(text: &str) -> Result<Self, ProjectError> {
         let doc: DocumentMut =
             text.parse()
@@ -144,6 +151,7 @@ impl Package {
             windows,
             startup: text_of("startup"),
             backend: backend::read(&doc),
+            file_chooser: settings::read_file_chooser(chassis)?,
         })
     }
 }

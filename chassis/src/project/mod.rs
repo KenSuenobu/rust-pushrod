@@ -19,7 +19,7 @@
 //!
 //! | Path | Owner | Chassis may |
 //! |---|---|---|
-//! | `Cargo.toml` | the developer | read; write only the backend feature, `[features] default` ([`Project::set_backend`]) |
+//! | `Cargo.toml` | the developer | read; write only the backend feature, `[features] default` ([`Project::set_backend`]), and the file chooser setting ([`Project::set_file_chooser`]) |
 //! | `*.prsc` (the resource file) | Chassis | read and write, through Pushrod |
 //! | `src/forms/<form>.rs` (handlers) | the developer | create once, as a stub; afterwards write only what the developer typed in the Code tab (see [`code_files`]) |
 //! | `src/generated/**` | Chassis | write freely; it is regenerated |
@@ -49,6 +49,7 @@ pub mod io;
 pub mod languages;
 mod manifest;
 pub mod resources;
+pub mod settings;
 pub mod storage;
 pub mod templates;
 pub mod vcs;

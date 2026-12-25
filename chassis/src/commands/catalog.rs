@@ -1156,6 +1156,7 @@ fn describe(command: Command) -> &'static str {
         Command::Stop => "Ends the build or the running application.",
         Command::BackendSdl2 => "Chooses SDL2 as the project's backend.",
         Command::BackendSdl3 => "Chooses SDL3 as the project's backend.",
+        Command::ProjectSettings => "Opens the project's settings, such as its file chooser.",
         Command::About => "Shows what Chassis is.",
     }
 }
