@@ -105,6 +105,7 @@ const DEFAULT_ICON: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
 /// The SDL2 libraries that the runtime does not have; it has SDL2 itself.
 const SDL2_MODULES: &str = r#"  - name: sdl2-image
     buildsystem: cmake-ninja
+    builddir: true
     config-opts:
       - -DSDL2IMAGE_SAMPLES=OFF
       - -DSDL2IMAGE_TESTS=OFF
@@ -119,6 +120,7 @@ const SDL2_MODULES: &str = r#"  - name: sdl2-image
         sha256: 393f5efb50536ec13ca4f4affb69cc9966d3c3f969e6c5e701faddf9f9785381
   - name: sdl2-ttf
     buildsystem: cmake-ninja
+    builddir: true
     config-opts:
       - -DSDL2TTF_SAMPLES=OFF
     cleanup:
