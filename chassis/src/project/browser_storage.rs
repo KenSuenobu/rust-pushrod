@@ -43,7 +43,7 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use pushrod::form::FormFile;
@@ -149,6 +149,30 @@ impl BrowserStorage {
             .filter(|entry| self.home.is_file(&entry.path.join("Cargo.toml")))
             .map(|entry| self.home.root().join(entry.path))
             .collect()
+    }
+
+    /// Says whether a folder is one the browser keeps.  The file chooser can leave the home folder,
+    /// and what is written elsewhere is gone when the page closes.
+    ///
+    /// # Arguments
+    ///
+    /// * `path` - The whole path of the folder; a `..` in it is followed.
+    ///
+    /// # Returns
+    ///
+    /// `true` for the home folder and everything below it.
+    pub(crate) fn holds(&self, path: &Path) -> bool {
+        let mut followed = PathBuf::new();
+
+        for part in path.components() {
+            if part == Component::ParentDir {
+                followed.pop();
+            } else {
+                followed.push(part);
+            }
+        }
+
+        followed.starts_with(self.home.root())
     }
 
     /// Sums up everything kept, so a change of any file can be noticed.

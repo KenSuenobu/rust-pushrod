@@ -77,7 +77,8 @@ pub const KEPT: &str = "Kept in this browser";
 /// The status bar's text while the page is still copying the project.
 pub const KEEPING: &str = "Not kept yet";
 
-/// The status bar's text when the browser refuses to keep the project.
+/// The status bar's text when the browser refuses to keep the project, or the project is outside the
+/// folder it keeps.
 pub const NOT_KEPT: &str = "Not kept: use Download Project";
 
 /// The reminder's text: an alert holds two short lines.
@@ -353,9 +354,13 @@ fn show_label(state: &mut ChassisState, ui: &mut Ui<ChassisState>, drafted: bool
     let slow = keep
         .waiting
         .is_some_and(|since| now.duration_since(since).unwrap_or_default() >= SLOW);
+    let outside = matches!(
+        (&keep.storage, &state.project),
+        (Some(storage), Some(project)) if !storage.holds(project.root())
+    );
     let label = if state.project.is_none() {
         ""
-    } else if !drafted || keep.retry_at.is_some() {
+    } else if outside || !drafted || keep.retry_at.is_some() {
         NOT_KEPT
     } else if keep.kept && !slow {
         KEPT

@@ -398,6 +398,31 @@ fn the_status_bar_says_whether_the_project_is_kept() {
 }
 
 #[test]
+fn a_project_outside_the_home_folder_is_not_called_kept() {
+    let browser = Browser::new();
+    let mut page = browser.open();
+    let home = browser.home();
+
+    // The file chooser takes a whole path, and one that leaves the home folder by `..`.
+    for (root, label) in [
+        (browser.dir.path().join("demo"), NOT_KEPT),
+        (home.join("../beside"), NOT_KEPT),
+        (home.join("hello"), KEPT),
+        (home.join("hello/../again"), KEPT),
+    ] {
+        let project = new_project(&root, &app::registry()).unwrap();
+
+        app::set_project(&mut page.state, &mut page.engine, project);
+        page.tick();
+        // The settings in the home folder are kept all the same, so the page answers `ok`.
+        fs::write(browser.mailbox("kept"), "ok").unwrap();
+        page.tick();
+        assert_eq!(page.state.keep.label, label, "{}", root.display());
+        assert!(page.status().contains(&label.to_string()));
+    }
+}
+
+#[test]
 fn download_saves_and_packs_the_whole_project() {
     let browser = Browser::new();
     let mut page = browser.open_with_project();

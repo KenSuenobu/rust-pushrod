@@ -39,7 +39,7 @@ Close the tab, open the page again, and Chassis comes back with your project: th
 |---|---|
 | **Kept in this browser** | The latest changes are in the browser's storage. |
 | **Not kept yet** | They are still being copied. If you close the tab now, the browser asks first. |
-| **Not kept: use Download Project** | The browser refuses, for example because its storage is full. The line above the window says why. Download the project before you close the page. |
+| **Not kept: use Download Project** | The browser refuses, for example because its storage is full. The line above the window says why. Or the project is outside `/home/user`, the only folder the browser keeps. Download the project before you close the page. |
 
 - **Edits you haven't saved** are kept as a draft, even code that doesn't compile yet. **Save** still does what it does on the desktop: it writes the project's files and generates its code.
 - **File ▸ Open Recent** lists the projects kept here, by name, up to 24 of them.
