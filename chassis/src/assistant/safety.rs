@@ -307,7 +307,7 @@ pub(crate) fn confirm(
         .assistant
         .activity
         .client()
-        .filter(|client| !client.is_empty())
+        .filter(|client| !client.is_empty() && call.chat.is_none())
         .unwrap_or("The assistant")
         .to_string();
     let listed = state.assistant.activity.last_call();
@@ -408,6 +408,7 @@ pub(crate) fn delete(
         "",
         call,
         vec![Box::new(edit)],
+        1,
     );
     app::refresh(ui, state);
     Ok(json!({

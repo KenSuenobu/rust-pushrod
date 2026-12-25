@@ -343,6 +343,6 @@ fn the_dialog_states_what_leaves_the_computer() {
     f.open();
 
     assert_eq!(f.text(ids.privacy), PRIVACY);
-    assert!(chassis::assistant::connect_dialog::PRIVACY.contains("sends nothing anywhere"));
+    assert!(chassis::assistant::connect_dialog::PRIVACY.contains("not by Chassis"));
     assert!(chassis::assistant::connect_dialog::PRIVACY.contains("your own client"));
 }

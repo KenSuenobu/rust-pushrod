@@ -114,7 +114,7 @@ The selection shows in the status bar and at the top of the inspector, and both 
 | Several widgets | `2 widgets  x 100  y 150  190 × 28`, the rectangle around them | `2 widgets`, `Multiple selection`, and the rectangle's position and size |
 | Nothing | `No selection` | The form's name and its own properties |
 
-A widget's name is its ID constant in the resource file, or its object number when it has none. Its position is relative to the container it is in. See [The inspector](./inspector.md) for its **Properties** and **Events** tabs.
+A widget's name is its ID constant in the resource file, or its object number when it has none. Its position is relative to the container it is in. See [The inspector](./inspector.md) for its **Properties**, **Events**, and **Assistant** tabs.
 
 ## Scrolling
 

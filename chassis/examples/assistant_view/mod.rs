@@ -13,8 +13,10 @@
 // limitations under the License.
 
 //! The screenshots of the assistant's dialogs: the settings, the alert that asks before a
-//! protection is lowered, and the Connect dialog.  The address, the token, and the project are
+//! protection is lowered, and the Connect dialog; and of the [chat].  The address, the token, and the project are
 //! fictional.
+
+mod chat;
 
 use std::path::Path;
 
@@ -81,14 +83,19 @@ fn choose(window: &mut Tutorial<Sdl2Backend>, item: Option<WidgetId>) -> Result<
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
-/// * `dialog` - `settings`, `review` (the alert that asks before review is turned off), or
-///   `connect`.
+/// * `dialog` - `settings`, `review` (the alert that asks before review is turned off),
+///   `connect`, `chat` (a conversation), or `key` (the chat before a key is entered).
 ///
 /// # Errors
 ///
 /// A message for another name, or if the project, the window, or the file fails.
 pub fn render(path: &str, dialog: &str) -> Result<(), String> {
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+
+    if matches!(dialog, "chat" | "key") {
+        return chat::render(path, folder.path(), dialog == "chat");
+    }
+
     let mut window = open_window(folder.path())?;
 
     open_sample(&mut window, folder.path())?;
@@ -118,7 +125,11 @@ pub fn render(path: &str, dialog: &str) -> Result<(), String> {
 
             choose(&mut window, item)?;
         }
-        _ => return Err(format!("`{dialog}` is not settings, review, or connect")),
+        _ => {
+            return Err(format!(
+                "`{dialog}` is not settings, review, connect, chat, or key"
+            ));
+        }
     }
 
     if dialog == "review" {

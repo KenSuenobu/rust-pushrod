@@ -23,10 +23,12 @@
 //!    ├── "INSPECTOR"                  the caption, and the close button (×) at its right
 //!    ├── OkButton                     the name
 //!    ├── Button · ID 7 · pushrod.button   the type, object ID, and registry type name
-//!    └── TabView   [Properties] [Events]
-//!         ├── Properties page         the property grid (see the grid module)
-//!         └── Events page             the handler the caret is in, and every event (see the
-//!                                     events module)
+//!    ├── TabView   [Properties] [Events] [Assistant]
+//!    │    ├── Properties page         the property grid (see the grid module)
+//!    │    ├── Events page             the handler the caret is in, and every event (see the
+//!    │    │                           events module)
+//!    │    └── Assistant               opens the chat
+//!    └── chat                         over all of these while it is open (see assistant::chat)
 //! ```
 //!
 //! * **It follows what you are looking at** ([`InspectorTarget`]).  In the Designer it shows the
@@ -109,21 +111,28 @@ pub enum InspectorTab {
     Properties,
     /// The target's events and handlers.
     Events,
+    /// Opens the [chat](crate::assistant::chat) over the inspector.
+    Assistant,
 }
 
 impl InspectorTab {
-    /// Both tabs, in the order the tab view shows them.
-    pub const ALL: [InspectorTab; 2] = [InspectorTab::Properties, InspectorTab::Events];
+    /// The tabs, in the order the tab view shows them.
+    pub const ALL: [InspectorTab; 3] = [
+        InspectorTab::Properties,
+        InspectorTab::Events,
+        InspectorTab::Assistant,
+    ];
 
     /// Returns the tab's title.
     ///
     /// # Returns
     ///
-    /// `Properties` or `Events`.
+    /// `Properties`, `Events`, or `Assistant`.
     pub fn title(self) -> &'static str {
         match self {
             InspectorTab::Properties => "Properties",
             InspectorTab::Events => "Events",
+            InspectorTab::Assistant => "Assistant",
         }
     }
 
@@ -131,11 +140,12 @@ impl InspectorTab {
     ///
     /// # Returns
     ///
-    /// 0 for Properties, 1 for Events.
+    /// 0 for Properties, 1 for Events, 2 for Assistant.
     pub fn index(self) -> usize {
         match self {
             InspectorTab::Properties => 0,
             InspectorTab::Events => 1,
+            InspectorTab::Assistant => 2,
         }
     }
 }
@@ -281,8 +291,8 @@ fn show_events(cache: &mut WidgetCache, ids: &InspectorIds, target: &InspectorTa
     }
 }
 
-/// Shows the inspector for the current selection and caret: its lines, its Events page, and
-/// its property grid.
+/// Shows the inspector for the current selection and caret: its lines, its Events page, its
+/// property grid, and what the [chat](crate::assistant::chat) attaches to the next message.
 ///
 /// # Arguments
 ///
@@ -296,6 +306,7 @@ pub fn refresh(cache: &mut WidgetCache, state: &ChassisState, summary: Option<Se
     grid::show(cache, state, &target);
     events::show(cache, state, &target);
     crate::designer::overlay::show(cache, state);
+    crate::assistant::chat::show(cache, state);
 }
 
 /// The inspector pane's layout: the caption, name, and details at the top, the tab view filling
@@ -318,17 +329,23 @@ impl Layout for InspectorLayout {
         SizeHint::new(size(0, 0), available, size(u32::MAX, u32::MAX))
     }
 
-    /// Places the pane's children.
+    /// Places the pane's children.  The chat hides the others while it is open, and fills the
+    /// pane.
     ///
     /// # Arguments
     ///
-    /// * `children` - The caption, the name, the details, the tab view, and the close button.
+    /// * `children` - The visible ones: the caption, the name, the details, the tab view, and
+    ///   the close button; or the chat alone.
     /// * `bounds` - The pane's area.
     ///
     /// # Returns
     ///
     /// One rectangle per child.
     fn arrange(&self, children: &[ChildInfo], bounds: Rect) -> Vec<Rect> {
+        if children.len() == 1 {
+            return vec![bounds];
+        }
+
         let x = bounds.x + CAPTION_INSET.0;
         let name_y = bounds.y + CAPTION_INSET.1 + CAPTION_H as i32 + 6;
         let close_x = bounds.x + bounds.w.saturating_sub(CLOSE_SIZE) as i32 - CLOSE_INSET;

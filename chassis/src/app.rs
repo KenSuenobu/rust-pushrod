@@ -117,6 +117,7 @@ use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use pushrod_widgets::tooltip::TooltipExt;
 
 use crate::assistant::ask_dialog::{self, AskDialogIds};
+use crate::assistant::chat;
 use crate::assistant::connect_dialog::{self, ConnectDialogIds};
 use crate::assistant::panel::{self as assistant_panel, AssistantPanelIds};
 use crate::assistant::settings::KeepLog;
@@ -950,6 +951,12 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     connect_dialog::connect(engine, state.ids.connect_dialog);
     settings_dialog::connect(engine, state.ids.assistant_settings);
     assistant_panel::connect(engine, state.ids.assistant);
+    chat::connect(
+        engine,
+        state.ids.inspector.chat,
+        state.ids.inspector.tabs,
+        state.ids.workspace.inspector,
+    );
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
     recipe_dialog::connect(engine, state.ids.recipes);
