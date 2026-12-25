@@ -2978,6 +2978,46 @@ def chassis_import_delphi():
             ("3. The imported form made larger: Align became layouts, so the panels follow", d, "alTop, alLeft, alClient, alBottom"),
             ("4. The code: the event names its handler, with the Pascal as a comment", e, None)]
 
+# ---- Chassis 27.5: import GEM resource files -------------------------------------------------
+def _gem_form(c, x, y, w=360, h=240):
+    """The dialog of the 27.5 mockup at x, y: two radio groups, a field, an icon, and two buttons."""
+    c.rect(x, y, w, h, fill=WHITE, outline=None)
+    c.text(x + 18, y + 22, "Preferences", BLACK, 13)
+    c.rect(x + 306, y + 6, 24, 20); c.rect(x + 310, y + 18, 16, 6, fill=BLACK); c.text(x + 304, y + 30, "Disk", BLACK, 12)
+    for row, (label, names, on) in enumerate([("Size:", ["Small", "Medium", "Large"], 1), ("Sound:", ["On", "Off"], 0)]):
+        top = y + 62 + row * 40
+        c.text(x + 18, top, label, BLACK, 13)
+        for n, name in enumerate(names):
+            left = x + 90 + n * 90
+            c.radio(left, top, name, on=(n == on))
+    c.text(x + 18, y + 142, "Name:", BLACK, 13); c.rect(x + 72, y + 138, 135, 24); c.text(x + 80, y + 141, "Jane Doe", BLACK, 13)
+    c.button(x + 162, y + 180, 81, 24, "Cancel"); c.button(x + 261, y + 180, 81, 24, "OK", default=True)
+
+@sb("27.5", 1)
+def chassis_import_gem():
+    """Import a GEM resource file (#931): the dialog of 27.1, a missing header, the menu, the code."""
+    rows = ["Brought across (29)", "    PREFS: the form", "    SMALL: a radio button, with Caption",
+            "    OK: a button; a handler for Click", "    OK: the default button", "    SURE: an alert",
+            "Changed (3)", "    MENU: its menu bar is the menu MENUMenu",
+            "    the places for desk accessories are left out",
+            "Not supported (1)", "    CANCEL: ExtendedType = 18"]
+    a = C(892, 512, bg=MID)
+    _import_dialog(a, 16, 16, "PREFS.RSC: 29 brought across, 3 changed, 1 not supported", rows, form=_gem_form)
+    b = C(892, 512, bg=MID)
+    _import_dialog(b, 16, 16, "Dialog_1: no .hrd, .rsd, or .h file beside it could be read", rows, selected=10,
+                   form=_gem_form)
+    d = C(392, 260, bg=MID)
+    d.rect(15, 9, 362, 242, fill=None); _gem_form(d, 16, 10)
+    e = C(562, 166, bg=WHITE)
+    for n, line in enumerate(["#define OK 10  /* BUTTON in tree PREFS */", "",
+                              "// Imported from OK Click",
+                              "pub fn on_ok_clicked(state: &mut AppState, ui: &mut Ui<'_, AppState>) {", "}"]):
+        e.text(12, 12 + n * 24, line, BLACK if line.startswith(("pub", "}")) else DARK, 12)
+    return [("1. File > Import Form...: a .rsc file, in the dialog every format uses", a, "Command::ImportForm"),
+            ("2. No header file beside it: the names are made up, and the report says so", b, None),
+            ("3. The imported dialog: radio groups from the flags, OK as the default button", d, "RBUTTON, DEFAULT, EXIT"),
+            ("4. The code: the header file names the object, and an exit object gets a handler", e, None)]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

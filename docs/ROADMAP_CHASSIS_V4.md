@@ -885,6 +885,8 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
+**Status:** done (#931). `chassis/src/import/gem.rs` is the reader, with the file's structures (`gem/rsc.rs`) and the name files (`gem/names.rs`: `.hrd`, `.rsd`, and `.h` whose comments say what each number counts). Trees become forms, menu trees menu bars, free strings and alerts resources; the model gained extra behavior flags, icons with masks, and resources that are no widget's. Color icons and the extended format for files over 64 KB are not read. Samples: `examples/chassis/import/gem/`. Mockup: `docs/mockups/27.5-1.png`. Tests: `chassis/tests/import_gem.rs`; fuzz target `import_gem`. Documented in `pushrod-docs/docs/chassis/import-gem.md`.
+
 ### 27.6: A window for a command-line tool
 
 **Issue:** [#932](https://github.com/KenSuenobu/rust-pushrod/issues/932) · `pushrod:` · Complexity **M** · Phase **V4.2** · MVP **Y** · Parallel **Y**

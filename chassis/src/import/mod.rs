@@ -51,6 +51,7 @@ mod captions;
 pub mod code;
 pub mod delphi;
 pub mod dialog;
+pub mod gem;
 pub mod matching;
 pub mod model;
 pub mod outline;
@@ -175,7 +176,12 @@ pub trait Reader: Sync {
 }
 
 /// Every format Chassis reads.
-pub static READERS: &[&dyn Reader] = &[&outline::Outline, &vb::VisualBasic, &delphi::Delphi];
+pub static READERS: &[&dyn Reader] = &[
+    &outline::Outline,
+    &vb::VisualBasic,
+    &delphi::Delphi,
+    &gem::Gem,
+];
 
 /// Finds the reader of a file, from how its name ends.
 ///

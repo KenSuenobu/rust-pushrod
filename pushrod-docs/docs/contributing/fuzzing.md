@@ -29,6 +29,7 @@ after every edit.
 | `import_outline` | Bytes into the reader of [form outlines](../chassis/import-forms.md#form-outlines), then the forms into a resource file, a headless `Engine`, and Suggest a Layout | A damaged file gives an error, never a panic. What is imported builds, writes, and loads, and the original code is only in comments |
 | `import_vb` | Bytes into the reader of [Visual Basic forms](../chassis/import-visual-basic.md), with what follows the first zero byte as the `.frx` file, then the form into a resource file and a headless `Engine` | As for `import_outline`; the functions of a control array may also be called |
 | `import_delphi` | Bytes into the reader of [Delphi and Lazarus forms](../chassis/import-delphi.md), with what follows the first `\0unit` as the `.pas` file, then the form into a resource file and a headless `Engine` | As for `import_outline`; the functions that events share may also be called |
+| `import_gem` | Bytes into the reader of [GEM resource files](../chassis/import-gem.md), with what follows the first `\0unit` as the name file, then the forms into a resource file and a headless `Engine` | As for `import_outline` |
 
 ```mermaid
 flowchart LR

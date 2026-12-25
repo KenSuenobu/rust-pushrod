@@ -33,17 +33,18 @@ use std::sync::Arc;
 use pushrod::color::Color;
 use pushrod::form::codegen::constant_name;
 use pushrod::form::{
-    ChildLayout, FormFile, FormValue, LayoutSpec, MenuItem, MenuKind, MenuResource, ObjectRecord,
-    Property, SymbolKind,
+    AlertKind, AlertResource, ChildLayout, FormFile, FormValue, IconResource, LayoutSpec, MenuItem,
+    MenuKind, MenuResource, ObjectRecord, Property, SymbolKind,
 };
 use pushrod::geometry::Size;
 use pushrod::layout::{Align, Anchors};
-use pushrod::registry::WidgetRegistry;
+use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
+use pushrod::widget::Behavior;
 
 use super::code::{Call, Function, Handler, handler_text};
 use super::model::{
-    ImportedEvent, ImportedForm, ImportedLayout, ImportedMenu, ImportedProperty, ImportedValue,
-    ImportedWidget,
+    ImportedEvent, ImportedForm, ImportedLayout, ImportedMenu, ImportedProperty, ImportedResource,
+    ImportedValue, ImportedWidget,
 };
 use super::report::{Outcome, Report};
 use super::{ImportError, MAX_DEPTH, MAX_FORMS, MAX_WIDGETS};
@@ -555,6 +556,16 @@ impl Builder<'_> {
                 (ImportedValue::Picture(png), Kind::Image) => {
                     self.picture(png, id).map(FormValue::ImageResource)
                 }
+                (
+                    ImportedValue::Icon {
+                        image,
+                        mask,
+                        caption,
+                    },
+                    Kind::Image,
+                ) => self
+                    .icon(image, mask, caption, id)
+                    .map(FormValue::IconResource),
                 (value, kind) => value_as(value, kind),
             };
             let Some(value) = value else {
@@ -603,6 +614,131 @@ impl Builder<'_> {
 
         self.pictures.insert(png.as_ptr(), image);
         Some(image)
+    }
+
+    /// Adds an icon resource, with its picture and mask as images.
+    ///
+    /// # Arguments
+    ///
+    /// * `image` - The picture.
+    /// * `mask` - The mask.
+    /// * `caption` - The text under it.
+    /// * `id` - The widget that shows it, for the resource's name.
+    ///
+    /// # Returns
+    ///
+    /// The resource's ID; `None` if it cannot be added.
+    fn icon(
+        &mut self,
+        image: &Arc<[u8]>,
+        mask: &Arc<[u8]>,
+        caption: &str,
+        id: &str,
+    ) -> Option<u32> {
+        let image = self.picture(image, id)?;
+        let mask = self.picture(mask, &format!("{id}_mask"))?;
+        let base = format!("{}_{id}", self.name);
+        let name = unused_name(self.file, ResourceKind::Icons, &base);
+        let icon = IconResource::new(image, Some(mask), None, caption.to_string());
+
+        self.file.resources.icons.add(&name, icon).ok()
+    }
+
+    /// Adds a string resource.
+    ///
+    /// # Arguments
+    ///
+    /// * `base` - The name wanted.
+    /// * `text` - The text.
+    ///
+    /// # Returns
+    ///
+    /// Its name and ID.
+    ///
+    /// # Errors
+    ///
+    /// An [`ImportError`] when it cannot be added.
+    fn add_string(&mut self, base: &str, text: &str) -> Result<(String, u32), ImportError> {
+        let name = unused_name(self.file, ResourceKind::Strings, base);
+        let id = self
+            .file
+            .resources
+            .strings
+            .add(&name, text.to_string())
+            .map_err(|e| ImportError(e.to_string()))?;
+
+        Ok((name, id))
+    }
+
+    /// Adds what the file holds besides its forms.
+    ///
+    /// # Arguments
+    ///
+    /// * `resources` - The texts, messages, and pictures.
+    ///
+    /// # Errors
+    ///
+    /// An [`ImportError`] when one cannot be added.
+    fn add_resources(&mut self, resources: &[ImportedResource]) -> Result<(), ImportError> {
+        for resource in resources {
+            match resource {
+                ImportedResource::String { name, text } => {
+                    let (name, _) = self.add_string(&identifier(name, "STRING"), text)?;
+
+                    self.say(Outcome::Brought, format!("{name}: a string"));
+                }
+                ImportedResource::Alert {
+                    name,
+                    icon,
+                    message,
+                    buttons,
+                } => {
+                    let base = identifier(name, "ALERT");
+                    // The drawer has no alerts, so their names are checked here.
+                    let mut name = base.clone();
+
+                    for number in 2.. {
+                        if self.file.resources.alerts.by_name(&name).is_none() {
+                            break;
+                        }
+
+                        name = format!("{base}_{number}");
+                    }
+
+                    let (kind, title) = match icon {
+                        1 => (AlertKind::Warning, "Warning"),
+                        2 => (AlertKind::Question, "Question"),
+                        3 => (AlertKind::Error, "Stop"),
+                        _ => (AlertKind::Info, "Note"),
+                    };
+                    let (_, title) = self.add_string(&format!("{name}_TITLE"), title)?;
+                    let (_, message) = self.add_string(&name, message)?;
+                    let mut ids = Vec::new();
+
+                    for (at, button) in buttons.iter().enumerate() {
+                        let base = format!("{name}_BUTTON_{}", at + 1);
+
+                        ids.push(self.add_string(&base, button)?.1);
+                    }
+
+                    self.file
+                        .resources
+                        .alerts
+                        .add(&name, AlertResource::new(kind, title, message, ids))
+                        .map_err(|e| ImportError(e.to_string()))?;
+                    self.say(Outcome::Brought, format!("{name}: an alert"));
+                }
+                ImportedResource::Image { name, png } => {
+                    let base = identifier(name, "IMAGE");
+                    let name = images::import_bytes(self.file, &base, png.to_vec())
+                        .map_err(|e| ImportError(e.to_string()))?;
+
+                    self.say(Outcome::Brought, format!("{name}: an image"));
+                }
+            }
+        }
+
+        Ok(())
     }
 
     /// Adds the function an original handler becomes when no widget's handler stands for it.
@@ -861,6 +997,10 @@ impl Builder<'_> {
             self.say(Outcome::Brought, line);
         }
 
+        if matched.is_some() && !widget.behavior.is_empty() {
+            self.add_behavior(&mut record, type_name, widget.behavior, &id);
+        }
+
         // Outside the widget it was in, both would mean something else.
         if !place.moved {
             self.follow(&mut record, widget, &id);
@@ -895,6 +1035,46 @@ impl Builder<'_> {
 
         for child in &widget.children {
             self.add(child, inside);
+        }
+    }
+
+    /// Adds to what a widget does, keeping what its type does already.
+    ///
+    /// # Arguments
+    ///
+    /// * `record` - The object.
+    /// * `type_name` - Its type.
+    /// * `behavior` - What it does besides.
+    /// * `id` - Its ID, for the report.
+    fn add_behavior(
+        &mut self,
+        record: &mut ObjectRecord,
+        type_name: &str,
+        behavior: Behavior,
+        id: &str,
+    ) {
+        let mut properties = Properties::new();
+
+        for (name, value) in starting_properties(self.registry, type_name, "")
+            .map(|(required, _)| required)
+            .unwrap_or_default()
+        {
+            properties.set(name, PropertyValue::Text(value));
+        }
+
+        let Ok(widget) = self.registry.create(type_name, &properties) else {
+            return;
+        };
+
+        record.behavior = u32::from((widget.behavior() | behavior).bits());
+
+        for (flag, what) in [
+            (Behavior::DEFAULT_ACTION, "the default button"),
+            (Behavior::DISMISSES_DIALOG, "closes its dialog"),
+        ] {
+            if behavior.contains(flag) {
+                self.say(Outcome::Brought, format!("{id}: {what}"));
+            }
         }
     }
 
@@ -1452,6 +1632,7 @@ fn add_form(
     }
 
     builder.add_menus(&form.menus)?;
+    builder.add_resources(&form.resources)?;
 
     if !form.code.is_empty() {
         builder

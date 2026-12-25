@@ -76,6 +76,13 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "import_gem"
+path = "fuzz_targets/import_gem.rs"
+test = false
+doc = false
+bench = false
+
 [[example]]
 name = "seed_corpus"
 path = "examples/seed_corpus.rs"

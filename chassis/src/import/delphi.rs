@@ -1001,6 +1001,7 @@ impl Converter<'_> {
             events,
             widgets,
             layout,
+            resources: Vec::new(),
             code: String::new(),
             changes: std::mem::take(&mut self.changes),
             notes: std::mem::take(&mut self.notes),

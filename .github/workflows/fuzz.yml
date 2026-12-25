@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [form_load, form_roundtrip, resource_set, mask_and_validate, import_outline, import_vb, import_delphi]
+        target: [form_load, form_roundtrip, resource_set, mask_and_validate, import_outline, import_vb, import_delphi, import_gem]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly

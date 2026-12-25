@@ -30,7 +30,7 @@ use pushrod::form::{
 };
 
 /// The fuzz targets, by name, as `cargo fuzz list` prints them.
-pub const TARGETS: [&str; 7] = [
+pub const TARGETS: [&str; 8] = [
     "form_load",
     "form_roundtrip",
     "resource_set",
@@ -38,9 +38,10 @@ pub const TARGETS: [&str; 7] = [
     "import_outline",
     "import_vb",
     "import_delphi",
+    "import_gem",
 ];
 
-/// What divides a Delphi form from its unit in the input of `import_delphi`.  A binary form can hold
+/// What divides a form from the file beside it in the input of `import_delphi` and `import_gem`.  A binary form can hold
 /// any byte, so a single one would not do.
 pub const UNIT: &[u8] = b"\0unit";
 
@@ -278,7 +279,8 @@ fn mask_seed(template: &str, input: &str) -> Vec<u8> {
 /// The form targets get the form and resource fixtures, the showcase's resource file, and a file
 /// with no forms; `import_outline` gets the sample outline and a small one;
 /// `import_vb` gets sample forms, one with its `.frx` file after a zero byte; `import_delphi` gets
-/// a form as text and as binary, and one with its unit after [`UNIT`]; `mask_and_validate` gets the
+/// a form as text and as binary, and one with its unit after [`UNIT`]; `import_gem` gets
+/// a resource file in each byte order, one with its header after [`UNIT`]; `mask_and_validate` gets the
 /// documented masks with fitting and unfitting input.
 ///
 /// # Returns
@@ -345,6 +347,17 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
     out.push(("import_delphi", "settings.dfm".to_string(), text));
     out.push(("import_delphi", "settings-binary.dfm".to_string(), binary));
     out.push(("import_delphi", "setup.dfm".to_string(), setup));
+
+    let atari = include_bytes!("../../examples/chassis/import/gem/PREFS.RSC").to_vec();
+    let pc = [
+        &include_bytes!("../../examples/chassis/import/gem/prefs_pc.rsc")[..],
+        UNIT,
+        include_bytes!("../../examples/chassis/import/gem/prefs_pc.h"),
+    ]
+    .concat();
+
+    out.push(("import_gem", "prefs.rsc".to_string(), atari));
+    out.push(("import_gem", "prefs-pc.rsc".to_string(), pc));
 
     let masks = [
         ("date", "99/99/9999", "12/25/2026"),
