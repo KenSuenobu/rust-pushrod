@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 title: Working with an AI assistant
-description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its tools read the project and edit forms and resources, one undo step per change. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
+description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its tools read the project and edit forms and resources, one undo step per request. Every check is a setting with a safe default. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
 ---
 
 # Working with an AI assistant
@@ -25,13 +25,16 @@ With the default settings, Chassis:
 
 Turning **Allow Connections** off closes every connection at once: a connected client's next request fails, and nothing listens any more. If the server can't start, for example because the port is taken, the item stays unchecked and the status bar says why.
 
+Each of these is a [setting](#the-assistant-settings), and so is every other check on this page.
+
 ### The Connect dialog
 
 **Tools ▸ Assistant ▸ Connect…** puts everything a client needs in one place, so connecting takes under a minute.
 
-![The Connect an Assistant dialog: a checked box reading Allow assistants on this computer to connect to Chassis; the address http://127.0.0.1:47821/mcp with a Copy button; the token as dots with Copy and Regenerate buttons; tabs for Claude Code, Claude desktop app, and Other MCP client, the Claude Code tab showing the claude mcp add command with a Copy button; the sentence that the assistant can read and change this project only and that Chassis sends nothing anywhere; and the status Waiting for a client, with Test and Done buttons](/img/screenshots/chassis-assistant-connect.png)
+![The Connect an Assistant dialog: a checked box reading Allow assistants on this computer to connect to Chassis; the policy line Review on, Confirms deletes, This computer, Token; the address http://127.0.0.1:47821/mcp with a Copy button; the token as dots with Copy and Regenerate buttons; tabs for Claude Code, Claude desktop app, and Other MCP client, the Claude Code tab showing the claude mcp add command with a Copy button; the sentence that the assistant can read and change this project only and that Chassis sends nothing anywhere; and the status Waiting for a client, with Test and Done buttons](/img/screenshots/chassis-assistant-connect.png)
 
 - **Allow assistants on this computer to connect to Chassis** is the same switch as **Allow Connections**. While it is off, the address says `Off`, the setup box says why, and the buttons that need a server are dimmed.
+- The **line under it** says what the assistant may do now, such as `Review on · Confirms deletes · This computer · Token`. The [Assistant panel](#the-assistant-panel) shows the same line, and [the settings](#the-assistant-settings) change it.
 - **Address** is where clients connect. **Copy** puts it on the clipboard.
 - **Token** is shown as dots. **Copy** puts the real token on the clipboard. **Regenerate** makes a new one and restarts the server with it; every client must then be set up again, and the status line says so.
 - The **tabs** hold the exact setup, with your address and token already in it. **Copy** puts the shown tab's text on the clipboard.
@@ -87,25 +90,103 @@ Any client that speaks Streamable HTTP can connect with the address and a bearer
 }
 ```
 
-When you have turned the token requirement off in `settings.json`, the setup leaves the token out.
+When you have turned [Require the token](#the-assistant-settings) off, the setup leaves the token out.
 
 ### What leaves your computer
 
-The assistant can read and change **this project only**, and only by calling the commands of the catalog. **Chassis sends nothing anywhere.** The server listens on this computer, and the assistant is your own MCP client: what it sends to a model, and which model, is decided by that client and its settings, not by Chassis. Read your client's privacy terms before you connect a project you wouldn't paste into a chat. The dialog says the same in one sentence.
+The assistant can read and change **this project only**, unless you [list more folders or commands](#the-assistant-settings), and only by calling Chassis's tools. **Chassis sends nothing anywhere.** The server listens on this computer, and the assistant is your own MCP client: what it sends to a model, and which model, is decided by that client and its settings, not by Chassis. Read your client's privacy terms before you connect a project you wouldn't paste into a chat. The dialog says the same in one sentence.
+
+### The assistant settings
+
+**Tools ▸ Assistant ▸ Settings…** opens the **Assistant** page of Chassis's settings. Every check, confirmation, and limit on this page of the documentation is a setting there, and the defaults are the safe values. **OK** keeps your changes, **Cancel** drops them, and **Restore Defaults** puts every setting back to its default (your token stays, so your clients go on working).
+
+![The Settings dialog on its Assistant page: check boxes and choices for connecting, review, confirming, undo steps, validation, folders, commands, the address, the token, the indicator, the activity log, the six groups of tools, and the two limits. Review changes before applying is set to Forms only and marked with an exclamation mark. At the bottom are Restore Defaults, Cancel, and OK](/img/screenshots/chassis-assistant-settings.png)
+
+| Setting | Default | Choices |
+|---|---|---|
+| **Allow assistants to connect** | Off | Off, On. The same switch as **Allow Connections**. |
+| **Review changes before applying** `!` | On | **On**, **Off** (changes apply as they arrive), **Forms only**, **Code only**. See [Review changes before applying](#review-changes-before-applying). |
+| **Confirm destructive actions** `!` | Always | **Always**, **Only outside review** (a deletion that waits for review doesn't ask), **Never**. See [What asks first](#what-asks-first-and-what-is-never-allowed). |
+| **Group each turn as one undo step** | On | On, or Off for one step per change. See [One request, one undo step](#one-request-one-undo-step). |
+| **Validate against the widget registry** | Strict | **Strict** refuses unknown widget types and properties; **Lenient** accepts and marks them. See [Unknown types and properties](#unknown-types-and-properties). |
+| **Folders the tools can reach** `!` | Project folder | The project's folder, plus the folders you list. See [`read_file`](#reading-the-project). |
+| **Commands the build tool may run** `!` | The project's build | The project's build, plus the commands you list. See [Building](#building). |
+| **Listen on** `!` | This computer only | This computer only, or an address and port, such as `192.0.2.10:47821`. |
+| **Require the token** `!` | On | On, Off |
+| **Show the connected indicator** `!` | On | On, Off. See [The indicator](#the-indicator). |
+| **Keep the activity log** | This session | **Off** (the panel lists nothing), **This session**, **Saved with the workspace** (the newest 50 turns come back with the project, without **Undo**). |
+| **Tools offered** | All | **Read**, **Edit forms**, **Edit resources**, **Edit code**, **Build**, and **Picture**, each on or off. With **Read** only, an assistant can look but not touch. |
+| **Limits** | 200 calls a turn, 1024 px pictures | 1 to 10000 calls, and 16 to 4096 pixels. |
+
+Folders, commands, and an address are typed: choose the last option in the list, such as **Choose folders…**, and separate several with `;`. A folder is a whole path, such as `/home/user/shared`.
+
+#### Lowering a protection
+
+The settings marked `!` in the table protect you or your project. When you choose less than you had, Chassis asks first and says what becomes possible. **Cancel** is the default, so **Return** and **Escape** keep the protection:
+
+![The question Turn off review? over the settings: The assistant's changes will be applied to your forms and code as they arrive. You can still undo each turn. The buttons are Cancel, the default, and Turn Off](/img/screenshots/chassis-assistant-lower.png)
+
+A setting that protects less than its default has a `!` beside it on the page for as long as it does. Raising a protection never asks.
+
+**Listening beyond this computer without the token** lets anyone on the network change your project, so it asks **every time** connections are switched on, and Chassis never starts it by itself: not when it starts, and not when you open another project.
+
+#### A project's own rules
+
+A project can carry rules for assistants in **`assistant.toml`**, beside its `Cargo.toml`. They can only **tighten** your settings, never loosen them, so opening someone else's project can't switch a check off. Every line is optional:
+
+```toml
+allow_connections = false          # no connections while this project is open
+review_changes = "on"              # "on", "forms", or "code" must wait for review
+confirm_destructive = "always"     # or "outside-review"
+tools = ["read", "picture"]        # only these: read, edit-forms, edit-resources, edit-code, build, picture
+validation = "strict"
+folders = []                       # only these of your extra folders
+commands = []                      # only these of your extra commands
+local_only = true                  # listen on this computer only
+require_token = true
+show_indicator = true
+max_calls = 100
+max_picture = 512
+```
+
+- For each rule, the stricter of your setting and the project's holds. A rule that would allow more than your setting has no effect.
+- The policy line in the panel and the Connect dialog ends with `Project rules` when the project tightened something.
+- Chassis reads the file when the project opens. A file it can't read, or with a rule or a value it doesn't know, counts as the safe defaults, and the status bar says what is wrong.
+- `allow_connections = false` pauses connections. They come back with the next project that allows them.
+- How turns are grouped and how long the log is kept protect nothing, so a project has no say in them.
+
+```mermaid
+flowchart LR
+    user[Your settings] --> policy[One policy]
+    project["The project's assistant.toml"] -->|only tightens| policy
+    policy --> server[Server: address, token, tools listed]
+    policy --> tools[Tools: groups, folders, commands, validation, limits]
+    policy --> review[Review, confirmations, undo steps]
+    policy --> panel[Indicator, activity log, and the policy line]
+```
+
+The mockup for the settings is `docs/mockups/chassis-assistant-5.png` in the repository.
 
 ### Where the settings live
 
-The assistant settings are **yours, not the project's**. They are kept with Chassis's other settings in `settings.json`, in your configuration folder (see [Workspace settings](./overview.md#workspace-settings)), under `assistant`, and never in the project. On macOS and Linux the file is readable by you only (`0600`), since it holds the token. Opening someone else's project can't turn the server on. Chassis remembers whether you left it on, and listens again when it next starts.
+The assistant settings are **yours, not the project's**. They are kept with Chassis's other settings in `settings.json`, in your configuration folder (see [Workspace settings](./overview.md#workspace-settings)), under `assistant`, and never in the project. On macOS and Linux the file is readable by you only (`0600`), since it holds the token. Opening someone else's project can't turn the server on. Chassis remembers whether you left it on, and listens again when it next starts. A value it can't read gets its default.
 
-| Setting | Default | What it does |
+| Setting | Default | On the settings page |
 |---|---|---|
-| `allow_connections` | `false` | Chassis listens for assistants. **Allow Connections** sets it. |
-| `address` | `"127.0.0.1"` | The address to listen on. |
-| `port` | `0` | The port to listen on; `0` takes a free one. |
-| `require_token` | `true` | Requests must carry the token. |
-| `token` | made when first needed | The token. The Connect dialog shows it, and **Regenerate** replaces it. |
-| `last_port` | the port taken last | Tried first next time, when `port` is `0`. |
-| `review_changes` | `true` | An assistant's changes wait for **Apply** or **Discard**: **Review changes before applying** in the [Assistant panel](#the-assistant-panel). |
+| `allow_connections` | `false` | **Allow assistants to connect** |
+| `address`, `port` | `"127.0.0.1"`, `0` | **Listen on**; port `0` takes a free one |
+| `require_token` | `true` | **Require the token** |
+| `token` | made when first needed | Not there: the Connect dialog copies it, and **Regenerate** replaces it |
+| `last_port` | the port taken last | Not there: it is tried first next time, when `port` is `0` |
+| `review_changes` | `"on"` | **Review changes before applying**: `"on"`, `"off"`, `"forms"`, `"code"` |
+| `confirm_destructive` | `"always"` | **Confirm destructive actions**: `"always"`, `"outside-review"`, `"never"` |
+| `group_turns` | `true` | **Group each turn as one undo step** |
+| `tools` | all six | **Tools offered**, by the words `assistant.toml` uses |
+| `validation` | `"strict"` | **Validate against the widget registry**: `"strict"`, `"lenient"` |
+| `folders`, `commands` | `[]` | **Folders the tools can reach**, **Commands the build tool may run** |
+| `show_indicator` | `true` | **Show the connected indicator** |
+| `keep_log` | `"session"` | **Keep the activity log**: `"off"`, `"session"`, `"workspace"` |
+| `max_calls`, `max_picture` | `200`, `1024` | **Limits** |
 
 ### Over standard input and output
 
@@ -121,7 +202,7 @@ Chassis opens the window with that project and serves MCP on standard input and 
 
 When a client connects, Chassis gives it a short description of itself and of how Pushrod forms are made: widgets with types, names, positions, sizes, and properties, in containers that may have layouts, with events handled by Rust functions.
 
-Its **tools** are the [read tools](#reading-the-project), which only look, the [code tools](#handlers-and-builds), which write handlers and build the project, the [write tools](#editing-the-project), which edit forms and resources, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema; and last two [picture tools](#pictures-of-the-form). A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
+Its **tools** are the [read tools](#reading-the-project), which only look, the [code tools](#handlers-and-builds), which write handlers and build the project, the [write tools](#editing-the-project), which edit forms and resources, and then the commands of the catalog, below: one tool per command, with the command's name, description, and argument schema; and last two [picture tools](#pictures-of-the-form). A tool of a group you don't [offer](#the-assistant-settings) isn't in the list, and is refused if it is called anyway. A tool call returns the command's outcome as JSON. A command the catalog refuses returns a tool error with the catalog's message, such as `` `form.add_widgte` is not a command; did you mean `form.add_widget`? ``.
 
 ### How a tool call runs
 
@@ -161,6 +242,7 @@ An assistant can only help with what it can see, so it starts by looking. The re
 | `list_resources` | `kind` (optional): `strings`, `images`, `icons`, or `files` | Each resource's kind, ID, and name. |
 | `get_resource` | `kind`, `id` | One resource: a string's text and translations, an image's size and format, an icon's image and caption, or a file's type, size, and text when it is short. |
 | `get_build_errors` | none | The compiler errors of the last build, with the form and handler each is in. |
+| `read_file` | `path` | A file's text when it is short, or a folder's entries. The path is relative to the project's folder, or a whole path in a folder you [listed](#the-assistant-settings). Anywhere else, also through a link, is refused. |
 
 `describe_widget_type` takes a registered name such as `pushrod.button` or a palette name such as `Button`, whatever the case. Every type in the widget registry can be described: the standard widgets and the extra widgets of `pushrod-extra-widgets`.
 
@@ -219,7 +301,7 @@ Half of a form is its behavior. The code tools let an assistant attach a handler
 | `get_handler` | `widget`, `event`; `form` (optional) | The handler's `file`, and whether it `exists`; when it does, its `line`, `signature`, and `body`. Unsaved edits in the Code tab are included. |
 | `set_handler` | `widget`, `event`, `body` | Replaces the handler's body on the open form, adding the handler first when there is none (`created`). Answers with the handler's `file`, `line`, and `body` now. |
 | `get_state_type` | none | `AppState`, the application state every handler receives as `state`: its `file`, `line`, `definition`, `methods`, and the `handler_signature`. |
-| `build` | none | Saves the project and builds it with `cargo build`, without running it. Answers when the build is done. |
+| `build` | `command` (optional) | Saves the project and builds it with `cargo build`, without running it, or runs a `command` you listed. Answers when it is done. |
 
 `form` is a form's name; it is the open form when left out. An event's name is matched whatever its case, so `clicked` finds `Clicked`.
 
@@ -256,6 +338,8 @@ A body goes in and comes out as the statements inside the braces, without the br
 ```
 
 Each error names the `form` and the `handler` it is in, when it is in one. `get_build_errors` reads the last build's errors again. A build is refused while another build or the application is running; stop it with `run.stop` first. A project that can't be saved isn't built.
+
+With `command`, `build` runs one of the [commands you listed](#the-assistant-settings) in the project's folder instead, such as `cargo test`. It must be exactly as you listed it, and it is run without a shell, so `;`, `|`, and `$` mean nothing. None is listed by default. The answer has the `command`, its `exit_code`, a `summary`, and the end of its `output`.
 
 ```mermaid
 sequenceDiagram
@@ -301,13 +385,13 @@ Every write tool also takes **`request`**: the request it is part of, in a few w
 - **`x`** and **`y`** are 0 when left out, which suits a widget in a layout: the layout places it.
 - A widget added without a `name` is numbered from its type, as `Button1`, `Button2`, and so on. The result says the name it got.
 
-### One change, one undo step
+### One request, one undo step
 
-Each call that changes the project is **one undo step**, named for the request it is part of: `Assistant: add a Cancel button`. **Edit ▸ Undo** takes that change back, and **Edit ▸ Redo** brings it back. An assistant never folds its edits into yours.
+The calls made for one of your requests share the same `request`, and are one turn in the [Assistant panel](#the-assistant-panel). A turn's changes are **one undo step**, named for the request: `Assistant: add a Cancel button`. **Edit ▸ Undo** takes them all back, and **Edit ▸ Redo** brings them back. An assistant never folds its edits into yours: when you edit in the middle of a turn, the rest of the turn is a step of its own.
 
-The calls made for one of your requests share the same `request`, and are one turn in the [Assistant panel](#the-assistant-panel). Each change has its own **Undo** there, and the turn's **Undo** takes all of them back at once.
+Turn **Group each turn as one undo step** off in [the settings](#the-assistant-settings) for one step per change. Each change then has its own **Undo** in the panel, besides the turn's.
 
-With [Review changes before applying](#review-changes-before-applying) on, the turn's edits wait for **Apply**, which records the ones you kept as one step.
+With [Review changes before applying](#review-changes-before-applying) on, the turn's edits wait for **Apply**, which records the ones you kept, as one step or one each.
 
 ### All or nothing
 
@@ -348,6 +432,14 @@ The whole description is checked **before anything changes**: every type, every 
 `apply_form`: `Buton` is not a widget type; did you mean `Button`?
 ```
 
+### Unknown types and properties
+
+A widget type or property the widget registry doesn't have is refused, with the closest name when there is one. Your application may register widgets of its own, which Chassis doesn't know. Set **Validate against the widget registry** to **Lenient** in [the settings](#the-assistant-settings), and an unknown type or property is accepted as it is given, and marked: the result has `"unknown": true` on that change, and the review list says `(unknown type)` or `(unknown property)`.
+
+- The form file holds exactly what was given, for your application's widget to read.
+- The designer, the preview, and the pictures show a plain gray panel in the widget's place.
+- The value of a property Chassis does know is still checked.
+
 ### What a write tool returns
 
 The result lists what changed, as the [catalog reports it](#running-a-command), and the name of the undo step:
@@ -370,17 +462,13 @@ flowchart LR
     steps --> group[Run as a group]
     group -->|a step refused| error[Error: nothing changed]
     group --> step[Undo step: Assistant: request]
-    step --> listed[Listed under the call, with its own Undo]
+    step --> listed[Listed in its turn, with an Undo]
     listed --> select[The canvas selects what changed]
 ```
 
-:::note Review before applying
-Edits apply as the calls arrive. Holding a turn's edits as a preview to apply or discard comes with the assistant activity panel, which is planned.
-:::
-
 ## Watching, reviewing, and refusing
 
-You always know when an assistant is working on your project, see what it did, and can refuse it. These safeguards are on from the start.
+You always know when an assistant is working on your project, see what it did, and can refuse it. These safeguards are on from the start, and each is a [setting](#the-assistant-settings).
 
 ### The indicator
 
@@ -392,60 +480,68 @@ contacts.prsc │ ContactDialog · 9 widgets │ No selection │ Assistant conn
 
 The second field appears only while changes wait for review. Turning **Allow Connections** off disconnects every client, and the indicator goes away. A client launched with `--mcp-stdio` is gone when it closes its end.
 
+With **Show the connected indicator** off, the status bar doesn't say that an assistant is connected. **Tools ▸ Assistant ▸ Activity…** still opens the panel.
+
 ### The Assistant panel
 
-Click **Assistant connected** to open the Assistant panel down the right of the window, over the inspector. **×** closes it.
+Click **Assistant connected**, or choose **Tools ▸ Assistant ▸ Activity…**, to open the Assistant panel down the right of the window, over the inspector. **×** closes it.
 
 ```
 ASSISTANT                                     ×
 Claude Code
+Review on · Confirms deletes · This computer · Token
 Add a Help button at the bottom left       Undo
    get_form  ContactDialog
    describe_widget_type  button
-   add_widget  Button  HelpButton          Undo
-   set_properties  HelpButton  text        Undo
+   add_widget  Button  HelpButton
+   set_properties  HelpButton  text
    view.render_form
 Make OK the default button                 Undo
-   set_properties  OkButton  default       Undo
+   set_properties  OkButton  default
 
-☐ Review changes before applying
+☑ Review changes before applying
 [ Stop ]
 ```
 
-- **Turns.** The calls an assistant makes for one of your requests are one turn, titled with its `request`. Calls that name no request (the read tools, the code tools, the catalog's commands) belong to the turn under way. Each turn lists its tool calls with their main arguments.
-- **Undo.** Every call that changed the project has its own **Undo** link, so each change can be taken back on its own; the turn's **Undo** takes all of its changes back. The newest change is undone as **Edit ▸ Undo** would. An older one is undone by going back through the undo history to it, because many edits keep the whole file from before them, and then the assistant's later calls are made again from their arguments, so only the change you chose is gone. A later call that needed it (such as setting a property of a button you took back) can't be made again, and the status bar says so. When one of your own edits, or an applied review, came after it, those steps move to **Redo** instead, so **Edit ▸ Redo** brings them back and nothing is lost. A change already taken back says `Undone`.
+- **The policy.** The line under the client's name says what it may do now, from [your settings and the project's rules](#the-assistant-settings).
+- **Turns.** The calls an assistant makes for one of your requests are one turn, titled with its `request`. Calls that name no request (the read tools, the code tools, the catalog's commands) belong to the turn under way. Each turn lists its tool calls with their main arguments. With **Keep the activity log** off, nothing is listed.
+- **The limit.** A turn makes at most 200 calls. Past that, a call is refused, and the assistant is told to say what is done and what is left.
+- **Undo.** A turn's **Undo** takes all of its changes back. With **Group each turn as one undo step** off, every call that changed the project has its own **Undo** link too, so each change can be taken back on its own. The newest change is undone as **Edit ▸ Undo** would. An older one is undone by going back through the undo history to it, because many edits keep the whole file from before them, and then the assistant's later calls are made again from their arguments, so only the change you chose is gone. A later call that needed it (such as setting a property of a button you took back) can't be made again, and the status bar says so. When one of your own edits, or an applied review, came after it, those steps move to **Redo** instead, so **Edit ▸ Redo** brings them back and nothing is lost. A change already taken back says `Undone`.
 - **Stop.** **Stop** refuses every further call of the turn that changes something. The assistant is told that you pressed Stop, and to ask you before going on. Looking (the read tools and pictures) still works. The next call that names a new `request`, or the client connecting again, starts a new turn.
 
 ### Review changes before applying
 
-**Review changes before applying** is on until you turn it off. It is saved with your [settings](#where-the-settings-live), as `review_changes`. While it is on:
+**Review changes before applying** is on until you turn it off, in the panel or in [the settings](#the-assistant-settings). **Forms only** and **Code only**, in the settings, hold one kind of change and apply the other as it arrives. While it is on:
 
 - **Form and resource edits** show on the canvas at once, so you see them in place, but each changed widget is washed out and outlined in dots, and the edits stay out of the undo history. A banner over the Designer says how many changes wait, with **Apply** and **Discard**. The panel lists them under *Waiting for review*, one line per call, such as `+ Button  HelpButton  "Help"`, each with a check box.
 - **Handler code** from `set_handler` is not written yet. The panel shows the handler's body before and after.
-- **Apply** records the ticked changes as one undo step, named for the request (`Assistant: add a Help button`), then writes the ticked handler code. If you untick a change, Apply takes every held edit back and runs the ticked calls again. Many edits keep the whole file from before them, so one can't be taken out of the middle. A ticked call that needed an unticked one fails, and the status bar says why.
+- **Apply** records the ticked changes as one undo step, named for the request (`Assistant: add a Help button`), or as one step each with **Group each turn as one undo step** off, then writes the ticked handler code. If you untick a change, Apply takes every held edit back and runs the ticked calls again. Many edits keep the whole file from before them, so one can't be taken out of the middle. A ticked call that needed an unticked one fails, and the status bar says why.
 - **Discard** takes every held change back. Nothing is recorded.
 
 The assistant gets an answer at once. A held call's result has `"undo_step": null` and `"review": "waiting for the person to apply or discard it in Chassis"`, so it knows the change is not final.
 
-With review off, edits apply as they arrive, each call one undo step with its own **Undo** in the panel.
+With review off, edits apply as they arrive, and the turn's **Undo** in the panel takes them back.
 
-### What always asks, and what is never allowed
+### What asks first, and what is never allowed
 
-- **Deleting asks first.** `project.delete_resource`, which deletes a form or another resource, opens an alert naming the assistant and the resource: *Claude Code wants to delete the form AboutDialog*. The call waits for your answer. **Delete** deletes it as one undo step, with its own **Undo** in the panel. **Cancel**, the default, tells the assistant you declined. A resource that something still uses is refused without asking.
-- **Only the open project.** No tool takes a file path: forms, handlers, and resources are named, and found inside the open project. The commands that would leave it, `file.new`, `file.new_from_template`, and `file.open`, are refused, and so is `run.run`, which runs the application. The `build` tool builds the project and runs nothing.
+- **Deleting asks first.** Deleting a form or another resource (`project.delete_resource`), or a widget with others inside it (`delete_widget`, `widget.delete`, `edit.delete`, `edit.cut`, and `apply_form` when it replaces one), opens an alert naming the assistant and what goes: *Claude Code wants to delete the form AboutDialog*. The call waits for your answer. **Delete** goes on, and the deletion then waits for review or is an undo step, as any other change. **Cancel**, the default, tells the assistant you declined. A resource that something still uses is refused without asking. **Confirm destructive actions** in [the settings](#the-assistant-settings) can limit the question to deletions that don't wait for review, or switch it off. Deleting a single widget doesn't ask.
+- **Only the open project.** Forms, handlers, and resources are named, and found inside the open project; only `read_file` takes a path, and it stays in the project's folder and the folders you list. The commands that would leave it, `file.new`, `file.new_from_template`, and `file.open`, are refused, and so is `run.run`, which runs the application. The `build` tool builds the project, and runs nothing but the commands you list. No setting changes the refused ones.
 - **Only you quit, or save held changes.** `file.quit` is refused, and so is `file.save` while changes wait for review: held changes reach the project file only after you press **Apply**.
 
 ```mermaid
 flowchart LR
-    call[Tool call] --> outside{Leaves the project, runs the app, quits, or saves held changes?}
+    call[Tool call] --> offered{Is its group offered?}
+    offered -->|no| refused
+    offered -->|yes| outside{Leaves the project, runs the app, quits, or saves held changes?}
     outside -->|yes| refused[Refused, with the reason]
-    outside -->|no| stopped{Turn stopped, and the call changes something?}
-    stopped -->|yes| refusedStop[Refused: you pressed Stop]
-    stopped -->|no| destructive{Deletes a resource?}
+    outside -->|no| stopped{Turn stopped or at its limit?}
+    stopped -->|yes| refusedStop[Refused, with the reason]
+    stopped -->|no| destructive{Deletes a form, widget tree, or resource, and the settings say to ask?}
     destructive -->|yes| ask[Alert: Delete or Cancel]
-    destructive -->|no| review{Review on?}
+    ask -->|Delete| review
+    destructive -->|no| review{Review on for this kind?}
     review -->|yes| held[Shown dotted, waiting for Apply or Discard]
-    review -->|no| step[Applied: one undo step per call]
+    review -->|no| step[Applied: one undo step per turn, or per change]
     held -->|Apply| step
     held -->|Discard| gone[Taken back]
 ```
@@ -454,12 +550,12 @@ The mockups for this part of Chassis are `docs/mockups/chassis-assistant-1.png` 
 
 ## A first session on the contacts sample
 
-This walk-through uses the **Contacts sample** (**File ▸ New from Template… ▸ Contacts sample**, see [Getting started](./getting-started.md)). Open `ContactDialog` in the Designer, connect your assistant as above, and keep the Chassis window where you can see it: the assistant works in that window, and every change is one undo step.
+This walk-through uses the **Contacts sample** (**File ▸ New from Template… ▸ Contacts sample**, see [Getting started](./getting-started.md)). Open `ContactDialog` in the Designer, connect your assistant as above, and keep the Chassis window where you can see it: the assistant works in that window, and every request is one undo step.
 
 1. **Connect.** Choose **Tools ▸ Assistant ▸ Connect…**, check **Allow assistants…**, copy the Claude Code command, and run it in the project's folder. Press **Test**; once the client has asked its first question, the status reads `Status: a client has connected`.
-2. **Ask:** *add a phone field under e-mail.* The assistant calls `add_widget` for a label, with its `text` set to `Phone`, and for a `Text Field`, a few pixels below the **Email** field, both with the request `add a phone field under e-mail`. The new widgets appear on the form at once, selected. Each is one undo step, `Assistant: add a phone field under e-mail`, with its own **Undo** in the Assistant panel; the turn's **Undo** takes both back.
+2. **Ask:** *add a phone field under e-mail.* The assistant calls `add_widget` for a label, with its `text` set to `Phone`, and for a `Text Field`, a few pixels below the **Email** field, both with the request `add a phone field under e-mail`. The new widgets appear on the form at once, outlined in dots, and wait for you: press **Apply** in the banner to keep them. They are then one undo step, `Assistant: add a phone field under e-mail`, and **Edit ▸ Undo** takes both back.
 3. **Ask:** *change the phone label's text to Mobile.* The assistant calls `set_properties` for the label's `text`. It can do only what the tools offer: it adds, moves, renames, and deletes widgets, sets their properties and layouts, builds whole forms, edits strings and other resources, writes handlers and builds, and runs menu commands (see [Editing the project](#editing-the-project), [Handlers and builds](#handlers-and-builds), and [The commands](#the-commands)).
-4. **Ask:** *when OK is clicked, check that the e-mail has an @.* The assistant calls `list_events` for `OkButton` to learn the handler's name, `get_state_type` and the `chassis://api` resource to see what it can call, and `set_handler` to write the body of `on_ok_button_clicked`. The Code tab opens on the new handler. Then it calls `build`, and fixes the handler if `build` reports errors in it. A tool that sets a button's default, such as *make OK the default button*, is planned and comes later; until then, **Default** is a check box under **Behavior** in the inspector.
+4. **Ask:** *when OK is clicked, check that the e-mail has an @.* The assistant calls `list_events` for `OkButton` to learn the handler's name, `get_state_type` and the `chassis://api` resource to see what it can call, and `set_handler` to write the body of `on_ok_button_clicked`. The panel shows the handler before and after; press **Apply** to write it, and the Code tab opens on it. Then the assistant calls `build`, and fixes the handler if `build` reports errors in it. A tool that sets a button's default, such as *make OK the default button*, is planned and comes later; until then, **Default** is a check box under **Behavior** in the inspector.
 5. **Review.** Look at the form and the code. Use **Edit ▸ Undo** for anything you don't want (in the Code tab, it takes back the code), then **File ▸ Save**.
 
 Turn **Allow Connections** off when you are done: every connection closes at once.
@@ -533,7 +629,7 @@ let outcome = catalog.run(
 
 `run` does three things, in this order:
 
-1. **It checks the arguments.** The arguments must match the schema: no missing fields and no unknown ones. The widget type must be in the widget registry, the widget and property must exist, and the value must be of the property's kind. A widget of the type, made fresh, must also accept the value. When a check fails, nothing changes.
+1. **It checks the arguments.** The arguments must match the schema: no missing fields and no unknown ones. The widget type must be in the widget registry and the property must exist (unless you accept [unknown ones](#unknown-types-and-properties)), the widget must exist, and the value must be of the property's kind. A widget of the type, made fresh, must also accept the value. When a check fails, nothing changes.
 2. **It runs the command through undo.** Each edit (every command but `form.open` and the menu commands) is one undo step. An edit that would change nothing, such as a layout the container already has, records none. **Edit ▸ Undo**, or the `edit.undo` command, takes the step back, as it does for a change made with the mouse.
 3. **It reports what changed.** The outcome lists each change. As JSON, it reads:
 
@@ -550,12 +646,13 @@ let outcome = catalog.run(
 |---|---|
 | `form_created` | the new form's name |
 | `form_opened` | the opened form's name |
-| `widget_added` | the form, the new widget's name, its type, and its object number in the resource file |
-| `property_changed` | the widget, the property, and its `old` and `new` values |
+| `widget_added` | the form, the new widget's name, its type, and its object number in the resource file; `unknown` when the registry has no such type |
+| `property_changed` | the widget, the property, and its `old` and `new` values; `unknown` when the widget has no such property |
 | `widget_moved` | the widget, its `container` and `index` there, and its `x`, `y`, `width`, and `height` |
 | `widget_deleted` | the form, the widget, and the names of every widget `deleted` with it |
 | `layout_set` | the container (or the form), and its `old` and `new` layouts |
 | `widget_renamed` | the widget's `old` and `new` names |
+| `resource_deleted` | the `resource` kind, such as `form`, and its name |
 | `resource_added` | the `resource` kind, such as `strings`, its name, and its ID |
 | `string_set` | the string's name, and its `old` text (`null` when the string was added) and `new` text |
 | `ran` | for a menu command, the undo step it made (`undo_step`), if any |
@@ -629,7 +726,7 @@ A widget tree says what is on a form, not whether it looks right: overlapping wi
 | `width`, `height` | Draw the form at this size, from 1 to 8192 pixels. Anchored widgets follow, as they do when the preview window is resized. The form's own size when left out. |
 | `labels` | `true` outlines every widget and writes its name on a badge (capitals; a name wider than the widget is cut short). The reply's `widgets` list gives each widget's `label` number, `name`, `type`, and rectangle (`x`, `y`, `width`, `height`, on the form). Off by default. |
 | `selection` | `true` marks the widgets selected in the designer with a heavy blue outline. Off by default. |
-| `max_size` | The longest side of the picture in pixels, from 16 to 4096; 1024 by default. A larger form is scaled down to fit, a smaller one is never scaled up. |
+| `max_size` | The longest side of the picture in pixels, from 16 to the limit in [the settings](#the-assistant-settings), which is 1024 by default. The limit when left out. A larger form is scaled down to fit, a smaller one is never scaled up. |
 | `name` | The widget's name on the open form, such as `OkButton`. A name that is wrong gets the closest one in the error. |
 
 The reply's text holds the picture's `width` and `height` in pixels, its `scale`, and the form's own size as `form_width` and `form_height`.

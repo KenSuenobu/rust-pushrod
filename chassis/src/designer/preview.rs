@@ -151,7 +151,7 @@ pub fn build(
     let extent = form_size(file, form);
     let mut engine: Engine<ChassisState> = Engine::new(extent, PREVIEW_FPS);
 
-    *engine.widget_registry() = app::registry();
+    *engine.widget_registry() = app::registry_for(file);
 
     let handle = engine.load_form(file, form)?;
 

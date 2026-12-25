@@ -26,20 +26,24 @@
 //!   one.  Calls that name none (the read tools, the code tools, the catalog's commands) belong
 //!   to the turn under way.  Each turn lists its tool calls, such as `add_widget  Button
 //!   HelpButton`.
-//! * **Undo, change by change.**  With review off, each call that changed the project is an
-//!   undo step of its own, and its line has an **Undo** link, so every change can
-//!   be taken back on its own.  The turn has an **Undo** link too, which takes all of its
-//!   changes back; with review on, the changes a turn's **Apply** kept are one undo step, under
-//!   the turn's link ([`undo`]).  The newest step is undone as **Edit ▸ Undo** would.  An older
-//!   one is undone by going back through the undo history to it (many edits keep the whole
-//!   file from before them, so taking one back out of order would also take back what came
-//!   after it), then the assistant's later calls are made again from their arguments, so only
-//!   the change asked for is gone.  A later call that needed it fails, and the status bar says
-//!   why.  When the person's own edit, or an applied review, came after it, those steps move to
-//!   **Redo** instead, and nothing is lost.
+//! * **Undo.**  With **Group each turn as one undo step** on (the default), a turn's changes
+//!   are one undo step, and the turn has an **Undo** link that takes them back ([`undo`]).  An
+//!   edit of the person's in between starts another step; the turn's link takes back both.
+//!   With it off, each change is an undo step of its own, and its line has an **Undo** link
+//!   too, so every change can be taken back on its own.  The newest step is undone as
+//!   **Edit ▸ Undo** would.  An older one is undone by going back through the undo history to
+//!   it (many edits keep the whole file from before them, so taking one back out of order would
+//!   also take back what came after it), then the assistant's later calls are made again from
+//!   their arguments, so only the change asked for is gone.  A later call that needed it fails,
+//!   and the status bar says why.  When the person's own edit, or an applied review, came after
+//!   it, those steps move to **Redo** instead, and nothing is lost.
 //! * **Stop.**  [`Activity::stop`] refuses every further call of the turn that changes
 //!   something; looking (the read and view tools) still works.  The assistant is told why.  A
 //!   call that names a new request, or a client connecting again, starts a new turn.
+//! * **The limit.**  A turn makes at most the calls the [policy](super::policy::AssistantPolicy) allows; the
+//!   assistant is told when it has made them all.
+//! * **The log.**  It lasts for the session, or is saved with what Chassis remembers about the
+//!   project ([`Activity::saved`]), or is not kept, as the policy says.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -62,8 +66,9 @@ use std::rc::Rc;
 use pushrod::engine::Ui;
 use serde_json::Value;
 
+use super::policy;
 use super::safety;
-use super::tools_write::{self, UNDO_PREFIX};
+use super::tools_write::{self, AssistantEdit, UNDO_PREFIX};
 use crate::app::ChassisState;
 use crate::commands::catalog::Applied;
 use crate::resource_commands;
@@ -78,6 +83,19 @@ const DETAIL_MAX: usize = 32;
 pub const STOPPED: &str = "The person pressed Stop in Chassis: calls that change the project \
 are refused for this request. Tell the person, and pass a new `request` when they ask for \
 something else.";
+
+/// How many turns are saved with the workspace, the newest.
+pub const MAX_SAVED_TURNS: usize = 50;
+
+/// One turn of a log saved with the workspace: what was asked, and each call's line.  It has no
+/// **Undo**: the undo history is not saved.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SavedTurn {
+    /// The person's request; empty when no call named one.
+    pub request: String,
+    /// Each call's tool and its main arguments, as [`CallEntry`] has them.
+    pub calls: Vec<(String, String)>,
+}
 
 /// Edits already made, shared by the undo step that holds them and the turn that lists them,
 /// so the turn's **Undo** can take them back even when other steps came after it.
@@ -157,7 +175,7 @@ pub struct CallEntry {
     pub detail: String,
     /// Its arguments, kept to make the call again when an earlier change is undone.
     pub(crate) arguments: Value,
-    /// The position, in its turn's steps, of the undo step that holds this call's edits alone;
+    /// The position, in its turn's steps, of the undo step that holds this call's edits;
     /// `None` when it changed nothing, or its edits wait for review or were applied with
     /// others.
     pub(crate) step: Option<usize>,
@@ -186,6 +204,11 @@ pub(crate) struct TurnStep {
     /// The edits are in the project: `false` once undone, `true` again once redone.  The undo
     /// step holds the other share while it is in the undo history.
     pub(crate) live: Rc<Cell<bool>>,
+    /// The step holds the whole turn's edits, so none of its calls has an **Undo** of its own.
+    grouped: bool,
+    /// Every edit was made by a call listed in the turn, so the step can be made again from
+    /// the calls' arguments; an applied review can't.
+    replayable: bool,
 }
 
 impl TurnStep {
@@ -310,6 +333,7 @@ impl Turn {
             .get(call)
             .and_then(|entry| entry.step)
             .and_then(|step| self.steps.get(step))
+            .filter(|step| !step.grouped)
     }
 
     /// Returns the name of the undo step that holds the turn's edits.
@@ -331,8 +355,9 @@ pub struct Activity {
     turns: Vec<Turn>,
     /// The next call starts a new turn whatever its request: a client connected again.
     fresh: bool,
-    /// The call being made again after an earlier change was undone, by its turn and its
-    /// position in the turn's calls; its new edits become its step.
+    /// The call running now that is not the last listed: one that waited for the person, or one
+    /// made again after an earlier change was undone.  By its turn and its position in the
+    /// turn's calls; its new edits become its step.
     replaying: Option<(usize, usize)>,
 }
 
@@ -403,6 +428,8 @@ impl Activity {
     /// * `tool` - The tool's name.
     /// * `arguments` - Its arguments; a `request` string names the turn.
     /// * `changes` - The call can change the project (it is not a read or view tool).
+    /// * `max_calls` - How many calls a turn may make, from the
+    ///   [policy](super::policy::AssistantPolicy::max_calls).
     ///
     /// # Returns
     ///
@@ -410,8 +437,15 @@ impl Activity {
     ///
     /// # Errors
     ///
-    /// [`STOPPED`] when the call changes something and its turn was stopped; it is not listed.
-    pub fn begin(&mut self, tool: &str, arguments: &Value, changes: bool) -> Result<usize, String> {
+    /// [`STOPPED`] when the call changes something and its turn was stopped, or a message when
+    /// the turn has made all its calls; the call is not listed.
+    pub fn begin(
+        &mut self,
+        tool: &str,
+        arguments: &Value,
+        changes: bool,
+        max_calls: u32,
+    ) -> Result<usize, String> {
         let request = arguments
             .get("request")
             .and_then(Value::as_str)
@@ -429,6 +463,13 @@ impl Activity {
 
             if turn.stopped && changes {
                 return Err(STOPPED.to_string());
+            }
+
+            if turn.calls.len() >= max_calls as usize {
+                return Err(format!(
+                    "this request has made {max_calls} calls, the most the person allows for \
+                     one: tell the person what is done and what is left"
+                ));
             }
 
             if let Some(request) = request {
@@ -462,80 +503,230 @@ impl Activity {
         Some((turn, call))
     }
 
-    /// Adds an undo step that was just recorded to its turn, and returns the flag that says
-    /// whether its edits are in the project.  The undo step keeps the flag up to date as it is
-    /// undone and redone.
+    /// Finds the turn edits belong to.
     ///
     /// # Arguments
     ///
-    /// * `request` - The request the edits were made for; empty for the turn under way.  Used
-    ///   when `call` is `None`.
-    /// * `call` - The call whose edits these are, alone, by its turn and its position in the
-    ///   turn's calls, so its line gets an **Undo** of its own; `None` for edits of several
-    ///   calls, as **Apply** records.
-    /// * `edits` - The edits.
+    /// * `request` - The request they were made for; empty for the turn under way.  Used when
+    ///   `call` is `None`.
+    /// * `call` - The call that made them, by its turn and its position in the turn's calls.
     ///
     /// # Returns
     ///
-    /// The step's flag; a flag of its own when there is no turn (a tool run outside a client's
-    /// call, as tests do).
-    pub(crate) fn record_edits(
-        &mut self,
-        request: &str,
-        call: Option<(usize, usize)>,
-        edits: SharedEdits,
-    ) -> Rc<Cell<bool>> {
-        let live = Rc::new(Cell::new(true));
+    /// The turn's position; `None` when there is no turn (a tool run outside a client's call,
+    /// as tests do).
+    fn turn_of(&self, request: &str, call: Option<(usize, usize)>) -> Option<usize> {
         let request = request.trim();
-        let index = call.map(|(turn, _)| turn).or_else(|| {
-            self.turns
-                .iter()
-                .rposition(|turn| !request.is_empty() && turn.request == request)
-                .or_else(|| self.turns.len().checked_sub(1))
-        });
-        let Some(turn) = index.and_then(|index| self.turns.get_mut(index)) else {
-            return live;
-        };
 
-        turn.steps.push(TurnStep {
-            edits,
-            live: live.clone(),
-        });
-
-        let step = turn.steps.len() - 1;
-
-        // A call made again gets its new step.
-        if let Some(entry) = call.and_then(|(_, call)| turn.calls.get_mut(call)) {
-            entry.step = Some(step);
-        }
-
-        live
+        call.map(|(turn, _)| turn)
+            .filter(|&turn| turn < self.turns.len())
+            .or_else(|| {
+                self.turns
+                    .iter()
+                    .rposition(|turn| !request.is_empty() && turn.request == request)
+            })
+            .or_else(|| self.turns.len().checked_sub(1))
     }
 
-    /// Returns the calls whose own undo step can be undone now, oldest first.
+    /// Lists an undo step that was just recorded in its turn.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position.
+    /// * `call` - The call that made the edits, by its turn and its position in the turn's
+    ///   calls; `None` for edits of several calls, as **Apply** records.
+    /// * `edits` - The edits.
+    /// * `live` - The step's flag, which the undo step keeps up to date.
+    /// * `grouped` - The step holds the whole turn's edits, not this call's alone.
+    fn record_edits(
+        &mut self,
+        turn: usize,
+        call: Option<(usize, usize)>,
+        edits: SharedEdits,
+        live: Rc<Cell<bool>>,
+        grouped: bool,
+    ) {
+        let index = turn;
+
+        if let Some(turn) = self.turns.get_mut(index) {
+            turn.steps.push(TurnStep {
+                edits,
+                live,
+                grouped,
+                replayable: call.is_some(),
+            });
+
+            let last = turn.steps.len() - 1;
+
+            self.link(index, call, last);
+        }
+    }
+
+    /// Notes that a call's edits joined the undo step of its turn that is newest in the undo
+    /// history.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position.
+    /// * `call` - The call, as in [`record_edits`](Activity::record_edits).
+    fn merge_edits(&mut self, turn: usize, call: Option<(usize, usize)>) {
+        let Some(steps) = self.turns.get_mut(turn).map(|turn| &mut turn.steps) else {
+            return;
+        };
+
+        // A step that was undone is no longer in the history, so it is not the one.
+        if let Some(index) = steps.iter().rposition(TurnStep::can_undo) {
+            steps[index].replayable &= call.is_some();
+            self.link(turn, call, index);
+        }
+    }
+
+    /// Points a call at one of its turn's undo steps.  A call made again gets its new step.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position.
+    /// * `call` - The call; `None` for none.
+    /// * `step` - The step's position in the turn's steps.
+    fn link(&mut self, turn: usize, call: Option<(usize, usize)>, step: usize) {
+        if let Some(entry) = self
+            .turns
+            .get_mut(turn)
+            .zip(call)
+            .and_then(|(turn, (_, call))| turn.calls.get_mut(call))
+        {
+            entry.step = Some(step);
+        }
+    }
+
+    /// Returns the undo steps that can be undone now, oldest first within each turn.
     ///
     /// # Returns
     ///
-    /// Each call's turn, its position in the turn's calls, and its step's flag.
-    fn undoable_calls(&self) -> Vec<(usize, usize, Rc<Cell<bool>>)> {
-        let mut calls = Vec::new();
+    /// Each step's turn, its position in the turn's steps, and its flag.
+    fn undoable_steps(&self) -> Vec<(usize, usize, Rc<Cell<bool>>)> {
+        self.turns
+            .iter()
+            .enumerate()
+            .flat_map(|(turn, entry)| {
+                entry
+                    .steps
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, step)| step.can_undo())
+                    .map(move |(index, step)| (turn, index, step.live.clone()))
+            })
+            .collect()
+    }
 
-        for (index, turn) in self.turns.iter().enumerate() {
-            for call in 0..turn.calls.len() {
-                if turn.can_undo_call(call)
-                    && let Some(step) = turn.call_step(call)
-                {
-                    calls.push((index, call, step.live.clone()));
-                }
-            }
+    /// Returns the calls whose edits an undo step holds, when it can be made again from them.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position.
+    /// * `step` - The step's position in the turn's steps.
+    ///
+    /// # Returns
+    ///
+    /// The calls, by their turn and position; `None` when the step holds an applied review or
+    /// a deletion, which are not made again without the person.
+    fn calls_of(&self, turn: usize, step: usize) -> Option<Vec<(usize, usize)>> {
+        let entry = self.turns.get(turn)?;
+
+        if !entry.steps.get(step)?.replayable {
+            return None;
         }
 
-        calls
+        let calls = entry
+            .calls
+            .iter()
+            .enumerate()
+            .filter(|(_, call)| call.step == Some(step));
+
+        if calls
+            .clone()
+            .any(|(_, call)| safety::is_destructive(&call.tool))
+        {
+            return None;
+        }
+
+        Some(calls.map(|(index, _)| (turn, index)).collect())
+    }
+
+    /// Notes which call runs now, while a call that waited for the person runs, or one is made
+    /// again: its edits are listed under it.
+    ///
+    /// # Arguments
+    ///
+    /// * `call` - The call, as [`last_call`](Activity::last_call) gave it; `None` once it ended.
+    pub(crate) fn set_running(&mut self, call: Option<(usize, usize)>) {
+        self.replaying = call;
+    }
+
+    /// Forgets every turn but the one under way, whose calls **Stop** and the limit still need.
+    /// The turns' positions stay as they are.
+    pub(crate) fn forget_earlier(&mut self) {
+        if let Some((_, earlier)) = self.turns.split_last_mut() {
+            for turn in earlier {
+                *turn = Turn::new("");
+            }
+        }
+    }
+
+    /// Returns the log to save with the workspace: the newest [`MAX_SAVED_TURNS`] turns.  Only
+    /// what the panel shows is kept, not the calls' whole arguments.
+    ///
+    /// # Returns
+    ///
+    /// The turns, oldest first.
+    pub fn saved(&self) -> Vec<SavedTurn> {
+        let turns: Vec<SavedTurn> = self
+            .turns
+            .iter()
+            .filter(|turn| !turn.calls.is_empty())
+            .map(|turn| SavedTurn {
+                request: turn.request.clone(),
+                calls: turn
+                    .calls
+                    .iter()
+                    .map(|call| (call.tool.clone(), call.detail.clone()))
+                    .collect(),
+            })
+            .collect();
+        let first = turns.len().saturating_sub(MAX_SAVED_TURNS);
+
+        turns[first..].to_vec()
+    }
+
+    /// Replaces the log with one saved with the workspace.  The next call starts a new turn.
+    ///
+    /// # Arguments
+    ///
+    /// * `turns` - The turns, as [`saved`](Activity::saved) returned them.
+    pub fn restore(&mut self, turns: &[SavedTurn]) {
+        self.turns = turns
+            .iter()
+            .map(|saved| Turn {
+                calls: saved
+                    .calls
+                    .iter()
+                    .map(|(tool, detail)| CallEntry {
+                        tool: tool.clone(),
+                        detail: detail.clone(),
+                        arguments: Value::Null,
+                        step: None,
+                    })
+                    .collect(),
+                ..Turn::new(&saved.request)
+            })
+            .collect();
+        self.fresh = true;
     }
 }
 
 /// Records edits an assistant just made, already applied, as one undo step named for its
-/// request, and lists the step in its turn.
+/// request, and lists the step in its turn.  When the policy groups each turn as one undo step,
+/// the edits join the turn's last step, if it is still the newest in the undo history.
 ///
 /// # Arguments
 ///
@@ -554,13 +745,34 @@ pub(crate) fn record(
     call: Option<(usize, usize)>,
     applied: Applied,
 ) {
+    let grouped = policy::of(state).group_turns;
+    let activity = &mut state.assistant.activity;
+    let turn = activity.turn_of(request, call);
     let edits = SharedEdits::new(applied);
-    let live = state
-        .assistant
-        .activity
-        .record_edits(request, call, edits.clone());
+    let live = Rc::new(Cell::new(true));
 
-    ui.record_command(tools_write::assistant_edit(description, edits, live));
+    // A turn without a request yet keeps the name of its first change.
+    let name = turn
+        .filter(|&turn| grouped && !activity.turns[turn].request.trim().is_empty())
+        .map_or(description, |turn| activity.turns[turn].undo_name());
+
+    ui.record_command(AssistantEdit {
+        description: name,
+        steps: edits.clone(),
+        live: live.clone(),
+        group: turn.filter(|_| grouped),
+        named: turn.is_some_and(|turn| !activity.turns[turn].request.trim().is_empty()),
+    });
+
+    // A step that took these edits in has emptied them.
+    if let Some(turn) = turn {
+        if edits.is_empty() {
+            activity.merge_edits(turn, call);
+        } else {
+            activity.record_edits(turn, call, edits, live, grouped);
+        }
+    }
+
     resource_commands::sync_history(state, ui);
 }
 
@@ -622,7 +834,8 @@ pub fn detail(arguments: &Value) -> String {
 }
 
 /// Returns the status bar's assistant fields: `Assistant connected: <client>` while a client is
-/// connected, then how many changes wait for review, when any do.
+/// connected and the policy shows the indicator, then how many changes wait for review, when
+/// any do.
 ///
 /// # Arguments
 ///
@@ -634,7 +847,9 @@ pub fn detail(arguments: &Value) -> String {
 pub fn status_fields(state: &ChassisState) -> Vec<String> {
     let mut fields = Vec::new();
 
-    if let Some(client) = state.assistant.activity.client() {
+    if let Some(client) = state.assistant.activity.client()
+        && policy::of(state).show_indicator
+    {
         fields.push(if client.is_empty() {
             CONNECTED.to_string()
         } else {
@@ -701,7 +916,7 @@ pub fn undo(
             (targets, name.trim_start_matches(UNDO_PREFIX).to_string())
         }
     };
-    let before = state.assistant.activity.undoable_calls();
+    let before = state.assistant.activity.undoable_steps();
     let mut undone = 0;
 
     // Each target is in the history (`can_undo`), so this ends at the oldest of them.
@@ -713,20 +928,20 @@ pub fn undo(
     let later: Vec<(usize, usize)> = before
         .iter()
         .filter(|(.., live)| !live.get() && !is_target(live))
-        .map(|&(turn, call, _)| (turn, call))
+        .map(|&(turn, step, _)| (turn, step))
         .collect();
     // Only the assistant's own calls came after the targets: they can be made again.
-    let only_calls = undone == targets.len() + later.len()
-        && later.iter().all(|&(turn, call)| {
-            let tool = &state.assistant.activity.turns[turn].calls[call].tool;
-
-            !safety::is_destructive(tool)
-        });
-    let failures = if only_calls && !later.is_empty() {
-        replay(state, ui, &later)
-    } else {
-        Vec::new()
-    };
+    let calls: Option<Vec<(usize, usize)>> = (undone == targets.len() + later.len())
+        .then(|| {
+            later
+                .iter()
+                .map(|&(turn, step)| state.assistant.activity.calls_of(turn, step))
+                .collect::<Option<Vec<_>>>()
+        })
+        .flatten()
+        .map(|calls| calls.concat());
+    let only_calls = calls.is_some();
+    let failures = replay(state, ui, &calls.unwrap_or_default());
 
     resource_commands::sync_history(state, ui);
 
@@ -766,14 +981,14 @@ fn replay(
         let entry = &state.assistant.activity.turns[turn].calls[call];
         let (tool, arguments) = (entry.tool.clone(), entry.arguments.clone());
 
-        state.assistant.activity.replaying = Some((turn, call));
+        state.assistant.activity.set_running(Some((turn, call)));
         state.assistant.review.holding = false;
         state.assistant.review.call = Some((tool.clone(), arguments.clone()));
 
         let reply = super::run_tool(state, ui, &tool, &arguments);
 
         state.assistant.review.call = None;
-        state.assistant.activity.replaying = None;
+        state.assistant.activity.set_running(None);
 
         if let Err(message) = reply {
             failures.push(message);
@@ -788,21 +1003,32 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// More calls than any of these tests makes.
+    const LIMIT: u32 = 200;
+
     #[test]
     fn calls_for_one_request_are_one_turn() {
         let mut activity = Activity::default();
 
         activity
-            .begin("get_form", &json!({ "name": "ContactDialog" }), false)
+            .begin(
+                "get_form",
+                &json!({ "name": "ContactDialog" }),
+                false,
+                LIMIT,
+            )
             .unwrap();
         activity
             .begin(
                 "add_widget",
                 &json!({ "request": "add a Help button", "type": "Button", "name": "HelpButton" }),
                 true,
+                LIMIT,
             )
             .unwrap();
-        activity.begin("render_form", &json!({}), false).unwrap();
+        activity
+            .begin("render_form", &json!({}), false, LIMIT)
+            .unwrap();
 
         assert_eq!(activity.turns().len(), 1);
 
@@ -824,13 +1050,14 @@ mod tests {
         let mut activity = Activity::default();
 
         activity
-            .begin("add_widget", &json!({ "request": "add Help" }), true)
+            .begin("add_widget", &json!({ "request": "add Help" }), true, LIMIT)
             .unwrap();
         activity
             .begin(
                 "set_properties",
                 &json!({ "request": "make OK default" }),
                 true,
+                LIMIT,
             )
             .unwrap();
 
@@ -843,26 +1070,36 @@ mod tests {
         let mut activity = Activity::default();
 
         activity
-            .begin("add_widget", &json!({ "request": "add Help" }), true)
+            .begin("add_widget", &json!({ "request": "add Help" }), true, LIMIT)
             .unwrap();
         assert!(activity.can_stop());
         activity.stop();
         assert!(!activity.can_stop());
 
         assert_eq!(
-            activity.begin("set_properties", &json!({ "request": "add Help" }), true),
+            activity.begin(
+                "set_properties",
+                &json!({ "request": "add Help" }),
+                true,
+                LIMIT
+            ),
             Err(STOPPED.to_string())
         );
         assert_eq!(
-            activity.begin("build", &json!({}), true),
+            activity.begin("build", &json!({}), true, LIMIT),
             Err(STOPPED.to_string())
         );
         // Looking changes nothing, so it still works.
-        assert!(activity.begin("get_form", &json!({}), false).is_ok());
+        assert!(activity.begin("get_form", &json!({}), false, LIMIT).is_ok());
         assert_eq!(activity.turns()[0].calls.len(), 2);
 
         assert_eq!(
-            activity.begin("add_widget", &json!({ "request": "add Cancel" }), true),
+            activity.begin(
+                "add_widget",
+                &json!({ "request": "add Cancel" }),
+                true,
+                LIMIT
+            ),
             Ok(1)
         );
         assert!(activity.can_stop());
@@ -873,12 +1110,12 @@ mod tests {
         let mut activity = Activity::default();
 
         activity
-            .begin("add_widget", &json!({ "request": "add Help" }), true)
+            .begin("add_widget", &json!({ "request": "add Help" }), true, LIMIT)
             .unwrap();
         activity.stop();
         activity.set_client(Some("Claude Code".into()));
 
-        assert_eq!(activity.begin("build", &json!({}), true), Ok(1));
+        assert_eq!(activity.begin("build", &json!({}), true, LIMIT), Ok(1));
         assert_eq!(activity.client(), Some("Claude Code"));
     }
 
@@ -887,16 +1124,21 @@ mod tests {
         let mut activity = Activity::default();
 
         activity
-            .begin("add_widget", &json!({ "request": "add Help" }), true)
+            .begin("add_widget", &json!({ "request": "add Help" }), true, LIMIT)
             .unwrap();
         activity
-            .begin("add_widget", &json!({ "request": "add Cancel" }), true)
+            .begin(
+                "add_widget",
+                &json!({ "request": "add Cancel" }),
+                true,
+                LIMIT,
+            )
             .unwrap();
 
-        let live = activity.record_edits("add Help", None, SharedEdits::default());
+        let live = Rc::new(Cell::new(true));
+        let turn = activity.turn_of("add Help", None).unwrap();
 
-        assert!(live.get());
-        assert_eq!(Rc::strong_count(&live), 2);
+        activity.record_edits(turn, None, SharedEdits::default(), live, false);
         assert_eq!(activity.turns()[0].steps.len(), 1);
         assert!(activity.turns()[1].steps.is_empty());
         // Empty edits change nothing, so there is nothing to undo.
@@ -908,19 +1150,24 @@ mod tests {
         let mut activity = Activity::default();
 
         activity
-            .begin("add_widget", &json!({ "request": "add Help" }), true)
+            .begin("add_widget", &json!({ "request": "add Help" }), true, LIMIT)
             .unwrap();
-        activity.begin("get_form", &json!({}), false).unwrap();
         activity
-            .begin("add_widget", &json!({ "request": "add Help" }), true)
+            .begin("get_form", &json!({}), false, LIMIT)
+            .unwrap();
+        activity
+            .begin("add_widget", &json!({ "request": "add Help" }), true, LIMIT)
             .unwrap();
         assert_eq!(activity.last_call(), Some((0, 2)));
 
-        let first = activity.record_edits("", Some((0, 0)), SharedEdits::default());
-        let last = activity.record_edits("", Some((0, 2)), SharedEdits::default());
+        for call in [(0, 0), (0, 2)] {
+            let live = Rc::new(Cell::new(true));
+
+            activity.record_edits(0, Some(call), SharedEdits::default(), live, false);
+        }
+
         let turn = &activity.turns()[0];
 
-        assert!(!Rc::ptr_eq(&first, &last));
         assert_eq!(turn.steps.len(), 2);
         assert_eq!(turn.calls[0].step, Some(0));
         assert_eq!(turn.calls[1].step, None);
@@ -952,5 +1199,72 @@ mod tests {
             "Make OK the default"
         );
         assert_eq!(Turn::new("add Help").undo_name(), "Assistant: add Help");
+    }
+
+    #[test]
+    fn a_turn_makes_at_most_the_calls_allowed() {
+        let mut activity = Activity::default();
+        let named = json!({ "request": "add Help" });
+
+        for _ in 0..3 {
+            activity.begin("get_form", &named, false, 3).unwrap();
+        }
+
+        let refused = activity.begin("get_form", &named, false, 3).unwrap_err();
+
+        assert!(refused.contains("3 calls"), "{refused}");
+        assert_eq!(activity.turns()[0].calls.len(), 3);
+        // The next request has its own calls.
+        assert_eq!(
+            activity.begin("get_form", &json!({ "request": "add OK" }), false, 3),
+            Ok(1)
+        );
+    }
+
+    #[test]
+    fn a_saved_log_comes_back_without_undo() {
+        let mut activity = Activity::default();
+
+        for n in 0..MAX_SAVED_TURNS + 2 {
+            activity
+                .begin(
+                    "add_widget",
+                    &json!({ "request": format!("request {n}"), "name": "HelpButton" }),
+                    true,
+                    LIMIT,
+                )
+                .unwrap();
+        }
+
+        let saved = activity.saved();
+        let mut opened = Activity::default();
+
+        assert_eq!(saved.len(), MAX_SAVED_TURNS);
+        assert_eq!(saved[0].request, "request 2");
+        opened.restore(&saved);
+        assert_eq!(opened.saved(), saved);
+        assert_eq!(opened.turns()[0].calls[0].line(), "add_widget  HelpButton");
+        assert!(!opened.turns()[0].can_undo() && !opened.can_stop());
+        // The next call is a turn of its own.
+        assert_eq!(
+            opened.begin("get_form", &json!({}), false, LIMIT),
+            Ok(MAX_SAVED_TURNS)
+        );
+    }
+
+    #[test]
+    fn forgetting_keeps_the_turn_under_way() {
+        let mut activity = Activity::default();
+
+        for request in ["add Help", "add OK"] {
+            activity
+                .begin("add_widget", &json!({ "request": request }), true, LIMIT)
+                .unwrap();
+        }
+
+        activity.forget_earlier();
+        assert_eq!(activity.saved().len(), 1);
+        assert_eq!(activity.last_call(), Some((1, 0)));
+        assert!(activity.can_stop());
     }
 }

@@ -208,6 +208,9 @@ pub fn unique_name(file: &FormFile, display: &str) -> String {
         .unwrap_or(base)
 }
 
+/// The size of a new widget whose type Chassis does not have.
+pub const UNKNOWN_SIZE: Size = Size { w: 100, h: 60 };
+
 /// Works out what a new widget of a type starts with: the properties its constructor requires,
 /// each set to the type's display name (or its first letter, when the constructor refuses the
 /// whole name, as a glyph button's one-character `glyph` does), and the size the constructor
@@ -522,6 +525,8 @@ impl PlaceWidget {
         let (type_name, properties) = match kind {
             // A layout is a panel that arranges its children.
             Some(_) => (layouts::LAYOUT_PANEL.to_string(), Vec::new()),
+            // A type only the application has starts with nothing set.
+            None if !app::registry().contains(type_name) => (type_name.to_string(), Vec::new()),
             None => (
                 type_name.to_string(),
                 starting_properties(&app::registry(), type_name, &display)
@@ -621,7 +626,7 @@ impl PlaceWidget {
                 let file = state.resources.as_ref()?;
                 let form = state.designer.form()?.name().to_string();
 
-                load_object(cache, &app::registry(), parent, file, &form, number).ok()?
+                load_object(cache, &app::registry_for(file), parent, file, &form, number).ok()?
             }
         };
 

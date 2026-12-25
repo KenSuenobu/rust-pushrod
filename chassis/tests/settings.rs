@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
+use chassis::assistant::activity::SavedTurn;
 use chassis::code::{theme_menu, view as code_view};
 use chassis::editor_tabs::EditorTab;
 use chassis::project::new_project;
@@ -85,6 +86,10 @@ fn settings_round_trip_through_json() {
         ProjectSettings {
             form: Some("Main".into()),
             tab: EditorTab::Code,
+            log: vec![SavedTurn {
+                request: "add a Help button".into(),
+                calls: vec![("add_widget".into(), "Button  HelpButton".into())],
+            }],
         },
     );
 

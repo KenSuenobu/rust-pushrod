@@ -23,6 +23,7 @@
 //!   Panel (hidden until opened; drawn flat, as every Pushrod dialog)
 //!    ├── title        Text       "Connect an Assistant"
 //!    ├── allow        CheckBox   Allow assistants on this computer to connect to Chassis
+//!    ├── policy       Text       what the assistant may do, in one line
 //!    ├── address      TextArea   http://127.0.0.1:47821/mcp            [Copy]
 //!    ├── token        TextArea   ••••••••••••••••••••     [Copy] [Regenerate]
 //!    ├── tabs         TabView    Claude Code | Claude desktop app | Other MCP client
@@ -35,7 +36,8 @@
 //!
 //! **Test** says whether a client has connected: the server counts every request that reached
 //! it with the right token.  The setup texts are made by [`claude_code_command`],
-//! [`claude_desktop_config`], and [`generic_config`].
+//! [`claude_desktop_config`], and [`generic_config`].  What the assistant may do, the policy, is
+//! chosen in the [settings](super::settings_dialog).
 //!
 //! ```mermaid
 //! flowchart LR
@@ -60,7 +62,7 @@ use pushrod_widgets::text::Text;
 use pushrod_widgets::text_area::TextArea;
 use serde_json::json;
 
-use super::{allow_connections, new_token};
+use super::{allow_connections, new_token, policy, request_connections};
 use crate::app::{self, ChassisState};
 use crate::name_prompt::add_behavior;
 
@@ -68,7 +70,7 @@ use crate::name_prompt::add_behavior;
 pub const DIALOG_W: u32 = 620;
 
 /// The dialog's height, in pixels.
-pub const DIALOG_H: u32 = 480;
+pub const DIALOG_H: u32 = 504;
 
 /// The space around the dialog's contents, in pixels.
 const INSET: i32 = 16;
@@ -79,11 +81,21 @@ const BUTTON: (u32, u32) = (96, 28);
 /// What the dialog says about privacy: what the assistant can see, and what leaves the computer.
 pub const PRIVACY: &str = "The assistant can read and change this project only. What is sent to a model is decided by your own client; Chassis sends nothing anywhere.";
 
+/// What the dialog says about privacy instead when the person lets the tools reach more than the
+/// project.
+pub const PRIVACY_EXTRA: &str = "The assistant can also read the folders and run the commands you listed in its settings. What is sent to a model is decided by your own client; Chassis sends nothing anywhere.";
+
 /// The title of each tab, in order.
 pub const TABS: [&str; 3] = ["Claude Code", "Claude desktop app", "Other MCP client"];
 
+/// The check box's label while only this computer can connect.
+const ALLOW: &str = "Allow assistants on this computer to connect to Chassis";
+
+/// The check box's label while the person listens beyond this computer.
+const ALLOW_NETWORK: &str = "Allow assistants on your network to connect to Chassis";
+
 /// What the setup box says while connections are off.
-pub const OFF: &str = "Connections are off. Check \"Allow assistants on this computer to connect to Chassis\" above, and the setup appears here.";
+pub const OFF: &str = "Connections are off. Check the box above, and the setup appears here.";
 
 /// The name a client gives Chassis's server.
 const SERVER: &str = "chassis";
@@ -107,6 +119,8 @@ pub struct ConnectDialogIds {
     pub root: WidgetId,
     /// The **Allow assistants…** check box.
     pub allow: WidgetId,
+    /// The line that says what the assistant may do.
+    pub policy: WidgetId,
     /// The address field.
     pub address: WidgetId,
     /// The address's **Copy** button.
@@ -368,33 +382,32 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> ConnectDialogIds {
         Wrap::None,
     );
 
-    let check = CheckBox::new("Allow assistants on this computer to connect to Chassis")
-        .at(INSET, 44)
-        .size(line, 24);
+    let check = CheckBox::new(ALLOW).at(INSET, 44).size(line, 24);
 
     let allow = engine.add_child_widget(root, check);
+    let policy = add_text(engine, root, "", Rect::new(INSET, 72, line, 20), Wrap::None);
 
     add_text(
         engine,
         root,
         "Address:",
-        Rect::new(INSET, 86, 80, 20),
+        Rect::new(INSET, 110, 80, 20),
         Wrap::None,
     );
     add_text(
         engine,
         root,
         "Token:",
-        Rect::new(INSET, 122, 80, 20),
+        Rect::new(INSET, 146, 80, 20),
         Wrap::None,
     );
 
-    let address = add_box(engine, root, Rect { y: 82, ..field });
-    let token = add_box(engine, root, Rect { y: 118, ..field });
-    let copy_address = add_button(engine, root, "Copy", right(412, 82, 84));
-    let copy_token = add_button(engine, root, "Copy", right(412, 118, 84));
-    let regenerate = add_button(engine, root, "Regenerate", right(504, 118, 100));
-    let mut view = TabView::new().at(INSET, 166).size(line, 210);
+    let address = add_box(engine, root, Rect { y: 106, ..field });
+    let token = add_box(engine, root, Rect { y: 142, ..field });
+    let copy_address = add_button(engine, root, "Copy", right(412, 106, 84));
+    let copy_token = add_button(engine, root, "Copy", right(412, 142, 84));
+    let regenerate = add_button(engine, root, "Regenerate", right(504, 142, 100));
+    let mut view = TabView::new().at(INSET, 190).size(line, 210);
 
     for title in TABS {
         view = view.with_page(title);
@@ -407,17 +420,17 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> ConnectDialogIds {
         engine,
         root,
         instruction(0),
-        Rect::new(32, 204, line - 32, 20),
+        Rect::new(32, 228, line - 32, 20),
         Wrap::None,
     );
-    let setup = add_box(engine, root, Rect::new(32, 228, 440, 136));
-    let copy_setup = add_button(engine, root, "Copy", right(484, 228, 104));
+    let setup = add_box(engine, root, Rect::new(32, 252, 440, 136));
+    let copy_setup = add_button(engine, root, "Copy", right(484, 252, 104));
 
     let privacy = add_text(
         engine,
         root,
         PRIVACY,
-        Rect::new(INSET, 386, line, 40),
+        Rect::new(INSET, 410, line, 40),
         Wrap::Word,
     );
 
@@ -460,6 +473,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> ConnectDialogIds {
     ConnectDialogIds {
         root,
         allow,
+        policy,
         address,
         copy_address,
         token,
@@ -502,7 +516,7 @@ fn set_line(cache: &mut WidgetCache, id: WidgetId, text: &str) {
     }
 }
 
-/// Returns the token a client must send: the settings' token while requests need one.
+/// Returns the token a client must send: the person's token while the policy needs one.
 ///
 /// # Arguments
 ///
@@ -512,9 +526,9 @@ fn set_line(cache: &mut WidgetCache, id: WidgetId, text: &str) {
 ///
 /// The token; `None` when requests need none, or none is made yet.
 fn token_of(state: &ChassisState) -> Option<&str> {
-    let settings = &state.settings.assistant;
+    let token = state.settings.assistant.token.as_deref();
 
-    settings.token.as_deref().filter(|_| settings.require_token)
+    token.filter(|_| policy::of(state).require_token)
 }
 
 /// Returns the tab the dialog shows.
@@ -534,7 +548,7 @@ fn shown_tab(cache: &WidgetCache, tabs: WidgetId) -> usize {
         .unwrap_or(0)
 }
 
-/// Fills the dialog from the current state: the check box, the address, the token, the shown
+/// Fills the dialog from the current state: the check box, the policy, the address, the token, the shown
 /// tab's setup, and the status line.  Call it after anything the dialog shows has changed.
 ///
 /// # Arguments
@@ -544,17 +558,33 @@ fn shown_tab(cache: &WidgetCache, tabs: WidgetId) -> usize {
 pub fn show(state: &ChassisState, cache: &mut WidgetCache) {
     let ids = state.ids.connect_dialog;
     let settings = &state.settings.assistant;
+    let policy = policy::of(state);
     let server = state.assistant.server();
     let url = server.map(|server| server.url());
     let tab = shown_tab(cache, ids.tabs);
 
     if let Some(check) = cache.get_as_mut::<CheckBox>(ids.allow) {
         check.set_checked(server.is_some());
+        check.set_text(if policy.is_local() {
+            ALLOW
+        } else {
+            ALLOW_NETWORK
+        });
     }
 
+    set_line(cache, ids.policy, &policy.summary());
+    set_line(
+        cache,
+        ids.privacy,
+        if policy.folders.is_empty() && policy.commands.is_empty() {
+            PRIVACY
+        } else {
+            PRIVACY_EXTRA
+        },
+    );
     set_box(cache, ids.address, url.as_deref().unwrap_or("Off"));
 
-    let token = match (&settings.token, settings.require_token) {
+    let token = match (&settings.token, policy.require_token) {
         (_, false) => "No token required".to_string(),
         (Some(token), true) => masked(token),
         (None, true) => "Made when connections are turned on".to_string(),
@@ -584,7 +614,7 @@ pub fn show(state: &ChassisState, cache: &mut WidgetCache) {
     for (button, enabled) in [
         (ids.copy_address, listening),
         (ids.copy_token, has_token),
-        (ids.regenerate, settings.require_token),
+        (ids.regenerate, policy.require_token),
         (ids.copy_setup, listening),
         (ids.test, listening),
     ] {
@@ -683,8 +713,7 @@ fn regenerate(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 /// * `ids` - The dialog's widgets.
 pub fn connect(engine: &mut Engine<ChassisState>, ids: ConnectDialogIds) {
     engine.on_toggle(ids.allow, |state: &mut ChassisState, ui, checked| {
-        allow_connections(state, ui, checked);
-        show(state, ui.widgets());
+        request_connections(state, ui, checked);
     });
     engine.on_selection_change(ids.tabs, |state: &mut ChassisState, ui| {
         show(state, ui.widgets());

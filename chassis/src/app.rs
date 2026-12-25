@@ -109,14 +109,18 @@ use pushrod_extra_widgets::command_palette::{CommandPalette, CommandPaletteCallb
 use pushrod_widgets::alert::{AlertExt, AlertKind};
 use pushrod_widgets::file_chooser::{FileChooserExt, FileChooserMode};
 use pushrod_widgets::menu::{BAR_HEIGHT, Menu, MenuBar, MenuItem, shortcut_label};
+use pushrod_widgets::panel::Panel;
 use pushrod_widgets::status_bar::{STATUS_BAR_HEIGHT, StatusBar};
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 use pushrod_widgets::toolbar::{TOOLBAR_HEIGHT, ToolButtonStyle, Toolbar};
 use pushrod_widgets::tooltip::TooltipExt;
 
+use crate::assistant::ask_dialog::{self, AskDialogIds};
 use crate::assistant::connect_dialog::{self, ConnectDialogIds};
 use crate::assistant::panel::{self as assistant_panel, AssistantPanelIds};
+use crate::assistant::settings::KeepLog;
+use crate::assistant::settings_dialog::{self, SettingsDialogIds};
 use crate::assistant::{self, AssistantState};
 use crate::build::backend::Backend;
 use crate::build::{self, BuildState};
@@ -206,6 +210,9 @@ pub const RUN_ICON: &str = "chassis:assets/run.png";
 
 /// The light gray behind the toolbar and the status bar.
 pub const SHELL_COLOR: Color = Color::RGB(235, 235, 235);
+
+/// The color of the panel shown in place of a widget whose type Chassis does not have.
+pub const UNKNOWN_COLOR: Color = Color::RGB(200, 200, 200);
 
 /// How many status bar fields describe the project: the resource file, the form, the
 /// selection, and the grid.  One more field after them fills the rest of the bar and shows
@@ -413,6 +420,10 @@ pub struct WindowIds {
     pub action_dialog: ActionDialogIds,
     /// The dialog **Tools ▸ Assistant ▸ Connect…** opens, hidden until then.
     pub connect_dialog: ConnectDialogIds,
+    /// The Settings dialog, with its **Assistant** page.
+    pub assistant_settings: SettingsDialogIds,
+    /// The question asked before one of the person's protections is lowered.
+    pub assistant_ask: AskDialogIds,
     /// The Assistant panel and the review banner, hidden until opened or needed.
     pub assistant: AssistantPanelIds,
 }
@@ -759,6 +770,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     let bind_dialog = bind_dialog::build(engine);
     let action_dialog = action_dialog::build(engine);
     let connect_dialog = connect_dialog::build(engine);
+    let assistant_settings = settings_dialog::build(engine);
+    let assistant_ask = ask_dialog::build(engine);
     // After the dialogs' panels, so it is drawn over the workspace; it floats on its own.
     let assistant_ids = assistant_panel::build(engine);
     // The icon picker names each icon in a tooltip.  Without one it is still usable.
@@ -774,6 +787,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         bind_dialog.root,
         action_dialog.root,
         connect_dialog.root,
+        assistant_settings.root,
+        assistant_settings.prompt.root,
+        assistant_ask.root,
     ] {
         if let Some(dialog) = engine.widgets().get_mut(dialog) {
             dialog.set_layout_params(LayoutParams {
@@ -815,6 +831,8 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
             bind_dialog,
             action_dialog,
             connect_dialog,
+            assistant_settings,
+            assistant_ask,
             assistant: assistant_ids,
         },
         actions,
@@ -865,10 +883,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         assistant: AssistantState::new(engine.sender()),
     };
 
-    state.assistant.item =
-        assistant_item.and_then(|item| assistant::allow_item(engine.widgets(), item));
-    state.assistant.connect_item =
-        assistant_item.and_then(|item| assistant::connect_item(engine.widgets(), item));
+    if let Some(item) = assistant_item {
+        assistant::find_items(engine.widgets(), item, &mut state.assistant);
+    }
 
     refresh(engine, &state);
 
@@ -919,8 +936,9 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
     layouts::connect(engine);
     code_view::connect(engine, state.ids.code);
     intelligence::connect(engine, state.ids.code);
-    assistant::connect(engine, state.assistant.item, state.assistant.connect_item);
+    assistant::connect(engine, &state.assistant);
     connect_dialog::connect(engine, state.ids.connect_dialog);
+    settings_dialog::connect(engine, state.ids.assistant_settings);
     assistant_panel::connect(engine, state.ids.assistant);
     handlers::connect(engine);
     orphans::connect(engine, state.ids.orphans);
@@ -1897,6 +1915,34 @@ pub fn registry() -> WidgetRegistry {
     registry
 }
 
+/// Returns the registry the design surface and the preview build a form's widgets with: the
+/// designer's own, and a plain gray panel in place of each type it does not have, such as a
+/// widget the application registers itself.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+///
+/// # Returns
+///
+/// The registry.
+pub fn registry_for(file: &FormFile) -> WidgetRegistry {
+    let mut registry = registry();
+
+    for object in &file.objects {
+        if !object.type_name.is_empty() && !registry.contains(&object.type_name) {
+            registry.register(object.type_name.clone(), |_| {
+                let mut panel = Panel::new();
+
+                panel.set_color(UNKNOWN_COLOR);
+                Ok(Box::new(panel))
+            });
+        }
+    }
+
+    registry
+}
+
 /// Makes a project the open one: the status bar names its resource file, its first form opens,
 /// and the commands that need a project are enabled.  The project starts with nothing to save.
 ///
@@ -1920,6 +1966,11 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
     state.inherited = resources
         .as_ref()
         .map(crate::designer::inheritance::Snapshot::of);
+
+    // The log of the project that was open goes with it.
+    if assistant::policy::of(state).keep_log == KeepLog::Workspace {
+        remember_project(state);
+    }
 
     let form = resources.as_ref().and_then(|file| {
         file.forms.first().map(|entry| OpenForm {
@@ -1973,6 +2024,33 @@ pub fn set_project(state: &mut ChassisState, host: &mut impl CommandHost, projec
             }
         }
     }
+
+    assistant::project_opened(state, host);
+}
+
+/// Notes what Chassis remembers about the open project, before another opens or Chassis closes:
+/// its open form, its active tab, and the assistant's activity log when the person keeps it with
+/// the workspace.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+fn remember_project(state: &mut ChassisState) {
+    let Some(project) = &state.project else {
+        return;
+    };
+    let keep_log = assistant::policy::of(state).keep_log == KeepLog::Workspace;
+    let remembered = ProjectSettings {
+        form: state.editor.form().map(str::to_string),
+        tab: state.editor.active(),
+        log: if keep_log {
+            state.assistant.activity.saved()
+        } else {
+            Vec::new()
+        },
+    };
+
+    state.settings.set_project(project.root(), remembered);
 }
 
 /// Reads a project's Git status.
@@ -2349,14 +2427,7 @@ pub fn save_settings(state: &mut ChassisState, cache: &WidgetCache) {
     state.settings.window = settings::window_size(cache);
     state.settings.layout = Some(settings::capture_layout(cache, &state.ids.workspace));
 
-    if let Some(project) = &state.project {
-        let remembered = ProjectSettings {
-            form: state.editor.form().map(str::to_string),
-            tab: state.editor.active(),
-        };
-
-        state.settings.set_project(project.root(), remembered);
-    }
+    remember_project(state);
 
     let _ = state.settings.save();
 }
@@ -2395,7 +2466,7 @@ pub fn restore_session(state: &mut ChassisState, engine: &mut Engine<ChassisStat
     match open_project(&last) {
         Ok(project) => {
             set_project(state, engine, project);
-            state.message.clear();
+            state.message = state.assistant.rules_problem.clone().unwrap_or_default();
             refresh_status(engine.widgets(), state);
         }
         Err(_) => {

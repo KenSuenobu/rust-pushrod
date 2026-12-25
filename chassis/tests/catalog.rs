@@ -304,6 +304,7 @@ fn add_widget_places_it_through_undo_and_reports_it() {
             name: "Button2".into(),
             type_name: "pushrod.button".into(),
             object: 3,
+            unknown: false,
         }]
     );
 
@@ -473,6 +474,7 @@ fn set_property_reports_old_and_new_values_and_undoes() {
             property: "text".into(),
             old: json!("OK"),
             new: json!("Save"),
+            unknown: false,
         }]
     );
     assert_eq!(text_of(&state, 2, "text").as_deref(), Some("Save"));
@@ -731,6 +733,7 @@ fn outcomes_serialize_to_json() {
             name: "Button2".into(),
             type_name: "pushrod.button".into(),
             object: 3,
+            unknown: false,
         }],
     };
 

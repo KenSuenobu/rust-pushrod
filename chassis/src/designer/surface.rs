@@ -767,7 +767,7 @@ pub fn open(
     // The form shows the strings in the previewed language; the file itself is unchanged.
     let localized = surface.language.as_deref().map(|l| file.localized(l));
     let file = localized.as_ref().unwrap_or(file);
-    let handle = loader::load(cache, &app::registry(), ids.content, file, name)?;
+    let handle = loader::load(cache, &app::registry_for(file), ids.content, file, name)?;
     let root = handle.root();
     let extent = cache.get(root).map(|w| w.get_size());
 

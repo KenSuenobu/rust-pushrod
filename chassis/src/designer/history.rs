@@ -615,7 +615,7 @@ impl Subtree {
         let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) else {
             return false;
         };
-        let registry = app::registry();
+        let registry = app::registry_for(file);
         let mut built: HashMap<u32, WidgetId> = HashMap::new();
 
         self.widgets.clear();

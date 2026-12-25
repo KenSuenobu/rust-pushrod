@@ -21,6 +21,7 @@
 //!   Panel (hidden until opened)
 //!    ├── caption   Text          ASSISTANT                                ×  (close)
 //!    ├── client    Text          Claude Code
+//!    ├── policy    Text          Review on · Confirms deletes · This computer · Token
 //!    ├── list      ActivityList  each turn with Undo, its tool calls, each that changed the
 //!    │                           project with Undo, and the changes waiting for review, each
 //!    │                           with a check box
@@ -68,7 +69,9 @@ use pushrod_widgets::status_bar::StatusBar;
 use pushrod_widgets::text::Text;
 
 use super::activity::{self, Activity};
+use super::policy;
 use super::review::{self, ProposedKind, Review};
+use super::settings::{AssistantSettings, KeepLog, Protection, ReviewChanges};
 use crate::app::{self, ChassisState, FLOATING, SHELL_COLOR, STATUS_FIELDS};
 
 /// The panel's width, in pixels.
@@ -131,6 +134,8 @@ pub struct AssistantPanelIds {
     pub close: WidgetId,
     /// The connected client's name.
     pub client: WidgetId,
+    /// The [policy](super::policy::AssistantPolicy) now, in one line.
+    pub policy: WidgetId,
     /// The turns, their calls, and the changes waiting for review.
     pub list: WidgetId,
     /// **Review changes before applying**.
@@ -237,14 +242,21 @@ impl Row {
 ///
 /// * `activity` - What the assistant did.
 /// * `review` - The changes waiting for review.
+/// * `log` - Whether the turns are listed; the person can turn the log off.
 ///
 /// # Returns
 ///
 /// The rows, top to bottom.
-pub fn rows(activity: &Activity, review: &Review) -> Vec<Row> {
+pub fn rows(activity: &Activity, review: &Review, log: bool) -> Vec<Row> {
     let mut rows = Vec::new();
+    // A turn whose calls were forgotten is not listed.
+    let turns = activity
+        .turns()
+        .iter()
+        .enumerate()
+        .filter(|(_, turn)| log && !turn.calls.is_empty());
 
-    for (index, turn) in activity.turns().iter().enumerate() {
+    for (index, turn) in turns {
         let undo = if turn.can_undo() {
             UndoLink::Available
         } else if turn.changed() {
@@ -730,6 +742,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> AssistantPanelIds {
         Font::default().with_size(TITLE_SIZE),
         Color::BLACK,
     );
+    let policy = add_text(engine, root, "", Font::default().with_size(12), QUIET_INK);
     let list = engine.add_child_widget(root, ActivityList::new());
     let review = engine.add_child_widget(root, CheckBox::new(REVIEW_LABEL));
     let stop = engine.add_child_widget(root, Button::new("Stop"));
@@ -744,6 +757,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> AssistantPanelIds {
         caption,
         close,
         client,
+        policy,
         list,
         review,
         stop,
@@ -861,7 +875,9 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
             Rect::new(INSET, bottom - BUTTON.1 as i32 - 40, inner, 24),
         );
 
-        let list_top = 72;
+        place(cache, ids.policy, Rect::new(INSET, 62, inner, 18));
+
+        let list_top = 88;
         let list_bottom = bottom - BUTTON.1 as i32 - 52;
 
         place(
@@ -882,16 +898,25 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
         },
     );
 
+    let policy = policy::of(state);
+
     set_text(cache, ids.client, &client);
+    set_text(cache, ids.policy, &policy.summary());
 
     if let Some(list) = cache.get_as_mut::<ActivityList>(ids.list) {
-        list.set_rows(rows(&state.assistant.activity, &state.assistant.review));
+        list.set_rows(rows(
+            &state.assistant.activity,
+            &state.assistant.review,
+            policy.keep_log != KeepLog::Off,
+        ));
     }
 
+    let reviews = policy.review_changes != ReviewChanges::Off;
+
     if let Some(check) = cache.get_as_mut::<CheckBox>(ids.review)
-        && check.is_checked() != state.settings.assistant.review_changes
+        && check.is_checked() != reviews
     {
-        check.set_checked(state.settings.assistant.review_changes);
+        check.set_checked(reviews);
     }
 
     if let Some(stop) = cache.get_mut(ids.stop) {
@@ -955,7 +980,8 @@ pub fn refresh(state: &ChassisState, ui: &mut Ui<ChassisState>) {
     app::refresh_status(ui.widgets(), state);
 }
 
-/// Returns the status bar field that holds **Assistant connected**, while a client is connected.
+/// Returns the status bar field that holds **Assistant connected**, while a client is connected
+/// and the policy shows the indicator.
 ///
 /// # Arguments
 ///
@@ -964,12 +990,64 @@ pub fn refresh(state: &ChassisState, ui: &mut Ui<ChassisState>) {
 ///
 /// # Returns
 ///
-/// The field's ID; `None` while no client is connected.
+/// The field's ID; `None` while no client is connected, or the indicator is off.
 pub fn indicator(cache: &WidgetCache, state: &ChassisState) -> Option<WidgetId> {
     state.assistant.activity.client()?;
+
+    if !policy::of(state).show_indicator {
+        return None;
+    }
+
     cache
         .get_as::<StatusBar>(state.ids.status_bar)
         .and_then(|bar| bar.fields().get(STATUS_FIELDS - 1).copied())
+}
+
+/// Turns review on or off, as the panel's check box does.  Turning it off asks first, and says
+/// what becomes possible.  While the open project's rules need review it stays on, and the
+/// status bar says so.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `on` - `true` to review every change.
+fn set_review(state: &mut ChassisState, ui: &mut Ui<ChassisState>, on: bool) {
+    /// Keeps the choice and shows what the policy is then.
+    fn choose(state: &mut ChassisState, ui: &mut Ui<ChassisState>, choice: ReviewChanges) {
+        state.settings.assistant.review_changes = choice;
+
+        if policy::of(state).review_changes != choice {
+            state.message = format!("This project's {} needs review", policy::RULES_FILE);
+        }
+
+        // Saving never stops Chassis; the choice still holds until Chassis closes.
+        let _ = state.settings.save();
+        refresh(state, ui);
+    }
+
+    if on {
+        choose(state, ui, ReviewChanges::On);
+        return;
+    }
+
+    let lowered = AssistantSettings {
+        review_changes: ReviewChanges::Off,
+        ..state.settings.assistant.clone()
+    };
+
+    super::ask_dialog::open(
+        state,
+        ui,
+        Protection::Review.question(&lowered),
+        |state, ui, go_on| {
+            if go_on {
+                choose(state, ui, ReviewChanges::Off);
+            }
+
+            show(ui.widgets(), state);
+        },
+    );
 }
 
 /// Connects the panel: clicking the status bar's indicator opens it, `×` closes it, the check
@@ -985,12 +1063,7 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: AssistantPanelIds) {
         state.assistant.panel_open = false;
         show(ui.widgets(), state);
     });
-    engine.on_toggle(ids.review, |state: &mut ChassisState, ui, checked| {
-        state.settings.assistant.review_changes = checked;
-        // Saving never stops Chassis; the choice still holds until Chassis closes.
-        let _ = state.settings.save();
-        refresh(state, ui);
-    });
+    engine.on_toggle(ids.review, set_review);
     engine.on_click(ids.stop, |state: &mut ChassisState, ui| {
         state.assistant.activity.stop();
         state.message = "Stopped: the assistant's further changes are refused".into();
@@ -1056,17 +1129,18 @@ mod tests {
         let mut activity = Activity::default();
 
         activity
-            .begin("get_form", &json!({ "name": "ContactDialog" }), false)
+            .begin("get_form", &json!({ "name": "ContactDialog" }), false, 200)
             .unwrap();
         activity
             .begin(
                 "add_widget",
                 &json!({ "request": "add Help", "name": "HelpButton" }),
                 true,
+                200,
             )
             .unwrap();
 
-        let rows = rows(&activity, &Review::default());
+        let rows = rows(&activity, &Review::default(), true);
 
         assert_eq!(
             rows,
@@ -1103,13 +1177,15 @@ mod tests {
         let mut activity = Activity::default();
 
         activity
-            .begin("add_widget", &json!({ "request": "add Help" }), true)
+            .begin("add_widget", &json!({ "request": "add Help" }), true, 200)
             .unwrap();
         activity.stop();
         assert_eq!(
-            rows(&activity, &Review::default())[0].text,
+            rows(&activity, &Review::default(), true)[0].text,
             "Add Help (stopped)"
         );
+        // With the log off, nothing is listed.
+        assert!(rows(&activity, &Review::default(), false).is_empty());
     }
 
     #[test]

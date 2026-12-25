@@ -25,7 +25,7 @@
 //! | `get_handler` | [`HandlerArgs`] | The body of one event's handler, with its signature and line |
 //! | `set_handler` | [`SetHandlerArgs`] | Replaces the body of one event's handler on the open form, adding the handler first if there is none |
 //! | `get_state_type` | none | The application state the handlers receive, `AppState`, as the project defines it |
-//! | `build` | none | Saves and builds the project, and answers when the build is done, with its errors |
+//! | `build` | [`BuildArgs`] | Saves and builds the project, or runs a command the person listed, and answers when it is done |
 //!
 //! `get_build_errors` (a [read tool](super::tools_read)) reads the last build's errors again.
 //!
@@ -40,7 +40,9 @@
 //! indentation: `get_handler` takes four spaces off each line, and `set_handler` puts them back.
 //!
 //! `build` answers when the build has ended, not when it starts: the window keeps running, and the
-//! tool call waits.
+//! tool call waits.  Instead of the project's build it runs a command, such as `cargo test`, only
+//! when the person listed exactly that command
+//! ([`AssistantPolicy::check_command`](super::policy::AssistantPolicy::check_command)).
 //!
 //! The [API summary](API_SUMMARY), at the MCP resource [`API_URI`], lists the methods of Pushrod's
 //! `Ui` and of the common widgets, so a handler calls functions that exist.  It is generated from
@@ -73,9 +75,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tree_sitter::{Node, Parser};
 
-use super::review;
 use super::server::{LaterReply, ToolReply};
 use super::tools_read::{descendants, file_of, get_build_errors, no_args, open_form, parse};
+use super::{policy, review};
 use crate::app::{self, ChassisState};
 use crate::build::{self, Outcome};
 use crate::code::handlers::{self, Opened, callback_params};
@@ -151,6 +153,16 @@ pub struct SetHandlerArgs {
     pub body: String,
 }
 
+/// The arguments of `build`.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BuildArgs {
+    /// A command to run in the project's folder instead of the project's build, such as
+    /// `cargo test`, exactly as the person listed it in Chassis's settings; the project's build
+    /// when left out.
+    pub command: Option<String>,
+}
+
 /// Returns the code tools, `build` among them.
 ///
 /// # Returns
@@ -182,9 +194,9 @@ pub fn tools() -> Vec<CodeTool> {
             "get_state_type",
             "Reads the application state every handler receives as `state`: AppState, its fields, and its methods, as the project defines it.",
         ),
-        tool::<NoArgs>(
+        tool::<BuildArgs>(
             BUILD,
-            "Saves the project and builds it with cargo, without running it, and answers when the build is done: whether it built, and each compiler error with its file, line, message, form, and handler.",
+            "Saves the project and builds it with cargo, without running it, and answers when the build is done: whether it built, and each compiler error with its file, line, message, form, and handler. With `command`, runs a command the person has allowed instead, and answers with its exit code and output.",
         ),
     ]
 }
@@ -225,13 +237,14 @@ pub fn run(
 }
 
 /// Starts the `build` tool: saves and builds the project, as **Run** does but without launching
-/// it.  The call is answered when the build ends ([`build_finished`]), or now if it can't start.
+/// it, or runs a command the person listed.  The call is answered when it ends
+/// ([`build_finished`]), or now if it can't start.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
 /// * `ui` - The window.
-/// * `arguments` - The tool's arguments; it takes none.
+/// * `arguments` - The tool's arguments, a [`BuildArgs`].
 /// * `reply` - Answers the tool call.
 pub(crate) fn build(
     state: &mut ChassisState,
@@ -239,12 +252,15 @@ pub(crate) fn build(
     arguments: &Value,
     reply: LaterReply,
 ) {
-    if let Err(message) = no_args(arguments) {
-        reply.answer(Err(message));
-        return;
-    }
+    let started = parse::<BuildArgs>(arguments).and_then(|args| match args.command {
+        None => build::build_only(state, ui),
+        Some(command) => {
+            policy::of(state).check_command(&command)?;
+            build::run_listed(state, ui, &command)
+        }
+    });
 
-    match build::build_only(state, ui) {
+    match started {
         Ok(()) => state.assistant.builds.push(reply),
         Err(message) => reply.answer(Err(message)),
     }
@@ -280,7 +296,8 @@ pub(crate) fn build_finished(state: &mut ChassisState, outcome: &Outcome) {
 /// # Returns
 ///
 /// `built` (whether it worked), `summary` (the status bar's line), and `errors`, as
-/// `get_build_errors` lists them.
+/// `get_build_errors` lists them.  For a command, its `command`, `exit_code`, `summary`, and the
+/// end of its `output`.
 fn build_result(state: &ChassisState, outcome: &Outcome) -> Value {
     let package = state
         .project
@@ -288,6 +305,21 @@ fn build_result(state: &ChassisState, outcome: &Outcome) -> Value {
         .map(|project| project.package().name.clone())
         .unwrap_or_default();
     let (summary, _) = build::describe(outcome, &package);
+
+    if let Outcome::CommandRan {
+        command,
+        code,
+        output,
+    } = outcome
+    {
+        return json!({
+            "command": command,
+            "exit_code": code,
+            "summary": summary,
+            "output": output,
+        });
+    }
+
     let errors = get_build_errors(state).unwrap_or_else(|_| json!([]));
 
     json!({
