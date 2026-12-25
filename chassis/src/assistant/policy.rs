@@ -95,7 +95,7 @@ pub struct ProjectRules {
     require_token: bool,
     /// The indicator must show.
     show_indicator: bool,
-    /// The most calls a turn makes.
+    /// The most calls that can change something a turn makes.
     max_calls: Option<u32>,
     /// The longest side of a picture, in pixels.
     max_picture: Option<u32>,
@@ -125,6 +125,16 @@ impl ProjectRules {
             max_calls: Some(safe.max_calls),
             max_picture: Some(safe.max_picture),
         }
+    }
+
+    /// Returns whether the project keeps assistants out while it is open, however they connect.
+    /// The person's own setting is only about the server, so this asks the project's rule alone.
+    ///
+    /// # Returns
+    ///
+    /// `true` for `allow_connections = false`.
+    pub(crate) fn forbids_connections(&self) -> bool {
+        self.no_connections
     }
 
     /// Reads a project's rules.
@@ -419,7 +429,7 @@ pub struct AssistantPolicy {
     pub show_indicator: bool,
     /// How long the list of turns and calls is kept.
     pub keep_log: KeepLog,
-    /// How many calls a turn may make.
+    /// How many calls that can change something a turn may make.
     pub max_calls: u32,
     /// The longest side of a picture, in pixels.
     pub max_picture: u32,

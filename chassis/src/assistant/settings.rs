@@ -36,7 +36,7 @@ use serde_json::{Value, json};
 /// The address Chassis listens on by default: this computer only.
 pub const DEFAULT_ADDRESS: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
-/// How many calls a turn may make by default.
+/// How many calls that can change something a turn may make by default.
 pub const DEFAULT_MAX_CALLS: u32 = 200;
 
 /// The fewest and the most calls a turn can be limited to.
@@ -332,7 +332,8 @@ pub struct AssistantSettings {
     pub show_indicator: bool,
     /// How long the list of turns and calls is kept.  For this session by default.
     pub keep_log: KeepLog,
-    /// How many calls a turn may make; [`DEFAULT_MAX_CALLS`] by default.
+    /// How many calls that can change something a turn may make; [`DEFAULT_MAX_CALLS`] by
+    /// default.  Calls that only look are not counted.
     pub max_calls: u32,
     /// The longest side of a picture, in pixels; [`DEFAULT_MAX_PICTURE`] by default.
     pub max_picture: u32,

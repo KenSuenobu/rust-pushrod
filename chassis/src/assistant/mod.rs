@@ -676,14 +676,16 @@ pub fn changes_nothing(name: &str) -> bool {
 /// Handles a client's tool call in the window, with the person's safeguards around it.  What
 /// they are comes from one [policy](policy::of):
 ///
-/// 1. A tool whose group the person does not offer is refused, and so is one that reaches
+/// 1. Every call is refused while the open project's rules forbid connections, also one that
+///    comes over standard input and output.
+/// 2. A tool whose group the person does not offer is refused, and so is one that reaches
 ///    outside the project, runs the application, or ends Chassis, and saving while changes wait
 ///    for review ([`AssistantPolicy::refusal`]).
-/// 2. The call is listed in its turn; after **Stop**, a call of the turn that changes something
-///    is refused, and so is a call past the limit of a turn ([`Activity::begin`]).
-/// 3. A call that deletes a form, a widget with others inside, or another resource asks the
+/// 3. The call is listed in its turn; after **Stop**, a call of the turn that changes something
+///    is refused, and so is one past the limit of a turn ([`Activity::begin`]).
+/// 4. A call that deletes a form, a widget with others inside, or another resource asks the
 ///    person first, and answers once they choose ([`safety::confirm`]).
-/// 4. With review on for this kind of change, the call's edits wait for review instead of being
+/// 5. With review on for this kind of change, the call's edits wait for review instead of being
 ///    recorded ([review mode](review)).
 ///
 /// # Arguments
@@ -696,6 +698,15 @@ fn handle_call(state: &mut ChassisState, ui: &mut Ui<ChassisState>, call: &ToolC
         && state.assistant.activity.client() != Some(client.as_str())
     {
         state.assistant.activity.set_client(Some(client.clone()));
+    }
+
+    // Standard input and output needs no server, so stopping the server doesn't keep it out.
+    if state.assistant.rules.forbids_connections() {
+        call.answer(Err(format!(
+            "this project's {} keeps assistant connections off",
+            policy::RULES_FILE
+        )));
+        return;
     }
 
     let policy = policy::of(state);
@@ -747,12 +758,18 @@ fn handle_call(state: &mut ChassisState, ui: &mut Ui<ChassisState>, call: &ToolC
         }
     };
 
-    if let Some(deletion) = deletion.filter(|_| policy.confirms(held)) {
-        safety::confirm(state, ui, call, deletion);
-        return;
-    }
+    let arguments = match deletion {
+        // A deletion that can't wait for review is made at once, so it counts as outside review.
+        Some(deletion) if policy.confirms(held && deletion.reviewable) => {
+            safety::confirm(state, ui, call, deletion);
+            return;
+        }
+        // Only these name the resource that goes.
+        Some(deletion) => deletion.arguments,
+        None => call.arguments.clone(),
+    };
 
-    call.answer(perform(state, ui, &call.name, &call.arguments, held));
+    call.answer(perform(state, ui, &call.name, &arguments, held));
 }
 
 /// Runs a client's call that nothing holds back any more, with its edits held for review or

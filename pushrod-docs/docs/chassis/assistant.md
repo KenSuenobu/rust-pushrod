@@ -106,7 +106,7 @@ The assistant can read and change **this project only**, unless you [list more f
 |---|---|---|
 | **Allow assistants to connect** | Off | Off, On. The same switch as **Allow Connections**. |
 | **Review changes before applying** `!` | On | **On**, **Off** (changes apply as they arrive), **Forms only**, **Code only**. See [Review changes before applying](#review-changes-before-applying). |
-| **Confirm destructive actions** `!` | Always | **Always**, **Only outside review** (a deletion that waits for review doesn't ask), **Never**. See [What asks first](#what-asks-first-and-what-is-never-allowed). |
+| **Confirm destructive actions** `!` | Always | **Always**, **Only outside review** (a deletion that waits for review doesn't ask; `edit.delete` and `edit.cut` never wait, so they do), **Never**. See [What asks first](#what-asks-first-and-what-is-never-allowed). |
 | **Group each turn as one undo step** | On | On, or Off for one step per change. See [One request, one undo step](#one-request-one-undo-step). |
 | **Validate against the widget registry** | Strict | **Strict** refuses unknown widget types and properties; **Lenient** accepts and marks them. See [Unknown types and properties](#unknown-types-and-properties). |
 | **Folders the tools can reach** `!` | Project folder | The project's folder, plus the folders you list. See [`read_file`](#reading-the-project). |
@@ -116,7 +116,7 @@ The assistant can read and change **this project only**, unless you [list more f
 | **Show the connected indicator** `!` | On | On, Off. See [The indicator](#the-indicator). |
 | **Keep the activity log** | This session | **Off** (the panel lists nothing), **This session**, **Saved with the workspace** (the newest 50 turns come back with the project, without **Undo**). |
 | **Tools offered** | All | **Read**, **Edit forms**, **Edit resources**, **Edit code**, **Build**, and **Picture**, each on or off. With **Read** only, an assistant can look but not touch. |
-| **Limits** | 200 calls a turn, 1024 px pictures | 1 to 10000 calls, and 16 to 4096 pixels. |
+| **Limits** | 200 calls a turn, 1024 px pictures | 1 to 10000 calls, and 16 to 4096 pixels. Only calls that can change something count, so an assistant can always look. |
 
 Folders, commands, and an address are typed: choose the last option in the list, such as **Choose folders…**, and separate several with `;`. A folder is a whole path, such as `/home/user/shared`.
 
@@ -152,7 +152,7 @@ max_picture = 512
 - For each rule, the stricter of your setting and the project's holds. A rule that would allow more than your setting has no effect.
 - The policy line in the panel and the Connect dialog ends with `Project rules` when the project tightened something.
 - Chassis reads the file when the project opens. A file it can't read, or with a rule or a value it doesn't know, counts as the safe defaults, and the status bar says what is wrong.
-- `allow_connections = false` pauses connections. They come back with the next project that allows them.
+- `allow_connections = false` pauses connections. They come back with the next project that allows them. A client launched with [`--mcp-stdio`](#over-standard-input-and-output) stays connected, but every call it makes is refused.
 - How turns are grouped and how long the log is kept protect nothing, so a project has no say in them.
 
 ```mermaid
@@ -196,7 +196,7 @@ Some clients prefer to launch the server themselves. For them, run:
 chassis --mcp-stdio path/to/project
 ```
 
-Chassis opens the window with that project and serves MCP on standard input and output. Only the client that launched it can reach it, so it needs neither **Allow Connections** nor the token. It stops serving when the client closes standard input.
+Chassis opens the window with that project and serves MCP on standard input and output. Only the client that launched it can reach it, so it needs neither **Allow Connections** nor the token. A project whose [own rules](#a-projects-own-rules) have `allow_connections = false` still refuses its calls. It stops serving when the client closes standard input.
 
 ### What the assistant sees
 

@@ -927,6 +927,54 @@ fn deleting_a_widget_with_others_inside_asks_as_the_setting_says() {
 }
 
 #[test]
+fn a_menu_deletion_that_cannot_wait_for_review_asks_outside_review() {
+    for tool in ["edit.delete", "edit.cut"] {
+        let mut f = Fixture::new();
+
+        f.add_tree();
+        f.review(true);
+        f.settings().confirm_destructive = ConfirmDestructive::OutsideReview;
+        f.run(|state, ui| {
+            let object = crate::commands::catalog::find_widget(state, "Group").unwrap();
+            let group = state.designer.form().unwrap().id(object).unwrap();
+
+            ui.widgets().set_design_selection(&[group]);
+        });
+
+        assert!(f.call(tool, Value::Null).is_none(), "{tool}");
+        assert!(f.alert().is_some() && f.has("Group"), "{tool}");
+        f.choose(0);
+        assert!(!f.has("Group"), "{tool}");
+    }
+}
+
+#[test]
+fn a_resource_is_deleted_without_asking_as_the_setting_says() {
+    for (confirm, review) in [
+        (ConfirmDestructive::Never, false),
+        (ConfirmDestructive::Never, true),
+        (ConfirmDestructive::OutsideReview, true),
+    ] {
+        let mut f = Fixture::new();
+
+        f.review(false);
+        f.ok(
+            "create_form",
+            json!({ "request": "add About", "name": "AboutDialog" }),
+        );
+        f.state.drawer_selection = Some((ResourceKind::Forms, "AboutDialog".into()));
+        f.review(review);
+        f.settings().confirm_destructive = confirm;
+
+        let result = f.ok("project.delete_resource", Value::Null);
+
+        assert_eq!(result["deleted"], "AboutDialog", "{confirm:?}");
+        assert!(f.alert().is_none() && !f.has("AboutDialog"), "{confirm:?}");
+        assert_eq!(f.state.assistant.review.is_pending(), review);
+    }
+}
+
+#[test]
 fn deleting_a_single_widget_never_asks() {
     let mut f = Fixture::new();
 
@@ -1353,9 +1401,17 @@ fn a_project_can_keep_connections_off_while_it_is_open() {
     // The person's own choice stays, so the next project has connections again.
     assert!(f.state.settings.assistant.allow_connections);
 
+    // A client on standard input and output needs no server; its calls are refused too.
+    for tool in ["get_form", LIST_TOOLS] {
+        let refused = f.call(tool, json!({})).unwrap().unwrap_err();
+
+        assert!(refused.contains(policy::RULES_FILE), "{refused}");
+    }
+
     // storage-check: allow (a test's own files, written behind Chassis's back)
     std::fs::remove_file(&rules).unwrap();
     app::set_project(&mut f.state, &mut f.engine, open_project(&root).unwrap());
     assert!(f.state.assistant.is_listening());
+    f.ok("get_form", json!({}));
     f.state.assistant.stop();
 }

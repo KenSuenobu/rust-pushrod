@@ -428,8 +428,9 @@ impl Activity {
     /// * `tool` - The tool's name.
     /// * `arguments` - Its arguments; a `request` string names the turn.
     /// * `changes` - The call can change the project (it is not a read or view tool).
-    /// * `max_calls` - How many calls a turn may make, from the
-    ///   [policy](super::policy::AssistantPolicy::max_calls).
+    /// * `max_calls` - How many calls that can change something a turn may make, from the
+    ///   [policy](super::policy::AssistantPolicy::max_calls).  Calls that only look are neither
+    ///   counted nor refused: they can't name a request, so they could never start a new turn.
     ///
     /// # Returns
     ///
@@ -438,7 +439,7 @@ impl Activity {
     /// # Errors
     ///
     /// [`STOPPED`] when the call changes something and its turn was stopped, or a message when
-    /// the turn has made all its calls; the call is not listed.
+    /// it changes something and the turn has made all such calls; the call is not listed.
     pub fn begin(
         &mut self,
         tool: &str,
@@ -465,10 +466,17 @@ impl Activity {
                 return Err(STOPPED.to_string());
             }
 
-            if turn.calls.len() >= max_calls as usize {
+            let made = || {
+                turn.calls
+                    .iter()
+                    .filter(|call| !super::changes_nothing(&call.tool))
+                    .count()
+            };
+
+            if changes && made() >= max_calls as usize {
                 return Err(format!(
-                    "this request has made {max_calls} calls, the most the person allows for \
-                     one: tell the person what is done and what is left"
+                    "this request has made {max_calls} calls that can change something, the \
+                     most the person allows for one: tell the person what is done and what is left"
                 ));
             }
 
@@ -1207,18 +1215,37 @@ mod tests {
         let named = json!({ "request": "add Help" });
 
         for _ in 0..3 {
-            activity.begin("get_form", &named, false, 3).unwrap();
+            activity.begin("add_widget", &named, true, 3).unwrap();
         }
 
-        let refused = activity.begin("get_form", &named, false, 3).unwrap_err();
+        let refused = activity.begin("add_widget", &named, true, 3).unwrap_err();
 
         assert!(refused.contains("3 calls"), "{refused}");
         assert_eq!(activity.turns()[0].calls.len(), 3);
         // The next request has its own calls.
         assert_eq!(
-            activity.begin("get_form", &json!({ "request": "add OK" }), false, 3),
+            activity.begin("add_widget", &json!({ "request": "add OK" }), true, 3),
             Ok(1)
         );
+    }
+
+    #[test]
+    fn looking_never_uses_up_the_calls_of_a_turn() {
+        let mut activity = Activity::default();
+
+        for _ in 0..5 {
+            assert_eq!(activity.begin("get_form", &Value::Null, false, 2), Ok(0));
+        }
+
+        // The calls that change something still have the whole limit, and looking goes on after.
+        let named = json!({ "request": "add Help" });
+
+        for _ in 0..2 {
+            assert_eq!(activity.begin("add_widget", &named, true, 2), Ok(0));
+        }
+
+        assert!(activity.begin("add_widget", &named, true, 2).is_err());
+        assert_eq!(activity.begin("get_form", &Value::Null, false, 2), Ok(0));
     }
 
     #[test]
