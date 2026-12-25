@@ -358,7 +358,9 @@ fn command_needs(command: Command) -> Needs {
         | Command::Stop
         | Command::BackendSdl2
         | Command::BackendSdl3
-        | Command::ProjectSettings => BUILD,
+        | Command::ProjectSettings
+        | Command::PackageFlatpak
+        | Command::FlatpakPermissions => BUILD,
     }
 }
 

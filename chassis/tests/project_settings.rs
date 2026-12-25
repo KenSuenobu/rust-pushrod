@@ -13,7 +13,8 @@
 // limitations under the License.
 
 //! Tests for the project's file chooser setting (issue #489): reading and writing it in
-//! `Cargo.toml`, the code generated for it, and the Project Settings dialog.
+//! `Cargo.toml`, the code generated for it, and the Project Settings dialog, with a Flatpak's
+//! filesystem access (issue #490).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -23,8 +24,11 @@ use std::time::Instant;
 use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
 use chassis::cli;
 use chassis::commands::{Command, CommandContext, MENUS, MenuEntry};
+use chassis::package::flatpak::NO_FILES_WARNING;
 use chassis::project::io::manifest_text;
+use chassis::project::settings::FilesystemAccess;
 use chassis::project::{Package, Project, Template, new_project_from, open_project};
+use chassis::project_settings::ACCESS_HELP;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::file_dialog::FileChooserStyle;
@@ -32,6 +36,8 @@ use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::widget::WidgetId;
 use pushrod_widgets::radio_button::RadioButton;
+use pushrod_widgets::text::Text;
+use pushrod_widgets::text_field::TextField;
 use tempfile::TempDir;
 
 /// The call the generated code makes when the project chooses the system's dialogs.
@@ -419,6 +425,168 @@ fn cancel_and_an_unchanged_choice_write_nothing() {
     assert_eq!(window.manifest(), manifest);
     assert_eq!(files(&window.root, "src/generated"), generated);
     assert!(window.state.project.is_some());
+}
+
+/// Replaces a field's text by typing over it.
+fn type_over(window: &mut Window, field: WidgetId, text: &str) {
+    window.click(field);
+    window
+        .engine
+        .widgets()
+        .get_as_mut::<TextField>(field)
+        .unwrap()
+        .set_text("");
+
+    for c in text.chars() {
+        window
+            .engine
+            .dispatch(InputEvent::Text(c.to_string()), &mut window.state);
+    }
+
+    window.settle();
+}
+
+/// Returns the text of a field.
+fn field(window: &mut Window, id: WidgetId) -> String {
+    window
+        .engine
+        .widgets()
+        .get_as::<TextField>(id)
+        .unwrap()
+        .text()
+}
+
+/// Returns the dialog's message about the filesystem access.
+fn access_message(window: &mut Window) -> String {
+    let id = window.state.ids.project_settings.message;
+
+    window
+        .engine
+        .widgets()
+        .get_as::<Text>(id)
+        .unwrap()
+        .get_text()
+}
+
+/// Returns whether a widget is enabled.
+fn enabled(window: &mut Window, id: WidgetId) -> bool {
+    window.engine.widgets().get(id).unwrap().is_enabled()
+}
+
+#[test]
+fn a_broad_filesystem_access_needs_a_reason() {
+    let mut window = Window::open();
+    let ids = window.state.ids.project_settings;
+    let [home, host, folders, _] = ids.access;
+
+    window.open_settings();
+    assert!(window.checked(home));
+    assert_eq!(
+        field(&mut window, ids.reason),
+        FilesystemAccess::Home.default_reason()
+    );
+    assert_eq!(access_message(&mut window), ACCESS_HELP);
+    assert!(!enabled(&mut window, ids.folders));
+
+    // The standard reason is not one for the whole system.
+    window.click(host);
+    assert_eq!(field(&mut window, ids.reason), "");
+    assert!(!enabled(&mut window, ids.ok));
+    assert!(access_message(&mut window).starts_with("Say why"));
+
+    window.click(folders);
+    assert!(enabled(&mut window, ids.folders));
+    assert!(access_message(&mut window).starts_with("Name the folders"));
+    type_over(&mut window, ids.folders, "xdg-documents, xdg-pictures");
+    type_over(&mut window, ids.reason, "Puts photos in reports");
+    assert!(enabled(&mut window, ids.ok));
+    window.click(ids.ok);
+
+    assert_eq!(window.state.message, "Filesystem access saved");
+    assert!(window.manifest().contains(
+        "filesystem = [\"xdg-documents\", \"xdg-pictures\"]\nreason = \"Puts photos in reports\"\n"
+    ));
+    assert!(!window.manifest().contains("file_chooser"));
+
+    // The dialog shows the saved choice.
+    window.open_settings();
+    assert!(window.checked(folders));
+    assert_eq!(
+        field(&mut window, ids.folders),
+        "xdg-documents, xdg-pictures"
+    );
+    assert_eq!(field(&mut window, ids.reason), "Puts photos in reports");
+}
+
+#[test]
+fn the_dialog_shows_settings_edited_outside_chassis() {
+    let mut window = Window::open();
+    let ids = window.state.ids.project_settings;
+    let [home, host, ..] = ids.access;
+    let path = window.root.join("Cargo.toml");
+    let before = window.manifest();
+
+    fs::write(
+        &path,
+        format!(
+            "{before}file_chooser = \"native\"\n\n[package.metadata.chassis.flatpak]\n\
+             filesystem = \"host\"\nreason = \"Edits system files\"\n"
+        ),
+    )
+    .unwrap();
+
+    window.open_settings();
+    assert!(window.checked(ids.native));
+    assert!(window.checked(host));
+    assert_eq!(field(&mut window, ids.reason), "Edits system files");
+
+    // Going back to what the project had when it was opened is a change, and is saved.
+    window.click(home);
+    type_over(
+        &mut window,
+        ids.reason,
+        FilesystemAccess::Home.default_reason(),
+    );
+    window.click(ids.ok);
+    assert_eq!(window.state.message, "Filesystem access saved");
+    assert!(!window.manifest().contains("filesystem"));
+
+    // A file that is not TOML is reported, and the dialog stays closed.
+    fs::write(&path, "[package\n").unwrap();
+    window.open_settings();
+    assert_eq!(window.engine.widgets().top_modal(), None);
+    assert!(
+        window.state.message.contains("settings can't be shown"),
+        "{}",
+        window.state.message
+    );
+}
+
+#[test]
+fn choosing_no_files_warns_when_the_project_opens_or_saves_some() {
+    let mut window = Window::open();
+    let ids = window.state.ids.project_settings;
+    let none = ids.access[3];
+
+    window.open_settings();
+    window.click(none);
+    assert_eq!(access_message(&mut window), ACCESS_HELP);
+    window.press(Key::Escape);
+
+    fs::write(
+        window.root.join("src/files.rs"),
+        "fn save(ui: &mut Ui<AppState>) { ui.file_chooser(Save, \".\", \"*\", |_, _, _| {}); }\n",
+    )
+    .unwrap();
+
+    window.open_settings();
+    assert_eq!(access_message(&mut window), ACCESS_HELP);
+    window.click(none);
+    assert_eq!(access_message(&mut window), NO_FILES_WARNING);
+
+    // It is a warning: the choice can be saved.
+    window.click(ids.ok);
+    assert!(window.manifest().contains("filesystem = \"none\""));
 }
 
 /// Builds a project of each template that chooses the system's dialogs, with this workspace's

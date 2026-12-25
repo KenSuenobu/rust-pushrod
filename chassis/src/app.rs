@@ -169,7 +169,7 @@ use crate::project::{
     vcs::{self, VcsStatus},
 };
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
-use crate::project_settings::{self, ProjectSettingsIds};
+use crate::project_settings::{self, ProjectSettingsIds, ProjectSettingsState};
 use crate::resource_commands::{self, NameRequest};
 use crate::search::{self, SearchPanelIds, SearchState};
 use crate::settings::{self, ProjectSettings, Settings};
@@ -517,6 +517,8 @@ pub struct ChassisState {
     pub structs: Vec<StructInfo>,
     /// What the Import Form dialog shows; `None` while it is closed.
     pub import: Option<import_dialog::Pending>,
+    /// What the Project Settings dialog knows about the project while it is open.
+    pub project_settings: ProjectSettingsState,
     /// The property the Bind dialog binds, and what it offers.
     pub bind_dialog: BindDialogState,
     /// The event the Action dialog writes the handler of, and what it offers.
@@ -888,6 +890,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         recipe_dialog: RecipeDialogState::default(),
         structs: Vec::new(),
         import: None,
+        project_settings: ProjectSettingsState::default(),
         bind_dialog: BindDialogState::default(),
         action_dialog: ActionDialogState::default(),
         build: BuildState::new(engine.sender()),
@@ -1532,6 +1535,14 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
         Command::ProjectSettings => {
             state.last_command = Some(command);
             project_settings::open(state, ui);
+        }
+        Command::PackageFlatpak => {
+            state.last_command = Some(command);
+            build::package_flatpak(state, ui);
+        }
+        Command::FlatpakPermissions => {
+            state.last_command = Some(command);
+            build::show_permissions(state, ui);
         }
         Command::Preview => {
             state.last_command = Some(command);

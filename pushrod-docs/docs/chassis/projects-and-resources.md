@@ -23,10 +23,11 @@ flowchart LR
 
 | Path | Owner | What Chassis may do |
 |---|---|---|
-| `Cargo.toml` | You | Read it. Write only the backend feature, `[features] default`, when you choose **SDL2** or **SDL3** ([Choosing the backend](./getting-started.md#choosing-the-backend-sdl2-or-sdl3)), and the `file_chooser` setting, when you change it in the project settings ([File chooser](#file-chooser)). |
+| `Cargo.toml` | You | Read it. Write only the backend feature, `[features] default`, when you choose **SDL2** or **SDL3** ([Choosing the backend](./getting-started.md#choosing-the-backend-sdl2-or-sdl3)), and the `file_chooser` setting and the Flatpak's filesystem access, when you change them in the project settings ([File chooser](#file-chooser), [Packaging for Linux](./packaging-for-linux.md)). |
 | `*.prsc` (the resource file) | Chassis | Read and write it, through Pushrod's form reader and writer. |
 | `src/forms/<form>.rs` | You | Create a starter stub once, when the file does not exist. Write what you type in the [Code tab](./events-and-code.md) when you save; never overwrite a change made elsewhere. |
 | `src/generated/**` | Chassis | Write and replace freely; it is regenerated. |
+| `packaging/flatpak/**` | Chassis, until you make a file yours | Write and replace the files it generated, when you [package the project as a Flatpak](./packaging-for-linux.md#the-files); never replace a text file without its mark, or [an icon you drew](./packaging-for-linux.md#the-files) with the plain one. |
 | Everything else | You | Read it. |
 
 The resource file holds the forms, strings, images, icons, files, menus, and alerts. Its name comes from `[package.metadata.chassis] resources` in `Cargo.toml`; without that key, the project's only `*.prsc` file is used. A project with no resource file simply has no forms yet, and several `*.prsc` files without a named choice is an error.
@@ -109,7 +110,7 @@ A setting that names a form the resource file does not have, names a form twice,
 
 A project decides in one place whether its application's Open and Save dialogs are Pushrod's own [file chooser](../widgets/file-chooser.md) or the system's. **Choose Project ▸ Project Settings…**, pick a **File chooser** under **Platform**, and **click OK**:
 
-![The Project Settings dialog: a Platform group with the File chooser choice, Pushrod (same on every platform) selected above Native on Windows and macOS, Pushrod elsewhere; help text under the choice; OK and Cancel buttons](/img/screenshots/chassis-project-file-chooser.png)
+![The Project Settings dialog: a Platform group with the File chooser choice, Pushrod (same on every platform) selected above Native on Windows and macOS, Pushrod elsewhere; help text under the choice; then Filesystem access in a Flatpak, with Home folder selected above Whole system, Specific folders with a field, and None; then a field for why the application needs it; OK and Cancel buttons](/img/screenshots/chassis-project-file-chooser.png)
 
 | Choice | Windows and macOS | Linux and other systems | In `Cargo.toml` |
 |---|---|---|---|
@@ -132,7 +133,7 @@ engine.set_file_chooser_style(FileChooserStyle::NativeWhereAvailable);
 - **Command line.** `chassis generate` writes the same call, so you can also edit `Cargo.toml` by hand.
 - **SDL3.** The system's dialogs come with the SDL2 backend. A project that runs on SDL3 always shows Pushrod's chooser.
 - **Designer and preview.** Chassis's own dialogs are always Pushrod's chooser. The form preview runs no handlers, so it opens no chooser.
-- **Flatpak.** Linux always uses Pushrod's chooser, so a Flatpak build of the application needs a filesystem permission for it to see your user's files.
+- **Flatpak.** Linux always uses Pushrod's chooser, so a Flatpak build of the application needs a filesystem permission for it to see your user's files. Choose it in the same dialog; see [Packaging for Linux](./packaging-for-linux.md#filesystem-access).
 - **Pushrod version.** The call needs a Pushrod release later than 1.1.0. A project whose `Cargo.lock` holds an older one needs `cargo update`.
 - **Templates.** Every new project starts with Pushrod's chooser.
 
@@ -188,7 +189,7 @@ flowchart LR
 
 The **Project** menu adds, renames, copies, and deletes resources, and copies the ID constant your code uses for one. The commands are also in the command palette (**Ctrl+Shift+P**).
 
-![The Project menu open: Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File…, then Rename… (F2), Duplicate, Delete Resource…, then Copy ID Constant, then Generate Code and Check Project, then Project Settings…](/img/screenshots/chassis-project-menu.png)
+![The Project menu open: Add Form…, Add Menu…, Add String…, Add Image…, Add Icon…, Add File…, then Rename… (F2), Duplicate, Delete Resource…, then Copy ID Constant, then Generate Code and Check Project, then Project Settings…, Package as Flatpak, and Check Flatpak Permissions](/img/screenshots/chassis-project-menu.png)
 
 | Command | Works on | What it does |
 |---|---|---|
@@ -199,6 +200,8 @@ The **Project** menu adds, renames, copies, and deletes resources, and copies th
 | **Delete Resource…** | the selected entry | Asks first. For a form it says what happens to its handler file: it is **kept**, because Chassis never deletes your code. An image an icon or a widget shows, an icon a widget shows, a string an alert or a widget uses, or a form another form derives from, cannot be deleted; the status bar names what uses it, and for a string a warning lists every user (see [The string table](#the-string-table)). |
 | **Copy ID Constant** | the selected entry | Puts its generated constant on the clipboard, such as `ids::images::LOGO` or `ids::forms::CONTACT_DIALOG`, and says so in the status bar. |
 | **Project Settings…** | the project | Opens the project's platform settings (see [File chooser](#file-chooser)). Not available while a build or the application is running. |
+| **Package as Flatpak** | the project | Builds a `.flatpak` file for Linux (see [Packaging for Linux](./packaging-for-linux.md)). |
+| **Check Flatpak Permissions** | the project | Lists the Flatpak's permissions and why each is there. |
 
 ![The name prompt: Rename form ContactDialog, with PersonDialog typed in the field and the OK and Cancel buttons](/img/screenshots/chassis-rename-prompt.png)
 

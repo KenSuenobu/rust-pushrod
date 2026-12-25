@@ -59,6 +59,10 @@
 //! ([`run_listed`]): each runs in the project's folder, without a shell, and ends with
 //! [`Outcome::CommandRan`].
 //!
+//! **Project ▸ Package as Flatpak** ([`package_flatpak`]) runs the programs that build a
+//! [Flatpak](crate::package::flatpak) the same way, one after the other, and ends with
+//! [`Outcome::Packaged`].
+//!
 //! The project's backend, SDL2 or SDL3, is a feature of its `Cargo.toml`, chosen next to **Run**
 //! (see [`backend`]).  The build says which backend it uses, and where the program it built is
 //! (`Built <program> with SDL3`).
@@ -81,6 +85,7 @@ use serde_json::Value;
 use crate::app::{self, ChassisState};
 use crate::designer::sample_data;
 use crate::output_panel::{self, LOG_LINES};
+use crate::package::flatpak::{self, Flatpak, Step};
 
 pub mod backend;
 pub mod errors;
@@ -171,6 +176,10 @@ pub enum Outcome {
         /// The last lines it printed, at most [`COMMAND_LINES`].
         output: String,
     },
+    /// The project was packaged.  Holds the bundle, relative to the project.
+    Packaged(PathBuf),
+    /// The project could not be packaged.  Holds the reason.
+    PackageFailed(String),
 }
 
 /// What the worker thread tells the window.
@@ -290,6 +299,8 @@ struct Job {
 pub struct BuildState {
     /// The program that builds the project; [`CARGO`] unless changed.
     pub cargo: PathBuf,
+    /// The folder of the programs that build a Flatpak; `None` to find them through `PATH`.
+    pub package_tools: Option<PathBuf>,
     /// What Run is doing.
     pub phase: Phase,
     /// The name of the package being built or run, for messages.
@@ -315,6 +326,7 @@ impl BuildState {
     pub fn new(sender: Sender) -> Self {
         Self {
             cargo: PathBuf::from(CARGO),
+            package_tools: None,
             phase: Phase::Idle,
             package: String::new(),
             sender,
@@ -633,6 +645,52 @@ fn run_command(command: &str, root: &Path, stop: &AtomicBool, reporter: &mut Rep
     }
 }
 
+/// Runs the programs that build a package, one after the other, until one fails.
+///
+/// # Arguments
+///
+/// * `steps` - Each step, with the program file to run.
+/// * `bundle` - What the last step makes, relative to the project.
+/// * `root` - The project's folder.
+/// * `stop` - Ends the running step.
+/// * `reporter` - Where the output goes.
+///
+/// # Returns
+///
+/// [`Outcome::Packaged`], [`Outcome::PackageFailed`], or [`Outcome::Stopped`].
+fn run_steps(
+    steps: &[(Step, PathBuf)],
+    bundle: PathBuf,
+    root: &Path,
+    stop: &AtomicBool,
+    reporter: &mut Reporter,
+) -> Outcome {
+    for (step, program) in steps {
+        let mut process = Process::new(program);
+
+        process.args(&step.arguments).current_dir(root);
+        reporter.line(OutputLine::new(step.to_string(), LogLevel::Info));
+
+        match watch(&mut process, stop, reporter, |_, line| {
+            let level = progress_level(&line);
+
+            Some(OutputLine::new(line, level))
+        }) {
+            Err(error) => return Outcome::PackageFailed(step.not_started(&error)),
+            Ok(Ended::Stopped) => return Outcome::Stopped,
+            Ok(Ended::Exited(status)) if !status.success() => {
+                return Outcome::PackageFailed(format!(
+                    "{} failed; its output is listed above",
+                    step.program
+                ));
+            }
+            Ok(Ended::Exited(_)) => {}
+        }
+    }
+
+    Outcome::Packaged(bundle)
+}
+
 /// Starts a process and reports its output until it ends or is stopped.  `read` turns each line
 /// into the line to report, or `None` for nothing.
 fn watch(
@@ -815,6 +873,148 @@ pub fn run_listed(
     report_start(state, ui, started, format!("Running {command}…"))
 }
 
+/// Runs **Package as Flatpak**: saves the unsaved changes, writes the packaging files, lists the
+/// permissions, and builds the bundle, with the output in the output panel.  **Stop** ends it.
+/// While a build or the application is running, it does nothing.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+pub fn package_flatpak(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    if state.build.is_active() {
+        return;
+    }
+
+    // Why it could not be saved is already in the status bar, or in an alert.
+    let Ok((root, package)) = prepare(state, ui) else {
+        return;
+    };
+    let Some(project) = &state.project else {
+        return;
+    };
+    let ready = flatpak::prepare(project).and_then(|flatpak| {
+        flatpak.write(project)?;
+        Ok(flatpak)
+    });
+    let flatpak = match ready {
+        Ok(flatpak) => flatpak,
+        Err(error) => {
+            state.build.package = package;
+            finish(state, ui, &Outcome::PackageFailed(error.to_string()));
+            return;
+        }
+    };
+
+    report_permissions(state, ui, &flatpak);
+
+    let steps: Vec<(Step, PathBuf)> = flatpak
+        .steps()
+        .into_iter()
+        .map(|step| {
+            let program = if step.program == CARGO {
+                state.build.cargo.clone()
+            } else {
+                match &state.build.package_tools {
+                    Some(folder) => folder.join(&step.program),
+                    None => PathBuf::from(&step.program),
+                }
+            };
+
+            (step, program)
+        })
+        .collect();
+    let bundle = flatpak.bundle();
+    let started = state.build.start_worker(&package, move |stop, reporter| {
+        run_steps(&steps, bundle, &root, stop, reporter)
+    });
+
+    // Why it did not start is already in the status bar.
+    let _ = report_start(
+        state,
+        ui,
+        started,
+        format!("Packaging {package} as a Flatpak…"),
+    );
+}
+
+/// Runs **Check Flatpak Permissions**: lists each permission of the project's Flatpak and why it
+/// is there, and what to look at before publishing, in the output panel.  Nothing is saved or
+/// written, so it shows the project as it was last saved.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+pub fn show_permissions(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    let Some(project) = &state.project else {
+        return;
+    };
+    let checked = flatpak::prepare(project);
+
+    show_output(state, ui);
+
+    match checked {
+        Ok(flatpak) => {
+            report_permissions(state, ui, &flatpak);
+            state.message = match flatpak.warnings.len() {
+                0 => "The Flatpak's permissions are listed below".to_string(),
+                1 => "The Flatpak's permissions are listed below, with 1 warning".to_string(),
+                n => format!("The Flatpak's permissions are listed below, with {n} warnings"),
+            };
+        }
+        Err(error) => {
+            state.message = format!("The project can't be packaged: {error}");
+            output_panel::append(
+                ui.widgets(),
+                &state.ids.output,
+                &[OutputLine::new(&state.message, LogLevel::Error)],
+            );
+        }
+    }
+
+    app::refresh(ui, state);
+}
+
+/// Adds a Flatpak's permissions and warnings to the output panel.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `flatpak` - The Flatpak.
+fn report_permissions(state: &ChassisState, ui: &mut Ui<ChassisState>, flatpak: &Flatpak) {
+    let lines: Vec<OutputLine> = flatpak
+        .report()
+        .into_iter()
+        .map(|(text, warning)| {
+            let level = if warning {
+                LogLevel::Warning
+            } else {
+                LogLevel::Plain
+            };
+
+            OutputLine::new(text, level)
+        })
+        .collect();
+
+    output_panel::append(ui.widgets(), &state.ids.output, &lines);
+}
+
+/// Clears the output panel and shows it, in place of the search and the checks.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+fn show_output(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    output_panel::clear(ui.widgets(), &state.ids.output);
+    errors::clear(state, ui);
+    crate::search::hide(state, ui.widgets());
+    crate::designer::checks_panel::hide(state, ui.widgets());
+    output_panel::show(ui.widgets(), &state.ids.workspace, true);
+}
+
 /// Why nothing else can be built or run now.
 const BUSY: &str = "a build or the application is running: stop it with run.stop, then build";
 
@@ -886,11 +1086,7 @@ fn prepare(
     };
     let found = (project.root().to_path_buf(), project.package().name.clone());
 
-    output_panel::clear(ui.widgets(), &state.ids.output);
-    errors::clear(state, ui);
-    crate::search::hide(state, ui.widgets());
-    crate::designer::checks_panel::hide(state, ui.widgets());
-    output_panel::show(ui.widgets(), &state.ids.workspace, true);
+    show_output(state, ui);
     Ok(found)
 }
 
@@ -1012,5 +1208,7 @@ pub fn describe(outcome: &Outcome, package: &str) -> (String, bool) {
             Some(code) => (format!("{command} failed with code {code}"), true),
             None => (format!("{command} did not finish"), true),
         },
+        Outcome::Packaged(bundle) => (format!("Packaged {package}: {}", bundle.display()), false),
+        Outcome::PackageFailed(reason) => (format!("{package} was not packaged: {reason}"), true),
     }
 }

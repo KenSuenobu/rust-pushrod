@@ -14,7 +14,8 @@
 
 //! The `chassis` command.  Run without arguments, it opens the Chassis window; with a
 //! subcommand, it runs the command-line generator: `chassis generate [project]`,
-//! `chassis check [project]`, and `chassis import <file or folder> [project]`.  `chassis --mcp-stdio <project>` opens the project in the window
+//! `chassis check [project]`, `chassis import <file or folder> [project]`, `chassis doctor
+//! [project]`, and `chassis package flatpak [project]`.  `chassis --mcp-stdio <project>` opens the project in the window
 //! and serves MCP on standard input and output, for an AI assistant's client.
 //!
 //! In the browser (`wasm32-unknown-emscripten` with the `web` feature) the window is the page's

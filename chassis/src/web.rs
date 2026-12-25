@@ -60,6 +60,10 @@ pub const UNAVAILABLE: &str = "Not in a browser";
 pub const COMPILER: &str =
     "Not in a browser: it has no Rust compiler, so no program runs here to stop";
 
+/// Why **Package as Flatpak** is disabled: it runs programs of the computer.
+pub const PACKAGING: &str =
+    "Not in a browser: a page can't build a Flatpak. Use Chassis on a Linux computer";
+
 /// Why **Quit** is disabled: a page can't close itself.
 pub const QUIT: &str = "Not in a browser: close the tab to leave Chassis";
 
@@ -84,6 +88,7 @@ pub fn blocked(command: Command) -> Option<&'static str> {
     match command {
         Command::Stop => Some(COMPILER),
         Command::Quit => Some(QUIT),
+        Command::PackageFlatpak => Some(PACKAGING),
         _ => None,
     }
 }

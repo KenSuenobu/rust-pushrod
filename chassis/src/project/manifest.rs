@@ -14,10 +14,11 @@
 
 //! # The crate's `Cargo.toml`
 //!
-//! Chassis reads the manifest with `toml_edit`.  It writes two things: the backend feature,
+//! Chassis reads the manifest with `toml_edit`.  It writes three things: the backend feature,
 //! `[features] default`, when the backend is chosen
-//! ([`Project::set_backend`](super::Project::set_backend)), and the file chooser setting
-//! ([`Project::set_file_chooser`](super::Project::set_file_chooser)).
+//! ([`Project::set_backend`](super::Project::set_backend)), the file chooser setting
+//! ([`Project::set_file_chooser`](super::Project::set_file_chooser)), and a Flatpak's filesystem
+//! access ([`Project::set_filesystem`](super::Project::set_filesystem)).
 
 use std::path::Path;
 
@@ -27,7 +28,7 @@ use toml_edit::DocumentMut;
 use crate::build::backend::{self, Backend};
 
 use super::error::ProjectError;
-use super::settings;
+use super::settings::{self, FlatpakSettings};
 use super::storage::ProjectStorage;
 
 /// The parts of `Cargo.toml` the project model uses.
@@ -51,6 +52,8 @@ pub struct Package {
     /// The file chooser the application shows, named by `[package.metadata.chassis]
     /// file_chooser` (see [`settings`](super::settings)).
     pub file_chooser: FileChooserStyle,
+    /// How the project is packaged as a Flatpak, from `[package.metadata.chassis.flatpak]`.
+    pub flatpak: FlatpakSettings,
 }
 
 impl Package {
@@ -91,8 +94,8 @@ impl Package {
     /// # Errors
     ///
     /// [`ProjectError::Manifest`] if the text is not TOML, has no `[package]` with a `name`,
-    /// its `windows` setting is not a list of form names, or its `file_chooser` setting is not
-    /// `"pushrod"` or `"native"`.
+    /// its `windows` setting is not a list of form names, its `file_chooser` setting is not
+    /// `"pushrod"` or `"native"`, or a `flatpak` setting has the wrong type.
     pub fn parse(text: &str) -> Result<Self, ProjectError> {
         let doc: DocumentMut =
             text.parse()
@@ -152,6 +155,7 @@ impl Package {
             startup: text_of("startup"),
             backend: backend::read(&doc),
             file_chooser: settings::read_file_chooser(chassis)?,
+            flatpak: settings::read_flatpak(chassis)?,
         })
     }
 }

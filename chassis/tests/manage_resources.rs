@@ -224,7 +224,9 @@ fn the_project_menu_lists_the_resource_commands() {
             "Copy ID Constant",
             "Generate Code",
             "Check Project",
-            "Project Settings…"
+            "Project Settings…",
+            "Package as Flatpak",
+            "Check Flatpak Permissions"
         ]
     );
 }
