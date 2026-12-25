@@ -245,7 +245,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All, [Find in Project…](#find-in-project) |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid, Preview Language ▸ (see [Languages](./projects-and-resources.md#languages)), Editor Theme ▸ (see [Editor themes](./events-and-code.md#editor-themes)) |
 | **Form** | Bring to Front, Send to Back, Tab Order, Preview, [Check Accessibility](./designing-forms.md#accessibility-and-usability-checks), Column Layout, Row Layout, Form Layout, No Layout, [Suggest a Layout](./import-forms.md#suggest-a-layout), Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
-| **Project** | Generate Code, Check Project |
+| **Project** | Generate Code, Check Project, Project Settings… (see [File chooser](./projects-and-resources.md#file-chooser)) |
 | **Run** | Run, Stop |
 | **Tools** | Assistant ▸ Allow Connections, Connect…, Activity…, Settings… (see [Working with an AI assistant](./assistant.md#letting-an-assistant-connect)), and Chat…, New Chat, Remove Chat Key (see [Chatting inside Chassis](./assistant.md#chatting-inside-chassis)) |
 | **Help** | About Chassis |

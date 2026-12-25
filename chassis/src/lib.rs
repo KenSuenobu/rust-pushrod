@@ -39,6 +39,7 @@ pub mod name_prompt;
 pub mod output_panel;
 pub mod project;
 pub mod project_drawer;
+pub mod project_settings;
 pub mod resource_commands;
 pub mod search;
 pub mod settings;

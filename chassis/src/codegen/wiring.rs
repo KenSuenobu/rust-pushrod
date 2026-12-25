@@ -65,6 +65,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use pushrod::file_dialog::FileChooserStyle;
 use pushrod::form::{FormFile, Property, SymbolKind};
 use pushrod::registry::WidgetRegistry;
 
@@ -557,11 +558,32 @@ pub fn generate_wiring(
         form.replace(['\n', '\r'], " ")
     );
 
-    out.push_str(
-        "use crate::AppState;\nuse pushrod::engine::Engine;\nuse pushrod::form::FormHandle;\n",
-    );
+    // The project's file chooser setting, when it is not Pushrod's default.
+    let native = project.package().file_chooser == FileChooserStyle::NativeWhereAvailable;
+    let file_dialog = if native {
+        "use pushrod::file_dialog::FileChooserStyle;\n"
+    } else {
+        ""
+    };
+    let choose_chooser = if native {
+        "    engine.set_file_chooser_style(FileChooserStyle::NativeWhereAvailable);\n"
+    } else {
+        ""
+    };
+
+    out.push_str(&format!(
+        "use crate::AppState;\nuse pushrod::engine::Engine;\n{file_dialog}use pushrod::form::FormHandle;\n",
+    ));
 
     if wiring.is_empty() && checks.is_empty() && !bindings && !remember {
+        if native {
+            out.push_str(&format!(
+                "\n/// Chooses the project's file chooser; the form has no handlers yet.\npub fn wire(engine: &mut Engine<AppState>, _form: &FormHandle) {{\n{choose_chooser}}}\n",
+            ));
+
+            return Ok(out);
+        }
+
         out.push_str(
             "\n/// Registers the form's handlers; the form has none yet.\npub fn wire(_engine: &mut Engine<AppState>, _form: &FormHandle) {}\n",
         );
@@ -603,6 +625,8 @@ pub fn generate_wiring(
             "\n/// Registers each of the form's handlers with the engine, by widget ID and event, binds\n/// each of its custom checks to its function, and makes its property bindings.\npub fn wire(engine: &mut Engine<AppState>, form: &FormHandle) {\n"
         }
     });
+
+    out.push_str(choose_chooser);
 
     if remember {
         out.push_str(&format!(

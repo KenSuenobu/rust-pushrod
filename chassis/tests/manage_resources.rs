@@ -223,7 +223,8 @@ fn the_project_menu_lists_the_resource_commands() {
             "Delete Resource…",
             "Copy ID Constant",
             "Generate Code",
-            "Check Project"
+            "Check Project",
+            "Project Settings…"
         ]
     );
 }

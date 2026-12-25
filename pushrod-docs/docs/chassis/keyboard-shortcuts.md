@@ -47,6 +47,7 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Duplicate, Delete Resource…, Copy ID Constant | Project | | | | a resource is selected in the project drawer |
 | Generate Code | Project | | | | a project is open |
 | Check Project | Project | | | | a project is open |
+| Project Settings… | Project | | | | a project is open, and nothing is being built or run ([File chooser](./projects-and-resources.md#file-chooser)) |
 | Run | Run | Run ▶ | **F5** | **F5** | a project is open, and nothing is being built or run ([Build and run](./getting-started.md#build-and-run)) |
 | Stop | Run | | **Shift+F5** | **Shift+F5** | a build or the application is running |
 | SDL2, SDL3 | Run | SDL2, SDL3 | | | a project is open, and nothing is being built or run; the project's backend is the one checked ([Choosing the backend](./getting-started.md#choosing-the-backend-sdl2-or-sdl3)) |
