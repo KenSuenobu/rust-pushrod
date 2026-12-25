@@ -1,7 +1,7 @@
 ---
 sidebar_position: 8
 title: Working with an AI assistant
-description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its tools read the project and edit forms and resources, one undo step per request. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
+description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its tools read the project and edit forms and resources, one undo step per change. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
 ---
 
 # Working with an AI assistant
@@ -105,6 +105,7 @@ The assistant settings are **yours, not the project's**. They are kept with Chas
 | `require_token` | `true` | Requests must carry the token. |
 | `token` | made when first needed | The token. The Connect dialog shows it, and **Regenerate** replaces it. |
 | `last_port` | the port taken last | Tried first next time, when `port` is `0`. |
+| `review_changes` | `true` | An assistant's changes wait for **Apply** or **Discard**: **Review changes before applying** in the [Assistant panel](#the-assistant-panel). |
 
 ### Over standard input and output
 
@@ -300,11 +301,13 @@ Every write tool also takes **`request`**: the request it is part of, in a few w
 - **`x`** and **`y`** are 0 when left out, which suits a widget in a layout: the layout places it.
 - A widget added without a `name` is numbered from its type, as `Button1`, `Button2`, and so on. The result says the name it got.
 
-### One request, one undo step
+### One change, one undo step
 
-The calls an assistant makes for one of your requests are **one undo step**, named for the request: `Assistant: add a Cancel button`. **Edit ▸ Undo** takes the whole turn back, however many calls it took, and **Edit ▸ Redo** brings it all back.
+Each call that changes the project is **one undo step**, named for the request it is part of: `Assistant: add a Cancel button`. **Edit ▸ Undo** takes that change back, and **Edit ▸ Redo** brings it back. An assistant never folds its edits into yours.
 
-The calls of a turn share the same `request`. A call with another request starts a new step, and so does any change you make in between: an assistant never folds its edits into yours. Read tools and pictures don't end a turn.
+The calls made for one of your requests share the same `request`, and are one turn in the [Assistant panel](#the-assistant-panel). Each change has its own **Undo** there, and the turn's **Undo** takes all of them back at once.
+
+With [Review changes before applying](#review-changes-before-applying) on, the turn's edits wait for **Apply**, which records the ones you kept as one step.
 
 ### All or nothing
 
@@ -366,23 +369,95 @@ flowchart LR
     call[Write tool call] --> steps[Catalog commands]
     steps --> group[Run as a group]
     group -->|a step refused| error[Error: nothing changed]
-    group --> turn[Undo step: Assistant: request]
-    turn -->|same request as the last step| merge[Joins the turn]
-    turn -->|otherwise| step[A new step]
-    merge --> select[The canvas selects what changed]
-    step --> select
+    group --> step[Undo step: Assistant: request]
+    step --> listed[Listed under the call, with its own Undo]
+    listed --> select[The canvas selects what changed]
 ```
 
 :::note Review before applying
 Edits apply as the calls arrive. Holding a turn's edits as a preview to apply or discard comes with the assistant activity panel, which is planned.
 :::
 
+## Watching, reviewing, and refusing
+
+You always know when an assistant is working on your project, see what it did, and can refuse it. These safeguards are on from the start.
+
+### The indicator
+
+While a client is connected, the status bar says so, with the name the client gave when it connected:
+
+```
+contacts.prsc │ ContactDialog · 9 widgets │ No selection │ Assistant connected: Claude Code │ 1 change waiting for review │ Grid 8 px
+```
+
+The second field appears only while changes wait for review. Turning **Allow Connections** off disconnects every client, and the indicator goes away. A client launched with `--mcp-stdio` is gone when it closes its end.
+
+### The Assistant panel
+
+Click **Assistant connected** to open the Assistant panel down the right of the window, over the inspector. **×** closes it.
+
+```
+ASSISTANT                                     ×
+Claude Code
+Add a Help button at the bottom left       Undo
+   get_form  ContactDialog
+   describe_widget_type  button
+   add_widget  Button  HelpButton          Undo
+   set_properties  HelpButton  text        Undo
+   view.render_form
+Make OK the default button                 Undo
+   set_properties  OkButton  default       Undo
+
+☐ Review changes before applying
+[ Stop ]
+```
+
+- **Turns.** The calls an assistant makes for one of your requests are one turn, titled with its `request`. Calls that name no request (the read tools, the code tools, the catalog's commands) belong to the turn under way. Each turn lists its tool calls with their main arguments.
+- **Undo.** Every call that changed the project has its own **Undo** link, so each change can be taken back on its own; the turn's **Undo** takes all of its changes back. The newest change is undone as **Edit ▸ Undo** would. An older one is undone by going back through the undo history to it, because many edits keep the whole file from before them, and then the assistant's later calls are made again from their arguments, so only the change you chose is gone. A later call that needed it (such as setting a property of a button you took back) can't be made again, and the status bar says so. When one of your own edits, or an applied review, came after it, those steps move to **Redo** instead, so **Edit ▸ Redo** brings them back and nothing is lost. A change already taken back says `Undone`.
+- **Stop.** **Stop** refuses every further call of the turn that changes something. The assistant is told that you pressed Stop, and to ask you before going on. Looking (the read tools and pictures) still works. The next call that names a new `request`, or the client connecting again, starts a new turn.
+
+### Review changes before applying
+
+**Review changes before applying** is on until you turn it off. It is saved with your [settings](#where-the-settings-live), as `review_changes`. While it is on:
+
+- **Form and resource edits** show on the canvas at once, so you see them in place, but each changed widget is washed out and outlined in dots, and the edits stay out of the undo history. A banner over the Designer says how many changes wait, with **Apply** and **Discard**. The panel lists them under *Waiting for review*, one line per call, such as `+ Button  HelpButton  "Help"`, each with a check box.
+- **Handler code** from `set_handler` is not written yet. The panel shows the handler's body before and after.
+- **Apply** records the ticked changes as one undo step, named for the request (`Assistant: add a Help button`), then writes the ticked handler code. If you untick a change, Apply takes every held edit back and runs the ticked calls again. Many edits keep the whole file from before them, so one can't be taken out of the middle. A ticked call that needed an unticked one fails, and the status bar says why.
+- **Discard** takes every held change back. Nothing is recorded.
+
+The assistant gets an answer at once. A held call's result has `"undo_step": null` and `"review": "waiting for the person to apply or discard it in Chassis"`, so it knows the change is not final.
+
+With review off, edits apply as they arrive, each call one undo step with its own **Undo** in the panel.
+
+### What always asks, and what is never allowed
+
+- **Deleting asks first.** `project.delete_resource`, which deletes a form or another resource, opens an alert naming the assistant and the resource: *Claude Code wants to delete the form AboutDialog*. The call waits for your answer. **Delete** deletes it as one undo step, with its own **Undo** in the panel. **Cancel**, the default, tells the assistant you declined. A resource that something still uses is refused without asking.
+- **Only the open project.** No tool takes a file path: forms, handlers, and resources are named, and found inside the open project. The commands that would leave it, `file.new`, `file.new_from_template`, and `file.open`, are refused, and so is `run.run`, which runs the application. The `build` tool builds the project and runs nothing.
+- **Only you quit, or save held changes.** `file.quit` is refused, and so is `file.save` while changes wait for review: held changes reach the project file only after you press **Apply**.
+
+```mermaid
+flowchart LR
+    call[Tool call] --> outside{Leaves the project, runs the app, quits, or saves held changes?}
+    outside -->|yes| refused[Refused, with the reason]
+    outside -->|no| stopped{Turn stopped, and the call changes something?}
+    stopped -->|yes| refusedStop[Refused: you pressed Stop]
+    stopped -->|no| destructive{Deletes a resource?}
+    destructive -->|yes| ask[Alert: Delete or Cancel]
+    destructive -->|no| review{Review on?}
+    review -->|yes| held[Shown dotted, waiting for Apply or Discard]
+    review -->|no| step[Applied: one undo step per call]
+    held -->|Apply| step
+    held -->|Discard| gone[Taken back]
+```
+
+The mockups for this part of Chassis are `docs/mockups/chassis-assistant-1.png` (the panel) and `docs/mockups/chassis-assistant-3.png` (review mode) in the repository.
+
 ## A first session on the contacts sample
 
 This walk-through uses the **Contacts sample** (**File ▸ New from Template… ▸ Contacts sample**, see [Getting started](./getting-started.md)). Open `ContactDialog` in the Designer, connect your assistant as above, and keep the Chassis window where you can see it: the assistant works in that window, and every change is one undo step.
 
 1. **Connect.** Choose **Tools ▸ Assistant ▸ Connect…**, check **Allow assistants…**, copy the Claude Code command, and run it in the project's folder. Press **Test**; once the client has asked its first question, the status reads `Status: a client has connected`.
-2. **Ask:** *add a phone field under e-mail.* The assistant calls `add_widget` for a label, with its `text` set to `Phone`, and for a `Text Field`, a few pixels below the **Email** field, both with the request `add a phone field under e-mail`. The new widgets appear on the form at once, selected. They are one undo step, `Assistant: add a phone field under e-mail`: one **Edit ▸ Undo** takes both back.
+2. **Ask:** *add a phone field under e-mail.* The assistant calls `add_widget` for a label, with its `text` set to `Phone`, and for a `Text Field`, a few pixels below the **Email** field, both with the request `add a phone field under e-mail`. The new widgets appear on the form at once, selected. Each is one undo step, `Assistant: add a phone field under e-mail`, with its own **Undo** in the Assistant panel; the turn's **Undo** takes both back.
 3. **Ask:** *change the phone label's text to Mobile.* The assistant calls `set_properties` for the label's `text`. It can do only what the tools offer: it adds, moves, renames, and deletes widgets, sets their properties and layouts, builds whole forms, edits strings and other resources, writes handlers and builds, and runs menu commands (see [Editing the project](#editing-the-project), [Handlers and builds](#handlers-and-builds), and [The commands](#the-commands)).
 4. **Ask:** *when OK is clicked, check that the e-mail has an @.* The assistant calls `list_events` for `OkButton` to learn the handler's name, `get_state_type` and the `chassis://api` resource to see what it can call, and `set_handler` to write the body of `on_ok_button_clicked`. The Code tab opens on the new handler. Then it calls `build`, and fixes the handler if `build` reports errors in it. A tool that sets a button's default, such as *make OK the default button*, is planned and comes later; until then, **Default** is a check box under **Behavior** in the inspector.
 5. **Review.** Look at the form and the code. Use **Edit ▸ Undo** for anything you don't want (in the Code tab, it takes back the code), then **File ▸ Save**.

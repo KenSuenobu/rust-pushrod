@@ -2145,6 +2145,8 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Documentation.** `pushrod-docs/docs/chassis/assistant.md` ("Working with an AI assistant", Chassis group, update).
 
+**Status:** done (#318). The status bar says `Assistant connected: <client>` while a client is connected, with the name from its `initialize` request, and `N changes waiting for review`; clicking the indicator opens the Assistant panel (`chassis/src/assistant/panel.rs`) down the right of the window: each turn with **Undo** and its tool calls (`chassis/src/assistant/activity.rs`), **Review changes before applying** (on by default, saved as `review_changes` in the assistant settings), and **Stop**. Review mode (`chassis/src/assistant/review.rs`) keeps a call's edits on the canvas, washed out in a dotted outline, out of the undo history until **Apply** (one undo step) or **Discard**; `set_handler` waits with the body before and after; a change can be unticked. Stop refuses the turn's further calls that change something until a new `request`. `project.delete_resource` asks first, and `file.new`, `file.new_from_template`, `file.open`, and `run.run` are refused (`chassis/src/assistant/safety.rs`). The indicator lives in `app::refresh_status` (there is no `chassis/src/shell/`), and the panel is a floating panel over the inspector rather than a `Drawer`. Tests in `chassis/src/assistant/flow_tests.rs` and the modules' own. Docs: `pushrod-docs/docs/chassis/assistant.md`.
+
 ### 9.8: Connect dialog and assistant guide
 
 *Issue [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) · Chassis v2*

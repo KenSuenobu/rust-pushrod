@@ -35,27 +35,29 @@
 //! * **All or nothing.**  A call's commands run as a group: when one is refused, the ones before
 //!   it are taken back, and the error says which and why.  `apply_form` also checks the whole
 //!   description (types, names, properties, containers) before anything changes.
-//! * **One turn, one undo step.**  Every write tool takes `request`: the person's request it is
-//!   part of, in a few words.  The calls of one request, in a row, are one undo step named for
-//!   it, such as `Assistant: add a Cancel button`, so **Edit ▸ Undo** takes the whole turn back.
-//!   A call with another request, or any other change in between, starts a new step.
+//! * **One call, one undo step.**  Every write tool takes `request`: the person's request it is
+//!   part of, in a few words.  Each call's edits are one undo step named for it, such as
+//!   `Assistant: add a Cancel button`, so **Edit ▸ Undo**, or the call's **Undo** in the
+//!   Assistant panel, takes that change back on its own.  The turn's **Undo** takes back every
+//!   call made for the request (see [the activity log](super::activity)).
 //! * **What changed comes back,** as the catalog reports it, with the undo step's name.
+//! * **Review.**  While **Review changes before applying** is on, a call's edits stay on the
+//!   canvas but out of the undo history until the person applies or discards them; the result
+//!   then has no `undo_step` and says so under `review` (see [`review`]).
 //!
 //! ```mermaid
 //! flowchart LR
 //!     call[Write tool call] --> steps[Catalog commands]
 //!     steps --> group[Catalog::apply_steps: all or nothing]
 //!     group -->|refused| error[Error: nothing changed]
-//!     group --> turn[TurnEdit: Assistant: request]
-//!     turn -->|same request as the last step| merge[Merged into the turn's undo step]
-//!     turn -->|otherwise| step[A new undo step]
-//!     merge --> select[Canvas selects what changed]
-//!     step --> select
+//!     group --> step[AssistantEdit: Assistant: request, one undo step]
+//!     step --> turn[Listed under the call, in its turn]
+//!     turn --> select[Canvas selects what changed]
 //! ```
 
-use std::any::Any;
-use std::cell::RefCell;
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
+use std::rc::Rc;
 
 use pushrod::engine::Ui;
 use pushrod::form::{FormFile, NO_OBJECT, SymbolKind};
@@ -65,10 +67,12 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use super::activity::{self, SharedEdits};
+use super::review;
 use super::server::ToolReply;
 use crate::app::{self, ChassisState};
 use crate::commands::catalog::{
-    ADD_RESOURCE, ADD_WIDGET, Applied, CREATE_FORM, Catalog, Change, CommandError, DELETE_WIDGET,
+    ADD_RESOURCE, ADD_WIDGET, CREATE_FORM, Catalog, Change, CommandError, DELETE_WIDGET,
     LayoutName, MOVE_WIDGET, OPEN_FORM, Outcome, RENAME_WIDGET, ResourceType, SET_LAYOUT,
     SET_PROPERTY, SET_STRING, Step, check_new_property, find_type, find_widget,
 };
@@ -77,7 +81,6 @@ use crate::designer::placement;
 use crate::designer::selection;
 use crate::designer::structure;
 use crate::inspector::names;
-use crate::resource_commands;
 
 /// What every assistant undo step's name starts with, as in `Assistant: add a Cancel button`.
 pub const UNDO_PREFIX: &str = "Assistant: ";
@@ -987,7 +990,7 @@ pub fn undo_name(request: &str, tool: &str) -> String {
     )
 }
 
-/// Runs a plan's catalog commands as one group, records them in the turn's undo step, and
+/// Runs a plan's catalog commands as one group, records them as the call's own undo step, and
 /// selects what changed.
 ///
 /// # Arguments
@@ -1014,24 +1017,54 @@ fn run_plan(
         .apply_steps(state, ui, &plan.steps)
         .map_err(|error| format!("`{tool}`: {}", explain(&plan.steps, error)))?;
     let description = undo_name(&plan.request, tool);
-    let recorded = !applied.is_empty();
+    let changed = !applied.is_empty();
+    let held = changed && review::is_holding(state);
 
-    if recorded {
-        ui.record_command(TurnEdit {
-            description: description.clone(),
-            steps: RefCell::new(applied),
-        });
-        resource_commands::sync_history(state, ui);
+    if held {
+        review::hold_edits(state, tool, &plan.request, applied, &outcomes);
+    } else if changed {
+        let call = activity::running_call(state);
+
+        activity::record(state, ui, description.clone(), &plan.request, call, applied);
     }
 
     select_changes(state, ui, &outcomes);
 
     let changes: Vec<&Change> = outcomes.iter().flat_map(|o| &o.changes).collect();
-
-    Ok(json!({
-        "undo_step": recorded.then_some(description),
+    let mut result = json!({
+        "undo_step": (changed && !held).then_some(description),
         "changes": changes,
-    }))
+    });
+
+    if held {
+        result["review"] = json!(review::WAITING);
+    }
+
+    Ok(result)
+}
+
+/// Makes an assistant's undo step: edits already made, named for the request.  It never merges
+/// with the step before it, so each call can be undone on its own.
+///
+/// # Arguments
+///
+/// * `description` - The step's name, from [`undo_name`].
+/// * `edits` - The edits, shared with the turn the Assistant panel lists.
+/// * `live` - The step's flag, kept up to date as the step is undone and redone.
+///
+/// # Returns
+///
+/// The undo step, to record.
+pub(crate) fn assistant_edit(
+    description: String,
+    edits: SharedEdits,
+    live: Rc<Cell<bool>>,
+) -> impl UndoCommand<ChassisState> {
+    AssistantEdit {
+        description,
+        steps: edits,
+        live,
+    }
 }
 
 /// Writes a group's error with the command of the failing step, so the message names what was
@@ -1103,18 +1136,20 @@ fn select_changes(state: &mut ChassisState, ui: &mut Ui<ChassisState>, outcomes:
     selection::follow(state, ui);
 }
 
-/// One assistant turn as one undo step: the edits of every call made for the same request, in
-/// a row, named for it.  Applying it again or taking it back builds the form on the canvas from
-/// the resource file, so the canvas matches the file whatever the edits did to it.
-struct TurnEdit {
+/// An assistant's edits as one undo step: one call's, or those an **Apply** kept, named for the
+/// request.  Applying it again or taking it back builds the form on the canvas from the
+/// resource file, so the canvas matches the file whatever the edits did to it.
+struct AssistantEdit {
     /// The step's name, such as `Assistant: add a Cancel button`.
     description: String,
-    /// The edits, in the order made.  In a cell, so the next call's edits can be taken over
-    /// when it merges.
-    steps: RefCell<Applied>,
+    /// The edits, in the order made, shared with the turn the Assistant panel lists, so its
+    /// **Undo** can take them back.
+    steps: SharedEdits,
+    /// The step's flag: `true` while its edits are in the project.
+    live: Rc<Cell<bool>>,
 }
 
-impl UndoCommand<ChassisState> for TurnEdit {
+impl UndoCommand<ChassisState> for AssistantEdit {
     /// Returns the step's name.
     ///
     /// # Returns
@@ -1124,65 +1159,28 @@ impl UndoCommand<ChassisState> for TurnEdit {
         self.description.clone()
     }
 
-    /// Makes every edit of the turn again, in order.
+    /// Makes every edit of the step again, in order.
     ///
     /// # Arguments
     ///
     /// * `state` - The application state.
     /// * `ui` - The window.
     fn apply(&mut self, state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
-        for step in self.steps.get_mut().iter_mut() {
-            step.apply(state, ui);
-        }
-
+        self.steps.apply(state, ui);
+        self.live.set(true);
         rebuild(state, ui);
     }
 
-    /// Takes every edit of the turn back, the last first.
+    /// Takes every edit of the step back, the last first.
     ///
     /// # Arguments
     ///
     /// * `state` - The application state.
     /// * `ui` - The window.
     fn revert(&mut self, state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
-        for step in self.steps.get_mut().iter_mut().rev() {
-            step.revert(state, ui);
-        }
-
+        self.steps.revert(state, ui);
+        self.live.set(false);
         rebuild(state, ui);
-    }
-
-    /// Takes the next call's edits into this turn when it was made for the same request.
-    ///
-    /// # Arguments
-    ///
-    /// * `next` - The command recorded after this one, already applied.
-    ///
-    /// # Returns
-    ///
-    /// `true` if it was part of the same turn, and is now part of this step.
-    fn merge(&mut self, next: &dyn UndoCommand<ChassisState>) -> bool {
-        let Some(next) = next.as_any().and_then(|any| any.downcast_ref::<TurnEdit>()) else {
-            return false;
-        };
-
-        if next.description != self.description {
-            return false;
-        }
-
-        self.steps
-            .get_mut()
-            .extend(next.steps.borrow_mut().drain(..));
-        true
-    }
-
-    /// Lets the next call's step read this one's type.
-    ///
-    /// # Returns
-    ///
-    /// `Some(self)`.
-    fn as_any(&self) -> Option<&dyn Any> {
-        Some(self)
     }
 }
 
@@ -1193,7 +1191,7 @@ impl UndoCommand<ChassisState> for TurnEdit {
 ///
 /// * `state` - The application state.
 /// * `ui` - The window.
-fn rebuild(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+pub(crate) fn rebuild(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     let form = state.status.form.clone();
 
     app::set_open_form(state, ui, form);
