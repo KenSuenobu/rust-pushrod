@@ -199,7 +199,7 @@ pub fn print_events() -> Result<(), Error> {
 
 ## The locale is shared
 
-The locale and Pushrod's replaced strings belong to the application, not to a window. `set_locale` or `set_string` in one window relabels and repaints every window, and each emits its own `LocaleChanged` or `StringChanged`. Everything else (drawing mode, text scale, layout direction, undo history, [state file](../guides/remembering-state.md)) is set for each window.
+The locale and Pushrod's replaced strings belong to the application, not to a window. `set_locale` or `set_string` in one window relabels and repaints every window, and each emits its own `LocaleChanged` or `StringChanged`. The [file chooser style](../widgets/file-chooser.md#native-chooser-on-windows-and-macos) is shared too. Everything else (drawing mode, text scale, layout direction, undo history, [state file](../guides/remembering-state.md)) is set for each window.
 
 ## Testing
 

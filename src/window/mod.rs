@@ -68,6 +68,7 @@ use crate::cache::WidgetCache;
 use crate::engine::{Engine, Sender};
 use crate::error::Error;
 use crate::event::{EngineEvent, Event};
+use crate::file_dialog::FileChooserStyle;
 use crate::geometry::Size;
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -254,6 +255,8 @@ pub(crate) struct AppState<S> {
     pub(crate) requests: VecDeque<Request<S>>,
     /// Whether a callback ended the application with [`Ui::quit`](crate::engine::Ui::quit).
     pub(crate) quit: bool,
+    /// The file chooser style, once the application chose one through any of its windows.
+    pub(crate) file_chooser_style: Option<FileChooserStyle>,
 }
 
 /// The application's window list, shared with each of its engines.
@@ -270,6 +273,7 @@ impl<S> Default for AppState<S> {
             windows: Vec::new(),
             requests: VecDeque::new(),
             quit: false,
+            file_chooser_style: None,
         }
     }
 }

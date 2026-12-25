@@ -1630,6 +1630,8 @@ Milestone: Chassis v2.
 
 **Documentation.** Update `pushrod-docs/docs/widgets/file-chooser.md` (section "Native chooser on Windows and macOS") and the design philosophy page. Screenshots: `file-chooser-native-windows.png`, `file-chooser-native-macos.png`.
 
+**Status:** done (#488), except the two screenshots, which a person has to take. `pushrod::file_dialog` holds `FileChooserStyle` and `FileDialog`; `Engine::set_file_chooser_style` (and `Ui`'s) sets the style for the whole application. The entry point is the existing `ui.file_chooser(..)`, unchanged: it calls `Ui::open_file_dialog`, which queues the dialog, and the run loop shows it with `Backend::show_file_dialog` where `Backend::has_native_file_dialog` is `true`. The dialogs are in `pushrod-sdl2/src/native_dialogs/`; `pushrod-sdl3` has none and uses Pushrod's chooser. New engine events: `FileChooserOpened` and `FileChooserClosed`. Tests in `pushrod-widgets/tests/native_file_chooser.rs` and `pushrod-showcase/tests/file_chooser.rs`, with a scripted system dialog. Docs: `pushrod-docs/docs/widgets/file-chooser.md`.
+
 ## Epic 3: Value and choice controls (#13)
 
 Scroll bar, slider, group box, choice button, split view, and expander.

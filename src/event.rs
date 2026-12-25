@@ -510,10 +510,15 @@ pub enum EngineEventKind {
     // After them for the same reason.
     DesignActivated,
     /// See [`EngineEvent::WindowOpened`].
-    // Last for the same reason, as is `WindowClosed`.
+    // After them for the same reason, as is `WindowClosed`.
     WindowOpened,
     /// See [`EngineEvent::WindowClosed`].
     WindowClosed,
+    /// See [`EngineEvent::FileChooserOpened`].
+    // Last for the same reason, as is `FileChooserClosed`.
+    FileChooserOpened,
+    /// See [`EngineEvent::FileChooserClosed`].
+    FileChooserClosed,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
@@ -1197,6 +1202,20 @@ pub enum EngineEvent {
         /// The whole new reading.
         preferences: crate::preferences::SystemPreferences,
     },
+    /// A file chooser opened, whether Pushrod's own or the operating system's (see
+    /// [`FileChooserStyle`](crate::file_dialog::FileChooserStyle)).
+    FileChooserOpened {
+        /// The root `Widget` of Pushrod's chooser.  It stays hidden while the operating
+        /// system's dialog is shown.
+        id: WidgetId,
+    },
+    /// A file chooser closed, because a file was chosen or the user cancelled.  The callback that
+    /// receives the path has already run.
+    FileChooserClosed {
+        /// The root `Widget` of Pushrod's chooser, as in [`EngineEvent::FileChooserOpened`].  It
+        /// may have been removed from the window since.
+        id: WidgetId,
+    },
 }
 
 /// What a touch on a touch screen turned out to be; see [`EngineEvent::TouchRecognized`].
@@ -1314,6 +1333,8 @@ impl EngineEvent {
             EngineEvent::DesignSelectionChanged { .. } => EngineEventKind::DesignSelectionChanged,
             EngineEvent::DesignChanged { .. } => EngineEventKind::DesignChanged,
             EngineEvent::PreferencesChanged { .. } => EngineEventKind::PreferencesChanged,
+            EngineEvent::FileChooserOpened { .. } => EngineEventKind::FileChooserOpened,
+            EngineEvent::FileChooserClosed { .. } => EngineEventKind::FileChooserClosed,
         }
     }
 }
