@@ -503,10 +503,6 @@ pub enum EngineEventKind {
     DesignChanged,
     /// See [`EngineEvent::PreferencesChanged`].
     PreferencesChanged,
-    /// See [`EngineEvent::FileChooserOpened`].
-    FileChooserOpened,
-    /// See [`EngineEvent::FileChooserClosed`].
-    FileChooserClosed,
     /// See [`EngineEvent::DragMoved`].
     // Kept after the variants published before it, so they keep their discriminants.
     DragMoved,
@@ -514,10 +510,15 @@ pub enum EngineEventKind {
     // After them for the same reason.
     DesignActivated,
     /// See [`EngineEvent::WindowOpened`].
-    // Last for the same reason, as is `WindowClosed`.
+    // After them for the same reason, as is `WindowClosed`.
     WindowOpened,
     /// See [`EngineEvent::WindowClosed`].
     WindowClosed,
+    /// See [`EngineEvent::FileChooserOpened`].
+    // Last for the same reason, as is `FileChooserClosed`.
+    FileChooserOpened,
+    /// See [`EngineEvent::FileChooserClosed`].
+    FileChooserClosed,
 }
 
 /// An action Pushrod performs internally, carried by [`Event::Engine`].
