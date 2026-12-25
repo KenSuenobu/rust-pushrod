@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-derive"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "Derive macros for the Pushrod UI library: #[derive(Form)] makes an edit form from a struct"
 readme = "README.md"
@@ -27,10 +27,10 @@ syn = { version = "2.0.81", features = ["full"] }
 
 # The generated code uses the run time in `pushrod_widgets::struct_form`.
 [dev-dependencies]
-pushrod = { path = "..", version = "1.0.85" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.0.85" }
+pushrod = { path = "..", version = "1.1.0" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.0" }
 # The example opens a window.
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.0.85" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.0" }
 
 [[example]]
 name = "derive_form"

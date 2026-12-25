@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-24
+
 ### Added
 
 - [#222] Chassis binds a property to another from the inspector, written as one line of Rust [kenji]
