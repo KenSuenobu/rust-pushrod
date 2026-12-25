@@ -32,6 +32,7 @@ use pushrod::color::Color;
 use pushrod::engine::{Engine, EventLoop};
 use pushrod::error::Error;
 use pushrod::event::{EngineEvent, EventMask};
+use pushrod::file_dialog::FileDialog;
 use pushrod::geometry::{Point, Rect, Size, to_physical, to_physical_size};
 use pushrod::image::Image;
 use pushrod::input::{InputEvent, TextInputPurpose};
@@ -51,6 +52,7 @@ use sdl2::surface::Surface;
 use sdl2::video::{Window, WindowPos};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -1397,6 +1399,14 @@ impl Backend for Sdl2Backend {
             .primary_selection_text()
             .ok()
             .filter(|t| !t.is_empty())
+    }
+
+    fn has_native_file_dialog(&self) -> bool {
+        crate::native_dialogs::AVAILABLE
+    }
+
+    fn show_file_dialog(&mut self, dialog: &FileDialog) -> Result<Option<PathBuf>, String> {
+        crate::native_dialogs::show(self.canvas.window().raw(), dialog)
     }
 
     fn open_url(&mut self, url: &str) -> Result<(), String> {

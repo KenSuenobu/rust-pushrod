@@ -88,6 +88,7 @@ pub mod font;
 pub mod image_cache;
 mod input;
 pub mod ledger;
+mod native_dialogs;
 pub mod painter;
 pub mod preferences;
 pub mod scale;
@@ -104,7 +105,8 @@ pub use backend::{Sdl2Backend, WindowSettings, event_loop};
 pub use image_cache::{ImageCache, ImageLimits};
 pub use painter::Sdl2Painter;
 pub use ttf_layout::TtfLayout;
-pub use windows::Sdl2Windows;
+// `self`: on Windows there is a crate called `windows` too.
+pub use self::windows::Sdl2Windows;
 
 /// The `sdl2` crate, re-exported because this backend's lower-level API (the painter, the image
 /// and texture caches) takes and returns its types: code that reaches below [`Sdl2Backend`]

@@ -40,6 +40,7 @@ use crate::accessibility::AccessUpdate;
 use crate::color::Color;
 use crate::error::Error;
 use crate::event::{EngineEvent, EventMask};
+use crate::file_dialog::FileDialog;
 use crate::font::FontRegistry;
 use crate::geometry::{Rect, Size};
 use crate::image::Image;
@@ -48,6 +49,7 @@ use crate::paint::{CachePolicy, Painter};
 use crate::pointer::PointerRequest;
 use crate::state::WindowPlacement;
 use crate::widget::WidgetId;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -592,4 +594,41 @@ pub trait Backend {
     ///
     /// Returns the reason the request failed, such as no handler for the URL.
     fn open_url(&mut self, url: &str) -> Result<(), String>;
+
+    /// Returns whether [`Backend::show_file_dialog`] can show the operating system's own Open and
+    /// Save dialogs.  The engine asks once, when a run loop starts.
+    ///
+    /// The default is `false`: the application always gets Pushrod's own chooser.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the system has them.
+    fn has_native_file_dialog(&self) -> bool {
+        false
+    }
+
+    /// Shows the operating system's Open or Save dialog, modal to this window, and waits until
+    /// the user closes it.  The engine calls this only when the application chose
+    /// [`FileChooserStyle::NativeWhereAvailable`](crate::file_dialog::FileChooserStyle::NativeWhereAvailable)
+    /// and [`Backend::has_native_file_dialog`] is `true`.
+    ///
+    /// The default fails, for a backend without such dialogs.
+    ///
+    /// # Arguments
+    ///
+    /// * `dialog` - What the dialog shows.
+    ///
+    /// # Returns
+    ///
+    /// The chosen path, or `None` if the user cancelled.
+    ///
+    /// # Errors
+    ///
+    /// Returns the reason the dialog could not be shown; the engine logs it and opens Pushrod's
+    /// own chooser instead.
+    fn show_file_dialog(&mut self, dialog: &FileDialog) -> Result<Option<PathBuf>, String> {
+        let _ = dialog;
+
+        Err("this backend has no native file dialog".to_string())
+    }
 }

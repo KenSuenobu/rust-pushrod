@@ -69,9 +69,7 @@ pub(crate) fn pin(window: *mut sdl2::sys::SDL_Window, renderer: *mut sdl2::sys::
     // `-[NSView setLayerContentsPlacement:]` takes one `NSInteger` and returns nothing.  The
     // window and renderer are alive (the caller's contract), the class is looked up by name,
     // and every object is checked for null before it is sent a message.  The delegate of the
-    // layer `SDL2` creates for Metal is the view that layer backs.  On macOS the first member of
-    // the window-manager information is the `NSWindow`, which is read only once `SDL2` has
-    // reported the Cocoa subsystem.
+    // layer `SDL2` creates for Metal is the view that layer backs.
     unsafe {
         let send_for_object: SendForObject =
             std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
@@ -108,25 +106,13 @@ pub(crate) fn pin(window: *mut sdl2::sys::SDL_Window, renderer: *mut sdl2::sys::
         }
 
         // The content view and the views inside it, which covers the software renderer.
-        let mut info: sdl2::sys::SDL_SysWMinfo = std::mem::zeroed();
-
-        info.version.major = sdl2::sys::SDL_MAJOR_VERSION as u8;
-        info.version.minor = sdl2::sys::SDL_MINOR_VERSION as u8;
-        info.version.patch = sdl2::sys::SDL_PATCHLEVEL as u8;
-
-        if sdl2::sys::SDL_GetWindowWMInfo(window, &mut info) != sdl2::sys::SDL_bool::SDL_TRUE
-            || info.subsystem as u32 != sdl2::sys::SDL_SYSWM_TYPE::SDL_SYSWM_COCOA as u32
-        {
+        let Some(ns_window) = crate::native_dialogs::native_window(window) else {
             return;
-        }
-
-        let ns_window = *(&raw const info.info).cast::<*mut c_void>();
-
-        if ns_window.is_null() {
-            return;
-        }
-
-        let content = send_for_object(ns_window, sel_registerName(c"contentView".as_ptr()));
+        };
+        let content = send_for_object(
+            ns_window.as_ptr(),
+            sel_registerName(c"contentView".as_ptr()),
+        );
 
         if content.is_null() {
             return;

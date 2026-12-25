@@ -9,13 +9,13 @@ This file is the specification for this widget: what it is, what it does, and ho
 
 Choose a file or directory with a consistent look on every platform.
 
-Applications need to open and save files; native dialogs would break the consistent look.
+Applications need to open and save files; native dialogs would break the consistent look, so they are opt-in, and only on Windows and macOS ([2.27](https://github.com/KenSuenobu/rust-pushrod/issues/488)).
 
 *Ideas from:* File selectors on TOS, Motif, AmigaOS, Qt, and GTK. Names and behavior are Pushrod's own.
 
 ## What it does
 
-Modal form built from the list view ([4.5 List View](list-view.md)), text fields, and buttons: directory, filter, file list, name, OK/Cancel; Open and Save modes. Completion closure receives `Option<PathBuf>`. OS-native dialogs are deliberately not used. **Parts ([5.2](https://github.com/KenSuenobu/rust-pushrod/issues/57)):** `FileChooserParts { folder, filter, list, name, buttons }`; `add_button` (for example 'New Folder'), `add_filter_choice`. Every part can be retrieved and restyled (font, color, text).
+Modal form built from the list view ([4.5 List View](list-view.md)), text fields, and buttons: directory, filter, file list, name, OK/Cancel; Open and Save modes. Completion closure receives `Option<PathBuf>`. It is the default on every platform; with `FileChooserStyle::NativeWhereAvailable`, `ui.file_chooser` shows the system's Open and Save dialogs on Windows and macOS instead, and falls back to this one everywhere else. **Parts ([5.2](https://github.com/KenSuenobu/rust-pushrod/issues/57)):** `FileChooserParts { folder, filter, list, name, buttons }`; `add_button` (for example 'New Folder'), `add_filter_choice`. Every part can be retrieved and restyled (font, color, text).
 
 ## How it looks
 

@@ -88,6 +88,7 @@ pub mod drawing_mode;
 pub mod engine;
 pub mod error;
 pub mod event;
+pub mod file_dialog;
 pub mod filter;
 pub mod focus;
 pub mod font;

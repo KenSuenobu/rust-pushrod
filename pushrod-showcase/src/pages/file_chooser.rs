@@ -13,15 +13,18 @@
 // limitations under the License.
 
 //! The File Chooser page: Open and Save dialogs drawn by Pushrod, and the path each returns.
+//! Where the system has dialogs of its own, a check box switches to them.
 
 use super::{label, page_root};
 use crate::page::{Group, Page};
 use crate::shell::{FLOATING, ShowcaseUi};
 use pushrod::event::Event;
+use pushrod::file_dialog::FileChooserStyle;
 use pushrod::geometry::size;
 use pushrod::layout::LayoutParams;
 use pushrod::widget::WidgetId;
 use pushrod_widgets::button::Button;
+use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::file_chooser::{FileChooserExt, FileChooserMode};
 use pushrod_widgets::text::Text;
 
@@ -69,10 +72,35 @@ impl Page for FileChooserPage {
             Box::new(Text::new("nothing yet").at(10, 104).size(480, 18)),
         );
 
+        // Only where it makes a difference: on Windows and macOS, with a backend that has them.
+        if ui.has_native_file_dialog() {
+            let native = ui.file_chooser_style() == FileChooserStyle::NativeWhereAvailable;
+
+            ui.widgets().add_child(
+                root,
+                Box::new(
+                    CheckBox::new("Use the system's dialogs")
+                        .at(280, 36)
+                        .size(220, 20)
+                        .checked(native),
+                ),
+            );
+        }
+
         root
     }
 
     fn handle_event(&self, ui: &mut ShowcaseUi<'_>, root: WidgetId, event: &Event) {
+        if let Event::Toggled { id, checked } = event
+            && ui.widgets().children_of(root).contains(id)
+        {
+            ui.set_file_chooser_style(if *checked {
+                FileChooserStyle::NativeWhereAvailable
+            } else {
+                FileChooserStyle::Pushrod
+            });
+        }
+
         let Event::Clicked { id, .. } = event else {
             return;
         };

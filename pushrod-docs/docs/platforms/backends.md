@@ -77,6 +77,7 @@ Nothing else changes. Only code that names a backend type needs an edit: `Sdl2Ba
 | To build | The SDL2 development packages | CMake and a C compiler; see [Installation](../getting-started/installation.md#sdl3-instead-of-sdl2) |
 | Password fields | Workarounds on each platform | A password text input type; see [Password fields](../guides/text-input-and-ime.md#password-fields-sdl2-and-sdl3) |
 | `has_clipboard_text` | Checks without reading on Windows only | Checks without reading on Windows, macOS and Wayland |
+| [Native Open and Save dialogs](../widgets/file-chooser.md#native-chooser-on-windows-and-macos) (opt-in) | On Windows and macOS | None: Pushrod's file chooser is always used |
 | Dark or light appearance | Pushrod asks the platform | SDL3 reports it; Pushrod asks the platform for the other [preferences](../guides/system-preferences.md) |
 
 Choose SDL2 for systems that ship it, including older ones. Choose SDL3 for new applications and for passwords on Wayland.
@@ -163,7 +164,7 @@ Pointer events carry no modifier keys. A backend sends `InputEvent::ModifiersCha
 
 ## Rendering rules
 
-The SDL backends share one design: one GPU texture per widget, repainted only when the widget is invalidated, frames composed by blitting, and text from the glyph atlas (see [GPU text](../concepts/gpu-text.md)). A widget whose color is not opaque (the default for most widgets) leaves its texture transparent, so its parent shows behind it; the texture holds premultiplied alpha, which keeps text edges the same on any background. SDL2's software renderer cannot blend premultiplied textures, so there the pixels are converted after painting; SDL3's can. Pushrod never uses OS-native menus, dialogs, or controls. On a high-DPI display each texture is rendered at physical resolution and the glyphs are rasterized at the scaled font size, so nothing is stretched; see [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md).
+The SDL backends share one design: one GPU texture per widget, repainted only when the widget is invalidated, frames composed by blitting, and text from the glyph atlas (see [GPU text](../concepts/gpu-text.md)). A widget whose color is not opaque (the default for most widgets) leaves its texture transparent, so its parent shows behind it; the texture holds premultiplied alpha, which keeps text edges the same on any background. SDL2's software renderer cannot blend premultiplied textures, so there the pixels are converted after painting; SDL3's can. Pushrod uses no OS-native menus, dialogs, or controls, except the system's Open and Save dialogs when an application [asks for them](../widgets/file-chooser.md#native-chooser-on-windows-and-macos). On a high-DPI display each texture is rendered at physical resolution and the glyphs are rasterized at the scaled font size, so nothing is stretched; see [Window resize and high-DPI rendering](../concepts/window-resize-and-high-dpi-rendering.md).
 
 ## GPU resets
 
