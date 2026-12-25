@@ -444,7 +444,8 @@ fn opening_another_form_replaces_the_one_shown() {
 fn a_form_that_cannot_be_built_leaves_the_surface_empty() {
     let (mut engine, mut state) = start();
     let mut file = FormFile::new();
-    let root = file.add_object(None, ObjectRecord::new("acme.unknown"));
+    // A button needs its text.
+    let root = file.add_object(None, ObjectRecord::new("pushrod.button"));
 
     file.add_form(FORM, root);
     state.resources = Some(file);
@@ -460,6 +461,37 @@ fn a_form_that_cannot_be_built_leaves_the_surface_empty() {
     assert!(state.designer.form().is_none());
     assert!(engine.widgets().design_mode().is_none());
     assert!(state.message.starts_with(FORM), "{}", state.message);
+}
+
+#[test]
+fn a_type_chassis_does_not_have_is_shown_as_a_gray_panel() {
+    let (mut engine, mut state) = start();
+    let mut file = FormFile::new();
+    let root = file.add_object(None, ObjectRecord::new("pushrod.panel"));
+    let mut gauge = ObjectRecord::new("acme.gauge");
+
+    (gauge.x, gauge.y, gauge.width, gauge.height) = (8, 8, 60, 40);
+
+    let gauge = file.add_object(Some(root), gauge);
+
+    file.add_form(FORM, root);
+    state.resources = Some(file.clone());
+    app::set_open_form(
+        &mut state,
+        &mut engine,
+        Some(OpenForm {
+            name: FORM.into(),
+            widgets: 1,
+        }),
+    );
+
+    let shown = state.designer.form().and_then(|form| form.id(gauge));
+    let widget = engine.widgets().get(shown.expect("it is shown")).unwrap();
+
+    assert_eq!(widget.get_color(), app::UNKNOWN_COLOR);
+    assert_eq!(widget.get_size(), size(60, 40));
+    // The file keeps the type.
+    assert_eq!(state.resources, Some(file));
 }
 
 #[test]

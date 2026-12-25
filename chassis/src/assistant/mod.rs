@@ -27,15 +27,18 @@
 //! **Tools ▸ Assistant ▸ Connect…** opens the [Connect dialog](connect_dialog): the address, the
 //! token, and the setup to copy for each kind of client.
 //!
-//! The settings are per user: they are kept with Chassis's own [settings](crate::settings),
-//! never in the project, so opening someone else's project can't turn the connection on.
+//! **Tools ▸ Assistant ▸ Settings…** opens the [settings](settings_dialog): what waits for
+//! review, what asks first, which tools are offered, and how far they reach.  They are per user:
+//! they are kept with Chassis's own [settings](crate::settings), never in the project, so opening
+//! someone else's project can't turn the connection on.  A project's `assistant.toml` can only
+//! tighten them.  One [policy] combines the two, and everything here consults it.
 //!
 //! The [read tools](tools_read) show the assistant the project: its forms and their widget trees,
 //! the widget types and properties that exist, the selection, the resources, and the build
 //! errors.  They change nothing.  The [write tools](tools_write) edit forms and resources:
-//! each is made of [command catalog](Catalog) commands, and each call is one undo step, named
-//! for its request, such as `Assistant: add a Cancel button`.  The catalog's commands are tools
-//! too.
+//! each is made of [command catalog](Catalog) commands, and the calls made for one request are one
+//! undo step, named for it, such as `Assistant: add a Cancel button`.  The catalog's commands are
+//! tools too.
 //!
 //! `chassis --mcp-stdio <project>` opens the project and serves MCP on standard input and
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
@@ -51,9 +54,10 @@
 //!
 //! The person always sees and can refuse what an assistant does.  The status bar says
 //! `Assistant connected: <client>`, and clicking it opens the [Assistant panel](panel): each
-//! turn's tool calls, each change with its own **Undo** ([activity]), **Review changes before applying** (on by
+//! turn's tool calls and its **Undo** ([activity]), **Review changes before applying** (on by
 //! default: edits wait for **Apply** or **Discard**, see [review]), and **Stop**.  Deleting a
-//! resource asks first, and nothing outside the open project is reachable ([safety]).
+//! form, a widget tree, or another resource asks first, and nothing outside the open project is
+//! reachable ([safety]), unless the person's settings say otherwise.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -63,45 +67,55 @@
 //!     stdio[chassis --mcp-stdio project] --> serve[serve_stdio]
 //!     start --> call[Tool call posted to the UI thread]
 //!     serve --> call
-//!     call --> guard[Safety, Stop, and the activity log]
+//!     settings[The person's settings] --> policy[AssistantPolicy]
+//!     rules[The project's assistant.toml, tightening] --> policy
+//!     policy --> guard
+//!     call --> guard[Policy, Stop, and the activity log]
 //!     guard --> read[Read tools: look, never change]
 //!     guard --> code[Code tools: handlers and builds]
-//!     guard --> write[Write tools: one undo step per call]
+//!     guard --> write[Write tools: one undo step per turn]
 //!     write --> review[Review: held until Apply or Discard]
 //!     write --> catalog
 //!     guard --> catalog[Command catalog: runs through undo]
 //! ```
 
 pub mod activity;
+pub mod ask_dialog;
 pub mod connect_dialog;
 #[cfg(test)]
 mod flow_tests;
 pub mod panel;
+pub mod policy;
 pub mod review;
 pub mod safety;
 pub mod server;
+pub mod settings;
+pub mod settings_dialog;
 pub mod tools_code;
 pub mod tools_read;
 mod tools_view;
 pub mod tools_write;
 
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, OnceLock};
 
 use pushrod::cache::WidgetCache;
-use pushrod::engine::{Engine, Sender};
+use pushrod::engine::{Engine, Sender, Ui};
 use pushrod::widget::WidgetId;
 use pushrod_widgets::menu::{Menu, MenuItem};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::app::{self, ChassisState};
 use crate::build::BuildEvent;
 use crate::commands::CommandHost;
 use crate::commands::catalog::Catalog;
 use activity::Activity;
+use policy::{AssistantPolicy, ProjectRules};
 use review::Review;
-use server::{ClientConnected, LaterReply, Server, ToolCall, ToolReply};
+use server::{ClientConnected, LIST_TOOLS, LaterReply, Server, ToolCall, ToolReply};
+pub use settings::{AssistantSettings, DEFAULT_ADDRESS};
+use settings::{EXPOSED, KeepLog};
 
 /// The title of the **Tools** menu's submenu that holds the assistant's commands.
 pub const MENU_TITLE: &str = "Assistant";
@@ -112,145 +126,15 @@ pub const ALLOW_CONNECTIONS: &str = "Allow Connections";
 /// The label of the submenu's item that opens the [Connect dialog](connect_dialog).
 pub const CONNECT: &str = "Connect…";
 
-/// The address Chassis listens on by default: this computer only.
-pub const DEFAULT_ADDRESS: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
+/// The label of the submenu's item that opens the [settings](settings_dialog).
+pub const SETTINGS: &str = "Settings…";
+
+/// The label of the submenu's item that opens the [Assistant panel](panel), so what an assistant
+/// did, and **Stop**, are at hand even with the connected indicator hidden.
+pub const ACTIVITY: &str = "Activity…";
 
 /// How many random bytes a token has; it is written as twice as many hexadecimal digits.
 const TOKEN_BYTES: usize = 32;
-
-/// The person's assistant settings.  They are kept with Chassis's own
-/// [settings](crate::settings::Settings), never in a project.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AssistantSettings {
-    /// Chassis listens for MCP clients: **Tools ▸ Assistant ▸ Allow Connections** is checked.
-    /// Off by default.
-    pub allow_connections: bool,
-    /// The address to listen on; [`DEFAULT_ADDRESS`] (this computer only) by default.
-    pub address: IpAddr,
-    /// The port to listen on; 0, the default, takes a free one.
-    pub port: u16,
-    /// Requests must carry the token.  On by default.
-    pub require_token: bool,
-    /// The token requests carry, as `Authorization: Bearer <token>`; made the first time it is
-    /// needed and kept, so a client's setup goes on working.
-    pub token: Option<String>,
-    /// The free port taken last time, tried first next time so the address stays the same;
-    /// used only when [`port`](AssistantSettings::port) is 0.
-    pub last_port: Option<u16>,
-    /// An assistant's edits wait for the person to apply or discard them
-    /// ([review mode](review)): **Review changes before applying** in the Assistant panel.  On
-    /// by default.
-    pub review_changes: bool,
-}
-
-impl Default for AssistantSettings {
-    /// Returns the safe defaults: off, on this computer only, on a free port, with a token,
-    /// and with changes reviewed before they apply.
-    ///
-    /// # Returns
-    ///
-    /// The defaults.
-    fn default() -> Self {
-        Self {
-            allow_connections: false,
-            address: DEFAULT_ADDRESS,
-            port: 0,
-            require_token: true,
-            token: None,
-            last_port: None,
-            review_changes: true,
-        }
-    }
-}
-
-impl AssistantSettings {
-    /// Reads the settings from the `assistant` object of the settings file.
-    ///
-    /// # Arguments
-    ///
-    /// * `value` - The `assistant` object; `None` when the file has none.
-    ///
-    /// # Returns
-    ///
-    /// The settings.  A field that is missing or of the wrong type gets its default.
-    pub fn from_json(value: Option<&Value>) -> Self {
-        let defaults = Self::default();
-        let Some(value) = value else {
-            return defaults;
-        };
-        let port = |name: &str| {
-            value
-                .get(name)
-                .and_then(Value::as_u64)
-                .and_then(|n| u16::try_from(n).ok())
-        };
-
-        Self {
-            allow_connections: value
-                .get("allow_connections")
-                .and_then(Value::as_bool)
-                .unwrap_or(defaults.allow_connections),
-            address: value
-                .get("address")
-                .and_then(Value::as_str)
-                .and_then(|text| text.parse().ok())
-                .unwrap_or(defaults.address),
-            port: port("port").unwrap_or(defaults.port),
-            require_token: value
-                .get("require_token")
-                .and_then(Value::as_bool)
-                .unwrap_or(defaults.require_token),
-            token: value
-                .get("token")
-                .and_then(Value::as_str)
-                .filter(|token| !token.is_empty())
-                .map(str::to_string),
-            last_port: port("last_port").filter(|&port| port != 0),
-            review_changes: value
-                .get("review_changes")
-                .and_then(Value::as_bool)
-                .unwrap_or(defaults.review_changes),
-        }
-    }
-
-    /// Writes the settings as the `assistant` object of the settings file.
-    ///
-    /// # Returns
-    ///
-    /// The JSON object.
-    pub fn to_json(&self) -> Value {
-        let mut value = json!({
-            "allow_connections": self.allow_connections,
-            "address": self.address.to_string(),
-            "port": self.port,
-            "require_token": self.require_token,
-            "review_changes": self.review_changes,
-        });
-
-        if let Some(token) = &self.token {
-            value["token"] = json!(token);
-        }
-
-        if let Some(port) = self.last_port {
-            value["last_port"] = json!(port);
-        }
-
-        value
-    }
-
-    /// Returns the ports to try, in order: the chosen port, or the one taken last time and then
-    /// any free one.
-    ///
-    /// # Returns
-    ///
-    /// The ports; 0 stands for any free port.
-    fn ports(&self) -> Vec<u16> {
-        match (self.port, self.last_port) {
-            (0, Some(last)) => vec![last, 0],
-            (port, _) => vec![port],
-        }
-    }
-}
 
 /// Makes a new random token: 32 random bytes from the operating system, as 64 hexadecimal
 /// digits.
@@ -269,7 +153,29 @@ pub fn new_token() -> io::Result<String> {
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
-/// The assistant's part of the window: the submenu's item, and the server while it listens.
+/// Where the server listens and what it asks for: the address, the port (0 for a free one), and
+/// whether requests need the token.  A server that listens elsewhere is restarted.
+type Endpoint = (IpAddr, u16, bool);
+
+/// Returns the ports to try, in order: the chosen port, or the one taken last time and then any
+/// free one.
+///
+/// # Arguments
+///
+/// * `port` - The port chosen; 0 for a free one.
+/// * `last` - The free port taken last time.
+///
+/// # Returns
+///
+/// The ports; 0 stands for any free port.
+fn ports(port: u16, last: Option<u16>) -> Vec<u16> {
+    match (port, last) {
+        (0, Some(last)) => vec![last, 0],
+        (port, _) => vec![port],
+    }
+}
+
+/// The assistant's part of the window: the submenu's items, and the server while it listens.
 #[derive(Debug, Clone)]
 pub struct AssistantState {
     /// Posts tool calls to the UI thread.
@@ -278,8 +184,24 @@ pub struct AssistantState {
     pub item: Option<WidgetId>,
     /// The **Connect…** item; `None` until the menu bar is built.
     pub connect_item: Option<WidgetId>,
+    /// The **Settings…** item; `None` until the menu bar is built.
+    pub settings_item: Option<WidgetId>,
+    /// The **Activity…** item; `None` until the menu bar is built.
+    pub activity_item: Option<WidgetId>,
     /// The server while it listens.
     server: Option<Arc<Server>>,
+    /// Where the server listens; `None` while it does not.
+    endpoint: Option<Endpoint>,
+    /// The open project's rules keep connections off that would be on otherwise.
+    paused: bool,
+    /// The open project's own rules, which tighten the person's settings.
+    pub rules: ProjectRules,
+    /// What is wrong with the open project's rules; `None` when nothing is.
+    pub rules_problem: Option<String>,
+    /// The settings as the open [settings dialog](settings_dialog) shows them, not saved yet.
+    pub draft: AssistantSettings,
+    /// The setting being typed in the settings dialog's prompt.
+    pub typing: Option<settings_dialog::Typed>,
     /// The `build` calls waiting for the build to end.
     pub(crate) builds: Vec<LaterReply>,
     /// What the assistant has done: the client, and each turn's calls.
@@ -305,7 +227,15 @@ impl AssistantState {
             sender,
             item: None,
             connect_item: None,
+            settings_item: None,
+            activity_item: None,
             server: None,
+            endpoint: None,
+            paused: false,
+            rules: ProjectRules::default(),
+            rules_problem: None,
+            draft: AssistantSettings::default(),
+            typing: None,
             builds: Vec::new(),
             activity: Activity::default(),
             review: Review::default(),
@@ -336,17 +266,19 @@ impl AssistantState {
     pub fn stop(&mut self) {
         if let Some(server) = self.server.take() {
             server.stop();
+            self.endpoint = None;
             self.activity.set_client(None);
         }
     }
 
-    /// Starts the server with the settings, trying each of their [ports](AssistantSettings) in
-    /// turn.  Makes the token first, if one is needed and there is none, and remembers a free
-    /// port it took.
+    /// Starts the server as the policy says, trying each [port](ports) in turn.  Makes the token
+    /// first, if one is needed and there is none, and remembers a free port it took.
     ///
     /// # Arguments
     ///
-    /// * `settings` - The assistant settings; the token and the last port may be filled in.
+    /// * `policy` - Where to listen, and whether requests need the token.
+    /// * `settings` - The person's settings, which hold the token and the last port; both may be
+    ///   filled in.
     ///
     /// # Returns
     ///
@@ -355,10 +287,14 @@ impl AssistantState {
     /// # Errors
     ///
     /// The last error when no port could be listened on, or no token made.
-    fn start(&mut self, settings: &mut AssistantSettings) -> io::Result<String> {
+    fn start(
+        &mut self,
+        policy: &AssistantPolicy,
+        settings: &mut AssistantSettings,
+    ) -> io::Result<String> {
         self.stop();
 
-        let token = if settings.require_token {
+        let token = if policy.require_token {
             match &settings.token {
                 Some(token) => Some(token.clone()),
                 None => {
@@ -373,18 +309,19 @@ impl AssistantState {
         };
         let mut error = io::Error::other("no port to listen on");
 
-        for port in settings.ports() {
-            let address = SocketAddr::new(settings.address, port);
+        for port in ports(policy.port, settings.last_port) {
+            let address = SocketAddr::new(policy.address, port);
 
             match Server::start(address, token.clone(), self.sender.clone()) {
                 Ok(server) => {
-                    if settings.port == 0 {
+                    if policy.port == 0 {
                         settings.last_port = Some(server.address().port());
                     }
 
                     let url = server.url();
 
                     self.server = Some(Arc::new(server));
+                    self.endpoint = Some(endpoint(policy));
                     return Ok(url);
                 }
                 Err(e) => error = e,
@@ -395,8 +332,21 @@ impl AssistantState {
     }
 }
 
+/// Returns where a policy has the server listen.
+///
+/// # Arguments
+///
+/// * `policy` - The policy.
+///
+/// # Returns
+///
+/// The endpoint.
+fn endpoint(policy: &AssistantPolicy) -> Endpoint {
+    (policy.address, policy.port, policy.require_token)
+}
+
 /// Returns the **Tools** menu's **Assistant** item, with its submenu: **Allow Connections**,
-/// unchecked, and **Connect…**.
+/// unchecked, **Connect…**, **Settings…**, and **Activity…**.
 ///
 /// # Returns
 ///
@@ -405,8 +355,29 @@ pub fn menu_item() -> MenuItem {
     MenuItem::new(MENU_TITLE).submenu(
         Menu::new(MENU_TITLE)
             .item(MenuItem::new(ALLOW_CONNECTIONS).checkable(false))
-            .item(MenuItem::new(CONNECT)),
+            .item(MenuItem::new(CONNECT))
+            .item(MenuItem::new(SETTINGS))
+            .item(MenuItem::new(ACTIVITY)),
     )
+}
+
+/// Returns one of the items in the submenu of the item [`menu_item`] made.
+///
+/// # Arguments
+///
+/// * `cache` - The widget cache.
+/// * `item` - The **Assistant** item, once it is in the menu.
+/// * `index` - The item's place in the submenu.
+///
+/// # Returns
+///
+/// The item; `None` if `item` has no submenu.
+fn submenu_item(cache: &WidgetCache, item: WidgetId, index: usize) -> Option<WidgetId> {
+    cache
+        .get_as::<MenuItem>(item)
+        .and_then(MenuItem::submenu_id)
+        .and_then(|id| cache.get_as::<Menu>(id))
+        .and_then(|menu| menu.items().get(index).copied())
 }
 
 /// Returns the **Allow Connections** item of the item [`menu_item`] made.
@@ -420,29 +391,21 @@ pub fn menu_item() -> MenuItem {
 ///
 /// The item; `None` if `item` has no submenu.
 pub fn allow_item(cache: &WidgetCache, item: WidgetId) -> Option<WidgetId> {
-    cache
-        .get_as::<MenuItem>(item)
-        .and_then(MenuItem::submenu_id)
-        .and_then(|id| cache.get_as::<Menu>(id))
-        .and_then(|menu| menu.items().first().copied())
+    submenu_item(cache, item, 0)
 }
 
-/// Returns the **Connect…** item of the item [`menu_item`] made.
+/// Notes the submenu's items, once the menu bar is built.
 ///
 /// # Arguments
 ///
 /// * `cache` - The widget cache.
 /// * `item` - The **Assistant** item, once it is in the menu.
-///
-/// # Returns
-///
-/// The item; `None` if `item` has no submenu.
-pub fn connect_item(cache: &WidgetCache, item: WidgetId) -> Option<WidgetId> {
-    cache
-        .get_as::<MenuItem>(item)
-        .and_then(MenuItem::submenu_id)
-        .and_then(|id| cache.get_as::<Menu>(id))
-        .and_then(|menu| menu.items().get(1).copied())
+/// * `assistant` - The assistant's state, which gets the items.
+pub fn find_items(cache: &WidgetCache, item: WidgetId, assistant: &mut AssistantState) {
+    assistant.item = allow_item(cache, item);
+    assistant.connect_item = submenu_item(cache, item, 1);
+    assistant.settings_item = submenu_item(cache, item, 2);
+    assistant.activity_item = submenu_item(cache, item, 3);
 }
 
 /// Checks **Allow Connections** while Chassis listens, and unchecks it otherwise.
@@ -466,7 +429,11 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
 /// Turns connections on or off, as **Allow Connections** does, saves the choice in the
 /// person's settings, and says what happened in the status bar.  Turning them off closes every
 /// connection at once.  When the server can't start, connections stay off and the status bar
-/// says why.
+/// says why.  When the open project's rules keep them off, they come on with the next project
+/// that allows them.
+///
+/// It does not ask about listening beyond this computer without a token:
+/// [`request_connections`] does.
 ///
 /// # Arguments
 ///
@@ -474,21 +441,32 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
 /// * `host` - The engine or a `Ui` handle.
 /// * `allow` - `true` to listen for clients.
 pub fn allow_connections(state: &mut ChassisState, host: &mut impl CommandHost, allow: bool) {
-    if allow {
-        match state.assistant.start(&mut state.settings.assistant) {
-            Ok(url) => {
-                state.settings.assistant.allow_connections = true;
-                state.message = format!("Assistants can connect at {url}");
-            }
+    state.settings.assistant.allow_connections = allow;
+    state.assistant.paused = false;
+
+    let policy = policy::of(state);
+
+    if !allow {
+        state.assistant.stop();
+        state.message = "Assistant connections are off".into();
+    } else if !policy.allow_connections {
+        state.assistant.stop();
+        state.assistant.paused = true;
+        state.message = format!(
+            "This project's {} keeps assistant connections off",
+            policy::RULES_FILE
+        );
+    } else {
+        match state
+            .assistant
+            .start(&policy, &mut state.settings.assistant)
+        {
+            Ok(url) => state.message = format!("Assistants can connect at {url}"),
             Err(error) => {
                 state.settings.assistant.allow_connections = false;
                 state.message = format!("Assistant connections could not start: {error}");
             }
         }
-    } else {
-        state.assistant.stop();
-        state.settings.assistant.allow_connections = false;
-        state.message = "Assistant connections are off".into();
     }
 
     // Saving never stops Chassis; the choice still holds until Chassis closes.
@@ -497,16 +475,135 @@ pub fn allow_connections(state: &mut ChassisState, host: &mut impl CommandHost, 
     app::refresh_status(host.widgets(), state);
 }
 
-/// Starts listening at start, when the person left connections on.
+/// Turns connections on or off for the person, asking first, every time, when Chassis would
+/// listen beyond this computer without a token.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `allow` - `true` to listen for clients.
+pub fn request_connections(state: &mut ChassisState, ui: &mut Ui<ChassisState>, allow: bool) {
+    // The policy as it is once connections are on.
+    let exposed = allow && policy::of(state).is_exposed();
+
+    if !exposed {
+        allow_connections(state, ui, allow);
+        connect_dialog::show(state, ui.widgets());
+        return;
+    }
+
+    ask_dialog::open(state, ui, EXPOSED, |state, ui, go_on| {
+        if go_on {
+            allow_connections(state, ui, true);
+        }
+
+        show(ui.widgets(), state);
+        connect_dialog::show(state, ui.widgets());
+    });
+    // The check marks stay off until the person says so.
+    show(ui.widgets(), state);
+    connect_dialog::show(state, ui.widgets());
+}
+
+/// Brings the server in line with the policy after the open project or its rules changed: a
+/// project whose rules forbid connections pauses them, and one that needs another address or
+/// the token restarts the server.  Connections the person never turned on stay off, and it never
+/// starts listening beyond this computer without a token: only the person does.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `host` - The engine or a `Ui` handle.
+fn follow_project(state: &mut ChassisState, host: &mut impl CommandHost) {
+    if !state.assistant.is_listening() && !state.assistant.paused {
+        return;
+    }
+
+    let policy = policy::of(state);
+
+    if state.assistant.endpoint == Some(endpoint(&policy)) && policy.allow_connections {
+        return;
+    }
+
+    if policy.allow_connections && policy.is_exposed() {
+        state.assistant.stop();
+        state.assistant.paused = false;
+        state.message = EXPOSED_OFF.into();
+        show(host.widgets(), state);
+        app::refresh_status(host.widgets(), state);
+        return;
+    }
+
+    let message = std::mem::take(&mut state.message);
+
+    allow_connections(state, host, true);
+
+    // Opening a project keeps its own message, unless its rules turned connections off.
+    if !message.is_empty() && !state.assistant.paused {
+        state.message = message;
+        app::refresh_status(host.widgets(), state);
+    }
+}
+
+/// What the status bar says when connections were left on beyond this computer without a token,
+/// so Chassis does not turn them on by itself.
+const EXPOSED_OFF: &str = "Assistant connections are off: turn them on again to listen beyond this computer without a token";
+
+/// Reads the open project's own rules, and its saved activity log, once the project is open.
+///
+/// # Arguments
+///
+/// * `state` - The application state, with the project.
+/// * `host` - The engine or a `Ui` handle.
+pub(crate) fn project_opened(state: &mut ChassisState, host: &mut impl CommandHost) {
+    let Some(project) = &state.project else {
+        return;
+    };
+    let (rules, problem) = ProjectRules::load(project.storage().as_ref());
+    let log = state
+        .settings
+        .project(project.root())
+        .map(|remembered| remembered.log.clone())
+        .unwrap_or_default();
+
+    state.assistant.rules = rules;
+    state.assistant.rules_problem = problem.clone();
+
+    if policy::of(state).keep_log == KeepLog::Workspace {
+        state.assistant.activity.restore(&log);
+    }
+
+    follow_project(state, host);
+
+    if let Some(problem) = problem {
+        state.message = problem;
+    }
+
+    app::refresh_status(host.widgets(), state);
+}
+
+/// Starts listening at start, when the person left connections on.  Listening beyond this
+/// computer without a token is not started: the person turns it on again, and is asked.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state, with the settings loaded.
 /// * `host` - The engine or a `Ui` handle.
 pub fn restore(state: &mut ChassisState, host: &mut impl CommandHost) {
-    if state.settings.assistant.allow_connections {
-        allow_connections(state, host, true);
+    if !state.settings.assistant.allow_connections {
+        return;
     }
+
+    let policy = policy::of(state);
+
+    if policy.allow_connections && policy.is_exposed() {
+        state.message = EXPOSED_OFF.into();
+        app::refresh_status(host.widgets(), state);
+        return;
+    }
+
+    allow_connections(state, host, true);
 }
 
 /// Runs a tool call in the window, as the server does for each call: a [read tool](tools_read),
@@ -525,7 +622,7 @@ pub fn restore(state: &mut ChassisState, host: &mut impl CommandHost) {
 /// What the command changed, as JSON; or the catalog's message for a command it refused.
 pub fn run_tool(
     state: &mut ChassisState,
-    ui: &mut pushrod::engine::Ui<ChassisState>,
+    ui: &mut Ui<ChassisState>,
     name: &str,
     arguments: &Value,
 ) -> ToolReply {
@@ -576,34 +673,54 @@ pub fn changes_nothing(name: &str) -> bool {
     name.starts_with("resources/") || readers.contains(&name) || tools_view::is_view_tool(name)
 }
 
-/// Handles a client's tool call in the window, with the person's safeguards around it:
+/// Handles a client's tool call in the window, with the person's safeguards around it.  What
+/// they are comes from one [policy](policy::of):
 ///
-/// 1. A tool that reaches outside the project, runs anything but the build, or ends Chassis
-///    is refused, and so is saving while changes wait for review ([`safety::refusal`]).
-/// 2. The call is listed in its turn; after **Stop**, a call of the turn that changes something
-///    is refused ([`Activity::begin`]).
-/// 3. A destructive tool asks the person first, and answers once they choose
-///    ([`safety::confirm`]).
-/// 4. With review on, the call's edits wait for review instead of being recorded
-///    ([review mode](review)).
+/// 1. Every call is refused while the open project's rules forbid connections, also one that
+///    comes over standard input and output.
+/// 2. A tool whose group the person does not offer is refused, and so is one that reaches
+///    outside the project, runs the application, or ends Chassis, and saving while changes wait
+///    for review ([`AssistantPolicy::refusal`]).
+/// 3. The call is listed in its turn; after **Stop**, a call of the turn that changes something
+///    is refused, and so is one past the limit of a turn ([`Activity::begin`]).
+/// 4. A call that deletes a form, a widget with others inside, or another resource asks the
+///    person first, and answers once they choose ([`safety::confirm`]).
+/// 5. With review on for this kind of change, the call's edits wait for review instead of being
+///    recorded ([review mode](review)).
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
 /// * `ui` - The window.
-/// * `call` - The tool call; answered now, or later for `build` and a destructive tool.
-fn handle_call(
-    state: &mut ChassisState,
-    ui: &mut pushrod::engine::Ui<ChassisState>,
-    call: &ToolCall,
-) {
+/// * `call` - The tool call; answered now, or later for `build` and a call that asks.
+fn handle_call(state: &mut ChassisState, ui: &mut Ui<ChassisState>, call: &ToolCall) {
     if let Some(client) = &call.client
         && state.assistant.activity.client() != Some(client.as_str())
     {
         state.assistant.activity.set_client(Some(client.clone()));
     }
 
-    if let Some(reason) = safety::refusal(&call.name, state.assistant.review.is_pending()) {
+    // Standard input and output needs no server, so stopping the server doesn't keep it out.
+    if state.assistant.rules.forbids_connections() {
+        call.answer(Err(format!(
+            "this project's {} keeps assistant connections off",
+            policy::RULES_FILE
+        )));
+        return;
+    }
+
+    let policy = policy::of(state);
+
+    // The server lists only the tools the person offers.
+    if call.name == LIST_TOOLS {
+        call.answer(Ok(server::offered(&policy)));
+        return;
+    }
+
+    let selected = state.drawer_selection.as_ref().map(|(kind, _)| *kind);
+
+    if let Some(reason) = policy.refusal(&call.name, state.assistant.review.is_pending(), selected)
+    {
         call.answer(Err(reason));
         return;
     }
@@ -611,14 +728,19 @@ fn handle_call(
     let changes = !changes_nothing(&call.name);
 
     // The resource list and reads are how a client looks around; they are not listed.
-    if !call.name.starts_with("resources/")
-        && let Err(message) = state
+    if !call.name.starts_with("resources/") {
+        match state
             .assistant
             .activity
-            .begin(&call.name, &call.arguments, changes)
-    {
-        call.answer(Err(message));
-        return;
+            .begin(&call.name, &call.arguments, changes, policy.max_calls)
+        {
+            Ok(_) if policy.keep_log == KeepLog::Off => state.assistant.activity.forget_earlier(),
+            Ok(_) => {}
+            Err(message) => {
+                call.answer(Err(message));
+                return;
+            }
+        }
     }
 
     // `build` answers when the build ends, so it takes the call's answer with it.
@@ -627,45 +749,96 @@ fn handle_call(
         return;
     }
 
-    if safety::is_destructive(&call.name) {
-        safety::confirm(state, ui, call.later());
-        return;
-    }
+    let held = changes && policy.reviews(&call.name);
+    let deletion = match safety::destroys(state, ui.widgets(), &call.name, &call.arguments) {
+        Ok(deletion) => deletion,
+        Err(message) => {
+            call.answer(Err(message));
+            return;
+        }
+    };
 
-    state.assistant.review.holding = changes && state.settings.assistant.review_changes;
-    state.assistant.review.call = Some((call.name.clone(), call.arguments.clone()));
+    let arguments = match deletion {
+        // A deletion that can't wait for review is made at once, so it counts as outside review.
+        Some(deletion) if policy.confirms(held && deletion.reviewable) => {
+            safety::confirm(state, ui, call, deletion);
+            return;
+        }
+        // Only these name the resource that goes.
+        Some(deletion) => deletion.arguments,
+        None => call.arguments.clone(),
+    };
 
-    let reply = run_tool(state, ui, &call.name, &call.arguments);
+    call.answer(perform(state, ui, &call.name, &arguments, held));
+}
+
+/// Runs a client's call that nothing holds back any more, with its edits held for review or
+/// recorded.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `name` - The tool's name.
+/// * `arguments` - Its arguments.
+/// * `held` - `true` to hold its edits for review.
+///
+/// # Returns
+///
+/// The tool's reply.
+pub(crate) fn perform(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    name: &str,
+    arguments: &Value,
+    held: bool,
+) -> ToolReply {
+    state.assistant.review.holding = held;
+    state.assistant.review.call = Some((name.to_string(), arguments.clone()));
+
+    // The menu's Delete asks in an alert of its own; a client's is asked for already.
+    let reply = if safety::is_destructive(name) {
+        safety::delete(state, ui, arguments)
+    } else {
+        run_tool(state, ui, name, arguments)
+    };
 
     state.assistant.review.holding = false;
     state.assistant.review.call = None;
-    call.answer(reply);
+    reply
 }
 
-/// Connects the assistant to the window: **Allow Connections** turns connections on and off,
-/// and tool calls run on the UI thread as they arrive.
+/// Connects the assistant to the window: the submenu's items, and the tool calls, which run on
+/// the UI thread as they arrive.
 ///
 /// # Arguments
 ///
 /// * `engine` - The engine.
-/// * `item` - The **Allow Connections** item; `None` to connect the tool calls only.
-/// * `connect_item` - The **Connect…** item; `None` for none.
-pub fn connect(
-    engine: &mut Engine<ChassisState>,
-    item: Option<WidgetId>,
-    connect_item: Option<WidgetId>,
-) {
-    if let Some(item) = item {
+/// * `assistant` - The assistant's state, with the submenu's items ([`find_items`]).
+pub fn connect(engine: &mut Engine<ChassisState>, assistant: &AssistantState) {
+    if let Some(item) = assistant.item {
         engine.on_activate(item, |state: &mut ChassisState, ui| {
             let allow = !state.assistant.is_listening();
 
-            allow_connections(state, ui, allow);
+            request_connections(state, ui, allow);
         });
     }
 
-    if let Some(item) = connect_item {
+    if let Some(item) = assistant.connect_item {
         engine.on_click(item, |state: &mut ChassisState, ui| {
             connect_dialog::open(state, ui);
+        });
+    }
+
+    if let Some(item) = assistant.settings_item {
+        engine.on_click(item, |state: &mut ChassisState, ui| {
+            settings_dialog::open(state, ui);
+        });
+    }
+
+    if let Some(item) = assistant.activity_item {
+        engine.on_click(item, |state: &mut ChassisState, ui| {
+            panel::open(state, ui);
         });
     }
 
@@ -689,60 +862,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_defaults_are_off_local_and_with_a_token() {
-        let settings = AssistantSettings::default();
-
-        assert!(!settings.allow_connections);
-        assert_eq!(settings.address, IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)));
-        assert_eq!(settings.port, 0);
-        assert!(settings.require_token);
-        assert!(settings.review_changes);
-        assert_eq!(AssistantSettings::from_json(None), settings);
-        assert_eq!(AssistantSettings::from_json(Some(&json!({}))), settings);
-    }
-
-    #[test]
-    fn settings_survive_a_round_trip() {
-        let settings = AssistantSettings {
-            allow_connections: true,
-            address: "::1".parse().unwrap(),
-            port: 47821,
-            require_token: false,
-            token: Some("abc123".into()),
-            last_port: Some(50000),
-            review_changes: false,
-        };
-
-        assert_eq!(
-            AssistantSettings::from_json(Some(&settings.to_json())),
-            settings
-        );
-    }
-
-    #[test]
-    fn wrong_fields_get_their_defaults() {
-        let settings = AssistantSettings::from_json(Some(&json!({
-            "allow_connections": "yes",
-            "address": "not an address",
-            "port": 70000,
-            "require_token": 1,
-            "token": "",
-            "last_port": 0,
-            "review_changes": "no",
-        })));
-
-        assert_eq!(settings, AssistantSettings::default());
-    }
-
-    #[test]
     fn a_free_port_tries_the_last_one_first() {
-        let mut settings = AssistantSettings::default();
-
-        assert_eq!(settings.ports(), [0]);
-        settings.last_port = Some(47821);
-        assert_eq!(settings.ports(), [47821, 0]);
-        settings.port = 50000;
-        assert_eq!(settings.ports(), [50000]);
+        assert_eq!(ports(0, None), [0]);
+        assert_eq!(ports(0, Some(47821)), [47821, 0]);
+        assert_eq!(ports(50000, Some(47821)), [50000]);
     }
 
     #[test]

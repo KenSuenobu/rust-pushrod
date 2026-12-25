@@ -72,19 +72,21 @@ use std::fmt;
 
 use pushrod::color::Color;
 use pushrod::engine::Ui;
-use pushrod::form::SymbolKind;
-use pushrod::geometry::Rect;
+use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
+use pushrod::geometry::{Rect, size};
 use pushrod::properties::PropertyKind;
 use pushrod::registry::{Properties, PropertyValue};
 use pushrod::undo::Command as UndoCommand;
+use pushrod::widget::WidgetId;
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::app::{self, ChassisState};
+use crate::assistant::settings::Validation;
 use crate::assistant::tools_write::undo_name;
-use crate::assistant::{activity, review};
+use crate::assistant::{activity, policy, review};
 use crate::commands::{Command, MENUS};
 use crate::designer::layouts::{self, LayoutKind};
 use crate::designer::palette::{self, PaletteEntry};
@@ -361,6 +363,19 @@ pub struct Step {
     pub arguments: Value,
 }
 
+/// Returns whether a flag is off, so it can be left out of the JSON.
+///
+/// # Arguments
+///
+/// * `flag` - The flag.
+///
+/// # Returns
+///
+/// `true` when it is `false`.
+fn is_false(flag: &bool) -> bool {
+    !flag
+}
+
 /// One thing a command changed.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -387,6 +402,9 @@ pub enum Change {
         type_name: String,
         /// Its object number in the resource file.
         object: u32,
+        /// The widget registry has no such type; written only when it is so.
+        #[serde(skip_serializing_if = "is_false")]
+        unknown: bool,
     },
     /// A property of a widget was set.
     PropertyChanged {
@@ -398,6 +416,9 @@ pub enum Change {
         old: Value,
         /// The value after, as JSON.
         new: Value,
+        /// The widget has no such property; written only when it is so.
+        #[serde(skip_serializing_if = "is_false")]
+        unknown: bool,
     },
     /// A widget was moved, resized, or put in another container or place.
     WidgetMoved {
@@ -450,6 +471,14 @@ pub enum Change {
         name: String,
         /// Its ID.
         id: u32,
+    },
+    /// A form or another resource was deleted from the project.
+    ResourceDeleted {
+        /// What it was, such as `form` or `string`.
+        #[serde(rename = "resource")]
+        kind: String,
+        /// Its name.
+        name: String,
     },
     /// A string's text was set.
     StringSet {
@@ -1488,6 +1517,59 @@ pub(crate) fn find_type(name: &str) -> Result<PaletteEntry, CommandError> {
         })
 }
 
+/// Finds a widget type as the person's settings have it: with
+/// [`Validation::Lenient`], a type the registry does not have is taken as it is.
+///
+/// # Arguments
+///
+/// * `state` - The application state, for the settings.
+/// * `name` - The type's palette name or registered name.
+///
+/// # Returns
+///
+/// The palette entry, and `true` when the registry has no such type.
+///
+/// # Errors
+///
+/// [`CommandError::UnknownWidgetType`] for an unknown type with [`Validation::Strict`], or for
+/// a name that no type could have.
+pub(crate) fn find_type_for(
+    state: &ChassisState,
+    name: &str,
+) -> Result<(PaletteEntry, bool), CommandError> {
+    match find_type(name) {
+        Ok(entry) => Ok((entry, false)),
+        Err(error) => {
+            let word = name.trim();
+            let possible = word.starts_with(|c: char| c.is_ascii_alphabetic())
+                && word.ends_with(|c: char| c.is_ascii_alphanumeric())
+                && word
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+
+            if possible && is_lenient(state) {
+                Ok((PaletteEntry::of(word), true))
+            } else {
+                Err(error)
+            }
+        }
+    }
+}
+
+/// Returns whether the person's settings accept types and properties the widget registry does
+/// not have.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+///
+/// # Returns
+///
+/// `true` when they do.
+pub(crate) fn is_lenient(state: &ChassisState) -> bool {
+    policy::of(state).validation == Validation::Lenient
+}
+
 /// Stages `form.add_widget`.
 ///
 /// # Arguments
@@ -1510,7 +1592,7 @@ fn add_widget(
     args: AddWidgetArgs,
 ) -> Result<Staged, CommandError> {
     let form = open_form_name(state, command)?;
-    let entry = find_type(&args.type_name)?;
+    let (entry, unknown) = find_type_for(state, &args.type_name)?;
     let file = state
         .resources
         .as_ref()
@@ -1558,21 +1640,24 @@ fn add_widget(
         }
         None => placement::unique_name(file, &entry.name),
     };
-    let (record, _) =
-        layouts::new_record(&entry.type_name, &entry.name, false).ok_or_else(|| {
-            CommandError::Refused {
+    let start = if unknown {
+        placement::UNKNOWN_SIZE
+    } else {
+        layouts::new_record(&entry.type_name, &entry.name, false)
+            .map(|(record, _)| size(record.width, record.height))
+            .ok_or_else(|| CommandError::Refused {
                 command: command.to_string(),
                 message: format!("`{}` cannot be built", entry.name),
-            }
-        })?;
+            })?
+    };
     let bounds = Rect::new(
         args.x,
         args.y,
         args.width
-            .unwrap_or(record.width)
+            .unwrap_or(start.w)
             .max(placement::MIN_PLACED_SIZE),
         args.height
-            .unwrap_or(record.height)
+            .unwrap_or(start.h)
             .max(placement::MIN_PLACED_SIZE),
     );
     let placed =
@@ -1597,6 +1682,7 @@ fn add_widget(
             type_name,
             // Filled in once placed.
             object: 0,
+            unknown,
         },
     })
 }
@@ -1643,6 +1729,10 @@ fn set_property(
         .map(|w| w.properties())
         .unwrap_or_default();
     let Some(property) = properties.iter().find(|p| p.name == args.property) else {
+        if is_lenient(state) {
+            return set_unknown_property(file, object, widget, command, args);
+        }
+
         return Err(CommandError::UnknownProperty {
             widget: args.widget,
             suggestion: closest(&args.property, properties.iter().map(|p| p.name.as_str())),
@@ -1702,6 +1792,103 @@ fn set_property(
             property: args.property,
             old: json_of(&property.value),
             new: json_of(&new),
+            unknown: false,
+        },
+    })
+}
+
+/// Stages setting a property the widget does not have, which
+/// [`Validation::Lenient`] accepts: it is written to the resource file as it is, for the
+/// application's own widget to read.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `object` - The widget's object.
+/// * `widget` - The widget on the surface.
+/// * `command` - The command's name.
+/// * `args` - The arguments.
+///
+/// # Returns
+///
+/// The staged edit, marked as unknown.
+///
+/// # Errors
+///
+/// [`CommandError::Refused`] for a value that is not text, a number, true, or false, a property
+/// without a name, or a resource that does not exist.
+fn set_unknown_property(
+    file: &FormFile,
+    object: u32,
+    widget: WidgetId,
+    command: &str,
+    args: SetPropertyArgs,
+) -> Result<Staged, CommandError> {
+    let refused = |message: String| CommandError::Refused {
+        command: command.to_string(),
+        message,
+    };
+
+    if args.property.trim().is_empty() {
+        return Err(refused("a property needs a name".to_string()));
+    }
+
+    let new = match &args.value {
+        Value::Bool(on) => PropertyValue::Bool(*on),
+        Value::String(text) => PropertyValue::Text(text.clone()),
+        Value::Number(number) => match number.as_i64() {
+            Some(whole) => PropertyValue::Int(whole),
+            None => PropertyValue::Float(number.as_f64().unwrap_or_default()),
+        },
+        other => {
+            return Err(refused(format!(
+                "`{}` takes text, a number, true, or false, not {other}",
+                args.property
+            )));
+        }
+    };
+    let old = file.objects[object as usize]
+        .properties
+        .iter()
+        .find_map(|property| match property {
+            Property::Named { name, value } if *name == args.property => match value {
+                FormValue::Bool(on) => Some(json!(on)),
+                FormValue::Int(whole) => Some(json!(whole)),
+                FormValue::Float(number) => Some(json!(number)),
+                FormValue::Text(text) => Some(json!(text)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .unwrap_or(Value::Null);
+    let mut after = file.clone();
+
+    edit_record(&mut after, object, None, &args.property, &new)
+        .map_err(|error| refused(error.to_string()))?;
+
+    let edit = InspectorEdit {
+        description: format!("{} on {}", args.property, args.widget),
+        before: file.clone(),
+        after,
+        // The widget on the surface does not have the property, so it keeps what it shows.
+        objects: vec![EditedObject {
+            object,
+            widget,
+            old: new.clone(),
+        }],
+        name: args.property.clone(),
+        new: new.clone(),
+    };
+
+    Ok(Staged {
+        command: command.to_string(),
+        edit: Some(Box::new(edit)),
+        change: Change::PropertyChanged {
+            widget: args.widget,
+            property: args.property,
+            old,
+            new: args.value,
+            unknown: true,
         },
     })
 }

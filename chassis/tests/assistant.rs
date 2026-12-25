@@ -22,7 +22,9 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use chassis::app::{self, ChassisState, MENUS, MenuEntry, WINDOW_H, WINDOW_W};
+use chassis::assistant::policy::ProjectRules;
 use chassis::assistant::server::PATH;
+use chassis::assistant::settings::{ToolGroup, ToolGroups};
 use chassis::assistant::{self, ALLOW_CONNECTIONS, AssistantSettings, MENU_TITLE};
 use chassis::settings::Settings;
 use pushrod::backend::headless::HeadlessBackend;
@@ -391,6 +393,54 @@ fn requests_without_the_token_are_refused() {
     );
 
     assert_eq!(elsewhere.status, 404);
+}
+
+#[test]
+fn without_the_token_setting_a_request_needs_none() {
+    let (mut engine, mut state) = start();
+    let initialize = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#;
+
+    state.settings.assistant.require_token = false;
+
+    let address = listen(&mut engine, &mut state);
+
+    assert_ne!(post(address, PATH, &[], initialize).status, 401);
+
+    // A project that requires the token gets it back.
+    state.assistant.rules = ProjectRules::parse("require_token = true").unwrap();
+
+    let address = listen(&mut engine, &mut state);
+
+    assert_eq!(post(address, PATH, &[], initialize).status, 401);
+}
+
+#[test]
+fn chassis_listens_on_the_chosen_address_and_port() {
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let chosen = free.local_addr().unwrap();
+    let (mut engine, mut state) = start();
+
+    drop(free);
+    state.settings.assistant.address = chosen.ip();
+    state.settings.assistant.port = chosen.port();
+    assert_eq!(listen(&mut engine, &mut state), chosen);
+}
+
+#[test]
+fn a_client_is_told_only_of_the_tools_offered() {
+    let (mut engine, mut state) = start();
+
+    state.settings.assistant.tool_groups = ToolGroups::of(&[ToolGroup::Read]);
+
+    let address = listen(&mut engine, &mut state);
+    let token = state.settings.assistant.token.clone().unwrap();
+    let (_, session) = initialize(address, &token);
+    let listed = request_while_running(&mut engine, &mut state, &session, 2, "tools/list", "{}");
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    let has = |name: &str| tools.iter().any(|tool| tool["name"] == name);
+
+    assert!(has("get_form") && has("read_file"));
+    assert!(!has("add_widget") && !has("build") && !has("edit.undo"));
 }
 
 #[test]

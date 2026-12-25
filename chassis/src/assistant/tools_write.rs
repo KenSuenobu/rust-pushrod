@@ -35,11 +35,11 @@
 //! * **All or nothing.**  A call's commands run as a group: when one is refused, the ones before
 //!   it are taken back, and the error says which and why.  `apply_form` also checks the whole
 //!   description (types, names, properties, containers) before anything changes.
-//! * **One call, one undo step.**  Every write tool takes `request`: the person's request it is
-//!   part of, in a few words.  Each call's edits are one undo step named for it, such as
-//!   `Assistant: add a Cancel button`, so **Edit ▸ Undo**, or the call's **Undo** in the
-//!   Assistant panel, takes that change back on its own.  The turn's **Undo** takes back every
-//!   call made for the request (see [the activity log](super::activity)).
+//! * **One turn, one undo step.**  Every write tool takes `request`: the person's request it is
+//!   part of, in a few words.  The edits of the calls made for one request are one undo step
+//!   named for it, such as `Assistant: add a Cancel button`, so **Edit ▸ Undo**, or the turn's
+//!   **Undo** in the Assistant panel, takes them back together.  With **Group each turn as one
+//!   undo step** off, each call is a step of its own (see [the activity log](super::activity)).
 //! * **What changed comes back,** as the catalog reports it, with the undo step's name.
 //! * **Review.**  While **Review changes before applying** is on, a call's edits stay on the
 //!   canvas but out of the undo history until the person applies or discards them; the result
@@ -50,11 +50,12 @@
 //!     call[Write tool call] --> steps[Catalog commands]
 //!     steps --> group[Catalog::apply_steps: all or nothing]
 //!     group -->|refused| error[Error: nothing changed]
-//!     group --> step[AssistantEdit: Assistant: request, one undo step]
+//!     group --> step[AssistantEdit: Assistant: request, one undo step a turn]
 //!     step --> turn[Listed under the call, in its turn]
 //!     turn --> select[Canvas selects what changed]
 //! ```
 
+use std::any::Any;
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
@@ -74,7 +75,7 @@ use crate::app::{self, ChassisState};
 use crate::commands::catalog::{
     ADD_RESOURCE, ADD_WIDGET, CREATE_FORM, Catalog, Change, CommandError, DELETE_WIDGET,
     LayoutName, MOVE_WIDGET, OPEN_FORM, Outcome, RENAME_WIDGET, ResourceType, SET_LAYOUT,
-    SET_PROPERTY, SET_STRING, Step, check_new_property, find_type, find_widget,
+    SET_PROPERTY, SET_STRING, Step, check_new_property, find_type_for, find_widget, is_lenient,
 };
 use crate::designer::layouts::{self, LayoutKind};
 use crate::designer::placement;
@@ -522,7 +523,8 @@ fn add_widget(state: &ChassisState, args: AddWidgetInput) -> Result<Plan, String
     let name = match args.name {
         Some(name) => name,
         None => {
-            let entry = find_type(&args.type_name).map_err(|error| error.to_string())?;
+            let (entry, _) =
+                find_type_for(state, &args.type_name).map_err(|error| error.to_string())?;
             let file = state.resources.clone().unwrap_or_default();
 
             placement::unique_name(&file, &entry.name)
@@ -792,7 +794,7 @@ fn apply_form(state: &ChassisState, args: ApplyFormInput) -> Result<Plan, String
     }
 
     for spec in &args.widgets {
-        plan_widget(spec, args.root.as_deref(), &mut taken, &mut steps).map_err(fail)?;
+        plan_widget(state, spec, args.root.as_deref(), &mut taken, &mut steps).map_err(fail)?;
     }
 
     Ok(Plan {
@@ -801,10 +803,36 @@ fn apply_form(state: &ChassisState, args: ApplyFormInput) -> Result<Plan, String
     })
 }
 
+/// Finds the widgets an `apply_form` call would replace: those directly in the form, or in its
+/// `root`.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `arguments` - The call's arguments.
+///
+/// # Returns
+///
+/// The widgets' objects; none for a form that does not exist yet, or wrong arguments.
+pub(crate) fn replaced(file: &FormFile, arguments: &Value) -> Vec<u32> {
+    let Ok(args) = parse::<ApplyFormInput>("apply_form", arguments) else {
+        return Vec::new();
+    };
+
+    file.form(&args.form)
+        .and_then(|form| match &args.root {
+            Some(root) => container_on_form(file, form.root, root).ok(),
+            None => Some(form.root),
+        })
+        .map(|target| file.children(target))
+        .unwrap_or_default()
+}
+
 /// Checks one described widget and those inside it, and adds the steps that build them.
 ///
 /// # Arguments
 ///
+/// * `state` - The application state, for the person's settings.
 /// * `spec` - The described widget.
 /// * `parent` - The container's name; `None` for the form itself.
 /// * `taken` - The names in use; the widget's name is added.
@@ -816,12 +844,13 @@ fn apply_form(state: &ChassisState, args: ApplyFormInput) -> Result<Plan, String
 /// type does not have or a value it does not take, or children or a layout on a widget that
 /// holds none.
 fn plan_widget(
+    state: &ChassisState,
     spec: &WidgetSpec,
     parent: Option<&str>,
     taken: &mut HashSet<String>,
     steps: &mut Vec<Step>,
 ) -> Result<(), String> {
-    let entry = find_type(&spec.type_name).map_err(|error| error.to_string())?;
+    let (entry, _) = find_type_for(state, &spec.type_name).map_err(|error| error.to_string())?;
     let name = match &spec.name {
         Some(name) => {
             let others: Vec<String> = taken.iter().cloned().collect();
@@ -857,8 +886,10 @@ fn plan_widget(
     }
 
     for (property, value) in &spec.properties {
-        check_new_property(&record_type, &name, property, value)
-            .map_err(|error| error.to_string())?;
+        match check_new_property(&record_type, &name, property, value) {
+            Err(CommandError::UnknownProperty { .. }) if is_lenient(state) => {}
+            checked => checked.map_err(|error| error.to_string())?,
+        }
     }
 
     let mut place = json!({
@@ -891,7 +922,7 @@ fn plan_widget(
 
     steps.extend(property_steps(&name, &spec.properties));
     for child in &spec.children {
-        plan_widget(child, Some(&name), taken, steps)?;
+        plan_widget(state, child, Some(&name), taken, steps)?;
     }
 
     Ok(())
@@ -1043,30 +1074,6 @@ fn run_plan(
     Ok(result)
 }
 
-/// Makes an assistant's undo step: edits already made, named for the request.  It never merges
-/// with the step before it, so each call can be undone on its own.
-///
-/// # Arguments
-///
-/// * `description` - The step's name, from [`undo_name`].
-/// * `edits` - The edits, shared with the turn the Assistant panel lists.
-/// * `live` - The step's flag, kept up to date as the step is undone and redone.
-///
-/// # Returns
-///
-/// The undo step, to record.
-pub(crate) fn assistant_edit(
-    description: String,
-    edits: SharedEdits,
-    live: Rc<Cell<bool>>,
-) -> impl UndoCommand<ChassisState> {
-    AssistantEdit {
-        description,
-        steps: edits,
-        live,
-    }
-}
-
 /// Writes a group's error with the command of the failing step, so the message names what was
 /// being done, such as `step 3 (widget.set_property): ...`.
 ///
@@ -1136,17 +1143,22 @@ fn select_changes(state: &mut ChassisState, ui: &mut Ui<ChassisState>, outcomes:
     selection::follow(state, ui);
 }
 
-/// An assistant's edits as one undo step: one call's, or those an **Apply** kept, named for the
-/// request.  Applying it again or taking it back builds the form on the canvas from the
-/// resource file, so the canvas matches the file whatever the edits did to it.
-struct AssistantEdit {
+/// An assistant's edits as one undo step: a turn's, one call's, or those an **Apply** kept,
+/// named for the request.  Applying it again or taking it back builds the form on the canvas
+/// from the resource file, so the canvas matches the file whatever the edits did to it.
+pub(crate) struct AssistantEdit {
     /// The step's name, such as `Assistant: add a Cancel button`.
-    description: String,
+    pub(crate) description: String,
     /// The edits, in the order made, shared with the turn the Assistant panel lists, so its
     /// **Undo** can take them back.
-    steps: SharedEdits,
+    pub(crate) steps: SharedEdits,
     /// The step's flag: `true` while its edits are in the project.
-    live: Rc<Cell<bool>>,
+    pub(crate) live: Rc<Cell<bool>>,
+    /// The turn whose changes are one undo step, by its position; `None` when this step stays
+    /// on its own.
+    pub(crate) group: Option<usize>,
+    /// The description is the turn's request, not a change's own name.
+    pub(crate) named: bool,
 }
 
 impl UndoCommand<ChassisState> for AssistantEdit {
@@ -1181,6 +1193,47 @@ impl UndoCommand<ChassisState> for AssistantEdit {
         self.steps.revert(state, ui);
         self.live.set(false);
         rebuild(state, ui);
+    }
+
+    /// Takes in the edits of the step recorded after it, when both are of one turn whose
+    /// changes are grouped.  The other step's edits are left empty.
+    ///
+    /// # Arguments
+    ///
+    /// * `next` - The step just recorded.
+    ///
+    /// # Returns
+    ///
+    /// `true` when its edits are in this step now.
+    fn merge(&mut self, next: &dyn UndoCommand<ChassisState>) -> bool {
+        let Some(next) = next.as_any().and_then(|any| any.downcast_ref::<Self>()) else {
+            return false;
+        };
+
+        if self.group.is_none() || self.group != next.group {
+            return false;
+        }
+
+        let mut edits = next.steps.0.borrow_mut();
+
+        self.steps.0.borrow_mut().append(&mut edits);
+
+        // A later call may be the first to name the turn's request.
+        if next.named {
+            self.named = true;
+            self.description = next.description.clone();
+        }
+
+        true
+    }
+
+    /// Lets the step before this one read it in [`merge`](UndoCommand::merge).
+    ///
+    /// # Returns
+    ///
+    /// The step.
+    fn as_any(&self) -> Option<&dyn Any> {
+        Some(self)
     }
 }
 

@@ -582,7 +582,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 243 | ✅ [#317](https://github.com/KenSuenobu/rust-pushrod/issues/317) | 9.6 · `chassis` | ? | S | Assistant tool: a picture of the form |
 | 244 | ✅ [#318](https://github.com/KenSuenobu/rust-pushrod/issues/318) | 9.7 · `chassis` | ? | L | Assistant activity, review mode, and safety |
 | 245 | ✅ [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) | 9.8 · `chassis` | ? | M | Connect dialog and assistant guide |
-| 246 | ⬜ [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) | 9.10 · `chassis` | ? | M | Assistant settings: every check is configurable |
+| 246 | ✅ [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) | 9.10 · `chassis` | ? | M | Assistant settings: every check is configurable |
 | 247 | ⬜ [#320](https://github.com/KenSuenobu/rust-pushrod/issues/320) | 9.9 · `chassis` | ? | L | Assistant drawer: chat inside Chassis |
 | 248 | ✅ [#488](https://github.com/KenSuenobu/rust-pushrod/issues/488) | 2.27 · `pushrod` | ? | M | File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else |
 | 249 | ⬜ [#489](https://github.com/KenSuenobu/rust-pushrod/issues/489) | 6.7 · `chassis` | ? | S | Project setting: file chooser (Pushrod, or native on Windows and macOS) |
@@ -4871,11 +4871,11 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] Every check, confirmation, and limit in 9.2 to 9.7 is read from the policy; none is hard-coded
-- [ ] Defaults are the safe values in the table; Restore defaults works
-- [ ] Lowering a protection is marked and asks, stating the consequence
-- [ ] Project settings can tighten but never loosen the user's settings
-- [ ] Each setting has a test showing the tools obey it
+- [x] Every check, confirmation, and limit in 9.2 to 9.7 is read from the policy; none is hard-coded
+- [x] Defaults are the safe values in the table; Restore defaults works
+- [x] Lowering a protection is marked and asks, stating the consequence
+- [x] Project settings can tighten but never loosen the user's settings
+- [x] Each setting has a test showing the tools obey it
 
 ### Step 247: Assistant drawer: chat inside Chassis
 

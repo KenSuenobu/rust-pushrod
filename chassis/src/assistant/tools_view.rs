@@ -27,8 +27,9 @@
 //!   drawn without a window, so nothing flashes on screen and nothing is saved.
 //! * **Size.**  `width` and `height` draw the form at another size (anchored widgets follow, as
 //!   they do when the preview window is resized); both default to the form's own.  The picture is
-//!   scaled down so its longer side is at most `max_size` pixels ([`DEFAULT_MAX_SIZE`] by
-//!   default, at most [`LIMIT_MAX_SIZE`]); it is never scaled up.
+//!   scaled down so its longer side is at most `max_size` pixels (at most, and by
+//!   default, the person's limit: [`AssistantPolicy::picture_side`](super::policy::AssistantPolicy::picture_side));
+//!   it is never scaled up.
 //! * **Labels.**  `labels` outlines every widget and puts a badge with its name on it; the
 //!   reply's `widgets` list gives each one's number, type and rectangle.
 //! * **Selection.**  `selection` marks the widgets selected in the designer with a heavy outline.
@@ -62,6 +63,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::time::Instant;
 
+use super::policy;
 use super::server::ToolReply;
 use crate::app::ChassisState;
 use crate::commands::catalog::{find_widget, open_form_name, parse};
@@ -74,15 +76,6 @@ pub(crate) const RENDER_FORM: &str = "view.render_form";
 
 /// The name of the tool that draws one widget of the open form.
 pub(crate) const RENDER_WIDGET: &str = "view.render_widget";
-
-/// The longest side a picture has when `max_size` is not given, in pixels.
-pub(crate) const DEFAULT_MAX_SIZE: u32 = 1024;
-
-/// The longest side `max_size` may ask for, in pixels.
-pub(crate) const LIMIT_MAX_SIZE: u32 = 4096;
-
-/// The shortest longest side `max_size` may ask for, in pixels.
-const MIN_MAX_SIZE: u32 = 16;
 
 /// The largest width or height a form may be drawn at, in logical pixels.
 const LIMIT_FORM_SIDE: u32 = 8192;
@@ -117,8 +110,9 @@ pub(crate) struct RenderFormArgs {
     /// Mark the widgets selected in the designer with a heavy outline.  Off by default.
     #[serde(default)]
     pub(crate) selection: bool,
-    /// The longest side of the picture, in pixels (16 to 4096, 1024 by default).  A larger form
-    /// is scaled down to fit; a smaller one is not scaled up.
+    /// The longest side of the picture, in pixels from 16 to the person's limit, which it is
+    /// when left out (1024 unless they changed it).  A larger form is scaled down to fit; a
+    /// smaller one is not scaled up.
     pub(crate) max_size: Option<u32>,
 }
 
@@ -129,7 +123,8 @@ pub(crate) struct RenderWidgetArgs {
     /// The widget's name on the open form, such as `OkButton`; the form's own name draws the
     /// whole form.
     pub(crate) name: String,
-    /// The longest side of the picture, in pixels (16 to 4096, 1024 by default).
+    /// The longest side of the picture, in pixels from 16 to the person's limit, which it is
+    /// when left out (1024 unless they changed it).
     pub(crate) max_size: Option<u32>,
 }
 
@@ -241,7 +236,10 @@ pub(crate) fn run(
 /// # Returns
 ///
 /// The objects, in selection order; empty when no form is open.
-fn selected_objects(state: &ChassisState, cache: &pushrod::cache::WidgetCache) -> Vec<u32> {
+pub(super) fn selected_objects(
+    state: &ChassisState,
+    cache: &pushrod::cache::WidgetCache,
+) -> Vec<u32> {
     let (Some(file), Some(form)) = (state.resources.as_ref(), state.designer.form()) else {
         return Vec::new();
     };
@@ -320,7 +318,7 @@ fn draw(
         Request::Form(args) => (args.width, args.height, args.max_size),
         Request::Widget(args) => (None, None, args.max_size),
     };
-    let max_size = limit(max_size)?;
+    let max_size = policy::of(state).picture_side(max_size)?;
     let target = match request {
         Request::Widget(args) => Some(find_widget(state, &args.name).map_err(|e| e.to_string())?),
         Request::Form(_) => None,
@@ -408,29 +406,6 @@ fn draw(
             extent: area,
             widgets: Vec::new(),
         }),
-    }
-}
-
-/// Checks `max_size`.
-///
-/// # Arguments
-///
-/// * `max_size` - The argument; `None` for the default.
-///
-/// # Returns
-///
-/// The longest side to allow.
-///
-/// # Errors
-///
-/// The message when it is outside 16 to 4096.
-fn limit(max_size: Option<u32>) -> Result<u32, String> {
-    match max_size {
-        None => Ok(DEFAULT_MAX_SIZE),
-        Some(size) if (MIN_MAX_SIZE..=LIMIT_MAX_SIZE).contains(&size) => Ok(size),
-        Some(size) => Err(format!(
-            "max_size {size} is out of range: use {MIN_MAX_SIZE} to {LIMIT_MAX_SIZE}"
-        )),
     }
 }
 
@@ -793,6 +768,8 @@ pub(crate) fn base64(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::policy::{AssistantPolicy, ProjectRules};
+    use super::super::settings::AssistantSettings;
     use super::*;
 
     #[test]
@@ -806,10 +783,19 @@ mod tests {
 
     #[test]
     fn the_size_limit_is_configurable_and_checked() {
-        assert_eq!(limit(None), Ok(DEFAULT_MAX_SIZE));
-        assert_eq!(limit(Some(300)), Ok(300));
-        assert!(limit(Some(15)).is_err());
-        assert!(limit(Some(4097)).is_err());
+        let mut settings = AssistantSettings::default();
+        let limit = |settings: &AssistantSettings, asked| {
+            AssistantPolicy::new(settings, &ProjectRules::default()).picture_side(asked)
+        };
+
+        assert_eq!(limit(&settings, None), Ok(1024));
+        assert_eq!(limit(&settings, Some(300)), Ok(300));
+        assert!(limit(&settings, Some(15)).is_err());
+        assert!(limit(&settings, Some(1025)).is_err());
+
+        settings.max_picture = 200;
+        assert_eq!(limit(&settings, None), Ok(200));
+        assert!(limit(&settings, Some(300)).is_err());
     }
 
     #[test]

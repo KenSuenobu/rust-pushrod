@@ -37,6 +37,8 @@
 //! search for `label`.  `--tutorial` shows the window after a step of the documentation's
 //! tutorial (`create`, `design`, or `code`), or the application it builds (`run`).
 //!
+//! `--assistant` shows the assistant's settings, the alert that asks before review is turned off,
+//! or the Connect dialog.
 //! `--from-struct` shows the New Form from Struct dialog on a fictional model.
 //!
 //! `--search` shows the search panel below the editor, as **Ctrl+Shift+F** opens it, with the
@@ -73,12 +75,16 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-layout-insert.png --inserting
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-sample-data.png --sample-data
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-from-struct.png --from-struct
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-settings.png --assistant settings
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-lower.png --assistant review
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-connect.png --assistant connect
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-create.png --tutorial create
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-run.png --tutorial run
 //! ```
 
+mod assistant_view;
 mod designing;
 mod sample;
 mod sample_data_view;
@@ -294,7 +300,7 @@ fn main() -> ExitCode {
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
              [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] \
-             [--tutorial create|design|code|run]"
+             [--assistant settings|review|connect] [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
     };
@@ -332,8 +338,15 @@ fn main() -> ExitCode {
         .position(|a| a == "--tutorial")
         .map(|i| args.get(i + 1).map_or("", String::as_str));
     let has = |flag: &str| args.iter().any(|a| a == flag);
+    let assistant = args
+        .iter()
+        .position(|a| a == "--assistant")
+        .map(|i| args.get(i + 1).map_or("", String::as_str));
     let result = if let Some(step) = tutorial {
         render_tutorial(path, step)
+    } else if let Some(dialog) = assistant {
+        use_software_drivers();
+        assistant_view::render(path, dialog)
     } else if has("--sample-data") {
         use_software_drivers();
         sample_data_view::render(path)
