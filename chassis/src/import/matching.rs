@@ -20,23 +20,33 @@
 //! widget with no match becomes a labelled group box where it was, and a property or event with
 //! no match is listed with its value.
 //!
+//! A picture becomes an image resource, and the form's menus become menu resources: one for the
+//! menu bar, and one for each context menu.
+//!
 //! Positions stay as they were.  A widget inside one that cannot hold others in Pushrod goes
 //! into the nearest one that can, at the same place on the form.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
+use pushrod::color::Color;
 use pushrod::form::codegen::constant_name;
-use pushrod::form::{FormFile, FormValue, ObjectRecord, Property, SymbolKind};
+use pushrod::form::{
+    FormFile, FormValue, MenuItem, MenuKind, MenuResource, ObjectRecord, Property, SymbolKind,
+};
 use pushrod::geometry::Size;
 use pushrod::registry::WidgetRegistry;
 
-use super::code::{Handler, handler_text};
-use super::model::{ImportedEvent, ImportedForm, ImportedProperty, ImportedValue, ImportedWidget};
+use super::code::{Call, Function, Handler, handler_text};
+use super::model::{
+    ImportedEvent, ImportedForm, ImportedMenu, ImportedProperty, ImportedValue, ImportedWidget,
+};
 use super::report::{Outcome, Report};
 use super::{ImportError, MAX_DEPTH, MAX_FORMS, MAX_WIDGETS};
 use crate::code::handlers::callback_params;
 use crate::designer::placement::{UNKNOWN_SIZE, starting_properties};
 use crate::designer::structure::is_container_type;
+use crate::editors::images;
 use crate::editors::import::unused_name;
 use crate::project::form_module;
 use crate::project::resources::{self, ResourceKind};
@@ -70,6 +80,10 @@ pub enum Kind {
     Bool,
     /// The opposite of a true or false value, as when `Visible` becomes `hidden`.
     Not,
+    /// A color.
+    Color,
+    /// An image resource, added for the picture.
+    Image,
 }
 
 /// A property and the Pushrod property it becomes.
@@ -105,11 +119,55 @@ pub struct WidgetMatch {
     pub events: &'static [EventMatch],
 }
 
+/// Shortens the rows of a table: properties, or events.
+macro_rules! rows {
+    ($($from:literal => $to:literal $kind:ident),* $(,)?) => {
+        &[$($crate::import::matching::PropertyMatch {
+            from: $from,
+            to: $to,
+            kind: $crate::import::matching::Kind::$kind,
+        }),*]
+    };
+    ($($from:literal => $to:literal),* $(,)?) => {
+        &[$($crate::import::matching::EventMatch { from: $from, to: $to }),*]
+    };
+}
+
+pub(crate) use rows;
+
+/// Makes a row for a widget.
+///
+/// # Arguments
+///
+/// * `from` - The original type.
+/// * `to` - The Pushrod type.
+/// * `properties` - Its properties.
+/// * `events` - Its events.
+///
+/// # Returns
+///
+/// The row.
+pub(crate) const fn row(
+    from: &'static str,
+    to: &'static str,
+    properties: &'static [PropertyMatch],
+    events: &'static [EventMatch],
+) -> WidgetMatch {
+    WidgetMatch {
+        from,
+        to,
+        properties,
+        events,
+    }
+}
+
 /// What a reader's names become in Pushrod.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Table {
     /// The widgets.
     pub widgets: &'static [WidgetMatch],
+    /// The properties of a form.
+    pub form: &'static [PropertyMatch],
     /// The properties every matched widget has.
     pub properties: &'static [PropertyMatch],
     /// The events every matched widget has.
@@ -151,13 +209,14 @@ pub struct Imported {
 ///
 /// # Returns
 ///
-/// The value; `None` when it cannot become that, such as `abc` a number.
+/// The value; `None` when it cannot become that, such as `abc` a number, or it is a picture, which
+/// needs a resource.
 fn value_as(value: &ImportedValue, kind: Kind) -> Option<FormValue> {
     let number = || {
         let n = match value {
             ImportedValue::Number(n) => *n,
             ImportedValue::Text(text) => text.trim().parse().ok()?,
-            ImportedValue::Bool(_) => return None,
+            _ => return None,
         };
 
         // Also refuses NaN.
@@ -167,6 +226,7 @@ fn value_as(value: &ImportedValue, kind: Kind) -> Option<FormValue> {
         ImportedValue::Bool(b) => Some(*b),
         ImportedValue::Number(n) => Some(*n != 0.0),
         ImportedValue::Text(text) => text.trim().to_ascii_lowercase().parse().ok(),
+        _ => None,
     };
 
     Some(match kind {
@@ -178,6 +238,11 @@ fn value_as(value: &ImportedValue, kind: Kind) -> Option<FormValue> {
         Kind::Whole => FormValue::Int(number().filter(|n| n.fract() == 0.0)? as i64),
         Kind::Bool => FormValue::Bool(truth()?),
         Kind::Not => FormValue::Bool(!truth()?),
+        Kind::Color => match value {
+            ImportedValue::Color(r, g, b) => FormValue::Color(Color::RGB(*r, *g, *b)),
+            _ => return None,
+        },
+        Kind::Image => return None,
     })
 }
 
@@ -245,6 +310,38 @@ fn check_size(form: &ImportedForm) -> Result<usize, ImportError> {
     Ok(count)
 }
 
+/// Checks that a form's menus are not too large or too deep to import.
+///
+/// # Arguments
+///
+/// * `form` - The form.
+///
+/// # Returns
+///
+/// The number of menus and items.
+///
+/// # Errors
+///
+/// An [`ImportError`] naming the limit it passes.
+fn check_menus(form: &ImportedForm) -> Result<usize, ImportError> {
+    let mut count = 0;
+    let mut stack: Vec<(&ImportedMenu, usize)> = form.menus.iter().map(|m| (m, 1)).collect();
+
+    while let Some((menu, depth)) = stack.pop() {
+        count += 1;
+
+        if depth > MAX_DEPTH {
+            return Err(ImportError(format!(
+                "menus are inside each other more than {MAX_DEPTH} deep"
+            )));
+        }
+
+        stack.extend(menu.items.iter().map(|m| (m, depth + 1)));
+    }
+
+    Ok(count)
+}
+
 /// Where a widget's children go.
 #[derive(Clone, Copy)]
 struct Place {
@@ -280,6 +377,14 @@ struct Builder<'a> {
     handlers: Vec<Handler>,
     /// The code of events with no match: what it belongs to, and the code.
     kept: Vec<(String, String)>,
+    /// The functions to write that are no widget's handler.
+    functions: Vec<Function>,
+    /// The functions several widgets share, by the original handler's name in lowercase.
+    shared: HashMap<String, usize>,
+    /// The image resources added, by the address of the picture's bytes.
+    pictures: HashMap<*const u8, u32>,
+    /// The form's name.
+    name: String,
 }
 
 impl Builder<'_> {
@@ -398,7 +503,7 @@ impl Builder<'_> {
     ///
     /// * `record` - The object.
     /// * `properties` - The original properties.
-    /// * `matched` - The widget's row of the table; `None` for a placeholder.
+    /// * `matches` - What they become; empty for a placeholder.
     /// * `id` - Its ID, for the report.
     ///
     /// # Returns
@@ -408,24 +513,28 @@ impl Builder<'_> {
         &mut self,
         record: &mut ObjectRecord,
         properties: &[ImportedProperty],
-        matched: Option<&WidgetMatch>,
+        matches: [&'static [PropertyMatch]; 2],
         id: &str,
     ) -> Vec<String> {
         let mut set: Vec<(&str, String)> = Vec::new();
 
         for property in properties {
             let what = format!("{id}: {} = {}", property.name, property.value);
-            let found = matched.and_then(|m| {
-                m.properties
-                    .iter()
-                    .chain(self.table.properties)
-                    .find(|p| p.from.eq_ignore_ascii_case(&property.name))
-            });
+            let found = matches
+                .into_iter()
+                .flatten()
+                .find(|p| p.from.eq_ignore_ascii_case(&property.name));
             let Some(found) = found else {
                 self.say(Outcome::NotSupported, what);
                 continue;
             };
-            let Some(value) = value_as(&property.value, found.kind) else {
+            let value = match (&property.value, found.kind) {
+                (ImportedValue::Picture(png), Kind::Image) => {
+                    self.picture(png, id).map(FormValue::ImageResource)
+                }
+                (value, kind) => value_as(value, kind),
+            };
+            let Some(value) = value else {
                 self.say(
                     Outcome::NotSupported,
                     format!("{what} is not a value {} takes", found.to),
@@ -448,6 +557,70 @@ impl Builder<'_> {
         }
 
         set.into_iter().map(|(_, from)| from).collect()
+    }
+
+    /// Adds a picture as an image resource, once for all the widgets that show it.
+    ///
+    /// # Arguments
+    ///
+    /// * `png` - The picture.
+    /// * `id` - The first widget that shows it, for the resource's name.
+    ///
+    /// # Returns
+    ///
+    /// The resource's ID; `None` if it cannot be added.
+    fn picture(&mut self, png: &Arc<[u8]>, id: &str) -> Option<u32> {
+        if let Some(image) = self.pictures.get(&png.as_ptr()) {
+            return Some(*image);
+        }
+
+        let base = format!("{}_{id}", self.name);
+        let name = images::import_bytes(self.file, &base, png.to_vec()).ok()?;
+        let image = self.file.resources.images.by_name(&name)?.id;
+
+        self.pictures.insert(png.as_ptr(), image);
+        Some(image)
+    }
+
+    /// Adds the function an original handler becomes when no widget's handler stands for it.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - The original handler's name.
+    /// * `event` - The event.
+    ///
+    /// # Returns
+    ///
+    /// The function's index.  Widgets that share the handler get the same one.
+    fn function(&mut self, source: &str, event: &ImportedEvent) -> usize {
+        let key = source.to_lowercase();
+
+        if event.index.is_some()
+            && let Some(&at) = self.shared.get(&key)
+        {
+            let code = &mut self.functions[at].source.1;
+
+            if code.is_empty() {
+                code.clone_from(&event.code);
+            }
+
+            return at;
+        }
+
+        self.functions.push(Function {
+            name: form_module(&identifier(source, "handler")),
+            indexed: event.index.is_some(),
+            called: false,
+            source: (source.to_string(), event.code.clone()),
+        });
+
+        let at = self.functions.len() - 1;
+
+        if event.index.is_some() {
+            self.shared.insert(key, at);
+        }
+
+        at
     }
 
     /// Notes the handler of each event that has a match and reports the others.
@@ -499,21 +672,51 @@ impl Builder<'_> {
 
                 // One handler gets every event with the same registration method, as getting and
                 // losing the focus.
+                let call = event.index.map(|index| Call {
+                    function: self.function(&source, event),
+                    index,
+                    focused: match to {
+                        "FocusGained" => Some(true),
+                        "FocusLost" => Some(false),
+                        _ => None,
+                    },
+                });
+                // The function that is called has the code.
+                let code = if call.is_some() {
+                    String::new()
+                } else {
+                    event.code.clone()
+                };
                 let shared = self
                     .handlers
                     .iter_mut()
                     .find(|h| h.widget == id && h.callback == callback);
 
                 match shared {
-                    Some(handler) => handler.sources.push((source, event.code.clone())),
+                    Some(handler) => {
+                        handler.sources.push((source, code));
+                        handler.calls.extend(call);
+                        handler.always |= event.always;
+                    }
                     None => self.handlers.push(Handler {
                         name,
                         widget: id.to_string(),
                         callback,
                         params,
-                        sources: vec![(source, event.code.clone())],
+                        sources: vec![(source, code)],
+                        calls: call.into_iter().collect(),
+                        always: event.always,
                     }),
                 }
+            } else if event.always || event.index.is_some() {
+                self.function(&source, event);
+                self.say(
+                    Outcome::NotSupported,
+                    format!(
+                        "{id}: event {}: {source} is a function in the handler file, and nothing calls it",
+                        event.name
+                    ),
+                );
             } else {
                 let handler = if event.handler.is_empty() {
                     String::new()
@@ -596,7 +799,8 @@ impl Builder<'_> {
             );
         }
 
-        let set = self.set_properties(&mut record, &widget.properties, matched, &id);
+        let matches = matched.map_or([&[][..]; 2], |m| [m.properties, table.properties]);
+        let set = self.set_properties(&mut record, &widget.properties, matches, &id);
         let handled = self.add_events(&widget.events, matched, &id);
 
         for name in required {
@@ -614,7 +818,8 @@ impl Builder<'_> {
 
         if matched.is_some() {
             let kind = type_name.trim_start_matches("pushrod.").replace('_', " ");
-            let mut line = format!("{id}: {} is a {kind}", widget.class);
+            let article = if kind.starts_with('i') { "an" } else { "a" };
+            let mut line = format!("{id}: {} is {article} {kind}", widget.class);
 
             if !set.is_empty() {
                 line.push_str(&format!(", with {}", set.join(", ")));
@@ -652,17 +857,218 @@ impl Builder<'_> {
         }
     }
 
+    /// Builds the items of a menu, and adds the functions of their events.
+    ///
+    /// # Arguments
+    ///
+    /// * `menus` - The items.
+    /// * `resource` - The menu resource's name, for the report.
+    ///
+    /// # Returns
+    ///
+    /// The items.
+    fn menu_items(&mut self, menus: &[ImportedMenu], resource: &str) -> Vec<MenuItem> {
+        menus
+            .iter()
+            .map(|menu| self.menu_item(menu, resource))
+            .collect()
+    }
+
+    /// Builds one item of a menu, and what it opens.
+    ///
+    /// # Arguments
+    ///
+    /// * `menu` - The item.
+    /// * `resource` - The menu resource's name, for the report.
+    ///
+    /// # Returns
+    ///
+    /// The item.
+    fn menu_item(&mut self, menu: &ImportedMenu, resource: &str) -> MenuItem {
+        let action = identifier(&menu.name, "menu");
+
+        for property in &menu.properties {
+            self.say(
+                Outcome::NotSupported,
+                format!("{action}: {} = {}", property.name, property.value),
+            );
+        }
+
+        self.add_events(&menu.events, None, &action);
+
+        if !menu.items.is_empty() {
+            for (lost, what) in [(menu.disabled, "disabled"), (menu.checked, "checked")] {
+                if lost {
+                    self.say(
+                        Outcome::NotSupported,
+                        format!("{action}: a submenu cannot be {what}"),
+                    );
+                }
+            }
+
+            self.say(
+                Outcome::Brought,
+                format!("{action}: a submenu of the menu {resource}"),
+            );
+
+            return MenuItem::submenu(&menu.label, self.menu_items(&menu.items, resource));
+        }
+
+        if menu.separator {
+            self.say(
+                Outcome::Brought,
+                format!("{action}: a separator of the menu {resource}"),
+            );
+            return MenuItem::Separator;
+        }
+
+        let mut item = MenuItem::command(&menu.label, &action).with_enabled(!menu.disabled);
+
+        if !menu.shortcut.is_empty() {
+            item = item.with_shortcut(&menu.shortcut);
+        }
+
+        if menu.checked {
+            item = item.with_check(true);
+        }
+
+        self.say(
+            Outcome::Brought,
+            format!("{action}: a command of the menu {resource}, with the action {action}"),
+        );
+        item
+    }
+
+    /// Adds the form's menus as menu resources: one for its menu bar, and one for each context
+    /// menu.
+    ///
+    /// # Arguments
+    ///
+    /// * `menus` - The menus.
+    ///
+    /// # Errors
+    ///
+    /// An [`ImportError`] when a resource cannot be added.
+    fn add_menus(&mut self, menus: &[ImportedMenu]) -> Result<(), ImportError> {
+        let (context, bar): (Vec<&ImportedMenu>, Vec<&ImportedMenu>) =
+            menus.iter().partition(|m| m.context);
+
+        if !bar.is_empty() {
+            let base = format!("{}Menu", self.name);
+            let resource = unused_name(self.file, ResourceKind::Menus, &base);
+            let mut items = Vec::new();
+
+            for menu in bar {
+                let item = self.menu_item(menu, &resource);
+
+                // A menu bar shows only menus.
+                items.push(if matches!(item, MenuItem::Command { .. }) {
+                    self.say(
+                        Outcome::Changed,
+                        format!(
+                            "{}: it opened no menu, so it is now the only item of its own",
+                            identifier(&menu.name, "menu")
+                        ),
+                    );
+                    MenuItem::submenu(&menu.label, vec![item])
+                } else {
+                    item
+                });
+            }
+
+            self.add_menu(&resource, MenuResource::new(MenuKind::Bar, items))?;
+            self.say(
+                Outcome::Changed,
+                format!(
+                    "{}: its menu bar is the menu {resource}, which the program adds to the window",
+                    self.name
+                ),
+            );
+        }
+
+        for menu in context {
+            let base = identifier(&menu.name, "ContextMenu");
+            let resource = unused_name(self.file, ResourceKind::Menus, &base);
+            let item = self.menu_item(menu, &resource);
+            let items = match item {
+                MenuItem::Submenu { items, .. } => items,
+                item => vec![item],
+            };
+
+            self.add_menu(&resource, MenuResource::new(MenuKind::Context, items))?;
+            self.say(
+                Outcome::Changed,
+                format!(
+                    "{}: its hidden menu is the context menu {resource}, which the program opens",
+                    self.name
+                ),
+            );
+        }
+
+        Ok(())
+    }
+
+    /// Adds a menu resource.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - Its name, which no other menu has.
+    /// * `menu` - The menu.
+    ///
+    /// # Errors
+    ///
+    /// An [`ImportError`] when it cannot be added.
+    fn add_menu(&mut self, name: &str, menu: MenuResource) -> Result<(), ImportError> {
+        self.file
+            .resources
+            .menus
+            .add(name, menu)
+            .map(|_| ())
+            .map_err(|e| ImportError(e.to_string()))
+    }
+
+    /// Settles the names of the functions, so that none is a handler's, is in the file already, or
+    /// means something to the generated code, and which of them are called.
+    ///
+    /// # Arguments
+    ///
+    /// * `existing` - The functions the handler file has already.
+    /// * `handlers` - Every name a handler of the form's widgets can have.
+    fn name_functions(&mut self, existing: &HashSet<String>, handlers: &HashMap<String, usize>) {
+        let mut used: HashSet<String> = existing.clone();
+        let mut numbers: HashMap<String, usize> = HashMap::new();
+
+        used.insert("bind_properties".to_string());
+
+        for function in &mut self.functions {
+            let base = function.name.clone();
+            let next = numbers.entry(base.clone()).or_insert(2);
+
+            while handlers.contains_key(&function.name)
+                || syn::parse_str::<syn::Ident>(&function.name).is_err()
+                || !used.insert(function.name.clone())
+            {
+                function.name = format!("{base}_{next}");
+                *next += 1;
+            }
+        }
+
+        for call in self.handlers.iter().flat_map(|h| &h.calls) {
+            self.functions[call.function].called = true;
+        }
+    }
+
     /// Takes out the handlers whose name would mean two widgets, or that the form's file already
     /// has, and reports them.
     ///
     /// # Arguments
     ///
     /// * `existing` - The functions the handler file has already.
-    fn check_handlers(&mut self, existing: &HashSet<String>) {
-        if self.handlers.is_empty() {
-            return;
-        }
-
+    ///
+    /// # Returns
+    ///
+    /// Every name a handler of the form's widgets can have, and how many widgets it would mean.
+    fn check_handlers(&mut self, existing: &HashSet<String>) -> HashMap<String, usize> {
         let mut names: HashMap<String, usize> = HashMap::new();
 
         for (id, type_name) in &self.added {
@@ -683,6 +1089,33 @@ impl Builder<'_> {
                 continue;
             };
 
+            // The shared functions it calls have the code.
+            if !handler.calls.is_empty() {
+                self.say(
+                    Outcome::Changed,
+                    format!("{} {why}, so none was added", handler.name),
+                );
+                continue;
+            }
+
+            if handler.always {
+                self.say(
+                    Outcome::Changed,
+                    format!(
+                        "{} {why}, so the original code has a function nothing calls",
+                        handler.name
+                    ),
+                );
+                self.functions
+                    .extend(handler.sources.into_iter().map(|source| Function {
+                        name: form_module(&identifier(&source.0, "handler")),
+                        indexed: false,
+                        called: false,
+                        source,
+                    }));
+                continue;
+            }
+
             self.say(
                 Outcome::Changed,
                 format!(
@@ -697,6 +1130,8 @@ impl Builder<'_> {
                     .filter(|(_, code)| !code.is_empty()),
             );
         }
+
+        names
     }
 }
 
@@ -736,7 +1171,7 @@ pub fn convert(
     let mut count = 0;
 
     for form in forms {
-        count += check_size(form)?;
+        count += check_size(form)? + check_menus(form)?;
     }
 
     if count > MAX_WIDGETS {
@@ -811,6 +1246,10 @@ fn add_form(
         added: Vec::new(),
         handlers: Vec::new(),
         kept: Vec::new(),
+        functions: Vec::new(),
+        shared: HashMap::new(),
+        pictures: HashMap::new(),
+        name: name.clone(),
     };
 
     builder.say(Outcome::Brought, format!("{name}: the form"));
@@ -852,14 +1291,23 @@ fn add_form(
         );
     }
 
-    for property in &form.properties {
+    let mut record = builder.file.objects[root as usize].clone();
+    let set = builder.set_properties(&mut record, &form.properties, [table.form, &[]], &name);
+
+    builder.file.objects[root as usize] = record;
+
+    if !set.is_empty() {
         builder.say(
-            Outcome::NotSupported,
-            format!("{name}: {} = {}", property.name, property.value),
+            Outcome::Brought,
+            format!("{name}: the form's {}", set.join(", ")),
         );
     }
 
     builder.add_events(&form.events, None, &name);
+
+    for change in &form.changes {
+        builder.say(Outcome::Changed, format!("{name}: {change}"));
+    }
 
     for note in &form.notes {
         builder.say(Outcome::NotSupported, format!("{name}: {note}"));
@@ -876,20 +1324,36 @@ fn add_form(
         );
     }
 
-    let code = if builder.handlers.is_empty() && builder.kept.is_empty() {
-        None
-    } else {
-        let source = code_of(id, &name).map_err(ImportError)?;
-        let functions = super::code::functions(&source).ok_or_else(|| {
-            ImportError(format!(
-                "fix the syntax errors in {}.rs, then import again",
-                form_module(&name)
-            ))
-        })?;
+    builder.add_menus(&form.menus)?;
 
-        builder.check_handlers(&functions);
-        Some(handler_text(&source, &builder.handlers, &builder.kept))
-    };
+    if !form.code.is_empty() {
+        builder
+            .kept
+            .push((format!("the rest of {name}"), form.code.clone()));
+    }
+
+    let code =
+        if builder.handlers.is_empty() && builder.functions.is_empty() && builder.kept.is_empty() {
+            None
+        } else {
+            let source = code_of(id, &name).map_err(ImportError)?;
+            let functions = super::code::functions(&source).ok_or_else(|| {
+                ImportError(format!(
+                    "fix the syntax errors in {}.rs, then import again",
+                    form_module(&name)
+                ))
+            })?;
+
+            let names = builder.check_handlers(&functions);
+
+            builder.name_functions(&functions, &names);
+            Some(handler_text(
+                &source,
+                &builder.handlers,
+                &builder.functions,
+                &builder.kept,
+            ))
+        };
 
     Ok(NewForm { name, id, code })
 }

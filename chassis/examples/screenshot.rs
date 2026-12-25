@@ -42,7 +42,8 @@
 //! `--from-struct` shows the New Form from Struct dialog on a fictional model.
 //! `--project-settings` shows the Project Settings dialog of a new project.
 //! `--flatpak` shows the permissions of a new project's Flatpak, in the output panel.
-//! `--import` shows the Import Form dialog on the sample outline.
+//! `--import` shows the Import Form dialog on the sample outline, or on another file of
+//! `examples/chassis/import`.
 //!
 //! `--search` shows the search panel below the editor, as **Ctrl+Shift+F** opens it, with the
 //! results of a search for `contact`.
@@ -81,6 +82,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-project-file-chooser.png --project-settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-package-flatpak.png --flatpak
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-import-vb.png --import vb6/MC.frm
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-settings.png --assistant settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-lower.png --assistant review
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-connect.png --assistant connect
@@ -307,7 +309,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import] [--project-settings] [--flatpak] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
@@ -350,6 +352,11 @@ fn main() -> ExitCode {
         .iter()
         .position(|a| a == "--assistant")
         .map(|i| args.get(i + 1).map_or("", String::as_str));
+    let import = args.iter().position(|a| a == "--import").map(|i| {
+        args.get(i + 1)
+            .filter(|a| !a.starts_with("--"))
+            .map_or("login.form.json", String::as_str)
+    });
     let result = if let Some(step) = tutorial {
         render_tutorial(path, step)
     } else if let Some(dialog) = assistant {
@@ -367,9 +374,9 @@ fn main() -> ExitCode {
     } else if has("--flatpak") {
         use_software_drivers();
         render_command(path, Command::FlatpakPermissions)
-    } else if has("--import") {
+    } else if let Some(file) = import {
         use_software_drivers();
-        render_import(path)
+        render_import(path, file)
     } else if has("--dragging") {
         render_designing(path, designing::dragging)
     } else if has("--layout") {
@@ -957,11 +964,12 @@ fn settle(window: &mut Tutorial<Sdl2Backend>) {
     }
 }
 
-/// Shows the Import Form dialog on the sample outline, chosen in the file chooser, and saves it.
+/// Shows the Import Form dialog on a sample form, chosen in the file chooser, and saves it.
 ///
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
+/// * `file` - The form, in `examples/chassis/import`.
 ///
 /// # Returns
 ///
@@ -970,7 +978,7 @@ fn settle(window: &mut Tutorial<Sdl2Backend>) {
 /// # Errors
 ///
 /// A message if the project, the window, or the file fails.
-fn render_import(path: &str) -> Result<(), String> {
+fn render_import(path: &str, file: &str) -> Result<(), String> {
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
     let root = folder.path().join("club");
 
@@ -980,7 +988,14 @@ fn render_import(path: &str) -> Result<(), String> {
     let mut window = open_window(folder.path())?;
 
     app::set_project(&mut window.state, &mut window.engine, project);
-    window.state.folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/chassis/import");
+
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../examples/chassis/import")
+        .join(file);
+
+    if let Some(folder) = source.parent() {
+        window.state.folder = folder.to_path_buf();
+    }
 
     if let Some(action) = window.state.action(Command::ImportForm) {
         window.engine.trigger_action(action);
@@ -997,7 +1012,7 @@ fn render_import(path: &str) -> Result<(), String> {
         .ok_or("Import Form did not open the file chooser")?;
 
     if let Some(name) = widgets.get_as_mut::<TextField>(parts.name) {
-        name.set_text("login.form.json");
+        name.set_text(&source.file_name().unwrap_or_default().to_string_lossy());
     }
 
     window.engine.dispatch(

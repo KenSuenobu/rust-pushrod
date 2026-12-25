@@ -52,13 +52,18 @@ pub mod dialog;
 pub mod matching;
 pub mod model;
 pub mod outline;
+pub mod pictures;
 pub mod report;
+pub mod vb;
 
 use matching::{CodeOf, Imported, Table};
 use model::ImportedForm;
 
 /// The largest file read, in bytes.
 pub const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
+
+/// The largest file read from beside a form, such as the pictures of a Visual Basic form, in bytes.
+pub const MAX_BESIDE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The most forms a file may have.  Naming a form checks it against every other one, so many forms
 /// with the same name would take very long.
@@ -96,6 +101,9 @@ impl std::fmt::Display for ImportError {
 }
 
 impl std::error::Error for ImportError {}
+
+/// Returns a file beside the one being read, from its name, or why it cannot be read.
+pub type Beside<'a> = dyn Fn(&str) -> Result<Vec<u8>, String> + 'a;
 
 /// Reads one format.
 pub trait Reader: Sync {
@@ -135,10 +143,36 @@ pub trait Reader: Sync {
     ///
     /// An [`ImportError`] saying what is wrong with a damaged file.
     fn read(&self, bytes: &[u8]) -> Result<Vec<ImportedForm>, ImportError>;
+
+    /// Reads a file whose format keeps some of a form in files beside it.  A format that does not
+    /// need not implement this.
+    ///
+    /// # Arguments
+    ///
+    /// * `bytes` - The file.
+    /// * `beside` - Returns a file beside it.  One that is missing goes into the notes; it is no
+    ///   error.
+    ///
+    /// # Returns
+    ///
+    /// The forms in it.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`read`](Self::read).
+    fn read_with(
+        &self,
+        bytes: &[u8],
+        beside: &Beside<'_>,
+    ) -> Result<Vec<ImportedForm>, ImportError> {
+        let _ = beside;
+
+        self.read(bytes)
+    }
 }
 
 /// Every format Chassis reads.
-pub static READERS: &[&dyn Reader] = &[&outline::Outline];
+pub static READERS: &[&dyn Reader] = &[&outline::Outline, &vb::VisualBasic];
 
 /// Finds the reader of a file, from how its name ends.
 ///
@@ -172,6 +206,90 @@ pub fn file_filter() -> String {
         .join(", ")
 }
 
+/// Reads a file, if it is one and is not too large.
+///
+/// # Arguments
+///
+/// * `path` - The file.
+/// * `most` - The most bytes it may have.
+///
+/// # Returns
+///
+/// Its bytes.
+///
+/// # Errors
+///
+/// A message saying why it was not read.
+fn read_bytes(path: &Path, most: u64) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+
+    // Opening a pipe or a device could wait forever.
+    // storage-check: allow (the file comes from where the user chose, outside the project)
+    let kind = std::fs::metadata(path).map_err(|e| e.to_string())?;
+
+    // storage-check: allow (this asks the metadata already read, not the disk)
+    if !kind.is_file() {
+        return Err("it is not a file".to_string());
+    }
+
+    // storage-check: allow (the file comes from where the user chose, outside the project)
+    std::fs::File::open(path)
+        .and_then(|file| file.take(most + 1).read_to_end(&mut bytes))
+        .map_err(|e| e.to_string())?;
+
+    if bytes.len() as u64 > most {
+        return Err(format!("it is larger than {} MB", most / (1024 * 1024)));
+    }
+
+    Ok(bytes)
+}
+
+/// Reads a file in the same folder as another.  The name comes from an untrusted file, so it must
+/// be a plain one: nothing outside the folder is read.
+///
+/// # Arguments
+///
+/// * `path` - The other file.
+/// * `name` - The file's name, compared without regard to case when no file has it exactly.
+///
+/// # Returns
+///
+/// Its bytes.
+///
+/// # Errors
+///
+/// A message saying why it was not read, such as that it is not there.
+fn read_beside(path: &Path, name: &str) -> Result<Vec<u8>, String> {
+    let missing = || "it is not beside the form".to_string();
+
+    if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', ':', '\0']) {
+        return Err(missing());
+    }
+
+    let folder = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    // storage-check: allow (the folder is where the user chose the form, outside the project)
+    let entries = std::fs::read_dir(folder).map_err(|e| e.to_string())?;
+    let mut found = None;
+
+    for entry in entries.flatten() {
+        let entry_name = entry.file_name().to_string_lossy().to_string();
+
+        if entry_name == name {
+            found = Some(entry.path());
+            break;
+        }
+
+        if entry_name.to_lowercase() == name.to_lowercase() {
+            found = Some(entry.path());
+        }
+    }
+
+    read_bytes(&found.ok_or_else(missing)?, MAX_BESIDE_BYTES)
+}
+
 /// Reads the forms of a file.
 ///
 /// # Arguments
@@ -194,30 +312,10 @@ pub fn read_file(path: &Path) -> Result<(&'static dyn Reader, Vec<ImportedForm>)
             file_filter()
         ))
     })?;
-    let mut bytes = Vec::new();
-
-    // Opening a pipe or a device could wait forever.
-    // storage-check: allow (the file comes from where the user chose, outside the project)
-    let kind = std::fs::metadata(path).map_err(|e| named(e.to_string()))?;
-
-    // storage-check: allow (this asks the metadata already read, not the disk)
-    if !kind.is_file() {
-        return Err(named("it is not a file".to_string()));
-    }
-
-    // storage-check: allow (the file comes from where the user chose, outside the project)
-    std::fs::File::open(path)
-        .and_then(|file| file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes))
-        .map_err(|e| named(e.to_string()))?;
-
-    if bytes.len() as u64 > MAX_FILE_BYTES {
-        return Err(named(format!(
-            "it is larger than {} MB",
-            MAX_FILE_BYTES / (1024 * 1024)
-        )));
-    }
-
-    let forms = reader.read(&bytes).map_err(|e| named(e.0))?;
+    let bytes = read_bytes(path, MAX_FILE_BYTES).map_err(named)?;
+    let forms = reader
+        .read_with(&bytes, &|name| read_beside(path, name))
+        .map_err(|e| named(e.0))?;
 
     Ok((reader, forms))
 }

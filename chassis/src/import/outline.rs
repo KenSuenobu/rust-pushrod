@@ -46,19 +46,9 @@
 
 use serde_json::{Map, Value};
 
-use super::matching::{EventMatch, Kind, PropertyMatch, Table, WidgetMatch};
+use super::matching::{PropertyMatch, Table, row, rows};
 use super::model::{ImportedEvent, ImportedForm, ImportedProperty, ImportedValue, ImportedWidget};
 use super::{ImportError, Reader};
-
-/// Shortens a row of a table: a property, or an event.
-macro_rules! rows {
-    ($($from:literal => $to:literal $kind:ident),* $(,)?) => {
-        &[$(PropertyMatch { from: $from, to: $to, kind: Kind::$kind }),*]
-    };
-    ($($from:literal => $to:literal),* $(,)?) => {
-        &[$(EventMatch { from: $from, to: $to }),*]
-    };
-}
 
 /// The properties of a number between two others.
 const RANGE: &[PropertyMatch] = rows![
@@ -68,32 +58,6 @@ const RANGE: &[PropertyMatch] = rows![
     "value" => "value" Number,
     "vertical" => "vertical" Bool,
 ];
-
-/// Makes a row for a widget.
-///
-/// # Arguments
-///
-/// * `from` - The outline's type.
-/// * `to` - The Pushrod type.
-/// * `properties` - Its properties.
-/// * `events` - Its events.
-///
-/// # Returns
-///
-/// The row.
-const fn row(
-    from: &'static str,
-    to: &'static str,
-    properties: &'static [PropertyMatch],
-    events: &'static [EventMatch],
-) -> WidgetMatch {
-    WidgetMatch {
-        from,
-        to,
-        properties,
-        events,
-    }
-}
 
 /// What an outline's names become in Pushrod.
 pub static TABLE: Table = Table {
@@ -172,6 +136,7 @@ pub static TABLE: Table = Table {
         ),
         row("panel", "pushrod.panel", rows![], rows![]),
     ],
+    form: rows![],
     properties: rows![
         "enabled" => "enabled" Bool,
         "visible" => "hidden" Not,
@@ -428,6 +393,8 @@ fn take_events(
         events.push(ImportedEvent {
             handler: take_text(&mut event, "handler")?,
             code: take_text(&mut event, "code")?,
+            index: None,
+            always: false,
             name: name.clone(),
         });
         note_rest(event, &format!("{owner}'s event {name}"), notes);
@@ -526,6 +493,9 @@ fn read_form(value: Value) -> Result<ImportedForm, ImportError> {
         properties: take_properties(&mut object, owner, &mut notes)?,
         events: take_events(&mut object, owner, &mut notes)?,
         widgets: take_widgets(&mut object, "widgets", &mut notes)?,
+        menus: Vec::new(),
+        code: String::new(),
+        changes: Vec::new(),
         notes: Vec::new(),
     };
 

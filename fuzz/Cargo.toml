@@ -62,6 +62,13 @@ test = false
 doc = false
 bench = false
 
+[[bin]]
+name = "import_vb"
+path = "fuzz_targets/import_vb.rs"
+test = false
+doc = false
+bench = false
+
 [[example]]
 name = "seed_corpus"
 path = "examples/seed_corpus.rs"

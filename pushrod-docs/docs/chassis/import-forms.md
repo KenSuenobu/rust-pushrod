@@ -96,9 +96,10 @@ A damaged file is reported and the others are still imported. The project is sav
 
 | Format | Files |
 |---|---|
-| Form outline | `*.form.json` |
+| Visual Basic 3 to 6 | `*.frm`, saved as text: see [Import Visual Basic forms](./import-visual-basic.md) |
+| [Form outline](#form-outlines) | `*.form.json` |
 
-Readers for Visual Basic, Delphi and Lazarus, Qt Designer, and GEM files are planned, and use the same preview, report, and command.
+Readers for Delphi and Lazarus, Qt Designer, and GEM files are planned, and use the same preview, report, and command.
 
 A file may be up to 4 MB, with up to 256 forms and 5000 widgets, up to 32 deep inside each other. A folder may hold up to 1000 files. Links in a folder are not followed, and folders whose names start with a dot are passed over.
 

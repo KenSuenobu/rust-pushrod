@@ -404,6 +404,7 @@ fn original_code_cannot_leave_its_comment() {
         name: "click".to_string(),
         handler: "go\nfn evil() {}".to_string(),
         code: "a\r\nb\rfn evil() {}\nc\u{202E}d\u{0}e */ \\".to_string(),
+        ..ImportedEvent::default()
     }];
 
     let imported = import(&[form(vec![button])]);

@@ -55,6 +55,8 @@ serde_json = { version = "1.0.150", features = ["preserve_order"] }
 toml_edit = "0.25"
 # The columns a line of generated code takes, counted as `rustfmt` does (`src/codegen/format.rs`).
 unicode-width = "0.2"
+# The pictures of imported forms, which become PNG files (`src/import/pictures.rs`).
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png"] }
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
 lsp-types = "0.97"

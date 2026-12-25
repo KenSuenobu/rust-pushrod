@@ -449,8 +449,11 @@ fn show_form(
     }
 
     let extent = cache.get_mut(root).map(|form| {
-        // An imported form has no color of its own: white shows its edges.
-        form.set_color(Color::WHITE);
+        // White shows the edges of a form with no color of its own.
+        if form.get_color().a == 0 {
+            form.set_color(Color::WHITE);
+        }
+
         form.get_size()
     });
 

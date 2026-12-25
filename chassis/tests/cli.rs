@@ -374,7 +374,10 @@ fn import_with_nothing_to_import_changes_nothing() {
     let (code, _, err) = import(&forms);
 
     assert_eq!(code, EXIT_FAILURE);
-    assert!(err.contains("no file to import (*.form.json)"), "{err}");
+    assert!(
+        err.contains("no file to import (*.form.json, *.frm)"),
+        "{err}"
+    );
 
     let damaged = forms.join("b.form.json");
 
