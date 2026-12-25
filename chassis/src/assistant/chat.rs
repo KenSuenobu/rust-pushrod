@@ -240,7 +240,12 @@ enum KeyState {
 
 /// A use of the keychain ended, posted to the UI thread.
 #[derive(Debug)]
-struct KeyChecked(KeyState);
+struct KeyChecked {
+    /// Whether there is a key now.
+    key: KeyState,
+    /// The key was to be removed, so the status bar says whether it was.
+    removing: bool,
+}
 
 /// Something happened in a reply, posted to the UI thread by its worker thread.
 #[derive(Debug)]
@@ -302,8 +307,9 @@ struct Shown {
     problem: Option<String>,
     /// The next words start a new paragraph: a tool was called since the last ones.
     paragraph: bool,
-    /// The turns of the [activity log](activity::Activity) this reply's calls are in.
-    turns: Vec<usize>,
+    /// The turn of the [activity log](activity::Activity) this reply's calls are in; `None` for
+    /// the person's message.
+    turn: Option<usize>,
 }
 
 impl Shown {
@@ -324,7 +330,7 @@ impl Shown {
             status: None,
             problem: None,
             paragraph: false,
-            turns: Vec::new(),
+            turn: None,
         }
     }
 
@@ -383,6 +389,8 @@ fn plain(text: &str) -> Block {
 struct Run {
     /// Its number.
     id: u64,
+    /// The turn of the [activity log](activity::Activity) its calls are in.
+    turn: usize,
     /// Tells its worker thread to stop.
     stop: Arc<Notify>,
 }
@@ -410,6 +418,8 @@ pub struct ChatState {
     aside: Option<&'static str>,
     /// The reply being written.
     run: Option<Run>,
+    /// The reply being written ran a call, so its message stays in the conversation.
+    ran: bool,
     /// How many replies there have been.
     runs: u64,
     /// The list keeps its end in view.
@@ -434,6 +444,7 @@ impl Default for ChatState {
             sent_at: 0,
             aside: None,
             run: None,
+            ran: false,
             runs: 0,
             follow: true,
         }
@@ -486,17 +497,13 @@ impl ChatState {
         self.run.as_ref().is_some_and(|now| now.id == run)
     }
 
-    /// Notes which turn of the activity log a call of the reply being written is in.
+    /// Returns the turn of the activity log the calls of the reply being written are in.
     ///
-    /// # Arguments
+    /// # Returns
     ///
-    /// * `turn` - The turn's position.
-    pub(crate) fn list_turn(&mut self, turn: usize) {
-        if let Some(reply) = self.shown.last_mut()
-            && !reply.turns.contains(&turn)
-        {
-            reply.turns.push(turn);
-        }
+    /// The turn's position; `None` while no reply is being written.
+    pub(crate) fn turn(&self) -> Option<usize> {
+        self.run.as_ref().map(|run| run.turn)
     }
 
     /// Forgets the conversation, and stops the reply being written.  The key stays.
@@ -509,6 +516,7 @@ impl ChatState {
         self.history.clear();
         self.start = None;
         self.sent_at = 0;
+        self.ran = false;
         self.aside = None;
         self.follow = true;
     }
@@ -522,8 +530,11 @@ impl ChatState {
     fn end(&mut self, problem: Option<String>, aside: Option<&'static str>) {
         self.run = None;
 
-        // A message with nothing done for it is as if it was never sent.
-        if self.history.len() == self.sent_at + 1 {
+        // A message with nothing done for it is as if it was never sent.  A call runs before its
+        // round is added to the conversation, so the round may be missing.
+        let ran = std::mem::take(&mut self.ran);
+
+        if !ran && self.history.len() == self.sent_at + 1 {
             self.history.truncate(self.sent_at);
         } else {
             self.aside = aside;
@@ -729,6 +740,8 @@ pub(crate) fn call_started(state: &mut ChassisState, call: &ToolCall) {
         .then(|| tools_code::handler_named(state, &call.arguments))
         .flatten();
 
+    state.assistant.chat.ran = true;
+
     if let Some(reply) = state.assistant.chat.shown.last_mut() {
         reply.status = Some(status_of(&call.name, handler.as_deref()));
         reply.paragraph = true;
@@ -930,14 +943,17 @@ fn spawn(mut worker: Worker, stop: Arc<Notify>) -> std::io::Result<()> {
 /// # Arguments
 ///
 /// * `state` - The application state.
+/// * `removing` - The key is to be removed, so the status bar says whether it was.
 /// * `work` - What to do with it; returns whether there is a key then.
 fn with_keys(
     state: &mut ChassisState,
+    removing: bool,
     work: impl FnOnce(&dyn KeyStore, &str) -> KeyState + Send + 'static,
 ) {
     let chat = &mut state.assistant.chat;
     let (keys, provider) = (chat.keys.clone(), chat.provider.clone());
     let sender = state.assistant.sender.clone();
+    let failed = sender.clone();
 
     chat.key = KeyState::Waiting;
 
@@ -946,11 +962,13 @@ fn with_keys(
         .spawn(move || {
             let key = work(keys.as_ref(), provider.account());
 
-            sender.post(EventTarget::ApplicationOnly, KeyChecked(key));
+            sender.post(EventTarget::ApplicationOnly, KeyChecked { key, removing });
         });
 
     if let Err(error) = started {
-        chat.key = KeyState::Failed(format!("the system keychain can't be used: {error}"));
+        let key = KeyState::Failed(format!("the system keychain can't be used: {error}"));
+
+        failed.post(EventTarget::ApplicationOnly, KeyChecked { key, removing });
     }
 }
 
@@ -969,7 +987,7 @@ pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     }
 
     if state.assistant.chat.key == KeyState::Unread {
-        with_keys(state, |keys, account| match keys.load(account) {
+        with_keys(state, false, |keys, account| match keys.load(account) {
             Ok(Some(key)) => KeyState::Ready(key),
             Ok(None) => KeyState::Missing,
             Err(message) => KeyState::Failed(message),
@@ -1024,15 +1042,17 @@ fn save_key(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     };
 
     field.set_text("");
-    with_keys(state, move |keys, account| match keys.save(account, &key) {
-        Ok(()) => KeyState::Ready(key),
-        Err(message) => KeyState::Failed(message),
+    with_keys(state, false, move |keys, account| {
+        match keys.save(account, &key) {
+            Ok(()) => KeyState::Ready(key),
+            Err(message) => KeyState::Failed(message),
+        }
     });
     refresh(state, ui);
 }
 
 /// Removes the key from the keychain and from memory, stopping the reply being written: the chat
-/// is off until another key is entered.
+/// is off until another key is entered.  The status bar says when it is gone, or why it is not.
 ///
 /// # Arguments
 ///
@@ -1040,11 +1060,11 @@ fn save_key(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 /// * `ui` - The window.
 pub fn remove_key(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     stop(state, ui);
-    with_keys(state, |keys, account| match keys.remove(account) {
+    with_keys(state, true, |keys, account| match keys.remove(account) {
         Ok(()) => KeyState::Missing,
         Err(message) => KeyState::Failed(message),
     });
-    state.message = "The chat's API key was removed".into();
+    state.message = "Removing the chat's API key…".into();
     refresh(state, ui);
 }
 
@@ -1143,7 +1163,7 @@ pub fn send(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     chat.shown.push(Shown::new(Author::Person, &text));
     chat.shown.push(Shown {
         status: Some(THINKING.to_string()),
-        turns: vec![turn],
+        turn: Some(turn),
         ..Shown::new(Author::Assistant, "")
     });
     chat.follow = true;
@@ -1151,6 +1171,7 @@ pub fn send(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     let run = Run {
         id: chat.runs,
+        turn,
         stop: Arc::new(Notify::new()),
     };
     let worker = Worker {
@@ -1171,7 +1192,7 @@ pub fn send(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     if let Err(error) = started {
         chat.end(Some(format!("The reply could not start: {error}")), None);
-        state.assistant.activity.finish();
+        state.assistant.activity.finish(turn);
     }
 
     if let Some(input) = ui.get_mut::<TextArea>(ids.input) {
@@ -1195,18 +1216,13 @@ pub fn stop(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 
     run.stop.notify_one();
 
-    // An MCP client may have a turn of its own under way by now.
-    let turn = state.assistant.activity.turns().len().checked_sub(1);
-    let reply = state.assistant.chat.shown.last();
-
-    if turn.is_some_and(|turn| reply.is_some_and(|reply| reply.turns.contains(&turn))) {
-        state.assistant.activity.stop();
-        state.assistant.activity.finish();
-    }
-
+    state.assistant.activity.stop_reply(run.turn);
     state.assistant.chat.end(
         Some("Stopped.".to_string()),
-        Some("The person stopped your last reply before it was finished."),
+        Some(
+            "The person stopped your last reply before it was finished. Some of its changes may \
+             already be made.",
+        ),
     );
     refresh(state, ui);
 }
@@ -1239,6 +1255,8 @@ fn happened(state: &mut ChassisState, ui: &mut Ui<ChassisState>, happened: &Happ
         }
         What::Round(messages) => chat.history.extend(messages.iter().cloned()),
         What::Ended(ended) => {
+            let turn = chat.turn();
+
             match ended {
                 Ended::Done => chat.end(None, None),
                 Ended::Refused(message) => {
@@ -1252,7 +1270,10 @@ fn happened(state: &mut ChassisState, ui: &mut Ui<ChassisState>, happened: &Happ
                 ),
             }
 
-            state.assistant.activity.finish();
+            if let Some(turn) = turn {
+                state.assistant.activity.finish(turn);
+            }
+
             refresh(state, ui);
             return;
         }
@@ -1318,26 +1339,19 @@ impl Footer {
 ///
 /// The footer.
 fn footer(state: &ChassisState, message: &Shown) -> Footer {
-    let waiting = state.assistant.review.waiting_in(&message.turns);
+    let Some(index) = message.turn else {
+        return Footer::None;
+    };
+    let waiting = state.assistant.review.waiting_in(index);
 
     if waiting > 0 {
         return Footer::Waiting(waiting);
     }
 
-    let turns = || {
-        message
-            .turns
-            .iter()
-            .filter_map(|&turn| state.assistant.activity.turns().get(turn))
-    };
-    let applied: usize = turns().map(activity::Turn::changes).sum();
-
-    if applied > 0 {
-        Footer::Applied(applied)
-    } else if turns().any(activity::Turn::changed) {
-        Footer::Undone
-    } else {
-        Footer::None
+    match state.assistant.activity.turns().get(index) {
+        Some(turn) if turn.changes() > 0 => Footer::Applied(turn.changes()),
+        Some(turn) if turn.changed() => Footer::Undone,
+        _ => Footer::None,
     }
 }
 
@@ -2001,8 +2015,8 @@ pub fn build<S: 'static>(engine: &mut Engine<S>, pane: WidgetId) -> ChatIds {
 /// What a click on a button under a reply asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Asked {
-    /// Take the reply's changes back: the turns to undo.
-    Undo(Vec<usize>),
+    /// Take the reply's changes back: the turn to undo.
+    Undo(usize),
     /// Apply the changes that wait for review.
     Apply,
     /// Discard them.
@@ -2038,7 +2052,7 @@ fn asked(cache: &WidgetCache, state: &ChassisState, clicked: WidgetId) -> Option
     match footer(state, message) {
         Footer::Waiting(_) if second => Some(Asked::Discard),
         Footer::Waiting(_) => Some(Asked::Apply),
-        Footer::Applied(_) => Some(Asked::Undo(message.turns.clone())),
+        Footer::Applied(_) => message.turn.map(Asked::Undo),
         Footer::Undone | Footer::None => None,
     }
 }
@@ -2110,11 +2124,8 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: ChatIds, tabs: WidgetId, 
         };
 
         match asked(ui.widgets(), state, *id) {
-            Some(Asked::Undo(turns)) => {
-                for turn in turns.into_iter().rev() {
-                    activity::undo(state, ui, turn, None);
-                }
-
+            Some(Asked::Undo(turn)) => {
+                activity::undo(state, ui, turn, None);
                 crate::app::refresh(ui, state);
             }
             Some(Asked::Apply) => {
@@ -2142,8 +2153,18 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: ChatIds, tabs: WidgetId, 
     engine.on_custom::<Happened, _>(|state: &mut ChassisState, ui, _source, event| {
         happened(state, ui, event);
     });
-    engine.on_custom::<KeyChecked, _>(|state: &mut ChassisState, ui, _source, KeyChecked(key)| {
-        state.assistant.chat.key = key.clone();
+    engine.on_custom::<KeyChecked, _>(|state: &mut ChassisState, ui, _source, checked| {
+        state.assistant.chat.key = checked.key.clone();
+
+        if checked.removing {
+            state.message = match &checked.key {
+                KeyState::Failed(message) => {
+                    format!("The chat's API key could not be removed: {message}")
+                }
+                _ => "The chat's API key was removed".into(),
+            };
+        }
+
         refresh(state, ui);
 
         if state.assistant.chat.open {

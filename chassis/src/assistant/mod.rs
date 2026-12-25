@@ -608,8 +608,8 @@ pub(crate) fn project_opened(state: &mut ChassisState, host: &mut impl CommandHo
     state.assistant.rules = rules;
     state.assistant.rules_problem = problem.clone();
 
-    if state.assistant.chat.is_replying() {
-        state.assistant.activity.finish();
+    if let Some(turn) = state.assistant.chat.turn() {
+        state.assistant.activity.finish(turn);
     }
 
     state.assistant.chat.clear();
@@ -778,24 +778,24 @@ fn handle_call(state: &mut ChassisState, ui: &mut Ui<ChassisState>, call: &ToolC
 
     // The resource list and reads are how a client looks around; they are not listed.
     if !call.name.starts_with("resources/") {
-        match state
-            .assistant
-            .activity
-            .begin(&call.name, &call.arguments, changes, policy.max_calls)
-        {
-            Ok(turn) => {
-                if policy.keep_log == KeepLog::Off {
-                    state.assistant.activity.forget_earlier();
-                }
+        let (name, arguments, max_calls) = (&call.name, &call.arguments, policy.max_calls);
+        let reply = state.assistant.chat.turn();
+        let activity = &mut state.assistant.activity;
+        // The turn listed last may be a client's while a reply is being written.
+        let listed = match reply.filter(|_| call.chat.is_some()) {
+            Some(turn) => activity.begin_in(turn, name, arguments, changes, max_calls),
+            None => activity
+                .begin(name, arguments, changes, max_calls)
+                .map(|_| ()),
+        };
 
-                if call.chat.is_some() {
-                    state.assistant.chat.list_turn(turn);
-                }
-            }
-            Err(message) => {
-                call.answer(Err(message));
-                return;
-            }
+        if let Err(message) = listed {
+            call.answer(Err(message));
+            return;
+        }
+
+        if policy.keep_log == KeepLog::Off {
+            activity.forget_earlier(reply);
         }
     }
 

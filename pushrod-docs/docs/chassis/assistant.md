@@ -248,7 +248,7 @@ The first time, the chat shows what it would send, and to whom, and asks for a k
 
 The key is kept in your operating system's **keychain**, under the name `pushrod-chassis`: the login keychain on macOS, the Credential Manager on Windows, and the Secret Service (such as GNOME Keyring or KWallet) on Linux. It is never written to the project or to Chassis's settings. Chassis doesn't look in the keychain before you open the chat, and your system may ask you to allow it. If the keychain can't be used, the chat says why and stays off.
 
-**Tools ▸ Assistant ▸ Remove Chat Key** takes the key out of the keychain and turns the chat off.
+**Tools ▸ Assistant ▸ Remove Chat Key** takes the key out of the keychain and turns the chat off. The status bar says when the key is gone, or why it could not be removed.
 
 ### What is sent
 
@@ -269,8 +269,8 @@ Type under the **Context** line and click **Send**, or press **Ctrl+Return** (**
 
 - **Context** names what goes with your message by itself: the open form, and the selected widget, or in the Code tab the handler the caret is in. So *make this wider* works on the selected widget.
 - **The reply appears as it is written**, and says what the assistant is doing, such as `Writing on_ok_button_clicked…`. Chassis keeps working meanwhile: you can go on editing.
-- **Under a reply** is what it changed. With [review](#review-changes-before-applying) on, **Apply** and **Discard** act on the changes that wait. Once they are applied, or with review off, **Undo** takes them back.
-- **Stop** ends the reply. What it already changed stays, with its **Undo**.
+- **Under a reply** is what it changed. With [review](#review-changes-before-applying) on, **Apply** and **Discard** act on all the changes that wait, also those of other replies. Once they are applied, or with review off, each reply has an **Undo** for its own changes. Changes a connected client makes meanwhile are never counted under a reply.
+- **Stop** ends the reply. What it already changed stays, with its **Undo**, and the model is told of the stop with your next message.
 - **Tools ▸ Assistant ▸ New Chat** starts another conversation. Opening another project does too. A conversation isn't saved.
 
 [The assistant settings](#the-assistant-settings) apply to the chat as they do to a client: review, the questions before a deletion, the tools offered, the folders, the commands, and the limits. A change to **Tools offered** is obeyed at once, but the model learns of it with the next **New Chat**. The settings about connecting (the switch, the address, and the token) don't concern the chat, which uses no connection to Chassis. Each message is one turn in the [Assistant panel](#the-assistant-panel) and one undo step, and the status bar says `Assistant: built in` while the chat has a key.
@@ -597,7 +597,7 @@ Make OK the default button                 Undo
 
 - **Form and resource edits** show on the canvas at once, so you see them in place, but each changed widget is washed out and outlined in dots, and the edits stay out of the undo history. A banner over the Designer says how many changes wait, with **Apply** and **Discard**. The panel lists them under *Waiting for review*, one line per call, such as `+ Button  HelpButton  "Help"`, each with a check box.
 - **Handler code** from `set_handler` is not written yet. The panel shows the handler's body before and after.
-- **Apply** records the ticked changes as one undo step, named for the request (`Assistant: add a Help button`), or as one step each with **Group each turn as one undo step** off, then writes the ticked handler code. If you untick a change, Apply takes every held edit back and runs the ticked calls again. Many edits keep the whole file from before them, so one can't be taken out of the middle. A ticked call that needed an unticked one fails, and the status bar says why.
+- **Apply** records the ticked changes of each request as one undo step, named for it (`Assistant: add a Help button`), or as one step each with **Group each turn as one undo step** off, then writes the ticked handler code. If you untick a change, Apply takes every held edit back and runs the ticked calls again. Many edits keep the whole file from before them, so one can't be taken out of the middle. A ticked call that needed an unticked one fails, and the status bar says why.
 - **Discard** takes every held change back. Nothing is recorded.
 
 The assistant gets an answer at once. A held call's result has `"undo_step": null` and `"review": "waiting for the person to apply or discard it in Chassis"`, so it knows the change is not final.

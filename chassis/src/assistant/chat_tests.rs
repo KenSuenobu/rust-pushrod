@@ -18,6 +18,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::super::flow_tests::{Fixture, add_button};
@@ -153,9 +154,9 @@ impl Provider for Script {
     }
 }
 
-/// A place for the key, in memory.
+/// A place for the key, in memory, and whether it is locked, so the key can't be removed.
 #[derive(Debug, Default)]
-struct Keys(Mutex<Option<ApiKey>>);
+struct Keys(Mutex<Option<ApiKey>>, AtomicBool);
 
 impl KeyStore for Keys {
     /// Reads the key.
@@ -195,8 +196,12 @@ impl KeyStore for Keys {
     ///
     /// # Returns
     ///
-    /// `Ok`, always.
+    /// `Ok`, or a message while it is locked.
     fn remove(&self, _account: &str) -> Result<(), String> {
+        if self.1.load(Ordering::Relaxed) {
+            return Err("it is locked".into());
+        }
+
         *self.0.lock().unwrap() = None;
         Ok(())
     }
@@ -220,7 +225,10 @@ impl Chat {
             steps: Mutex::new(steps.into_iter().collect()),
             ..Script::default()
         });
-        let keys = Arc::new(Keys(Mutex::new(key.and_then(ApiKey::new))));
+        let keys = Arc::new(Keys(
+            Mutex::new(key.and_then(ApiKey::new)),
+            AtomicBool::new(false),
+        ));
 
         window.state.assistant.activity.set_client(None);
         window
@@ -275,6 +283,29 @@ impl Chat {
     fn ask(&mut self, text: &str) {
         self.send(text);
         self.until(|state| !state.assistant.chat.is_replying());
+    }
+
+    /// Sends a message whose reply is still being written: the provider waits.
+    fn begin(&mut self, text: &str) {
+        self.send(text);
+        self.until(|state| {
+            let shown = &state.assistant.chat.shown;
+
+            shown.last().is_some_and(|reply| !reply.text.is_empty())
+        });
+    }
+
+    /// Posts a tool call, of the reply being written or of an MCP client, that must succeed.
+    fn call(&mut self, of_reply: bool, name: &str, arguments: Value) {
+        let (mut call, mut answer) = ToolCall::new(name.into(), arguments);
+
+        call.chat = of_reply.then_some(self.window.state.assistant.chat.runs);
+        self.window
+            .engine
+            .sender()
+            .post(EventTarget::ApplicationOnly, call);
+        self.window.settle();
+        answer.try_recv().unwrap().unwrap();
     }
 
     /// Returns what the provider was sent.
@@ -502,6 +533,143 @@ fn changes_wait_for_review_under_their_reply() {
 }
 
 #[test]
+fn apply_credits_each_reply_with_its_own_changes() {
+    let mut chat = Chat::new(
+        Some("sample-key"),
+        [
+            add_help(),
+            Step::Say("I propose a Help button."),
+            Step::Call("", "add_widget", add_button("", "CancelButton", "Cancel")),
+            Step::Say("I propose a Cancel button."),
+        ],
+    );
+
+    chat.window.review(true);
+    chat.ask("Add a Help button");
+    chat.ask("Add a Cancel button");
+
+    let (apply, _) = chat.view();
+
+    chat.window.click(apply);
+
+    let first = |chat: &Chat| {
+        let state = &chat.window.state;
+
+        footer(state, &state.assistant.chat.shown[1])
+    };
+
+    assert_eq!(first(&chat), Footer::Applied(1));
+    assert_eq!(chat.footer(), Footer::Applied(1));
+    assert_eq!(
+        chat.window.last_step().as_deref(),
+        Some("Assistant: Add a Cancel button")
+    );
+
+    let (undo, _) = chat.view();
+
+    chat.window.click(undo);
+    assert!(chat.window.has("HelpButton") && !chat.window.has("CancelButton"));
+    assert_eq!(first(&chat), Footer::Applied(1));
+    assert_eq!(chat.footer(), Footer::Undone);
+}
+
+#[test]
+fn a_clients_changes_stay_out_of_the_reply() {
+    let mut chat = Chat::new(
+        Some("sample-key"),
+        [Step::Wait("Let me", Arc::new(Notify::new()), " see.")],
+    );
+    let ids = chat.ids();
+
+    chat.begin("Add a Help button");
+    // A client changes the form, then the reply looks at it and changes it too.
+    chat.call(
+        false,
+        "add_widget",
+        add_button("add Cancel", "CancelButton", "Cancel"),
+    );
+    chat.call(true, "get_form", json!({}));
+    chat.call(
+        true,
+        "add_widget",
+        add_button("Add a Help button", "HelpButton", "Help"),
+    );
+    chat.call(
+        false,
+        "add_widget",
+        add_button("add Cancel", "OtherButton", "Other"),
+    );
+
+    let turns = chat.window.state.assistant.activity.turns();
+
+    assert_eq!(turns.len(), 2);
+    assert_eq!((turns[0].calls.len(), turns[1].calls.len()), (2, 2));
+    assert_eq!(chat.footer(), Footer::Applied(1));
+
+    // Stop stops the reply, and leaves the client's turn under way.
+    chat.window.click(ids.stop);
+
+    let activity = &chat.window.state.assistant.activity;
+
+    assert!(activity.turns()[0].stopped && !activity.turns()[1].stopped);
+    assert!(activity.can_stop());
+
+    let (undo, _) = chat.view();
+
+    chat.window.click(undo);
+    assert!(!chat.window.has("HelpButton"));
+    assert!(chat.window.has("CancelButton") && chat.window.has("OtherButton"));
+}
+
+#[test]
+fn stop_keeps_a_request_whose_changes_were_made() {
+    let mut chat = Chat::new(
+        Some("sample-key"),
+        [
+            Step::Wait("Let me", Arc::new(Notify::new()), " see."),
+            Step::Say("Wider."),
+        ],
+    );
+    let ids = chat.ids();
+
+    chat.begin("Add a Help button");
+    chat.call(
+        true,
+        "add_widget",
+        add_button("Add a Help button", "HelpButton", "Help"),
+    );
+    chat.window.click(ids.stop);
+    chat.ask("Make it wider");
+
+    let messages = chat.asked()[1].messages.clone();
+    let [Message::User(first), Message::User(second)] = messages.as_slice() else {
+        panic!("{messages:?}");
+    };
+
+    assert!(first.ends_with("Add a Help button"));
+    assert!(second.contains("may already be made"), "{second}");
+}
+
+#[test]
+fn the_status_bar_says_the_key_is_gone_only_once_it_is() {
+    let mut chat = Chat::new(Some("sample-key"), []);
+
+    for (locked, said) in [
+        (
+            true,
+            "The chat's API key could not be removed: it is locked",
+        ),
+        (false, "The chat's API key was removed"),
+    ] {
+        chat.keys.1.store(locked, Ordering::Relaxed);
+        chat.window.run(remove_key);
+        chat.until(|state| state.assistant.chat.key != KeyState::Waiting);
+        assert_eq!(chat.window.state.message, said);
+        assert_eq!(chat.keys.0.lock().unwrap().is_some(), locked);
+    }
+}
+
+#[test]
 fn stop_ends_the_reply_and_refuses_its_late_calls() {
     let mut chat = Chat::new(
         Some("sample-key"),
@@ -512,12 +680,7 @@ fn stop_ends_the_reply_and_refuses_its_late_calls() {
     );
     let ids = chat.ids();
 
-    chat.send("Add a Help button");
-    chat.until(|state| {
-        let shown = &state.assistant.chat.shown;
-
-        shown.last().is_some_and(|reply| !reply.text.is_empty())
-    });
+    chat.begin("Add a Help button");
 
     let run = chat.window.state.assistant.chat.runs;
 

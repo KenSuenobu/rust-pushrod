@@ -24,8 +24,8 @@
 //!   review*, one line per call, such as `+ Button  HelpButton  "Help"`, each with a check box.
 //! * **Handler code** (`set_handler`) is not written yet: the panel shows the handler's body
 //!   before and after.
-//! * **Apply** ([`apply`]) records the ticked changes as one undo step, named for the request,
-//!   such as `Assistant: add a Help button`, then writes the ticked handler code.  With **Group
+//! * **Apply** ([`apply`]) records each turn's ticked changes as one undo step, named for its
+//!   request, such as `Assistant: add a Help button`, then writes the ticked handler code.  With **Group
 //!   each turn as one undo step** off, each ticked change is a step of its own.  With a change
 //!   unticked, it first takes every held edit back, the last first, and runs the ticked calls
 //!   again: many edits keep the whole file from before them, so one can't be taken back from
@@ -142,21 +142,21 @@ impl Review {
         !self.changes.is_empty()
     }
 
-    /// Returns how many of the changes waiting were made in some turns of the activity log.
+    /// Returns how many of the changes waiting were made in a turn of the activity log.
     ///
     /// # Arguments
     ///
-    /// * `turns` - The turns' positions.
+    /// * `turn` - The turn's position.
     ///
     /// # Returns
     ///
     /// The count.
-    pub(crate) fn waiting_in(&self, turns: &[usize]) -> usize {
+    pub(crate) fn waiting_in(&self, turn: usize) -> usize {
         self.changes
             .iter()
             .filter(|change| match &change.kind {
                 ProposedKind::Edits { listed, .. } | ProposedKind::Code { listed, .. } => {
-                    listed.is_some_and(|(turn, _)| turns.contains(&turn))
+                    listed.is_some_and(|(made_in, _)| made_in == turn)
                 }
             })
             .count()
@@ -405,9 +405,9 @@ pub(crate) fn hold_code(
     Ok(json!({ "handler": handler, "review": WAITING }))
 }
 
-/// Applies the changes waiting for review: records the ticked edits as one undo step named
-/// for the request (or each as its own, when turns are not grouped), then writes the ticked
-/// handler code.  With a change unticked, every held
+/// Applies the changes waiting for review: records the ticked edits of each turn as one undo
+/// step named for its request (or each edit as its own, when turns are not grouped), then writes
+/// the ticked handler code.  With a change unticked, every held
 /// edit is first taken back, the last first, and the ticked calls run again.
 ///
 /// # Arguments
@@ -427,10 +427,11 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
     }
 
     let grouped = policy::of(state).group_turns;
-    let mut request = String::new();
-    let mut applied: Applied = Vec::new();
+    // The edits of each turn that proposed some, in the order made: the turn, its request, the
+    // edits, and how many calls made them.  Where turns alternate, a turn has several groups:
+    // edits must be recorded in the order made, or they can't be taken back.
+    let mut groups: Vec<(Option<usize>, String, Applied, usize)> = Vec::new();
     let mut code = Vec::new();
-    let mut calls = 0;
     let mut kept = 0;
 
     for change in changes.into_iter().filter(|change| change.included) {
@@ -453,29 +454,34 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
             ProposedKind::Edits {
                 request: asked,
                 edits,
+                listed,
                 ..
             } => {
-                if request.is_empty() {
-                    request = asked;
-                }
+                let turn = state.assistant.activity.turn_of(&asked, listed);
+                let edits = std::mem::take(&mut *edits.0.borrow_mut());
 
-                applied.extend(edits.0.borrow_mut().drain(..));
-                calls += 1;
+                match groups.last_mut().filter(|group| group.0 == turn) {
+                    Some((_, request, applied, calls)) => {
+                        if request.is_empty() {
+                            *request = asked;
+                        }
+
+                        applied.extend(edits);
+                        *calls += 1;
+                    }
+                    None => groups.push((turn, asked, edits, 1)),
+                }
             }
             ProposedKind::Code { arguments, .. } => code.push(arguments),
         }
     }
 
-    if !applied.is_empty() {
-        activity::record(
-            state,
-            ui,
-            undo_name(&request, "edit"),
-            &request,
-            None,
-            applied,
-            calls,
-        );
+    for (turn, request, applied, calls) in groups {
+        if !applied.is_empty() {
+            let name = undo_name(&request, "edit");
+
+            activity::record_in(state, ui, turn, name, None, applied, calls);
+        }
     }
 
     tools_write::rebuild(state, ui);
