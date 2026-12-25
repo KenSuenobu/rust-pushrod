@@ -20,6 +20,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#322] Chassis's assistant checks, confirmations, and limits are settings with safe defaults, which a project's `assistant.toml` can only tighten [kenji]
 - [#322] Assistants can read files in the project and listed folders with `read_file`, and run listed commands with `build` [kenji]
 - [#320] Chassis has a chat with an assistant in the inspector's Assistant tab, with your own Claude API key kept in the system keychain [kenji]
+- [#927] Chassis imports forms with a preview and a report (File ▸ Import Form…, `chassis import`), and Form ▸ Suggest a Layout puts widgets in rows and columns [kenji]
 - [#488] Applications can opt in to the system's Open and Save dialogs on Windows and macOS (`pushrod-sdl2`) with `Engine::set_file_chooser_style`; Pushrod's chooser stays the default [kenji]
 - [#488] Engine events `FileChooserOpened` and `FileChooserClosed` [kenji]
 - [#958] Chassis builds for the browser (experimental): design forms in a page, with **Try It** in place of **Run** [kenji]

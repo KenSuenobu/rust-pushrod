@@ -57,7 +57,8 @@ On Windows and Linux the command key is **Ctrl**; on macOS it is **Cmd** (the sc
 | Turn snapping off while dragging | | | hold **Alt** | hold **Option** | a widget or palette type is being dragged over the form |
 | Cancel placing a widget | | | **Escape** | **Escape** | a palette type is being dragged, or was clicked and not yet placed ([Placing widgets](./designing-forms.md#placing-widgets)) |
 | Select the parent | | | **Escape** | **Escape** | a widget is selected on the design surface, and nothing is being placed or dragged ([The breadcrumb](./designing-forms.md#the-breadcrumb)) |
-| Column Layout, Row Layout, Form Layout, No Layout | Form | | | | a form is open ([Layout managers](./designing-forms.md#layout-managers)) |
+| Column Layout, Row Layout, Form Layout, No Layout, Suggest a Layout | Form | | | | a form is open ([Layout managers](./designing-forms.md#layout-managers)) |
+| Import Form… | File | | | | a project is open ([Import forms](./import-forms.md)) |
 
 In the **Code** tab, the keys for Cut, Copy, Paste, Delete, and Select All work on the code instead (see [Events and code](./events-and-code.md#undo-and-the-clipboard)).
 

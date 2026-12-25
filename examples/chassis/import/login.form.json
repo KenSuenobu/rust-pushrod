@@ -1,0 +1,41 @@
+{
+  "forms": [
+    {
+      "name": "Login",
+      "width": 320,
+      "height": 224,
+      "widgets": [
+        {
+          "type": "label", "name": "UserLabel",
+          "x": 16, "y": 20, "width": 80, "height": 20,
+          "properties": { "text": "User name" }
+        },
+        {
+          "type": "textfield", "name": "UserName",
+          "x": 104, "y": 16, "width": 200, "height": 26,
+          "properties": { "text": "Jane Doe", "tooltip": "As in your profile" },
+          "events": { "commit": null }
+        },
+        {
+          "type": "checkbox", "name": "Remember",
+          "x": 104, "y": 54, "width": 160, "height": 20,
+          "properties": { "text": "Remember me", "checked": true }
+        },
+        {
+          "type": "clock", "name": "Clock1",
+          "x": 16, "y": 90, "width": 288, "height": 56,
+          "properties": { "interval": 500 },
+          "events": { "tick": { "handler": "clockTick", "code": "refresh()" } }
+        },
+        {
+          "type": "button", "name": "Sign In",
+          "x": 220, "y": 180, "width": 84, "height": 28,
+          "properties": { "text": "Sign in", "icon": "key" },
+          "events": {
+            "click": { "handler": "signInClick", "code": "if user == \"\" then\n  warn(\"Name?\")\nend" }
+          }
+        }
+      ]
+    }
+  ]
+}

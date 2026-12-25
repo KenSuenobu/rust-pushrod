@@ -35,6 +35,8 @@
 //! | Show Grid, Larger Grid, Smaller Grid | | a form is open |
 //! | Bring to Front, Send to Back | | a widget is selected |
 //! | Tab Order, Orphaned Handlers… | | a form is open |
+//! | Column Layout, Row Layout, Form Layout, No Layout, Suggest a Layout | | a form is open |
+//! | New Form from Struct…, Import Form… | | a project is open |
 //! | Preview | Ctrl+R | a form is open |
 //! | Check Accessibility | | a project is open |
 //! | Align Left, Right, Top, Bottom, Centers, Middles; Make Same Width, Height | | two or more widgets are selected ([`snap::arrangeable`](crate::designer::snap::arrangeable)) |
@@ -180,6 +182,9 @@ pub enum Command {
     LayoutRow,
     /// Gives the selected container, or the form, a Form layout.
     LayoutForm,
+    /// Puts the widgets of the selected container, or the form, in rows and columns where they
+    /// already line up.
+    SuggestLayout,
     /// Lines the selected widgets' left edges up.
     AlignLeft,
     /// Lines the selected widgets' right edges up.
@@ -206,6 +211,8 @@ pub enum Command {
     Recipes,
     /// Makes a form from one of the project's structs, chosen in a dialog.
     NewFormFromStruct,
+    /// Imports forms another tool saved, showing what comes across first.
+    ImportForm,
     /// Creates a project from a template: an empty application, a dialog application, or the
     /// contacts sample.
     NewFromTemplate,
@@ -278,11 +285,12 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 60] = [
+    pub const ALL: [Command; 62] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
         Command::NewFormFromStruct,
+        Command::ImportForm,
         Command::Save,
         Command::Quit,
         Command::Undo,
@@ -309,6 +317,7 @@ impl Command {
         Command::LayoutColumn,
         Command::LayoutRow,
         Command::LayoutForm,
+        Command::SuggestLayout,
         Command::AlignLeft,
         Command::AlignRight,
         Command::AlignTop,
@@ -351,6 +360,8 @@ impl Command {
             Command::New => "New",
             Command::Open => "Open",
             Command::NewFormFromStruct => "New Form from Struct…",
+            Command::ImportForm => "Import Form…",
+            Command::SuggestLayout => "Suggest a Layout",
             Command::NewFromTemplate => "New from Template…",
             Command::Save => "Save",
             Command::Quit => "Quit",
@@ -458,6 +469,8 @@ impl Command {
                 return Some(Shortcut::new(RENAME_KEY, Modifiers::empty()));
             }
             Command::NewFormFromStruct
+            | Command::ImportForm
+            | Command::SuggestLayout
             | Command::NewFromTemplate
             | Command::AddForm
             | Command::AddDerivedForm
@@ -620,6 +633,7 @@ impl Command {
             | Command::GenerateCode
             | Command::CheckProject
             | Command::NewFormFromStruct
+            | Command::ImportForm
             | Command::AddForm
             | Command::AddMenu
             | Command::AddString
@@ -645,7 +659,8 @@ impl Command {
             | Command::LayoutNone
             | Command::LayoutColumn
             | Command::LayoutRow
-            | Command::LayoutForm => context.form_open,
+            | Command::LayoutForm
+            | Command::SuggestLayout => context.form_open,
             Command::SelectAll => context.form_open && context.widgets > 0,
             Command::Cut
             | Command::Copy
@@ -716,6 +731,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Item(Open),
                 Recent,
                 Item(NewFormFromStruct),
+                Item(ImportForm),
                 Item(Save),
                 Separator,
                 Item(Quit),
@@ -766,6 +782,7 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Item(LayoutRow),
                 Item(LayoutForm),
                 Item(LayoutNone),
+                Item(SuggestLayout),
                 Separator,
                 Item(AlignLeft),
                 Item(AlignRight),
