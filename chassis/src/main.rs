@@ -16,8 +16,13 @@
 //! subcommand, it runs the command-line generator: `chassis generate [project]` and
 //! `chassis check [project]`.  `chassis --mcp-stdio <project>` opens the project in the window
 //! and serves MCP on standard input and output, for an AI assistant's client.
+//!
+//! In the browser (`wasm32-unknown-emscripten` with the `web` feature) the window is the page's
+//! canvas, and its loop is handed to the browser (see `chassis::web`).  There is no MCP.
 
-use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "emscripten"))]
+use std::path::Path;
+use std::path::PathBuf;
 
 use pushrod::engine::Engine;
 use pushrod::registry::WidgetRegistry;
@@ -43,7 +48,10 @@ fn main() {
         )
     };
 
-    std::process::exit(code);
+    // In the browser, the page goes on once its main loop is set up, so `main` only returns.
+    if cfg!(not(target_os = "emscripten")) || code != chassis::cli::EXIT_OK {
+        std::process::exit(code);
+    }
 }
 
 /// Opens the Chassis window and runs until it is closed.
@@ -69,8 +77,14 @@ fn open_window(mcp_stdio: Option<PathBuf>) -> i32 {
     let mut state = chassis::app::build(&mut engine);
 
     state.settings = settings;
-    // Code intelligence, when rust-analyzer is installed; without it the Code tab works as before.
-    state.intelligence.program = Some(chassis::code::lsp::RUST_ANALYZER.into());
+
+    if chassis::web::BROWSER {
+        state.folder = chassis::web::HOME.into();
+    } else {
+        // Code intelligence, when rust-analyzer is installed; without it the Code tab works as
+        // before.
+        state.intelligence.program = Some(chassis::code::lsp::RUST_ANALYZER.into());
+    }
 
     if mcp_stdio.is_some() {
         // The client's project opens, not the last one.
@@ -79,7 +93,29 @@ fn open_window(mcp_stdio: Option<PathBuf>) -> i32 {
 
     chassis::app::restore_session(&mut state, &mut engine);
 
-    match &mcp_stdio {
+    run_window(engine, window, state, mcp_stdio.as_deref())
+}
+
+/// Runs the window until it is closed, serving MCP as asked.
+///
+/// # Arguments
+///
+/// * `engine` - The engine holding the window.
+/// * `window` - How to open it.
+/// * `state` - The application state.
+/// * `mcp_stdio` - The project served on standard input and output, if any.
+///
+/// # Returns
+///
+/// The exit code, as [`open_window`] returns.
+#[cfg(not(target_os = "emscripten"))]
+fn run_window(
+    mut engine: Engine<chassis::app::ChassisState>,
+    window: WindowSettings,
+    mut state: chassis::app::ChassisState,
+    mcp_stdio: Option<&Path>,
+) -> i32 {
+    match mcp_stdio {
         Some(project) => {
             if let Err(error) = serve_stdio(&mut state, &mut engine, project) {
                 eprintln!("{error}");
@@ -105,6 +141,34 @@ fn open_window(mcp_stdio: Option<PathBuf>) -> i32 {
     }
 }
 
+/// Hands the window to the browser, which draws it for as long as the page is open.
+///
+/// # Arguments
+///
+/// * `engine` - The engine holding the window.
+/// * `window` - How to open it: the page's canvas.
+/// * `state` - The application state.
+/// * `_mcp_stdio` - Not used: a page has no client to serve.
+///
+/// # Returns
+///
+/// The exit code, as [`open_window`] returns; `main` returns at once.
+#[cfg(target_os = "emscripten")]
+fn run_window(
+    engine: Engine<chassis::app::ChassisState>,
+    window: WindowSettings,
+    state: chassis::app::ChassisState,
+    _mcp_stdio: Option<&std::path::Path>,
+) -> i32 {
+    match chassis::web::run(engine, window, state) {
+        Ok(()) => chassis::cli::EXIT_OK,
+        Err(error) => {
+            eprintln!("{error}");
+            chassis::cli::EXIT_FAILURE
+        }
+    }
+}
+
 /// Opens the project of `chassis --mcp-stdio <project>` and serves MCP on standard input and
 /// output.
 ///
@@ -121,6 +185,7 @@ fn open_window(mcp_stdio: Option<PathBuf>) -> i32 {
 /// # Errors
 ///
 /// The message when the project can't be opened or the serving can't start.
+#[cfg(not(target_os = "emscripten"))]
 fn serve_stdio(
     state: &mut chassis::app::ChassisState,
     engine: &mut Engine<chassis::app::ChassisState>,

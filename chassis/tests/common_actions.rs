@@ -24,7 +24,6 @@ use std::time::Instant;
 
 use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
 use chassis::cli::render;
-use chassis::codegen::format_source;
 use chassis::commands::Command;
 use chassis::editor_tabs::EditorTab;
 use chassis::inspector::action_dialog::{A_VALUE, WRITE_IT};
@@ -49,6 +48,10 @@ use pushrod_widgets::list_view::{DEFAULT_ROW_HEIGHT, ListModel, ListView, VecMod
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 use tempfile::TempDir;
+
+mod rustfmt;
+
+use rustfmt::rustfmt;
 
 /// The generated code of the project, as committed.  `CHASSIS_BLESS=1 cargo test -p
 /// pushrod-chassis --test common_actions` rewrites it from the generators.
@@ -288,11 +291,11 @@ fn generated_files_match_the_committed_ones() {
     // As `cargo fmt` leaves them, which Chassis still reads as its own.
     files.push((
         PathBuf::from("src/forms/main_window.rs"),
-        format_source(&main_code()).unwrap(),
+        rustfmt(&main_code()),
     ));
     files.push((
         PathBuf::from("src/forms/settings.rs"),
-        format_source(&settings_code()).unwrap(),
+        rustfmt(&settings_code()),
     ));
     files.push((
         PathBuf::from("src/forms/mod.rs"),

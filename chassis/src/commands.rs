@@ -69,6 +69,8 @@
 //! disables every command's action to match, which also enables and disables the menu items and
 //! tool buttons bound to it.  A disabled action's shortcut does nothing.
 //!
+//! In a browser, **Run** is **Try It**, and the commands [`web::blocked`] names never apply.
+//!
 //! ```mermaid
 //! flowchart LR
 //!     change[Project, form, selection, or history changes] --> context[CommandContext]
@@ -90,6 +92,7 @@ use pushrod::input::{Key, Modifiers};
 use crate::build::backend::Backend;
 use crate::designer::preview::PREVIEW_KEY;
 use crate::designer::snap::Arrange;
+use crate::web;
 use crate::workspace;
 
 /// The key that switches between the Designer and Code tabs, as in Delphi.
@@ -400,6 +403,7 @@ impl Command {
             Command::CopyIdConstant => "Copy ID Constant",
             Command::GenerateCode => "Generate Code",
             Command::CheckProject => "Check Project",
+            Command::Run if web::BROWSER => web::TRY_IT,
             Command::Run => "Run",
             Command::Stop => "Stop",
             Command::BackendSdl2 => Backend::Sdl2.label(),
@@ -574,6 +578,10 @@ impl Command {
     ///
     /// `true` if the command can run now.
     pub fn applies(self, context: &CommandContext) -> bool {
+        if web::BROWSER && web::blocked(self).is_some() {
+            return false;
+        }
+
         if let Some(arrange) = self.arrange() {
             return context.selected && context.arrangeable >= arrange.minimum();
         }
@@ -601,6 +609,8 @@ impl Command {
             | Command::ToggleOutput
             | Command::Quit
             | Command::About => true,
+            // In a browser it tries the open form ([`web::TRY_IT`]).
+            Command::Run if web::BROWSER => context.form_open,
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
             Command::BackendSdl2 | Command::BackendSdl3 => context.project_open && !context.running,

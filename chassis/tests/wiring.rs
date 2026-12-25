@@ -16,6 +16,10 @@ use pushrod::input::{InputEvent, MouseButton};
 use pushrod::registry::WidgetRegistry;
 use tempfile::TempDir;
 
+mod rustfmt;
+
+use rustfmt::rustfmt;
+
 /// The generated code under test, as committed.  `CHASSIS_BLESS=1 cargo test -p pushrod-chassis --test
 /// wiring` rewrites its two files from the generator.
 #[path = "wired/generated/mod.rs"]
@@ -166,7 +170,7 @@ fn written_file_is_formatted_and_has_the_do_not_edit_header() {
     assert!(text.contains("Do not edit"));
     assert!(text.contains("engine.on_click(id, on_ok_button_clicked);"));
     assert!(text.contains("form.widget(ids::main_window::OK_BUTTON)"));
-    assert_eq!(format_source(&text).unwrap(), text);
+    assert_eq!(rustfmt(&text), text);
 }
 
 #[test]

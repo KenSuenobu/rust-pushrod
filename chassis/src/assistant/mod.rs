@@ -110,7 +110,7 @@ use std::sync::{Arc, OnceLock};
 
 use pushrod::cache::WidgetCache;
 use pushrod::engine::{Engine, Sender, Ui};
-use pushrod::widget::WidgetId;
+use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::menu::{Menu, MenuItem};
 use serde_json::Value;
 
@@ -118,6 +118,7 @@ use crate::app::{self, ChassisState};
 use crate::build::BuildEvent;
 use crate::commands::CommandHost;
 use crate::commands::catalog::Catalog;
+use crate::web;
 use activity::Activity;
 use chat::ChatState;
 use policy::{AssistantPolicy, ProjectRules};
@@ -377,13 +378,13 @@ fn endpoint(policy: &AssistantPolicy) -> Endpoint {
 
 /// Returns the **Tools** menu's **Assistant** item, with its submenu: **Allow Connections**,
 /// unchecked, **Connect…**, **Settings…**, **Activity…**, **Chat…**, **New Chat**, and **Remove
-/// Chat Key**.
+/// Chat Key**.  In a browser the item is disabled, and its tooltip says why.
 ///
 /// # Returns
 ///
 /// The item.
 pub fn menu_item() -> MenuItem {
-    MenuItem::new(MENU_TITLE).submenu(
+    let mut assistant = MenuItem::new(MENU_TITLE).submenu(
         Menu::new(MENU_TITLE)
             .item(MenuItem::new(ALLOW_CONNECTIONS).checkable(false))
             .item(MenuItem::new(CONNECT))
@@ -392,7 +393,14 @@ pub fn menu_item() -> MenuItem {
             .item(MenuItem::new(CHAT))
             .item(MenuItem::new(NEW_CHAT))
             .item(MenuItem::new(REMOVE_KEY)),
-    )
+    );
+
+    if web::BROWSER {
+        assistant.set_enabled(false);
+        assistant.set_tooltip(web::ASSISTANT);
+    }
+
+    assistant
 }
 
 /// Returns one of the items in the submenu of the item [`menu_item`] made.

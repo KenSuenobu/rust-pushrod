@@ -2782,6 +2782,58 @@ def chassis_common_actions():
             ("4. OK: short, commented Rust in the form's handler file; the form file is unchanged", e, "one undo step"),
             ("5. The tab tells Chassis's actions from handlers changed in code, which are never overwritten", f, None)]
 
+# ---- Chassis in the browser (docs/ROADMAP_CHASSIS_WEB.md) --------------------------------
+def _web_toolbar(c, hot=False):
+    """The toolbar in a browser: Try It where the desktop has Run."""
+    c.rect(162, 25, 300, 32, fill=PANEL, outline=None)
+    x = 164
+    for t in ["Undo", "Redo", "Try It", "SDL2", "SDL3"]:
+        run = t == "Try It"
+        w = int(c.tw(t, 12)) + (36 if run else 18)
+        pressed = t == "SDL2" or (run and hot)
+        c.button(x, 29, w, 24, "", pressed=pressed)
+        fg = WHITE if pressed else BLACK
+        c.text(x + 9, 32, t, fg, 12)
+        if run: c.tri(x + w - 18, 36, 9, "right", fg)
+        x += w + (10 if t in ("Redo", "Try It") else 4)
+
+@sb("chassis-web", 1)
+def chassis_web_reasons():
+    """What a browser can't do is disabled, and its tooltip says why (#958)."""
+    c, (x0, y0, w, h) = _chassis_window()
+    _web_toolbar(c)
+    _ch_grid(c, x0, y0, w, h); _ch_form(c)
+    c.rect(258, 1, 38, 22, fill=BLACK, outline=None); c.text(264, 3, "Run", WHITE, 13)
+    c.menu(258, 24, 220, [("Try It", "F5", ""), ("Stop", "Shift+F5", "disabled"), ("", "", "sep"),
+                          ("SDL2", "", "check"), ("SDL3", "", "")], hover=1)
+    c.rect(259, 48, 218, 22, fill=WHITE, outline=None); c.text(280, 49, "Stop", MID); c.text(416, 49, "Shift+F5", MID)
+    c.line(264, 91, 267, 94, BLACK, 2); c.line(267, 94, 273, 86, BLACK, 2)
+    c.pointer(330, 58)
+    c.tooltip(342, 82, "Not in a browser: it has no Rust compiler, so no program runs here to stop")
+    return [("In a page: Run is Try It; a command that needs a compiler or another program is disabled, never missing, and says why", c, None)]
+
+@sb("chassis-web", 2)
+def chassis_web_try_it():
+    """Try It: the open form, live, in a dialog over the designer (#958)."""
+    c, (x0, y0, w, h) = _chassis_window()
+    _web_toolbar(c)
+    _ch_grid(c, x0, y0, w, h); _ch_form(c, selected=None, has_code=())
+    W, H = 442, 366
+    x, y = (CW_W - W) // 2, (CW_H - H) // 2
+    c.rect(x, y, W, H, fill=PANEL)
+    c.rect(x, y, W, 26, fill=WHITE); c.ctext(x, y, W, 26, "Try It: ContactDialog", BLACK, 13)
+    fx, fy = x + 1, y + 26
+    for n, (lab, val) in enumerate([("Name:", "Jane Doe"), ("E-mail:", "jane.doe@example.com"), ("Phone:", "555-0100")]):
+        yy = fy + 24 + n * 36
+        c.text(fx + 24, yy + 3, lab, BLACK, 13); c.field(fx + 100, yy, 300, val, caret=8 if n == 0 else None)
+    c.checkbox(fx + 100, fy + 134, "Send me product updates", state="on")
+    c.line(fx + 16, fy + 176, fx + 424, fy + 176, GRAY)
+    c.button(fx + 230, fy + 206, 90, 28, "Cancel"); c.button(fx + 330, fy + 206, 90, 28, "OK", default=True)
+    c.line(x, y + H - 40, x + W, y + H - 40, BLACK)
+    c.text(x + 8, y + H - 30, "Handlers run once the project is built", DARK, 12)
+    c.button(x + W - 88, y + H - 33, 80, 26, "Close")
+    return [("Try It, F5, or Preview: the form with live widgets in the page; Close or Escape puts the designer back", c, None)]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

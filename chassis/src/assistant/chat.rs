@@ -104,6 +104,7 @@ use super::{activity, review, tools_code, tools_read};
 use crate::app::{ChassisState, SHELL_COLOR};
 use crate::designer::selection;
 use crate::inspector::{self, CLOSE_GLYPH, CLOSE_INSET, CLOSE_SIZE, InspectorTab, InspectorTarget};
+use crate::web;
 use crate::workspace::{self, CAPTION_COLOR, CAPTION_H, CAPTION_INSET, CAPTION_SIZE};
 
 /// The pane's heading.
@@ -973,13 +974,20 @@ fn with_keys(
 }
 
 /// Opens the chat over the inspector, showing the inspector's pane if it is collapsed.  The
-/// first time, it looks for the key in the keychain.
+/// first time, it looks for the key in the keychain.  In a browser it stays closed, and the status
+/// bar says why ([`web::ASSISTANT`]).
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
 /// * `ui` - The window.
 pub fn open(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
+    if web::BROWSER {
+        state.message = web::ASSISTANT.to_string();
+        crate::app::refresh_status(ui.widgets(), state);
+        return;
+    }
+
     state.assistant.chat.open = true;
 
     if !workspace::inspector_visible(ui.widgets(), &state.ids.workspace) {

@@ -43,7 +43,9 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+#[cfg(not(target_family = "wasm"))]
+use std::sync::OnceLock;
+use std::sync::{Arc, PoisonError, RwLock};
 
 pub use tree_sitter::Language;
 use tree_sitter::{InputEdit, Node, Parser, Point, Query, QueryCursor, StreamingIterator, Tree};
@@ -240,23 +242,49 @@ type Registry = RwLock<HashMap<String, Arc<LanguageConfig>>>;
 /// # Returns
 ///
 /// The registry.
+#[cfg(not(target_family = "wasm"))]
 fn registry() -> &'static Registry {
     static REGISTRY: OnceLock<Registry> = OnceLock::new();
 
-    REGISTRY.get_or_init(|| {
-        let mut languages = HashMap::new();
+    REGISTRY.get_or_init(built_in)
+}
 
-        match LanguageConfig::new(tree_sitter_rust::LANGUAGE.into(), RUST_HIGHLIGHTS) {
-            Ok(rust) => {
-                languages.insert(RUST.to_string(), Arc::new(rust));
-            }
-            // The query ships with the crate and is tested; this guards against a grammar
-            // update that renames a node, leaving Rust as plain text.
-            Err(error) => log_warning(&format!("The built-in Rust language failed: {error}")),
+/// Returns the registry of languages, creating it with the built-in Rust language.  In a browser
+/// a tree-sitter grammar can't be shared between threads, so the registry belongs to the thread,
+/// which is the page's only one.
+///
+/// # Returns
+///
+/// The registry.
+#[cfg(target_family = "wasm")]
+fn registry() -> &'static Registry {
+    thread_local! {
+        static REGISTRY: &'static Registry = Box::leak(Box::new(built_in()));
+    }
+
+    REGISTRY.with(|registry| *registry)
+}
+
+/// Makes a registry that holds the built-in Rust language.
+///
+/// # Returns
+///
+/// The registry.
+// A grammar isn't `Send` on WebAssembly, where the registry belongs to one thread.
+#[cfg_attr(target_family = "wasm", allow(clippy::arc_with_non_send_sync))]
+fn built_in() -> Registry {
+    let mut languages = HashMap::new();
+
+    match LanguageConfig::new(tree_sitter_rust::LANGUAGE.into(), RUST_HIGHLIGHTS) {
+        Ok(rust) => {
+            languages.insert(RUST.to_string(), Arc::new(rust));
         }
+        // The query ships with the crate and is tested; this guards against a grammar
+        // update that renames a node, leaving Rust as plain text.
+        Err(error) => log_warning(&format!("The built-in Rust language failed: {error}")),
+    }
 
-        RwLock::new(languages)
-    })
+    RwLock::new(languages)
 }
 
 /// Logs a warning when the view (and so the `log` crate) is built in.
@@ -307,6 +335,7 @@ fn log_warning(message: &str) {
 /// assert_eq!(spans.len(), 1);
 /// assert_eq!(spans[0].kind, HighlightKind::Comment);
 /// ```
+#[cfg_attr(target_family = "wasm", allow(clippy::arc_with_non_send_sync))]
 pub fn register_language(
     name: &str,
     grammar: Language,

@@ -170,6 +170,7 @@ use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
 use crate::resource_commands::{self, NameRequest};
 use crate::search::{self, SearchPanelIds, SearchState};
 use crate::settings::{self, ProjectSettings, Settings};
+use crate::web;
 use crate::workspace::{self, WorkspaceIds};
 
 /// The window's title.
@@ -699,6 +700,14 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
                 action.group = Some(backends);
             }
 
+            if web::BROWSER {
+                if let Some(reason) = web::blocked(command) {
+                    action = action.tooltip(reason);
+                } else if command == Command::Run {
+                    action = action.tooltip(web::TRY_IT_TOOLTIP);
+                }
+            }
+
             if command == Command::Run {
                 crate::assets::install();
                 action = action.icon(RUN_ICON);
@@ -1225,7 +1234,13 @@ fn add_palette(
     let mut palette = CommandPalette::new(engine.actions()).top(BAR_HEIGHT as i32);
 
     for &(command, action) in actions {
-        palette.set_category(action, command.category());
+        let category = if web::BROWSER && web::blocked(command).is_some() {
+            web::UNAVAILABLE
+        } else {
+            command.category()
+        };
+
+        palette.set_category(action, category);
     }
 
     palette.set_layout_params(LayoutParams {
@@ -1458,6 +1473,11 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
         Command::CheckAccessibility => {
             state.last_command = Some(command);
             checks_panel::open(state, ui);
+        }
+        // A page has no compiler and no second window, so both show the form in the page.
+        Command::Run | Command::Preview if web::BROWSER => {
+            state.last_command = Some(command);
+            preview::open_in_page(state, ui);
         }
         Command::Run => {
             state.last_command = Some(command);
