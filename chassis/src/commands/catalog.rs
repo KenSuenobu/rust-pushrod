@@ -1157,6 +1157,8 @@ fn describe(command: Command) -> &'static str {
         Command::BackendSdl2 => "Chooses SDL2 as the project's backend.",
         Command::BackendSdl3 => "Chooses SDL3 as the project's backend.",
         Command::ProjectSettings => "Opens the project's settings, such as its file chooser.",
+        Command::PackageFlatpak => "Saves the project and packages it as a Flatpak, for Linux.",
+        Command::FlatpakPermissions => "Lists the Flatpak's permissions, and why each is there.",
         Command::About => "Shows what Chassis is.",
     }
 }

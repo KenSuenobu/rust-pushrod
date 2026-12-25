@@ -547,6 +547,90 @@ jobs:
           path: web-chassis/
           if-no-files-found: error
 
+  flatpak:
+    # Packages a Chassis sample project as a Flatpak (issue #490), validates its metadata, and
+    # opens a file in the home folder with the installed application's file chooser. See
+    # pushrod-docs/docs/chassis/packaging-for-linux.md.
+    name: Flatpak of a Chassis project (Ubuntu)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SDL2, Flatpak, the validators, and what drives the window
+        run: >-
+          sudo apt-get update && sudo apt-get install -y
+          libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+          flatpak flatpak-builder appstream desktop-file-utils
+          xvfb xauth dbus-x11 xdotool imagemagick
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Install flatpak-cargo-generator
+        env:
+          TOOLS: https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/41c20aa10819cdb2a4f3ca171758a96d1955c018
+        run: |
+          python3 -m pip install aiohttp tomlkit
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/flatpak-cargo-generator.py" "$TOOLS/cargo/flatpak-cargo-generator.py"
+          chmod +x "$RUNNER_TEMP/bin/flatpak-cargo-generator.py"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Make the sample project
+        run: cargo run -p pushrod-chassis --example flatpak_sample -- "$RUNNER_TEMP/notes"
+      - name: Package it
+        run: cargo run -p pushrod-chassis --bin chassis -- package flatpak "$RUNNER_TEMP/notes"
+      - name: Validate the AppStream metadata and the desktop entry
+        run: |
+          appstreamcli validate "$RUNNER_TEMP/notes/packaging/flatpak/com.example.notes.metainfo.xml"
+          desktop-file-validate "$RUNNER_TEMP/notes/packaging/flatpak/com.example.notes.desktop"
+      - name: Keep the bundle, for the Fedora job
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-sample
+          path: ${{ runner.temp }}/notes/target/flatpak/com.example.notes.flatpak
+          if-no-files-found: error
+      - name: Install it, and open a file in the home folder
+        run: >-
+          xvfb-run -a dbus-run-session -- scripts/check_flatpak.sh
+          "$RUNNER_TEMP/notes/target/flatpak/com.example.notes.flatpak" com.example.notes
+      - name: Upload a picture of the window
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-check-ubuntu
+          path: flatpak-check.png
+          if-no-files-found: ignore
+
+  flatpak-fedora:
+    # The bundle the `flatpak` job built, installed and used on Fedora.
+    name: Flatpak of a Chassis project (Fedora)
+    needs: flatpak
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: fedora:latest
+      # Flatpak makes a sandbox of its own inside the container.
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Flatpak, and what drives the window
+        run: dnf install -y flatpak xorg-x11-server-Xvfb xauth dbus-daemon xdotool ImageMagick
+      - uses: actions/download-artifact@v8
+        with:
+          name: flatpak-sample
+      - name: Install it, and open a file in the home folder
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          xvfb-run -a dbus-run-session -- scripts/check_flatpak.sh com.example.notes.flatpak com.example.notes
+      - name: Upload a picture of the window
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatpak-check-fedora
+          path: flatpak-check.png
+          if-no-files-found: ignore
+
   sample-data:
     name: Sample data (no real e-mail addresses or home paths)
     runs-on: ubuntu-24.04

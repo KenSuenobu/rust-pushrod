@@ -17,6 +17,7 @@
 //! Handler files are the developer's.  Chassis reads them with tree-sitter and reports the
 //! functions it finds, so the model always reflects the code as it is, never a cached copy.
 
+use std::collections::HashSet;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
@@ -192,6 +193,49 @@ pub fn first_use(source: &str, names: &[String]) -> Option<(String, usize)> {
     }
 
     None
+}
+
+/// Collects every name Rust source uses: variables, functions, methods, fields, and types.
+/// Comments and strings do not count.
+///
+/// # Arguments
+///
+/// * `source` - The Rust source text.
+///
+/// # Returns
+///
+/// The names; empty if the parser cannot be set up.
+pub(crate) fn names_used(source: &str) -> HashSet<String> {
+    let mut parser = Parser::new();
+    let mut names = HashSet::new();
+
+    if parser
+        .set_language(&tree_sitter_rust::LANGUAGE.into())
+        .is_err()
+    {
+        return names;
+    }
+
+    let Some(tree) = parser.parse(source, None) else {
+        return names;
+    };
+    let mut stack = vec![tree.root_node()];
+
+    while let Some(node) = stack.pop() {
+        if matches!(
+            node.kind(),
+            "identifier" | "field_identifier" | "type_identifier"
+        ) && let Some(text) = source.get(node.byte_range())
+        {
+            names.insert(text.to_string());
+        }
+
+        let mut cursor = node.walk();
+
+        stack.extend(node.children(&mut cursor));
+    }
+
+    names
 }
 
 /// Lists the top-level functions of Rust source.

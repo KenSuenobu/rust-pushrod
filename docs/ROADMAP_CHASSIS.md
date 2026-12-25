@@ -1671,6 +1671,8 @@ CI and golden screenshots, documentation, the sample project, packaging.
 
 *Issue [#490](https://github.com/KenSuenobu/rust-pushrod/issues/490) · Chassis v2*
 
+**Status:** done (#490). `chassis/src/package/` works out the permissions and writes the manifest, the `.desktop` file, the AppStream metadata, and the icon to `packaging/flatpak/`; `chassis/src/project/settings.rs` holds the settings of `[package.metadata.chassis.flatpak]` (`Project::set_filesystem`), and `chassis/src/project_settings.rs` the dialog. **Project ▸ Package as Flatpak** and `chassis package flatpak` build the bundle; **Project ▸ Check Flatpak Permissions** and `chassis doctor` are the doctor check. Tests: `chassis/tests/flatpak.rs`, `chassis/tests/project_settings.rs`, and the `flatpak` and `flatpak-fedora` CI jobs (`scripts/check_flatpak.sh`). Docs: `pushrod-docs/docs/chassis/packaging-for-linux.md`.
+
 **Problem Statement.** On Linux, desktop apps usually ship as Flatpak, which runs them sandboxed. Pushrod's file chooser runs inside the app, so it needs a static filesystem permission to see the user's files. Flatpak's guidance is to limit static access, and stores flag broad access. Developers using Chassis shouldn't have to work this out themselves.
 
 **Solution / Scope.**

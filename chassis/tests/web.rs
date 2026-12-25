@@ -306,6 +306,7 @@ fn what_a_page_cannot_do_is_disabled_and_says_why() {
 
     assert!(web::blocked(Command::Stop).is_some());
     assert!(web::blocked(Command::Quit).is_some());
+    assert!(web::blocked(Command::PackageFlatpak).is_some());
 }
 
 #[test]

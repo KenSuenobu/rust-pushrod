@@ -35,6 +35,7 @@ A command that can't work in a page is disabled, never missing, and its tooltip 
 |---|---|
 | **Run** (F5) | Becomes **Try It**: the form in the page, without its handlers. |
 | **Stop** | Disabled: no program runs here. |
+| **Package as Flatpak** | Disabled: a page can't start the programs that build it. |
 | **Quit** | Disabled: close the tab instead. |
 | **SDL2** and **SDL3** | Still chosen here. The choice is kept in the project's `Cargo.toml`, for when it is built. |
 | **Tools ▸ Assistant** | Disabled: a page can't let other programs connect, and has no keychain for an API key. The inspector's **Assistant** tab stays closed and says so in the status bar. |

@@ -860,7 +860,7 @@ fn dos_time(time: SystemTime) -> (u16, u16) {
 /// # Returns
 ///
 /// `(year, month, day)`, with months and days counted from 1.
-fn civil_date(days: i64) -> (i64, u32, u32) {
+pub(crate) fn civil_date(days: i64) -> (i64, u32, u32) {
     // Howard Hinnant's days-to-civil algorithm, with eras of 400 years from 0000-03-01.
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

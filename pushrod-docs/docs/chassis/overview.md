@@ -23,6 +23,7 @@ New to Chassis? Follow the [tutorial](./getting-started.md#tutorial-build-a-page
 | [The inspector](./inspector.md) | Properties, names, and behavior |
 | [Events and code](./events-and-code.md) | Handlers and the Code tab |
 | [The code editor](./code-editor.md) | The editor's keys, find, and highlighting |
+| [Packaging for Linux (Flatpak)](./packaging-for-linux.md) | One file that installs on any Linux desktop; which of the user's files it may see |
 | [Chassis in the browser](./in-the-browser.md) | The experimental web build: what works in a page, and what differs |
 
 ## Installing Chassis
@@ -72,7 +73,7 @@ From a clone of the repository, run it with Cargo instead:
 cargo run -p pushrod-chassis
 ```
 
-With a subcommand, `chassis` runs the command-line generator instead (`chassis generate`, `chassis check`, and `chassis import`; see [Projects and resources](./projects-and-resources.md)).
+With a subcommand, `chassis` runs the command-line generator instead (`chassis generate`, `chassis check`, and `chassis import`; see [Projects and resources](./projects-and-resources.md); and `chassis doctor` and `chassis package flatpak`; see [Packaging for Linux](./packaging-for-linux.md#command-line)).
 
 ## The window
 
@@ -245,7 +246,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Delete, Duplicate, Select All, [Find in Project…](#find-in-project) |
 | **View** | Toggle Inspector, Toggle Output, Switch Tab, Show Grid, Larger Grid, Smaller Grid, Preview Language ▸ (see [Languages](./projects-and-resources.md#languages)), Editor Theme ▸ (see [Editor themes](./events-and-code.md#editor-themes)) |
 | **Form** | Bring to Front, Send to Back, Tab Order, Preview, [Check Accessibility](./designing-forms.md#accessibility-and-usability-checks), Column Layout, Row Layout, Form Layout, No Layout, [Suggest a Layout](./import-forms.md#suggest-a-layout), Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
-| **Project** | Generate Code, Check Project, Project Settings… (see [File chooser](./projects-and-resources.md#file-chooser)) |
+| **Project** | Generate Code, Check Project, Project Settings… (see [File chooser](./projects-and-resources.md#file-chooser)), Package as Flatpak, Check Flatpak Permissions (see [Packaging for Linux](./packaging-for-linux.md)) |
 | **Run** | Run, Stop |
 | **Tools** | Assistant ▸ Allow Connections, Connect…, Activity…, Settings… (see [Working with an AI assistant](./assistant.md#letting-an-assistant-connect)), and Chat…, New Chat, Remove Chat Key (see [Chatting inside Chassis](./assistant.md#chatting-inside-chassis)) |
 | **Help** | About Chassis |

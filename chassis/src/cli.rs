@@ -34,6 +34,10 @@
 //! of every such file in a folder, to the project, saves it, and prints the
 //! [report](crate::import::report) of what came across.
 //!
+//! `chassis package flatpak [project]` packages the project as a
+//! [Flatpak](crate::package::flatpak), and `chassis doctor [project]` lists the Flatpak's
+//! permissions and why each is there, writing nothing.
+//!
 //! `chassis --mcp-stdio <project>` opens the project in the Chassis window and serves MCP on
 //! standard input and output, for an AI assistant's client that launches Chassis itself (see
 //! [`assistant`](crate::assistant)).  The `chassis` command handles it, since it opens the
@@ -48,7 +52,7 @@ use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use pushrod::form::codegen::generate_ids;
 use pushrod::registry::WidgetRegistry;
 
@@ -56,6 +60,7 @@ use crate::codegen::wiring::{match_checks, match_handlers, wiring_path};
 use crate::codegen::{format_source, write_generated};
 use crate::designer::{checks, from_struct};
 use crate::import::{ImportError, import_file};
+use crate::package::flatpak::{self, Flatpak};
 use crate::project::io::{handler_stub_text, save_project_with_code};
 use crate::project::{CodeEdit, Project, ProjectError, form_module};
 
@@ -116,6 +121,24 @@ pub enum Command {
         #[arg(default_value = ".")]
         project: PathBuf,
     },
+    /// Lists the permissions of the project's Flatpak and why each is there, and what to look at
+    /// before publishing.
+    Doctor {
+        /// The project directory, where `Cargo.toml` is.
+        #[arg(default_value = ".")]
+        project: PathBuf,
+    },
+    /// Packages the project for its users.
+    Package {
+        /// What to build.
+        format: PackageFormat,
+        /// The project directory, where `Cargo.toml` is.
+        #[arg(default_value = ".")]
+        project: PathBuf,
+        /// Writes the packaging files, and builds nothing.
+        #[arg(long)]
+        files_only: bool,
+    },
     /// Imports the forms of a file another tool saved, or of every such file in a folder, and
     /// reports what came across.
     Import {
@@ -125,6 +148,13 @@ pub enum Command {
         #[arg(default_value = ".")]
         project: PathBuf,
     },
+}
+
+/// What `chassis package` builds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum PackageFormat {
+    /// A Flatpak, for Linux.
+    Flatpak,
 }
 
 /// The kind of a problem found by [`check`].
@@ -593,6 +623,132 @@ fn import(
     }
 }
 
+/// Prints a Flatpak's permissions, and its warnings with the errors.
+///
+/// # Arguments
+///
+/// * `flatpak` - The Flatpak.
+/// * `out` - Where the permissions go.
+/// * `err` - Where the warnings go.
+fn print_report(flatpak: &Flatpak, out: &mut dyn Write, err: &mut dyn Write) {
+    for (line, warning) in flatpak.report() {
+        let _ = if warning {
+            writeln!(err, "{line}")
+        } else {
+            writeln!(out, "{line}")
+        };
+    }
+}
+
+/// Lists the permissions of a project's Flatpak, writing nothing to the project.
+///
+/// # Arguments
+///
+/// * `project` - The project.
+/// * `out` - Where the permissions go.
+/// * `err` - Where warnings and errors go.
+///
+/// # Returns
+///
+/// The exit code: [`EXIT_OK`], also with warnings, or [`EXIT_PROBLEMS`] when the project cannot
+/// be packaged as it is.
+fn doctor(project: &Project, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    match flatpak::prepare(project) {
+        Ok(flatpak) => {
+            print_report(&flatpak, out, err);
+            EXIT_OK
+        }
+        Err(e) => {
+            let _ = writeln!(err, "{e}");
+            EXIT_PROBLEMS
+        }
+    }
+}
+
+/// Packages a project as a Flatpak.  The programs that build it print to the terminal.
+///
+/// # Arguments
+///
+/// * `project` - The project.
+/// * `files_only` - Whether to stop once the packaging files are written.
+/// * `out` - Where the permissions and the progress go.
+/// * `err` - Where warnings and errors go.
+///
+/// # Returns
+///
+/// The exit code: [`EXIT_OK`], or [`EXIT_FAILURE`] when the project cannot be packaged as it is or
+/// a program fails.
+fn package_flatpak(
+    project: &Project,
+    files_only: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> i32 {
+    let ready = flatpak::prepare(project)
+        .and_then(|flatpak| flatpak.write(project).map(|written| (flatpak, written)));
+    let (flatpak, written) = match ready {
+        Ok(ready) => ready,
+        Err(e) => {
+            let _ = writeln!(err, "{e}");
+            return EXIT_FAILURE;
+        }
+    };
+
+    print_report(&flatpak, out, err);
+
+    for file in written {
+        let _ = writeln!(out, "wrote {}", file.display());
+    }
+
+    if files_only {
+        return EXIT_OK;
+    }
+
+    for step in flatpak.steps() {
+        let _ = writeln!(out, "{step}");
+        let _ = out.flush();
+        let status = std::process::Command::new(&step.program)
+            .args(&step.arguments)
+            .current_dir(project.root())
+            .status();
+
+        match status {
+            Ok(status) if status.success() => {}
+            Ok(_) => {
+                let _ = writeln!(err, "{} failed", step.program);
+                return EXIT_FAILURE;
+            }
+            Err(error) => {
+                let _ = writeln!(err, "{}", step.not_started(&error));
+                return EXIT_FAILURE;
+            }
+        }
+    }
+
+    let _ = writeln!(out, "built {}", flatpak.bundle().display());
+
+    EXIT_OK
+}
+
+/// What a subcommand does with the project once it is loaded.
+enum Task {
+    /// Regenerates the code.
+    Generate,
+    /// Reports what is wrong.
+    Check,
+    /// Imports the forms of a file or folder.
+    Import(PathBuf),
+    /// Lists the Flatpak's permissions.
+    Doctor,
+    /// Packages the project; only writes the files when `files_only`.
+    Package {
+        /// What to build.
+        format: PackageFormat,
+        /// Whether to build nothing.
+        files_only: bool,
+    },
+}
+
 /// Runs the command line.
 ///
 /// # Arguments
@@ -605,7 +761,7 @@ fn import(
 /// # Returns
 ///
 /// The exit code: [`EXIT_OK`], [`EXIT_PROBLEMS`] (`check` found problems, or `import` could
-/// not read some files), or [`EXIT_FAILURE`]
+/// not read some files, or `doctor` found the project cannot be packaged), or [`EXIT_FAILURE`]
 /// (bad arguments, or the project could not be loaded or written).  `--help` prints to `out`
 /// and returns [`EXIT_OK`].
 pub fn run<I, T>(
@@ -629,10 +785,16 @@ where
             return EXIT_FAILURE;
         }
     };
-    let (dir, checking, source) = match cli.command {
-        Some(Command::Generate { project }) => (project, false, None),
-        Some(Command::Check { project }) => (project, true, None),
-        Some(Command::Import { source, project }) => (project, false, Some(source)),
+    let (dir, task) = match cli.command {
+        Some(Command::Generate { project }) => (project, Task::Generate),
+        Some(Command::Check { project }) => (project, Task::Check),
+        Some(Command::Import { source, project }) => (project, Task::Import(source)),
+        Some(Command::Doctor { project }) => (project, Task::Doctor),
+        Some(Command::Package {
+            format,
+            project,
+            files_only,
+        }) => (project, Task::Package { format, files_only }),
         None if cli.mcp_stdio.is_some() => {
             let _ = writeln!(
                 err,
@@ -643,8 +805,8 @@ where
         None => {
             let _ = writeln!(
                 err,
-                "chassis: name a subcommand (generate, check, or import), or --mcp-stdio <project>; \
-                 see chassis --help"
+                "chassis: name a subcommand (generate, check, import, doctor, or package), or \
+                 --mcp-stdio <project>; see chassis --help"
             );
             return EXIT_FAILURE;
         }
@@ -657,11 +819,17 @@ where
         }
     };
 
-    if let Some(source) = source {
-        return import(&mut project, &source, registry, out, err);
+    match task {
+        Task::Import(source) => return import(&mut project, &source, registry, out, err),
+        Task::Doctor => return doctor(&project, out, err),
+        Task::Package {
+            format: PackageFormat::Flatpak,
+            files_only,
+        } => return package_flatpak(&project, files_only, out, err),
+        Task::Generate | Task::Check => {}
     }
 
-    if checking {
+    if matches!(task, Task::Check) {
         let problems = check(&project, registry);
 
         for p in &problems {

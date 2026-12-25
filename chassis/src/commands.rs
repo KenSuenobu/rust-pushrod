@@ -254,6 +254,10 @@ pub enum Command {
     /// Opens the project's settings, such as which file chooser its application shows
     /// ([`project_settings`](crate::project_settings)).
     ProjectSettings,
+    /// Packages the project as a Flatpak ([`flatpak`](crate::package::flatpak)).
+    PackageFlatpak,
+    /// Lists the permissions of the project's Flatpak, and why each is there.
+    FlatpakPermissions,
     /// Shows what Chassis is.
     About,
 }
@@ -288,7 +292,7 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 63] = [
+    pub const ALL: [Command; 65] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
@@ -351,6 +355,8 @@ impl Command {
         Command::BackendSdl2,
         Command::BackendSdl3,
         Command::ProjectSettings,
+        Command::PackageFlatpak,
+        Command::FlatpakPermissions,
         Command::About,
     ];
 
@@ -424,6 +430,8 @@ impl Command {
             Command::BackendSdl2 => Backend::Sdl2.label(),
             Command::BackendSdl3 => Backend::Sdl3.label(),
             Command::ProjectSettings => "Project Settings…",
+            Command::PackageFlatpak => "Package as Flatpak",
+            Command::FlatpakPermissions => "Check Flatpak Permissions",
             Command::About => "About Chassis",
         }
     }
@@ -516,6 +524,8 @@ impl Command {
             | Command::BackendSdl2
             | Command::BackendSdl3
             | Command::ProjectSettings
+            | Command::PackageFlatpak
+            | Command::FlatpakPermissions
             | Command::About => return None,
         };
 
@@ -632,9 +642,11 @@ impl Command {
             Command::Run if web::BROWSER => context.form_open,
             Command::Run => context.project_open && !context.running,
             Command::Stop => context.running,
-            Command::BackendSdl2 | Command::BackendSdl3 | Command::ProjectSettings => {
-                context.project_open && !context.running
-            }
+            Command::BackendSdl2
+            | Command::BackendSdl3
+            | Command::ProjectSettings
+            | Command::PackageFlatpak
+            | Command::FlatpakPermissions => context.project_open && !context.running,
             Command::Save
             | Command::FindInProject
             | Command::CheckAccessibility
@@ -830,6 +842,8 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Item(CheckProject),
                 Separator,
                 Item(ProjectSettings),
+                Item(PackageFlatpak),
+                Item(FlatpakPermissions),
             ],
         ),
         (

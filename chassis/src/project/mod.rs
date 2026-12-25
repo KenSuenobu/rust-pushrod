@@ -19,10 +19,11 @@
 //!
 //! | Path | Owner | Chassis may |
 //! |---|---|---|
-//! | `Cargo.toml` | the developer | read; write only the backend feature, `[features] default` ([`Project::set_backend`]), and the file chooser setting ([`Project::set_file_chooser`]) |
+//! | `Cargo.toml` | the developer | read; write only the backend feature, `[features] default` ([`Project::set_backend`]), the file chooser setting ([`Project::set_file_chooser`]), and a Flatpak's filesystem access ([`Project::set_filesystem`]) |
 //! | `*.prsc` (the resource file) | Chassis | read and write, through Pushrod |
 //! | `src/forms/<form>.rs` (handlers) | the developer | create once, as a stub; afterwards write only what the developer typed in the Code tab (see [`code_files`]) |
 //! | `src/generated/**` | Chassis | write freely; it is regenerated |
+//! | `packaging/flatpak/**` | Chassis | write when packaging; a file without Chassis's first lines is the developer's, and is never replaced (see [`flatpak`](crate::package::flatpak)) |
 //! | everything else | the developer | read |
 //!
 //! Every write goes through [`Project::write_generated`], [`Project::create_stub`],

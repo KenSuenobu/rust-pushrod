@@ -37,6 +37,7 @@ pub mod import;
 pub mod inspector;
 pub mod name_prompt;
 pub mod output_panel;
+pub mod package;
 pub mod project;
 pub mod project_drawer;
 pub mod project_settings;
