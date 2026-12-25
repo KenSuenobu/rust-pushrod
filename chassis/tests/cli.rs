@@ -375,7 +375,7 @@ fn import_with_nothing_to_import_changes_nothing() {
 
     assert_eq!(code, EXIT_FAILURE);
     assert!(
-        err.contains("no file to import (*.form.json, *.frm)"),
+        err.contains("no file to import (*.form.json, *.frm, *.dfm, *.lfm)"),
         "{err}"
     );
 

@@ -30,14 +30,19 @@ use pushrod::form::{
 };
 
 /// The fuzz targets, by name, as `cargo fuzz list` prints them.
-pub const TARGETS: [&str; 6] = [
+pub const TARGETS: [&str; 7] = [
     "form_load",
     "form_roundtrip",
     "resource_set",
     "mask_and_validate",
     "import_outline",
     "import_vb",
+    "import_delphi",
 ];
+
+/// What divides a Delphi form from its unit in the input of `import_delphi`.  A binary form can hold
+/// any byte, so a single one would not do.
+pub const UNIT: &[u8] = b"\0unit";
 
 /// Builds a small form file like the form tests' fixture: a panel holding a label, a text
 /// field, and a button, with a layout, child layouts, symbols, and an image.
@@ -52,7 +57,9 @@ pub fn sample_form() -> FormFile {
 
     panel.width = 320;
     panel.height = 200;
-    panel.properties.push(Property::Layout(LayoutSpec::new(1, vec![8, 4])));
+    panel
+        .properties
+        .push(Property::Layout(LayoutSpec::new(1, vec![8, 4])));
     let root = file.add_object(None, panel);
 
     let mut label = ObjectRecord::new("pushrod.text");
@@ -148,7 +155,9 @@ pub fn sample_resources() -> FormFile {
     res.menus
         .add(
             "MAIN",
-            MenuResource::new(MenuKind::Bar, vec![MenuItem::submenu(
+            MenuResource::new(
+                MenuKind::Bar,
+                vec![MenuItem::submenu(
                     "File",
                     vec![
                         MenuItem::command("Open", "open"),
@@ -157,7 +166,8 @@ pub fn sample_resources() -> FormFile {
                             .with_shortcut("Ctrl+S")
                             .with_enabled(false),
                     ],
-                )]),
+                )],
+            ),
         )
         .unwrap();
     res.alerts
@@ -267,8 +277,9 @@ fn mask_seed(template: &str, input: &str) -> Vec<u8> {
 ///
 /// The form targets get the form and resource fixtures, the showcase's resource file, and a file
 /// with no forms; `import_outline` gets the sample outline and a small one;
-/// `import_vb` gets sample forms, one with its `.frx` file after a zero byte; `mask_and_validate`
-/// gets the documented masks with fitting and unfitting input.
+/// `import_vb` gets sample forms, one with its `.frx` file after a zero byte; `import_delphi` gets
+/// a form as text and as binary, and one with its unit after [`UNIT`]; `mask_and_validate` gets the
+/// documented masks with fitting and unfitting input.
 ///
 /// # Returns
 ///
@@ -302,7 +313,11 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
     let small = br#"{"forms":[{"widgets":[{"type":"group","children":[{"type":"slider"}]}]}]}"#;
 
     out.push(("import_outline", "login.form.json".to_string(), outline));
-    out.push(("import_outline", "small.form.json".to_string(), small.to_vec()));
+    out.push((
+        "import_outline",
+        "small.form.json".to_string(),
+        small.to_vec(),
+    ));
 
     let about = [
         &include_bytes!("../../examples/chassis/import/vb6/Form_About.frm")[..],
@@ -316,6 +331,20 @@ pub fn seeds() -> Vec<(&'static str, String, Vec<u8>)> {
     out.push(("import_vb", "about.frm".to_string(), about));
     out.push(("import_vb", "chains.frm".to_string(), chains));
     out.push(("import_vb", "editor.frm".to_string(), editor));
+
+    let text = include_bytes!("../../examples/chassis/import/delphi/frmSettings.dfm").to_vec();
+    let binary =
+        include_bytes!("../../examples/chassis/import/delphi/binary/frmSettings.dfm").to_vec();
+    let setup = [
+        &include_bytes!("../../examples/chassis/import/delphi/DesignerSetup.dfm")[..],
+        UNIT,
+        include_bytes!("../../examples/chassis/import/delphi/DesignerSetup.pas"),
+    ]
+    .concat();
+
+    out.push(("import_delphi", "settings.dfm".to_string(), text));
+    out.push(("import_delphi", "settings-binary.dfm".to_string(), binary));
+    out.push(("import_delphi", "setup.dfm".to_string(), setup));
 
     let masks = [
         ("date", "99/99/9999", "12/25/2026"),

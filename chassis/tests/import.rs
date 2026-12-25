@@ -763,9 +763,14 @@ impl Window {
         self.settle();
     }
 
-    /// Chooses **File ▸ Import Form…** and a file with some text.
+    /// Chooses **File ▸ Import Form…** and an outline with some text.
     fn import(&mut self, text: &str) {
-        fs::write(self.dir.path().join("login.form.json"), text).unwrap();
+        self.import_file("login.form.json", text);
+    }
+
+    /// Chooses **File ▸ Import Form…** and a file with a name and some text.
+    fn import_file(&mut self, name: &str, text: &str) {
+        fs::write(self.dir.path().join(name), text).unwrap();
         self.state.folder = self.dir.path().to_path_buf();
         self.run(Command::ImportForm);
 
@@ -781,7 +786,7 @@ impl Window {
             .widgets()
             .get_as_mut::<TextField>(parts.name)
             .unwrap()
-            .set_text("login.form.json");
+            .set_text(name);
         self.click(parts.buttons[0]);
     }
 
@@ -1070,4 +1075,38 @@ fn suggest_a_layout_is_one_undo_step() {
 
     window.run(Command::Undo);
     assert_eq!(window.state.resources, before);
+}
+
+/// Hidden widgets, such as the pages of a page control behind the first, stay so in the preview.
+#[test]
+fn the_preview_hides_what_the_form_hides() {
+    let mut window = Window::open();
+    let ids = window.state.ids.import;
+
+    window.import_file(
+        "pages.dfm",
+        "object Form1: TForm1\n  ClientHeight = 100\n  ClientWidth = 200\n  \
+         object Label1: TLabel\n    Width = 80\n    Height = 20\n    Caption = 'Shown'\n  end\n  \
+         object Label2: TLabel\n    Width = 80\n    Height = 20\n    Caption = 'Not'\n    \
+         Visible = False\n  end\nend\n",
+    );
+
+    let widgets = window.engine.widgets();
+    let content = widgets.get_as::<Container>(ids.preview).unwrap().content();
+    let form = widgets.children_of(content)[0];
+    let mut labels: Vec<_> = widgets
+        .children_of(form)
+        .iter()
+        .map(|id| {
+            let label = widgets.get_as::<Text>(*id).unwrap();
+
+            (label.get_text(), pushrod::widget::Widget::is_hidden(label))
+        })
+        .collect();
+
+    labels.sort();
+    assert_eq!(
+        labels,
+        [("Not".to_string(), true), ("Shown".to_string(), false)]
+    );
 }

@@ -835,6 +835,8 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
+**Status:** done (#929). `chassis/src/import/delphi.rs` is the reader, with the components of a file (`delphi/stream.rs` for binary, `delphi/text.rs` for text), the controls (`delphi/controls.rs`), the layouts and anchors (`delphi/align.rs`), and the unit's procedures (`delphi/pascal.rs`). A container in which everything is aligned gets layouts; anywhere else, aligned and anchored controls get Pushrod's anchors, which resize them as the original did. The model gained layouts, anchors, and handlers that any event can name. A form can't store a tab view's pages, so a page control is a tab view with only its tabs and a panel for each page. Samples: `examples/chassis/import/delphi/`. Mockup: `docs/mockups/27.3-1.png`. Tests: `chassis/tests/import_delphi.rs`; fuzz target `import_delphi`. Documented in `pushrod-docs/docs/chassis/import-delphi.md`.
+
 ### 27.4: Import Qt Designer forms
 
 **Issue:** [#930](https://github.com/KenSuenobu/rust-pushrod/issues/930) · `chassis:` · Complexity **S** · Phase **V4.3** · MVP **N** · Parallel **Y**

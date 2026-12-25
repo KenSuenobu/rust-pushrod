@@ -393,9 +393,8 @@ fn take_events(
         events.push(ImportedEvent {
             handler: take_text(&mut event, "handler")?,
             code: take_text(&mut event, "code")?,
-            index: None,
-            always: false,
             name: name.clone(),
+            ..ImportedEvent::default()
         });
         note_rest(event, &format!("{owner}'s event {name}"), notes);
     }
@@ -460,6 +459,7 @@ fn take_widgets(
             children: take_widgets(&mut object, "children", notes)?,
             class,
             name,
+            ..ImportedWidget::default()
         });
         note_rest(object, &owner, notes);
     }
@@ -493,10 +493,7 @@ fn read_form(value: Value) -> Result<ImportedForm, ImportError> {
         properties: take_properties(&mut object, owner, &mut notes)?,
         events: take_events(&mut object, owner, &mut notes)?,
         widgets: take_widgets(&mut object, "widgets", &mut notes)?,
-        menus: Vec::new(),
-        code: String::new(),
-        changes: Vec::new(),
-        notes: Vec::new(),
+        ..ImportedForm::default()
     };
 
     note_rest(object, owner, &mut notes);

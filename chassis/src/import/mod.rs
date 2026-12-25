@@ -47,7 +47,9 @@ use pushrod::registry::WidgetRegistry;
 
 use crate::editors::import::shown_name;
 
+mod captions;
 pub mod code;
+pub mod delphi;
 pub mod dialog;
 pub mod matching;
 pub mod model;
@@ -102,7 +104,8 @@ impl std::fmt::Display for ImportError {
 
 impl std::error::Error for ImportError {}
 
-/// Returns a file beside the one being read, from its name, or why it cannot be read.
+/// Returns a file beside the one being read, from its name, or why it cannot be read.  A name that
+/// is only an ending, such as `.pas`, stands for the name of the file being read with that ending.
 pub type Beside<'a> = dyn Fn(&str) -> Result<Vec<u8>, String> + 'a;
 
 /// Reads one format.
@@ -172,7 +175,7 @@ pub trait Reader: Sync {
 }
 
 /// Every format Chassis reads.
-pub static READERS: &[&dyn Reader] = &[&outline::Outline, &vb::VisualBasic];
+pub static READERS: &[&dyn Reader] = &[&outline::Outline, &vb::VisualBasic, &delphi::Delphi];
 
 /// Finds the reader of a file, from how its name ends.
 ///
@@ -250,7 +253,8 @@ fn read_bytes(path: &Path, most: u64) -> Result<Vec<u8>, String> {
 /// # Arguments
 ///
 /// * `path` - The other file.
-/// * `name` - The file's name, compared without regard to case when no file has it exactly.
+/// * `name` - The file's name, compared without regard to case when no file has it exactly.  Only an
+///   ending, such as `.pas`, means the other file's name with that ending.
 ///
 /// # Returns
 ///
@@ -262,7 +266,18 @@ fn read_bytes(path: &Path, most: u64) -> Result<Vec<u8>, String> {
 fn read_beside(path: &Path, name: &str) -> Result<Vec<u8>, String> {
     let missing = || "it is not beside the form".to_string();
 
-    if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', ':', '\0']) {
+    let same = name
+        .strip_prefix('.')
+        .filter(|ending| !ending.is_empty() && ending.chars().all(|c| c.is_ascii_alphanumeric()))
+        .and_then(|_| path.file_stem())
+        .map(|stem| format!("{}{name}", stem.to_string_lossy()));
+    // The other file's own name is no untrusted one.
+    let own = same.is_some();
+    let name = same.as_deref().unwrap_or(name);
+
+    if own {
+        // Its folder has it, whatever is in it.
+    } else if name.is_empty() || name.starts_with('.') || name.contains(['/', '\\', ':', '\0']) {
         return Err(missing());
     }
 

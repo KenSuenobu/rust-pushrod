@@ -589,7 +589,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 250 | ✅ [#490](https://github.com/KenSuenobu/rust-pushrod/issues/490) | 7.5 · `chassis` | ? | M | Package apps as Flatpak with justified filesystem permissions |
 | 430 | ✅ [#927](https://github.com/KenSuenobu/rust-pushrod/issues/927) | 27.1 · `chassis` | Y | M | Import forms: the shared part (*form importers*) |
 | 431 | ✅ [#928](https://github.com/KenSuenobu/rust-pushrod/issues/928) | 27.2 · `chassis` | Y | M | Import Visual Basic forms (*form importers*) |
-| 432 | ⬜ [#929](https://github.com/KenSuenobu/rust-pushrod/issues/929) | 27.3 · `chassis` | Y | M | Import Delphi and Lazarus forms (*form importers*) |
+| 432 | ✅ [#929](https://github.com/KenSuenobu/rust-pushrod/issues/929) | 27.3 · `chassis` | Y | M | Import Delphi and Lazarus forms (*form importers*) |
 | 433 | ⬜ [#931](https://github.com/KenSuenobu/rust-pushrod/issues/931) | 27.5 · `chassis` | Y | S | Import GEM resource files (*form importers*) |
 | 353 | ⬜ [#796](https://github.com/KenSuenobu/rust-pushrod/issues/796) | 13.1 · `pushrod` | Y | L | Platform conformance, tested and published (*competitive readiness*) |
 | 354 | ⬜ [#797](https://github.com/KenSuenobu/rust-pushrod/issues/797) | 13.2 · `pushrod` | Y | M | The survey task: Pushrod's answer to the standard Rust GUI comparison (*competitive readiness*) |
@@ -4991,9 +4991,9 @@ Open Visual Basic, Delphi, Lazarus and GEM forms in Chassis. They need only the 
 
 **Show on video:**
 
-- [ ] Text and binary files give the same form
-- [ ] Aligned panels resize as in the original
-- [ ] Five sample forms import and look right
+- [x] Text and binary files give the same form
+- [x] Aligned panels resize as in the original
+- [x] Five sample forms import and look right
 
 ### Step 433: Import GEM resource files
 

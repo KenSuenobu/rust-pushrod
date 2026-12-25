@@ -42,7 +42,7 @@ runs every night and on demand, not on pull requests:
 
 | Job | Where | What it checks |
 |---|---|---|
-| **Fuzz** | Ubuntu with nightly Rust, one job per target | `cargo fuzz run TARGET -- -max_total_time=600` for `form_load`, `form_roundtrip`, `resource_set`, `mask_and_validate`, `import_outline`, and `import_vb`, from a corpus seeded with the test fixtures; crashing inputs are uploaded as the `fuzz-artifacts-TARGET` artifact (see [Fuzzing and property tests](fuzzing.md)) |
+| **Fuzz** | Ubuntu with nightly Rust, one job per target | `cargo fuzz run TARGET -- -max_total_time=600` for `form_load`, `form_roundtrip`, `resource_set`, `mask_and_validate`, `import_outline`, `import_vb`, and `import_delphi`, from a corpus seeded with the test fixtures; crashing inputs are uploaded as the `fuzz-artifacts-TARGET` artifact (see [Fuzzing and property tests](fuzzing.md)) |
 
 Warnings fail the build: Clippy and rustdoc run with `-D warnings`, so fix every warning rather than silencing it.
 SDL2, SDL2_ttf, and SDL2_image are installed with `apt` on Linux, Homebrew on macOS, and the

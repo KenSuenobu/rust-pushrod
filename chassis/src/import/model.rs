@@ -21,6 +21,8 @@
 
 use std::sync::Arc;
 
+use pushrod::layout::Anchors;
+
 /// A property's value as read from a file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ImportedValue {
@@ -88,9 +90,30 @@ pub struct ImportedEvent {
     /// becomes one function that gets the number, and each widget's own calls it.  Only one of
     /// the events needs the code.
     pub index: Option<usize>,
+    /// Whether the original handler is a procedure that any event can name, as in Delphi: it
+    /// becomes one function, and the handler of each event that names it calls it.
+    pub named: bool,
     /// Whether the event gets a function even when no Pushrod event calls it, so that every
     /// original handler has a place to be written.
     pub always: bool,
+}
+
+/// How a widget or a form arranges what is inside it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImportedLayout {
+    /// From top to bottom.
+    Column,
+    /// From left to right.
+    Row,
+}
+
+/// The place of a widget in the layout of what it is in.  It fills that place.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ImportedSlot {
+    /// Whether it takes the space the others leave.
+    pub stretch: bool,
+    /// The space around it, in pixels: left, top, right, and bottom.
+    pub margins: [u32; 4],
 }
 
 /// One widget as read from a file.
@@ -112,8 +135,14 @@ pub struct ImportedWidget {
     pub properties: Vec<ImportedProperty>,
     /// The events the original program handles.
     pub events: Vec<ImportedEvent>,
-    /// The widgets inside it, back to front.
+    /// The widgets inside it, back to front; with a layout, in its order.
     pub children: Vec<ImportedWidget>,
+    /// How it arranges them; `None` leaves each where it is.
+    pub layout: Option<ImportedLayout>,
+    /// Its place, when what it is in has a layout.
+    pub slot: Option<ImportedSlot>,
+    /// Which edges it follows when what it is in, which has no layout, is resized.
+    pub anchors: Anchors,
 }
 
 /// One menu, or one item of a menu, as read from a file.
@@ -121,6 +150,9 @@ pub struct ImportedWidget {
 pub struct ImportedMenu {
     /// The original name, such as `mnuFileOpen`; may be empty.
     pub name: String,
+    /// The name of the action it runs, when it shares one with other widgets; empty for one of its
+    /// own, named after it.
+    pub action: String,
     /// The text shown, with a `_` before the letter that chooses it.
     pub label: String,
     /// Whether it is a divider line.
@@ -154,8 +186,10 @@ pub struct ImportedForm {
     pub properties: Vec<ImportedProperty>,
     /// The form's own events.
     pub events: Vec<ImportedEvent>,
-    /// The widgets on the form, back to front.
+    /// The widgets on the form, back to front; with a layout, in its order.
     pub widgets: Vec<ImportedWidget>,
+    /// How it arranges them; `None` leaves each where it is.
+    pub layout: Option<ImportedLayout>,
     /// The form's menus: those of its menu bar, and its context menus.
     pub menus: Vec<ImportedMenu>,
     /// The original program's code that belongs to no event, which becomes a comment; empty for

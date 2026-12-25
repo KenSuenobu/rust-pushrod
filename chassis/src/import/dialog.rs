@@ -436,7 +436,7 @@ fn show_form(
     }
 
     // It is a picture: its widgets take no clicks, no keys, and no focus, and its buttons do
-    // not answer the dialog.
+    // not answer the dialog.  What is hidden stays so, as the pages behind the first one.
     let mut inside = vec![root];
 
     while let Some(id) = inside.pop() {
@@ -444,7 +444,10 @@ fn show_form(
         cache.set_event_mask(id, EventMask::NONE);
 
         if let Some(widget) = cache.get_mut(id) {
+            let hidden = widget.is_hidden();
+
             widget.set_behavior(Behavior::empty());
+            widget.set_hidden(hidden);
         }
     }
 
