@@ -19,7 +19,8 @@ The form sits near the canvas's upper left-hand corner, in a frame: a light gray
 A form whose root has no color of its own is drawn on the same light gray when the application runs: the `src/main.rs` that **File ▸ New** generates gives it that color after loading the form.
 
 - **Double-click a form** in the project drawer to show it on the design surface. Opening another form replaces it.
-- If a form cannot be built (for example, it uses a widget type that is not registered), the design surface stays empty and the status bar says why.
+- A widget whose type Chassis doesn't have, such as one your application registers itself, is shown as a plain gray panel. The form file keeps its type and properties.
+- If a form cannot be built (for example, a required property is wrong), the design surface stays empty and the status bar says why.
 
 ## Widgets don't react
 
@@ -307,7 +308,7 @@ flowchart LR
 - **Handlers don't run.** The preview doesn't wire the form's events to your code, so clicking **OK** does nothing more than press the button. Use **Run** (**F5**) to try the code.
 - **Unsaved changes are previewed.** The preview shows the form as you see it in the designer, and saves nothing.
 - **The designer waits while the preview is open.** The preview is a dialog of the Chassis window: Chassis takes no input until you close the preview, and closing Chassis closes it too. What you type in the preview never changes the form.
-- **A form that can't be built isn't previewed.** The status bar says why, such as a widget type that is not registered.
+- **A form that can't be built isn't previewed.** The status bar says why, such as a required property that is wrong. A widget whose type Chassis doesn't have is previewed as a plain gray panel.
 
 ```mermaid
 flowchart LR

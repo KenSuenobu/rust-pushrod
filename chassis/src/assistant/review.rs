@@ -15,7 +15,8 @@
 //! # Review mode
 //!
 //! **Review changes before applying**, on by default, lets the person see an assistant's edits
-//! before they become part of the project:
+//! before they become part of the project.  It can be on for forms only or for code only; which
+//! changes wait is the [policy](super::policy::AssistantPolicy::reviews)'s to say:
 //!
 //! * **Form and resource edits** show on the canvas at once, so the person sees them in place,
 //!   but each changed widget is washed out and outlined in dots ([`ProposedOutline`]), and the
@@ -24,13 +25,14 @@
 //! * **Handler code** (`set_handler`) is not written yet: the panel shows the handler's body
 //!   before and after.
 //! * **Apply** ([`apply`]) records the ticked changes as one undo step, named for the request,
-//!   such as `Assistant: add a Help button`, then writes the ticked handler code.  With a change
+//!   such as `Assistant: add a Help button`, then writes the ticked handler code.  With **Group
+//!   each turn as one undo step** off, each ticked change is a step of its own.  With a change
 //!   unticked, it first takes every held edit back, the last first, and runs the ticked calls
 //!   again: many edits keep the whole file from before them, so one can't be taken back from
 //!   the middle.  A ticked call that needed an unticked one fails, and the status bar says why.
 //!   **Discard** ([`discard`]) takes every change back.
 //!
-//! With review off, edits apply as they arrive, each call one undo step.
+//! With review off, edits apply as they arrive, each turn one undo step.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -52,6 +54,7 @@ use pushrod::widget::{Widget, WidgetCore, WidgetId};
 use serde_json::{Value, json};
 
 use super::activity::{self, SharedEdits};
+use super::policy;
 use super::server::ToolReply;
 use super::tools_code;
 use super::tools_write::{self, undo_name};
@@ -91,6 +94,9 @@ pub(crate) enum ProposedKind {
         edits: SharedEdits,
         /// The names of the widgets they add or change, outlined on the canvas.
         widgets: Vec<String>,
+        /// The call that made them, as [`activity::Activity::last_call`] gives it; `None`
+        /// outside a client's call.
+        listed: Option<(usize, usize)>,
     },
     /// A handler's new body, not yet written.
     Code {
@@ -179,6 +185,12 @@ pub(crate) fn is_holding(state: &ChassisState) -> bool {
     state.assistant.review.holding
 }
 
+/// What follows a widget whose type the widget registry does not have, in the review list.
+const UNKNOWN_TYPE: &str = "  (unknown type)";
+
+/// What follows a property its widget does not have, in the review list.
+const UNKNOWN_PROPERTY: &str = "  (unknown property)";
+
 /// Returns a call's line in the review list: what each of its changes does, such as
 /// `+ Button  HelpButton  "Help"` for a widget added with its text.
 ///
@@ -205,7 +217,10 @@ pub fn summary(tool: &str, outcomes: &[Outcome]) -> String {
         let part = match change {
             Change::FormCreated { name } => format!("+ Form  {name}"),
             Change::WidgetAdded {
-                name, type_name, ..
+                name,
+                type_name,
+                unknown,
+                ..
             } => {
                 let short = type_name.rsplit('.').next().unwrap_or(type_name);
                 let mut chars = short.chars();
@@ -224,11 +239,17 @@ pub fn summary(tool: &str, outcomes: &[Outcome]) -> String {
                     _ => None,
                 });
 
-                match text {
-                    Some(text) => format!("+ {short}  {name}  \"{text}\""),
-                    None => format!("+ {short}  {name}"),
-                }
+                let text = text.map(|text| format!("  \"{text}\"")).unwrap_or_default();
+                let mark = if *unknown { UNKNOWN_TYPE } else { "" };
+
+                format!("+ {short}  {name}{text}{mark}")
             }
+            Change::PropertyChanged {
+                widget,
+                property,
+                unknown: true,
+                ..
+            } => format!("~ {widget}  {property}{UNKNOWN_PROPERTY}"),
             Change::PropertyChanged {
                 widget, property, ..
             } if !added.contains(&widget.as_str()) => format!("~ {widget}  {property}"),
@@ -239,6 +260,7 @@ pub fn summary(tool: &str, outcomes: &[Outcome]) -> String {
             Change::LayoutSet { widget, .. } => format!("~ {widget}  layout"),
             Change::WidgetRenamed { old, new } => format!("~ {old} → {new}"),
             Change::ResourceAdded { name, .. } => format!("+ {name}"),
+            Change::ResourceDeleted { kind, name } => format!("- {kind}  {name}"),
             Change::StringSet { name, new, .. } => format!("~ {name}  \"{new}\""),
             _ => continue,
         };
@@ -308,6 +330,8 @@ pub(crate) fn hold_edits(
         .clone()
         .unwrap_or_else(|| (tool.to_string(), Value::Null));
 
+    let listed = activity::running_call(state);
+
     state.assistant.review.changes.push(Proposed {
         summary: summary(tool, outcomes),
         included: true,
@@ -317,6 +341,7 @@ pub(crate) fn hold_edits(
             request: request.trim().to_string(),
             edits: SharedEdits::new(applied),
             widgets: changed_widgets(outcomes),
+            listed,
         },
     });
 }
@@ -355,7 +380,8 @@ pub(crate) fn hold_code(
 }
 
 /// Applies the changes waiting for review: records the ticked edits as one undo step named
-/// for the request, then writes the ticked handler code.  With a change unticked, every held
+/// for the request (or each as its own, when turns are not grouped), then writes the ticked
+/// handler code.  With a change unticked, every held
 /// edit is first taken back, the last first, and the ticked calls run again.
 ///
 /// # Arguments
@@ -374,6 +400,7 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
         changes = run_again(state, ui, changes, &mut failures);
     }
 
+    let grouped = policy::of(state).group_turns;
     let mut request = String::new();
     let mut applied: Applied = Vec::new();
     let mut code = Vec::new();
@@ -383,6 +410,17 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
         kept += 1;
 
         match change.kind {
+            ProposedKind::Edits {
+                tool,
+                request: asked,
+                edits,
+                listed,
+                ..
+            } if !grouped => {
+                let applied = std::mem::take(&mut *edits.0.borrow_mut());
+
+                activity::record(state, ui, undo_name(&asked, &tool), &asked, listed, applied);
+            }
             ProposedKind::Edits {
                 request: asked,
                 edits,
@@ -459,20 +497,21 @@ fn run_again(
 
     for change in changes.into_iter().filter(|change| change.included) {
         let ProposedKind::Edits {
-            tool, arguments, ..
+            tool,
+            arguments,
+            listed,
+            ..
         } = &change.kind
         else {
             kept.push(change);
             continue;
         };
 
-        state.assistant.review.holding = true;
-        state.assistant.review.call = Some((tool.clone(), arguments.clone()));
+        state.assistant.activity.set_running(*listed);
 
-        let reply = super::run_tool(state, ui, tool, arguments);
+        let reply = super::perform(state, ui, tool, arguments, true);
 
-        state.assistant.review.holding = false;
-        state.assistant.review.call = None;
+        state.assistant.activity.set_running(None);
 
         if let Err(message) = reply {
             failures.push(message);
@@ -700,12 +739,14 @@ mod tests {
                 name: "HelpButton".into(),
                 type_name: "pushrod.button".into(),
                 object: 9,
+                unknown: false,
             },
             Change::PropertyChanged {
                 widget: "HelpButton".into(),
                 property: "text".into(),
                 old: Value::Null,
                 new: json!("Help"),
+                unknown: false,
             },
         ])];
 
@@ -724,6 +765,7 @@ mod tests {
                 property: "default".into(),
                 old: json!(false),
                 new: json!(true),
+                unknown: false,
             },
             Change::WidgetRenamed {
                 old: "Button1".into(),
@@ -749,6 +791,7 @@ mod tests {
                 request: "r".into(),
                 edits: SharedEdits::default(),
                 widgets: vec![name.to_string()],
+                listed: None,
             },
         };
         let mut review = Review {

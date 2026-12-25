@@ -42,6 +42,7 @@
 //!     Server-->>Client: the tool result
 //! ```
 
+use std::collections::HashSet;
 use std::convert::Infallible;
 use std::io;
 use std::net::{SocketAddr, TcpListener};
@@ -73,6 +74,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
+use super::policy::AssistantPolicy;
 use super::{tools_code, tools_read, tools_view, tools_write};
 use crate::commands::catalog::Catalog;
 
@@ -81,6 +83,9 @@ pub const PATH: &str = "/mcp";
 
 /// The name the server gives clients.
 pub const SERVER_NAME: &str = "chassis";
+
+/// The pseudo tool that asks the window which tools the person offers.
+pub(crate) const LIST_TOOLS: &str = "tools/list";
 
 /// The media type of a resource read as JSON.
 const JSON: &str = "application/json";
@@ -308,7 +313,8 @@ impl ServerHandler for Chassis {
         );
     }
 
-    /// Lists every tool.
+    /// Lists the tools the person offers now: those whose
+    /// [groups](super::policy::AssistantPolicy::offers) are on.
     ///
     /// # Arguments
     ///
@@ -318,12 +324,34 @@ impl ServerHandler for Chassis {
     /// # Returns
     ///
     /// The tools.
+    ///
+    /// # Errors
+    ///
+    /// An internal error when the window closed before answering.
     async fn list_tools(
         &self,
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        Ok(ListToolsResult::with_all_items(self.tools.as_ref().clone()))
+        let offered = self
+            .ask(LIST_TOOLS.into(), Value::Null, None)
+            .await
+            .ok_or_else(closed)?
+            .map_err(|message| ErrorData::internal_error(message, None))?;
+        let offered: HashSet<&str> = offered
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        let tools = self
+            .tools
+            .iter()
+            .filter(|tool| offered.contains(tool.name.as_ref()))
+            .cloned()
+            .collect();
+
+        Ok(ListToolsResult::with_all_items(tools))
     }
 
     /// Returns one tool by name.
@@ -536,6 +564,23 @@ fn tools() -> Vec<Tool> {
         .chain(write)
         .chain(commands)
         .chain(views)
+        .collect()
+}
+
+/// Returns the names of the tools a policy offers, as [`LIST_TOOLS`] answers.
+///
+/// # Arguments
+///
+/// * `policy` - The policy now.
+///
+/// # Returns
+///
+/// The names, as a JSON array.
+pub(crate) fn offered(policy: &AssistantPolicy) -> Value {
+    tools()
+        .iter()
+        .filter(|tool| policy.offers(&tool.name))
+        .map(|tool| Value::from(tool.name.as_ref()))
         .collect()
 }
 

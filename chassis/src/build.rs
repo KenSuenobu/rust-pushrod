@@ -55,10 +55,15 @@
 //! An assistant's `build` tool builds without launching ([`build_only`]): the same save and
 //! the same `cargo build`, ending with [`Outcome::Built`] when it works.
 //!
+//! The person can also list commands the tool may run instead, such as `cargo test`
+//! ([`run_listed`]): each runs in the project's folder, without a shell, and ends with
+//! [`Outcome::CommandRan`].
+//!
 //! The project's backend, SDL2 or SDL3, is a feature of its `Cargo.toml`, chosen next to **Run**
 //! (see [`backend`]).  The build says which backend it uses, and where the program it built is
 //! (`Built <program> with SDL3`).
 
+use std::collections::VecDeque;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process, ExitStatus, Stdio};
@@ -99,6 +104,9 @@ const GRACE: Duration = Duration::from_millis(500);
 
 /// How many lines may wait between the threads reading a process's output and the worker.
 const PIPE_LINES: usize = 1024;
+
+/// How many of a command's last lines [`Outcome::CommandRan`] holds.
+pub const COMMAND_LINES: usize = 200;
 
 /// What Run is doing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -154,6 +162,15 @@ pub enum Outcome {
     Stopped,
     /// The project was built and, as asked, not launched: an assistant's `build` tool.
     Built,
+    /// A command the person lets assistants run has ended.
+    CommandRan {
+        /// The command.
+        command: String,
+        /// Its exit code; `None` if a signal ended it.
+        code: Option<i32>,
+        /// The last lines it printed, at most [`COMMAND_LINES`].
+        output: String,
+    },
 }
 
 /// What the worker thread tells the window.
@@ -339,15 +356,39 @@ impl BuildState {
         backend: Backend,
         launch: bool,
     ) -> io::Result<()> {
-        let stop = Arc::new(AtomicBool::new(false));
         let (cargo, root) = (self.cargo.clone(), root.to_path_buf());
+
+        self.start_worker(package, move |stop, reporter| {
+            build_and_launch(&cargo, &root, backend, launch, stop, reporter)
+        })
+    }
+
+    /// Starts a worker thread, which posts what it reports and then how it ended.
+    ///
+    /// # Arguments
+    ///
+    /// * `package` - The package's name, for messages.
+    /// * `work` - What it does, given the flag that stops it and where it reports.
+    ///
+    /// # Returns
+    ///
+    /// `Ok(())` once the worker runs.
+    ///
+    /// # Errors
+    ///
+    /// The operating system's error if the thread could not be started.
+    fn start_worker(
+        &mut self,
+        package: &str,
+        work: impl FnOnce(&AtomicBool, &mut Reporter) -> Outcome + Send + 'static,
+    ) -> io::Result<()> {
+        let stop = Arc::new(AtomicBool::new(false));
         let (sender, stopping) = (self.sender.clone(), stop.clone());
         let worker = std::thread::Builder::new()
             .name("chassis-run".to_string())
             .spawn(move || {
                 let mut reporter = Reporter::new(sender);
-                let outcome =
-                    build_and_launch(&cargo, &root, backend, launch, &stopping, &mut reporter);
+                let outcome = work(&stopping, &mut reporter);
 
                 reporter.flush();
                 reporter.post(BuildEvent::Finished(outcome));
@@ -561,6 +602,37 @@ fn build_and_launch(
     }
 }
 
+/// Runs a command in a folder, without a shell: its words are separated by spaces, and nothing in
+/// it is expanded.
+fn run_command(command: &str, root: &Path, stop: &AtomicBool, reporter: &mut Reporter) -> Outcome {
+    let mut words = command.split_whitespace();
+    let mut process = Process::new(words.next().unwrap_or_default());
+    let mut last: VecDeque<String> = VecDeque::new();
+
+    process.args(words).current_dir(root);
+
+    match watch(&mut process, stop, reporter, |_, line| {
+        if last.len() == COMMAND_LINES {
+            last.pop_front();
+        }
+
+        last.push_back(line.clone());
+        Some(OutputLine::new(line, LogLevel::Plain))
+    }) {
+        Err(error) => Outcome::CommandRan {
+            command: command.to_string(),
+            code: None,
+            output: format!("could not be started: {error}"),
+        },
+        Ok(Ended::Stopped) => Outcome::Stopped,
+        Ok(Ended::Exited(status)) => Outcome::CommandRan {
+            command: command.to_string(),
+            code: status.code(),
+            output: Vec::from(last).join("\n"),
+        },
+    }
+}
+
 /// Starts a process and reports its output until it ends or is stopped.  `read` turns each line
 /// into the line to report, or `None` for nothing.
 fn watch(
@@ -703,13 +775,48 @@ pub fn run(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
 /// save that failed, or a worker that could not start.  No [`BuildEvent::Finished`] follows.
 pub fn build_only(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> Result<(), String> {
     if state.build.is_active() {
-        return Err(
-            "a build or the application is running: stop it with run.stop, then build".into(),
-        );
+        return Err(BUSY.into());
     }
 
     start(state, ui, false)
 }
+
+/// Runs a command the person lets assistants run, in the project's folder, after saving what needs
+/// saving.  Its output goes to the output panel, and **Stop** ends it.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `command` - The command, already checked against the person's list.
+///
+/// # Returns
+///
+/// `Ok(())` once the command's worker runs.
+///
+/// # Errors
+///
+/// What stopped it from starting, as for [`build_only`].
+pub fn run_listed(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    command: &str,
+) -> Result<(), String> {
+    if state.build.is_active() {
+        return Err(BUSY.into());
+    }
+
+    let (root, package) = prepare(state, ui)?;
+    let line = command.to_string();
+    let started = state.build.start_worker(&package, move |stop, reporter| {
+        run_command(&line, &root, stop, reporter)
+    });
+
+    report_start(state, ui, started, format!("Running {command}…"))
+}
+
+/// Why nothing else can be built or run now.
+const BUSY: &str = "a build or the application is running: stop it with run.stop, then build";
 
 /// Saves what needs saving, then starts the build, launching the application after it when
 /// `launch` asks for it.
@@ -728,6 +835,40 @@ pub fn build_only(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> Result
 ///
 /// Why it did not start; the status bar or an alert says so too.
 fn start(state: &mut ChassisState, ui: &mut Ui<ChassisState>, launch: bool) -> Result<(), String> {
+    let (root, package) = prepare(state, ui)?;
+    let backend = state
+        .project
+        .as_ref()
+        .and_then(|project| project.package().backend)
+        .unwrap_or_default();
+    let started = state.build.start(&root, &package, backend, launch);
+
+    report_start(
+        state,
+        ui,
+        started,
+        format!("Building {package} with {}…", backend.label()),
+    )
+}
+
+/// Saves what needs saving, and clears the output panel for what runs next.
+///
+/// # Arguments
+///
+/// * `state` - The application state; nothing is running.
+/// * `ui` - The callback's `Ui` handle.
+///
+/// # Returns
+///
+/// The project's folder and its package's name.
+///
+/// # Errors
+///
+/// A message when the project can't be saved, or none is open.
+fn prepare(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+) -> Result<(PathBuf, String), String> {
     // A sample file edited outside Chassis leaves the shipped rows behind, with nothing unsaved.
     let stale = matches!(
         (&state.project, &state.resources),
@@ -743,34 +884,47 @@ fn start(state: &mut ChassisState, ui: &mut Ui<ChassisState>, launch: bool) -> R
         app::refresh(ui, state);
         return Err("no project is open".to_string());
     };
-    let (root, package) = (project.root().to_path_buf(), project.package().name.clone());
-    let backend = project.package().backend.unwrap_or_default();
-    let panel = state.ids.output;
+    let found = (project.root().to_path_buf(), project.package().name.clone());
 
-    output_panel::clear(ui.widgets(), &panel);
+    output_panel::clear(ui.widgets(), &state.ids.output);
     errors::clear(state, ui);
     crate::search::hide(state, ui.widgets());
     crate::designer::checks_panel::hide(state, ui.widgets());
     output_panel::show(ui.widgets(), &state.ids.workspace, true);
+    Ok(found)
+}
 
-    match state.build.start(&root, &package, backend, launch) {
-        Ok(()) => {
-            state.message = format!("Building {package} with {}…", backend.label());
-            output_panel::append(
-                ui.widgets(),
-                &panel,
-                &[OutputLine::new(&state.message, LogLevel::Info)],
-            );
-            app::refresh(ui, state);
-            Ok(())
-        }
-        Err(error) => {
-            let outcome = Outcome::BuildFailed(error.to_string());
-
-            finish(state, ui, &outcome);
-            Err(state.message.clone())
-        }
+/// Says that a worker started, or why it could not, in the output panel and the status bar.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The callback's `Ui` handle.
+/// * `started` - Whether the worker started.
+/// * `message` - What it does, such as `Building sample-app with SDL2…`.
+///
+/// # Errors
+///
+/// The message saying why it did not start.
+fn report_start(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    started: io::Result<()>,
+    message: String,
+) -> Result<(), String> {
+    if let Err(error) = started {
+        finish(state, ui, &Outcome::BuildFailed(error.to_string()));
+        return Err(state.message.clone());
     }
+
+    state.message = message;
+    output_panel::append(
+        ui.widgets(),
+        &state.ids.output,
+        &[OutputLine::new(&state.message, LogLevel::Info)],
+    );
+    app::refresh(ui, state);
+    Ok(())
 }
 
 /// Runs **Stop**: ends the build or the application.  The status bar says so once it has ended.
@@ -853,5 +1007,10 @@ pub fn describe(outcome: &Outcome, package: &str) -> (String, bool) {
         Outcome::Exited(None) => (format!("{package} was ended by a signal"), true),
         Outcome::Stopped => (format!("{package} stopped"), false),
         Outcome::Built => (format!("Built {package}"), false),
+        Outcome::CommandRan { command, code, .. } => match code {
+            Some(0) => (format!("{command} finished"), false),
+            Some(code) => (format!("{command} failed with code {code}"), true),
+            None => (format!("{command} did not finish"), true),
+        },
     }
 }

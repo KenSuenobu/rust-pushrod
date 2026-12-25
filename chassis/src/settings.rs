@@ -21,11 +21,12 @@
 //!   the inspector, and the output panel);
 //! * the **last project**, which Chassis reopens at start;
 //! * the **recent projects**, listed in **File ▸ Open Recent**, newest first;
-//! * for each project, the **form that was open** and the **active tab** (Designer or Code);
+//! * for each project, the **form that was open** and the **active tab** (Designer or Code),
+//!   and the assistant's activity log, when the person keeps it with the workspace;
 //! * the Code tab's **editor theme**, chosen in **View ▸ Editor Theme**
 //!   ([`theme_menu`](crate::code::theme_menu));
-//! * the **assistant settings**: whether AI assistants may connect, and where, with their token
-//!   ([`assistant`](crate::assistant)).
+//! * the **assistant settings**: whether AI assistants may connect, and where, with their token,
+//!   and what they may do ([`assistant::settings`](crate::assistant::settings)).
 //!
 //! They live in a JSON file, `settings.json`, in the user's configuration directory
 //! ([`config_dir`]), never in the project:
@@ -61,6 +62,7 @@ use pushrod_widgets::split_view::SplitView;
 use serde_json::{Map, Value, json};
 
 use crate::assistant::AssistantSettings;
+use crate::assistant::activity::SavedTurn;
 use crate::editor_tabs::EditorTab;
 use crate::project::storage::{FolderStorage, ProjectStorage};
 use crate::workspace::{self, WorkspaceIds};
@@ -114,6 +116,9 @@ pub struct ProjectSettings {
     pub form: Option<String>,
     /// The active tab.
     pub tab: EditorTab,
+    /// The assistant's activity log, when the person keeps it with the workspace; empty
+    /// otherwise.
+    pub log: Vec<SavedTurn>,
 }
 
 /// Everything Chassis remembers between sessions.
@@ -185,6 +190,45 @@ fn pane_from(value: Option<&Value>) -> PaneState {
             .and_then(Value::as_bool)
             .unwrap_or(false),
     }
+}
+
+/// Writes an assistant's activity log as JSON: each turn's request, and its calls as a tool and
+/// its main arguments.
+///
+/// # Arguments
+///
+/// * `log` - The turns.
+///
+/// # Returns
+///
+/// The JSON array.
+fn log_json(log: &[SavedTurn]) -> Value {
+    log.iter()
+        .map(|turn| json!({ "request": turn.request, "calls": turn.calls }))
+        .collect()
+}
+
+/// Reads an assistant's activity log.
+///
+/// # Arguments
+///
+/// * `value` - The JSON array, as [`log_json`] writes it.
+///
+/// # Returns
+///
+/// The turns; what is damaged is left out.
+fn log_from(value: &Value) -> Vec<SavedTurn> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|turn| {
+            Some(SavedTurn {
+                request: turn.get("request")?.as_str()?.to_string(),
+                calls: serde_json::from_value(turn.get("calls")?.clone()).ok()?,
+            })
+        })
+        .collect()
 }
 
 /// Reads a string as a path.
@@ -366,7 +410,9 @@ impl Settings {
                     _ => EditorTab::Designer,
                 };
 
-                Some((path, ProjectSettings { form, tab }))
+                let log = entry.get("log").map(log_from).unwrap_or_default();
+
+                Some((path, ProjectSettings { form, tab, log }))
             })
             .take(MAX_PROJECTS)
             .collect();
@@ -425,11 +471,17 @@ impl Settings {
             .projects
             .iter()
             .map(|(path, project)| {
-                json!({
+                let mut entry = json!({
                     "path": path.to_string_lossy(),
                     "form": project.form,
                     "tab": if project.tab == EditorTab::Code { "code" } else { "designer" },
-                })
+                });
+
+                if !project.log.is_empty() {
+                    entry["log"] = log_json(&project.log);
+                }
+
+                entry
             })
             .collect();
 

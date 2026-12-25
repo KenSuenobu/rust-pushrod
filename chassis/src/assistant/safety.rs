@@ -14,43 +14,50 @@
 
 //! # Assistant safety
 //!
-//! What an assistant may never do without the person, whatever it asks:
+//! What an assistant does not do without the person:
 //!
-//! * **Destructive tools ask first.**  Deleting a form or another resource
-//!   (`project.delete_resource`) opens an alert that names the assistant and the resource; the
-//!   call waits for the answer.  **Delete** deletes it as one undo step, listed under the call
-//!   in the Assistant panel with its own **Undo**; **Cancel** (the default) tells the assistant
-//!   the person declined.
-//! * **Only the open project.**  No tool takes a file path: forms, handlers, and resources are
-//!   named, and found inside the open project.  The commands that would reach outside it, or
-//!   run anything but the project's build, are refused ([`refusal`]): **New**, **New from
-//!   Template**, and **Open** (another project), and **Run** (the application itself).  The
-//!   `build` tool builds the project and runs nothing.
+//! * **Destructive calls ask first.**  Deleting a form or another resource
+//!   (`project.delete_resource`), deleting a widget that holds others, or replacing a form's
+//!   widgets when some hold others opens an alert that names the assistant and what would go
+//!   (`destroys`); the call waits for the answer.  **Delete** runs it, listed under the call in
+//!   the Assistant panel; **Cancel** (the default) tells the assistant the person declined.
+//!   Whether it asks is the person's **Confirm destructive actions**
+//!   ([`AssistantPolicy::confirms`](super::policy::AssistantPolicy::confirms)).
+//! * **Only the open project.**  Forms, handlers, and resources are named, and found inside the
+//!   open project; `read_file` reads the project's folder and those the person listed
+//!   ([`AssistantPolicy::folder_of`](super::policy::AssistantPolicy::folder_of)).  The commands
+//!   that would open another project (**New**, **New from Template**, **Open**), and **Run** (the
+//!   application itself), are always refused ([`refusal`]).  The `build` tool runs the project's
+//!   build, or a command the person listed.
 //! * **Only the person ends Chassis or saves held changes.**  **Quit** is refused, and so is
 //!   **Save** while changes wait for review: held changes reach the project file only after
 //!   **Apply**.
 //!
 //! ```mermaid
 //! flowchart LR
-//!     call[Tool call] --> outside{Reaches outside the project, runs the app, quits, or saves held changes?}
+//!     call[Tool call] --> outside{Opens another project, runs the app, quits, or saves held changes?}
 //!     outside -->|yes| refused[Refused, with the reason]
-//!     outside -->|no| destructive{Deletes a resource?}
-//!     destructive -->|yes| ask[Alert: Delete or Cancel]
-//!     ask -->|Delete| delete[Deleted: one undo step]
+//!     outside -->|no| destructive{Deletes a form, a widget tree, or a resource?}
+//!     destructive -->|yes, and the policy confirms| ask[Alert: Delete or Cancel]
+//!     ask -->|Delete| run
 //!     ask -->|Cancel| declined[The assistant is told the person declined]
 //!     destructive -->|no| run[The tool runs]
 //! ```
 
+use pushrod::cache::WidgetCache;
 use pushrod::engine::Ui;
+use pushrod::form::FormFile;
 use pushrod::undo::Command as UndoCommand;
 use pushrod_widgets::alert::{AlertExt, AlertKind};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::activity;
-use super::server::LaterReply;
-use super::tools_write::undo_name;
+use super::server::{ToolCall, ToolReply};
+use super::tools_view::selected_objects;
+use super::tools_write::{self, undo_name};
+use super::{activity, panel, policy, review};
 use crate::app::{self, ChassisState, Command};
-use crate::commands::catalog::name_of;
+use crate::commands::catalog::{Change, DELETE_WIDGET, Outcome, find_widget, name_of};
+use crate::editors::references::widget_name;
 use crate::project::resources::{self, ResourceKind};
 use crate::resource_commands::{self, ResourceEdit};
 
@@ -64,8 +71,12 @@ const OUTSIDE: [Command; 5] = [
     Command::Quit,
 ];
 
-/// The commands that destroy part of the project, so they ask the person first.
+/// The commands that delete a resource: a client's are run by [`delete`], not by the menu's own
+/// command, which asks in an alert of its own.
 const DESTRUCTIVE: [Command; 1] = [Command::DeleteResource];
+
+/// The menu commands that delete the selected widgets.
+const DELETE_SELECTED: [Command; 2] = [Command::Delete, Command::Cut];
 
 /// The alert's buttons, left to right.
 const BUTTONS: [&str; 2] = ["Delete", "Cancel"];
@@ -106,7 +117,8 @@ pub fn refusal(tool: &str, review_pending: bool) -> Option<String> {
     Some(format!("`{tool}` is not available to an assistant: {what}"))
 }
 
-/// Returns whether a tool destroys part of the project, so it asks the person first.
+/// Returns whether a tool deletes a resource, whatever its arguments.  Its deletion is never made
+/// again from its arguments: see [`activity::undo`].
 ///
 /// # Arguments
 ///
@@ -119,22 +131,142 @@ pub fn is_destructive(tool: &str) -> bool {
     DESTRUCTIVE.iter().any(|&command| name_of(command) == tool)
 }
 
-/// Asks the person before a destructive tool runs: an alert names the assistant and the
-/// resource the project drawer has selected.  The call is answered once the person chooses.
-/// A resource still in use, or none selected, is refused without asking.
+/// What a call would delete, for the alert that asks.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Deletion {
+    /// What goes, such as `the form AboutDialog`.
+    what: String,
+    /// What the person should know about it.
+    message: String,
+    /// The arguments to run the call with: a resource is named, so a selection that changes
+    /// while the alert is open can't delete another.
+    pub(crate) arguments: Value,
+    /// The deletion can wait for review.  The menus' own commands can't.
+    pub(crate) reviewable: bool,
+}
+
+/// Describes a widget and the ones inside it.
+///
+/// # Arguments
+///
+/// * `file` - The resource file.
+/// * `object` - The widget.
+///
+/// # Returns
+///
+/// Such as `DetailsBox and the 3 widgets inside it`; `None` when it holds none.
+fn tree(file: &FormFile, object: u32) -> Option<String> {
+    match app::count_widgets(file, object) {
+        0 => None,
+        1 => Some(format!(
+            "{} and the widget inside it",
+            widget_name(file, object)
+        )),
+        inside => Some(format!(
+            "{} and the {inside} widgets inside it",
+            widget_name(file, object)
+        )),
+    }
+}
+
+/// Finds what a call would delete that the person may want to confirm: a form or another
+/// resource, or a widget with others inside it.  A widget on its own is deleted without asking,
+/// as in the Designer.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
-/// * `ui` - The window.
-/// * `reply` - Answers the tool call.
-pub(crate) fn confirm(state: &mut ChassisState, ui: &mut Ui<ChassisState>, reply: LaterReply) {
-    let Some((kind, name)) = state.drawer_selection.clone() else {
-        reply.answer(Err(
-            "no resource is selected in the project drawer; nothing was deleted".to_string(),
-        ));
-        return;
+/// * `cache` - The widget cache, for the selection.
+/// * `tool` - The tool's name.
+/// * `arguments` - Its arguments.
+///
+/// # Returns
+///
+/// What would go; `None` when nothing worth asking about would.  A call with wrong arguments
+/// gives `None` too: running it says what is wrong.
+///
+/// # Errors
+///
+/// Why a resource can't be deleted: none is selected in the project drawer, or it is in use.
+pub(crate) fn destroys(
+    state: &ChassisState,
+    cache: &WidgetCache,
+    tool: &str,
+    arguments: &Value,
+) -> Result<Option<Deletion>, String> {
+    if is_destructive(tool) {
+        return resource_deletion(state, tool, arguments).map(Some);
+    }
+
+    let Some(file) = &state.resources else {
+        return Ok(None);
     };
+    let reviewable = !DELETE_SELECTED.iter().any(|&c| name_of(c) == tool);
+    let trees: Vec<String> = if tool == "delete_widget" || tool == DELETE_WIDGET {
+        arguments
+            .get("widget")
+            .and_then(Value::as_str)
+            .and_then(|name| find_widget(state, name).ok())
+            .and_then(|object| tree(file, object))
+            .into_iter()
+            .collect()
+    } else if !reviewable {
+        selected_objects(state, cache)
+            .into_iter()
+            .filter_map(|object| tree(file, object))
+            .collect()
+    } else if tool == "apply_form" {
+        tools_write::replaced(file, arguments)
+            .into_iter()
+            .filter_map(|object| tree(file, object))
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    if trees.is_empty() {
+        return Ok(None);
+    }
+
+    Ok(Some(Deletion {
+        what: trees.join(", "),
+        message: "Their handlers stay in your code. Undo brings the widgets back.".to_string(),
+        arguments: arguments.clone(),
+        reviewable,
+    }))
+}
+
+/// Describes the resource `project.delete_resource` would delete: the one selected in the
+/// project drawer.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `tool` - The tool's name.
+/// * `arguments` - Its arguments; it takes none.
+///
+/// # Returns
+///
+/// The deletion, with the resource named in its arguments.
+///
+/// # Errors
+///
+/// A message when the call has arguments, no resource is selected, or the resource is in use.
+fn resource_deletion(
+    state: &ChassisState,
+    tool: &str,
+    arguments: &Value,
+) -> Result<Deletion, String> {
+    if arguments.as_object().is_some_and(|given| !given.is_empty()) {
+        return Err(format!(
+            "`{tool}` takes no arguments: it deletes the resource selected in the project drawer"
+        ));
+    }
+
+    let (kind, name) = state
+        .drawer_selection
+        .clone()
+        .ok_or("no resource is selected in the project drawer; nothing was deleted")?;
     let users = state
         .resources
         .as_ref()
@@ -142,13 +274,35 @@ pub(crate) fn confirm(state: &mut ChassisState, ui: &mut Ui<ChassisState>, reply
         .unwrap_or_default();
 
     if !users.is_empty() {
-        reply.answer(Err(format!(
+        return Err(format!(
             "{name} is used by {}; change or delete that first",
             users.join(", ")
-        )));
-        return;
+        ));
     }
 
+    Ok(Deletion {
+        what: format!("the {} {name}", kind.noun()),
+        message: resource_commands::delete_message(state, kind, &name),
+        arguments: json!({ "kind": kind.noun(), "name": name }),
+        reviewable: true,
+    })
+}
+
+/// Asks the person before a call deletes something: an alert names the assistant and what would
+/// go.  The call is answered once the person chooses.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `call` - The tool call.
+/// * `deletion` - What it would delete.
+pub(crate) fn confirm(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    call: &ToolCall,
+    deletion: Deletion,
+) {
     let client = state
         .assistant
         .activity
@@ -156,12 +310,10 @@ pub(crate) fn confirm(state: &mut ChassisState, ui: &mut Ui<ChassisState>, reply
         .filter(|client| !client.is_empty())
         .unwrap_or("The assistant")
         .to_string();
-    let call = state.assistant.activity.last_call();
-    let title = format!("{client} wants to delete the {} {name}", kind.noun());
-    let message = format!(
-        "Delete it? {}",
-        resource_commands::delete_message(state, kind, &name)
-    );
+    let listed = state.assistant.activity.last_call();
+    let (reply, tool) = (call.later(), call.name.clone());
+    let title = format!("{client} wants to delete {}", deletion.what);
+    let message = format!("Delete it? {}", deletion.message);
     let alert = ui.alert(
         AlertKind::Warning,
         &title,
@@ -171,48 +323,51 @@ pub(crate) fn confirm(state: &mut ChassisState, ui: &mut Ui<ChassisState>, reply
         move |state: &mut ChassisState, ui, choice| {
             if choice != DELETE_CHOICE {
                 reply.answer(Err(format!(
-                    "the person declined: the {} {name} was not deleted",
-                    kind.noun()
+                    "the person declined: {} was not deleted",
+                    deletion.what
                 )));
                 return;
             }
 
-            match delete(state, ui, kind, &name, call) {
-                Ok(()) => reply.answer(Ok(json!({
-                    "deleted": name,
-                    "undo_step": ui.undo_stack().undo_description(),
-                }))),
-                Err(message) => reply.answer(Err(message)),
-            }
+            let held = deletion.reviewable && policy::of(state).reviews(&tool);
 
+            state.assistant.activity.set_running(listed);
+            reply.answer(super::perform(state, ui, &tool, &deletion.arguments, held));
+            state.assistant.activity.set_running(None);
             app::refresh(ui, state);
+            panel::refresh(state, ui);
         },
     );
 
     app::float(ui, alert.id());
 }
 
-/// Deletes a resource for the assistant, as one undo step listed under the call that asked,
-/// so the call's **Undo** in the Assistant panel brings it back.
+/// Deletes a resource for the assistant: held for review, or recorded in the undo history and
+/// listed under the call that asked.
 ///
 /// # Arguments
 ///
 /// * `state` - The application state.
 /// * `ui` - The window.
-/// * `kind` - The resource's kind.
-/// * `name` - The resource's name.
-/// * `call` - The call that asked, as [`activity::Activity::last_call`] gave it.
+/// * `arguments` - The resource's `kind`, such as `form`, and its `name`.
+///
+/// # Returns
+///
+/// The resource's name, with the undo step's name or that it waits for review.
 ///
 /// # Errors
 ///
 /// Why it can't be deleted, such as a resource that is still in use; nothing changed then.
-fn delete(
+pub(crate) fn delete(
     state: &mut ChassisState,
     ui: &mut Ui<ChassisState>,
-    kind: ResourceKind,
-    name: &str,
-    call: Option<(usize, usize)>,
-) -> Result<(), String> {
+    arguments: &Value,
+) -> ToolReply {
+    let text = |key: &str| arguments.get(key).and_then(Value::as_str);
+    let (kind, name) = text("kind")
+        .and_then(|noun| ResourceKind::ALL.into_iter().find(|k| k.noun() == noun))
+        .zip(text("name"))
+        .ok_or("no resource is named")?;
     let before = state.resources.clone().ok_or("no project is open")?;
     let mut after = before.clone();
 
@@ -229,6 +384,23 @@ fn delete(
 
     state.message.clear();
     edit.apply(state, ui);
+
+    if review::is_holding(state) {
+        let outcome = Outcome {
+            command: description,
+            changes: vec![Change::ResourceDeleted {
+                kind: kind.noun().to_string(),
+                name: name.to_string(),
+            }],
+        };
+
+        review::hold_edits(state, "", "", vec![Box::new(edit)], &[outcome]);
+        app::refresh(ui, state);
+        return Ok(json!({ "deleted": name, "review": review::WAITING }));
+    }
+
+    let call = activity::running_call(state);
+
     activity::record(
         state,
         ui,
@@ -237,7 +409,11 @@ fn delete(
         call,
         vec![Box::new(edit)],
     );
-    Ok(())
+    app::refresh(ui, state);
+    Ok(json!({
+        "deleted": name,
+        "undo_step": ui.undo_stack().undo_description(),
+    }))
 }
 
 #[cfg(test)]

@@ -30,6 +30,7 @@
 //! | `list_resources` | [`ListResourcesArgs`] | The strings, images, icons, or files of the project |
 //! | `get_resource` | [`GetResourceArgs`] | One resource, by ID |
 //! | `get_build_errors` | none | The compiler errors of the last build |
+//! | `read_file` | [`ReadFileArgs`] | A text file, or a folder's entries, in the project or a folder the person listed |
 //!
 //! Every result is compact JSON.  A form's tree lists only what differs from a new widget of
 //! its type (properties) or what exists (events with a handler), and stops `depth` levels below
@@ -53,6 +54,7 @@
 //! ```
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use pushrod::cache::WidgetCache;
 use pushrod::form::{FormFile, FormValue, Property, SymbolKind};
@@ -64,7 +66,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::server::{MARKDOWN, ToolReply};
-use super::tools_code;
+use super::{policy, tools_code};
 use crate::app::{self, ChassisState};
 use crate::codegen::wiring::form_handler_names;
 use crate::commands::catalog::{NoArgs, json_of};
@@ -74,6 +76,7 @@ use crate::designer::placement;
 use crate::designer::selection;
 use crate::designer::structure;
 use crate::editors::references::widget_name;
+use crate::project::storage::{EntryKind, FolderStorage, ProjectStorage};
 
 /// How many levels below its starting widget `get_form` reads when `depth` is not given.
 pub const DEFAULT_DEPTH: u32 = 3;
@@ -189,6 +192,15 @@ pub struct GetResourceArgs {
     pub id: u32,
 }
 
+/// The arguments of `read_file`.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReadFileArgs {
+    /// The file or folder: relative to the project's folder, such as `src/main.rs`, or the full
+    /// path of one in a folder the person lets assistants reach.
+    pub path: String,
+}
+
 /// Returns the read-only tools.
 ///
 /// # Returns
@@ -240,6 +252,10 @@ pub fn tools() -> Vec<ReadTool> {
             "get_build_errors",
             "Lists the compiler errors of the last build, with the form and handler each is in.",
         ),
+        tool::<ReadFileArgs>(
+            "read_file",
+            "Reads a text file, or lists a folder, in the project's folder or another folder the person lets assistants reach. Unsaved edits in Chassis are not in the file.",
+        ),
     ]
 }
 
@@ -275,6 +291,7 @@ pub fn run(
         }
         "get_resource" => parse(arguments).and_then(|args| get_resource(state, args)),
         "get_build_errors" => no_args(arguments).and_then(|()| get_build_errors(state)),
+        "read_file" => parse(arguments).and_then(|args| read_file(state, args)),
         LIST_RESOURCES => Ok(json!(
             resources(state)
                 .into_iter()
@@ -1187,6 +1204,65 @@ fn get_resource(state: &ChassisState, args: GetResourceArgs) -> ToolReply {
             Ok(result)
         }
     }
+}
+
+/// Implements `read_file`.  Where it may look is the
+/// [policy](policy::AssistantPolicy::folder_of)'s to say; a link that leads out of the folder is
+/// refused too.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `args` - The path.
+///
+/// # Returns
+///
+/// A file's path, size, and (when short text) contents; or a folder's entries.
+///
+/// # Errors
+///
+/// A message when no project is open, the path is outside the folders the tools may reach, or
+/// it can't be read.
+fn read_file(state: &ChassisState, args: ReadFileArgs) -> ToolReply {
+    let project = state.project.as_ref().ok_or("no project is open")?;
+    let path = Path::new(args.path.trim());
+    let (folder, rel) = policy::of(state).folder_of(project.root(), path)?;
+    let storage = FolderStorage::new(folder);
+    let failed = |error: std::io::Error| format!("`{}`: {error}", args.path);
+
+    if !storage.stays_inside(&rel) {
+        return Err(policy::outside(path));
+    }
+
+    if storage.is_dir(&rel) {
+        let entries: Vec<Value> = storage
+            .list(&rel)
+            .map_err(failed)?
+            .into_iter()
+            .map(|entry| {
+                json!({
+                    "name": entry.path.file_name().unwrap_or_default().to_string_lossy(),
+                    "folder": entry.kind == EntryKind::Folder,
+                })
+            })
+            .collect();
+
+        return Ok(json!({ "path": args.path, "entries": entries }));
+    }
+
+    let bytes = storage.info(&rel).map_err(failed)?.len;
+    let mut result = json!({ "path": args.path, "bytes": bytes });
+
+    if bytes > MAX_TEXT as u64 {
+        result["note"] = json!(format!("longer than {MAX_TEXT} bytes, so not shown"));
+    } else {
+        match String::from_utf8(storage.read(&rel).map_err(failed)?) {
+            Ok(text) => result["text"] = json!(text),
+            Err(_) => result["note"] = json!("not text, so not shown"),
+        }
+    }
+
+    Ok(result)
 }
 
 /// Names the format of an encoded image from its first bytes.

@@ -15,6 +15,18 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#322] Chassis's assistant checks, confirmations, and limits are settings with safe defaults, which a project's `assistant.toml` can only tighten [kenji]
+- [#322] Assistants can read files in the project and listed folders with `read_file`, and run listed commands with `build` [kenji]
+
+### Changed
+
+- [#322] A Chassis assistant's request is one undo step, not one per call; turn off **Group each turn as one undo step** for the old way [kenji]
+- [#322] Chassis asks before an assistant deletes a widget with others inside; set **Confirm destructive actions** to choose when [kenji]
+- [#322] A Chassis assistant's pictures are at most 1024 px unless you raise the limit in its settings [kenji]
+- [#322] Chassis's designer and preview show a gray panel for a widget type they don't have, instead of not opening the form [kenji]
+
 ### Examples, tests, and CI
 
 - [0] The new-project backend test reads `PUSHROD_VERSION` instead of a fixed version, so a release no longer breaks it [kenji]
