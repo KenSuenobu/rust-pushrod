@@ -71,7 +71,8 @@
 //! disables every command's action to match, which also enables and disables the menu items and
 //! tool buttons bound to it.  A disabled action's shortcut does nothing.
 //!
-//! In a browser, **Run** is **Try It**, and the commands [`web::blocked`] names never apply.
+//! In a browser, **Run** is **Try It**, **Open** takes a zip, **Download Project** gives one, and
+//! the commands [`web::blocked`] names never apply.
 //!
 //! ```mermaid
 //! flowchart LR
@@ -130,6 +131,10 @@ pub enum Command {
     Open,
     /// Saves the project.
     Save,
+    /// Saves the project and downloads it as a zip ([`web::projects::download`]); in a browser
+    /// only.
+    #[cfg(feature = "web")]
+    DownloadProject,
     /// Ends Chassis, asking to save first when the project has changes.
     Quit,
     /// Undoes the last change.
@@ -292,13 +297,15 @@ pub struct CommandContext {
 
 impl Command {
     /// Every command, in menu order.
-    pub const ALL: [Command; 65] = [
+    pub const ALL: [Command; 65 + web::BROWSER as usize] = [
         Command::New,
         Command::NewFromTemplate,
         Command::Open,
         Command::NewFormFromStruct,
         Command::ImportForm,
         Command::Save,
+        #[cfg(feature = "web")]
+        Command::DownloadProject,
         Command::Quit,
         Command::Undo,
         Command::Redo,
@@ -374,6 +381,8 @@ impl Command {
             Command::SuggestLayout => "Suggest a Layout",
             Command::NewFromTemplate => "New from Template…",
             Command::Save => "Save",
+            #[cfg(feature = "web")]
+            Command::DownloadProject => "Download Project",
             Command::Quit => "Quit",
             Command::Undo => "Undo",
             Command::Redo => "Redo",
@@ -481,6 +490,8 @@ impl Command {
             Command::RenameResource => {
                 return Some(Shortcut::new(RENAME_KEY, Modifiers::empty()));
             }
+            #[cfg(feature = "web")]
+            Command::DownloadProject => return None,
             Command::NewFormFromStruct
             | Command::ImportForm
             | Command::SuggestLayout
@@ -647,6 +658,8 @@ impl Command {
             | Command::ProjectSettings
             | Command::PackageFlatpak
             | Command::FlatpakPermissions => context.project_open && !context.running,
+            #[cfg(feature = "web")]
+            Command::DownloadProject => context.project_open,
             Command::Save
             | Command::FindInProject
             | Command::CheckAccessibility
@@ -753,6 +766,8 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
                 Item(NewFormFromStruct),
                 Item(ImportForm),
                 Item(Save),
+                #[cfg(feature = "web")]
+                Item(DownloadProject),
                 Separator,
                 Item(Quit),
             ],
@@ -863,7 +878,13 @@ pub const MENUS: [(&str, &[MenuEntry]); 8] = {
 
 /// The toolbar: groups of commands, with a separator line between groups.
 pub const TOOLBAR: [&[Command]; 3] = [
-    &[Command::New, Command::Open, Command::Save],
+    &[
+        Command::New,
+        Command::Open,
+        Command::Save,
+        #[cfg(feature = "web")]
+        Command::DownloadProject,
+    ],
     &[Command::Undo, Command::Redo],
     &[Command::Run, Command::BackendSdl2, Command::BackendSdl3],
 ];

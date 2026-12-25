@@ -25,6 +25,8 @@
 use std::path::Path;
 use std::path::PathBuf;
 
+use chassis::project::browser_storage::BrowserStorage;
+use chassis::web::HOME;
 use pushrod::engine::Engine;
 use pushrod::registry::WidgetRegistry;
 use pushrod_sdl2::WindowSettings;
@@ -68,7 +70,11 @@ fn main() {
 /// [`chassis::cli::EXIT_OK`], or [`chassis::cli::EXIT_FAILURE`] with the error printed if the
 /// window or the project could not be opened.
 fn open_window(mcp_stdio: Option<PathBuf>) -> i32 {
-    let settings = chassis::settings::Settings::load();
+    let settings = if cfg!(target_os = "emscripten") {
+        chassis::settings::Settings::load_from(BrowserStorage::settings_path(HOME.as_ref()))
+    } else {
+        chassis::settings::Settings::load()
+    };
     let window_size = chassis::settings::opening_size(&settings);
     let mut engine = Engine::new(window_size, 30);
     let mut window = WindowSettings::new(chassis::app::TITLE, window_size);
@@ -80,7 +86,7 @@ fn open_window(mcp_stdio: Option<PathBuf>) -> i32 {
     state.settings = settings;
 
     if chassis::web::BROWSER {
-        state.folder = chassis::web::HOME.into();
+        state.folder = HOME.into();
     } else {
         // Code intelligence, when rust-analyzer is installed; without it the Code tab works as
         // before.
@@ -142,8 +148,8 @@ fn run_window(
     }
 }
 
-/// Makes the folder new projects are offered in, then hands the window to the browser, which
-/// draws it for as long as the page is open.
+/// Starts keeping projects in the browser, then hands the window to it, which draws it for as long
+/// as the page is open.
 ///
 /// # Arguments
 ///
@@ -157,16 +163,17 @@ fn run_window(
 /// The exit code, as [`open_window`] returns; `main` returns at once.
 #[cfg(target_os = "emscripten")]
 fn run_window(
-    engine: Engine<chassis::app::ChassisState>,
+    mut engine: Engine<chassis::app::ChassisState>,
     window: WindowSettings,
-    state: chassis::app::ChassisState,
+    mut state: chassis::app::ChassisState,
     _mcp_stdio: Option<&std::path::Path>,
 ) -> i32 {
-    let home = chassis::project::FolderStorage::new(chassis::web::HOME);
-
-    if let Err(error) = home.create() {
-        eprintln!("{}: {error}", chassis::web::HOME);
-        return chassis::cli::EXIT_FAILURE;
+    match BrowserStorage::new(HOME, chassis::web::MAILBOX) {
+        Ok(storage) => chassis::web::projects::start(&mut state, &mut engine, storage),
+        Err(error) => {
+            eprintln!("{HOME}: {error}");
+            return chassis::cli::EXIT_FAILURE;
+        }
     }
 
     match chassis::web::run(engine, window, state) {

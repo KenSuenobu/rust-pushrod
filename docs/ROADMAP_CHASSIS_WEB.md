@@ -114,7 +114,7 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
-**Status:** done (#958). The `web` feature of `pushrod-chassis` (`chassis/src/web.rs`: `blocked` says why a command is disabled, `run` hands the loop to the browser), `chassis/build.rs`, and `chassis/web/index.html`; `scripts/build_web_chassis.sh` builds the page and reports the download (5.1 MB compressed). tree-sitter's C code builds with Emscripten, so highlighting is the desktop's. Git, rust-analyzer, and the assistant are left out. `chassis/src/codegen/format.rs` lays out generated code as `rustfmt` does, on every platform, and `scripts/check_web_chassis.mjs` compares the browser's generated code with the checked-in projects. Until 30.5, **Try It** shows the preview in the page (`preview::open_in_page`), without handlers; until 30.3, projects are lost with the page. Tests in `chassis/tests/web.rs` and `chassis/tests/generated_format.rs`; CI job **Web Chassis**. Mockups: `docs/mockups/chassis-web-1.png` and `chassis-web-2.png`.
+**Status:** done (#958). The `web` feature of `pushrod-chassis` (`chassis/src/web.rs`: `blocked` says why a command is disabled, `run` hands the loop to the browser), `chassis/build.rs`, and `chassis/web/index.html`; `scripts/build_web_chassis.sh` builds the page and reports the download (5.1 MB compressed). tree-sitter's C code builds with Emscripten, so highlighting is the desktop's. Git, rust-analyzer, and the assistant are left out. `chassis/src/codegen/format.rs` lays out generated code as `rustfmt` does, on every platform, and `scripts/check_web_chassis.mjs` compares the browser's generated code with the checked-in projects. Until 30.5, **Try It** shows the preview in the page (`preview::open_in_page`), without handlers. Tests in `chassis/tests/web.rs` and `chassis/tests/generated_format.rs`; CI job **Web Chassis**. Mockups: `docs/mockups/chassis-web-1.png` and `chassis-web-2.png`.
 
 ### 30.3: Keep projects in the browser
 
@@ -140,6 +140,8 @@ flowchart LR
 **Technical Stack.** Rust, Pushrod, Chassis.
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
+
+**Status:** done (#959). The page's home folder is Emscripten's file system on IndexedDB, so projects are still read and written through `FolderStorage`; `chassis/web/projects.js` fills it before Chassis starts and copies changes back. `chassis/src/project/browser_storage.rs` holds the draft of unsaved edits and the zips in and out; `chassis/src/web/projects.rs` keeps changes twice a second, says in the status bar where the project is, and offers a download after 30 minutes without one. One tab at a time (Web Locks), and the page's content security policy lets it connect only to its own site. Tests in `chassis/tests/web_projects.rs` and `scripts/test_web_projects.mjs`. Mockup: `docs/mockups/chassis-web-3.png`.
 
 ### 30.4: Browser manners: keys, files, clipboard and touch
 

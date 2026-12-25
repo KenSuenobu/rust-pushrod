@@ -28,6 +28,8 @@
 //! * A command that needs a compiler or another program is disabled, never missing, and its
 //!   tooltip says why ([`blocked`]).
 //! * There is no worker thread, child process, Git, or rust-analyzer.
+//! * Projects are kept in the browser's storage as you work, and come and go as zips
+//!   ([`projects`]).
 //!
 //! The `web` feature turns these on for any target, so they can be tested on the desktop with
 //! `cargo test -p pushrod-chassis --features web --test web`.  On Emscripten, `run` also hands
@@ -38,10 +40,12 @@
 //!     B[Browser animation frame] -->|emscripten_set_main_loop_arg| S[Application::step]
 //!     S -->|poll, never wait| SDL[SDL2 Emscripten port]
 //!     S --> D[Draw Chassis to the canvas]
-//!     P[Project] -->|files| M[The page's in-memory file system]
+//!     P[Project] -->|files| M[The home folder] -->|projects.js| I[(IndexedDB)]
 //! ```
 
 use crate::commands::Command;
+
+pub mod projects;
 
 /// Whether Chassis was built for the browser: the `web` feature is on.
 pub const BROWSER: bool = cfg!(feature = "web");
@@ -71,9 +75,13 @@ pub const QUIT: &str = "Not in a browser: close the tab to leave Chassis";
 pub const ASSISTANT: &str =
     "Not in a browser: a page can't let other programs connect. Use Chassis on a computer";
 
-/// The folder new projects are offered in, in the page's in-memory file system.  Emscripten doesn't
-/// make it, so Chassis does before its window opens.
+/// The folder projects and settings are in, which the page copies to the browser's storage.
+/// `chassis/web/projects.js` names it too.
 pub const HOME: &str = "/home/user";
+
+/// The folder Chassis and the page pass files through, in the page's memory only.
+/// `chassis/web/projects.js` names it too.
+pub const MAILBOX: &str = "/tmp/chassis";
 
 /// Says why a command can't work in a browser.
 ///

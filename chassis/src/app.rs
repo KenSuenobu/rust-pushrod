@@ -165,7 +165,7 @@ use crate::inspector::icon_picker::{self, IconPicker, IconPickerIds};
 use crate::name_prompt::{self, NamePromptIds};
 use crate::output_panel::{self, OutputPanelIds};
 use crate::project::{
-    Project, ProjectError, Template, new_project_from, open_project, save_project_with_code,
+    Project, Template, new_project_from, open_project, save_project_with_code,
     vcs::{self, VcsStatus},
 };
 use crate::project_drawer::{self, ProjectDrawerIds, ResourceKind};
@@ -545,6 +545,8 @@ pub struct ChassisState {
     pub intelligence: CodeIntelligence,
     /// The AI assistant's MCP server, and **Tools ▸ Assistant ▸ Allow Connections**.
     pub assistant: AssistantState,
+    /// Keeping projects in the browser; off on the desktop.
+    pub keep: web::projects::KeepState,
 }
 
 impl ChassisState {
@@ -910,6 +912,7 @@ pub fn build(engine: &mut Engine<ChassisState>) -> ChassisState {
         checks: ChecksState::default(),
         intelligence: CodeIntelligence::new(engine.sender()),
         assistant: AssistantState::new(engine.sender()),
+        keep: web::projects::KeepState::default(),
     };
 
     if let Some(item) = assistant_item {
@@ -1564,6 +1567,16 @@ pub(crate) fn run_command(state: &mut ChassisState, ui: &mut Ui<ChassisState>, c
             state.last_command = Some(command);
             confirm_discard(state, ui, choose_new_project);
         }
+        // The computer's files are the page's to open; it asks about unsaved changes afterwards.
+        Command::Open if web::BROWSER => {
+            state.last_command = Some(command);
+            web::projects::choose(state);
+        }
+        #[cfg(feature = "web")]
+        Command::DownloadProject => {
+            state.last_command = Some(command);
+            web::projects::download(state, ui);
+        }
         Command::NewFromTemplate => {
             state.last_command = Some(command);
             confirm_discard(state, ui, choose_template);
@@ -1857,7 +1870,8 @@ pub fn field_width(text: &str) -> u32 {
 /// the mockup.  While the Code tab is active, they describe the code
 /// ([`code_view::status_fields`]).  While an assistant is connected, or its changes wait for
 /// review, their fields ([`assistant::activity::status_fields`]) go before the last project
-/// field, and the bar gains a field for each.
+/// field, and the bar gains a field for each.  In a browser, the last field says whether the
+/// project is kept there ([`web::projects`]).
 ///
 /// # Arguments
 ///
@@ -1879,6 +1893,11 @@ pub fn refresh_status(cache: &mut WidgetCache, state: &ChassisState) {
 
     fields.extend(assistant::activity::status_fields(state));
     fields.extend(last);
+
+    if !state.keep.label.is_empty() {
+        fields.push(state.keep.label.to_string());
+    }
+
     fit_field_count(cache, bar, fields.len() + 1);
 
     let mut used = 0;
@@ -2269,11 +2288,11 @@ pub fn save(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> bool {
 /// * `ui` - The callback's `Ui` handle.
 /// * `title` - What failed.
 /// * `error` - Why.
-fn show_error(
+pub(crate) fn show_error(
     state: &mut ChassisState,
     ui: &mut Ui<ChassisState>,
     title: &str,
-    error: &ProjectError,
+    error: &dyn std::fmt::Display,
 ) {
     state.message = format!("{title}: {error}");
     refresh_status(ui.widgets(), state);
@@ -2492,12 +2511,23 @@ pub fn show_recent(cache: &mut WidgetCache, state: &ChassisState) {
 /// * `state` - The application state.
 /// * `cache` - The widget cache.
 pub fn save_settings(state: &mut ChassisState, cache: &WidgetCache) {
+    remember_session(state, cache);
+
+    let _ = state.settings.save();
+}
+
+/// Notes in the settings what Chassis remembers about the window, the workspace, and the open
+/// project, without saving them.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `cache` - The widget cache.
+pub(crate) fn remember_session(state: &mut ChassisState, cache: &WidgetCache) {
     state.settings.window = settings::window_size(cache);
     state.settings.layout = Some(settings::capture_layout(cache, &state.ids.workspace));
 
     remember_project(state);
-
-    let _ = state.settings.save();
 }
 
 /// Ends Chassis after saving its settings.  It runs once nothing unsaved would be lost.

@@ -99,6 +99,28 @@ fn settings_round_trip_through_json() {
 }
 
 #[test]
+fn changes_not_downloaded_are_remembered_since_the_first() {
+    let (alpha, beta) = (Path::new("/projects/alpha"), Path::new("/projects/beta"));
+    let mut settings = Settings::default();
+
+    settings.note_change(alpha, 100);
+    settings.note_change(alpha, 200);
+    settings.note_change(beta, 300);
+
+    let mut again = Settings::from_json(&settings.to_json()).unwrap();
+
+    assert_eq!(again.changed_since_download(alpha), Some(100));
+    assert_eq!(again.changed_since_download(beta), Some(300));
+
+    again.note_download(alpha);
+    assert_eq!(again.changed_since_download(alpha), None);
+
+    again.forget(beta);
+    assert_eq!(again.changed_since_download(beta), None);
+    assert!(!again.to_json().contains("undownloaded"));
+}
+
+#[test]
 fn a_damaged_file_gives_the_defaults() {
     let dir = TempDir::new().unwrap();
     let path = dir.path().join("settings.json");

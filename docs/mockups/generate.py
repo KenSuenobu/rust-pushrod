@@ -2834,6 +2834,55 @@ def chassis_web_try_it():
     c.button(x + W - 88, y + H - 33, 80, 26, "Close")
     return [("Try It, F5, or Preview: the form with live widgets in the page; Close or Escape puts the designer back", c, None)]
 
+def _kept_window(state="Kept in this browser", name="contacts.prsc"):
+    """Chassis in a page that keeps projects: Download Project after Save, and where the project is."""
+    c, (x0, y0, w, h) = _chassis_window(status=[
+        name, "ContactDialog · 9 widgets", "OkButton (Button)  x 320  y 230  90 × 28", "Grid 8 px", state])
+    c.rect(152, 25, 500, 32, fill=PANEL, outline=None)
+    x = 152
+    for t in ["Download Project", None, "Undo", "Redo", None, "Try It", "SDL2", "SDL3"]:
+        if t is None:
+            c.line(x + 3, 30, x + 3, 52, GRAY); x += 10; continue
+        run, on = t == "Try It", t == "SDL2"
+        w0 = int(c.tw(t, 12)) + (36 if run else 18)
+        c.button(x, 29, w0, 24, "", pressed=on); c.text(x + 9, 32, t, WHITE if on else BLACK, 12)
+        if run: c.tri(x + w0 - 18, 36, 9, "right")
+        x += w0 + 4
+    _ch_grid(c, x0, y0, w, h); _ch_form(c)
+    return c
+
+@sb("chassis-web", 3)
+def chassis_web_projects():
+    """Projects kept in the browser: the recent projects, and Open and Download Project (#959)."""
+    a = _kept_window()
+    a.rect(1, 1, 42, 22, fill=BLACK, outline=None); a.text(10, 3, "File", WHITE, 13)
+    a.menu(1, 24, 240, [("New", "Ctrl+N", ""), ("New from Template…", "", ""), ("Open", "Ctrl+O", ""),
+                        ("Open Recent", "", "sub"), ("New Form from Struct…", "", ""), ("Import Form…", "", ""),
+                        ("Save", "Ctrl+S", ""), ("Download Project", "", ""), ("", "", "sep"),
+                        ("Quit", "Ctrl+Q", "disabled")], hover=3)
+    a.menu(240, 91, 160, [("contacts", "", ""), ("hello", "", ""), ("tip-calculator", "", "")], hover=0)
+    b = _kept_window(name="contacts.prsc *")
+    x, y, w, h = 330, 250, 360, 140
+    b.rect(x - 4, y - 4, w + 8, h + 8, fill=None, outline=BLACK); b.rect(x - 3, y - 3, w + 6, h + 6, fill=None, outline=WHITE, width=2)
+    b.window(x, y, w, h)
+    b.poly([(x + 16, y + 44), (x + 40, y + 44), (x + 28, y + 22)], fill=(250, 200, 0), outline=BLACK); b.text(x + 25, y + 26, "!", BLACK, 13)
+    b.text(x + 56, y + 14, "Download contacts?")
+    b.text(x + 56, y + 38, "The browser may clear its latest", DARK, 13)
+    b.text(x + 56, y + 56, "changes. Download a copy to keep.", DARK, 13)
+    b.button(x + w - 190, y + h - 40, 90, 26, "Download", default=True); b.button(x + w - 84, y + h - 40, 70, 26, "Later")
+    d = C(760, 74, bg=WHITE)
+    d.text(10, 8, "Projects are kept in this browser, on this computer. Nothing is uploaded.", BLACK, 13)
+    d.text(10, 28, "The browser may clear them, and a private window always does: use Download Project for a copy of your own.", BLACK, 13)
+    d.text(10, 50, "Running. Click Chassis to type into it.", DARK, 13)
+    e = C(760, 26)
+    ex = 10
+    for part in ["contacts.prsc *", "ContactDialog · 9 widgets", "Grid 8 px", "Not kept: use Download Project"]:
+        e.text(ex, 4, part, DARK, 12); ex += e.tw(part, 12) + 14; e.line(ex - 7, 4, ex - 7, 20, GRAY)
+    return [("1. Open takes a zip from the computer (or drop one on the page); Open Recent lists the projects kept here", a, "Command::DownloadProject saves a zip"),
+            ("2. After half an hour of changes with no download, a reminder", b, "Later asks again in half an hour"),
+            ("3. Above the window, the page says where projects are", d, None),
+            ("4. When the browser can't keep the project, the status bar says so", e, None)]
+
 # ---- Chassis 27.1: import a form from another tool ------------------------------------------
 def _sign_in_form(c, x, y):
     """The form of the 27.1 mockup, 320 x 200, at x, y."""

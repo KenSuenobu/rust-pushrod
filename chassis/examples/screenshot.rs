@@ -51,6 +51,9 @@
 //! `--sample-data` shows a table on the design surface filled from a generated sample-data
 //! file, with its settings in the inspector.
 //!
+//! `--kept` shows a project kept in the browser: the File menu (`menu`), or the alert that offers
+//! a download (`reminder`).  It needs the `web` feature.
+//!
 //! ```text
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-window.png
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-edit-menu.png --menu 1
@@ -94,10 +97,14 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-run.png --tutorial run
+//! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-kept.png --kept menu
+//! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-reminder.png --kept reminder
 //! ```
 
 mod assistant_view;
 mod designing;
+#[cfg(feature = "web")]
+mod kept_view;
 mod sample;
 mod sample_data_view;
 mod tutorial;
@@ -312,7 +319,8 @@ fn main() -> ExitCode {
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
              [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import [file]] [--project-settings] [--flatpak] \
-             [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run]"
+             [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run] \
+             [--kept menu|reminder]"
         );
         return ExitCode::FAILURE;
     };
@@ -359,7 +367,13 @@ fn main() -> ExitCode {
             .filter(|a| !a.starts_with("--"))
             .map_or("login.form.json", String::as_str)
     });
-    let result = if let Some(step) = tutorial {
+    let kept = args
+        .iter()
+        .position(|a| a == "--kept")
+        .map(|i| args.get(i + 1).map_or("", String::as_str));
+    let result = if let Some(show) = kept {
+        render_kept(path, show)
+    } else if let Some(step) = tutorial {
         render_tutorial(path, step)
     } else if let Some(dialog) = assistant {
         use_software_drivers();
@@ -396,6 +410,45 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Shows a project kept in the browser, and saves the window.
+///
+/// # Arguments
+///
+/// * `path` - Where to save the PNG.
+/// * `show` - What to show; see [`kept_view::render`].
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// A message if the picture can't be made.
+#[cfg(feature = "web")]
+fn render_kept(path: &str, show: &str) -> Result<(), String> {
+    use_software_drivers();
+    kept_view::render(path, show)
+}
+
+/// Refuses `--kept`, which shows the window a browser has.
+///
+/// # Arguments
+///
+/// * `_path` - Not used.
+/// * `_show` - Not used.
+///
+/// # Returns
+///
+/// Never `Ok`.
+///
+/// # Errors
+///
+/// Always, naming the feature that is missing.
+#[cfg(not(feature = "web"))]
+fn render_kept(_path: &str, _show: &str) -> Result<(), String> {
+    Err("--kept needs --features web".to_string())
 }
 
 /// Makes the sample dialog's labels, check box, and buttons show the sample strings instead of

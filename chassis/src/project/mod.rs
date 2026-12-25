@@ -39,9 +39,10 @@
 //!
 //! Every file is read and written through the project's [`ProjectStorage`] (see [`storage`]): a
 //! folder on disk ([`FolderStorage`]) or memory ([`MemoryStorage`]).  [`archive`] packs a whole
-//! project into a zip and reads one back.
+//! project into a zip and reads one back, and [`browser_storage`] keeps projects in a browser.
 
 pub mod archive;
+pub mod browser_storage;
 pub mod code_files;
 mod error;
 pub mod form_files;

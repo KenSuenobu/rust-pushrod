@@ -19,8 +19,8 @@
 //!
 //! | Storage | Where the files are | Used by |
 //! |---|---|---|
-//! | [`FolderStorage`] | a folder on disk | desktop Chassis, as it always has |
-//! | [`MemoryStorage`] | in memory | Chassis in the browser, and fast tests |
+//! | [`FolderStorage`] | a folder on disk, or in the browser's storage ([`browser_storage`](super::browser_storage)) | Chassis |
+//! | [`MemoryStorage`] | in memory | zips being checked, and fast tests |
 //!
 //! Every path given to a storage is relative to the project (its [`root`](ProjectStorage::root))
 //! and may not leave it: a path with `..`, a root, or a drive prefix is refused with
@@ -34,8 +34,8 @@
 //! ```mermaid
 //! flowchart LR
 //!     project[Project, settings, codegen] --> trait[ProjectStorage]
-//!     trait --> folder[FolderStorage: a folder on disk]
-//!     trait --> memory[MemoryStorage: memory, the browser, tests]
+//!     trait --> folder[FolderStorage: a folder on disk or kept by the browser]
+//!     trait --> memory[MemoryStorage: memory, tests]
 //!     trait --> zip[archive: a whole project as a zip]
 //! ```
 
@@ -376,7 +376,7 @@ pub fn copy_project(from: &dyn ProjectStorage, to: &dyn ProjectStorage) -> io::R
     Ok(files.len())
 }
 
-/// A project kept in a folder on disk: Chassis on the desktop.
+/// A project kept in a folder: on disk on the desktop, in the browser's storage in a page.
 ///
 /// It behaves as Chassis always has: a file is read from and written to `root.join(rel)`.  A
 /// link to a file is followed; a link to a folder is not listed, so a link back to a parent
@@ -636,7 +636,7 @@ struct MemoryFile {
     modified: SystemTime,
 }
 
-/// A project kept in memory: Chassis in the browser, and tests that need no disk.
+/// A project kept in memory: a zip being checked, and tests that need no disk.
 ///
 /// Folders exist while they hold a file, as in a zip.
 #[derive(Debug, Default)]

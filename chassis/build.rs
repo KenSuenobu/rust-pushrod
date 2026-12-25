@@ -19,15 +19,18 @@ use std::env;
 
 /// The Emscripten linker settings of the browser build: the SDL2, SDL2_ttf and SDL2_image ports
 /// (PNG only), a heap that grows, a stack large enough for the widget tree, and the page's file
-/// system for the page's own script, which `scripts/check_web_chassis.mjs` puts projects in.
-const EMSCRIPTEN_LINK_ARGS: [&str; 7] = [
+/// system for the page's own scripts: `chassis/web/projects.js` keeps a folder of it in the
+/// browser's storage (IDBFS) before the program starts, and `scripts/check_web_chassis.mjs` puts
+/// projects in it.
+const EMSCRIPTEN_LINK_ARGS: [&str; 8] = [
     "-sUSE_SDL=2",
     "-sUSE_SDL_TTF=2",
     "-sUSE_SDL_IMAGE=2",
     "-sSDL2_IMAGE_FORMATS=[\"png\"]",
     "-sALLOW_MEMORY_GROWTH=1",
     "-sSTACK_SIZE=5MB",
-    "-sEXPORTED_RUNTIME_METHODS=[\"FS\"]",
+    "-lidbfs.js",
+    "-sEXPORTED_RUNTIME_METHODS=[\"FS\",\"IDBFS\",\"addRunDependency\",\"removeRunDependency\"]",
 ];
 
 fn main() {
