@@ -1059,7 +1059,9 @@ fn keep(state: &mut ChassisState, ui: &mut Ui<ChassisState>) {
     }
 
     if state.settings.assistant.keep_log == KeepLog::Off {
-        state.assistant.activity.forget_earlier();
+        let reply = state.assistant.chat.turn();
+
+        state.assistant.activity.forget_earlier(reply);
     }
 
     let policy = policy::of(state);

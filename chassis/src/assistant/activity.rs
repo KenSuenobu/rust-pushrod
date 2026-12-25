@@ -24,7 +24,8 @@
 //! * **Turns.**  The calls an assistant makes for one of the person's requests are one turn.
 //!   A write tool's `request` names the turn; a call that names another request starts the next
 //!   one.  Calls that name none (the read tools, the code tools, the catalog's commands) belong
-//!   to the turn under way.  Each turn lists its tool calls, such as `add_widget  Button
+//!   to the turn under way.  Each reply in the [chat](super::chat) is a turn of its own, also
+//!   while a client works.  Each turn lists its tool calls, such as `add_widget  Button
 //!   HelpButton`.
 //! * **Undo.**  With **Group each turn as one undo step** on (the default), a turn's changes
 //!   are one undo step, and the turn has an **Undo** link that takes them back ([`undo`]).  An
@@ -75,6 +76,9 @@ use crate::resource_commands;
 
 /// What the status bar says while a client is connected, before the client's name.
 pub const CONNECTED: &str = "Assistant connected";
+
+/// What the status bar says while the [chat](super::chat) is on and no client is connected.
+pub const BUILT_IN: &str = "Assistant: built in";
 
 /// The longest argument value a call's line in the log shows, in characters.
 const DETAIL_MAX: usize = 32;
@@ -209,6 +213,10 @@ pub(crate) struct TurnStep {
     /// Every edit was made by a call listed in the turn, so the step can be made again from
     /// the calls' arguments; an applied review can't.
     replayable: bool,
+    /// How many changes it holds: one for each call that made some of its edits.
+    changes: usize,
+    /// Its place among the steps of every turn, in the order recorded.
+    order: usize,
 }
 
 impl TurnStep {
@@ -235,6 +243,8 @@ pub struct Turn {
     pub(crate) steps: Vec<TurnStep>,
     /// The person pressed **Stop** during this turn.
     pub stopped: bool,
+    /// The turn is a reply's in the [chat](super::chat), so a client's calls never join it.
+    chat: bool,
 }
 
 impl Turn {
@@ -253,7 +263,47 @@ impl Turn {
             calls: Vec::new(),
             steps: Vec::new(),
             stopped: false,
+            chat: false,
         }
+    }
+
+    /// Checks that a call may be made in this turn.
+    ///
+    /// # Arguments
+    ///
+    /// * `changes` - The call can change the project.
+    /// * `max_calls` - How many such calls a turn may make.
+    ///
+    /// # Returns
+    ///
+    /// `Ok` when it may be made.
+    ///
+    /// # Errors
+    ///
+    /// As [`Activity::begin`] has them.
+    fn check(&self, changes: bool, max_calls: u32) -> Result<(), String> {
+        if !changes {
+            return Ok(());
+        }
+
+        if self.stopped {
+            return Err(STOPPED.to_string());
+        }
+
+        let made = self
+            .calls
+            .iter()
+            .filter(|call| !super::changes_nothing(&call.tool))
+            .count();
+
+        if made >= max_calls as usize {
+            return Err(format!(
+                "this request has made {max_calls} calls that can change something, the \
+                 most the person allows for one: tell the person what is done and what is left"
+            ));
+        }
+
+        Ok(())
     }
 
     /// Returns the turn's title in the log: its request, or `Assistant` before one is named.
@@ -288,6 +338,20 @@ impl Turn {
     /// `true` when it can be undone.
     pub fn can_undo(&self) -> bool {
         self.steps.iter().any(TurnStep::can_undo)
+    }
+
+    /// Returns how many of the turn's changes its **Undo** would take back now.
+    ///
+    /// # Returns
+    ///
+    /// The count: one for each call whose edits are in the project; 0 when there is nothing to
+    /// undo.
+    pub fn changes(&self) -> usize {
+        self.steps
+            .iter()
+            .filter(|step| step.can_undo())
+            .map(|step| step.changes)
+            .sum()
     }
 
     /// Returns whether a call changed the project in an undo step of its own, so its line has
@@ -359,6 +423,10 @@ pub struct Activity {
     /// made again after an earlier change was undone.  By its turn and its position in the
     /// turn's calls; its new edits become its step.
     replaying: Option<(usize, usize)>,
+    /// The call listed last, by its turn and its position in the turn's calls.
+    listed: Option<(usize, usize)>,
+    /// How many undo steps were recorded.
+    recorded: usize,
 }
 
 impl Activity {
@@ -420,6 +488,110 @@ impl Activity {
         }
     }
 
+    /// Starts a turn for a request sent in the [chat](super::chat), before its first call.  The
+    /// reply's calls are listed in it with [`begin_in`](Activity::begin_in).
+    ///
+    /// # Arguments
+    ///
+    /// * `request` - The request, which the reply's calls name too.
+    ///
+    /// # Returns
+    ///
+    /// The turn's position in [`turns`](Activity::turns).
+    pub(crate) fn start(&mut self, request: &str) -> usize {
+        self.fresh = false;
+        self.turns.push(Turn {
+            chat: true,
+            ..Turn::new(request)
+        });
+        self.turns.len() - 1
+    }
+
+    /// Ends the turn of a chat's reply, so there is nothing of it left to stop.  A client's turn
+    /// that started meanwhile goes on.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position, as [`start`](Activity::start) gave it.
+    pub(crate) fn finish(&mut self, turn: usize) {
+        if turn + 1 == self.turns.len() {
+            self.fresh = true;
+        }
+    }
+
+    /// Stops the turn of a chat's reply, and ends it.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position, as [`start`](Activity::start) gave it.
+    pub(crate) fn stop_reply(&mut self, turn: usize) {
+        if let Some(reply) = self.turns.get_mut(turn) {
+            reply.stopped = true;
+        }
+
+        self.finish(turn);
+    }
+
+    /// Lists a call of a chat's reply in the reply's own turn, also when a client's turn
+    /// started meanwhile, or refuses it as [`begin`](Activity::begin) does.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position, as [`start`](Activity::start) gave it.
+    /// * `tool` - The tool's name.
+    /// * `arguments` - Its arguments.
+    /// * `changes` - The call can change the project.
+    /// * `max_calls` - How many such calls a turn may make.
+    ///
+    /// # Returns
+    ///
+    /// `Ok` once the call is listed.
+    ///
+    /// # Errors
+    ///
+    /// As [`begin`](Activity::begin) has them; the call is not listed.
+    pub(crate) fn begin_in(
+        &mut self,
+        turn: usize,
+        tool: &str,
+        arguments: &Value,
+        changes: bool,
+        max_calls: u32,
+    ) -> Result<(), String> {
+        self.turns
+            .get(turn)
+            .ok_or_else(|| STOPPED.to_string())?
+            .check(changes, max_calls)?;
+        self.list(turn, tool, arguments);
+
+        // A client that connected meanwhile starts a turn of its own anyway, and Stop must still
+        // have the reply to stop.
+        if turn + 1 == self.turns.len() {
+            self.fresh = false;
+        }
+
+        Ok(())
+    }
+
+    /// Adds a call to a turn.
+    ///
+    /// # Arguments
+    ///
+    /// * `turn` - The turn's position.
+    /// * `tool` - The tool's name.
+    /// * `arguments` - Its arguments.
+    fn list(&mut self, turn: usize, tool: &str, arguments: &Value) {
+        let calls = &mut self.turns[turn].calls;
+
+        calls.push(CallEntry {
+            tool: tool.to_string(),
+            detail: detail(arguments),
+            arguments: arguments.clone(),
+            step: None,
+        });
+        self.listed = Some((turn, calls.len() - 1));
+    }
+
     /// Lists a call in its turn, starting a new turn when it names a new request, or refuses
     /// it when its turn was stopped.
     ///
@@ -457,28 +629,13 @@ impl Activity {
             None => true,
             Some(request) => turn.request == request || turn.request.is_empty() && !turn.stopped,
         };
-        let joins = !fresh && self.turns.last().is_some_and(same);
+        let last = self
+            .turns
+            .last_mut()
+            .filter(|turn| !fresh && !turn.chat && same(turn));
 
-        if joins {
-            let turn = self.turns.last_mut().expect("joins needs a turn");
-
-            if turn.stopped && changes {
-                return Err(STOPPED.to_string());
-            }
-
-            let made = || {
-                turn.calls
-                    .iter()
-                    .filter(|call| !super::changes_nothing(&call.tool))
-                    .count()
-            };
-
-            if changes && made() >= max_calls as usize {
-                return Err(format!(
-                    "this request has made {max_calls} calls that can change something, the \
-                     most the person allows for one: tell the person what is done and what is left"
-                ));
-            }
+        if let Some(turn) = last {
+            turn.check(changes, max_calls)?;
 
             if let Some(request) = request {
                 turn.request = request.to_string();
@@ -487,28 +644,20 @@ impl Activity {
             self.turns.push(Turn::new(request.unwrap_or_default()));
         }
 
-        let turn = self.turns.last_mut().expect("a turn was just made");
+        let turn = self.turns.len() - 1;
 
-        turn.calls.push(CallEntry {
-            tool: tool.to_string(),
-            detail: detail(arguments),
-            arguments: arguments.clone(),
-            step: None,
-        });
-        Ok(self.turns.len() - 1)
+        self.list(turn, tool, arguments);
+        Ok(turn)
     }
 
-    /// Returns the call listed last: the one running while a client's call runs.
+    /// Returns the call listed last: the one running while a client's or the chat's call runs.
     ///
     /// # Returns
     ///
     /// Its turn's position in [`turns`](Activity::turns) and its position in the turn's calls;
     /// `None` before the first call.
     pub fn last_call(&self) -> Option<(usize, usize)> {
-        let turn = self.turns.len().checked_sub(1)?;
-        let call = self.turns[turn].calls.len().checked_sub(1)?;
-
-        Some((turn, call))
+        self.listed
     }
 
     /// Finds the turn edits belong to.
@@ -523,7 +672,7 @@ impl Activity {
     ///
     /// The turn's position; `None` when there is no turn (a tool run outside a client's call,
     /// as tests do).
-    fn turn_of(&self, request: &str, call: Option<(usize, usize)>) -> Option<usize> {
+    pub(crate) fn turn_of(&self, request: &str, call: Option<(usize, usize)>) -> Option<usize> {
         let request = request.trim();
 
         call.map(|(turn, _)| turn)
@@ -546,6 +695,7 @@ impl Activity {
     /// * `edits` - The edits.
     /// * `live` - The step's flag, which the undo step keeps up to date.
     /// * `grouped` - The step holds the whole turn's edits, not this call's alone.
+    /// * `changes` - How many calls made the edits.
     fn record_edits(
         &mut self,
         turn: usize,
@@ -553,6 +703,7 @@ impl Activity {
         edits: SharedEdits,
         live: Rc<Cell<bool>>,
         grouped: bool,
+        changes: usize,
     ) {
         let index = turn;
 
@@ -562,7 +713,10 @@ impl Activity {
                 live,
                 grouped,
                 replayable: call.is_some(),
+                changes,
+                order: self.recorded,
             });
+            self.recorded += 1;
 
             let last = turn.steps.len() - 1;
 
@@ -577,7 +731,8 @@ impl Activity {
     ///
     /// * `turn` - The turn's position.
     /// * `call` - The call, as in [`record_edits`](Activity::record_edits).
-    fn merge_edits(&mut self, turn: usize, call: Option<(usize, usize)>) {
+    /// * `changes` - How many calls made the edits.
+    fn merge_edits(&mut self, turn: usize, call: Option<(usize, usize)>, changes: usize) {
         let Some(steps) = self.turns.get_mut(turn).map(|turn| &mut turn.steps) else {
             return;
         };
@@ -585,6 +740,7 @@ impl Activity {
         // A step that was undone is no longer in the history, so it is not the one.
         if let Some(index) = steps.iter().rposition(TurnStep::can_undo) {
             steps[index].replayable &= call.is_some();
+            steps[index].changes += changes;
             self.link(turn, call, index);
         }
     }
@@ -607,13 +763,15 @@ impl Activity {
         }
     }
 
-    /// Returns the undo steps that can be undone now, oldest first within each turn.
+    /// Returns the undo steps that can be undone now, oldest first: the steps of a chat's reply
+    /// and of a client's turn may alternate.
     ///
     /// # Returns
     ///
     /// Each step's turn, its position in the turn's steps, and its flag.
     fn undoable_steps(&self) -> Vec<(usize, usize, Rc<Cell<bool>>)> {
-        self.turns
+        let mut steps: Vec<(usize, usize, &TurnStep)> = self
+            .turns
             .iter()
             .enumerate()
             .flat_map(|(turn, entry)| {
@@ -622,8 +780,14 @@ impl Activity {
                     .iter()
                     .enumerate()
                     .filter(|(_, step)| step.can_undo())
-                    .map(move |(index, step)| (turn, index, step.live.clone()))
+                    .map(move |(index, step)| (turn, index, step))
             })
+            .collect();
+
+        steps.sort_by_key(|(.., step)| step.order);
+        steps
+            .into_iter()
+            .map(|(turn, index, step)| (turn, index, step.live.clone()))
             .collect()
     }
 
@@ -673,10 +837,17 @@ impl Activity {
 
     /// Forgets every turn but the one under way, whose calls **Stop** and the limit still need.
     /// The turns' positions stay as they are.
-    pub(crate) fn forget_earlier(&mut self) {
+    ///
+    /// # Arguments
+    ///
+    /// * `reply` - The turn of the chat's reply being written, which is under way too; `None`
+    ///   for none.
+    pub(crate) fn forget_earlier(&mut self, reply: Option<usize>) {
         if let Some((_, earlier)) = self.turns.split_last_mut() {
-            for turn in earlier {
-                *turn = Turn::new("");
+            for (index, turn) in earlier.iter_mut().enumerate() {
+                if Some(index) != reply {
+                    *turn = Turn::new("");
+                }
             }
         }
     }
@@ -729,6 +900,7 @@ impl Activity {
             })
             .collect();
         self.fresh = true;
+        self.listed = None;
     }
 }
 
@@ -745,6 +917,7 @@ impl Activity {
 /// * `call` - The call whose edits these are, alone, as [`Activity::last_call`] gives it; `None`
 ///   for edits of several calls.
 /// * `applied` - The edits, already made, in order.
+/// * `changes` - How many calls made them.
 pub(crate) fn record(
     state: &mut ChassisState,
     ui: &mut Ui<ChassisState>,
@@ -752,10 +925,35 @@ pub(crate) fn record(
     request: &str,
     call: Option<(usize, usize)>,
     applied: Applied,
+    changes: usize,
+) {
+    let turn = state.assistant.activity.turn_of(request, call);
+
+    record_in(state, ui, turn, description, call, applied, changes);
+}
+
+/// Records edits as [`record`] does, in a turn that is already known.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `turn` - The turn's position, as [`Activity::turn_of`] gives it; `None` for no turn.
+/// * `description` - The step's name.
+/// * `call` - The call whose edits these are, alone; `None` for edits of several calls.
+/// * `applied` - The edits, already made, in order.
+/// * `changes` - How many calls made them.
+pub(crate) fn record_in(
+    state: &mut ChassisState,
+    ui: &mut Ui<ChassisState>,
+    turn: Option<usize>,
+    description: String,
+    call: Option<(usize, usize)>,
+    applied: Applied,
+    changes: usize,
 ) {
     let grouped = policy::of(state).group_turns;
     let activity = &mut state.assistant.activity;
-    let turn = activity.turn_of(request, call);
     let edits = SharedEdits::new(applied);
     let live = Rc::new(Cell::new(true));
 
@@ -775,9 +973,9 @@ pub(crate) fn record(
     // A step that took these edits in has emptied them.
     if let Some(turn) = turn {
         if edits.is_empty() {
-            activity.merge_edits(turn, call);
+            activity.merge_edits(turn, call, changes);
         } else {
-            activity.record_edits(turn, call, edits, live, grouped);
+            activity.record_edits(turn, call, edits, live, grouped, changes);
         }
     }
 
@@ -842,8 +1040,8 @@ pub fn detail(arguments: &Value) -> String {
 }
 
 /// Returns the status bar's assistant fields: `Assistant connected: <client>` while a client is
-/// connected and the policy shows the indicator, then how many changes wait for review, when
-/// any do.
+/// connected, or else [`BUILT_IN`] while the [chat](super::chat) is on, if the policy shows the
+/// indicator, then how many changes wait for review, when any do.
 ///
 /// # Arguments
 ///
@@ -851,18 +1049,17 @@ pub fn detail(arguments: &Value) -> String {
 ///
 /// # Returns
 ///
-/// The fields' text; empty while no client is connected and nothing waits.
+/// The fields' text; empty while there is no assistant and nothing waits.
 pub fn status_fields(state: &ChassisState) -> Vec<String> {
     let mut fields = Vec::new();
 
-    if let Some(client) = state.assistant.activity.client()
-        && policy::of(state).show_indicator
-    {
-        fields.push(if client.is_empty() {
-            CONNECTED.to_string()
-        } else {
-            format!("{CONNECTED}: {client}")
-        });
+    if policy::of(state).show_indicator {
+        match state.assistant.activity.client() {
+            Some("") => fields.push(CONNECTED.to_string()),
+            Some(client) => fields.push(format!("{CONNECTED}: {client}")),
+            None if state.assistant.chat.is_on() => fields.push(BUILT_IN.to_string()),
+            None => {}
+        }
     }
 
     let waiting = state.assistant.review.count();
@@ -1146,11 +1343,58 @@ mod tests {
         let live = Rc::new(Cell::new(true));
         let turn = activity.turn_of("add Help", None).unwrap();
 
-        activity.record_edits(turn, None, SharedEdits::default(), live, false);
+        activity.record_edits(turn, None, SharedEdits::default(), live, false, 1);
         assert_eq!(activity.turns()[0].steps.len(), 1);
         assert!(activity.turns()[1].steps.is_empty());
         // Empty edits change nothing, so there is nothing to undo.
         assert!(!activity.turns()[0].can_undo());
+    }
+
+    #[test]
+    fn the_chats_calls_join_the_turn_its_message_started() {
+        let mut activity = Activity::default();
+        let named = json!({ "request": "add Help" });
+
+        activity.begin("add_widget", &named, true, LIMIT).unwrap();
+        // The same words again are another request.
+        assert_eq!(activity.start("add Help"), 1);
+        activity
+            .begin_in(1, "get_form", &json!({}), false, 1)
+            .unwrap();
+        activity.begin_in(1, "add_widget", &named, true, 1).unwrap();
+        assert_eq!(activity.last_call(), Some((1, 1)));
+        // The limit and Stop hold as they do for a client's calls.
+        assert!(activity.begin_in(1, "add_widget", &named, true, 1).is_err());
+        activity.finish(1);
+        assert!(!activity.can_stop());
+        assert_eq!(activity.begin("get_form", &json!({}), false, LIMIT), Ok(2));
+    }
+
+    #[test]
+    fn a_reply_and_a_client_keep_their_own_turns() {
+        let mut activity = Activity::default();
+        let named = json!({ "request": "add Help" });
+
+        assert_eq!(activity.start("add Help"), 0);
+        // A client's calls don't join the reply's turn, whatever they name.
+        assert_eq!(activity.begin("get_form", &json!({}), false, LIMIT), Ok(1));
+        assert_eq!(activity.begin("add_widget", &named, true, LIMIT), Ok(1));
+        // Nor do the reply's join the client's.
+        activity
+            .begin_in(0, "get_form", &json!({}), false, LIMIT)
+            .unwrap();
+        assert_eq!(activity.last_call(), Some((0, 0)));
+        activity.forget_earlier(Some(0));
+        assert_eq!(activity.turns()[0].calls.len(), 1);
+
+        // Stopping the reply leaves the client's turn under way.
+        activity.stop_reply(0);
+        assert_eq!(
+            activity.begin_in(0, "add_widget", &named, true, LIMIT),
+            Err(STOPPED.to_string())
+        );
+        assert!(activity.can_stop());
+        assert_eq!(activity.begin("add_widget", &named, true, LIMIT), Ok(1));
     }
 
     #[test]
@@ -1171,7 +1415,7 @@ mod tests {
         for call in [(0, 0), (0, 2)] {
             let live = Rc::new(Cell::new(true));
 
-            activity.record_edits(0, Some(call), SharedEdits::default(), live, false);
+            activity.record_edits(0, Some(call), SharedEdits::default(), live, false, 1);
         }
 
         let turn = &activity.turns()[0];
@@ -1289,7 +1533,7 @@ mod tests {
                 .unwrap();
         }
 
-        activity.forget_earlier();
+        activity.forget_earlier(None);
         assert_eq!(activity.saved().len(), 1);
         assert_eq!(activity.last_call(), Some((1, 0)));
         assert!(activity.can_stop());

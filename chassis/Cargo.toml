@@ -70,8 +70,14 @@ http-body-util = "0.1.5"
 bytes = "1.12"
 # The assistant's random token.
 getrandom = "0.4.4"
+# The chat inside Chassis: the Claude API (`src/assistant/provider.rs`), and the operating
+# system's keychain, which holds the person's API key (`src/assistant/keychain.rs`).
+anthropic = { version = "0.5.0", default-features = false, features = ["rustls"] }
+keyring = "4.2.0"
 
 [dev-dependencies]
+# The provider's tests answer its requests without the network.
+anthropic = { version = "0.5.0", default-features = false, features = ["rustls", "test-util"] }
 # The golden-image test reads PNGs (through Pushrod's harness,
 # `pushrod-sdl2/tests/support/golden.rs`).
 png = "0.18"

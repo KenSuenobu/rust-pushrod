@@ -79,11 +79,11 @@ const INSET: i32 = 16;
 const BUTTON: (u32, u32) = (96, 28);
 
 /// What the dialog says about privacy: what the assistant can see, and what leaves the computer.
-pub const PRIVACY: &str = "The assistant can read and change this project only. What is sent to a model is decided by your own client; Chassis sends nothing anywhere.";
+pub const PRIVACY: &str = "The assistant can read and change this project only. What is sent to a model is decided by your own client, not by Chassis.";
 
 /// What the dialog says about privacy instead when the person lets the tools reach more than the
 /// project.
-pub const PRIVACY_EXTRA: &str = "The assistant can also read the folders and run the commands you listed in its settings. What is sent to a model is decided by your own client; Chassis sends nothing anywhere.";
+pub const PRIVACY_EXTRA: &str = "The assistant can also read the folders and run the commands you listed in its settings. What is sent to a model is decided by your own client, not by Chassis.";
 
 /// The title of each tab, in order.
 pub const TABS: [&str; 3] = ["Claude Code", "Claude desktop app", "Other MCP client"];

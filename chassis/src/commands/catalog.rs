@@ -888,7 +888,7 @@ impl Catalog {
         } else if let Some(call) = activity::running_call(state) {
             let description = undo_name("", &command.description());
 
-            activity::record(state, ui, description, "", Some(call), vec![command]);
+            activity::record(state, ui, description, "", Some(call), vec![command], 1);
         } else {
             ui.record_command(Edits {
                 description: command.description(),

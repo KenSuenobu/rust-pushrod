@@ -583,7 +583,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 244 | ✅ [#318](https://github.com/KenSuenobu/rust-pushrod/issues/318) | 9.7 · `chassis` | ? | L | Assistant activity, review mode, and safety |
 | 245 | ✅ [#319](https://github.com/KenSuenobu/rust-pushrod/issues/319) | 9.8 · `chassis` | ? | M | Connect dialog and assistant guide |
 | 246 | ✅ [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) | 9.10 · `chassis` | ? | M | Assistant settings: every check is configurable |
-| 247 | ⬜ [#320](https://github.com/KenSuenobu/rust-pushrod/issues/320) | 9.9 · `chassis` | ? | L | Assistant drawer: chat inside Chassis |
+| 247 | ✅ [#320](https://github.com/KenSuenobu/rust-pushrod/issues/320) | 9.9 · `chassis` | ? | L | Assistant drawer: chat inside Chassis |
 | 248 | ✅ [#488](https://github.com/KenSuenobu/rust-pushrod/issues/488) | 2.27 · `pushrod` | ? | M | File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else |
 | 249 | ⬜ [#489](https://github.com/KenSuenobu/rust-pushrod/issues/489) | 6.7 · `chassis` | ? | S | Project setting: file chooser (Pushrod, or native on Windows and macOS) |
 | 250 | ⬜ [#490](https://github.com/KenSuenobu/rust-pushrod/issues/490) | 7.5 · `chassis` | ? | M | Package apps as Flatpak with justified filesystem permissions |
@@ -4891,10 +4891,10 @@ From [Chassis v3 Epic 22](ROADMAP_CHASSIS_V3.md#epic-22-rad-ease-the-visual-basi
 
 **Show on video:**
 
-- [ ] Chat requests build and edit forms through the same tools as MCP clients
-- [ ] Streaming replies; the interface never blocks
-- [ ] Key stored in the system keychain; nothing sent without one
-- [ ] Provider trait with the Claude API implemented
+- [x] Chat requests build and edit forms through the same tools as MCP clients
+- [x] Streaming replies; the interface never blocks
+- [x] Key stored in the system keychain; nothing sent without one
+- [x] Provider trait with the Claude API implemented
 
 ### Step 248: File chooser: optional native chooser on Windows and macOS, Pushrod's everywhere else
 

@@ -40,6 +40,10 @@
 //! undo step, named for it, such as `Assistant: add a Cancel button`.  The catalog's commands are
 //! tools too.
 //!
+//! A person without an MCP client can use the [chat] in the inspector instead: Chassis calls a
+//! model's API itself, through a [provider], with the person's own key from the system's
+//! [keychain].  Its calls are the same tool calls, and everything below holds for them too.
+//!
 //! `chassis --mcp-stdio <project>` opens the project and serves MCP on standard input and
 //! output instead, for a client that launches Chassis itself.  Only that client can reach it,
 //! so it needs neither the menu item nor the token.
@@ -67,6 +71,7 @@
 //!     stdio[chassis --mcp-stdio project] --> serve[serve_stdio]
 //!     start --> call[Tool call posted to the UI thread]
 //!     serve --> call
+//!     chat[The chat, with the person's API key] -->|Provider, on a worker thread| call
 //!     settings[The person's settings] --> policy[AssistantPolicy]
 //!     rules[The project's assistant.toml, tightening] --> policy
 //!     policy --> guard
@@ -81,11 +86,14 @@
 
 pub mod activity;
 pub mod ask_dialog;
+pub mod chat;
 pub mod connect_dialog;
 #[cfg(test)]
 mod flow_tests;
+pub mod keychain;
 pub mod panel;
 pub mod policy;
+pub mod provider;
 pub mod review;
 pub mod safety;
 pub mod server;
@@ -111,6 +119,7 @@ use crate::build::BuildEvent;
 use crate::commands::CommandHost;
 use crate::commands::catalog::Catalog;
 use activity::Activity;
+use chat::ChatState;
 use policy::{AssistantPolicy, ProjectRules};
 use review::Review;
 use server::{ClientConnected, LIST_TOOLS, LaterReply, Server, ToolCall, ToolReply};
@@ -132,6 +141,15 @@ pub const SETTINGS: &str = "Settings…";
 /// The label of the submenu's item that opens the [Assistant panel](panel), so what an assistant
 /// did, and **Stop**, are at hand even with the connected indicator hidden.
 pub const ACTIVITY: &str = "Activity…";
+
+/// The label of the submenu's item that opens the [chat].
+pub const CHAT: &str = "Chat…";
+
+/// The label of the submenu's item that starts another conversation in the [chat].
+pub const NEW_CHAT: &str = "New Chat";
+
+/// The label of the submenu's item that removes the [chat]'s API key from the keychain.
+pub const REMOVE_KEY: &str = "Remove Chat Key";
 
 /// How many random bytes a token has; it is written as twice as many hexadecimal digits.
 const TOKEN_BYTES: usize = 32;
@@ -188,6 +206,12 @@ pub struct AssistantState {
     pub settings_item: Option<WidgetId>,
     /// The **Activity…** item; `None` until the menu bar is built.
     pub activity_item: Option<WidgetId>,
+    /// The **Chat…** item; `None` until the menu bar is built.
+    pub chat_item: Option<WidgetId>,
+    /// The **New Chat** item; `None` until the menu bar is built.
+    pub new_chat_item: Option<WidgetId>,
+    /// The **Remove Chat Key** item; `None` until the menu bar is built.
+    pub remove_key_item: Option<WidgetId>,
     /// The server while it listens.
     server: Option<Arc<Server>>,
     /// Where the server listens; `None` while it does not.
@@ -210,6 +234,8 @@ pub struct AssistantState {
     pub review: Review,
     /// The [Assistant panel](panel) is open.
     pub panel_open: bool,
+    /// The [chat].
+    pub chat: ChatState,
 }
 
 impl AssistantState {
@@ -229,6 +255,9 @@ impl AssistantState {
             connect_item: None,
             settings_item: None,
             activity_item: None,
+            chat_item: None,
+            new_chat_item: None,
+            remove_key_item: None,
             server: None,
             endpoint: None,
             paused: false,
@@ -240,6 +269,7 @@ impl AssistantState {
             activity: Activity::default(),
             review: Review::default(),
             panel_open: false,
+            chat: ChatState::default(),
         }
     }
 
@@ -346,7 +376,8 @@ fn endpoint(policy: &AssistantPolicy) -> Endpoint {
 }
 
 /// Returns the **Tools** menu's **Assistant** item, with its submenu: **Allow Connections**,
-/// unchecked, **Connect…**, **Settings…**, and **Activity…**.
+/// unchecked, **Connect…**, **Settings…**, **Activity…**, **Chat…**, **New Chat**, and **Remove
+/// Chat Key**.
 ///
 /// # Returns
 ///
@@ -357,7 +388,10 @@ pub fn menu_item() -> MenuItem {
             .item(MenuItem::new(ALLOW_CONNECTIONS).checkable(false))
             .item(MenuItem::new(CONNECT))
             .item(MenuItem::new(SETTINGS))
-            .item(MenuItem::new(ACTIVITY)),
+            .item(MenuItem::new(ACTIVITY))
+            .item(MenuItem::new(CHAT))
+            .item(MenuItem::new(NEW_CHAT))
+            .item(MenuItem::new(REMOVE_KEY)),
     )
 }
 
@@ -406,6 +440,9 @@ pub fn find_items(cache: &WidgetCache, item: WidgetId, assistant: &mut Assistant
     assistant.connect_item = submenu_item(cache, item, 1);
     assistant.settings_item = submenu_item(cache, item, 2);
     assistant.activity_item = submenu_item(cache, item, 3);
+    assistant.chat_item = submenu_item(cache, item, 4);
+    assistant.new_chat_item = submenu_item(cache, item, 5);
+    assistant.remove_key_item = submenu_item(cache, item, 6);
 }
 
 /// Checks **Allow Connections** while Chassis listens, and unchecks it otherwise.
@@ -551,6 +588,7 @@ fn follow_project(state: &mut ChassisState, host: &mut impl CommandHost) {
 const EXPOSED_OFF: &str = "Assistant connections are off: turn them on again to listen beyond this computer without a token";
 
 /// Reads the open project's own rules, and its saved activity log, once the project is open.
+/// The [chat] starts over: its conversation was about the project before.
 ///
 /// # Arguments
 ///
@@ -569,6 +607,12 @@ pub(crate) fn project_opened(state: &mut ChassisState, host: &mut impl CommandHo
 
     state.assistant.rules = rules;
     state.assistant.rules_problem = problem.clone();
+
+    if let Some(turn) = state.assistant.chat.turn() {
+        state.assistant.activity.finish(turn);
+    }
+
+    state.assistant.chat.clear();
 
     if policy::of(state).keep_log == KeepLog::Workspace {
         state.assistant.activity.restore(&log);
@@ -673,8 +717,9 @@ pub fn changes_nothing(name: &str) -> bool {
     name.starts_with("resources/") || readers.contains(&name) || tools_view::is_view_tool(name)
 }
 
-/// Handles a client's tool call in the window, with the person's safeguards around it.  What
-/// they are comes from one [policy](policy::of):
+/// Handles a client's tool call in the window, or the [chat]'s, with the person's safeguards
+/// around it.  What they are comes from one [policy](policy::of); a call of a chat reply that was
+/// stopped is refused before any of them:
 ///
 /// 1. Every call is refused while the open project's rules forbid connections, also one that
 ///    comes over standard input and output.
@@ -698,6 +743,10 @@ fn handle_call(state: &mut ChassisState, ui: &mut Ui<ChassisState>, call: &ToolC
         && state.assistant.activity.client() != Some(client.as_str())
     {
         state.assistant.activity.set_client(Some(client.clone()));
+    }
+
+    if chat::refuse_stopped(state, call) {
+        return;
     }
 
     // Standard input and output needs no server, so stopping the server doesn't keep it out.
@@ -729,18 +778,29 @@ fn handle_call(state: &mut ChassisState, ui: &mut Ui<ChassisState>, call: &ToolC
 
     // The resource list and reads are how a client looks around; they are not listed.
     if !call.name.starts_with("resources/") {
-        match state
-            .assistant
-            .activity
-            .begin(&call.name, &call.arguments, changes, policy.max_calls)
-        {
-            Ok(_) if policy.keep_log == KeepLog::Off => state.assistant.activity.forget_earlier(),
-            Ok(_) => {}
-            Err(message) => {
-                call.answer(Err(message));
-                return;
-            }
+        let (name, arguments, max_calls) = (&call.name, &call.arguments, policy.max_calls);
+        let reply = state.assistant.chat.turn();
+        let activity = &mut state.assistant.activity;
+        // The turn listed last may be a client's while a reply is being written.
+        let listed = match reply.filter(|_| call.chat.is_some()) {
+            Some(turn) => activity.begin_in(turn, name, arguments, changes, max_calls),
+            None => activity
+                .begin(name, arguments, changes, max_calls)
+                .map(|_| ()),
+        };
+
+        if let Err(message) = listed {
+            call.answer(Err(message));
+            return;
         }
+
+        if policy.keep_log == KeepLog::Off {
+            activity.forget_earlier(reply);
+        }
+    }
+
+    if call.chat.is_some() {
+        chat::call_started(state, call);
     }
 
     // `build` answers when the build ends, so it takes the call's answer with it.
@@ -808,6 +868,9 @@ pub(crate) fn perform(
     reply
 }
 
+/// A command of the [chat]'s menu items.
+type ChatCommand = fn(&mut ChassisState, &mut Ui<ChassisState>);
+
 /// Connects the assistant to the window: the submenu's items, and the tool calls, which run on
 /// the UI thread as they arrive.
 ///
@@ -840,6 +903,16 @@ pub fn connect(engine: &mut Engine<ChassisState>, assistant: &AssistantState) {
         engine.on_click(item, |state: &mut ChassisState, ui| {
             panel::open(state, ui);
         });
+    }
+
+    for (item, command) in [
+        (assistant.chat_item, chat::open as ChatCommand),
+        (assistant.new_chat_item, chat::start_over),
+        (assistant.remove_key_item, chat::remove_key),
+    ] {
+        if let Some(item) = item {
+            engine.on_click(item, command);
+        }
     }
 
     engine.on_custom::<ToolCall, _>(|state: &mut ChassisState, ui, _source, call| {
