@@ -714,11 +714,13 @@ impl<'a> Converter<'a> {
         at: usize,
         long: bool,
     ) -> Result<String, String> {
-        let left = self.text_left;
+        let before = self.text_left;
+        // What is read counts even when it is refused: a form can name a bad record many times.
+        let mut left = before;
         let bytes = self.file(file)?;
         let is = |name: &str| property.eq_ignore_ascii_case(name);
         let text = if is("List") || is("ItemData") {
-            frx::list(bytes, at).map(|items| {
+            frx::list(bytes, at, &mut left).map(|items| {
                 items
                     .into_iter()
                     .map(|item| decode(item).replace(['\r', '\n'], " "))
@@ -727,15 +729,19 @@ impl<'a> Converter<'a> {
             })
         } else {
             frx::text(bytes, at, long)
-                .filter(|text| text.len() <= left)
+                .filter(|text| {
+                    let rest = left.checked_sub(text.len());
+
+                    left = rest.unwrap_or(left);
+                    rest.is_some()
+                })
                 .map(|text| decode(text).replace("\r\n", "\n"))
         };
-        let text = text
-            .filter(|text| text.len() <= left)
-            .ok_or_else(|| format!("there is no such text at {at:04X}"))?;
+        // Decoded, a text can be longer than it was in the file.
+        let text = text.filter(|text| text.len() <= before);
 
-        self.text_left = left - text.len();
-        Ok(text)
+        self.text_left = left.min(before - text.as_ref().map_or(0, String::len));
+        text.ok_or_else(|| format!("there is no such text at {at:04X}"))
     }
 
     /// Reads a picture from a `.frx` file, the first time it is asked for.
@@ -1433,6 +1439,29 @@ mod tests {
         assert_eq!(shortcut("+^{F5}"), "Ctrl+Shift+F5");
         assert_eq!(shortcut("{DEL}"), "Delete");
         assert_eq!(shortcut(""), "");
+    }
+
+    /// A form can name one record on every line, so a refused one must not be free to read again.
+    #[test]
+    fn refused_texts_use_up_the_limit() {
+        // A list of two items, then a text that is longer once decoded.
+        let file = b"\x02\0\x03\0\x03\0one\x04\0four\x03\xF6\xF6\xF6".to_vec();
+        let text_at = file.len() - 4;
+        let beside = |_: &str| Ok(file[..].to_vec());
+        let mut converter = Converter::new(&beside, "", Vec::new());
+
+        converter.text_left = 14;
+        assert_eq!(
+            converter.text("Text", "a.frx", text_at, false),
+            Ok("ööö".to_string())
+        );
+        assert_eq!(converter.text_left, 8);
+        assert!(converter.text("List", "a.frx", 0, false).is_err());
+        assert_eq!(converter.text_left, 4);
+        assert!(converter.text("Text", "a.frx", text_at, false).is_err());
+        assert_eq!(converter.text_left, 1);
+        assert!(converter.text("List", "a.frx", 0, false).is_err());
+        assert_eq!(converter.text_left, 1);
     }
 
     #[test]

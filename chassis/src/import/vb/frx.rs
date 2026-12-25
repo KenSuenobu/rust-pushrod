@@ -119,11 +119,13 @@ pub(super) fn text(bytes: &[u8], at: usize, long: bool) -> Option<&[u8]> {
 ///
 /// * `bytes` - The file.
 /// * `at` - The offset.
+/// * `left` - The bytes of text that may still be read.  Each item takes its length and one more, for
+///   the end of its line, even when the list turns out not to be whole.
 ///
 /// # Returns
 ///
-/// Each item's bytes; `None` when the list is not whole.
-pub(super) fn list(bytes: &[u8], at: usize) -> Option<Vec<&[u8]>> {
+/// Each item's bytes; `None` when the list is not whole, or is longer than `left`.
+pub(super) fn list<'a>(bytes: &'a [u8], at: usize, left: &mut usize) -> Option<Vec<&'a [u8]>> {
     let count = number(bytes, at, 2)?;
     let mut at = at.checked_add(4)?;
     let mut items = Vec::new();
@@ -131,6 +133,7 @@ pub(super) fn list(bytes: &[u8], at: usize) -> Option<Vec<&[u8]>> {
     for _ in 0..count {
         let length = number(bytes, at, 2)?;
 
+        *left = left.checked_sub(length + 1)?;
         items.push(part(bytes, at + 2, length)?);
         at += 2 + length;
     }
@@ -157,10 +160,13 @@ mod tests {
     #[test]
     fn lists_are_read_whole_or_not_at_all() {
         let bytes = b"\x02\0\x03\0\x03\0one\x03\0two";
+        let read = |bytes, at, mut left| (list(bytes, at, &mut left), left);
 
-        assert_eq!(list(bytes, 0), Some(vec![&b"one"[..], b"two"]));
-        assert_eq!(list(&bytes[..bytes.len() - 1], 0), None);
-        assert_eq!(list(bytes, usize::MAX), None);
+        assert_eq!(read(bytes, 0, 8), (Some(vec![&b"one"[..], b"two"]), 0));
+        // A list that is refused still takes what was read of it.
+        assert_eq!(read(bytes, 0, 7), (None, 3));
+        assert_eq!(read(&bytes[..bytes.len() - 1], 0, 10), (None, 2));
+        assert_eq!(read(bytes, usize::MAX, 10), (None, 10));
     }
 
     #[test]
