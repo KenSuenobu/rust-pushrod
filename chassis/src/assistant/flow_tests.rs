@@ -53,18 +53,22 @@ type Work = Box<dyn FnOnce(&mut ChassisState, &mut Ui<ChassisState>) + Send>;
 struct Run(Mutex<Option<Work>>);
 
 /// The window with a new project open on its form `MainWindow`, and a client connected.
-struct Fixture {
+pub(super) struct Fixture {
     /// Keeps the project's folder.
     _dir: TempDir,
     /// The engine.
-    engine: Engine<ChassisState>,
+    pub(super) engine: Engine<ChassisState>,
     /// The application state.
-    state: ChassisState,
+    pub(super) state: ChassisState,
 }
 
 impl Fixture {
     /// Creates a project, opens it, and connects a client named `Claude Code`.
-    fn new() -> Self {
+    ///
+    /// # Returns
+    ///
+    /// The fixture.
+    pub(super) fn new() -> Self {
         let dir = TempDir::new().unwrap();
         let root = dir.path().join("sample-app");
 
@@ -97,7 +101,7 @@ impl Fixture {
     }
 
     /// Draws and runs a few frames.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         let mut backend = HeadlessBackend::new(size(WINDOW_W, WINDOW_H));
 
         for _ in 0..3 {
@@ -107,7 +111,11 @@ impl Fixture {
     }
 
     /// Runs work in the window, with its `Ui` handle.
-    fn run(
+    ///
+    /// # Arguments
+    ///
+    /// * `work` - The work.
+    pub(super) fn run(
         &mut self,
         work: impl FnOnce(&mut ChassisState, &mut Ui<ChassisState>) + Send + 'static,
     ) {
@@ -144,7 +152,15 @@ impl Fixture {
     }
 
     /// Returns whether the project has a widget or a form of a name.
-    fn has(&self, name: &str) -> bool {
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The name.
+    ///
+    /// # Returns
+    ///
+    /// `true` when it has.
+    pub(super) fn has(&self, name: &str) -> bool {
         self.state.resources.as_ref().is_some_and(|file| {
             file.symbols
                 .iter()
@@ -154,7 +170,11 @@ impl Fixture {
     }
 
     /// Returns the undo history's last step.
-    fn last_step(&self) -> Option<String> {
+    ///
+    /// # Returns
+    ///
+    /// Its name; `None` when there is none.
+    pub(super) fn last_step(&self) -> Option<String> {
         self.engine.undo_stack().undo_description()
     }
 
@@ -164,7 +184,11 @@ impl Fixture {
     }
 
     /// Turns review mode on or off.
-    fn review(&mut self, on: bool) {
+    ///
+    /// # Arguments
+    ///
+    /// * `on` - Whether forms and code are reviewed.
+    pub(super) fn review(&mut self, on: bool) {
         self.settings().review_changes = ReviewChanges::of(on, on);
     }
 
@@ -197,7 +221,11 @@ impl Fixture {
     }
 
     /// Clicks the middle of a widget.
-    fn click(&mut self, id: WidgetId) {
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The widget.
+    pub(super) fn click(&mut self, id: WidgetId) {
         self.settle();
 
         let origin = self.engine.widgets().absolute_origin(id);
@@ -210,7 +238,11 @@ impl Fixture {
     }
 
     /// Returns the status bar's fields' text, left to right, the message last.
-    fn status(&mut self) -> Vec<String> {
+    ///
+    /// # Returns
+    ///
+    /// The texts.
+    pub(super) fn status(&mut self) -> Vec<String> {
         let bar = self.state.ids.status_bar;
         let fields = self
             .engine
@@ -239,7 +271,17 @@ impl Fixture {
 }
 
 /// Adds a button with its text, for a request.
-fn add_button(request: &str, name: &str, text: &str) -> Value {
+///
+/// # Arguments
+///
+/// * `request` - The request's name.
+/// * `name` - The button's name.
+/// * `text` - The button's text.
+///
+/// # Returns
+///
+/// The arguments of `add_widget`.
+pub(super) fn add_button(request: &str, name: &str, text: &str) -> Value {
     json!({ "request": request, "type": "Button", "name": name, "x": 8, "y": 8,
             "properties": { "text": text } })
 }

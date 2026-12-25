@@ -73,6 +73,7 @@ use pushrod::widget::{Widget, WidgetId};
 use pushrod_widgets::text::Text;
 
 use crate::app::{self, ChassisState, Selection};
+use crate::assistant::chat::{self, ChatIds};
 use crate::designer::history::NudgeEdit;
 use crate::designer::surface;
 use crate::editors::references::widget_name;
@@ -477,6 +478,8 @@ pub struct InspectorIds {
     pub event_list: WidgetId,
     /// The close button, which collapses the inspector.
     pub close: WidgetId,
+    /// The chat with the built-in assistant, over the rest while it is open.
+    pub chat: ChatIds,
 }
 
 /// Adds one line of text to the inspector.
@@ -557,6 +560,7 @@ pub fn build_inspector<S: 'static>(
     );
     let panel = crate::inspector::build_panel(engine, pane);
     let grid = crate::inspector::grid::build(engine, panel.properties, target);
+    let chat = chat::build(engine, pane);
 
     InspectorIds {
         name,
@@ -566,6 +570,7 @@ pub fn build_inspector<S: 'static>(
         events: panel.events,
         event_list: panel.event_list,
         close: panel.close,
+        chat,
     }
 }
 

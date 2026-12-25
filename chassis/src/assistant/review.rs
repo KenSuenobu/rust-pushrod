@@ -106,6 +106,9 @@ pub(crate) enum ProposedKind {
         before: String,
         /// The body the assistant proposes.
         after: String,
+        /// The call that proposed it, as [`activity::Activity::last_call`] gives it; `None`
+        /// outside a client's call.
+        listed: Option<(usize, usize)>,
     },
 }
 
@@ -137,6 +140,26 @@ impl Review {
     /// `true` when Apply and Discard have something to do.
     pub fn is_pending(&self) -> bool {
         !self.changes.is_empty()
+    }
+
+    /// Returns how many of the changes waiting were made in some turns of the activity log.
+    ///
+    /// # Arguments
+    ///
+    /// * `turns` - The turns' positions.
+    ///
+    /// # Returns
+    ///
+    /// The count.
+    pub(crate) fn waiting_in(&self, turns: &[usize]) -> usize {
+        self.changes
+            .iter()
+            .filter(|change| match &change.kind {
+                ProposedKind::Edits { listed, .. } | ProposedKind::Code { listed, .. } => {
+                    listed.is_some_and(|(turn, _)| turns.contains(&turn))
+                }
+            })
+            .count()
     }
 
     /// Ticks or unticks a change.
@@ -366,6 +389,8 @@ pub(crate) fn hold_code(
     before: String,
     after: String,
 ) -> ToolReply {
+    let listed = activity::running_call(state);
+
     state.assistant.review.changes.push(Proposed {
         summary: format!("~ fn {handler}"),
         included: true,
@@ -373,6 +398,7 @@ pub(crate) fn hold_code(
             arguments: arguments.clone(),
             before,
             after,
+            listed,
         },
     });
 
@@ -404,6 +430,7 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
     let mut request = String::new();
     let mut applied: Applied = Vec::new();
     let mut code = Vec::new();
+    let mut calls = 0;
     let mut kept = 0;
 
     for change in changes.into_iter().filter(|change| change.included) {
@@ -419,7 +446,9 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
             } if !grouped => {
                 let applied = std::mem::take(&mut *edits.0.borrow_mut());
 
-                activity::record(state, ui, undo_name(&asked, &tool), &asked, listed, applied);
+                let name = undo_name(&asked, &tool);
+
+                activity::record(state, ui, name, &asked, listed, applied, 1);
             }
             ProposedKind::Edits {
                 request: asked,
@@ -431,6 +460,7 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
                 }
 
                 applied.extend(edits.0.borrow_mut().drain(..));
+                calls += 1;
             }
             ProposedKind::Code { arguments, .. } => code.push(arguments),
         }
@@ -444,6 +474,7 @@ pub fn apply(state: &mut ChassisState, ui: &mut Ui<ChassisState>) -> usize {
             &request,
             None,
             applied,
+            calls,
         );
     }
 

@@ -2193,6 +2193,8 @@ Let an AI assistant such as Claude see and edit the open project through the Mod
 
 **Documentation.** `pushrod-docs/docs/chassis/assistant.md` ("Working with an AI assistant", Chassis group, update).
 
+**Status:** done (#320). `chassis/src/assistant/chat.rs` is the chat, over the inspector's pane, opened from its **Assistant** tab or **Tools ▸ Assistant ▸ Chat…**; `provider.rs` holds the `Provider` trait and `Claude`, through Anthropic's official Rust SDK; `keychain.rs` keeps the key, through the `keyring` crate. A reply runs on a worker thread and arrives as custom events; the model's calls are posted to the window as an MCP client's, so the settings, review, the activity log, and undo apply unchanged. Until a key is entered, the pane shows the notice of what is sent and a field for the key. **New Chat** and **Remove Chat Key** are in the menu. A project whose `assistant.toml` forbids connections keeps the chat off. Tests: `chassis/src/assistant/chat_tests.rs` (the whole flow, with a scripted provider) and unit tests in the three files. Documented in `pushrod-docs/docs/chassis/assistant.md` ("Chatting inside Chassis").
+
 ### 9.10: Assistant settings: every check is configurable
 
 *Issue [#322](https://github.com/KenSuenobu/rust-pushrod/issues/322) · Chassis v2*

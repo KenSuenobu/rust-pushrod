@@ -38,7 +38,7 @@
 //! tutorial (`create`, `design`, or `code`), or the application it builds (`run`).
 //!
 //! `--assistant` shows the assistant's settings, the alert that asks before review is turned off,
-//! or the Connect dialog.
+//! the Connect dialog, or the chat, with a conversation or before a key is entered.
 //! `--from-struct` shows the New Form from Struct dialog on a fictional model.
 //!
 //! `--search` shows the search panel below the editor, as **Ctrl+Shift+F** opens it, with the
@@ -78,6 +78,8 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-settings.png --assistant settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-lower.png --assistant review
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-connect.png --assistant connect
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-chat.png --assistant chat
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-key.png --assistant key
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-create.png --tutorial create
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-design.png --tutorial design
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-code.png --tutorial code
@@ -300,7 +302,7 @@ fn main() -> ExitCode {
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
              [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] \
-             [--assistant settings|review|connect] [--tutorial create|design|code|run]"
+             [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
     };

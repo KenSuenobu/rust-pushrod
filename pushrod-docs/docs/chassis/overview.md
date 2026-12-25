@@ -8,7 +8,7 @@ description: Chassis's main window, drawn by Pushrod — the menu bar, the toolb
 
 Chassis is the visual form designer for Pushrod. Its window is a Pushrod application, so it looks and behaves like the applications it designs. Everything in it is drawn by Pushrod: the menus are Pushrod menus, not the operating system's.
 
-![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow; the project drawer on the left, with contacts.prsc and its forms, menus, strings, images, and icons above the widget palette; ContactDialog on the design surface in the middle, under the Designer and Code tabs, with its OK button selected; the inspector on the right, listing the button's properties; and a status bar reading contacts.prsc, ContactDialog · 10 widgets, OkButton (Button) x 320 y 220 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
+![The Chassis window: a menu bar with File, Edit, View, Form, Project, Run, Tools, and Help; a toolbar with New, Open, Save, then Undo, Redo, then Run with a play arrow, then SDL2 and SDL3; the project drawer on the left, with contacts.prsc and its forms, menus, strings, images, and icons above the widget palette; ContactDialog on the design surface in the middle, under the Designer and Code tabs, with its OK button selected; the inspector on the right, listing the button's properties; and a status bar reading contacts.prsc, ContactDialog · 10 widgets, OkButton (Button) x 320 y 220 90 × 28, and Grid 8 px](/img/screenshots/chassis-window.png)
 
 ## Where to start
 
@@ -246,7 +246,7 @@ Click a menu's title to open it, then click an item; or press, drag to the item,
 | **Form** | Bring to Front, Send to Back, Tab Order, Preview, [Check Accessibility](./designing-forms.md#accessibility-and-usability-checks), Column Layout, Row Layout, Form Layout, No Layout, Align Left, Align Right, Align Top, Align Bottom, Align Centers, Align Middles, Make Same Width, Make Same Height, Distribute Horizontally, Distribute Vertically, Orphaned Handlers…, Recipes… |
 | **Project** | Generate Code, Check Project |
 | **Run** | Run, Stop |
-| **Tools** | Assistant ▸ Allow Connections (see [Working with an AI assistant](./assistant.md#letting-an-assistant-connect)) |
+| **Tools** | Assistant ▸ Allow Connections, Connect…, Activity…, Settings… (see [Working with an AI assistant](./assistant.md#letting-an-assistant-connect)), and Chat…, New Chat, Remove Chat Key (see [Chatting inside Chassis](./assistant.md#chatting-inside-chassis)) |
 | **Help** | About Chassis |
 
 Each menu item, its toolbar button, its keyboard shortcut (shown on the right of the menu item), and its entry in the command palette (**Ctrl+Shift+P**) run the same command (a Pushrod [action](../events/actions-and-keyboard-shortcuts.md)). A command that does not apply is dimmed everywhere and its shortcut does nothing: **Save** needs an open project, **Cut** a selected widget. See [Keyboard shortcuts](keyboard-shortcuts.md) for every shortcut and when each command applies.
