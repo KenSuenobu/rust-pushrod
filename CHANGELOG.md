@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Examples, tests, and CI
+
+- [0] The new-project backend test reads `PUSHROD_VERSION` instead of a fixed version, so a release no longer breaks it [kenji]
+
 ## [1.1.0] - 2026-12-24
 
 ### Added
