@@ -19,7 +19,8 @@
 //! rules](codegen), and the [command-line generator](cli).  [Run](build) builds a project with Cargo
 //! and launches it.  The [main window](app) and its
 //! three-pane [workspace] are built from Pushrod widgets, and the `chassis` binary opens it when run without a subcommand.  An AI
-//! [assistant] can work on the open project through the MCP server inside Chassis.
+//! [assistant] can work on the open project through the MCP server inside Chassis.  The same
+//! program also builds for the [browser](web).
 
 pub mod app;
 pub mod assets;
@@ -41,6 +42,7 @@ pub mod project_drawer;
 pub mod resource_commands;
 pub mod search;
 pub mod settings;
+pub mod web;
 pub mod workspace;
 
 pub use project::{Handler, Ownership, Project, ProjectError};

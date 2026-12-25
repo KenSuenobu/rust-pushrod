@@ -434,7 +434,7 @@ pub fn select(
 
 /// Returns whether Escape should select the parent: the Designer page shows a form with a
 /// selection, the surface has the keyboard (no widget does, or one on the surface), and no
-/// drag, placement, or Tab Order mode wants the key.
+/// dialog, drag, placement, or Tab Order mode wants the key.
 ///
 /// # Arguments
 ///
@@ -448,6 +448,7 @@ pub fn escape_applies(cache: &WidgetCache, state: &ChassisState) -> bool {
     let canvas = state.ids.surface.canvas;
 
     if state.designer.form().is_none()
+        || cache.top_modal().is_some()
         || cache.visible_rect(canvas).is_none()
         || cache.design_selection().is_empty()
         || cache.design_drag_outline().is_some()

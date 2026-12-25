@@ -23,6 +23,7 @@ New to Chassis? Follow the [tutorial](./getting-started.md#tutorial-build-a-page
 | [The inspector](./inspector.md) | Properties, names, and behavior |
 | [Events and code](./events-and-code.md) | Handlers and the Code tab |
 | [The code editor](./code-editor.md) | The editor's keys, find, and highlighting |
+| [Chassis in the browser](./in-the-browser.md) | The experimental web build: what works in a page, and what differs |
 
 ## Installing Chassis
 

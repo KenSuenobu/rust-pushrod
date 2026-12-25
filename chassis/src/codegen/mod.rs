@@ -17,7 +17,7 @@
 //! What Chassis writes, when, and what it never touches, so developers can trust that Chassis
 //! never destroys their code:
 //!
-//! 1. Chassis rewrites only `src/generated/`, and runs `rustfmt` over what it writes
+//! 1. Chassis rewrites only `src/generated/`, and lays out what it writes as `rustfmt` does
 //!    ([`write_generated`]).
 //! 2. It creates `src/main.rs` once ([`create_main`]) and `src/forms/<form>.rs` once
 //!    ([`Project::create_stub`]); a file that exists is never overwritten.
@@ -29,13 +29,12 @@
 //! 5. It never edits a function body.  Both edits change the file by splicing text at one place;
 //!    every other byte is kept as it was, and the result is parsed again before it is written.
 
+mod format;
 pub mod wiring;
 
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 
-use crate::project::{HANDLERS_DIR, Project, ProjectError, handlers};
+use crate::project::{GENERATED_DIR, HANDLERS_DIR, Project, ProjectError, handlers};
 
 /// Words that cannot name a function (strict and reserved keywords).
 const KEYWORDS: &[&str] = &[
@@ -49,8 +48,10 @@ const KEYWORDS: &[&str] = &[
 /// The project-relative path of the application's entry point.
 pub const MAIN_FILE: &str = "src/main.rs";
 
-/// Formats Rust source with `rustfmt`.  Line endings are always `\n`, so generated files are
-/// the same on every platform.
+/// Formats source written by one of Chassis's generators, as `rustfmt` would, after checking that
+/// it is valid Rust.  It starts no program, so the result is the same on every platform, and in
+/// the [browser](crate::web).  It isn't for code a developer wrote: it lays
+/// out only what the generators write.
 ///
 /// # Arguments
 ///
@@ -58,56 +59,21 @@ pub const MAIN_FILE: &str = "src/main.rs";
 ///
 /// # Returns
 ///
-/// The formatted source.
+/// The formatted source, with `\n` line endings.
 ///
 /// # Errors
 ///
-/// [`ProjectError::Io`] if `rustfmt` cannot be run, and [`ProjectError::Handlers`] if it rejects
-/// the source.
+/// [`ProjectError::Handlers`] if the source isn't valid Rust.
 pub fn format_source(source: &str) -> Result<String, ProjectError> {
-    let io = |message: String| ProjectError::Io {
-        path: PathBuf::from("rustfmt"),
-        message,
-    };
-    let mut child = Command::new("rustfmt")
-        .args([
-            "--edition",
-            "2024",
-            "--emit",
-            "stdout",
-            "--config",
-            "newline_style=Unix",
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| io(e.to_string()))?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| io("no standard input".to_string()))?;
-    let input = source.to_string();
-    // Feed rustfmt from a thread so a large source cannot fill the pipes and stall both sides.
-    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
-    let output = child.wait_with_output().map_err(|e| io(e.to_string()))?;
+    syn::parse_file(source).map_err(|e| ProjectError::Handlers {
+        path: PathBuf::from(GENERATED_DIR),
+        message: format!("the generated code is not valid Rust: {e}"),
+    })?;
 
-    writer
-        .join()
-        .map_err(|_| io("the writer thread panicked".to_string()))?
-        .map_err(|e| io(e.to_string()))?;
-
-    if !output.status.success() {
-        return Err(ProjectError::Handlers {
-            path: PathBuf::from("rustfmt"),
-            message: String::from_utf8_lossy(&output.stderr).trim().to_string(),
-        });
-    }
-
-    String::from_utf8(output.stdout).map_err(|e| io(e.to_string()))
+    Ok(format::tidy(source))
 }
 
-/// Writes a generated file under `src/generated`, formatted with `rustfmt`.
+/// Writes a generated file under `src/generated`, formatted ([`format_source`]).
 ///
 /// # Arguments
 ///
@@ -121,8 +87,8 @@ pub fn format_source(source: &str) -> Result<String, ProjectError> {
 ///
 /// # Errors
 ///
-/// [`ProjectError::Ownership`] if `rel` is outside `src/generated` (checked before `rustfmt`
-/// runs), or the errors of [`format_source`] and [`Project::write_generated`].
+/// [`ProjectError::Ownership`] if `rel` is outside `src/generated` (checked before
+/// formatting), or the errors of [`format_source`] and [`Project::write_generated`].
 pub fn write_generated(
     project: &Project,
     rel: impl AsRef<Path>,

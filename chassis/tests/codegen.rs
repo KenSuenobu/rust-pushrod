@@ -59,13 +59,13 @@ fn generated_output_is_formatted() {
     write_generated(
         &project,
         "src/generated/ids.rs",
-        "pub mod a{pub const X:u32=1;}",
+        "use b::{D, C, };\nuse a::{E};\n\npub const X: &[u32] = &[1, 2, ];\n\n\n",
     )
     .unwrap();
 
     assert_eq!(
         read(dir.path(), "src/generated/ids.rs"),
-        "pub mod a {\n    pub const X: u32 = 1;\n}\n"
+        "use a::E;\nuse b::{C, D};\n\npub const X: &[u32] = &[1, 2];\n"
     );
 }
 
@@ -115,14 +115,14 @@ fn main_is_created_once() {
     let (dir, project) = project();
 
     assert_eq!(
-        create_main(&project, "fn main(){}").unwrap(),
+        create_main(&project, "\nfn main() {}").unwrap(),
         Path::new(MAIN_FILE)
     );
     assert_eq!(read(dir.path(), MAIN_FILE), "fn main() {}\n");
 
     fs::write(dir.path().join(MAIN_FILE), "fn main() { /* mine */ }").unwrap();
 
-    let err = create_main(&project, "fn main(){}").unwrap_err();
+    let err = create_main(&project, "\nfn main() {}").unwrap_err();
 
     assert!(matches!(err, ProjectError::Ownership { .. }));
     assert_eq!(read(dir.path(), MAIN_FILE), "fn main() { /* mine */ }");
@@ -221,8 +221,8 @@ fn bodies_survive_every_designer_operation() {
 
     insert_handler_stub(&mut project, "MainWindow", "pub fn on_open() {}").unwrap();
     rename_handler(&mut project, "MainWindow", "on_save", "on_store").unwrap();
-    write_generated(&project, "src/generated/wiring.rs", "pub fn wire(){}").unwrap();
-    create_main(&project, "fn main(){}").unwrap();
+    write_generated(&project, "src/generated/wiring.rs", "pub fn wire() {}").unwrap();
+    create_main(&project, "\nfn main() {}").unwrap();
     rename_handler(&mut project, "MainWindow", "on_open", "on_show").unwrap();
     insert_handler_stub(&mut project, "MainWindow", "pub fn on_hide() {}").unwrap();
     rename_handler(&mut project, "MainWindow", "on_store", "on_save").unwrap();

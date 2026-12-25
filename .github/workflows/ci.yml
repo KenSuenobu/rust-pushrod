@@ -512,6 +512,41 @@ jobs:
           path: web-showcase/
           if-no-files-found: error
 
+  web-chassis:
+    # The experimental browser build of Chassis (issue #958). The size of the download is in the
+    # job's summary, and the page is kept as the `web-chassis` artifact. See
+    # pushrod-docs/docs/chassis/in-the-browser.md.
+    name: Web Chassis (wasm32-unknown-emscripten, experimental)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install SDL2 (the window is tested on the desktop first)
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-emscripten
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: web-chassis
+      - name: The 60-second test's design steps and Try It, with the web feature on the desktop
+        run: cargo test -p pushrod-chassis --features web --test web
+      - name: Build Chassis for the browser, gather the page, and report the size of the download
+        run: scripts/build_web_chassis.sh web-chassis
+      - name: The browser build generates the checked-in code, byte for byte
+        run: node scripts/check_web_chassis.mjs web-chassis
+      - name: Upload the page
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-chassis
+          path: web-chassis/
+          if-no-files-found: error
+
   sample-data:
     name: Sample data (no real e-mail addresses or home paths)
     runs-on: ubuntu-24.04

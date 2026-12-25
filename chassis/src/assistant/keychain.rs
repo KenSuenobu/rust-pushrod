@@ -25,6 +25,7 @@
 
 use std::fmt;
 
+#[cfg(not(target_os = "emscripten"))]
 use keyring::v1::{Entry, Error};
 
 /// The name Chassis's entries have in the keychain.
@@ -138,6 +139,7 @@ pub struct SystemKeychain;
 /// # Returns
 ///
 /// The message.
+#[cfg(not(target_os = "emscripten"))]
 fn message(error: &Error) -> String {
     // This variant carries the bytes that were kept.
     if matches!(error, Error::BadEncoding(_)) {
@@ -147,6 +149,7 @@ fn message(error: &Error) -> String {
     format!("the system keychain can't be used: {error}")
 }
 
+#[cfg(not(target_os = "emscripten"))]
 impl KeyStore for SystemKeychain {
     /// Reads a key from the keychain.
     ///
@@ -207,6 +210,63 @@ impl KeyStore for SystemKeychain {
             Ok(()) | Err(Error::NoEntry) => Ok(()),
             Err(error) => Err(message(&error)),
         }
+    }
+}
+
+/// In a browser there is no keychain: every call fails with
+/// [`ASSISTANT`](crate::web::ASSISTANT), the reason the disabled menu item gives too.
+#[cfg(target_os = "emscripten")]
+impl KeyStore for SystemKeychain {
+    /// Fails, as there is no keychain to read.
+    ///
+    /// # Arguments
+    ///
+    /// * `_account` - Whose key.
+    ///
+    /// # Returns
+    ///
+    /// Never a key.
+    ///
+    /// # Errors
+    ///
+    /// Always, with the reason.
+    fn load(&self, _account: &str) -> Result<Option<ApiKey>, String> {
+        Err(crate::web::ASSISTANT.to_string())
+    }
+
+    /// Fails, as there is no keychain to write.
+    ///
+    /// # Arguments
+    ///
+    /// * `_account` - Whose key.
+    /// * `_key` - The key.
+    ///
+    /// # Returns
+    ///
+    /// Never: the key is not kept.
+    ///
+    /// # Errors
+    ///
+    /// Always, with the reason.
+    fn save(&self, _account: &str, _key: &ApiKey) -> Result<(), String> {
+        Err(crate::web::ASSISTANT.to_string())
+    }
+
+    /// Fails, as there is no keychain to remove a key from.
+    ///
+    /// # Arguments
+    ///
+    /// * `_account` - Whose key.
+    ///
+    /// # Returns
+    ///
+    /// Never: nothing is removed.
+    ///
+    /// # Errors
+    ///
+    /// Always, with the reason.
+    fn remove(&self, _account: &str) -> Result<(), String> {
+        Err(crate::web::ASSISTANT.to_string())
     }
 }
 

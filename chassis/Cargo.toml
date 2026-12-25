@@ -19,6 +19,7 @@ homepage.workspace = true
 # and handler recipes, and the examples (the tests and their golden images stay in the
 # repository).
 include = [
+    "build.rs",
     "src/**/*.rs",
     "src/**/*.md",
     "assets/**/*.png",
@@ -52,28 +53,46 @@ syn = { version = "2.0.81", features = ["full"] }
 quote = "1.0.44"
 serde_json = { version = "1.0.150", features = ["preserve_order"] }
 toml_edit = "0.25"
+# The columns a line of generated code takes, counted as `rustfmt` does (`src/codegen/format.rs`).
+unicode-width = "0.2"
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
-git2 = { version = "0.22.0", default-features = false }
 lsp-types = "0.97"
 # The command catalog's typed arguments, and the JSON schema derived from each
 # (`src/commands/catalog.rs`).
 serde = { version = "1.0.228", features = ["derive"] }
 schemars = "1.2"
-# The MCP server that lets an AI assistant work on the open project (`src/assistant/`): rmcp's
-# Streamable HTTP and stdio transports, served by hyper on Tokio, on a thread of its own.
+# The assistant's tools (`src/assistant/`): their MCP descriptions, and the channels that answer
+# their calls.  The parts that need a network or a keychain are below, for the desktop only.
+rmcp = { version = "3.17", default-features = false, features = ["server"] }
+tokio = { version = "1.55", features = ["rt", "sync", "macros", "io-util"] }
+# The assistant's random token.
+getrandom = "0.4.4"
+# The chat inside Chassis: the Claude API (`src/assistant/provider.rs`).
+anthropic = { version = "0.5.0", default-features = false }
+
+# What a browser has no use for: Git, sockets, TLS, and the operating system's keychain.
+[target.'cfg(not(target_os = "emscripten"))'.dependencies]
+# The branch and the change marks of a project in a Git repository (`src/project/vcs/git.rs`).
+git2 = { version = "0.22.0", default-features = false }
+# The MCP server that lets an AI assistant work on the open project: rmcp's Streamable HTTP and
+# stdio transports, served by hyper on Tokio, on a thread of its own.
 rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
-tokio = { version = "1.55", features = ["rt", "net", "sync", "macros", "io-std", "io-util"] }
+tokio = { version = "1.55", features = ["net", "io-std"] }
 hyper = { version = "1.13", features = ["server", "http1"] }
 hyper-util = { version = "0.1.22", features = ["tokio"] }
 http-body-util = "0.1.5"
 bytes = "1.12"
-# The assistant's random token.
-getrandom = "0.4.4"
-# The chat inside Chassis: the Claude API (`src/assistant/provider.rs`), and the operating
-# system's keychain, which holds the person's API key (`src/assistant/keychain.rs`).
+# The chat's connection to the Claude API.
 anthropic = { version = "0.5.0", default-features = false, features = ["rustls"] }
+# The operating system's keychain, which holds the person's API key
+# (`src/assistant/keychain.rs`).
 keyring = "4.2.0"
+
+# The experimental browser build: Chassis on SDL2 through Emscripten, in one window, with what a
+# browser can't do disabled (`src/web.rs`).  Build it with `scripts/build_web_chassis.sh`.
+[features]
+web = []
 
 [dev-dependencies]
 # The provider's tests answer its requests without the network.

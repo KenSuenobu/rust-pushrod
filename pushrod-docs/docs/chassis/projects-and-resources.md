@@ -485,7 +485,7 @@ Chassis follows written rules when it writes code, and tests in `chassis/tests/c
 ```mermaid
 flowchart TD
     A[Designer operation] --> B{Which file?}
-    B -->|src/generated/| C["Rewrite, then rustfmt<br/>write_generated"]
+    B -->|src/generated/| C["Rewrite, laid out as rustfmt does<br/>write_generated"]
     B -->|src/main.rs| D["Create once<br/>create_main"]
     B -->|src/forms/&lt;form&gt;.rs| E{Exists?}
     E -->|No| F["Create stub once<br/>create_stub"]
@@ -495,7 +495,7 @@ flowchart TD
 
 | Rule | Function |
 |---|---|
-| Chassis rewrites only `src/generated/`, and formats what it writes with `rustfmt`. Source that `rustfmt` rejects is not written. | `write_generated` |
+| Chassis rewrites only `src/generated/`, and lays out what it writes as `rustfmt` does. Chassis does this itself, so `rustfmt` need not be installed, and the code is the same [in the browser](./in-the-browser.md). Source that isn't valid Rust is not written. | `write_generated` |
 | `src/main.rs` and `src/forms/<form>.rs` are created once. A file that exists is yours and is never overwritten. | `create_main`, `create_stub` |
 | After that, Chassis only appends a handler stub. A function with the same name is never replaced. | `insert_handler_stub` |
 | Or it renames a handler in its signature. Only the bytes of the name change; the new name must be a valid identifier that the file does not already use. | `rename_handler` |

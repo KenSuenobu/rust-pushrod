@@ -114,6 +114,8 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
+**Status:** done (#958). The `web` feature of `pushrod-chassis` (`chassis/src/web.rs`: `blocked` says why a command is disabled, `run` hands the loop to the browser), `chassis/build.rs`, and `chassis/web/index.html`; `scripts/build_web_chassis.sh` builds the page and reports the download (5.1 MB compressed). tree-sitter's C code builds with Emscripten, so highlighting is the desktop's. Git, rust-analyzer, and the assistant are left out. `chassis/src/codegen/format.rs` lays out generated code as `rustfmt` does, on every platform, and `scripts/check_web_chassis.mjs` compares the browser's generated code with the checked-in projects. Until 30.5, **Try It** shows the preview in the page (`preview::open_in_page`), without handlers; until 30.3, projects are lost with the page. Tests in `chassis/tests/web.rs` and `chassis/tests/generated_format.rs`; CI job **Web Chassis**. Mockups: `docs/mockups/chassis-web-1.png` and `chassis-web-2.png`.
+
 ### 30.3: Keep projects in the browser
 
 **Issue:** [#959](https://github.com/KenSuenobu/rust-pushrod/issues/959) · `chassis:` · Complexity **M** · Phase **W1** · MVP **Y** · Parallel **N**

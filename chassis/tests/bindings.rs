@@ -22,7 +22,6 @@ use std::time::Instant;
 
 use chassis::app::{self, ChassisState, WINDOW_H, WINDOW_W};
 use chassis::cli::render;
-use chassis::codegen::format_source;
 use chassis::commands::Command;
 use chassis::inspector::bindings::{self, Binding, Converter};
 use chassis::inspector::grid::NAME;
@@ -41,6 +40,10 @@ use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_widgets::choice_button::ChoiceButton;
 use pushrod_widgets::text::Text;
 use tempfile::TempDir;
+
+mod rustfmt;
+
+use rustfmt::rustfmt;
 
 /// The generated code of the bound project, as committed.  `CHASSIS_BLESS=1 cargo test -p
 /// pushrod-chassis --test bindings` rewrites it from the generators.
@@ -233,7 +236,7 @@ fn generated_files_match_the_committed_ones() {
     let mut files = render(&project, &registry()).unwrap();
 
     // As `cargo fmt` leaves it, which Chassis still reads as its own.
-    files.push((PathBuf::from(FILE), format_source(&bound_code()).unwrap()));
+    files.push((PathBuf::from(FILE), rustfmt(&bound_code())));
 
     for (rel, text) in files {
         let path = base.join(rel.strip_prefix("src").unwrap());
@@ -253,7 +256,7 @@ fn generated_files_match_the_committed_ones() {
 
 #[test]
 fn bindings_reformatted_by_rustfmt_are_still_chassis_s() {
-    let formatted = format_source(&bound_code()).unwrap();
+    let formatted = rustfmt(&bound_code());
     let found = bindings::read(&formatted);
 
     assert_eq!(

@@ -6,13 +6,13 @@ description: How Chassis reads and writes a project through one storage interfac
 
 # Project storage
 
-Chassis reads and writes every file of a project, and its own settings, through one interface: `ProjectStorage`, in the `chassis` crate's `project::storage` module. On the desktop the files are in a folder on disk, as they always were. In the browser there is no folder, so the same code keeps the files in memory instead.
+Chassis reads and writes every file of a project, and its own settings, through one interface: `ProjectStorage`, in the `chassis` crate's `project::storage` module. On the desktop the files are in a folder on disk, as they always were. [In the browser](./in-the-browser.md) the folder is in the page's memory, so the same code works there unchanged; `MemoryStorage` needs no folder at all.
 
 ```mermaid
 flowchart LR
     P["Project, settings, code generation"] --> S[ProjectStorage]
     S --> F["FolderStorage<br/>(a folder on disk)"]
-    S --> M["MemoryStorage<br/>(memory: the browser, tests)"]
+    S --> M["MemoryStorage<br/>(memory: tests, archives)"]
     S --> Z["archive<br/>(a whole project as a zip)"]
 ```
 
@@ -34,7 +34,7 @@ Every path is relative to the project and may not leave it. A path with `..`, a 
 | Storage | Where the files are | Notes |
 |---|---|---|
 | `FolderStorage::new(folder)` | A folder on disk | Today's behavior, unchanged. A link to a file is followed; a link to a folder is not listed, so a link back to a parent cannot loop. |
-| `MemoryStorage::new(name)` | Memory | A folder exists while it holds a file, as in a zip. Used by Chassis in the browser, and by tests that need no disk. |
+| `MemoryStorage::new(name)` | Memory | A folder exists while it holds a file, as in a zip. For projects that need no disk, such as those in tests. |
 
 ## Opening and creating a project in any storage
 

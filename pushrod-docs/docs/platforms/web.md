@@ -16,6 +16,8 @@ WebAssembly is an **experimental** target. This build shows the path works; it i
 
 :::
 
+Chassis, the form designer, builds for the browser too: see [Chassis in the browser](../chassis/in-the-browser.md).
+
 ## On the documentation site
 
 The documentation site serves the web build at [`/showcase/`](pathname:///showcase/). It is built from the newest release tag (`vX.Y.Z`), not from the latest commit, so it shows what has been released.
