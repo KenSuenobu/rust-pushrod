@@ -51,6 +51,7 @@ CI fails when code changes without a new entry under `## [Unreleased]`. Changes 
 - Add a one line note to the CHANGELOG file, under `## [Unreleased]` in the right section, in the format: [#(ticket ID)] One sentence summary of work [(username)]
 - Validate rustdoc
 - !IMPORTANT! NO WARNINGS OR ERRORS IN THIS PROJECT - WARNINGS IN 3RD PARTY LIBRARIES ARE ACCEPTABLE, AS THEY ARE OUT OF OUR CONTROL
+- Run `python3 scripts/prepare_release.py --level patch` to release a patched version
 
 ## DO NOT
 
