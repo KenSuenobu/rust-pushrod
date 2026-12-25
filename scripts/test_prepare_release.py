@@ -4,6 +4,8 @@
 Usage: python3 scripts/test_prepare_release.py
 """
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -103,7 +105,7 @@ class PlanTest(unittest.TestCase):
         self.write("pushrod-icons/src/lib.rs", "// changed")
         self.commit()
         before = prepare_release.read(self.root, "CHANGELOG.md")
-        version, versions, files = prepare_release.plan(self.root, None, DATE)
+        version, versions, files = prepare_release.plan(self.root, "minor", DATE)
         self.assertEqual(version, "1.1.0")
         self.assertEqual(
             check_release.check_new_version("1.0.1", version, before, files["CHANGELOG.md"]), []
@@ -120,8 +122,8 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(files["pushrod-docs/package-lock.json"].count("0.8.2"), 2)
         self.assertEqual(files["pushrod-docs/package-lock.json"].count("0.8.1"), 1)
 
-    def test_only_fixes_make_a_patch_unless_asked(self):
-        self.changelog("\n### Fixed\n\n- [#2] Two [ada]\n")
+    def test_an_ordinary_release_is_a_patch_unless_asked(self):
+        self.changelog("\n### Added\n\n- [#2] Two [ada]\n\n### Changed\n\n- [#3] Three [ada]\n")
         self.assertEqual(prepare_release.plan(self.root, None, DATE)[0], "1.0.2")
         self.assertEqual(prepare_release.plan(self.root, "minor", DATE)[0], "1.1.0")
 
@@ -131,10 +133,13 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(version, "2.0.0")
         self.assertEqual(versions["pushrod-derive"], "0.4.0")
 
-    def test_a_release_too_small_for_its_entries_is_refused(self):
-        self.changelog("\n### Changed\n\n- [#2] Two [ada]\n")
-        with self.assertRaisesRegex(ValueError, "needs a minor release"):
-            prepare_release.plan(self.root, "patch", DATE)
+    def test_a_level_smaller_than_the_entries_call_for_is_used_with_a_warning(self):
+        for section, needed in (("Removed", "minor"), ("Breaking", "major")):
+            self.changelog(f"\n### {section}\n\n- [#2] Two [ada]\n")
+            with contextlib.redirect_stderr(io.StringIO()) as warning:
+                version = prepare_release.plan(self.root, "patch", DATE)[0]
+            self.assertEqual(version, "1.0.2")
+            self.assertIn(f"calls for a {needed} release", warning.getvalue())
 
     def test_nothing_to_release_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nothing is waiting"):

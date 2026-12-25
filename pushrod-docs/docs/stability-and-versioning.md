@@ -6,7 +6,8 @@ title: Stability and versioning
 # Stability and versioning
 
 Pushrod's published crates (`pushrod`, `pushrod-widgets`, and `pushrod-sdl2`) are released
-together with matching versions and follow [semantic versioning](https://semver.org/). This page
+together with matching versions and follow [semantic versioning](https://semver.org/), except that a
+patch release may hold new features. This page
 says what that promises from Pushrod 1.0 on, for the API, the minimum Rust version, and form files.
 The review behind it is
 [`docs/API_REVIEW_1.0.md`](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/API_REVIEW_1.0.md).
@@ -15,15 +16,19 @@ The review behind it is
 
 | Release | May contain |
 |---|---|
-| Patch (1.0.1) | Fixes only |
-| Minor (1.1) | New features; behavior that changed where a correct program could notice, listed under **Changed** with what to do about it; new items, new enum variants, new struct fields, new trait methods with defaults, a higher minimum Rust version |
+| Patch (1.0.1) | Fixes; new features; behavior that changed where a correct program could notice, listed under **Changed** with what to do about it; new items, new enum variants, new struct fields, new trait methods with defaults; deprecations |
+| Minor (1.1) | All of that, and a higher minimum Rust version, the [removal of something deprecated](#when-something-is-going-to-be-removed), or a new version of [types that aren't Pushrod's](#types-that-arent-pushrods) |
 | Major (2.0) | Anything else that breaks code written for 1.x |
+
+An ordinary release is a patch, whether it holds fixes or features. A minor release is a milestone: a
+stop between releases that the maintainer chooses. So read the
+[changelog](https://github.com/KenSuenobu/rust-pushrod/blob/main/CHANGELOG.md), not the number, to
+see what a release changes. This differs from semantic versioning, which keeps features out of patches.
 
 Before 1.0, a minor release (0.4 to 0.5) is the breaking one, as Cargo treats it.
 
-Releases 1.0.1 to 1.0.84 didn't follow this table: they went out one ticket at a time, new features
-too, with only the patch number moving. From the release after 1.0.84 on, a release gathers what has been
-done, about once a week, and the largest change in it decides the number.
+Releases 1.0.1 to 1.0.84 went out one ticket at a time. From the release after 1.0.84 on, a release
+gathers what has been done, about once a week.
 
 ### Staying on one version
 
@@ -110,7 +115,7 @@ This matters only when your program uses those types itself:
 The other exception, and it always comes with a warning. A public item can be removed in a minor
 release **at least six months after a release deprecated it**:
 
-1. A minor release marks it as deprecated. Your program still compiles and works, and the compiler
+1. A release marks it as deprecated. Your program still compiles and works, and the compiler
    warns you, with what to use instead and the date after which the item goes. The changelog lists it
    under **Deprecated**.
 2. After that date, a minor release removes it, and the changelog lists it under **Removed**.

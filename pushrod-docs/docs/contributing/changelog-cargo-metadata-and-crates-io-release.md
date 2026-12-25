@@ -19,7 +19,8 @@ of these keeps a version of its own (see [Chassis and its crates](#chassis-and-i
 
 Release notes are in [`CHANGELOG.md`](https://github.com/KenSuenobu/rust-pushrod/blob/main/CHANGELOG.md)
 at the repository root. It follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
-versions follow [Semantic Versioning](https://semver.org/). It starts with the modernized core
+versions follow [Semantic Versioning](https://semver.org/), except that a patch may hold features (see
+[Stability and versioning](../stability-and-versioning.md#semantic-versioning)). It starts with the modernized core
 (pull request #10). Releases before that, up to 0.5.0, are not recorded.
 
 Every pull request adds one line under `## [Unreleased]`, at the end of the right section. It doesn't
@@ -38,20 +39,21 @@ issue.
 
 ### Which section
 
-The section says what someone who uses Pushrod notices, and it decides the version of the next release:
+The section says what someone who uses Pushrod notices, and the next release is a patch unless a
+section calls for more. A minor release is otherwise a milestone, which the owner calls with `--level minor`:
 
 | Section | Use it when | The release is at least |
 |---|---|---|
 | **Breaking** | Code written for this version stops compiling, or a documented promise no longer holds | Major (2.0.0) |
-| **Added** | There is something new | Minor (1.1.0) |
-| **Changed** | Something that worked behaves differently, and a correct program could notice, even if the old behavior was a bug. Say what to do about it | Minor |
-| **Deprecated** | Something public is going away. The entry and the compiler's warning give the date, at least six months after the release | Minor |
-| **Removed** | Something deprecated is gone, and its date has passed. Anything else that disappears is **Breaking** | Minor |
-| **Fixed** | A bug is gone that nobody could rely on | Patch (1.0.1) |
+| **Added** | There is something new | Patch (1.0.1) |
+| **Changed** | Something that worked behaves differently, and a correct program could notice, even if the old behavior was a bug. Say what to do about it | Patch |
+| **Deprecated** | Something public is going away. The entry and the compiler's warning give the date, at least six months after the release | Patch |
+| **Removed** | Something deprecated is gone, and its date has passed. Anything else that disappears is **Breaking** | Minor (1.1.0) |
+| **Fixed** | A bug is gone that nobody could rely on | Patch |
 | **Examples, tests, and CI**, **Documentation and project** | Users of the crates notice nothing | Patch |
 
 A new breaking version of the `sdl2`, `sdl3`, or `accesskit` crate goes under **Changed**, not **Breaking**,
-in an entry that starts with *Breaking change* (see [Types that aren't Pushrod's](../stability-and-versioning.md#types-that-arent-pushrods)):
+in an entry that starts with *Breaking change*, and calls for a minor release (see [Types that aren't Pushrod's](../stability-and-versioning.md#types-that-arent-pushrods)):
 
 ```markdown
 ### Changed
@@ -98,8 +100,7 @@ published package alone.
 | `pushrod-chassis` | Chassis: the library `chassis` and the program `chassis` | Its own; moves with every release |
 
 These are still at 0.x, where Cargo treats a new *minor* version as a breaking one. So a feature moves
-their patch number (0.6.11 to 0.6.12), and their minor number waits for a breaking change. A feature
-in any of them still makes the release of Pushrod itself a minor one.
+their patch number (0.6.11 to 0.6.12), and their minor number waits for a breaking change.
 
 The name `chassis` on crates.io belongs to another crate, so the package is `pushrod-chassis`.
 Its `[lib]` and `[[bin]]` are still named `chassis`: `cargo install pushrod-chassis` installs
@@ -123,7 +124,7 @@ The **Release readiness** job in [CI](ci.md) runs four checks:
 |---|---|
 | `python3 scripts/test_check_release.py`, `python3 scripts/test_prepare_release.py`, and `python3 scripts/test_release_scripts.py` | Mistakes in the release check, the script that prepares a release, the list of crates to publish, and the Chassis packaging |
 | `python3 scripts/check_release.py` | Crates with different versions, a dependency between them that asks for an old version, missing or wrong metadata (for Chassis and its crates too), a `readme` file that doesn't exist, or no `## [Unreleased]` section in the changelog |
-| `python3 scripts/check_release.py --base <commit>` | Code that changed with no new entry under `## [Unreleased]`. For a release: a version that doesn't follow the last one, that is too small for its changelog section, or that lost an entry. Changes only to documentation (`*.md`, `docs/`, `pushrod-docs/`), CI (`.github/`), or `scripts/` need no entry, and Dependabot's pull requests are skipped |
+| `python3 scripts/check_release.py --base <commit>` | Code that changed with no new entry under `## [Unreleased]`. For a release: a version that doesn't follow the last one, or that lost an entry; a version smaller than its changelog section calls for is only a warning. Changes only to documentation (`*.md`, `docs/`, `pushrod-docs/`), CI (`.github/`), or `scripts/` need no entry, and Dependabot's pull requests are skipped |
 | `cargo publish --workspace --dry-run` | Anything crates.io would reject. It packages each crate as it would be uploaded, then builds the package on its own, without the rest of the repository |
 
 Run them locally from the repository root:
@@ -143,7 +144,7 @@ to `main` publishes it; no one tags or publishes anything by hand.
 
 ```mermaid
 flowchart TD
-  tickets[Tickets merge, each with an entry under Unreleased] --> prepare[release.sh picks the version]
+  tickets[Tickets merge, each with an entry under Unreleased] --> prepare[release.sh makes a patch, or the level you give]
   prepare --> pr[Pull request: Release X.Y.Z]
   pr --> merge[Merge to main]
   merge --> new{Is the version already on crates.io?}
@@ -167,11 +168,12 @@ flowchart TD
   dry -- fails --> stop
 ```
 
-1. **Run** `./release.sh` on an up-to-date `main`. It works out the version
-   from the sections waiting under `## [Unreleased]`, writes it to the four crates and everything
+1. **Run** `./release.sh` on an up-to-date `main`. It makes a patch, or
+   more when the sections waiting under `## [Unreleased]` call for it, writes the version to the four crates and everything
    that names them, moves the version of Chassis and of the other crates that changed, and puts the
    entries under `## [X.Y.Z] - YYYY-MM-DD`. `./release.sh --dry-run` only prints the versions, and
-   `--level minor` (or `major`) asks for a larger release than the entries need.
+   `--level minor` (or `patch`, or `major`) sets the level itself, with a warning when the entries
+   call for a larger one.
 2. **Read** the notes it shows as someone who uses Pushrod would. Answer `y`, and it opens a pull
    request named `Release X.Y.Z`. Any other answer puts everything back.
 3. **Merge** once CI passes.

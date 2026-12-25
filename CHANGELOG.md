@@ -3,7 +3,7 @@
 All notable changes to the Pushrod crates (`pushrod`, `pushrod-widgets`, `pushrod-sdl2`, and
 `pushrod-sdl3`) are recorded here. The crates are released together with matching versions. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/).
+[Semantic Versioning](https://semver.org/), except that a patch release may hold new features.
 
 Each entry is one line: `- [#<issue>] <one-sentence summary> [<username>]`. `[0]` marks a change
 with no issue. New entries go at the end of their section under **Unreleased**. When a release is

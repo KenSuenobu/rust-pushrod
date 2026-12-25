@@ -23,9 +23,9 @@ With `--base <ref>`, it also checks one pull request against the version at `<re
 5. A pull request that leaves the version alone and changes code adds an entry under
    `## [Unreleased]`. Changes only to documentation, CI, or repository scripts need none.
 6. A pull request that changes the version is a release (`scripts/prepare_release.py` writes it).
-   The new version is the next patch, minor, or major version; it is high enough for what its
-   changelog section holds (`SECTION_LEVELS`); and every entry that was waiting under
-   `## [Unreleased]` is in that section.
+   The new version is the next patch, minor, or major version, and every entry that was waiting
+   under `## [Unreleased]` is in its changelog section. A version smaller than that section calls
+   for (`SECTION_LEVELS`) is only a warning: the owner picks the level.
 
 Usage:
     python3 scripts/check_release.py              (CI: every pull request)
@@ -51,13 +51,15 @@ HOMEPAGE = "https://pushrod.nobudata.com"
 REPOSITORY = "https://github.com/KenSuenobu/rust-pushrod"
 # The kinds of release, from the smallest change to the largest.
 LEVELS = ["patch", "minor", "major"]
-# The smallest release each changelog section may go out in. A section that isn't here counts as
-# minor: a user could notice it.
+# The release each changelog section calls for, unless the owner picks another level. Ordinary
+# releases are patches, and the owner makes a minor one as a milestone (docs/decisions/0002-*.md).
+# Only what can stop a program from compiling calls for more. So does a section that isn't here, in
+# case it is a misspelled one.
 SECTION_LEVELS = {
     "Breaking": "major",
-    "Added": "minor",
-    "Changed": "minor",
-    "Deprecated": "minor",
+    "Added": "patch",
+    "Changed": "patch",
+    "Deprecated": "patch",
     # Only what was deprecated, once the date in its warning has passed (docs/decisions/0004-*.md).
     # Anything else that disappears is Breaking.
     "Removed": "minor",
@@ -65,6 +67,8 @@ SECTION_LEVELS = {
     "Examples, tests, and CI": "patch",
     "Documentation and project": "patch",
 }
+# A new breaking version of an outside crate, under Changed (docs/decisions/0003-*.md): a minor.
+OUTSIDE_BREAK = re.compile(r"^- \[[^\]]*\] Breaking change\b", re.IGNORECASE)
 # Changes only to these need no changelog entry.
 EXEMPT_DIRECTORIES = (".github/", "docs/", "pushrod-docs/", "scripts/")
 EXEMPT_SUFFIXES = (".md", "release.sh")
@@ -264,16 +268,31 @@ def changelog_entries(text, heading):
     return entries
 
 
+def entry_level(section, entry):
+    """Returns the release one changelog entry calls for.
+
+    Args:
+        section: The section the entry is in, such as `Added`.
+        entry: The entry's line.
+
+    Returns:
+        The level of its section (`SECTION_LEVELS`), or at least `minor` when the entry starts with
+        `Breaking change`.
+    """
+    level = SECTION_LEVELS.get(section, "minor")
+    return "minor" if level == "patch" and OUTSIDE_BREAK.match(entry) else level
+
+
 def needed_level(entries):
-    """Returns the smallest release that may carry these entries: the largest of their levels.
+    """Returns the release these entries call for: the largest of their levels.
 
     Args:
         entries: `(section, entry)` pairs from `changelog_entries`.
 
     Returns:
-        `patch`, `minor`, or `major` (see `SECTION_LEVELS`); `patch` when there are no entries.
+        `patch`, `minor`, or `major` (see `entry_level`); `patch` when there are no entries.
     """
-    levels = [SECTION_LEVELS.get(section, "minor") for section, _ in entries]
+    levels = [entry_level(section, entry) for section, entry in entries]
     return max(levels, key=LEVELS.index, default="patch")
 
 
@@ -311,6 +330,8 @@ def check_pull_request(changed, base_version, version, base_changelog, changelog
 def check_new_version(base_version, version, base_changelog, changelog):
     """Checks a pull request that changes the version, which releases it once it is merged.
 
+    A version smaller than its changelog section calls for only prints a warning on standard error.
+
     Args:
         base_version: The version of `pushrod` before the change.
         version: The version of `pushrod` after the change.
@@ -330,10 +351,11 @@ def check_new_version(base_version, version, base_changelog, changelog):
     entries = changelog_entries(changelog, version)
     needed = needed_level(entries)
     if LEVELS.index(level) < LEVELS.index(needed):
-        sections = sorted({s for s, _ in entries if SECTION_LEVELS.get(s, "minor") == needed})
-        problems.append(
-            f"{version} is a {level} release, but its changelog has {', '.join(sections)}: "
-            f"it must be {next_version(base_version, needed)} ({needed})"
+        sections = sorted({s for s, e in entries if entry_level(s, e) == needed})
+        print(
+            f"release check: warning: {version} is a {level} release, but its changelog has "
+            f"{', '.join(sections)}, which calls for {next_version(base_version, needed)} ({needed})",
+            file=sys.stderr,
         )
     released = [entry for _, entry in entries]
     for _, entry in changelog_entries(base_changelog, "Unreleased"):

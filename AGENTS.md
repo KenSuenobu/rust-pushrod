@@ -19,24 +19,24 @@ What a release of `pushrod`, `pushrod-widgets`, `pushrod-sdl2`, or `pushrod-sdl3
 
 ## Versioning
 
-Tickets merge without a version. A release gathers what has merged, about once a week or when the owner asks, and semantic versioning picks its number. See [decision 2](docs/decisions/0002-releases-gather-tickets.md).
+Tickets merge without a version. A release gathers what has merged, about once a week or when the owner asks, and is a patch unless the owner asks for more: a minor release is a milestone, a stop between releases, that the owner calls. See [decision 2](docs/decisions/0002-releases-gather-tickets.md).
 
-**A ticket** never changes a version number, `PUSHROD_VERSION`, or a released section of `CHANGELOG.md`. It adds its entry under `## [Unreleased]`, in the section that says what a user of Pushrod notices. The section decides the version, so choose it with care:
+**A ticket** never changes a version number, `PUSHROD_VERSION`, or a released section of `CHANGELOG.md`. It adds its entry under `## [Unreleased]`, in the section that says what a user of Pushrod notices. The section tells users what to expect, and some call for more than a patch, so choose it with care:
 
 - **Breaking**: code written for this version stops compiling, or a documented promise no longer holds. Makes the release a major one (2.0.0). Ask the owner before you write this.
-- A new breaking version of `sdl2`, `sdl3`, or `accesskit` is an exception ([decision 3](docs/decisions/0003-outside-types-follow-their-own-versions.md)): it goes under **Changed**, in an entry that starts with `Breaking change:` and names the crate and what to do.
-- **Added**: something new. Makes it a minor one (1.1.0).
-- **Changed**: something that worked behaves differently, even when the old behavior was a bug, if a correct program could notice. Makes it a minor one. The entry says what to do about it.
-- **Deprecated**: something public that is going away. Mark it `#[deprecated(since = "X.Y.Z", note = "...")]`; the note says what to use instead, why, and the date after which it goes, at least six months after the release ([decision 4](docs/decisions/0004-deprecate-wait-six-months-remove.md)). Makes it a minor one.
+- A new breaking version of `sdl2`, `sdl3`, or `accesskit` is an exception ([decision 3](docs/decisions/0003-outside-types-follow-their-own-versions.md)): it goes under **Changed**, in an entry that starts with `Breaking change:` and names the crate and what to do. Makes the release a minor one (1.1.0).
+- **Added**: something new. A patch (1.0.1).
+- **Changed**: something that worked behaves differently, even when the old behavior was a bug, if a correct program could notice. A patch. The entry says what to do about it.
+- **Deprecated**: something public that is going away. Mark it `#[deprecated(since = "X.Y.Z", note = "...")]`; the note says what to use instead, why, and the date after which it goes, at least six months after the release ([decision 4](docs/decisions/0004-deprecate-wait-six-months-remove.md)). A patch.
 - **Removed**: something that was deprecated and whose date has passed. Makes it a minor one. Never remove or hide a public item in any other way: that is **Breaking**.
-- **Fixed**: a bug that nobody could rely on. A patch (1.0.1) when the release holds nothing larger.
+- **Fixed**: a bug that nobody could rely on. A patch.
 - **Examples, tests, and CI** and **Documentation and project**: nothing a user of the crates notices. A patch.
 
 CI fails when code changes without a new entry under `## [Unreleased]`. Changes only to documentation, CI, or repository scripts don't need one.
 
 **A release** is a pull request of its own, and only when the owner asks for it. Merging it to `main` publishes to crates.io, which can't be undone.
 
-- The owner runs `./release.sh`. It picks the version from the entries, writes it everywhere (`scripts/prepare_release.py`), and opens the pull request `Release X.Y.Z`. Never run it, or edit versions by hand, unless the owner asks.
+- The owner runs `./release.sh`. It makes a patch unless the entries call for more, or the level the owner gives with `--level`, which always wins. It writes the version everywhere (`scripts/prepare_release.py`), and opens the pull request `Release X.Y.Z`. Never run it, or edit versions by hand, unless the owner asks.
 
 ## When work completes
 
