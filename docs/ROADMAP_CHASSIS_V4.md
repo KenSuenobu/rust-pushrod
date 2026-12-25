@@ -783,6 +783,8 @@ flowchart LR
 
 **Documentation.** The feature's page under `pushrod-docs/docs/chassis/`, its screenshots, and a release note.
 
+**Status:** done (#927). `chassis/src/import/` holds the model a reader fills in (`model.rs`), the table that matches it to Pushrod's widgets and the conversion (`matching.rs`), the report (`report.rs`), the handler code (`code.rs`), and the dialog (`dialog.rs`). A new format is a `Reader` listed in `READERS`, with a fuzz target. Since the classic formats are 27.2 to 27.5, this item reads one small documented format, the form outline (`*.form.json`, `outline.rs`). **Form ▸ Suggest a Layout** is `chassis/src/designer/suggest_layout.rs`. Mockup: `docs/mockups/27.1-1.png`. Tests: `chassis/tests/import.rs` and `chassis/tests/cli.rs`; fuzz target `import_outline`. Documented in `pushrod-docs/docs/chassis/import-forms.md`.
+
 ### 27.2: Import Visual Basic forms
 
 **Issue:** [#928](https://github.com/KenSuenobu/rust-pushrod/issues/928) · `chassis:` · Complexity **M** · Phase **V2** · MVP **Y** · Parallel **Y**

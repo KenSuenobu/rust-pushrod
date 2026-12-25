@@ -723,6 +723,24 @@ pub(crate) fn replace_code(state: &mut ChassisState, form: u32, name: &str, text
     }
 }
 
+/// Forgets a form's code, as when undoing takes the form away: a later form with its ID starts
+/// with its own.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `form` - The form's stable ID.
+///
+/// # Returns
+///
+/// The code, if it has unsaved edits.
+pub(crate) fn forget(state: &mut ChassisState, form: u32) -> Option<String> {
+    let buffer = state.code.buffers.remove(&form)?;
+
+    state.code.guarded.retain(|(owner, _)| *owner != form);
+    buffer.is_modified().then_some(buffer.text)
+}
+
 /// Puts the open form's buffer into the editor and guards its generated lines.  The editor's
 /// undo history starts again if its text is replaced.
 ///

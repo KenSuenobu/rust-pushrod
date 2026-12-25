@@ -12,7 +12,7 @@ panics, hangs, or allocates a huge amount of memory. For text editing, the field
 after every edit.
 
 - **Fuzz targets** (`fuzz/`, run with `cargo-fuzz`) feed random bytes to the form reader, the
-  resource sets, and the mask and validator code.
+  resource sets, the mask and validator code, and the form importers.
 - **Property tests** (`pushrod-widgets/tests/text_field_properties.rs`, run with `proptest`)
   apply random edits to a text field and check it after each one.
 
@@ -26,6 +26,7 @@ after every edit.
 | `form_roundtrip` | Load, write with `FormFile::to_bytes`, and load again | A file the reader accepts writes. The written bytes load and write back the same bytes |
 | `resource_set` | Bytes into a `ResourceSet`, then every lookup by typed ID and by name, for IDs the file has and for IDs it doesn't | Every lookup agrees with the file's tables |
 | `mask_and_validate` | A random mask template, integer and decimal validator ranges, and random text, through `Mask`, `IntegerValidator`, `NumberValidator`, and text fields that use them | Typing never makes the text `Invalid`, and the caret stays on a cluster boundary |
+| `import_outline` | Bytes into the reader of [form outlines](../chassis/import-forms.md#form-outlines), then the forms into a resource file, a headless `Engine`, and Suggest a Layout | A damaged file gives an error, never a panic. What is imported builds, writes, and loads, and the original code is only in comments |
 
 ```mermaid
 flowchart LR
@@ -63,7 +64,7 @@ Nightly Rust builds the target with AddressSanitizer. On stable Rust, add `--san
 cargo fuzz run --sanitizer none form_load -- -max_total_time=600
 ```
 
-`cargo fuzz list` prints the four targets. The fuzz crate is its own Cargo workspace, so
+`cargo fuzz list` prints the five targets. The fuzz crate is its own Cargo workspace, so
 `cargo test --workspace` and `cargo clippy --workspace` don't build it.
 
 ### The nightly job

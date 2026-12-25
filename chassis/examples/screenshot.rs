@@ -40,6 +40,7 @@
 //! `--assistant` shows the assistant's settings, the alert that asks before review is turned off,
 //! the Connect dialog, or the chat, with a conversation or before a key is entered.
 //! `--from-struct` shows the New Form from Struct dialog on a fictional model.
+//! `--import` shows the Import Form dialog on the sample outline.
 //!
 //! `--search` shows the search panel below the editor, as **Ctrl+Shift+F** opens it, with the
 //! results of a search for `contact`.
@@ -75,6 +76,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-layout-insert.png --inserting
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-sample-data.png --sample-data
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-from-struct.png --from-struct
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-settings.png --assistant settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-lower.png --assistant review
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-connect.png --assistant connect
@@ -301,7 +303,7 @@ fn main() -> ExitCode {
             "usage: screenshot <file.png> [--menu <index>] [--no-inspector] [--code] [--palette] \
              [--new] [--unsaved] [--rename] [--strings] [--string-in-use] [--languages] [--preview-language] [--images] [--icons] [--files] \
              [--name] [--delete] [--orphans] [--output] [--recipes] [--search] \
-             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] \
+             [--dragging] [--layout] [--inserting] [--sample-data] [--from-struct] [--import] \
              [--assistant settings|review|connect|chat|key] [--tutorial create|design|code|run]"
         );
         return ExitCode::FAILURE;
@@ -355,6 +357,9 @@ fn main() -> ExitCode {
     } else if has("--from-struct") {
         use_software_drivers();
         render_from_struct(path)
+    } else if has("--import") {
+        use_software_drivers();
+        render_import(path)
     } else if has("--dragging") {
         render_designing(path, designing::dragging)
     } else if has("--layout") {
@@ -892,6 +897,78 @@ fn render_from_struct(path: &str) -> Result<(), String> {
     for _ in 0..3 {
         window.engine.widgets().draw_loop(&mut window.backend);
         window.engine.run_idle(&mut window.state);
+    }
+
+    save_window(&mut window, path)
+}
+
+/// Draws and runs a few frames.
+///
+/// # Arguments
+///
+/// * `window` - The window.
+fn settle(window: &mut Tutorial<Sdl2Backend>) {
+    for _ in 0..3 {
+        window.engine.widgets().draw_loop(&mut window.backend);
+        window.engine.run_idle(&mut window.state);
+    }
+}
+
+/// Shows the Import Form dialog on the sample outline, chosen in the file chooser, and saves it.
+///
+/// # Arguments
+///
+/// * `path` - Where to save the PNG.
+///
+/// # Returns
+///
+/// `Ok` once the file is written.
+///
+/// # Errors
+///
+/// A message if the project, the window, or the file fails.
+fn render_import(path: &str) -> Result<(), String> {
+    let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let root = folder.path().join("club");
+
+    chassis::project::new_project(&root, &app::registry()).map_err(|e| e.to_string())?;
+
+    let project = chassis::project::open_project(&root).map_err(|e| e.to_string())?;
+    let mut window = open_window(folder.path())?;
+
+    app::set_project(&mut window.state, &mut window.engine, project);
+    window.state.folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/chassis/import");
+
+    if let Some(action) = window.state.action(Command::ImportForm) {
+        window.engine.trigger_action(action);
+    }
+
+    settle(&mut window);
+
+    // The file's name goes in the Name field, and Return chooses it.
+    let widgets = window.engine.widgets();
+    let parts = widgets
+        .top_modal()
+        .and_then(|id| widgets.get_as::<FileChooser>(id))
+        .map(|chooser| chooser.typed_parts())
+        .ok_or("Import Form did not open the file chooser")?;
+
+    if let Some(name) = widgets.get_as_mut::<TextField>(parts.name) {
+        name.set_text("login.form.json");
+    }
+
+    window.engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Return,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut window.state,
+    );
+    settle(&mut window);
+
+    if window.engine.widgets().top_modal() != Some(window.state.ids.import.root) {
+        return Err(format!("not imported: {}", window.state.message));
     }
 
     save_window(&mut window, path)

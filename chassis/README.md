@@ -28,6 +28,7 @@ Builds for Linux, macOS, and Windows that need nothing installed are attached to
 chassis                       # open the designer
 chassis generate <project>    # regenerate a project's code
 chassis check <project>       # report missing or orphaned handlers
+chassis import <file> <project> # add the forms another tool saved to a project
 chassis --mcp-stdio <project> # open a project and serve MCP to an AI assistant
 ```
 

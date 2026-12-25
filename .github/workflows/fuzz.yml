@@ -20,13 +20,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [form_load, form_roundtrip, resource_set, mask_and_validate]
+        target: [form_load, form_roundtrip, resource_set, mask_and_validate, import_outline]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: fuzz
+      # The form importers are in Chassis, which links SDL2.
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
       - name: Install cargo-fuzz
         run: cargo install cargo-fuzz --locked
       - name: Restore the corpus from earlier runs

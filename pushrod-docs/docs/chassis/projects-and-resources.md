@@ -621,6 +621,7 @@ flowchart LR
 ```bash
 cargo run -p pushrod-chassis -- generate path/to/project
 cargo run -p pushrod-chassis -- check path/to/project
+cargo run -p pushrod-chassis -- import form-or-folder path/to/project
 ```
 
 The project defaults to the current directory. `generate` writes `src/generated/ids.rs`, one `<form>_wiring.rs` per form, and `src/generated/mod.rs` (the module list), and prints each path. Nothing is written if any file cannot be produced.
@@ -635,12 +636,14 @@ The project defaults to the current directory. `generate` writes `src/generated/
 
 `check` also prints each form's [accessibility and usability problems](./designing-forms.md#accessibility-and-usability-checks) as warnings, one per line, such as `accessibility: ContactDialog ▸ SendButton: mnemonic Alt+S is also SaveButton's`. Warnings don't change the exit code.
 
-`chassis --mcp-stdio path/to/project` opens the project in the Chassis window and serves MCP on standard input and output, for an AI assistant's client that launches Chassis itself (see [Working with an AI assistant](./assistant.md#over-standard-input-and-output)). It can't be combined with `generate` or `check`.
+`import` adds the forms of a file another tool saved, or of every such file in a folder, saves the project, and prints what came across (see [Import forms](./import-forms.md#from-the-command-line)).
+
+`chassis --mcp-stdio path/to/project` opens the project in the Chassis window and serves MCP on standard input and output, for an AI assistant's client that launches Chassis itself (see [Working with an AI assistant](./assistant.md#over-standard-input-and-output)). It can't be combined with a subcommand.
 
 | Exit code | Meaning |
 |---|---|
 | `0` | Success; `check` found nothing. |
-| `1` | `check` found problems. |
-| `2` | Bad arguments, or the project could not be loaded or written. |
+| `1` | `check` found problems, or `import` could not import some of the files. |
+| `2` | Bad arguments, the project could not be loaded or written, or `import` found nothing it could import. |
 
 Use `chassis check` in CI to fail a build whose generated code is out of date. A `build.rs` can call `chassis::cli::generate` (or run the command) to regenerate before compiling.

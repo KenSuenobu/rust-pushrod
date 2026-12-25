@@ -33,7 +33,8 @@
 //! [`language_menu`] picks the language forms are shown in; and the [`inheritance`] module
 //! derives a form from a base form, keeps it up to date with the base, and marks its inherited
 //! widgets; and the [`checks`] module finds accessibility and usability problems on the forms,
-//! which the [`checks_panel`] lists.
+//! which the [`checks_panel`] lists; and the [`suggest_layout`] module puts
+//! widgets with fixed positions in rows and columns.
 
 pub mod breadcrumb;
 pub mod checks;
@@ -53,4 +54,5 @@ pub mod sample_data;
 pub mod selection;
 pub mod snap;
 pub mod structure;
+pub mod suggest_layout;
 pub mod surface;
