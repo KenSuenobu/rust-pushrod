@@ -13,3 +13,7 @@ chassis/src/assistant/api_summary.md text eol=lf
 *.dfm -text
 *.lfm -text
 *.pas -text
+
+# GEM's resource files are binary, whatever the case of their names.
+*.rsc binary
+*.RSC binary

@@ -28,6 +28,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#490] Chassis packages a project as a Flatpak, each permission with its reason [kenji]
 - [#928] Chassis imports Visual Basic 3 to 6 forms (`.frm`), with their menus, pictures, and Basic as comments [kenji]
 - [#929] Chassis imports Delphi and Lazarus forms (`.dfm`, `.lfm`), text or binary [kenji]
+- [#931] Chassis imports Atari and PC GEM resource files (`.rsc`), with their names [kenji]
 
 ### Changed
 

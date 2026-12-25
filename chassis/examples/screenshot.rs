@@ -84,6 +84,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-form.png --import
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-vb.png --import vb6/MC.frm
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-import-delphi.png --import delphi/frmSettings.dfm
+//! cargo run -p pushrod-chassis --example screenshot -- chassis-import-gem.png --import gem/PREFS.RSC
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-settings.png --assistant settings
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-lower.png --assistant review
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-assistant-connect.png --assistant connect

@@ -22,6 +22,7 @@
 use std::sync::Arc;
 
 use pushrod::layout::Anchors;
+use pushrod::widget::Behavior;
 
 /// A property's value as read from a file.
 #[derive(Debug, Clone, PartialEq)]
@@ -36,6 +37,15 @@ pub enum ImportedValue {
     Color(u8, u8, u8),
     /// A picture, as a PNG file.  Widgets that share one picture share its bytes.
     Picture(Arc<[u8]>),
+    /// An icon: its picture and mask, as PNG files, and its caption.
+    Icon {
+        /// The picture, clear where the mask is.
+        image: Arc<[u8]>,
+        /// The mask.
+        mask: Arc<[u8]>,
+        /// The text under it.
+        caption: String,
+    },
 }
 
 impl std::fmt::Display for ImportedValue {
@@ -64,6 +74,7 @@ impl std::fmt::Display for ImportedValue {
             ImportedValue::Bool(value) => write!(f, "{value}"),
             ImportedValue::Color(r, g, b) => write!(f, "#{r:02X}{g:02X}{b:02X}"),
             ImportedValue::Picture(_) => f.write_str("a picture"),
+            ImportedValue::Icon { .. } => f.write_str("an icon"),
         }
     }
 }
@@ -143,6 +154,8 @@ pub struct ImportedWidget {
     pub slot: Option<ImportedSlot>,
     /// Which edges it follows when what it is in, which has no layout, is resized.
     pub anchors: Anchors,
+    /// What it does besides what a new widget of its type does, such as being the default button.
+    pub behavior: Behavior,
 }
 
 /// One menu, or one item of a menu, as read from a file.
@@ -173,6 +186,36 @@ pub struct ImportedMenu {
     pub items: Vec<ImportedMenu>,
 }
 
+/// Something a file holds that is no form and no widget's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImportedResource {
+    /// A text.
+    String {
+        /// The original name.
+        name: String,
+        /// The text.
+        text: String,
+    },
+    /// A message with buttons.
+    Alert {
+        /// The original name.
+        name: String,
+        /// GEM's number of its icon: none, note, question, or stop.
+        icon: u8,
+        /// The message.
+        message: String,
+        /// The buttons' texts.
+        buttons: Vec<String>,
+    },
+    /// A picture.
+    Image {
+        /// The original name.
+        name: String,
+        /// The PNG file.
+        png: Arc<[u8]>,
+    },
+}
+
 /// One form as read from a file.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ImportedForm {
@@ -192,6 +235,8 @@ pub struct ImportedForm {
     pub layout: Option<ImportedLayout>,
     /// The form's menus: those of its menu bar, and its context menus.
     pub menus: Vec<ImportedMenu>,
+    /// The file's texts, messages, and pictures that are no widget's.
+    pub resources: Vec<ImportedResource>,
     /// The original program's code that belongs to no event, which becomes a comment; empty for
     /// none.
     pub code: String,
