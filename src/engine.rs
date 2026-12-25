@@ -1009,9 +1009,10 @@ impl<'a, S> Ui<'a, S> {
         let native = self.file_dialogs.available
             && self.file_chooser_style() == FileChooserStyle::NativeWhereAvailable;
 
-        // The window's root can't be a dialog; `open_modal` reports it.
+        // The window's root can't be a dialog, nor can one that is open; `open_modal` reports both.
         if native
             && root != crate::widget::ROOT_WIDGET_ID
+            && !self.widgets.open_modals().contains(&root)
             && let Some(widget) = self.widgets.get_mut(root)
         {
             widget.set_hidden(true);

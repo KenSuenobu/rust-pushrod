@@ -26,6 +26,7 @@ use pushrod::event::{EngineEvent, EngineEventKind, Event};
 use pushrod::file_dialog::{FileChooserStyle, FileDialog};
 use pushrod::geometry::Size;
 use pushrod::input::{InputEvent, Key, Modifiers};
+use pushrod::root_widget::RootWidget;
 use pushrod::widget::WidgetId;
 use pushrod::window::{LiveEvents, WindowId, WindowOptions, WindowSet, WindowSystem};
 use pushrod_widgets::file_chooser::{FileChooser, FileChooserExt, FileChooserMode};
@@ -238,6 +239,35 @@ fn a_chooser_removed_before_the_dialog_opens_never_completes() {
 
     assert!(backend.system.borrow().shown.is_empty());
     assert!(state.results.is_empty());
+}
+
+#[test]
+fn a_dialog_that_is_already_open_is_refused_and_stays_open() {
+    let mut backend = NativeBackend::new(WINDOW, true, []);
+    let mut engine: Engine<State> = Engine::new(WINDOW, 60);
+    let dialog = engine.add_widget(RootWidget::new(Size { w: 200, h: 100 }));
+
+    engine.set_file_chooser_style(FileChooserStyle::NativeWhereAvailable);
+    engine.on_start(move |_, ui| {
+        ui.open_modal(dialog, |_, _, _| {}).unwrap();
+
+        let again = ui.open_file_dialog(
+            dialog,
+            FileDialog::new(false, "."),
+            |state: &mut State, _ui, _answer| state.results.push(None),
+        );
+
+        assert!(matches!(again, Err(Error::Tree { .. })));
+        assert_eq!(ui.widgets().top_modal(), Some(dialog));
+        assert!(!ui.widgets().get(dialog).unwrap().is_hidden());
+
+        ui.widgets().remove(dialog).unwrap();
+    });
+
+    let state = run(engine, &mut backend);
+
+    assert!(backend.system.borrow().shown.is_empty());
+    assert!(state.results.is_empty(), "the callback never runs");
 }
 
 #[test]
