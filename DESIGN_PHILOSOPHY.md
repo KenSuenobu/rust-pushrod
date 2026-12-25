@@ -73,6 +73,11 @@ Each widget's exact look and behavior is specified in its own roadmap file under
   shapes, and notifications such as toasts. **Outside the window, Pushrod works with the
   operating system** and supplies its own artwork where it can: the window frame, the taskbar or
   dock icon, the clipboard, and, in the future, a tray icon and system notifications.
+  There is one exception, which an application must opt in to: on **Windows and macOS** it can show
+  the system's own Open and Save dialogs instead of Pushrod's file chooser
+  (`FileChooserStyle::NativeWhereAvailable`), because users expect their cloud and network
+  locations there, and a sandboxed application may see no other files. Pushrod's chooser stays the
+  default everywhere, and every other system always uses it.
 - No widget added just because another toolkit has it. If ordinary applications don't need it,
   it is parked.
 

@@ -11,6 +11,7 @@ use pushrod::backend::{Backend, Waker};
 use pushrod::color::Color;
 use pushrod::engine::Engine;
 use pushrod::event::{EngineEvent, EventMask};
+use pushrod::file_dialog::FileDialog;
 use pushrod::geometry::{Rect, Size, point, size};
 use pushrod::input::{InputEvent, TextInputPurpose};
 use pushrod::paint::{CachePolicy, Painter};
@@ -172,6 +173,13 @@ fn the_defaults_of_the_optional_methods_are_safe() {
     assert_eq!(backend.live_textures(), None);
     assert_eq!(backend.primary_selection_text(), None);
     assert!(!backend.caps_lock());
+    assert!(!backend.has_native_file_dialog());
+    assert!(
+        backend
+            .show_file_dialog(&FileDialog::new(false, "."))
+            .is_err(),
+        "a backend without a native file dialog says so"
+    );
     assert!(
         backend
             .render_to_image(size(4, 4), 1.0, &mut |_| {})
