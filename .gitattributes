@@ -8,3 +8,8 @@ chassis/src/assistant/api_summary.md text eol=lf
 # Visual Basic's sample forms stay as Visual Basic wrote them: a .frx file is read by offset.
 *.frm -text
 *.frx binary
+
+# So do the sample forms of Delphi and Lazarus, which are text or binary.
+*.dfm -text
+*.lfm -text
+*.pas -text

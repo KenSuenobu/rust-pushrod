@@ -18,8 +18,8 @@
 //! it.  The code of an event with no match is kept as a comment of its own.  Nothing from the
 //! original is ever code in the handler file: every line of it is a comment.
 //!
-//! A handler several widgets shared becomes one [`Function`] that gets the widget's number, and
-//! each widget's handler calls it.  A handler nothing in Pushrod calls may become a `Function`
+//! A handler several widgets shared becomes one [`Function`], which gets the widget's number when
+//! the original did, and each widget's handler calls it.  A handler nothing in Pushrod calls may become a `Function`
 //! too.
 
 use std::collections::HashSet;
@@ -52,8 +52,8 @@ pub struct Handler {
 pub struct Call {
     /// The function, as an index into the functions written.
     pub function: usize,
-    /// The widget's number.
-    pub index: usize,
+    /// The widget's number, for a function that gets one.
+    pub index: Option<usize>,
     /// The value `focused` must have, for an event that is only half of a registration method's.
     pub focused: Option<bool>,
 }
@@ -178,7 +178,8 @@ pub(crate) fn handler_text(
             .iter()
             .filter_map(|call| {
                 let name = &functions.get(call.function)?.name;
-                let run = format!("{name}(state, ui, {});", call.index);
+                let index = call.index.map(|i| format!(", {i}")).unwrap_or_default();
+                let run = format!("{name}(state, ui{index});");
 
                 Some(match call.focused {
                     None => format!("    {run}\n"),

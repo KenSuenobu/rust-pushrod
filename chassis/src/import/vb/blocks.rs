@@ -24,36 +24,6 @@ use super::super::{ImportError, MAX_DEPTH, MAX_WIDGETS};
 /// The most groups of properties inside each other.
 const MAX_GROUPS: usize = 8;
 
-/// Decodes text: UTF-8 when it is that, else Windows-1252, which Visual Basic wrote on Western
-/// systems.
-///
-/// # Arguments
-///
-/// * `bytes` - The text's bytes.
-///
-/// # Returns
-///
-/// The text.
-pub(super) fn decode(bytes: &[u8]) -> String {
-    /// The characters of bytes `80` to `9F`; the five unused ones stay control characters.
-    const HIGH: [char; 32] = [
-        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8D}', 'Ž',
-        '\u{8F}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9D}',
-        'ž', 'Ÿ',
-    ];
-
-    match std::str::from_utf8(bytes) {
-        Ok(text) => text.to_string(),
-        Err(_) => bytes
-            .iter()
-            .map(|b| match b {
-                0x80..=0x9F => HIGH[usize::from(*b) - 0x80],
-                b => char::from(*b),
-            })
-            .collect(),
-    }
-}
-
 /// A property's value as written in the file.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Raw {
@@ -436,11 +406,5 @@ mod tests {
             record("A.FRX", 0x30A, false)
         );
         assert_eq!(on_line("Caption", "\"open"), text("open"));
-    }
-
-    #[test]
-    fn text_that_is_not_utf_8_is_windows_1252() {
-        assert_eq!(decode(b"Caf\xE9 \x80 \x93x\x94"), "Café € “x”");
-        assert_eq!(decode("Café".as_bytes()), "Café");
     }
 }

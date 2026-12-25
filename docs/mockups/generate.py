@@ -2937,6 +2937,47 @@ def chassis_import_visual_basic():
             ("3. The binary format of early versions: how to save it as text", d, None),
             ("4. The code: Basic as comments; a control array shares one function", e, None)]
 
+# ---- Chassis 27.3: import Delphi and Lazarus forms -------------------------------------------
+def _delphi_form(c, x, y, w=400, h=230):
+    """The form of the 27.3 mockup, w x h, at x, y: panels aligned to its edges, and a list between them."""
+    c.rect(x, y, w, h, fill=PANEL, outline=None)
+    c.button(x + 8, y + 8, 72, 28, "New", mn=0); c.button(x + 88, y + 8, 72, 28, "Save", mn=0)
+    c.rect(x, y + 44, 120, h - 88, fill=WHITE)
+    for n, t in enumerate(["Orders", "Customers", "Articles"]):
+        c.text(x + 8, y + 50 + n * 20, t, BLACK, 13)
+    c.rect(x + 120, y + 44, w - 120, h - 88, fill=WHITE)
+    c.rect(x + 120, y + 44, w - 120, 22, fill=PANEL); c.text(x + 128, y + 45, "Number", BLACK, 13); c.text(x + 208, y + 45, "Customer", BLACK, 13)
+    for n, (a, b) in enumerate([("1001", "Jane Doe"), ("1002", "John Smith")]):
+        c.text(x + 128, y + 70 + n * 20, a, BLACK, 13); c.text(x + 208, y + 70 + n * 20, b, BLACK, 13)
+    c.button(x + w - 92, y + h - 36, 84, 28, "Close")
+
+@sb("27.3", 1)
+def chassis_import_delphi():
+    """Import a Delphi or Lazarus form (#929): the dialog of 27.1, its layouts resized, a missing .pas, the code."""
+    rows = ["Brought across (9)", "    OrdersForm: the form", "    ToolPanel: TPanel is a panel",
+            "    SaveButton: TButton is a button, with Cap...", "    OrderGrid: TStringGrid is a table view, with...",
+            "Changed (2)", "    OrdersForm: a column layout arranges what...",
+            "    actSave: an action; the program registers...",
+            "Not supported (2)", "    OrdersForm: the code of its events is in its...",
+            "    OpenDialog1: a TOpenDialog is nothing to..."]
+    a = C(892, 512, bg=MID)
+    _import_dialog(a, 16, 16, "Orders.dfm: 9 brought across, 2 changed, 2 not supported", rows, form=_delphi_form)
+    b = C(892, 512, bg=MID)
+    _import_dialog(b, 16, 16, "OrdersForm: the code of its events is in its .pas file: it is not beside the form", rows, selected=9,
+                   form=_delphi_form)
+    d = C(592, 332, bg=MID)
+    d.rect(15, 15, 562, 302, fill=None); _delphi_form(d, 16, 16, 560, 300)
+    e = C(562, 206, bg=WHITE)
+    for n, line in enumerate(["object SaveButton: TButton", "  OnClick = SaveClick", "",
+                              "// Imported from SaveClick", "//     procedure TOrdersForm.SaveClick(Sender: TObject);",
+                              "//     begin", "//       Orders.Post;", "//     end;",
+                              "pub fn save_click(state: &mut AppState, ui: &mut Ui<'_, AppState>) {}"]):
+        e.text(12, 12 + n * 20, line, BLACK if line.startswith("pub") else DARK, 12)
+    return [("1. File > Import Form...: a .dfm or .lfm file, in the dialog every format uses", a, "Command::ImportForm"),
+            ("2. The .pas file is missing: reported, and the rest still comes", b, None),
+            ("3. The imported form made larger: Align became layouts, so the panels follow", d, "alTop, alLeft, alClient, alBottom"),
+            ("4. The code: the event names its handler, with the Pascal as a comment", e, None)]
+
 def main():
     for key, fn in SB.items():
         storyboard(fn(), os.path.join(HERE, f"{key}.png"))

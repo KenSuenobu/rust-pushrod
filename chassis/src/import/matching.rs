@@ -23,7 +23,8 @@
 //! A picture becomes an image resource, and the form's menus become menu resources: one for the
 //! menu bar, and one for each context menu.
 //!
-//! Positions stay as they were.  A widget inside one that cannot hold others in Pushrod goes
+//! Positions stay as they were.  A reader may give a widget a layout, or anchors, which it
+//! keeps unless it leaves the widget it was in.  A widget inside one that cannot hold others in Pushrod goes
 //! into the nearest one that can, at the same place on the form.
 
 use std::collections::{HashMap, HashSet};
@@ -32,14 +33,17 @@ use std::sync::Arc;
 use pushrod::color::Color;
 use pushrod::form::codegen::constant_name;
 use pushrod::form::{
-    FormFile, FormValue, MenuItem, MenuKind, MenuResource, ObjectRecord, Property, SymbolKind,
+    ChildLayout, FormFile, FormValue, LayoutSpec, MenuItem, MenuKind, MenuResource, ObjectRecord,
+    Property, SymbolKind,
 };
 use pushrod::geometry::Size;
+use pushrod::layout::{Align, Anchors};
 use pushrod::registry::WidgetRegistry;
 
 use super::code::{Call, Function, Handler, handler_text};
 use super::model::{
-    ImportedEvent, ImportedForm, ImportedMenu, ImportedProperty, ImportedValue, ImportedWidget,
+    ImportedEvent, ImportedForm, ImportedLayout, ImportedMenu, ImportedProperty, ImportedValue,
+    ImportedWidget,
 };
 use super::report::{Outcome, Report};
 use super::{ImportError, MAX_DEPTH, MAX_FORMS, MAX_WIDGETS};
@@ -257,7 +261,7 @@ fn value_as(value: &ImportedValue, kind: Kind) -> Option<FormValue> {
 /// # Returns
 ///
 /// The identifier.
-fn identifier(name: &str, default: &str) -> String {
+pub(super) fn identifier(name: &str, default: &str) -> String {
     let mapped: String = name
         .chars()
         .take(MAX_NAME)
@@ -270,6 +274,25 @@ fn identifier(name: &str, default: &str) -> String {
         Some(c) if c.is_ascii_digit() => format!("{default}_{trimmed}"),
         Some(_) => trimmed.to_string(),
     }
+}
+
+/// Turns a layout into the one a form file stores.
+///
+/// # Arguments
+///
+/// * `layout` - The layout.
+///
+/// # Returns
+///
+/// The property.
+fn layout_property(layout: ImportedLayout) -> Property {
+    let kind = match layout {
+        ImportedLayout::Column => 1,
+        ImportedLayout::Row => 2,
+    };
+
+    // No spacing and no margin: each widget has its own.
+    Property::Layout(LayoutSpec::new(kind, vec![0, 0]))
 }
 
 /// Checks that a form is not too large or too deep to import.
@@ -594,10 +617,9 @@ impl Builder<'_> {
     /// The function's index.  Widgets that share the handler get the same one.
     fn function(&mut self, source: &str, event: &ImportedEvent) -> usize {
         let key = source.to_lowercase();
+        let shares = event.named || event.index.is_some();
 
-        if event.index.is_some()
-            && let Some(&at) = self.shared.get(&key)
-        {
+        if shares && let Some(&at) = self.shared.get(&key) {
             let code = &mut self.functions[at].source.1;
 
             if code.is_empty() {
@@ -616,7 +638,7 @@ impl Builder<'_> {
 
         let at = self.functions.len() - 1;
 
-        if event.index.is_some() {
+        if shares {
             self.shared.insert(key, at);
         }
 
@@ -672,9 +694,9 @@ impl Builder<'_> {
 
                 // One handler gets every event with the same registration method, as getting and
                 // losing the focus.
-                let call = event.index.map(|index| Call {
+                let call = (event.named || event.index.is_some()).then(|| Call {
                     function: self.function(&source, event),
-                    index,
+                    index: event.index,
                     focused: match to {
                         "FocusGained" => Some(true),
                         "FocusLost" => Some(false),
@@ -708,12 +730,19 @@ impl Builder<'_> {
                         always: event.always,
                     }),
                 }
-            } else if event.always || event.index.is_some() {
+            } else if event.always || event.named || event.index.is_some() {
+                // Another event may call one with a name of its own.
+                let calls = if event.named {
+                    "this event does not call it"
+                } else {
+                    "nothing calls it"
+                };
+
                 self.function(&source, event);
                 self.say(
                     Outcome::NotSupported,
                     format!(
-                        "{id}: event {}: {source} is a function in the handler file, and nothing calls it",
+                        "{id}: event {}: {source} is a function in the handler file, and {calls}",
                         event.name
                     ),
                 );
@@ -832,13 +861,25 @@ impl Builder<'_> {
             self.say(Outcome::Brought, line);
         }
 
+        // Outside the widget it was in, both would mean something else.
+        if !place.moved {
+            self.follow(&mut record, widget, &id);
+        }
+
         let (x, y) = (i64::from(record.x), i64::from(record.y));
         let number = self.file.add_object(Some(place.parent), record);
 
         self.file.add_symbol(SymbolKind::Id, number, &id);
+
+        let holds = is_container_type(type_name);
+
+        if let Some(layout) = widget.layout.filter(|_| holds) {
+            self.lay_out(number, layout, &id);
+        }
+
         self.added.push((id, type_name));
 
-        let inside = if is_container_type(type_name) {
+        let inside = if holds {
             Place {
                 parent: number,
                 offset: (0, 0),
@@ -855,6 +896,87 @@ impl Builder<'_> {
         for child in &widget.children {
             self.add(child, inside);
         }
+    }
+
+    /// Gives a widget its place in a layout, or its anchors.
+    ///
+    /// # Arguments
+    ///
+    /// * `record` - The object.
+    /// * `widget` - The widget.
+    /// * `id` - Its ID, for the report.
+    fn follow(&mut self, record: &mut ObjectRecord, widget: &ImportedWidget, id: &str) {
+        if let Some(slot) = widget.slot {
+            let mut child = ChildLayout::default();
+
+            child.stretch = slot.stretch.into();
+            child.horizontal = Align::Fill.code();
+            child.vertical = Align::Fill.code();
+            child.margins = slot.margins;
+            record.properties.push(Property::ChildLayout(child));
+        }
+
+        if widget.anchors.is_empty() {
+            return;
+        }
+
+        let edges: Vec<&str> = [
+            (Anchors::LEFT, "left"),
+            (Anchors::TOP, "top"),
+            (Anchors::RIGHT, "right"),
+            (Anchors::BOTTOM, "bottom"),
+        ]
+        .into_iter()
+        .filter(|(edge, _)| widget.anchors.contains(*edge))
+        .map(|(_, name)| name)
+        .collect();
+
+        record.anchors = widget.anchors.bits().into();
+        self.say(
+            Outcome::Brought,
+            format!("{id}: anchored to: {}", edges.join(", ")),
+        );
+    }
+
+    /// Gives a widget or the form a layout.
+    ///
+    /// # Arguments
+    ///
+    /// * `object` - The object.
+    /// * `layout` - The layout.
+    /// * `id` - Its ID, for the report.
+    fn lay_out(&mut self, object: u32, layout: ImportedLayout, id: &str) {
+        let name = match layout {
+            ImportedLayout::Column => "column",
+            ImportedLayout::Row => "row",
+        };
+
+        self.file.objects[object as usize]
+            .properties
+            .push(layout_property(layout));
+        self.say(
+            Outcome::Brought,
+            format!("{id}: a {name} layout arranges what is in it"),
+        );
+    }
+
+    /// Returns the name of the action a menu item runs.
+    ///
+    /// # Arguments
+    ///
+    /// * `menu` - The item.
+    ///
+    /// # Returns
+    ///
+    /// The action.
+    fn action(menu: &ImportedMenu) -> String {
+        let name = if menu.action.is_empty() {
+            &menu.name
+        } else {
+            &menu.action
+        };
+
+        identifier(name, "menu")
     }
 
     /// Builds the items of a menu, and adds the functions of their events.
@@ -885,30 +1007,31 @@ impl Builder<'_> {
     ///
     /// The item.
     fn menu_item(&mut self, menu: &ImportedMenu, resource: &str) -> MenuItem {
-        let action = identifier(&menu.name, "menu");
+        let id = identifier(&menu.name, "menu");
+        let action = Self::action(menu);
 
         for property in &menu.properties {
             self.say(
                 Outcome::NotSupported,
-                format!("{action}: {} = {}", property.name, property.value),
+                format!("{id}: {} = {}", property.name, property.value),
             );
         }
 
-        self.add_events(&menu.events, None, &action);
+        self.add_events(&menu.events, None, &id);
 
         if !menu.items.is_empty() {
             for (lost, what) in [(menu.disabled, "disabled"), (menu.checked, "checked")] {
                 if lost {
                     self.say(
                         Outcome::NotSupported,
-                        format!("{action}: a submenu cannot be {what}"),
+                        format!("{id}: a submenu cannot be {what}"),
                     );
                 }
             }
 
             self.say(
                 Outcome::Brought,
-                format!("{action}: a submenu of the menu {resource}"),
+                format!("{id}: a submenu of the menu {resource}"),
             );
 
             return MenuItem::submenu(&menu.label, self.menu_items(&menu.items, resource));
@@ -917,7 +1040,7 @@ impl Builder<'_> {
         if menu.separator {
             self.say(
                 Outcome::Brought,
-                format!("{action}: a separator of the menu {resource}"),
+                format!("{id}: a separator of the menu {resource}"),
             );
             return MenuItem::Separator;
         }
@@ -934,7 +1057,7 @@ impl Builder<'_> {
 
         self.say(
             Outcome::Brought,
-            format!("{action}: a command of the menu {resource}, with the action {action}"),
+            format!("{id}: a command of the menu {resource}, with the action {action}"),
         );
         item
     }
@@ -1311,6 +1434,10 @@ fn add_form(
 
     for note in &form.notes {
         builder.say(Outcome::NotSupported, format!("{name}: {note}"));
+    }
+
+    if let Some(layout) = form.layout {
+        builder.lay_out(root, layout, &name);
     }
 
     for widget in &form.widgets {

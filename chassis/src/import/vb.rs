@@ -51,6 +51,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::captions::{access_key, decode, fit_height, widen};
 use super::matching::{Table, row, rows};
 use super::model::{
     ImportedEvent, ImportedForm, ImportedMenu, ImportedProperty, ImportedValue, ImportedWidget,
@@ -62,7 +63,7 @@ mod blocks;
 mod frx;
 mod procedures;
 
-use blocks::{Block, Raw, decode, parse};
+use blocks::{Block, Raw, parse};
 
 /// Twips in a pixel, at the 96 dots per inch the forms were drawn for.
 const TWIPS: f64 = 15.0;
@@ -440,39 +441,6 @@ impl Scale {
     }
 }
 
-/// Turns the access key of a caption, the letter after a `&`, into Pushrod's `_`.
-///
-/// # Arguments
-///
-/// * `caption` - The caption.
-///
-/// # Returns
-///
-/// The caption for a widget that shows access keys, and whether it has one.
-fn access_key(caption: &str) -> (String, bool) {
-    let mut out = String::new();
-    let mut found = false;
-    let mut chars = caption.chars().peekable();
-
-    while let Some(c) = chars.next() {
-        match c {
-            '_' => out.push_str("__"),
-            '&' if chars.peek() == Some(&'&') => {
-                chars.next();
-                out.push('&');
-            }
-            '&' if !found && chars.peek().is_some_and(|c| c.is_alphanumeric()) => {
-                found = true;
-                out.push('_');
-            }
-            '&' => {}
-            c => out.push(c),
-        }
-    }
-
-    (out, found)
-}
-
 /// Turns a menu's shortcut into the text a menu shows.
 ///
 /// # Arguments
@@ -652,6 +620,7 @@ impl<'a> Converter<'a> {
                 code: std::mem::take(code),
                 index,
                 always: true,
+                ..ImportedEvent::default()
             })
             .collect())
     }
@@ -907,6 +876,7 @@ impl<'a> Converter<'a> {
             code: std::mem::take(&mut self.rest),
             changes: std::mem::take(&mut self.changes),
             notes: std::mem::take(&mut self.notes),
+            ..ImportedForm::default()
         })
     }
 
@@ -942,64 +912,13 @@ impl<'a> Converter<'a> {
             widgets.extend(self.widget(block, scale)?);
         }
 
-        self.widen(&mut widgets, width);
-        Ok(widgets)
-    }
-
-    /// Gives texts that are longer than their control the free space to its right.
-    ///
-    /// # Arguments
-    ///
-    /// * `widgets` - The widgets of one form or control.
-    /// * `width` - The width of what holds them, in pixels.
-    fn widen(&mut self, widgets: &mut [ImportedWidget], width: i64) {
-        for at in 0..widgets.len() {
-            let widget = &widgets[at];
-            let Some((_, beside)) = WIDENED
+        self.changes.extend(widen(&mut widgets, width, &|widget| {
+            WIDENED
                 .iter()
                 .find(|(class, _)| class.eq_ignore_ascii_case(&widget.class))
-            else {
-                continue;
-            };
-            let Some(text) = widget.properties.iter().find_map(|p| match &p.value {
-                ImportedValue::Text(text) if p.name.eq_ignore_ascii_case("Caption") => Some(text),
-                _ => None,
-            }) else {
-                continue;
-            };
-            let needed = text_width(text) + beside;
-            let (old, right) = (widget.width, widget.x + widget.width);
-
-            // A check box with room for only its box has a caption nobody was to see.
-            if old <= 0 || needed <= old || old < *beside {
-                continue;
-            }
-
-            let limit = widgets
-                .iter()
-                .filter(|w| {
-                    w.x > widget.x && w.y < widget.y + widget.height && w.y + w.height > widget.y
-                })
-                .map(|w| w.x)
-                .fold(width, i64::min)
-                .max(right);
-            let new = needed.min(limit - widget.x);
-            let name = widget.name.clone();
-
-            if new > old {
-                self.changes.push(format!(
-                    "{name}: its width of {old} is now {new}, which its text needs"
-                ));
-                widgets[at].width = new;
-            }
-
-            if new < needed {
-                self.changes.push(format!(
-                    "{name}: its text may be cut off, since it is one line here and there is no \
-                     room beside it"
-                ));
-            }
-        }
+                .map(|(_, beside)| *beside)
+        }));
+        Ok(widgets)
     }
 
     /// Converts a control and what is inside it.
@@ -1071,21 +990,14 @@ impl<'a> Converter<'a> {
             ]
         };
 
-        // The middle of the text stays where it was.
         let least = LINES
             .iter()
             .find(|(class, _)| block.class.eq_ignore_ascii_case(class));
 
-        if let Some((_, least)) = least
-            && bounds[3] > 0.0
-            && bounds[3] < *least
-        {
-            self.changes.push(format!(
-                "{name}: its height of {} is now {least}, which its text needs",
-                bounds[3].round()
-            ));
-            bounds[1] -= ((least - bounds[3]) / 2.0).floor();
-            bounds[3] = *least;
+        if let Some((_, least)) = least {
+            let [_, top, _, height] = &mut bounds;
+
+            self.changes.extend(fit_height(&name, top, height, *least));
         }
 
         if is_shape {
@@ -1140,6 +1052,7 @@ impl<'a> Converter<'a> {
             height,
             events,
             children,
+            ..ImportedWidget::default()
         }))
     }
 
@@ -1311,34 +1224,9 @@ impl<'a> Converter<'a> {
             name,
             events,
             items,
+            ..ImportedMenu::default()
         })
     }
-}
-
-/// Estimates the width of a text in Pushrod's default font.
-///
-/// # Arguments
-///
-/// * `text` - The text.
-///
-/// # Returns
-///
-/// The width in pixels, a little more than it takes.
-fn text_width(text: &str) -> i64 {
-    let tenths: i64 = text
-        .chars()
-        .map(|c| match c {
-            ' ' | 'i' | 'j' | 'l' | 'I' | '.' | ',' | ':' | ';' | '\'' | '!' | '|' => 40,
-            'f' | 't' | 'r' | '(' | ')' | '[' | ']' | '-' | '/' | '"' => 55,
-            'm' | 'M' | 'W' | '@' | '%' => 130,
-            'w' => 110,
-            c if c.is_ascii_uppercase() => 95,
-            c if c.is_ascii() => 80,
-            _ => 100,
-        })
-        .sum();
-
-    (tenths + 9) / 10
 }
 
 /// Names a control, with its number in a control array.
@@ -1431,10 +1319,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn captions_and_shortcuts_become_pushrods() {
-        assert_eq!(access_key("E&xit"), ("E_xit".to_string(), true));
-        assert_eq!(access_key("A && B_c"), ("A & B__c".to_string(), false));
-        assert_eq!(access_key("&& &x&y&"), ("& _xy".to_string(), true));
+    fn shortcuts_become_pushrods() {
         assert_eq!(shortcut("^O"), "Ctrl+O");
         assert_eq!(shortcut("+^{F5}"), "Ctrl+Shift+F5");
         assert_eq!(shortcut("{DEL}"), "Delete");
@@ -1462,12 +1347,5 @@ mod tests {
         assert_eq!(converter.text_left, 1);
         assert!(converter.text("List", "a.frx", 0, false).is_err());
         assert_eq!(converter.text_left, 1);
-    }
-
-    #[test]
-    fn text_widths_are_whole_pixels() {
-        assert_eq!(text_width(""), 0);
-        assert_eq!(text_width("il"), 8);
-        assert_eq!(text_width("Wait"), 31);
     }
 }
