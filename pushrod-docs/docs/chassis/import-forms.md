@@ -84,13 +84,13 @@ login.form.json: 5 brought across, 1 changed, 4 not supported
       UserLabel: label is a text, with text
 ```
 
-A damaged file is reported and the others are still imported. The project is saved once, at the end.
+A damaged file is reported and the others are still imported. The project is saved once, at the end. A project whose code cannot be generated, for example because a handler is not `pub`, is refused before anything is written. If only the new forms cause such a problem, they are saved, and the message says to fix it and run `chassis generate`.
 
 | Exit code | Meaning |
 |---|---|
 | `0` | Every file was imported |
 | `1` | Some files could not be imported |
-| `2` | Nothing was imported: bad arguments, no file to import, or the project could not be loaded or saved |
+| `2` | Nothing was imported: bad arguments, no file to import, or the project could not be loaded or saved. Also when the forms were imported but the code could not be generated; the message says which |
 
 ## Files Chassis reads
 
@@ -100,7 +100,7 @@ A damaged file is reported and the others are still imported. The project is sav
 
 Readers for Visual Basic, Delphi and Lazarus, Qt Designer, and GEM files are planned, and use the same preview, report, and command.
 
-A file may be up to 4 MB, with up to 5000 widgets, up to 32 deep inside each other. A folder may hold up to 1000 files. Links in a folder are not followed, and folders whose names start with a dot are passed over.
+A file may be up to 4 MB, with up to 256 forms and 5000 widgets, up to 32 deep inside each other. A folder may hold up to 1000 files. Links in a folder are not followed, and folders whose names start with a dot are passed over.
 
 ### Form outlines
 

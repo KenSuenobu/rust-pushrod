@@ -33,7 +33,7 @@ use pushrod::registry::WidgetRegistry;
 use super::code::{Handler, handler_text};
 use super::model::{ImportedEvent, ImportedForm, ImportedProperty, ImportedValue, ImportedWidget};
 use super::report::{Outcome, Report};
-use super::{ImportError, MAX_DEPTH, MAX_WIDGETS};
+use super::{ImportError, MAX_DEPTH, MAX_FORMS, MAX_WIDGETS};
 use crate::code::handlers::callback_params;
 use crate::designer::placement::{UNKNOWN_SIZE, starting_properties};
 use crate::designer::structure::is_container_type;
@@ -716,8 +716,8 @@ impl Builder<'_> {
 ///
 /// # Errors
 ///
-/// An [`ImportError`] when there is no form, one is too large ([`MAX_WIDGETS`], [`MAX_DEPTH`]),
-/// or a handler file cannot be read.
+/// An [`ImportError`] when there is no form, there are more than [`MAX_FORMS`], one is too large
+/// ([`MAX_WIDGETS`], [`MAX_DEPTH`]), or a handler file cannot be read.
 pub fn convert(
     file: &FormFile,
     registry: &WidgetRegistry,
@@ -727,6 +727,10 @@ pub fn convert(
 ) -> Result<Imported, ImportError> {
     if forms.is_empty() {
         return Err(ImportError("it holds no form".to_string()));
+    }
+
+    if forms.len() > MAX_FORMS {
+        return Err(ImportError(format!("it holds more than {MAX_FORMS} forms")));
     }
 
     let mut count = 0;

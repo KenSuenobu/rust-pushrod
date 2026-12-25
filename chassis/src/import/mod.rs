@@ -35,8 +35,9 @@
 //! To add a format, implement [`Reader`] and list it in [`READERS`]; the dialog, the command
 //! line, and the file chooser then take its files.  Give it a fuzz target too.
 //!
-//! Files are untrusted.  One larger than [`MAX_FILE_BYTES`] is not read, a form larger or deeper
-//! than [`MAX_WIDGETS`] and [`MAX_DEPTH`] is refused, and a damaged file is an [`ImportError`].
+//! Files are untrusted.  One larger than [`MAX_FILE_BYTES`] is not read, one with more than
+//! [`MAX_FORMS`] forms or [`MAX_WIDGETS`] widgets, or with widgets deeper than [`MAX_DEPTH`], is
+//! refused, and a damaged file is an [`ImportError`].
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -58,6 +59,10 @@ use model::ImportedForm;
 
 /// The largest file read, in bytes.
 pub const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
+
+/// The most forms a file may have.  Naming a form checks it against every other one, so many forms
+/// with the same name would take very long.
+pub const MAX_FORMS: usize = 256;
 
 /// The most widgets a file's forms may have together.
 pub const MAX_WIDGETS: usize = 5000;

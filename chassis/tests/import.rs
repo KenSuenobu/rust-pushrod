@@ -29,8 +29,8 @@ use chassis::import::model::{
 use chassis::import::outline::{Outline, TABLE};
 use chassis::import::report::Outcome;
 use chassis::import::{
-    MAX_DEPTH, MAX_FILE_BYTES, MAX_WIDGETS, READERS, Reader, file_filter, files_in, read_file,
-    reader_for,
+    MAX_DEPTH, MAX_FILE_BYTES, MAX_FORMS, MAX_WIDGETS, READERS, Reader, file_filter, files_in,
+    read_file, reader_for,
 };
 use chassis::project::{new_project, open_project};
 use pushrod::backend::headless::HeadlessBackend;
@@ -529,6 +529,16 @@ fn forms_that_are_too_large_are_refused() {
             .contains("32 deep")
     );
     assert_eq!(convert(&[]).unwrap_err().0, "it holds no form");
+
+    // Forms count too, even empty ones that all have the same name.
+    let mut forms = vec![form(Vec::new()); MAX_FORMS + 1];
+
+    assert_eq!(
+        convert(&forms).unwrap_err().0,
+        "it holds more than 256 forms"
+    );
+    forms.pop();
+    assert_eq!(convert(&forms).unwrap().forms.len(), MAX_FORMS);
 
     let full = form(vec![widget("label", "a", [0, 0, 1, 1]); MAX_WIDGETS]);
 

@@ -457,8 +457,10 @@ pub fn check(project: &Project, registry: &WidgetRegistry) -> Vec<Problem> {
 
 /// Imports the forms of a file, or of every file in a folder a reader takes, into a project.
 ///
-/// Every file is converted first and the project is saved once, so a project that cannot be saved
-/// is left as it was.  A damaged file is reported and the others go on.
+/// Every file is converted first and the project is saved once.  A project whose code cannot be
+/// generated as it is now is refused before anything is written.  When only the new forms stop the
+/// code from being generated, they are saved already, and the message says so.  A damaged file is
+/// reported and the others go on.
 ///
 /// # Arguments
 ///
@@ -471,7 +473,8 @@ pub fn check(project: &Project, registry: &WidgetRegistry) -> Vec<Problem> {
 /// # Returns
 ///
 /// The exit code: [`EXIT_OK`], [`EXIT_PROBLEMS`] when some files could not be imported, or
-/// [`EXIT_FAILURE`] when none could or the project could not be saved.
+/// [`EXIT_FAILURE`] when none could, the project could not be saved, or its code could not be
+/// generated.
 fn import(
     project: &mut Project,
     source: &Path,
@@ -551,9 +554,26 @@ fn import(
         return EXIT_FAILURE;
     }
 
-    if let Err(e) = save_project_with_code(project, file, &edits, registry) {
+    // Saving writes the forms before it generates the code, so a project that cannot be
+    // generated is refused first.
+    if let Err(e) = render(project, registry) {
         let _ = writeln!(err, "nothing was imported: {e}");
         return EXIT_FAILURE;
+    }
+
+    let forms_before = project.forms().len();
+    let saved = save_project_with_code(project, file, &edits, registry);
+
+    if let Err(e) = &saved {
+        if project.forms().len() == forms_before {
+            let _ = writeln!(err, "the forms were not added to the project: {e}");
+            return EXIT_FAILURE;
+        }
+
+        let _ = writeln!(
+            err,
+            "the forms were imported, but the code was not generated: {e}; fix it, then run `chassis generate`"
+        );
     }
 
     for (path, report) in reports {
@@ -564,7 +584,13 @@ fn import(
         }
     }
 
-    if failed { EXIT_PROBLEMS } else { EXIT_OK }
+    if saved.is_err() {
+        EXIT_FAILURE
+    } else if failed {
+        EXIT_PROBLEMS
+    } else {
+        EXIT_OK
+    }
 }
 
 /// Runs the command line.

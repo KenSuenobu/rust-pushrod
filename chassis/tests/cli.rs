@@ -383,3 +383,70 @@ fn import_with_nothing_to_import_changes_nothing() {
     assert_eq!(import(&forms.join("gone.form.json")).0, EXIT_FAILURE);
     assert_eq!(fs::read(&resources).unwrap(), before);
 }
+
+#[test]
+fn import_into_a_project_that_cannot_be_generated_changes_nothing() {
+    let (_dir, project, forms) = import_project();
+    let source = forms.join("order.form.json");
+    let handlers = project.join("src/forms/order.rs");
+    let resources = project.join("club.prsc");
+    let args = [
+        "chassis",
+        "import",
+        source.to_str().unwrap(),
+        project.to_str().unwrap(),
+    ];
+
+    fs::write(&source, outline("Order")).unwrap();
+    assert_eq!(cli(&args).0, EXIT_OK);
+
+    // A handler that is not `pub` cannot be wired.
+    let code = fs::read_to_string(&handlers).unwrap();
+
+    fs::write(&handlers, code.replace("pub fn on_go", "fn on_go")).unwrap();
+
+    let before = fs::read(&resources).unwrap();
+    let (code, out, err) = cli(&args);
+
+    assert_eq!((code, out.as_str()), (EXIT_FAILURE, ""));
+    assert!(err.starts_with("nothing was imported: "), "{err}");
+    assert!(err.contains("must be `pub`"), "{err}");
+    assert_eq!(fs::read(&resources).unwrap(), before);
+    assert!(!project.join("src/forms/order_2.rs").exists());
+}
+
+#[test]
+fn import_says_when_only_the_code_could_not_be_generated() {
+    let (_dir, project, forms) = import_project();
+    let source = forms.join("order.form.json");
+
+    // A handler file no form has yet: only the new form makes its function a handler.
+    fs::write(
+        project.join("src/forms/order.rs"),
+        "fn on_go_clicked() {}\n",
+    )
+    .unwrap();
+    fs::write(&source, outline("Order")).unwrap();
+
+    let (code, out, err) = cli(&[
+        "chassis",
+        "import",
+        source.to_str().unwrap(),
+        project.to_str().unwrap(),
+    ]);
+
+    assert_eq!(code, EXIT_FAILURE);
+    assert!(
+        err.starts_with("the forms were imported, but the code was not generated: "),
+        "{err}"
+    );
+    assert!(err.contains("must be `pub`"), "{err}");
+    assert!(out.contains("Order: the form"), "{out}");
+    assert!(
+        Project::load(&project)
+            .unwrap()
+            .forms()
+            .iter()
+            .any(|f| f.name == "Order")
+    );
+}
