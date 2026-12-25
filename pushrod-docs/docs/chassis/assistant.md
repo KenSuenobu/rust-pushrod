@@ -1,12 +1,14 @@
 ---
 sidebar_position: 8
 title: Working with an AI assistant
-description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio. Its tools read the project and edit forms and resources, one undo step per request. Every check is a setting with a safe default. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
+description: Chassis serves MCP to an AI assistant, on this computer only and behind a token, or over stdio, and has a chat of its own for your own API key. Its tools read the project and edit forms and resources, one undo step per request. Every check is a setting with a safe default. Its command catalog names every designer command, with typed arguments and a JSON schema, so an assistant, a script, or a test can run it with data, through undo, and see what changed.
 ---
 
 # Working with an AI assistant
 
 An AI assistant, a script, or a test can't click menus or drag widgets. To drive Chassis it has to call each command **by name, with data**, and know which arguments each command takes. The **command catalog** gives it that. An assistant reaches the catalog through the **MCP server** inside Chassis: it talks to the running Chassis, not to the project's files behind its back, and you see and can undo every change it makes.
+
+There are two ways to work with one: [let your own assistant connect](#letting-an-assistant-connect), or [chat inside Chassis](#chatting-inside-chassis) with your own API key. Both use the same tools, under the same [settings](#the-assistant-settings).
 
 ## Letting an assistant connect
 
@@ -31,7 +33,7 @@ Each of these is a [setting](#the-assistant-settings), and so is every other che
 
 **Tools ▸ Assistant ▸ Connect…** puts everything a client needs in one place, so connecting takes under a minute.
 
-![The Connect an Assistant dialog: a checked box reading Allow assistants on this computer to connect to Chassis; the policy line Review on, Confirms deletes, This computer, Token; the address http://127.0.0.1:47821/mcp with a Copy button; the token as dots with Copy and Regenerate buttons; tabs for Claude Code, Claude desktop app, and Other MCP client, the Claude Code tab showing the claude mcp add command with a Copy button; the sentence that the assistant can read and change this project only and that Chassis sends nothing anywhere; and the status Waiting for a client, with Test and Done buttons](/img/screenshots/chassis-assistant-connect.png)
+![The Connect an Assistant dialog: a checked box reading Allow assistants on this computer to connect to Chassis; the policy line Review on, Confirms deletes, This computer, Token; the address http://127.0.0.1:47821/mcp with a Copy button; the token as dots with Copy and Regenerate buttons; tabs for Claude Code, Claude desktop app, and Other MCP client, the Claude Code tab showing the claude mcp add command with a Copy button; the sentence that the assistant can read and change this project only and that what is sent to a model is decided by your own client, not by Chassis; and the status Waiting for a client, with Test and Done buttons](/img/screenshots/chassis-assistant-connect.png)
 
 - **Allow assistants on this computer to connect to Chassis** is the same switch as **Allow Connections**. While it is off, the address says `Off`, the setup box says why, and the buttons that need a server are dimmed.
 - The **line under it** says what the assistant may do now, such as `Review on · Confirms deletes · This computer · Token`. The [Assistant panel](#the-assistant-panel) shows the same line, and [the settings](#the-assistant-settings) change it.
@@ -94,7 +96,7 @@ When you have turned [Require the token](#the-assistant-settings) off, the setup
 
 ### What leaves your computer
 
-The assistant can read and change **this project only**, unless you [list more folders or commands](#the-assistant-settings), and only by calling Chassis's tools. **Chassis sends nothing anywhere.** The server listens on this computer, and the assistant is your own MCP client: what it sends to a model, and which model, is decided by that client and its settings, not by Chassis. Read your client's privacy terms before you connect a project you wouldn't paste into a chat. The dialog says the same in one sentence.
+The assistant can read and change **this project only**, unless you [list more folders or commands](#the-assistant-settings), and only by calling Chassis's tools. **Chassis sends nothing about a connected assistant's work anywhere.** The server listens on this computer, and the assistant is your own MCP client: what it sends to a model, and which model, is decided by that client and its settings, not by Chassis. Read your client's privacy terms before you connect a project you wouldn't paste into a chat. The dialog says the same in one sentence. Only the [chat inside Chassis](#what-is-sent) sends anything itself, and only with a key you gave it.
 
 ### The assistant settings
 
@@ -226,6 +228,86 @@ The catalog lists every designer command. Each one has:
 - a **name**, such as `form.add_widget`, `widget.set_property`, or `edit.undo`
 - a **one-line description**
 - a **JSON schema** of its arguments, derived from the command's typed argument struct
+
+## Chatting inside Chassis
+
+If you have no MCP client, or want one window for everything, use the chat in Chassis itself. You type a request where the form is, and the assistant changes the form through the same tools, reviews, and undo steps as a connected client. It is **optional, and off until you enter your own API key**.
+
+![The Assistant chat in place of the inspector, right of ContactDialog: your message Add a Help button at the bottom left; the assistant's reply that it added HelpButton, with an Undo button and 1 change applied under it; a second message asking to check the e-mail when OK is clicked, and the reply being written, Writing on_ok_button_clicked; below, the line Context: ContactDialog, OkButton, a text area reading Ask for a change, and the Stop and Send buttons. The status bar reads Assistant: built in](/img/screenshots/chassis-assistant-chat.png)
+
+Open it with the inspector's **Assistant** tab or **Tools ▸ Assistant ▸ Chat…**. It takes the place of the inspector; **×** goes back to it. A reply being written goes on while the chat is closed.
+
+### Set up your key
+
+The first time, the chat shows what it would send, and to whom, and asks for a key:
+
+![The chat before a key is entered: a box headed What is sent, with the notice and a Get an API key link, and below it a field headed Your API key and the Save Key button](/img/screenshots/chassis-assistant-key.png)
+
+1. Click **Get an API key** in the notice. It opens the [Claude Console](https://platform.claude.com/settings/keys) in your browser. Make a key there and copy it.
+2. Paste it under **Your API key** and click **Save Key**. The field shows dots.
+
+The key is kept in your operating system's **keychain**, under the name `pushrod-chassis`: the login keychain on macOS, the Credential Manager on Windows, and the Secret Service (such as GNOME Keyring or KWallet) on Linux. It is never written to the project or to Chassis's settings. Chassis doesn't look in the keychain before you open the chat, and your system may ask you to allow it. If the keychain can't be used, the chat says why and stays off.
+
+**Tools ▸ Assistant ▸ Remove Chat Key** takes the key out of the keychain and turns the chat off. The status bar says when the key is gone, or why it could not be removed.
+
+### What is sent
+
+The notice in the chat reads:
+
+> Chassis sends your messages to **Anthropic's Claude API**, with your own API key. With each one it sends the open form and what is selected. To answer, the assistant can also read the rest of the project (its forms, code, resources, and pictures of its forms) and the folders you listed in the assistant settings.
+>
+> Nothing is sent until you enter a key and press Send. The key is kept in your system's keychain, never in the project. Your account is charged for what is used.
+
+- Each request repeats the conversation so far, since the model keeps nothing between requests.
+- With **Read** switched off under **Tools offered**, only the names of the open form and the selection are attached, and the assistant can't read the project.
+- With a [listed command](#building), the end of the command's output is sent when the assistant runs it.
+- A project whose [own rules](#a-projects-own-rules) have `allow_connections = false` keeps the chat off too: **Send** stays dimmed, and the chat says why.
+
+### Ask for a change
+
+Type under the **Context** line and click **Send**, or press **Ctrl+Return** (**Cmd+Return** on macOS). **Return** alone starts a new line.
+
+- **Context** names what goes with your message by itself: the open form, and the selected widget, or in the Code tab the handler the caret is in. So *make this wider* works on the selected widget.
+- **The reply appears as it is written**, and says what the assistant is doing, such as `Writing on_ok_button_clicked…`. Chassis keeps working meanwhile: you can go on editing.
+- **Under a reply** is what it changed. With [review](#review-changes-before-applying) on, **Apply** and **Discard** act on all the changes that wait, also those of other replies. Once they are applied, or with review off, each reply has an **Undo** for its own changes. Changes a connected client makes meanwhile are never counted under a reply.
+- **Stop** ends the reply. What it already changed stays, with its **Undo**, and the model is told of the stop with your next message.
+- **Tools ▸ Assistant ▸ New Chat** starts another conversation. Opening another project does too. A conversation isn't saved.
+
+[The assistant settings](#the-assistant-settings) apply to the chat as they do to a client: review, the questions before a deletion, the tools offered, the folders, the commands, and the limits. A change to **Tools offered** is obeyed at once, but the model learns of it with the next **New Chat**. The settings about connecting (the switch, the address, and the token) don't concern the chat, which uses no connection to Chassis. Each message is one turn in the [Assistant panel](#the-assistant-panel) and one undo step, and the status bar says `Assistant: built in` while the chat has a key.
+
+When something goes wrong, the reply says what to do: the key was not accepted, the network can't be reached, or the service is busy.
+
+```mermaid
+sequenceDiagram
+    participant You
+    participant Window as Chassis window
+    participant Worker as Worker thread
+    participant Claude as Claude API
+    You->>Window: Send
+    Window->>Worker: message, context, and tools
+    Worker->>Claude: request, with your key
+    Claude-->>Worker: words, as they are written
+    Worker-->>Window: shown in the reply
+    Claude-->>Worker: tool calls
+    Worker->>Window: run between frames, as a client's
+    Window-->>Worker: results
+    Worker->>Claude: results
+    Claude-->>Window: the finished reply
+    You->>Window: Apply, Discard, or Undo
+```
+
+### Another provider
+
+The chat talks to a model through the trait `chassis::assistant::provider::Provider`; `Claude` is the one that comes with Chassis. Another service, or a model on your own computer, is a type that implements it:
+
+| Method | Gives |
+|---|---|
+| `account` | The name its key is kept under in the keychain |
+| `receiver` | Who gets what is sent, for the notice |
+| `key_page` | Where to get a key |
+| `reply` | One reply to the conversation: it reports the text as it arrives, and returns the tool calls the model asks for. Chassis runs them. |
+
+`ChatState::set_service` makes the chat use it. The mockup for the chat is `docs/mockups/chassis-assistant-4.png` in the repository.
 
 ## Reading the project
 
@@ -478,7 +560,7 @@ While a client is connected, the status bar says so, with the name the client ga
 contacts.prsc │ ContactDialog · 9 widgets │ No selection │ Assistant connected: Claude Code │ 1 change waiting for review │ Grid 8 px
 ```
 
-The second field appears only while changes wait for review. Turning **Allow Connections** off disconnects every client, and the indicator goes away. A client launched with `--mcp-stdio` is gone when it closes its end.
+The second field appears only while changes wait for review. Turning **Allow Connections** off disconnects every client, and the indicator goes away. While the [chat](#chatting-inside-chassis) has a key and no client is connected, the field reads `Assistant: built in`. A client launched with `--mcp-stdio` is gone when it closes its end.
 
 With **Show the connected indicator** off, the status bar doesn't say that an assistant is connected. **Tools ▸ Assistant ▸ Activity…** still opens the panel.
 
@@ -515,7 +597,7 @@ Make OK the default button                 Undo
 
 - **Form and resource edits** show on the canvas at once, so you see them in place, but each changed widget is washed out and outlined in dots, and the edits stay out of the undo history. A banner over the Designer says how many changes wait, with **Apply** and **Discard**. The panel lists them under *Waiting for review*, one line per call, such as `+ Button  HelpButton  "Help"`, each with a check box.
 - **Handler code** from `set_handler` is not written yet. The panel shows the handler's body before and after.
-- **Apply** records the ticked changes as one undo step, named for the request (`Assistant: add a Help button`), or as one step each with **Group each turn as one undo step** off, then writes the ticked handler code. If you untick a change, Apply takes every held edit back and runs the ticked calls again. Many edits keep the whole file from before them, so one can't be taken out of the middle. A ticked call that needed an unticked one fails, and the status bar says why.
+- **Apply** records the ticked changes of each request as one undo step, named for it (`Assistant: add a Help button`), or as one step each with **Group each turn as one undo step** off, then writes the ticked handler code. If you untick a change, Apply takes every held edit back and runs the ticked calls again. Many edits keep the whole file from before them, so one can't be taken out of the middle. A ticked call that needed an unticked one fails, and the status bar says why.
 - **Discard** takes every held change back. Nothing is recorded.
 
 The assistant gets an answer at once. A held call's result has `"undo_step": null` and `"review": "waiting for the person to apply or discard it in Chassis"`, so it knows the change is not final.

@@ -853,6 +853,24 @@ fn check_handler(
     ))
 }
 
+/// Returns the name of the handler a `set_handler` call writes.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `arguments` - The call's arguments.
+///
+/// # Returns
+///
+/// The name, such as `on_ok_button_clicked`; `None` for a call that would be refused.
+pub(crate) fn handler_named(state: &ChassisState, arguments: &Value) -> Option<String> {
+    let args = serde_json::from_value(arguments.clone()).ok()?;
+
+    check_handler(state, &args)
+        .ok()
+        .map(|(_, _, _, handler)| handler)
+}
+
 /// Works out what a `set_handler` call would change, for review, without changing anything.
 ///
 /// # Arguments

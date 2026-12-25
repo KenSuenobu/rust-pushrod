@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [#322] Chassis's assistant checks, confirmations, and limits are settings with safe defaults, which a project's `assistant.toml` can only tighten [kenji]
 - [#322] Assistants can read files in the project and listed folders with `read_file`, and run listed commands with `build` [kenji]
+- [#320] Chassis has a chat with an assistant in the inspector's Assistant tab, with your own Claude API key kept in the system keychain [kenji]
 
 ### Changed
 
@@ -26,6 +27,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#322] Chassis asks before an assistant deletes a widget with others inside; set **Confirm destructive actions** to choose when [kenji]
 - [#322] A Chassis assistant's pictures are at most 1024 px unless you raise the limit in its settings [kenji]
 - [#322] Chassis's designer and preview show a gray panel for a widget type they don't have, instead of not opening the form [kenji]
+- [#320] Chassis's **Apply** makes one undo step for each request whose changes waited, not one for all of them; undo each request on its own [kenji]
 
 ### Examples, tests, and CI
 

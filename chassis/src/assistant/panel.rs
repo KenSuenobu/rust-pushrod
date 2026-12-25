@@ -69,6 +69,7 @@ use pushrod_widgets::status_bar::StatusBar;
 use pushrod_widgets::text::Text;
 
 use super::activity::{self, Activity};
+use super::chat;
 use super::policy;
 use super::review::{self, ProposedKind, Review};
 use super::settings::{AssistantSettings, KeepLog, Protection, ReviewChanges};
@@ -684,7 +685,7 @@ impl Widget for ActivityList {
 /// # Returns
 ///
 /// Its ID.
-fn add_text<S: 'static>(
+pub(super) fn add_text<S: 'static>(
     engine: &mut Engine<S>,
     root: WidgetId,
     text: &str,
@@ -775,7 +776,7 @@ pub fn build<S: 'static>(engine: &mut Engine<S>) -> AssistantPanelIds {
 /// * `cache` - The widget cache.
 /// * `id` - The widget.
 /// * `bounds` - Where it goes, relative to its parent.
-fn place(cache: &mut WidgetCache, id: WidgetId, bounds: Rect) {
+pub(super) fn place(cache: &mut WidgetCache, id: WidgetId, bounds: Rect) {
     if let Some(widget) = cache.get_mut(id) {
         if widget.get_origin() != point(bounds.x, bounds.y) {
             widget.set_origin(point(bounds.x, bounds.y));
@@ -794,7 +795,7 @@ fn place(cache: &mut WidgetCache, id: WidgetId, bounds: Rect) {
 /// * `cache` - The widget cache.
 /// * `id` - The widget.
 /// * `hidden` - `true` to hide it.
-fn set_hidden(cache: &mut WidgetCache, id: WidgetId, hidden: bool) {
+pub(super) fn set_hidden(cache: &mut WidgetCache, id: WidgetId, hidden: bool) {
     if let Some(widget) = cache.get_mut(id)
         && widget.is_hidden() != hidden
     {
@@ -809,7 +810,7 @@ fn set_hidden(cache: &mut WidgetCache, id: WidgetId, hidden: bool) {
 /// * `cache` - The widget cache.
 /// * `id` - The text.
 /// * `text` - What it says.
-fn set_text(cache: &mut WidgetCache, id: WidgetId, text: &str) {
+pub(super) fn set_text(cache: &mut WidgetCache, id: WidgetId, text: &str) {
     if let Some(label) = cache.get_as_mut::<Text>(id)
         && label.get_text() != text
     {
@@ -838,7 +839,8 @@ pub fn banner_text(state: &ChassisState) -> String {
 
 /// Brings the panel, the banner, and the canvas's outlines up to date with the state: places
 /// the panel down the right of the workspace and the banner over the top of the Designer, and
-/// fills them in.  Call it after anything they show has changed.
+/// fills them in.  The [chat](chat::show) follows too.  Call it after anything they show has
+/// changed.
 ///
 /// # Arguments
 ///
@@ -887,20 +889,16 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
         );
     }
 
-    let client = state.assistant.activity.client().map_or_else(
-        || "Not connected".to_string(),
-        |client| {
-            if client.is_empty() {
-                "MCP client".to_string()
-            } else {
-                client.to_string()
-            }
-        },
-    );
+    let client = match state.assistant.activity.client() {
+        Some("") => "MCP client",
+        Some(client) => client,
+        None if state.assistant.chat.is_on() => "Built in",
+        None => "Not connected",
+    };
 
     let policy = policy::of(state);
 
-    set_text(cache, ids.client, &client);
+    set_text(cache, ids.client, client);
     set_text(cache, ids.policy, &policy.summary());
 
     if let Some(list) = cache.get_as_mut::<ActivityList>(ids.list) {
@@ -956,6 +954,7 @@ pub fn show(cache: &mut WidgetCache, state: &ChassisState) {
     }
 
     review::show_outlines(cache, state);
+    chat::show(cache, state);
 }
 
 /// Opens the panel.
@@ -980,8 +979,8 @@ pub fn refresh(state: &ChassisState, ui: &mut Ui<ChassisState>) {
     app::refresh_status(ui.widgets(), state);
 }
 
-/// Returns the status bar field that holds **Assistant connected**, while a client is connected
-/// and the policy shows the indicator.
+/// Returns the status bar field that holds **Assistant connected**, or **Assistant: built in**,
+/// while a client is connected or the [chat] is on, and the policy shows the indicator.
 ///
 /// # Arguments
 ///
@@ -990,11 +989,11 @@ pub fn refresh(state: &ChassisState, ui: &mut Ui<ChassisState>) {
 ///
 /// # Returns
 ///
-/// The field's ID; `None` while no client is connected, or the indicator is off.
+/// The field's ID; `None` while there is no assistant, or the indicator is off.
 pub fn indicator(cache: &WidgetCache, state: &ChassisState) -> Option<WidgetId> {
-    state.assistant.activity.client()?;
+    let present = state.assistant.activity.client().is_some() || state.assistant.chat.is_on();
 
-    if !policy::of(state).show_indicator {
+    if !present || !policy::of(state).show_indicator {
         return None;
     }
 
@@ -1066,7 +1065,8 @@ pub fn connect(engine: &mut Engine<ChassisState>, ids: AssistantPanelIds) {
     engine.on_toggle(ids.review, set_review);
     engine.on_click(ids.stop, |state: &mut ChassisState, ui| {
         state.assistant.activity.stop();
-        state.message = "Stopped: the assistant's further changes are refused".into();
+        chat::stop(state, ui);
+        state.message = "Stopped:the assistant's further changes are refused".into();
         refresh(state, ui);
     });
     engine.on_click(ids.apply, |state: &mut ChassisState, ui| {

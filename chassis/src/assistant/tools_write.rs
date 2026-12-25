@@ -1056,7 +1056,15 @@ fn run_plan(
     } else if changed {
         let call = activity::running_call(state);
 
-        activity::record(state, ui, description.clone(), &plan.request, call, applied);
+        activity::record(
+            state,
+            ui,
+            description.clone(),
+            &plan.request,
+            call,
+            applied,
+            1,
+        );
     }
 
     select_changes(state, ui, &outcomes);

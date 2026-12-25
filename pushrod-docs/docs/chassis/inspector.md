@@ -8,7 +8,7 @@ description: The Chassis inspector drawer and its property grid, which shows and
 
 The inspector is the drawer on the right of the Chassis window. It shows what you have selected and leaves the form uncovered: it is a drawer, not a callout, so it stays open between selections and has room for long lists.
 
-![The Chassis window with the OK button of ContactDialog selected; the inspector on the right shows its name, OkButton, its type and ID, and the Properties and Events tabs, with the property grid open](/img/screenshots/chassis-designer.png)
+![The Chassis window with the OK button of ContactDialog selected; the inspector on the right shows its name, OkButton, its type and ID, and its tabs, with the property grid open](/img/screenshots/chassis-designer.png)
 
 ## What it shows
 
@@ -16,7 +16,7 @@ From the top:
 
 1. The widget's **name**, such as `OkButton`.
 2. Its **type**, **ID**, and **registry type name**, such as `Button · ID 11 · pushrod.button`.
-3. Two tabs, **Properties** and **Events**. Properties holds the property grid (below); Events lists every event of the selected widget with its handler (see [Events and code](./events-and-code.md#the-events-tab)), and names the handler the Code tab's caret is in.
+3. Three tabs, **Properties**, **Events**, and **Assistant**. Properties holds the property grid (below); Events lists every event of the selected widget with its handler (see [Events and code](./events-and-code.md#the-events-tab)), and names the handler the Code tab's caret is in. Assistant opens the [chat](./assistant.md#chatting-inside-chassis) over the inspector; its **×** comes back to Properties.
 
 A selected List View or Table View also has a **Sample Data** section: see [Sample data](./sample-data.md).
 

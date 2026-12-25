@@ -91,14 +91,14 @@ fn with_nothing_selected_it_shows_the_forms_own_properties() {
 }
 
 #[test]
-fn it_has_properties_and_events_tabs() {
+fn it_has_properties_events_and_assistant_tabs() {
     let (mut engine, state) = start();
     let view = engine
         .widgets()
         .get_as::<TabView>(state.ids.inspector.tabs)
         .unwrap();
 
-    assert_eq!(view.page_count(), 2);
+    assert_eq!(view.page_count(), 3);
     assert_eq!(view.selected_page(), Some(InspectorTab::Properties.index()));
 }
 

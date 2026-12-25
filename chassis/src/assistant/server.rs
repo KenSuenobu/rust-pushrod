@@ -122,6 +122,9 @@ pub(crate) struct ToolCall {
     /// The name of the client that made the call, as it gave it when it connected; `None` when
     /// it is not known.
     pub(crate) client: Option<String>,
+    /// The reply of the [chat](super::chat) that made the call, by its number; `None` for an MCP
+    /// client's.
+    pub(crate) chat: Option<u64>,
     /// Where the answer goes; the server thread waits on the other end.
     reply: mpsc::UnboundedSender<ToolReply>,
 }
@@ -181,6 +184,7 @@ impl ToolCall {
                 name,
                 arguments,
                 client: None,
+                chat: None,
                 reply,
             },
             answer,
@@ -488,6 +492,24 @@ impl ServerHandler for Chassis {
     }
 }
 
+/// Takes the [picture](tools_view::PNG_KEY) out of a tool's result.
+///
+/// # Arguments
+///
+/// * `result` - The result as JSON.
+///
+/// # Returns
+///
+/// The picture, a PNG in base64, if the result holds one; and the rest of the result.
+pub(crate) fn split_picture(mut result: Value) -> (Option<String>, Value) {
+    let png = result
+        .as_object_mut()
+        .and_then(|object| object.remove(tools_view::PNG_KEY))
+        .and_then(|png| png.as_str().map(str::to_string));
+
+    (png, result)
+}
+
 /// Turns a tool's result into the content a client receives: the result as JSON text and, when
 /// it holds a [picture](tools_view::PNG_KEY), the picture as an image ahead of it, without its
 /// base64 repeated in the text.
@@ -499,11 +521,8 @@ impl ServerHandler for Chassis {
 /// # Returns
 ///
 /// The content blocks.
-fn content(mut result: Value) -> Vec<ContentBlock> {
-    let png = result
-        .as_object_mut()
-        .and_then(|object| object.remove(tools_view::PNG_KEY))
-        .and_then(|png| png.as_str().map(str::to_string));
+fn content(result: Value) -> Vec<ContentBlock> {
+    let (png, result) = split_picture(result);
     let mut blocks = Vec::new();
 
     if let Some(png) = png {
@@ -531,7 +550,7 @@ fn closed() -> ErrorData {
 /// # Returns
 ///
 /// The tools.
-fn tools() -> Vec<Tool> {
+pub(crate) fn tools() -> Vec<Tool> {
     let read = tools_read::tools().into_iter().map(|tool| {
         let schema = tool.schema.as_object().cloned().unwrap_or_default();
 
