@@ -399,8 +399,9 @@ jobs:
   semver:
     # The API freeze (issue #485): the published crates are compared with their latest
     # release on crates.io. A breaking change fails unless the version in Cargo.toml allows it
-    # (a new major version; in 0.x, a new minor version). Tickets merge without a new version, so
-    # when crates.io already has the version, the change is checked as part of the next minor. See
+    # (a new major version). Anything else is checked by the rules of a minor release: a ticket,
+    # which has no new version, and a patch release, which may hold features and deprecations
+    # too (docs/decisions/0002-releases-gather-tickets.md). See
     # pushrod-docs/docs/stability-and-versioning.md. pushrod-sdl3 joins them after its first
     # release: until then there is nothing to compare it with.
     name: Semver checks (against the latest published release)
@@ -418,7 +419,12 @@ jobs:
           status=$(curl -s -o /dev/null -w '%{http_code}' -A 'pushrod-ci-workflow' "https://crates.io/api/v1/crates/pushrod/$version")
           case "$status" in
             200) echo "release_type=minor" >> "$GITHUB_OUTPUT" ;;
-            404) echo "pushrod $version is a new release: its own version says what may change" ;;
+            404)
+              case "$version" in
+                *.0.0) echo "pushrod $version is a major release: its own version says what may change" ;;
+                *) echo "release_type=minor" >> "$GITHUB_OUTPUT" ;;
+              esac
+              ;;
             *) echo "crates.io answered $status"; exit 1 ;;
           esac
       - uses: obi1kenobi/cargo-semver-checks-action@v2

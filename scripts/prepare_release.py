@@ -4,8 +4,10 @@
 Tickets merge without a version, each with an entry under `## [Unreleased]` in CHANGELOG.md. This
 script turns what is waiting there into a release:
 
-1. The version follows from the entries (`check_release.SECTION_LEVELS`): only fixes make a patch,
-   a feature or a change makes a minor, and a breaking change makes a major.
+1. The version follows from the entries (`check_release.SECTION_LEVELS`): an ordinary
+   release is a patch, one that removes something or takes up a breaking version of an outside
+   crate is a minor, and a breaking change makes a major. `--level` overrides that, for example to
+   make a minor release as a milestone. A level smaller than the entries call for gets a warning.
 2. The core crates (`check_release.PUBLISHED`) get that version, and so does every dependency on
    them and `PUSHROD_VERSION` in Chassis.
 3. Chassis, the documentation samples, and the documentation site get their own next version, and
@@ -17,8 +19,8 @@ It changes files and nothing else: it doesn't commit, push, or publish. `./relea
 opens the pull request; merging that publishes the release (.github/workflows/release.yml).
 
 Usage:
-    python3 scripts/prepare_release.py                  (the version the entries need)
-    python3 scripts/prepare_release.py --level minor    (a larger one)
+    python3 scripts/prepare_release.py                  (a patch, unless the entries call for more)
+    python3 scripts/prepare_release.py --level minor    (the level you say, whatever the entries)
     python3 scripts/prepare_release.py --dry-run        (only says what it would do)
 
 Exit status: 0 when the files are ready, 1 when there is nothing to release or the last release's
@@ -146,7 +148,8 @@ def plan(root, level, date):
 
     Args:
         root: The repository root.
-        level: The level of the release, or None for the one the changelog needs.
+        level: The level of the release, or None for the one the changelog calls for. A level
+            smaller than that is used as asked, with a warning on standard error.
         date: The release date, as `YYYY-MM-DD`.
 
     Returns:
@@ -154,7 +157,7 @@ def plan(root, level, date):
         every crate that gets one, and the new contents of every changed file by path.
 
     Raises:
-        ValueError: There is nothing to release, `level` is too small, or the tag is missing.
+        ValueError: There is nothing to release, or the tag is missing.
     """
     changelog = read(root, "CHANGELOG.md")
     entries = check_release.changelog_entries(changelog, "Unreleased")
@@ -163,7 +166,11 @@ def plan(root, level, date):
     needed = check_release.needed_level(entries)
     level = level or needed
     if check_release.LEVELS.index(level) < check_release.LEVELS.index(needed):
-        raise ValueError(f"the changelog needs a {needed} release, not a {level} one")
+        print(
+            f"prepare release: warning: the changelog calls for a {needed} release; "
+            f"making a {level} one, as asked",
+            file=sys.stderr,
+        )
 
     current = check_release.manifest_version(read(root, "Cargo.toml"))
     tag = f"v{current}"
@@ -207,7 +214,7 @@ def main():
         The exit status: 0 when the files are ready, 1 otherwise.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--level", choices=check_release.LEVELS, help="a larger release than needed")
+    parser.add_argument("--level", choices=check_release.LEVELS, help="the level to release, whatever the changelog calls for")
     parser.add_argument("--dry-run", action="store_true", help="change nothing")
     args = parser.parse_args()
 

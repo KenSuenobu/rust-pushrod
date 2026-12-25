@@ -2,9 +2,9 @@
 #
 # Releases Pushrod, when you decide it's time.
 #
-#   ./release.sh                 the version that the changelog calls for
+#   ./release.sh                 a patch, unless something was removed or breaks
 #   ./release.sh --dry-run       only show which version that would be
-#   ./release.sh --level minor   a larger release than the changelog needs
+#   ./release.sh --level minor   the level you say, such as a minor for a milestone
 #
 # It takes what is waiting under "## [Unreleased]" in CHANGELOG.md, picks the version, writes it
 # to every file that carries it, shows you the result, and, if you say yes, opens the pull request.

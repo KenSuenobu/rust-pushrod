@@ -4,7 +4,9 @@
 Usage: python3 scripts/test_check_release.py
 """
 
+import contextlib
 import copy
+import io
 import os
 import sys
 import unittest
@@ -240,18 +242,31 @@ class CheckPullRequestTest(unittest.TestCase):
     def test_fixes_may_go_out_as_a_patch(self):
         self.assertEqual(self.release("1.0.2", {"Fixed": ["[#2] Two [ada]"]}), [])
 
-    def test_a_feature_or_a_change_needs_a_minor(self):
-        for section in ("Added", "Changed", "Deprecated", "Removed", "A new section"):
-            entries = {"Fixed": ["[#2] Two [ada]"], section: ["[#3] Three [ada]"]}
-            problems = self.release("1.0.2", entries)
-            self.assertEqual(len(problems), 1, section)
-            self.assertIn("must be 1.1.0 (minor)", problems[0])
-            self.assertEqual(self.release("1.1.0", entries), [], section)
+    def release_warning(self, version, sections):
+        """Checks that a release passes, and returns the warning it prints."""
+        with contextlib.redirect_stderr(io.StringIO()) as warning:
+            self.assertEqual(self.release(version, sections), [])
+        return warning.getvalue()
 
-    def test_a_breaking_change_needs_a_major(self):
+    def test_a_feature_or_a_change_goes_out_as_a_patch(self):
+        for section in ("Added", "Changed", "Deprecated"):
+            self.assertEqual(self.release_warning("1.0.2", {section: ["[#3] Three [ada]"]}), "", section)
+
+    def test_an_outside_breaking_version_calls_for_a_minor(self):
+        entries = {"Changed": ["[#3] Breaking change: sdl2 0.39 [ada]"]}
+        self.assertIn("calls for 1.1.0 (minor)", self.release_warning("1.0.2", entries))
+        self.assertEqual(self.release_warning("1.1.0", entries), "")
+
+    def test_a_removal_in_a_patch_only_warns(self):
+        for section in ("Removed", "A new section"):
+            entries = {"Fixed": ["[#2] Two [ada]"], section: ["[#3] Three [ada]"]}
+            self.assertIn("calls for 1.1.0 (minor)", self.release_warning("1.0.2", entries), section)
+            self.assertEqual(self.release_warning("1.1.0", entries), "", section)
+
+    def test_a_breaking_change_below_a_major_only_warns(self):
         entries = {"Breaking": ["[#2] Two [ada]"]}
-        self.assertIn("must be 2.0.0 (major)", self.release("1.1.0", entries)[0])
-        self.assertEqual(self.release("2.0.0", entries), [])
+        self.assertIn("calls for 2.0.0 (major)", self.release_warning("1.1.0", entries))
+        self.assertEqual(self.release_warning("2.0.0", entries), "")
 
     def test_a_larger_release_than_needed_is_allowed(self):
         self.assertEqual(self.release("1.1.0", {"Fixed": ["[#2] Two [ada]"]}), [])
