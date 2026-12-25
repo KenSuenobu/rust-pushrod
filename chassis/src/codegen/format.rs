@@ -30,6 +30,8 @@
 
 use std::cmp::Ordering;
 
+use unicode_width::UnicodeWidthStr;
+
 /// The longest line, as in `rustfmt`.
 const MAX_WIDTH: usize = 100;
 
@@ -1029,7 +1031,8 @@ fn top_level(text: &str, found: impl Fn(&str) -> bool) -> Option<usize> {
     None
 }
 
-/// Returns the width of a text in columns, counting each character as one.
+/// Returns the width of a text in columns, as `rustfmt` counts them: a wide character, such as a
+/// Chinese or Japanese one, takes two.
 ///
 /// # Arguments
 ///
@@ -1037,7 +1040,7 @@ fn top_level(text: &str, found: impl Fn(&str) -> bool) -> Option<usize> {
 ///
 /// # Returns
 ///
-/// The number of characters.
+/// The number of columns.
 fn width(text: &str) -> usize {
-    text.chars().count()
+    UnicodeWidthStr::width(text)
 }

@@ -187,6 +187,31 @@ fn generated_code_is_laid_out_as_rustfmt_does_for_names_of_any_length() {
 }
 
 #[test]
+fn wide_characters_take_the_columns_rustfmt_gives_them() {
+    let (_, binding) = sources()
+        .into_iter()
+        .find(|(what, _)| what == "binding")
+        .unwrap();
+    let help = r#"As it appears (on invoices), or as \"known\""#;
+
+    assert!(binding.contains(help));
+
+    // Japanese, Korean, emoji, and Latin among Japanese.
+    for text in ["請求書の製品名", "송장에적힌이름", "🦀📄", "製品name"] {
+        for length in 1..=42 {
+            let wide: String = text.chars().cycle().take(length).collect();
+            let source = binding.replace(help, &wide);
+
+            assert_eq!(
+                format_source(&source).unwrap(),
+                rustfmt(&source),
+                "{length} characters of {text}"
+            );
+        }
+    }
+}
+
+#[test]
 fn formatting_twice_changes_nothing() {
     for (what, source) in sources() {
         for length in [8, 24, 60, 120] {
