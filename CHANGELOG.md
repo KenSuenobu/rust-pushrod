@@ -24,6 +24,12 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#54] `pushrod-extra-widgets` has a `LevelIndicator` with warning marks [kenji]
 - [#306] `pushrod-extra-widgets` has a `RangeSlider` with two thumbs [kenji]
 - [#260] `pushrod-extra-widgets` has a `Calendar` for a day or a range [kenji]
+- [#91] `pushrod-extra-widgets` has a `DatePicker`: a date field and calendar [kenji]
+- [#91] `TextField::select` selects part of a field's text from code [kenji]
+
+### Fixed
+
+- [#91] Typing over a selection inside a masked text field now overwrites it [kenji]
 
 ## [1.1.1] - 2026-12-25
 

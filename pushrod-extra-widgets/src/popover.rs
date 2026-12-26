@@ -504,6 +504,38 @@ impl Popover {
         true
     }
 
+    /// Moves a popover that just opened, for a compound widget in this crate that lines it up
+    /// with more than its anchor.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The window's widgets.
+    /// * `id` - The popover's ID.
+    /// * `placement` - Where it goes, in window coordinates.
+    /// * `parent` - The window position of the popover's parent.
+    /// * `backdrop` - The color around the notch.
+    pub(crate) fn move_to(
+        cache: &mut WidgetCache,
+        id: WidgetId,
+        placement: Placement,
+        parent: Point,
+        backdrop: Color,
+    ) {
+        if let Some(popover) = cache.get_as_mut::<Popover>(id) {
+            popover.set_origin(point(
+                placement.bounds.x - parent.x,
+                placement.bounds.y - parent.y,
+            ));
+            popover.side = placement.side;
+            popover.notch = placement.notch;
+            popover.backdrop = backdrop;
+            popover.set_invalidated(true);
+        }
+
+        // Arranging fails only when the widget is gone; there is then nothing to place.
+        let _ = cache.arrange_parts(id);
+    }
+
     /// Records why the popover is closing and asks the cache to finish the closing in
     /// [`Composite::sync_parts`], which has access to the whole window.
     ///

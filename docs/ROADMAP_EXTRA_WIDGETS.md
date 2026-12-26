@@ -830,6 +830,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/date-picker.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#91). `pushrod-extra-widgets/src/date_picker.rs`: `DatePicker::new()` with `.value`, `.format`, `.min`, `.max`, `.today`, `.at`, and `.size`; emits `ValueChanged` and posts `DateChanged` (`on_date_change`); registered as `extra.date_picker`; `TextField::select` added to the core. Showcase: the Date Picker page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/date_picker.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/date-picker.md`.
+
 ### 3.3: Time field and date-time field
 
 *Issue [#261](https://github.com/KenSuenobu/rust-pushrod/issues/261)* · *Extra widgets 2: everyday controls and pickers*

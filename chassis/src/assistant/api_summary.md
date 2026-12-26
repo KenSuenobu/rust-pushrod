@@ -199,6 +199,7 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn text(&self) -> String`: Returns the text.
 - `fn set_text(&mut self, text: &str)`: Replaces the text, skipping the mask, validator and (beyond truncating to it) the length limit, and emitting nothing.
 - `fn selected_text(&self) -> String`: Returns the selected text.
+- `fn select(&mut self, range: std::ops::Range<usize>)`: Selects part of the text and puts the caret at the end of the selection, emitting nothing.
 - `fn caret(&self) -> usize`: Returns where the caret is.
 - `fn validity(&self) -> Validity`: Judges the current text with the mask or validator.
 - `fn value_i64(&self) -> Option<i64>`: Returns the text as a whole number, read with the current locale's grouping separator (`1,234` in `en-US`, `1.234` in `de-DE`).

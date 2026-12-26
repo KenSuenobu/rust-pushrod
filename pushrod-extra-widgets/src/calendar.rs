@@ -288,7 +288,16 @@ impl Date {
     }
 
     /// Returns the number of days in a month from 1 to 12.
-    fn days_in(year: i32, month: u8) -> u8 {
+    ///
+    /// # Arguments
+    ///
+    /// * `year` - The year, which decides February's length.
+    /// * `month` - The month, `1` to `12`.
+    ///
+    /// # Returns
+    ///
+    /// `28` to `31`.
+    pub(crate) fn days_in(year: i32, month: u8) -> u8 {
         let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 
         match month {
@@ -459,6 +468,10 @@ pub struct MonthChanged {
     pub month: Date,
 }
 
+/// The private message a calendar inside a date picker posts to it when the user clicks a day.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DayClicked(pub(crate) Date);
+
 /// Registers calendar callbacks, which get the dates, on an [`Engine`].
 pub trait CalendarCallbacks<S> {
     /// Registers a callback that runs each time the user chooses a day or changes the range.
@@ -559,6 +572,8 @@ pub struct Calendar {
     marks: BTreeSet<Date>,
     /// The day outlined as today; `None` for the computer's date.
     today: Option<Date>,
+    /// The date picker this calendar is inside, told of each click and Space.
+    pub(crate) picker: Option<WidgetId>,
 }
 
 impl Default for Calendar {
@@ -597,6 +612,7 @@ impl Calendar {
             max: None,
             marks: BTreeSet::new(),
             today: None,
+            picker: None,
         };
 
         calendar.set_behavior(Behavior::FOCUSABLE);
@@ -1095,6 +1111,13 @@ impl Calendar {
 
         self.choose(date, extend, ctx);
         self.open = range && !extend;
+
+        // Told even when the day was already chosen, so the picker closes.
+        if let Some(picker) = self.picker {
+            let day = self.limited(date);
+
+            ctx.post(EventTarget::Widget(picker), DayClicked(day));
+        }
     }
 
     /// Handles a key press: the keys that move by day and month, and Space.

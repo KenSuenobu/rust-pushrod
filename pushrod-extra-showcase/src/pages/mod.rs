@@ -19,6 +19,7 @@ pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
 pub mod command_palette;
+pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
@@ -63,6 +64,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(level_indicator::LevelIndicatorPage);
     registry.register(range_slider::RangeSliderPage);
     registry.register(calendar::CalendarPage);
+    registry.register(date_picker::DatePickerPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

@@ -47,6 +47,7 @@ use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
 };
+use pushrod_extra_widgets::date_picker::DateChanged;
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
@@ -251,6 +252,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("MonthChanged", changed.id, None);
 
         entry.payload = format!("month: {}", changed.month);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<DateChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("DateChanged", changed.id, None);
+
+        entry.payload = format!("date: {}", changed.date);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {
