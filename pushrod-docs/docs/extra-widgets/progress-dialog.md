@@ -91,7 +91,7 @@ pub fn install(engine: &mut Engine<Export>) {
 - **Cancel** (or **Escape**) does not stop anything by itself. The dialog shows "Cancelling…", disables the button, and waits: the task sees `cancelled()`, stops, and calls `finish`.
 - **Always call `finish`**, or the dialog stays open.
 - **Don't block the event loop.** The dialog counts time from the frames drawn, so do the work in slices, or on another thread that reports back with `Engine::sender`.
-- **Reuse:** a window's finished progress dialog stays in it, hidden, and the next task uses it. Two tasks at once get a dialog each.
+- **Reuse:** a window's finished progress dialog stays in it, hidden, and the next task uses it. A task started right after `finish`, in the same callback, keeps the dialog on screen and shows at once. Two tasks at once get a dialog each.
 
 The parts are ordinary widgets named `title`, `message`, `bar`, `time`, and `cancel`; get one with `ui.widgets().part(progress.id(), "bar")`.
 

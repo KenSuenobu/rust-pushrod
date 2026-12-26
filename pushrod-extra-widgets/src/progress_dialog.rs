@@ -43,7 +43,9 @@
 //! shows nothing: do the work in slices, or on another thread that reports back with
 //! [`Engine::sender`](pushrod::engine::Engine::sender).
 //!
-//! A window's finished progress dialog stays in it, hidden, and the next task uses it again.
+//! A window's finished progress dialog stays in it, hidden, and the next task uses it again.  A
+//! task started right after [`ProgressHandle::finish`], in the same callback, keeps the dialog on
+//! screen.
 //!
 //! The parts are ordinary widgets named `"title"`, `"message"`, `"bar"`, `"time"`, and
 //! `"cancel"`; get one with `cache.part(dialog, "bar")` to restyle it.
@@ -333,7 +335,9 @@ impl ProgressDialog {
     /// Starts showing a task.  The dialog appears, centered and modal, if the task is still
     /// running after the delay.
     ///
-    /// The window's first idle progress dialog is used; one is added if there is none.
+    /// A dialog still on top for a task that has just finished, such as the phase before this
+    /// one, stays there and shows the new task at once.  Otherwise the window's first idle
+    /// progress dialog is used; one is added if there is none.
     ///
     /// # Arguments
     ///
@@ -350,15 +354,18 @@ impl ProgressDialog {
         message: impl Into<String>,
     ) -> ProgressHandle {
         let cache = ui.widgets();
-        let idle = cache
-            .children_of(ROOT_WIDGET_ID)
-            .iter()
-            .copied()
-            .find(|&id| {
-                cache
-                    .get_as::<ProgressDialog>(id)
-                    .is_some_and(ProgressDialog::is_idle)
-            });
+        let dialog_at = |id| cache.get_as::<ProgressDialog>(id);
+        // One that `finish` has not closed yet comes first, so a task's next phase stays in it.
+        let showing = cache
+            .top_modal()
+            .filter(|&id| dialog_at(id).is_some_and(|d| d.open && d.is_finished()));
+        let idle = showing.or_else(|| {
+            cache
+                .children_of(ROOT_WIDGET_ID)
+                .iter()
+                .copied()
+                .find(|&id| dialog_at(id).is_some_and(|d| !d.open && d.is_finished()))
+        });
         let id = idle.unwrap_or_else(|| cache.add_child(ROOT_WIDGET_ID, Box::new(Self::new())));
         let task = Rc::new(RefCell::new(Task::new(title.into(), message.into())));
 
@@ -370,19 +377,23 @@ impl ProgressDialog {
         ProgressHandle { id, task }
     }
 
-    /// Returns whether the dialog can take a new task.
-    fn is_idle(&self) -> bool {
-        !self.open && self.task.as_ref().is_none_or(|task| task.borrow().finished)
+    /// Returns whether the dialog has no task still running.
+    fn is_finished(&self) -> bool {
+        self.task.as_ref().is_none_or(|task| task.borrow().finished)
     }
 
-    /// Takes up a new task, unseen until the delay has passed.
+    /// Takes up a new task: unseen until the delay has passed, or at once if the dialog is
+    /// still on screen.
     fn begin(&mut self, task: Rc<RefCell<Task>>) {
         self.task = Some(task);
         self.elapsed = Duration::ZERO;
         self.ticked = false;
         self.estimate.clear();
         self.estimated_at = None;
-        self.set_size(size(0, 0));
+        if !self.open {
+            self.set_size(size(0, 0));
+        }
+
         // A form's behavior flags replace the ones `new` set.
         self.set_behavior((self.behavior() | Behavior::DISMISSES_DIALOG) - Behavior::HIDDEN);
     }

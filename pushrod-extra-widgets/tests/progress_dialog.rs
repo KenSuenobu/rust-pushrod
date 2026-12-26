@@ -316,6 +316,32 @@ fn the_next_task_uses_the_dialog_again_and_starts_fresh() {
 }
 
 #[test]
+fn a_task_started_as_another_finishes_stays_in_the_dialog_on_screen() {
+    let mut fixture = Fixture::new();
+    let first = fixture.start();
+
+    fixture.wait(500);
+    first.finish();
+
+    // No frame runs between `finish` and this `start`, as in one callback.
+    let second = fixture.start();
+
+    assert_eq!(second.id(), first.id());
+    assert_eq!(fixture.engine.widgets().open_modals(), [first.id()]);
+    assert_eq!(fixture.text("message"), "Writing page 1 of 40");
+
+    fixture.click(CANCEL);
+    fixture.wait(10);
+    assert!(second.cancelled());
+    assert_eq!(fixture.cancels, 1);
+
+    second.finish();
+    fixture.wait(10);
+    fixture.wait(10);
+    assert_eq!(fixture.modal(), None);
+}
+
+#[test]
 fn a_second_task_at_the_same_time_gets_its_own_dialog() {
     let mut fixture = Fixture::new();
     let first = fixture.start();
