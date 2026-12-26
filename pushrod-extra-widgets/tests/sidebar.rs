@@ -383,3 +383,36 @@ fn properties_read_and_replace_the_items_and_selection() {
     );
     assert_eq!(sidebar.selected(), None);
 }
+
+#[test]
+fn the_accessibility_value_stays_when_the_selection_is_out_of_view() {
+    let mut fixture = Fixture::new(|sidebar| sidebar.size(150, 70));
+    let list = fixture.part("list");
+    let value = |fixture: &mut Fixture| {
+        let cache = fixture.engine.widgets();
+
+        cache.get(list).unwrap().accessibility().value
+    };
+
+    fixture.send(InputEvent::MouseMove {
+        position: point(50, 40),
+    });
+    fixture.send(InputEvent::wheel(point(0, -3)));
+
+    // Scrolled to the bottom, past the selected first item.
+    assert_eq!(value(&mut fixture).as_deref(), Some("Appearance"));
+}
+
+#[test]
+fn a_label_starting_with_a_hash_stays_an_item_through_the_items_property() {
+    let mut sidebar = Sidebar::new([SidebarItem::new("#general").count(2)]);
+    let items = sidebar
+        .properties()
+        .into_iter()
+        .find(|p| p.name == "items")
+        .unwrap()
+        .value;
+
+    assert_eq!(sidebar.set_property("items", &items), Ok(false));
+    assert_eq!(sidebar.selected(), Some(0));
+}

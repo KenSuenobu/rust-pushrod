@@ -275,7 +275,7 @@ impl SidebarItem {
     /// Reads a line of the `items` property: `# Title` for a heading, otherwise the label, then
     /// optionally a tab and a count, then a tab and an icon.
     fn parse(line: &str) -> Self {
-        if let Some(title) = line.strip_prefix('#') {
+        if let Some(title) = line.strip_prefix("# ") {
             return Self::heading(title.trim_start());
         }
 
@@ -304,6 +304,8 @@ struct Line {
 struct Rows {
     core: WidgetCore,
     lines: Vec<Line>,
+    /// The selected item's label, whether or not its row is in view.
+    selected_label: String,
     /// Whether the labels leave room for icons.
     icons: bool,
     /// Whether the scroll bar covers the right edge.
@@ -320,6 +322,7 @@ impl Rows {
         let mut rows = Self {
             core,
             lines: Vec::new(),
+            selected_label: String::new(),
             icons: false,
             bar: false,
         };
@@ -329,9 +332,14 @@ impl Rows {
     }
 
     /// Shows other rows, repainting only on a change.
-    fn show(&mut self, lines: Vec<Line>, icons: bool, bar: bool) {
-        if self.lines != lines || self.icons != icons || self.bar != bar {
+    fn show(&mut self, lines: Vec<Line>, selected_label: &str, icons: bool, bar: bool) {
+        if self.lines != lines
+            || self.selected_label != selected_label
+            || self.icons != icons
+            || self.bar != bar
+        {
             self.lines = lines;
+            selected_label.clone_into(&mut self.selected_label);
             self.icons = icons;
             self.bar = bar;
             self.set_invalidated(true);
@@ -460,10 +468,8 @@ impl Widget for Rows {
     ///
     /// The role, value, and actions.
     fn accessibility(&self) -> AccessInfo {
-        let selected = self.lines.iter().find(|line| line.selected);
-
         AccessInfo::of(self, Role::Group)
-            .with_value(selected.map_or("", |line| line.item.label.as_str()))
+            .with_value(self.selected_label.as_str())
             .with_actions(AccessActions::FOCUS)
     }
 
@@ -1183,12 +1189,16 @@ impl Composite for Sidebar {
             .collect();
         let total = rows.len();
         let icons = self.items.iter().any(|item| item.icon.is_some());
+        let selected_label = self
+            .selected
+            .and_then(|at| self.items.iter().filter(|item| !item.heading).nth(at))
+            .map_or("", |item| item.label.as_str());
 
         self.top = top;
         self.reveal = false;
 
         if let Some(rows) = cache.get_as_mut::<Rows>(list) {
-            rows.show(lines, icons, max > 0);
+            rows.show(lines, selected_label, icons, max > 0);
         }
 
         if let Some(widget) = cache.get_mut(filter)
