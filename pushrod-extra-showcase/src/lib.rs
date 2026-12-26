@@ -62,6 +62,7 @@ use pushrod_extra_widgets::property_grid::{
 use pushrod_extra_widgets::range_slider::RangeChanged;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
+use pushrod_extra_widgets::token_field::TokensChanged;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -285,6 +286,9 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
 
         entry.payload = format!("path: {}", changed.path.display());
         event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TokensChanged, _>(|state, ui, _source, changed| {
+        event_log::record(state, ui, logged("TokensChanged", changed.id, None), false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {
         let mut entry = logged("SiblingChosen", chosen.id, None);

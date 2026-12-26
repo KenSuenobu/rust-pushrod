@@ -72,7 +72,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Image well](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/image-well.md) | A framed area that shows an image and accepts a new one by drop, paste, or Choose. | later |
 | [New password (enter, confirm, strength)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/new-password.md) | Two password fields with a strength meter and a match check. | later |
 | [Character picker](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/character-picker.md) | A searchable grid of characters by block, with a preview and code point. | later |
-| [Token field (tags in a field)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/token-field.md) | A text field whose entries become removable tokens, with optional suggestions. | first release |
+| [Token field (tags in a field)](token-field.md) | A text field whose entries become removable tokens, with optional suggestions. Done. | first release |
 
 ### Data views
 

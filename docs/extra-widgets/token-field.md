@@ -49,10 +49,12 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Tokens created by Return, Tab, and separators; removed by x and Backspace
-- [ ] Wraps to more lines as tokens are added
-- [ ] Suggestions, validation, and uniqueness
-- [ ] Registered as `extra.token_field` with a page in the Pushrod Showcase (1.2)
+- [x] Tokens created by Return, Tab, and separators; removed by x and Backspace
+- [x] Wraps to more lines as tokens are added
+- [x] Suggestions, validation, and uniqueness
+- [x] Registered as `extra.token_field` with a page in the Pushrod Showcase (1.2)
+
+**Status:** done (#307). `pushrod-extra-widgets/src/token_field.rs`; tests in `pushrod-extra-widgets/tests/token_field.rs`; the Token Field page in `pushrod-extra-showcase`; docs in `pushrod-docs/docs/extra-widgets/token-field.md`.
 
 ## Depends on
 
