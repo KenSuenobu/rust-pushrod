@@ -42,6 +42,7 @@ use pushrod::input::{Key, Modifiers};
 use pushrod::layout::LayoutParams;
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{SegmentActivated, SiblingChosen};
+use pushrod_extra_widgets::calendar::{DateSelected, MonthChanged};
 use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
@@ -238,6 +239,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("RangeChanged", changed.id, None);
 
         entry.payload = format!("low: {}, high: {}", changed.low, changed.high);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<DateSelected, _>(|state, ui, _source, selected| {
+        let mut entry = logged("DateSelected", selected.id, None);
+
+        entry.payload = format!("start: {}, end: {}", selected.start, selected.end);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<MonthChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("MonthChanged", changed.id, None);
+
+        entry.payload = format!("month: {}", changed.month);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {

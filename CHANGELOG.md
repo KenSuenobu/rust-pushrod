@@ -23,6 +23,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#127] `pushrod-extra-widgets` has a `Dial`: a rotary knob for volume, pan, or angles [kenji]
 - [#54] `pushrod-extra-widgets` has a `LevelIndicator` with warning marks [kenji]
 - [#306] `pushrod-extra-widgets` has a `RangeSlider` with two thumbs [kenji]
+- [#260] `pushrod-extra-widgets` has a `Calendar` for a day or a range [kenji]
 
 ## [1.1.1] - 2026-12-25
 

@@ -796,6 +796,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/calendar.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#260). `pushrod-extra-widgets/src/calendar.rs`: `Calendar::new()` with `.date`, `.range`, `.mode`, `.month`, `.first_weekday`, `.min`, `.max`, `.marks`, `.today`, `.at`, and `.size`, and the `Date` type it uses; click or Shift+click a day, the previous and next buttons, arrow, page and Space keys; posts `DateSelected` (`on_date_select`) and `MonthChanged` (`on_month_change`) and emits `SelectionChanged`; registered as `extra.calendar`. Showcase: the Calendar page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/calendar.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/calendar.md`.
+
 ### 3.2: Date picker
 
 *Issue [#91](https://github.com/KenSuenobu/rust-pushrod/issues/91)* · *Extra widgets 2: everyday controls and pickers* · *moved from the standard widgets (issue #91 keeps its number)*
