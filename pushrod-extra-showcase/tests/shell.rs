@@ -40,6 +40,7 @@ use pushrod_extra_widgets::menu_button::SplitButton;
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
+use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -1354,4 +1355,39 @@ fn the_menu_button_page_reports_the_menu_and_the_item_chosen() {
 
     click(&mut engine, &mut state, item);
     assert_eq!(text(&mut engine, status), "Chosen: Save As…");
+}
+
+#[test]
+fn the_segmented_control_page_reports_what_is_on() {
+    let (mut engine, mut state) = start_on("Segmented Control");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let controls: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<SegmentedControl>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    // "Month" on the view switch.
+    let days = engine.widgets().absolute_origin(controls[0]);
+
+    click_at(&mut engine, &mut state, point(days.x + 170, days.y + 13));
+    assert_eq!(text(&mut engine, status), "On: Month");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("SegmentSelected") && line.contains("index: 2"))
+    );
+
+    // "I" on the style toggles.
+    let styles = engine.widgets().absolute_origin(controls[1]);
+
+    click_at(&mut engine, &mut state, point(styles.x + 59, styles.y + 13));
+    assert_eq!(text(&mut engine, status), "On: B, I, U");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("SegmentToggled") && line.contains("on: true"))
+    );
 }

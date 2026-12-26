@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#50] `pushrod-extra-widgets` has a `SegmentedControl`: joined buttons to pick or toggle [kenji]
+
 ## [1.1.1] - 2026-12-25
 
 ### Added

@@ -28,6 +28,7 @@ use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
+use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 
 /// The prefix every extra widget's type name starts with.
@@ -132,6 +133,7 @@ fn register_adds_every_extra_widget() {
             "extra.popover",
             "extra.property_grid",
             "extra.rich_text_view",
+            "extra.segmented_control",
             "extra.split_button",
             "extra.tool_palette"
         ]
@@ -151,6 +153,12 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         registry.default_event("extra.tool_palette").map(|e| e.name),
         Some("ToolSelectionChanged")
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.segmented_control")
+            .map(|e| e.name),
+        Some("SelectionChanged")
     );
     assert_eq!(
         registry.default_event("extra.canvas_view").map(|e| e.name),
@@ -476,4 +484,36 @@ fn the_registry_makes_a_rich_text_view_from_markdown() {
 
     assert!(empty.get_blocks().is_empty());
     assert!(empty.get_open_links());
+}
+
+#[test]
+fn a_registered_segmented_control_takes_its_segments_mode_and_sizing() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.segmented_control",
+            &Properties::new()
+                .with_text("segments", "Day\nWeek")
+                .with_text("mode", "many")
+                .with_bool("fit_labels", true),
+        )
+        .unwrap();
+    let control = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<SegmentedControl>()
+        .unwrap();
+
+    assert_eq!(control.get_mode(), SegmentMode::Many);
+    assert_eq!(control.get_segment(1).map(|s| s.get_text()), Some("Week"));
+    assert!(control.get_segment(2).is_none());
+    assert!(
+        registry
+            .create(
+                "extra.segmented_control",
+                &Properties::new().with_text("mode", "some")
+            )
+            .is_err()
+    );
 }
