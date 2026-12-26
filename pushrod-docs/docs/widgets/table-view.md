@@ -66,6 +66,7 @@ pub fn files() -> Engine<()> {
 | `header_height(pixels)` | `u32` | `24` | The height of the header row. Call it before `size`. |
 | `max_visible_rows(rows)` | `usize` | the height's rows | Reserve a larger pool so the table can be made taller later. |
 | `row_style(callback)` | `Fn(usize) -> RowStyle` | none | Styles each row from the model, as in a [List View](list-view.md#styling-rows). |
+| `cell_painter(column, painter)` | `Fn(&mut dyn Painter, Rect, &str, Color)` | none | Draws that column's cells with a callback in place of their text, such as a [sparkline](../extra-widgets/sparkline.md#in-a-table). The painter gets the area inside the cell's padding, the cell's text, and the color to draw in (white on a selected row), and is clipped to the cell. Call it before adding the table to the engine. |
 
 ### Columns
 

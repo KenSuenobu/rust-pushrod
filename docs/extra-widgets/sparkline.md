@@ -49,11 +49,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Draws at row height as in the mockup
-- [ ] Works as a table cell renderer
-- [ ] Bars mode and min/max markers
-- [ ] Screen readers get first, last, min, and max
-- [ ] Registered as `extra.sparkline` with a page in the Pushrod Showcase (1.2)
+- [x] Draws at row height as in the mockup
+- [x] Works as a table cell renderer
+- [x] Bars mode and min/max markers
+- [x] Screen readers get first, last, min, and max
+- [x] Registered as `extra.sparkline` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

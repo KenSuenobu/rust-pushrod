@@ -55,6 +55,7 @@ use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::sidebar::Sidebar;
+use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::TimeField;
 use pushrod_extra_widgets::token_field::TokenField;
@@ -69,6 +70,7 @@ use pushrod_widgets::container::ScrollBars;
 use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::menu::{Menu, MenuBar, MenuItem};
 use pushrod_widgets::panel::Panel;
+use pushrod_widgets::table_view::TableView;
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 
@@ -2149,4 +2151,21 @@ fn the_recent_files_page_reports_the_file_chosen_and_moves_it_up() {
         .files()[0];
 
     assert!(top.ends_with("projects/demo/settings.prsc"));
+}
+
+#[test]
+fn the_sparkline_page_draws_trends_alone_and_in_a_table() {
+    let (mut engine, state) = start_on("Sparkline");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let lines = children
+        .iter()
+        .filter(|&&id| engine.widgets().get_as::<Sparkline>(id).is_some())
+        .count();
+    let tables = children
+        .iter()
+        .filter(|&&id| engine.widgets().get_as::<TableView>(id).is_some())
+        .count();
+
+    assert_eq!((lines, tables), (5, 1));
 }

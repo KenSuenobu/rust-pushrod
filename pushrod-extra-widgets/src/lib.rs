@@ -77,6 +77,7 @@
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
+//! | [`Sparkline`] | `extra.sparkline` | [`sparkline`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`Stepper`] | `extra.stepper` | [`stepper`] |
 //! | [`TaskDialog`] | `extra.task_dialog` | [`task_dialog`] |
@@ -124,6 +125,7 @@ pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod sidebar;
+pub mod sparkline;
 pub mod stepper;
 pub mod task_dialog;
 pub mod time_field;
@@ -157,6 +159,7 @@ pub use recent_files_menu::RecentFiles;
 pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
 pub use sidebar::Sidebar;
+pub use sparkline::Sparkline;
 pub use stepper::Stepper;
 pub use task_dialog::{TaskChoice, TaskDialog};
 pub use time_field::{DateTimeField, TimeField};
@@ -221,6 +224,7 @@ use tree_view::VecTree;
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
+/// | `extra.sparkline` | [`Sparkline::new`] | `values` (text, numbers separated by commas or spaces), `bars` (bool, default `false`), `min_max` (bool, default `false`), `reference` (float, none by default), `range` (text, the bottom and top of the scale; empty by default, to fit the values) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
 /// | `extra.task_dialog` | [`TaskDialog::new`]; the application opens it with `Ui::open_modal` | `title` (text), `instruction` (text), `icon` (text: `info`, `warning`, `error`, or `question`; none by default), `message` (text), `details` (text), `check` (text, the check box's label), `commands` (text, one per line: the title, a tab, and the description), `buttons` (text, one label per line) |
@@ -520,6 +524,17 @@ pub fn register(registry: &mut WidgetRegistry) {
             ))
         },
     );
+    registry.register("extra.sparkline", |p| {
+        let mut sparkline: Box<dyn Widget> = Box::new(Sparkline::new([]));
+
+        for name in sparkline::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                sparkline.set_property(name, value)?;
+            }
+        }
+
+        Ok(sparkline)
+    });
     registry.register_with_events("extra.stepper", stepper::STEPPER_EVENTS, |p| {
         let min = p.get_float("min").unwrap_or(0.0);
         let stepper = Stepper::new(min, p.get_float("max").unwrap_or(100.0))

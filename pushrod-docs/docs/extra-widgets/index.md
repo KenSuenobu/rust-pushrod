@@ -53,6 +53,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Stepper (up and down arrows)](stepper.md) | A pair of small up/down arrows that step a value, attachable to any field. Done. | first release |
 | [Dial (rotary knob)](dial.md) | A round control turned by dragging, the wheel, or the keyboard, for values like volume, pan, or angle. Done. | first release |
 | [Level indicator (meter)](level-indicator.md) | A bar showing a level against warning and critical thresholds, continuous or in discrete segments. Done. | first release |
+| [Sparkline (word-sized trend line)](sparkline.md) | A tiny line or bar trend with no axes, sized for a table cell or a line of text. Done. | first release |
 | [Tool palette (grid of tool buttons)](tool-palette.md) | A grid of icon buttons with one-of-many selection and optional drag out, for tools, swatches, or components. Done. | first release |
 | [Ruler](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/ruler.md) | A horizontal or vertical scale in pixels, points, or units, with markers that can be dragged. | later |
 | [Shortcut field (key combination recorder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcut-field.md) | A field that records the key combination pressed while it has focus. | later |

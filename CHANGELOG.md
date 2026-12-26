@@ -42,6 +42,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#267] `pushrod-extra-widgets` has an `InputDialog` that asks for one value [kenji]
 - [#268] `pushrod-extra-widgets` has a `ProgressDialog` for long tasks, with Cancel [kenji]
 - [#269] `pushrod-extra-widgets` has a `TaskDialog` with details and command choices [kenji]
+- [#475] `pushrod-extra-widgets` has a `Sparkline`: a word-sized trend line [kenji]
+- [#475] `TableView::cell_painter` draws a column's cells with a callback [kenji]
 
 ### Changed
 
