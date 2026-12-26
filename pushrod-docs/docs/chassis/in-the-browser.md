@@ -6,6 +6,8 @@ description: An experimental WebAssembly build of Chassis — design forms in a 
 
 # Chassis in the browser (experimental)
 
+**[Try Chassis](./try-chassis.md)** opens it in one click.
+
 Chassis also builds for the web: the same program, compiled for `wasm32-unknown-emscripten`, runs in a browser tab on the SDL2 backend through [Emscripten](https://emscripten.org). You design forms, edit resources, and write handlers as on the desktop, with nothing installed.
 
 :::warning Experimental
@@ -168,6 +170,9 @@ It gathers the page in `target/web-chassis` (or the folder given as its argument
 | `index.html` | The page, from `chassis/web/index.html`: the canvas and the list of differences. Chassis takes the size the page gives it. |
 | `projects.js` | Keeps the projects, from `chassis/web/projects.js`: copies them to and from the browser's storage, takes and gives zips, and takes dropped files. |
 | `browser.js` | Keys and the clipboard, from `chassis/web/browser.js`. |
+| `loading.js` | Fetches the program with a progress bar, or shows a phone a picture, from `chassis/web/loading.js`. |
+| `sizes.js` | The size of the download, which the build writes for the bar. |
+| `phone.png` | The picture a phone is shown. |
 | `chassis.js` | Emscripten's loader. |
 | `chassis.wasm` | Chassis, with its fonts and icons inside. |
 
@@ -253,7 +258,7 @@ The keys and the clipboard are tested on the desktop and with Node.js:
 
 ```sh
 cargo test -p pushrod-chassis --features web --lib web
-node --test scripts/test_web_browser.mjs
+node --test scripts/test_web_browser.mjs scripts/test_web_loading.mjs
 ```
 
 ## In CI

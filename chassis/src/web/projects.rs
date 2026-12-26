@@ -22,6 +22,8 @@
 //!   ([`KEPT`]), or that it can't be kept ([`NOT_KEPT`]).
 //! * **Reopening the page** brings back the last project, its open form and tab, and its unsaved
 //!   edits ([`start`]).
+//! * **A first visit**, with nothing kept yet, opens a small sample project, [`SAMPLE`]
+//!   ([`open_sample`]).
 //! * **Open** asks for a zip, and a zip dropped on the page opens the same way.  **Open Recent**
 //!   lists the projects kept.
 //! * **Other files** dropped on the page are added to the open project: PNG pictures as images,
@@ -56,8 +58,12 @@ use crate::designer::inheritance::Snapshot;
 use crate::editors::{files, images};
 use crate::project::browser_storage::{BrowserStorage, Draft, fingerprint};
 use crate::project::resources::ResourceKind;
+use crate::project::{Project, ProjectError, new_project, save_project, templates};
 use crate::resource_commands;
 use crate::settings::MAX_RECENT;
+
+/// The name of the sample project that a first visit opens.
+pub const SAMPLE: &str = "hello";
 
 /// How often Chassis looks for something to keep, or to open.
 pub const TICK: Duration = Duration::from_millis(500);
@@ -161,6 +167,53 @@ pub fn start(state: &mut ChassisState, engine: &mut Engine<ChassisState>, storag
     engine.on_timer(TICK, true, |state: &mut ChassisState, ui| {
         tick(state, ui, SystemTime::now());
     });
+}
+
+/// Opens the sample project [`SAMPLE`] for someone who has no project kept: the page is never
+/// empty on a first visit.  It does nothing when a project is open or kept, so it never replaces
+/// work, or before [`start`].  A sample that can't be made is explained in the status bar.
+///
+/// # Arguments
+///
+/// * `state` - The application state, after [`start`].
+/// * `engine` - The engine.
+pub fn open_sample(state: &mut ChassisState, engine: &mut Engine<ChassisState>) {
+    let Some(storage) = &state.keep.storage else {
+        return;
+    };
+
+    if state.project.is_some() || !storage.projects().is_empty() {
+        return;
+    }
+
+    match sample(&storage.home().join(SAMPLE)) {
+        Ok(project) => app::set_project(state, engine, project),
+        Err(error) => {
+            state.message = format!("The sample project could not be made: {error}");
+            app::refresh_status(engine.widgets(), state);
+        }
+    }
+}
+
+/// Writes the sample project.
+///
+/// # Arguments
+///
+/// * `folder` - The project's folder, which is new or empty.
+///
+/// # Returns
+///
+/// The project.
+///
+/// # Errors
+///
+/// The errors of [`new_project`] and [`save_project`].
+fn sample(folder: &Path) -> Result<Project, ProjectError> {
+    let registry = app::registry();
+    let mut project = new_project(folder, &registry)?;
+
+    save_project(&mut project, templates::sample_resources(), &registry)?;
+    Ok(project)
 }
 
 /// Brings back the unsaved edits of the open project, with the form and the tab they were made in.

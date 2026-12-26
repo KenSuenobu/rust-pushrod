@@ -1,9 +1,10 @@
 name: Documentation site
 
-# Builds the Docusaurus site, the rustdoc API reference, and the web Showcase together, and
-# publishes them as the `pushrod-docs` Docker image from main.  Pull requests build only (a broken
+# Builds the Docusaurus site, the rustdoc API reference, the web Showcase, and the Try Chassis
+# page together, and publishes them as the `pushrod-docs` Docker image from main.  Pull requests build only (a broken
 # link fails the build).  The web Showcase (served at /showcase/) is built from the newest release
-# tag, not from the commit; the Release workflow starts this one again after it tags.  Needs the repository secrets DOCKER_REGISTRY (the registry host/namespace the image is
+# tag, not from the commit, and so is Try Chassis (served at /try-chassis/); the Release workflow
+# starts this one again after it tags.  Needs the repository secrets DOCKER_REGISTRY (the registry host/namespace the image is
 # pushed under), DOCKER_USERNAME, and DOCKER_PASSWORD.
 on:
   push:
@@ -51,9 +52,53 @@ jobs:
           path: ${{ runner.temp }}/showcase
           if-no-files-found: error
 
+  try-chassis:
+    name: Build Try Chassis from the release tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # A release made before the page existed can't build it: a short notice stands in.
+      - name: Check out the newest release tag
+        id: release
+        run: |
+          cp chassis/web/coming.html "$RUNNER_TEMP/coming.html"
+          tag=$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+          test -n "$tag"
+          git checkout --detach "$tag"
+          if [ -f chassis/web/loading.js ]; then
+            echo "building Try Chassis from $tag"
+            echo "page=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "$tag has no Try Chassis page yet"
+            mkdir -p "$RUNNER_TEMP/try-chassis"
+            cp "$RUNNER_TEMP/coming.html" "$RUNNER_TEMP/try-chassis/index.html"
+          fi
+      - uses: mymindstorm/setup-emsdk@v14
+        if: steps.release.outputs.page == 'true'
+        with:
+          version: latest
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.release.outputs.page == 'true'
+        with:
+          targets: wasm32-unknown-emscripten
+      - uses: Swatinem/rust-cache@v2
+        if: steps.release.outputs.page == 'true'
+        with:
+          key: web-chassis-release
+      - name: Build Chassis for the browser and gather the page
+        if: steps.release.outputs.page == 'true'
+        run: scripts/build_web_chassis.sh "$RUNNER_TEMP/try-chassis"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: try-chassis
+          path: ${{ runner.temp }}/try-chassis
+          if-no-files-found: error
+
   build:
     name: Build site and API reference
-    needs: showcase
+    needs: [showcase, try-chassis]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -80,6 +125,11 @@ jobs:
         with:
           name: showcase
           path: pushrod-docs/build/showcase
+      - name: Publish Try Chassis at /try-chassis/
+        uses: actions/download-artifact@v8
+        with:
+          name: try-chassis
+          path: pushrod-docs/build/try-chassis
       - uses: actions/upload-artifact@v7
         with:
           name: site

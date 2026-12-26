@@ -162,6 +162,15 @@ impl BrowserStorage {
             .collect()
     }
 
+    /// Returns the folder the browser keeps.
+    ///
+    /// # Returns
+    ///
+    /// Its path.
+    pub(crate) fn home(&self) -> &Path {
+        self.home.root()
+    }
+
     /// Says whether a folder is one the browser keeps.  The file chooser can leave the home folder,
     /// and what is written elsewhere is gone when the page closes.
     ///

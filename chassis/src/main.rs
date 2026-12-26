@@ -169,7 +169,10 @@ fn run_window(
     _mcp_stdio: Option<&std::path::Path>,
 ) -> i32 {
     match BrowserStorage::new(HOME, chassis::web::MAILBOX) {
-        Ok(storage) => chassis::web::projects::start(&mut state, &mut engine, storage),
+        Ok(storage) => {
+            chassis::web::projects::start(&mut state, &mut engine, storage);
+            chassis::web::projects::open_sample(&mut state, &mut engine);
+        }
         Err(error) => {
             eprintln!("{HOME}: {error}");
             return chassis::cli::EXIT_FAILURE;

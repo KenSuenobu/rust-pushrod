@@ -2910,6 +2910,50 @@ def chassis_web_manners():
             ("2. So does Try It: F5 reloads a page", b, None),
             ("3. The page says what doesn't work, above and below the window", d, None)]
 
+def _try_header(c, w):
+    """The top of Try Chassis, always in sight: the name, the mark, and Install Chassis."""
+    c.text(10, 10, "Try Chassis", BLACK, 18)
+    c.rect(118, 12, 92, 20, fill=None, outline=NOTE); c.ctext(118, 12, 92, 20, "Experimental", NOTE, 12)
+    # A narrow page wraps the button to a line of its own.
+    c.button(w - 134, 8 if w >= 400 else 40, 124, 28, "Install Chassis")
+
+@sb("chassis-web", 5)
+def chassis_web_try_page():
+    """Try Chassis: the hint, the loading bar with the size, and what a phone gets (#962)."""
+    hint = [("1. Drop a button", "drag Button onto the form."), ("2. Change its text", "in the inspector."),
+            ("3. See the code", "double-click the button.")]
+    def top():
+        c = C(760, 270)
+        _try_header(c, 760)
+        x = 10
+        for head, rest in hint:
+            c.text(x, 46, head, BLACK, 12); c.text(x, 62, rest, DARK, 12); x += 250
+        return c
+    a = top()
+    a.text(10, 90, "Loading Chassis: 3.1 of 6.0 MB", DARK, 12)
+    a.progress(10, 110, 740, frac=0.52, h=12)
+    a.rect(10, 130, 740, 130, fill=WHITE, outline=GRAY)
+    b = top()
+    b.rect(10, 90, 740, 170, fill=WHITE, outline=GRAY)
+    b.rect(10, 90, 740, 18, fill=PANEL); b.text(16, 91, "File   Edit   View   Form   Project   Run   Tools   Help", BLACK, 11)
+    b.rect(10, 108, 150, 152, fill=PANEL); b.text(16, 114, "PALETTE", DARK, 11)
+    for n, t in enumerate(["Label", "Button", "Check Box", "Text Field"]):
+        b.text(28, 136 + n * 22, t, BLACK, 12)
+    b.rect(180, 120, 420, 128, fill=PANEL); b.rect(180, 120, 420, 20, fill=WHITE); b.ctext(180, 120, 420, 20, "MainWindow", BLACK, 12)
+    b.text(192, 148, "Drag a Button from the palette onto this form.", BLACK, 12)
+    b.button(250, 190, 90, 26, "Button"); b.pointer(318, 205)
+    b.rect(620, 108, 130, 152, fill=PANEL); b.text(626, 114, "INSPECTOR", DARK, 11); b.text(626, 136, "text  Button", BLACK, 12)
+    p = C(300, 420)
+    _try_header(p, 300)
+    p.text(10, 74, "Chassis needs a larger screen and a mouse", BLACK, 13)
+    p.text(10, 92, "or trackpad. This is what it looks like:", BLACK, 13)
+    p.rect(10, 116, 280, 186, fill=WHITE); p.rect(10, 116, 280, 14, fill=PANEL)
+    p.rect(10, 130, 62, 172, fill=PANEL); p.rect(92, 146, 150, 130, fill=PANEL); p.rect(228, 130, 62, 172, fill=PANEL)
+    p.button(10, 318, 130, 28, "Load it anyway")
+    return [("1. While it loads: the size, and a three-step hint", a, "Install Chassis stays in sight as the page scrolls"),
+            ("2. The sample project, ready: drop a button", b, None),
+            ("3. On a phone: a picture, and nothing big is sent", p, None)]
+
 # ---- Chassis 27.1: import a form from another tool ------------------------------------------
 def _sign_in_form(c, x, y):
     """The form of the 27.1 mockup, 320 x 200, at x, y."""

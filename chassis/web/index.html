@@ -14,8 +14,9 @@
   See the License for the specific language governing permissions and
   limitations under the License.
 
-  The page of the experimental browser build of Chassis (issue #958).
-  scripts/build_web_chassis.sh copies it, projects.js, and browser.js next to chassis.js and chassis.wasm.
+  Try Chassis (issue #962): the page of the experimental browser build of Chassis (issue #958).
+  scripts/build_web_chassis.sh copies it, projects.js, browser.js, and loading.js next to chassis.js
+  and chassis.wasm, and writes sizes.js, the size of the download.
   Drawn flat, as DESIGN_PHILOSOPHY.md asks: no bevels, gradients, shadows, or rounded corners.
 -->
 <html lang="en">
@@ -27,7 +28,7 @@
       itself, and may not send a form.  Emscripten needs `unsafe-eval`.
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
-    <title>Chassis (experimental web build)</title>
+    <title>Try Chassis (experimental)</title>
     <style>
       :root {
         --page: #ececec;
@@ -36,7 +37,9 @@
         --rule: #bebebe;
         --note: #285aa0;
         --gap: 8px;
-        --above: 150px;
+        --above: 230px;
+        --bar-height: 12px;
+        --surface: #ffffff;
         --least-width: 1000px;
         --least-height: 640px;
       }
@@ -50,9 +53,84 @@
         font-size: 14px;
       }
 
+      /* Always in sight, however far the page scrolls: the name, the mark, and Install. */
+      .header {
+        position: sticky;
+        top: 0;
+        left: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--gap);
+        padding: var(--gap) 0;
+        background: var(--page);
+      }
+
       .heading {
-        margin: 0 0 var(--gap);
+        margin: 0;
         font-size: 18px;
+      }
+
+      .mark {
+        padding: 0 var(--gap);
+        border: 1px solid var(--note);
+        color: var(--note);
+      }
+
+      .install {
+        margin-left: auto;
+        padding: calc(var(--gap) / 2) calc(var(--gap) * 2);
+        border: 1px solid var(--ink);
+        background: var(--surface);
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      .hint {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--gap) calc(var(--gap) * 4);
+        margin: 0 0 var(--gap);
+        padding-left: calc(var(--gap) * 2);
+      }
+
+      .hint strong {
+        display: block;
+      }
+
+      .loading {
+        box-sizing: border-box;
+        height: var(--bar-height);
+        margin: 0 0 var(--gap);
+        border: 1px solid var(--ink);
+        background: var(--surface);
+      }
+
+      .loaded {
+        width: 0;
+        height: 100%;
+        background: var(--ink);
+      }
+
+      .picture {
+        display: block;
+        box-sizing: border-box;
+        max-width: 100%;
+        margin: 0 0 var(--gap);
+        border: 1px solid var(--rule);
+      }
+
+      .button {
+        padding: var(--gap) calc(var(--gap) * 2);
+        border: 1px solid var(--ink);
+        border-radius: 0;
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+      }
+
+      [hidden] {
+        display: none !important;
       }
 
       .note {
@@ -77,7 +155,7 @@
         height: calc(100vh - var(--above));
         min-height: var(--least-height);
         border: 1px solid var(--rule);
-        background: #ffffff;
+        background: var(--surface);
       }
 
       .canvas {
@@ -97,12 +175,20 @@
     </style>
   </head>
   <body>
-    <h1 class="heading">Chassis</h1>
+    <header class="header">
+      <h1 class="heading">Try Chassis</h1>
+      <span class="mark">Experimental</span>
+      <a class="install" href="https://pushrod.nobudata.com/chassis/overview#installing-chassis">Install Chassis</a>
+    </header>
     <p class="note">
       This is an <strong>experimental</strong> WebAssembly build: SDL2 through Emscripten.
-      To build programs with Chassis, install it on your computer:
-      <a href="https://pushrod.nobudata.com/chassis/overview#installing-chassis">Installing Chassis</a>.
+      To build programs with Chassis, install it on your computer.
     </p>
+    <ol class="hint">
+      <li><strong>Drop a button</strong> Drag Button from the palette onto the form.</li>
+      <li><strong>Change its text</strong> In the inspector, on the right.</li>
+      <li><strong>See the code</strong> Double-click the button.</li>
+    </ol>
     <p class="kept">
       Projects are kept in this browser, on this computer. Nothing is uploaded.
       <span id="kept">The browser may clear them, and a private window always does: use Download Project for a copy of your own.</span>
@@ -113,7 +199,14 @@
       <a href="https://pushrod.nobudata.com/chassis/overview#installing-chassis">get desktop Chassis</a>.
     </p>
     <p class="status" id="status">Loading...</p>
-    <div class="frame">
+    <div class="loading" id="loading" role="progressbar" aria-label="Loading Chassis"
+      aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loaded" id="loaded"></div></div>
+    <div id="phone" hidden>
+      <p>Chassis needs a larger screen and a mouse or trackpad. This is what it looks like:</p>
+      <img class="picture" id="picture" alt="Chassis in a browser: a palette of widgets on the left, a form in the middle, and the inspector on the right">
+      <button class="button" id="anyway" type="button">Load it anyway</button>
+    </div>
+    <div class="frame" id="frame">
       <canvas class="canvas" id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"
         role="img" aria-label="Chassis, drawn as a picture that a screen reader can't read"></canvas>
     </div>
@@ -128,18 +221,53 @@
     </ul>
     <script src="projects.js"></script>
     <script src="browser.js"></script>
+    <script src="sizes.js"></script>
+    <script src="loading.js"></script>
     <script>
       // Emscripten reads this object before the program starts.
       // Not `status`: that name is a property of the window.
       var keptLine = document.getElementById("kept");
       var statusLine = document.getElementById("status");
       var chassisCanvas = document.getElementById("canvas");
+      var loadingBar = document.getElementById("loading");
+
+      // What loading.js shows while the program is on its way.
+      var loadingPage = {
+        progress: function (part, text) {
+          loadingBar.setAttribute("aria-valuenow", Math.round(part * 100));
+          document.getElementById("loaded").style.width = part * 100 + "%";
+          statusLine.textContent = text;
+        },
+        loaded: function () { loadingBar.hidden = true; },
+        failed: function (error) {
+          loadingBar.hidden = true;
+          console.error(error);
+          statusLine.textContent = "Chassis couldn't be loaded (" + error.message + "). Reload the page to try again.";
+        },
+        // A phone isn't sent megabytes it can't use: it gets a picture, and the choice.
+        phone: function (anyway) {
+          var parts = ["status", "loading", "frame"].map(function (id) { return document.getElementById(id); });
+          var shown = function (phone) {
+            document.getElementById("phone").hidden = !phone;
+            parts.forEach(function (part) { part.hidden = phone; });
+          };
+
+          shown(true);
+          document.getElementById("picture").src = "phone.png";
+          document.getElementById("anyway").addEventListener("click", function () {
+            shown(false);
+            anyway();
+          });
+        }
+      };
 
       // A click on the canvas gives it the keyboard.
       chassisCanvas.addEventListener("mousedown", function () { chassisCanvas.focus(); });
 
       var Module = {
         canvas: chassisCanvas,
+        // Fetched here, so the page can show how far along it is.
+        instantiateWasm: chassisLoading.instantiate(chassisSizes, loadingPage),
         // The projects are read before Chassis starts, and kept from then on.
         preRun: [function () {
           chassisPage.start(Module, {
@@ -168,6 +296,9 @@
         statusLine.textContent = "Chassis stopped with an error; the browser's console has the details.";
       });
     </script>
-    <script src="chassis.js"></script>
+    <script>
+      // Adds chassis.js, or shows a phone the picture.
+      chassisLoading.start(loadingPage);
+    </script>
   </body>
 </html>
