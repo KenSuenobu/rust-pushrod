@@ -20,8 +20,8 @@
 //! palette.
 //!
 //! A [`ToolPalette`] lists [`ToolItem`]s, each a name and an icon ([`ToolIcon`]: an image file,
-//! drawn like an `ImageButton`'s picture, or a short text such as `A`), optionally under group
-//! header rows ([`ToolPalette::add_group`]).  It draws everything itself, flat: white cells with
+//! drawn like an `ImageButton`'s picture, a short text such as `A`, or a color), optionally under
+//! group header rows ([`ToolPalette::add_group`]).  It draws everything itself, flat: white cells with
 //! one-pixel black lines, gray header rows, and the selected item inverted.
 //!
 //! - **Layout** ([`ToolLayout`]): `Grid { columns }` shows icons only, with each item's name as
@@ -269,6 +269,9 @@ pub enum ToolIcon {
     Image(String),
     /// A short text, such as `A` or `Ab`, drawn centered.
     Text(String),
+    /// A color, drawn as a framed square.  In a grid it is not inverted when the item is
+    /// selected or pressed, which would change the color; a thick frame goes around it instead.
+    Color(Color),
 }
 
 /// One item of a palette: a name and an icon.
@@ -313,6 +316,23 @@ impl ToolItem {
         Self {
             name: name.into(),
             icon: ToolIcon::Text(glyph.into()),
+        }
+    }
+
+    /// Creates an item shown by a color swatch, for a palette of colors.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The item's name.
+    /// * `color` - The color.
+    ///
+    /// # Returns
+    ///
+    /// The item.
+    pub fn color(name: impl Into<String>, color: Color) -> Self {
+        Self {
+            name: name.into(),
+            icon: ToolIcon::Color(color),
         }
     }
 }
@@ -1451,6 +1471,35 @@ impl ToolPalette {
         }
     }
 
+    /// Returns where a grid shows an item's color.
+    ///
+    /// # Arguments
+    ///
+    /// * `index` - The item.
+    ///
+    /// # Returns
+    ///
+    /// The swatch, its frame line included, or `None` if the item is not a color in a grid.
+    fn grid_swatch(&self, index: usize) -> Option<Rect> {
+        let ToolLayout::Grid { .. } = self.layout else {
+            return None;
+        };
+
+        if !matches!(self.get_item(index)?.icon, ToolIcon::Color(_)) {
+            return None;
+        }
+
+        let rect = self.item_rect(index)?;
+
+        // Without the line shared with the next cell, so the gaps are even.
+        Some(swatch_rect(Rect::new(
+            rect.x,
+            rect.y,
+            self.cell_size,
+            self.cell_size,
+        )))
+    }
+
     /// Paints an icon centered in a box.
     ///
     /// # Arguments
@@ -1496,6 +1545,12 @@ impl ToolPalette {
                     color,
                     glyph,
                 );
+            }
+            ToolIcon::Color(swatch) => {
+                let bounds = swatch_rect(area);
+
+                p.fill_rect(bounds, *swatch);
+                p.rect(bounds, INK);
             }
         }
     }
@@ -1567,6 +1622,11 @@ impl Widget for ToolPalette {
             .cursor
             .filter(|&c| self.item_rect(c).is_some())
             .or_else(|| self.neighbor(None, Key::Right))?;
+        if let Some(swatch) = self.grid_swatch(index) {
+            // In the gap between the swatch and its selection frame.
+            return Some(grown(swatch, 1));
+        }
+
         let rect = self.item_rect(index)?;
 
         (rect.w > 4 && rect.h > 4)
@@ -1582,7 +1642,7 @@ impl Widget for ToolPalette {
         self.cursor
             .filter(|&c| self.item_rect(c).is_some())
             .or_else(|| self.neighbor(None, Key::Right))
-            .is_some_and(|c| self.is_inverted(c))
+            .is_some_and(|c| self.is_inverted(c) && self.grid_swatch(c).is_none())
     }
 
     /// Draws the palette flat: gray header rows, white cells or rows with one-pixel black lines,
@@ -1625,6 +1685,24 @@ impl Widget for ToolPalette {
                     let Some(item) = items.get(index) else {
                         continue;
                     };
+
+                    if let Some(swatch) = self.grid_swatch(index) {
+                        if self.lines {
+                            p.fill_rect(inner(rect), BACKGROUND);
+                            p.rect(rect, INK);
+                        }
+
+                        let cell = Rect::new(rect.x, rect.y, self.cell_size, self.cell_size);
+
+                        Self::paint_icon(p, &item.icon, cell, INK, false);
+
+                        if self.is_inverted(index) {
+                            paint::border_rect(p, grown(swatch, 3), INK, 2);
+                        }
+
+                        continue;
+                    }
+
                     let inverted = self.is_inverted(index);
                     let (fill, ink) = if inverted {
                         (INK, BACKGROUND)
@@ -1866,6 +1944,47 @@ fn inner(rect: Rect) -> Rect {
     )
 }
 
+/// Returns where a color swatch goes in a box: a centered square with room around it for the
+/// selection frame, 22 pixels in a 30-pixel cell and 18 in a 24-pixel one.
+///
+/// # Arguments
+///
+/// * `area` - The box.
+///
+/// # Returns
+///
+/// The swatch, its one-pixel frame included.
+fn swatch_rect(area: Rect) -> Rect {
+    let side = area.w.min(area.h);
+    let side = side - 2 * ((side + 4) / 8);
+
+    Rect::new(
+        area.x + ((area.w - side) / 2) as i32,
+        area.y + ((area.h - side) / 2) as i32,
+        side,
+        side,
+    )
+}
+
+/// Returns a rectangle grown on every side.
+///
+/// # Arguments
+///
+/// * `rect` - The rectangle.
+/// * `by` - How far each side moves out, in pixels.
+///
+/// # Returns
+///
+/// The larger rectangle.
+fn grown(rect: Rect, by: u32) -> Rect {
+    Rect::new(
+        rect.x - by as i32,
+        rect.y - by as i32,
+        rect.w + 2 * by,
+        rect.h + 2 * by,
+    )
+}
+
 /// Returns the style of names, header rows, and text icons.
 ///
 /// # Returns
@@ -1994,6 +2113,24 @@ mod tests {
         }
 
         palette
+    }
+
+    #[test]
+    fn a_color_in_a_grid_is_a_square_with_its_outline_around_it() {
+        let mut palette = ToolPalette::new()
+            .item(ToolItem::color("Red", Color::RED))
+            .item(ToolItem::text("Text", "A"));
+
+        assert_eq!(palette.grid_swatch(0), Some(Rect::new(4, 4, 22, 22)));
+        assert_eq!(palette.grid_swatch(1), None);
+
+        palette.set_selected(Some(0));
+        assert_eq!(palette.focus_rect(), Some(Rect::new(3, 3, 24, 24)));
+        assert!(!palette.focus_on_dark());
+
+        palette.set_layout(ToolLayout::List);
+        assert_eq!(palette.grid_swatch(0), None);
+        assert!(palette.focus_on_dark());
     }
 
     #[test]

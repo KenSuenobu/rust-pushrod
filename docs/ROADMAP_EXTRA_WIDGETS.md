@@ -898,6 +898,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/color-picker.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#46). `pushrod-extra-widgets/src/color_picker.rs`: `ColorWell` with `.at`, `.size`, and `.model`, and `ColorPicker` with `.at`, `.model`, and `.recent`; both have `set_value` and `get_value`, and emit `ColorChanged { id, color }` and `ValueChanged`; registered as `extra.color_well` and `extra.color_picker`. `ToolItem::color` gives the tool palette color swatches. Showcase: the Color Picker page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/color_picker.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/color-picker.md`.
+
 ### 3.5: Font chooser
 
 *Issue [#129](https://github.com/KenSuenobu/rust-pushrod/issues/129)* · *Extra widgets 2: everyday controls and pickers* · *moved from the standard widgets (issue #129 keeps its number)*

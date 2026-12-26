@@ -18,6 +18,7 @@
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
+pub mod color_picker;
 pub mod command_palette;
 pub mod date_picker;
 pub mod dial;
@@ -67,6 +68,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);
     registry.register(time_field::TimeFieldPage);
+    registry.register(color_picker::ColorPickerPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

@@ -27,6 +27,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#91] `pushrod-extra-widgets` has a `DatePicker`: a date field and calendar [kenji]
 - [#91] `TextField::select` selects part of a field's text from code [kenji]
 - [#261] `pushrod-extra-widgets` has a `TimeField` and a `DateTimeField` [kenji]
+- [#46] `pushrod-extra-widgets` has a `ColorWell` and a `ColorPicker` [kenji]
+- [#46] `ToolItem::color` adds a color swatch to a `ToolPalette` [kenji]
 
 ### Changed
 

@@ -616,7 +616,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 262 | ✅ [#260](https://github.com/KenSuenobu/rust-pushrod/issues/260) | 3.1 · `extra-widgets` | ? | M | Calendar (month view) |
 | 263 | ✅ [#91](https://github.com/KenSuenobu/rust-pushrod/issues/91) | 3.2 · `extra-widgets` | ? | M | Date picker |
 | 264 | ✅ [#261](https://github.com/KenSuenobu/rust-pushrod/issues/261) | 3.3 · `extra-widgets` | ? | M | Time field and date-time field |
-| 265 | ⬜ [#46](https://github.com/KenSuenobu/rust-pushrod/issues/46) | 3.4 · `extra-widgets` | ? | L | Color well and color picker |
+| 265 | ✅ [#46](https://github.com/KenSuenobu/rust-pushrod/issues/46) | 3.4 · `extra-widgets` | ? | L | Color well and color picker |
 | 266 | ⬜ [#129](https://github.com/KenSuenobu/rust-pushrod/issues/129) | 3.5 · `extra-widgets` | ? | M | Font chooser |
 | 267 | ⬜ [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262) | 3.6 · `extra-widgets` | ? | S | Path field (file or folder with Browse) |
 | 268 | ⬜ [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307) | 3.10 · `extra-widgets` | ? | L | Token field (tags in a field) |
