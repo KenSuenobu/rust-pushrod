@@ -130,6 +130,9 @@ function open({ loadError = null, persist = false, otherTab = false } = {}) {
 /** Makes a file as the browser gives one. */
 const file = (text) => new Blob([text]);
 
+/** Makes a file with a name, as a drop gives one. */
+const named = (name, text) => Object.assign(file(text), { name });
+
 test("the folders are the ones Chassis uses", () => {
   const script = read("chassis/web/projects.js");
   const rust = read("chassis/src/web.rs");
@@ -250,7 +253,7 @@ test("the browser is asked once to keep its storage, when there is a project", a
 test("a dropped or chosen file goes to Chassis, and the browser doesn't open it", async () => {
   const page = open();
   let stopped = 0;
-  const event = { preventDefault: () => { stopped += 1; }, dataTransfer: { files: [file("dropped")] } };
+  const event = { preventDefault: () => { stopped += 1; }, dataTransfer: { files: [named("hello.zip", "dropped")] } };
 
   page.listeners.dragover(event);
   page.listeners.drop(event);
@@ -280,4 +283,23 @@ test("a download is a file of the page's own", async () => {
   assert.deepEqual([link.name, link.download, link.href], ["a", "hello.zip", "blob:1"]);
   assert.equal(await page.blob.text(), "zip");
   assert.equal(page.files.has("/tmp/chassis/download.zip"), false);
+});
+
+test("other dropped files are left to be added to the project", async () => {
+  const page = open();
+  const huge = { name: "huge.bin", size: 64 * 1024 * 1024 + 1 };
+  const files = [named("logo.png", "one"), named("logo.png", "two"), named("a.zip", "three"), huge];
+
+  page.listeners.drop({ preventDefault() {}, dataTransfer: { files } });
+  await new Promise((done) => setTimeout(done, 20));
+
+  const dropped = [...page.files.keys()].filter((path) => path.startsWith("/tmp/chassis/drop/"));
+
+  assert.deepEqual(dropped.sort(), [
+    "/tmp/chassis/drop/1-logo.png",
+    "/tmp/chassis/drop/a.zip",
+    "/tmp/chassis/drop/logo.png",
+  ]);
+  assert.equal(page.files.has("/tmp/chassis/open.zip"), false);
+  assert.match(page.waiting.at(-1), /Left out 1 /);
 });

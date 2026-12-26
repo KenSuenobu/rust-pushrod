@@ -542,6 +542,18 @@ pub trait Backend {
     /// * `text` - The text to store.
     fn set_clipboard_text(&mut self, text: &str);
 
+    /// Returns how many times [`Backend::set_clipboard_text`] has stored text.  Compare two
+    /// answers to learn whether anything was copied in between, even text the clipboard already
+    /// held, which reading the clipboard can't show.  The default is always `0`, for a backend
+    /// that doesn't count.
+    ///
+    /// # Returns
+    ///
+    /// The number of writes since the backend was made.
+    fn clipboard_writes(&self) -> u64 {
+        0
+    }
+
     /// Offers text as the primary selection, the second clipboard of X11 and Wayland that a
     /// middle click pastes.  The default does nothing, for platforms without one.
     ///

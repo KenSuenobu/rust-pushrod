@@ -78,6 +78,8 @@ flowchart LR
 
 ## Command palette
 
+[In a browser](./in-the-browser.md#keys), **New**, **Try It**, **Switch Tab**, and the command palette have other keys.
+
 Press **Ctrl+Shift+P** to open the command palette just below the menu bar. It lists every command with its menu and its shortcut.
 
 ![The command palette open below the menu bar: a search field, then New, Open, Save, Undo, Redo, Cut, Copy, Paste, Delete, and Duplicate, each with its menu on the left and its shortcut on the right; Undo and Redo are dimmed](/img/screenshots/chassis-command-palette.png)

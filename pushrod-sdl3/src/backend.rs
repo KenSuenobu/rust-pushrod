@@ -187,6 +187,8 @@ pub struct Sdl3Backend {
     /// Whether secure event input is on (macOS; recorded only elsewhere).
     secure_input: bool,
     clipboard: ClipboardUtil,
+    /// How many times the clipboard was written, for [`Backend::clipboard_writes`].
+    clipboard_writes: u64,
     textures: HashMap<WidgetId, TextureStore>,
     fonts: FontCache,
     applied_mask: EventMask,
@@ -539,6 +541,7 @@ impl Sdl3Backend {
             text_input_rect: None,
             secure_input: false,
             clipboard: video.clipboard(),
+            clipboard_writes: 0,
             canvas,
             images,
             compositor: Compositor::default(),
@@ -1485,12 +1488,17 @@ impl Backend for Sdl3Backend {
     }
 
     fn set_clipboard_text(&mut self, text: &str) {
-        if let Err(error) = self.clipboard.set_clipboard_text(text) {
-            log::warn!(
+        match self.clipboard.set_clipboard_text(text) {
+            Ok(()) => self.clipboard_writes += 1,
+            Err(error) => log::warn!(
                 target: crate::LOG_TARGET,
                 "[backend::set_clipboard_text] Could not set the clipboard: {error}"
-            );
+            ),
         }
+    }
+
+    fn clipboard_writes(&self) -> u64 {
+        self.clipboard_writes
     }
 
     fn set_primary_selection_text(&mut self, text: &str) {

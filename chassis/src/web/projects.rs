@@ -24,6 +24,8 @@
 //!   edits ([`start`]).
 //! * **Open** asks for a zip, and a zip dropped on the page opens the same way.  **Open Recent**
 //!   lists the projects kept.
+//! * **Other files** dropped on the page are added to the open project: PNG pictures as images,
+//!   the rest as files.
 //! * **Download Project** saves the project and gives it as a zip ([`download`]).
 //! * After [`REMIND_AFTER`] of changes without a download, an alert offers one.
 //!
@@ -51,6 +53,7 @@ use pushrod_widgets::alert::{AlertExt, AlertKind};
 use crate::app::{self, ChassisState};
 use crate::code::view as code_view;
 use crate::designer::inheritance::Snapshot;
+use crate::editors::{files, images};
 use crate::project::browser_storage::{BrowserStorage, Draft, fingerprint};
 use crate::project::resources::ResourceKind;
 use crate::resource_commands;
@@ -80,6 +83,9 @@ pub const KEEPING: &str = "Not kept yet";
 /// The status bar's text when the browser refuses to keep the project, or the project is outside the
 /// folder it keeps.
 pub const NOT_KEPT: &str = "Not kept: use Download Project";
+
+/// The status bar's message when files are dropped and no project is open.
+const NO_PROJECT: &str = "Open a project first: dropped files are added to it";
 
 /// The reminder's text: an alert holds two short lines.
 pub const REMINDER: &str = "The browser may clear its latest changes. Download a copy to keep.";
@@ -248,10 +254,53 @@ pub fn tick(state: &mut ChassisState, ui: &mut Ui<ChassisState>, now: SystemTime
         return;
     }
 
+    let dropped = storage.dropped();
+
     if let Some(zip) = storage.take_zip() {
         open_zip(state, ui, zip);
+    } else if !dropped.is_empty() {
+        add_files(state, ui, &dropped);
+        storage.remove_dropped(&dropped);
     } else {
         remind(state, ui, now);
+    }
+}
+
+/// Adds files dropped on the page to the open project: PNG pictures as images, the rest as files.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `ui` - The window.
+/// * `paths` - The files.
+fn add_files(state: &mut ChassisState, ui: &mut Ui<ChassisState>, paths: &[PathBuf]) {
+    if state.resources.is_none() {
+        state.message = NO_PROJECT.to_string();
+        app::refresh_status(ui.widgets(), state);
+        return;
+    }
+
+    let (pictures, others): (Vec<PathBuf>, Vec<PathBuf>) =
+        paths.iter().cloned().partition(|path| {
+            path.extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
+        });
+
+    let mut refused = String::new();
+
+    if !others.is_empty() {
+        files::import_paths(state, ui, &others);
+        refused.clone_from(&state.message);
+    }
+
+    if !pictures.is_empty() {
+        images::import_paths(state, ui, &pictures);
+
+        // Adding the pictures clears the status bar.
+        if state.message.is_empty() && !refused.is_empty() {
+            state.message = refused;
+            app::refresh_status(ui.widgets(), state);
+        }
     }
 }
 

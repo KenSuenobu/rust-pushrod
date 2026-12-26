@@ -596,7 +596,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 355 | ⬜ [#801](https://github.com/KenSuenobu/rust-pushrod/issues/801) | 13.6 · `pushrod` | Y | L | Published benchmarks against egui, iced and Slint (*competitive readiness*) |
 | 481 | ✅ [#958](https://github.com/KenSuenobu/rust-pushrod/issues/958) | 30.2 · `chassis` | N | M | Build Chassis for the browser (*Chassis on the web*) |
 | 482 | ✅ [#959](https://github.com/KenSuenobu/rust-pushrod/issues/959) | 30.3 · `chassis` | N | M | Keep projects in the browser (*Chassis on the web*) |
-| 483 | ⬜ [#960](https://github.com/KenSuenobu/rust-pushrod/issues/960) | 30.4 · `chassis` | Y | S | Browser manners: keys, files, clipboard and touch (*Chassis on the web*) |
+| 483 | ✅ [#960](https://github.com/KenSuenobu/rust-pushrod/issues/960) | 30.4 · `chassis` | Y | S | Browser manners: keys, files, clipboard and touch (*Chassis on the web*) |
 | 484 | ⬜ [#962](https://github.com/KenSuenobu/rust-pushrod/issues/962) | 30.6 · `chassis` | N | S | Try Chassis page (*Chassis on the web*) |
 
 **248** · checkpoint · **Chassis v2 released**

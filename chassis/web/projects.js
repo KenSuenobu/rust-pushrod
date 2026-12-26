@@ -32,6 +32,9 @@ var chassisPage = (function () {
   /** The largest zip Chassis reads, in bytes: `MAX_ZIP_BYTES` in chassis/src/project/archive.rs. */
   var MAX_ZIP_BYTES = 64 * 1024 * 1024;
 
+  /** The folder, in the mailbox, of the dropped files that aren't a project's zip. */
+  var DROPPED = MAILBOX + "/drop";
+
   /** How long another tab may take to close before the page says it waits, in milliseconds. */
   var PATIENCE = 500;
 
@@ -238,15 +241,55 @@ var chassisPage = (function () {
   }
 
   /**
-   * Takes a file dropped on the page, which the browser would otherwise open in Chassis's place.
+   * Leaves Chassis files to add to the open project.  All arrive at once; one over the size limit
+   * is left out, as part of it would be of no use.
+   *
+   * @param {File[]} files The files.
+   */
+  function add(files) {
+    var fitting = files.filter(function (file) { return file.size <= MAX_ZIP_BYTES; });
+    var large = files.length - fitting.length;
+
+    if (large > 0) {
+      show.waiting("Left out " + large + " dropped file(s) over 64 MB.");
+    }
+
+    Promise.all(fitting.map(function (file) { return file.arrayBuffer(); })).then(function (contents) {
+      var taken = {};
+
+      module.FS.mkdirTree(DROPPED);
+      contents.forEach(function (bytes, index) {
+        var name = fitting[index].name.replace(/[\/\\]/g, "_");
+
+        // Two files of one name both arrive; `.` and `..` aren't names.
+        while (taken[name] || name === "." || name === "..") {
+          name = index + "-" + name;
+        }
+
+        taken[name] = true;
+        module.FS.writeFile(DROPPED + "/" + name, new Uint8Array(bytes));
+      });
+    }).catch(function (error) {
+      console.error("The files couldn't be read:", error);
+      show.waiting("The files couldn't be read: " + error);
+    });
+  }
+
+  /**
+   * Takes files dropped on the page, which the browser would otherwise open in Chassis's place.  A
+   * zip on its own is a project to open; anything else is added to the open project.
    *
    * @param {DragEvent} event The drop.
    */
   function dropped(event) {
     event.preventDefault();
 
-    if (event.dataTransfer && event.dataTransfer.files.length > 0) {
-      receive(event.dataTransfer.files[0]);
+    var files = event.dataTransfer ? Array.from(event.dataTransfer.files) : [];
+
+    if (files.length === 1 && /\.zip$/i.test(files[0].name)) {
+      receive(files[0]);
+    } else if (files.length > 0) {
+      add(files);
     }
   }
 

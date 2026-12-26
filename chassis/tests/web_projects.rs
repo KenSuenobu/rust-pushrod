@@ -580,3 +580,80 @@ fn the_reminder_does_not_interrupt_changes() {
     page.tick();
     assert_eq!(page.alert(), None);
 }
+
+/// A one-pixel PNG.
+const PNG: [u8; 68] = [
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+    0x89, 0x00, 0x00, 0x00, 0x0b, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x60, 0x00, 0x02, 0x00,
+    0x00, 0x05, 0x00, 0x01, 0x7a, 0x5e, 0xab, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44,
+    0xae, 0x42, 0x60, 0x82,
+];
+
+/// Leaves a file in the mailbox, as the page does with a dropped one.
+fn drop_file(browser: &Browser, name: &str, bytes: &[u8]) -> PathBuf {
+    let path = browser.mailbox("drop").join(name);
+
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, bytes).unwrap();
+    path
+}
+
+#[test]
+fn dropped_pictures_and_files_are_added_to_the_project() {
+    let browser = Browser::new();
+    let mut page = browser.open_with_project();
+    let picture = drop_file(&browser, "logo.png", &PNG);
+    let notes = drop_file(&browser, "notes.txt", b"hello");
+
+    page.tick();
+
+    let file = page.state.resources.as_ref().unwrap();
+
+    assert!(
+        file.resources.images.by_name("LOGO").is_some(),
+        "{}",
+        page.state.message
+    );
+    assert!(
+        file.resources.files.by_name("NOTES").is_some(),
+        "{}",
+        page.state.message
+    );
+    assert!(!picture.exists() && !notes.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_refused_file_is_still_reported_when_pictures_are_added_with_it() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let browser = Browser::new();
+    let mut page = browser.open_with_project();
+    drop_file(&browser, "logo.png", &PNG);
+    let notes = drop_file(&browser, "notes.txt", b"hello");
+    fs::set_permissions(&notes, fs::Permissions::from_mode(0o000)).unwrap();
+
+    page.tick();
+
+    let file = page.state.resources.as_ref().unwrap();
+
+    assert!(file.resources.images.by_name("LOGO").is_some());
+    assert!(
+        page.state.message.contains("notes.txt"),
+        "{}",
+        page.state.message
+    );
+}
+
+#[test]
+fn a_file_dropped_without_a_project_says_to_open_one() {
+    let browser = Browser::new();
+    let mut page = browser.open();
+    let notes = drop_file(&browser, "notes.txt", b"hello");
+
+    page.tick();
+
+    assert!(page.state.message.starts_with("Open a project first"));
+    assert!(!notes.exists());
+}

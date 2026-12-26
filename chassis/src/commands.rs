@@ -72,7 +72,9 @@
 //! tool buttons bound to it.  A disabled action's shortcut does nothing.
 //!
 //! In a browser, **Run** is **Try It**, **Open** takes a zip, **Download Project** gives one, and
-//! the commands [`web::blocked`] names never apply.
+//! the commands [`web::blocked`] names never apply.  The browser keeps some keys, so **New** is
+//! Alt+Shift+N there, **Try It** Alt+Shift+R, **Switch Tab** Alt+Shift+S, and the command palette
+//! Alt+Shift+P ([`web`]).
 //!
 //! ```mermaid
 //! flowchart LR
@@ -450,8 +452,16 @@ impl Command {
     /// # Returns
     ///
     /// The shortcut for the platform the program runs on (Ctrl, or Cmd on macOS), or `None`
-    /// for a command reached only from its menu, the toolbar, and the command palette.
+    /// for a command reached only from its menu, the toolbar, and the command palette.  In a
+    /// browser, **New**, **Try It**, and **Switch Tab** have other keys ([`web`]).
     pub fn shortcut(self) -> Option<Shortcut> {
+        // A browser keeps some keys for itself.
+        if web::BROWSER
+            && let Some(shortcut) = web::shortcut(self)
+        {
+            return Some(shortcut);
+        }
+
         let standard = match self {
             Command::New => StandardShortcut::New,
             Command::Open => StandardShortcut::Open,

@@ -15,7 +15,7 @@
   limitations under the License.
 
   The page of the experimental browser build of Chassis (issue #958).
-  scripts/build_web_chassis.sh copies it, and projects.js, next to chassis.js and chassis.wasm.
+  scripts/build_web_chassis.sh copies it, projects.js, and browser.js next to chassis.js and chassis.wasm.
   Drawn flat, as DESIGN_PHILOSOPHY.md asks: no bevels, gradients, shadows, or rounded corners.
 -->
 <html lang="en">
@@ -85,6 +85,8 @@
         width: 100%;
         height: 100%;
         outline: none;
+        /* A finger on Chassis is Chassis's, not a scroll of the page. */
+        touch-action: none;
       }
 
       .differences {
@@ -105,18 +107,27 @@
       Projects are kept in this browser, on this computer. Nothing is uploaded.
       <span id="kept">The browser may clear them, and a private window always does: use Download Project for a copy of your own.</span>
     </p>
+    <p class="kept">
+      Chassis is drawn as a picture, so <strong>a screen reader can't read it</strong>. The desktop
+      version works with one:
+      <a href="https://pushrod.nobudata.com/chassis/overview#installing-chassis">get desktop Chassis</a>.
+    </p>
     <p class="status" id="status">Loading...</p>
     <div class="frame">
-      <canvas class="canvas" id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+      <canvas class="canvas" id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"
+        role="img" aria-label="Chassis, drawn as a picture that a screen reader can't read"></canvas>
     </div>
     <ul class="differences">
       <li>Try It takes the place of Run: it shows the open form, live, over the designer. Your handlers run once the project is built on a computer.</li>
-      <li>Files: Open takes a project's zip from your computer, or drop one on the page. Download Project gives a zip that builds with cargo run. Open Recent lists the projects kept here.</li>
+      <li>Files: Open takes a project's zip from your computer, or drop one on the page. Pictures and other files dropped on the page are added to the open project. Download Project gives a zip that builds with cargo run. Open Recent lists the projects kept here.</li>
+      <li>Keys: the browser keeps some, so New is Alt+Shift+N, Try It Alt+Shift+R, Switch Tab Alt+Shift+S, and the command palette Alt+Shift+P.</li>
       <li>Disabled, with the reason in the tooltip: Stop, Quit, and the assistant.</li>
-      <li>Clipboard: cut, copy, and paste work inside the page only.</li>
+      <li>Clipboard: text goes to and from other programs. Paste theirs with Ctrl+V (Cmd+V on a Mac); the menus paste what was last copied or pasted here. Copied widgets stay in the page.</li>
+      <li>Touch: a tablet is fine for looking and trying, but designing is meant for a mouse or trackpad, and typing needs a keyboard.</li>
       <li>Not here: Git marks in the project drawer and rust-analyzer in the code editor.</li>
     </ul>
     <script src="projects.js"></script>
+    <script src="browser.js"></script>
     <script>
       // Emscripten reads this object before the program starts.
       // Not `status`: that name is a property of the window.
@@ -135,6 +146,7 @@
             kept: function (text) { keptLine.textContent = text; },
             waiting: function (text) { statusLine.textContent = text; }
           });
+          chassisBrowser.start(Module);
         }],
         // The build names its files after the program's hashed name; the page ships them
         // under fixed names.
