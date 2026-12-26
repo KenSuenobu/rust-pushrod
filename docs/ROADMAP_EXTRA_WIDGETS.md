@@ -746,6 +746,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/rating.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#479). `pushrod-extra-widgets/src/rating.rs`: `Rating::new(max)` with `.value`, `.half_steps`, `.read_only`, and `.at`; `RatingChanged`, received with `RatingCallbacks`; registered as `extra.rating`. Showcase: the Rating page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/rating.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/rating.md`.
+
 ## Epic 3: Pickers and special fields ([#248](https://github.com/KenSuenobu/rust-pushrod/issues/248))
 
 Calendar, date and time pickers, color and font choosers, path field, image well, new-password, character picker.

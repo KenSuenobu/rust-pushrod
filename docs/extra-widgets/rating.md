@@ -31,7 +31,7 @@ Drawn flat, in the standard Pushrod style: fills, one-pixel borders, and text; i
 
 | Event emitted | When | Application callback |
 |---|---|---|
-| `RatingChanged { id, value }` | Click or arrow key | `on_rating_change(id, ..)` |
+| `RatingChanged { id, value }` | Click, arrow key, or a screen reader setting it | `on_rating_change(id, ..)` |
 
 Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
 
@@ -49,11 +49,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Draws as in the mockup
-- [ ] Hover previews; click and arrows set
-- [ ] Read-only mode
-- [ ] Accessible value
-- [ ] Registered as `extra.rating` with a page in the Pushrod Showcase (1.2)
+- [x] Draws as in the mockup
+- [x] Hover previews; click and arrows set
+- [x] Read-only mode
+- [x] Accessible value
+- [x] Registered as `extra.rating` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
