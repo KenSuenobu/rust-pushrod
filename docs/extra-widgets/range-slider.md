@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Two thumbs that cannot cross
-- [ ] Dragging the span moves both
-- [ ] Keyboard control of each thumb
-- [ ] Registered as `extra.range_slider` with a page in the Pushrod Showcase (1.2)
+- [x] Two thumbs that cannot cross
+- [x] Dragging the span moves both
+- [x] Keyboard control of each thumb
+- [x] Registered as `extra.range_slider` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

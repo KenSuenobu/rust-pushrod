@@ -41,6 +41,7 @@ use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
+use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::stepper::Stepper;
@@ -1505,4 +1506,32 @@ fn the_level_indicator_page_sets_the_editable_one_and_reports_it() {
 
     assert_eq!(text(&mut engine, status), "Set to 4");
     assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
+}
+
+#[test]
+fn the_range_slider_page_moves_a_thumb_and_reports_it() {
+    let (mut engine, mut state) = start_on("Range Slider");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let sliders: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<RangeSlider>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(sliders.len(), 4);
+    assert!(engine.widgets().set_focus(sliders[0]));
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Right,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut state,
+    );
+    engine.advance(Instant::now(), &mut state);
+
+    assert_eq!(text(&mut engine, status), "Set to 21 to 70");
+    assert!(log(&state).iter().any(|line| line.contains("RangeChanged")));
 }

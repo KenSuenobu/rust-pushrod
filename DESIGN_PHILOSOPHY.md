@@ -226,7 +226,7 @@ widget adds its row here when it is added.
 | [Popover: a floating panel anchored to a control](docs/extra-widgets/popover.md) | Shipped | macOS NSPopover, GTK GtkPopover, MUI Popobject, and the pop-up panels of KDE's date and color buttons. |
 | [Progress dialog](docs/extra-widgets/progress-dialog.md) | Planned | Qt QProgressDialog, KDE job progress dialogs, the Windows progress dialog, BeOS/Haiku BStatusBar windows. |
 | [Property grid (name and value inspector)](docs/extra-widgets/property-grid.md) | Shipped | Delphi's Object Inspector and TValueListEditor, the Qt property browser used by Qt Designer, NeXTSTEP Interface Builder inspectors, Visual Studio's property window. |
-| [Range slider (two thumbs)](docs/extra-widgets/range-slider.md) | Planned | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
+| [Range slider (two thumbs)](docs/extra-widgets/range-slider.md) | Shipped | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
 | [Rating (stars)](docs/extra-widgets/rating.md) | Planned | Media library and review ratings across platforms. |
 | [Recent files menu](docs/extra-widgets/recent-files-menu.md) | Planned | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
 | [Rich text view (formatted, read-only)](docs/extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |

@@ -640,6 +640,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/range-slider.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#306). `pushrod-extra-widgets/src/range_slider.rs`: `RangeSlider::new(min, max)` with `.values`, `.step`, `.min_gap`, `.ticks`, `.show_value`, `.at`, and `.size`; drag a thumb or the span, Tab between thumbs, arrow, page, Home and End keys; posts `RangeChanged` (`on_range_change`) and emits `EditingFinished`; registered as `extra.range_slider`. Showcase: the Range Slider page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/range_slider.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/range-slider.md`.
+
 ### 2.11: Sparkline (word-sized trend line)
 
 *Issue [#475](https://github.com/KenSuenobu/rust-pushrod/issues/475)* · *Extra widgets 2: everyday controls and pickers*

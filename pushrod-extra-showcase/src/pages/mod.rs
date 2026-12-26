@@ -26,6 +26,7 @@ pub mod log_view;
 pub mod menu_button;
 pub mod popover;
 pub mod property_grid;
+pub mod range_slider;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod stepper;
@@ -59,6 +60,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(stepper::StepperPage);
     registry.register(dial::DialPage);
     registry.register(level_indicator::LevelIndicatorPage);
+    registry.register(range_slider::RangeSliderPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under
