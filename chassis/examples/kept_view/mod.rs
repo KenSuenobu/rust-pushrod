@@ -13,7 +13,7 @@
 // limitations under the License.
 
 //! The `--kept` screenshots: projects kept in the browser.  A project in memory takes the place of
-//! one in the browser's storage, with the path it has there, and this program answers for the page.
+//! one in the browser's storage, and this program answers for the page.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use chassis::app;
 use chassis::project::browser_storage::BrowserStorage;
 use chassis::project::templates::Template;
-use chassis::project::{MemoryStorage, new_project_in};
+use chassis::project::{MemoryStorage, Project, new_project_in};
 use chassis::settings::Settings;
 use chassis::web::{HOME, projects};
 use pushrod::backend::Backend;
@@ -33,6 +33,30 @@ use pushrod_widgets::menu::MenuBar;
 
 /// The fictional projects kept, the open one first.
 const PROJECTS: [&str; 3] = ["contacts", "hello", "tip-calculator"];
+
+/// Makes the open project, in memory.
+///
+/// # Arguments
+///
+/// * `root` - The path it has.
+///
+/// # Returns
+///
+/// The project.
+///
+/// # Errors
+///
+/// A message if it can't be made.
+fn open(root: &Path) -> Result<Project, String> {
+    new_project_in(
+        Arc::new(MemoryStorage::new(root)),
+        PROJECTS[0],
+        false,
+        &app::registry(),
+        Template::Empty,
+    )
+    .map_err(|e| e.to_string())
+}
 
 /// Renders the window with a kept project open, and saves it.
 ///
@@ -55,17 +79,14 @@ pub fn render(path: &str, show: &str) -> Result<(), String> {
 
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
     let mailbox = folder.path().join("mailbox");
-    let storage = BrowserStorage::new(folder.path().join("home"), mailbox.clone())
-        .map_err(|e| e.to_string())?;
-    let kept = PROJECTS.map(|name| Path::new(HOME).join(name));
-    let project = new_project_in(
-        Arc::new(MemoryStorage::new(&kept[0])),
-        PROJECTS[0],
-        false,
-        &app::registry(),
-        Template::Empty,
-    )
-    .map_err(|e| e.to_string())?;
+    let home = folder.path().join("home");
+    let storage = BrowserStorage::new(&home, mailbox.clone()).map_err(|e| e.to_string())?;
+    // Only a project in the storage's folder is called kept.
+    let kept = PROJECTS.map(|name| home.join(name));
+    // The reminder names a project by its path below the browser's folder.
+    let named = Path::new(HOME).join(PROJECTS[0]);
+    let reminder = show == "reminder";
+    let project = open(if reminder { &named } else { &kept[0] })?;
 
     let window = app::window_size();
     let mut engine = Engine::new(window, 30);
@@ -81,9 +102,9 @@ pub fn render(path: &str, show: &str) -> Result<(), String> {
     state.settings.recent = kept.to_vec();
     app::show_recent(engine.widgets(), &state);
 
-    if show == "reminder" {
+    if reminder {
         // Changed long ago, and never downloaded.
-        state.settings.note_change(&kept[0], 0);
+        state.settings.note_change(&named, 0);
     }
 
     // The page's answer: the projects are kept.
@@ -92,6 +113,11 @@ pub fn render(path: &str, show: &str) -> Result<(), String> {
     let start = Instant::now();
 
     for tick in 1..=3 {
+        if reminder && tick == 3 {
+            // The alert is open: behind it is the same project, in the storage's folder.
+            app::set_project(&mut state, &mut engine, open(&kept[0])?);
+        }
+
         engine.advance(
             start + projects::TICK * tick + Duration::from_millis(50),
             &mut state,
