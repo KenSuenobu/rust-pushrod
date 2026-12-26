@@ -36,7 +36,9 @@
 //! # The items
 //!
 //! - An item shows the file's name.  When two files in the list have the same name, those items
-//!   show the whole path.  Text longer than 29 characters is shortened in the middle.
+//!   show the whole path.  Text longer than 29 characters is shortened in the middle.  If two
+//!   items would then read the same, they are cut at the start instead, and if that does not tell
+//!   them apart either, they are not shortened.
 //! - The first nine items have the mnemonics `1` to `9`, and the tenth `0`.
 //! - A file that does not exist is dimmed and cannot be chosen.  It stays in the list, so a file
 //!   on a drive that is plugged in again comes back.  Files are looked for again each time a menu
@@ -497,10 +499,9 @@ impl RecentFiles {
 ///
 /// One label for each file.
 fn labels(files: &[PathBuf]) -> Vec<String> {
-    files
+    let texts: Vec<String> = files
         .iter()
-        .enumerate()
-        .map(|(index, path)| {
+        .map(|path| {
             let name = path.file_name();
             let repeated = files
                 .iter()
@@ -511,14 +512,28 @@ fn labels(files: &[PathBuf]) -> Vec<String> {
                 Some(name) if !repeated => name.to_string_lossy(),
                 _ => path.to_string_lossy(),
             };
-            let shown: String = shown
+
+            shown
                 .chars()
                 .map(|c| if c.is_control() { ' ' } else { c })
-                .collect();
-            let shown = paint::fit_text(&shown, MAX_LABEL, Truncate::Middle, &mut |text| {
-                u32::try_from(text.chars().count()).unwrap_or(u32::MAX)
-            })
-            .unwrap_or(shown);
+                .collect()
+        })
+        .collect();
+
+    texts
+        .iter()
+        .enumerate()
+        .map(|(index, text)| {
+            // The first cut that no other item reads the same as; failing that, all the text.
+            let shown = [Truncate::Middle, Truncate::Start]
+                .into_iter()
+                .find_map(|mode| {
+                    let cut = shorten(text, mode);
+                    let alike = texts.iter().filter(|other| shorten(other, mode) == cut);
+
+                    (alike.count() == 1).then_some(cut)
+                })
+                .unwrap_or_else(|| text.clone());
             let number = match index + 1 {
                 n @ 1..=9 => format!("_{n}"),
                 10 => "1_0".to_string(),
@@ -529,6 +544,23 @@ fn labels(files: &[PathBuf]) -> Vec<String> {
             format!("{number}  {}", shown.replace('_', "__"))
         })
         .collect()
+}
+
+/// Shortens text to [`MAX_LABEL`] characters.
+///
+/// # Arguments
+///
+/// * `text` - A file's name or path.
+/// * `mode` - Where the text is cut.
+///
+/// # Returns
+///
+/// The text, with an ellipsis where characters were left out.
+fn shorten(text: &str, mode: Truncate) -> String {
+    paint::fit_text(text, MAX_LABEL, mode, &mut |t| {
+        u32::try_from(t.chars().count()).unwrap_or(u32::MAX)
+    })
+    .unwrap_or_else(|| text.to_string())
 }
 
 /// Reads a saved list.
@@ -863,6 +895,38 @@ mod tests {
         assert_eq!(
             labels(&files)[0],
             "_1  /home/user/pro\u{2026}/settings.prsc"
+        );
+    }
+
+    #[test]
+    fn paths_that_would_read_the_same_are_cut_at_the_start() {
+        let files = paths(&[
+            "/home/user/projects/alpha/settings.prsc",
+            "/home/user/projects/beta/settings.prsc",
+        ]);
+
+        assert_eq!(
+            labels(&files),
+            [
+                "_1  \u{2026}projects/alpha/settings.prsc",
+                "_2  \u{2026}/projects/beta/settings.prsc"
+            ]
+        );
+    }
+
+    #[test]
+    fn paths_that_no_cut_tells_apart_are_shown_whole() {
+        let files = paths(&[
+            "/home/user/projects/alpha/application/config/settings.prsc",
+            "/home/user/projects/beta/application/config/settings.prsc",
+        ]);
+
+        assert_eq!(
+            labels(&files),
+            [
+                "_1  /home/user/projects/alpha/application/config/settings.prsc",
+                "_2  /home/user/projects/beta/application/config/settings.prsc"
+            ]
         );
     }
 

@@ -91,7 +91,7 @@ Call `add(path)` whenever a file is opened or saved, however it was chosen.
 ## The menu
 
 - **Numbered items.** The first nine have the mnemonics **1** to **9**, and the tenth **0**.
-- **Names and paths.** An item shows the file's name. When two files have the same name, those items show the whole path. Text longer than 29 characters is shortened in the middle.
+- **Names and paths.** An item shows the file's name. When two files have the same name, those items show the whole path. Text longer than 29 characters is shortened in the middle. If two items would then read the same, they are cut at the start instead, and if that does not tell them apart either, they are not shortened.
 - **Missing files** are dimmed and cannot be chosen. They stay in the list, so a file on a drive that is plugged in again comes back. Files are looked for again each time a menu opens.
 - **Clear Menu** is under a separator. With no files it is the only item, and it is dimmed.
 
