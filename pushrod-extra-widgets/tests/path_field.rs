@@ -301,15 +301,22 @@ fn a_folder_field_takes_the_folder_the_chooser_lists() {
 
     assert_eq!(listed, ["..", "notes", "projects"]);
 
-    // The missing name was suggested; without it, Choose takes the folder listed.
-    let chooser = h.engine.widgets().top_modal().unwrap();
-    let name = h.engine.widgets().part(chooser, "name").unwrap();
+    // The missing name is not suggested, so Choose takes the folder listed.
+    h.key(Key::Return);
 
-    h.engine
-        .widgets()
-        .get_as_mut::<TextField>(name)
-        .unwrap()
-        .set_text("");
+    assert_eq!(h.log, std::slice::from_ref(&sandbox.0));
+}
+
+#[test]
+fn a_folder_field_holding_a_file_does_not_choose_it() {
+    let sandbox = Sandbox::new("folder-file");
+    let mut h = Harness::new(
+        PathField::new()
+            .kind(PathKind::Folder)
+            .path(sandbox.join("report.txt")),
+    );
+
+    h.browse();
     h.key(Key::Return);
 
     assert_eq!(h.log, std::slice::from_ref(&sandbox.0));
@@ -405,6 +412,18 @@ fn completion_fills_in_a_name_and_deleting_keeps_it_away() {
     h.key(Key::Backspace);
     assert_eq!(h.text(), format!("{start}pr"));
     assert_eq!(h.field().get_path(), sandbox.join("pr"));
+}
+
+#[test]
+fn completion_leaves_a_typed_dot_alone() {
+    let sandbox = Sandbox::new("dot");
+    let start = format!("{}{}", text_of(&sandbox.0), std::path::MAIN_SEPARATOR);
+    let mut h = Harness::new(PathField::new().completion(true).path(sandbox.0.join("")));
+
+    h.focus_field();
+    h.typed(".");
+
+    assert_eq!(h.text(), format!("{start}."));
 }
 
 #[test]

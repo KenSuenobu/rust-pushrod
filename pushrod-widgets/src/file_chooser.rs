@@ -1135,7 +1135,7 @@ impl FileChooser {
             self.finish(cache, ctx, path);
         } else if parent || path.is_dir() {
             self.navigate(cache, path);
-        } else if self.mode == FileChooserMode::Save || path.is_file() {
+        } else if self.mode == FileChooserMode::Save || (!folders && path.is_file()) {
             self.finish(cache, ctx, path);
         }
     }

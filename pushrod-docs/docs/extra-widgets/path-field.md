@@ -59,7 +59,7 @@ pub fn build(engine: &mut Engine<PathBuf>) {
 | Input | What happens |
 |---|---|
 | Type in the field | The path changes with each character. |
-| Press the `…` button | Opens the chooser in the field's kind, at the current path. It lists the path if that is a folder; otherwise the nearest folder above it, with the path's last part as the name. |
+| Press the `…` button | Opens the chooser in the field's kind, at the current path. It lists the path if that is a folder; otherwise the nearest folder above it, with the path's last part as the name. A `Folder` field leaves the name empty, so **Choose** takes the folder listed. |
 | Drop a file or folder on the field or button | Takes the first one that suits the kind: a folder for `Folder`, anything but a folder otherwise. |
 
 The chooser is always Pushrod's own, also when the application has chosen [native dialogs](../widgets/file-chooser.md#native-chooser-on-windows-and-macos).

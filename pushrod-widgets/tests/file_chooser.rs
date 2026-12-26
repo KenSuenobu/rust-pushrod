@@ -782,3 +782,22 @@ fn a_folder_chooser_enters_a_double_clicked_folder() {
 
     assert_eq!(h.chooser().folder(), sandbox.path("src"));
 }
+
+#[test]
+fn a_folder_chooser_does_not_choose_a_named_file() {
+    let sandbox = Sandbox::new();
+    let mut h = Harness::open(FileChooserMode::Folder, &sandbox.root, "");
+
+    std::fs::write(sandbox.path("notes.txt"), "").unwrap();
+
+    let name = h.handle.parts().name;
+
+    h.set_field(name, "notes.txt");
+
+    let choose = h.open_button();
+
+    h.click(choose);
+
+    assert!(h.is_open());
+    assert_eq!(h.chooser().result(), None);
+}

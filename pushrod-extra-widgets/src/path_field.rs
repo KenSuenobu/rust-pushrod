@@ -608,7 +608,7 @@ impl PathField {
             return;
         }
 
-        let (folder, name) = start_of(&self.path);
+        let (folder, name) = start_of(&self.path, self.kind);
         let chooser = FileChooser::new(self.kind.mode(), folder)
             .filter(self.filters.clone())
             .name(name);
@@ -713,7 +713,10 @@ fn completion(text: &str, kind: PathKind, filters: &str) -> Option<String> {
     list_folder(Path::new(folder), "")
         .into_iter()
         .filter(|entry| {
-            entry.is_dir || (kind != PathKind::Folder && matches_filter(&entry.name, filters))
+            // `..` is not a name to complete: a typed `.` may be the start of a hidden one.
+            entry.name != ".."
+                && (entry.is_dir
+                    || (kind != PathKind::Folder && matches_filter(&entry.name, filters)))
         })
         .find_map(|entry| {
             entry
@@ -725,8 +728,9 @@ fn completion(text: &str, kind: PathKind, filters: &str) -> Option<String> {
 }
 
 /// Returns the folder a chooser for a path starts in, and the name it starts with: the path
-/// itself when it is a folder, or else the nearest folder above it and its last part.
-fn start_of(path: &Path) -> (PathBuf, String) {
+/// itself when it is a folder, or else the nearest folder above it and its last part.  A folder
+/// chooser gets no name, so that choosing takes the folder it lists.
+fn start_of(path: &Path, kind: PathKind) -> (PathBuf, String) {
     if path.is_dir() {
         return (path.to_path_buf(), String::new());
     }
@@ -738,6 +742,7 @@ fn start_of(path: &Path) -> (PathBuf, String) {
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
     let name = path
         .file_name()
+        .filter(|_| kind != PathKind::Folder)
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
 
@@ -1142,11 +1147,17 @@ mod tests {
     fn a_chooser_starts_at_the_path_or_the_nearest_folder_above_it() {
         let here = std::env::current_dir().unwrap();
 
-        assert_eq!(start_of(&here), (here.clone(), String::new()));
+        let missing = here.join("no-such/notes.txt");
+
         assert_eq!(
-            start_of(&here.join("no-such/notes.txt")),
-            (here, "notes.txt".to_string())
+            start_of(&here, PathKind::Open),
+            (here.clone(), String::new())
         );
-        assert_eq!(start_of(Path::new("")).0, Path::new("."));
+        assert_eq!(
+            start_of(&missing, PathKind::Open),
+            (here.clone(), "notes.txt".to_string())
+        );
+        assert_eq!(start_of(&missing, PathKind::Folder), (here, String::new()));
+        assert_eq!(start_of(Path::new(""), PathKind::Open).0, Path::new("."));
     }
 }
