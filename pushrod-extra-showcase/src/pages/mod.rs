@@ -32,6 +32,7 @@ pub mod input_dialog;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
+pub mod pagination;
 pub mod path_field;
 pub mod popover;
 pub mod progress_dialog;
@@ -78,6 +79,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(dial::DialPage);
     registry.register(level_indicator::LevelIndicatorPage);
     registry.register(sparkline::SparklinePage);
+    registry.register(pagination::PaginationPage);
     registry.register(range_slider::RangeSliderPage);
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);

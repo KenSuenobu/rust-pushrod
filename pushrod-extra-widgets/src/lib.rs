@@ -68,6 +68,7 @@
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
+//! | [`Pagination`] | `extra.pagination` | [`pagination`] |
 //! | [`PathField`] | `extra.path_field` | [`path_field`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`ProgressDialog`] | `extra.progress_dialog` | [`progress_dialog`] |
@@ -116,6 +117,7 @@ pub mod input_dialog;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
+pub mod pagination;
 pub mod path_field;
 pub mod popover;
 pub mod progress_dialog;
@@ -150,6 +152,7 @@ pub use input_dialog::InputDialog;
 pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
+pub use pagination::Pagination;
 pub use path_field::PathField;
 pub use popover::Popover;
 pub use progress_dialog::ProgressDialog;
@@ -215,6 +218,7 @@ use tree_view::VecTree;
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
+/// | `extra.pagination` | [`Pagination::new`] | `pages` (int, default 1), `page` (int, default 1), `rows_per_page` (int, default 0: no field) |
 /// | `extra.path_field` | [`PathField::new`] | `kind` (text: `open`, `save`, or `folder`; default `open`), `filters` (text, patterns separated by commas), `must_exist` (bool, default `false`), `completion` (bool, default `false`), `path` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.progress_dialog` | [`ProgressDialog::new`], hidden until [`ProgressDialog::start`] uses it | none |
@@ -341,6 +345,17 @@ pub fn register(registry: &mut WidgetRegistry) {
     );
     registry.register("extra.input_dialog", input_dialog_from);
     registry.register("extra.task_dialog", task_dialog_from);
+    registry.register_with_events("extra.pagination", pagination::PAGINATION_EVENTS, |p| {
+        let mut pager: Box<dyn Widget> = Box::new(Pagination::new(1));
+
+        for name in pagination::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                pager.set_property(name, value)?;
+            }
+        }
+
+        Ok(pager)
+    });
     registry.register_with_events("extra.path_field", path_field::PATH_FIELD_EVENTS, |p| {
         let mut field: Box<dyn Widget> = Box::new(PathField::new());
 

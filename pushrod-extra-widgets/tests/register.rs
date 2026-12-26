@@ -36,6 +36,7 @@ use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
+use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
@@ -162,6 +163,7 @@ fn register_adds_every_extra_widget() {
             "extra.level_indicator",
             "extra.log_view",
             "extra.menu_button",
+            "extra.pagination",
             "extra.path_field",
             "extra.popover",
             "extra.progress_dialog",
@@ -703,6 +705,32 @@ fn a_registered_level_indicator_takes_its_range_thresholds_and_look() {
             .default_event("extra.level_indicator")
             .map(|e| e.name),
         Some("ValueChanged")
+    );
+}
+
+#[test]
+fn a_registered_pagination_takes_its_pages_and_rows() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.pagination",
+            &Properties::new()
+                .with_int("page", 5)
+                .with_int("pages", 20)
+                .with_int("rows_per_page", 25),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let pager = widget.downcast_ref::<Pagination>().unwrap();
+
+    assert_eq!((pager.get_page(), pager.get_pages()), (5, 20));
+    assert_eq!(pager.get_rows_per_page(), Some(25));
+    assert_eq!(
+        registry.default_event("extra.pagination").map(|e| e.name),
+        Some("PageChanged")
     );
 }
 
