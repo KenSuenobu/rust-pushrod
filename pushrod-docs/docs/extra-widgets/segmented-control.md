@@ -73,6 +73,8 @@ In a form file, `extra.segmented_control` takes the common properties, `segments
 
 A disabled segment is washed out, cannot be clicked, and is skipped by the arrow keys. Disabling the whole control does the same to all of them.
 
+While the control has focus, a screen reader hears the outlined segment and whether it is on; otherwise it hears the selected segments. A segment without text is named by its position, such as "segment 2".
+
 ## Events and callbacks
 
 | Event emitted | When | Application callback |

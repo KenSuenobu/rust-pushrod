@@ -23,7 +23,7 @@ use pushrod::engine::Engine;
 use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::layout::direction::LayoutDirection;
-use pushrod::widget::WidgetId;
+use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::segmented_control::{
     Segment, SegmentMode, SegmentedControl, SegmentedControlCallbacks,
 };
@@ -221,6 +221,31 @@ fn arrows_move_and_space_selects() {
 
     f.keys(&[Key::Left, Key::Char(' ')]);
     assert_eq!(f.on(), [false, true, false]);
+}
+
+#[test]
+fn a_screen_reader_hears_the_segment_the_arrows_are_on() {
+    let mut f = Fixture::new(SegmentMode::Many, false);
+    let control = f.control;
+    let value = |f: &mut Fixture| {
+        f.engine
+            .widgets()
+            .get_as::<SegmentedControl>(control)
+            .unwrap()
+            .accessibility()
+            .value
+    };
+
+    f.click(1);
+    f.engine.widgets().set_focus(control);
+    f.frame();
+    assert_eq!(value(&mut f).as_deref(), Some("Week, on"));
+
+    f.keys(&[Key::Right]);
+    assert_eq!(value(&mut f).as_deref(), Some("Month, off"));
+
+    f.keys(&[Key::Char(' ')]);
+    assert_eq!(value(&mut f).as_deref(), Some("Month, on"));
 }
 
 #[test]

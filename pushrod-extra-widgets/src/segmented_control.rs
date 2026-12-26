@@ -1080,22 +1080,36 @@ impl Widget for SegmentedControl {
         SizeHint::fixed(size(width, asked.h))
     }
 
-    /// Describes the control to a screen reader: a group whose value is the text of the
-    /// selected segments.
+    /// Describes the control to a screen reader: a group whose value is, while focused, the
+    /// segment the keyboard is on and whether it is on, else the selected segments.  A segment
+    /// without text is named by its position.
     ///
     /// # Returns
     ///
     /// The role and value.
     fn accessibility(&self) -> AccessInfo {
-        let on: Vec<&str> = self
-            .segments
-            .iter()
-            .filter(|s| s.selected)
-            .map(|s| s.text.as_str())
-            .collect();
+        let name = |index: usize| match self.segments[index].text.as_str() {
+            "" => format!("segment {}", index + 1),
+            text => text.to_string(),
+        };
+        let outlined = self
+            .cursor()
+            .filter(|_| self.state().contains(VisualState::FOCUSED));
+        let value = match outlined {
+            Some(index) => {
+                let state = if self.is_selected(index) { "on" } else { "off" };
+
+                format!("{}, {state}", name(index))
+            }
+            None => (0..self.segments.len())
+                .filter(|&i| self.is_selected(i))
+                .map(name)
+                .collect::<Vec<_>>()
+                .join(", "),
+        };
 
         AccessInfo::of(self, Role::Group)
-            .with_value(on.join(", "))
+            .with_value(value)
             .with_actions(AccessActions::FOCUS)
     }
 
