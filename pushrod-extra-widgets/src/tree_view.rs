@@ -1250,16 +1250,17 @@ impl TreeView {
             && self.source.has_children(row.item)
     }
 
-    /// Finds the header at a position, and whether the position is on its right edge.
+    /// Finds the header at a position, and whether the position is on its right edge: the edge in
+    /// view, for a column that goes on past the rows.
     fn header_at(&self, at: Point) -> Option<(usize, bool)> {
-        if !(FRAME as i32..self.slot_y(0)).contains(&at.y)
-            || at.x >= (FRAME + self.content_width()) as i32
-        {
+        let right = (FRAME + self.content_width()) as i32;
+
+        if !(FRAME as i32..self.slot_y(0)).contains(&at.y) || at.x >= right {
             return None;
         }
 
         self.slots().iter().enumerate().find_map(|(i, &(x, w))| {
-            let end = x + w as i32;
+            let end = x.saturating_add_unsigned(w).min(right);
 
             (x..end)
                 .contains(&at.x)
@@ -1642,6 +1643,8 @@ impl TreeView {
             (&self.rows[..gap], self.rows.get(gap))
         };
         let moved = from..end;
+        // Among its own children it stays where it is, so the line shows there.
+        let gap = if moved.contains(&gap) { from } else { gap };
         let deepest = before.last().map_or(0, |row| row.depth + 1);
         let highest = after.map_or(0, |row| row.depth).min(deepest);
         let steps = f64::from(drag.at.x - drag.start.x) / f64::from(INDENT);
@@ -1784,7 +1787,9 @@ impl TreeView {
                     return Propagation::Continue;
                 };
                 let row = self.rows[index];
-                let expanded = self.expanded.contains(&row.item);
+                // An item that lost its children stays in `expanded`, but has nothing to close.
+                let expanded =
+                    self.expanded.contains(&row.item) && self.source.has_children(row.item);
 
                 if key == open && !expanded {
                     self.user_expand(row.item, ctx);

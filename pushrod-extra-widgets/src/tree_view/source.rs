@@ -157,8 +157,8 @@ struct Node {
 /// A ready-made [`TreeSource`] that keeps its items in memory, and lets the user move and sort
 /// them.
 ///
-/// Items are numbered from 0 in the order they are added.  Sorting compares two cells as numbers
-/// when both are numbers, and otherwise as text without regard to case.
+/// Items are numbered from 0 in the order they are added.  Sorting puts numbers first, by
+/// value, and then text, without regard to case.
 ///
 /// # Examples
 ///
@@ -449,10 +449,12 @@ impl TreeSource for VecTree {
     }
 }
 
-/// Compares two cells: as numbers when both are numbers, else as text without regard to case.
+/// Compares two cells: numbers by value and before text, and text without regard to case.
 fn compare(a: &str, b: &str) -> Ordering {
     match (a.trim().parse::<f64>(), b.trim().parse::<f64>()) {
         (Ok(a), Ok(b)) => a.total_cmp(&b),
+        (Ok(_), Err(_)) => Ordering::Less,
+        (Err(_), Ok(_)) => Ordering::Greater,
         _ => a.to_lowercase().cmp(&b.to_lowercase()),
     }
 }
@@ -534,6 +536,24 @@ mod tests {
         assert_eq!(tree.children(None), [5, 0]);
         assert_eq!(tree.children(Some(0)), [2, 1]);
         assert_eq!(tree.children(Some(2)), [4, 3]);
+    }
+
+    #[test]
+    fn sorting_puts_numbers_before_text() {
+        // As text, 10 comes before 1a, and 1a before 9: no order fits that and 9 before 10.
+        for outline in ["10\n1a\n9", "1a\n9\n10", "9\n10\n1a"] {
+            let mut tree = VecTree::outline(outline);
+            let texts = |tree: &VecTree| -> Vec<String> {
+                let items = tree.children(None);
+
+                items.into_iter().map(|item| tree.text(item, 0)).collect()
+            };
+
+            tree.sort(0, true);
+            assert_eq!(texts(&tree), ["9", "10", "1a"]);
+            tree.sort(0, false);
+            assert_eq!(texts(&tree), ["1a", "10", "9"]);
+        }
     }
 
     #[test]

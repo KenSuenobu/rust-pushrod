@@ -76,7 +76,7 @@ Changes made from code emit no events.
 
 ## Where the items come from
 
-`VecTree` keeps its items in memory, and can be dragged and sorted. `VecTree::outline` makes one from text, with a tab for each level and between columns:
+`VecTree` keeps its items in memory, and can be dragged and sorted. Sorting puts numbers first, by value, and then text. `VecTree::outline` makes one from text, with a tab for each level and between columns:
 
 ```rust
 let items = VecTree::outline("Documents\n\tq3.txt\t12 KB\nPictures");
@@ -164,7 +164,7 @@ Closing an item that holds the selection selects the item itself, so what is sel
 
 **Dragging.** A black line shows where the item goes, and starts under the text of the item it will be in. Drag right to put it deeper, and left to put it less deep. Over a closed item, dragging right puts it in there and opens it. Hold the pointer above or below the rows to scroll. **Escape** cancels. One item is moved at a time, with everything in it.
 
-**Columns.** The first column holds the tree, and the others show the source's `text` for the column. Click a header to sort, and again to reverse the order. Drag the right edge of a header to resize its column. See [`TableColumn`](../widgets/table-view.md) for alignment, smallest width, and columns that do not sort.
+**Columns.** The first column holds the tree, and the others show the source's `text` for the column. Click a header to sort, and again to reverse the order. Drag the right edge of a header to resize its column. For a column that goes on past the view, drag the end of the header in view. See [`TableColumn`](../widgets/table-view.md) for alignment, smallest width, and columns that do not sort.
 
 ## Forms
 

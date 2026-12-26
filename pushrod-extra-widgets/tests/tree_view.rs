@@ -502,6 +502,43 @@ fn dragging_an_item_shows_the_mockups_line_and_moves_it() {
 }
 
 #[test]
+fn the_line_shows_where_an_item_goes_when_dragged_over_its_own_children() {
+    let mut f = draggable();
+    let from = f.on(2, 80);
+    // Between q3.txt and q4.txt, and one level deeper: in Letters, the row above Reports.
+    let to = point(from.x + 16, AT.y + 82);
+
+    f.press(from, 1);
+    f.hover(to);
+    // Reports is the third row, and selected: the line is right above it.
+    assert!(f.filled(Color::BLACK).contains(&Rect::new(36, 39, 152, 2)));
+
+    f.release(to);
+    assert_eq!(
+        f.logged(),
+        ["selected [2]", "expanded 1", "moved 2 to Some(1) at 0"]
+    );
+}
+
+#[test]
+fn left_on_an_item_that_lost_its_children_goes_to_its_parent() {
+    let mut f = Fixture::mockup(true);
+
+    f.view().select(2);
+
+    for item in [3, 4] {
+        f.view().source_mut::<VecTree>().unwrap().remove(item);
+    }
+
+    f.frame();
+    f.focus();
+    f.key(Key::Right, NONE);
+    assert!(f.logged().is_empty(), "there is nothing to open");
+    f.key(Key::Left, NONE);
+    assert_eq!(f.logged(), ["selected [0]"]);
+}
+
+#[test]
 fn an_item_dropped_in_a_collapsed_one_opens_it() {
     let mut f = draggable();
 
@@ -687,6 +724,31 @@ fn dragging_a_header_edge_resizes_the_column() {
     f.release(point(0, edge.y));
     assert_eq!(f.view().columns()[0].width, 24, "its smallest width");
     assert_eq!(f.logged(), ["resized 0 to 125", "resized 0 to 24"]);
+}
+
+#[test]
+fn a_column_wider_than_the_view_can_be_made_smaller_again() {
+    let mut f = columns();
+    let edge = point(AT.x + 160, AT.y + 12);
+    let wide = point(edge.x + 60, edge.y);
+
+    f.press(edge, 1);
+    f.hover(wide);
+    f.release(wide);
+    assert_eq!(f.view().columns()[1].width, 120);
+
+    // Its right edge is past the rows, so the end of the header in view takes its place.
+    let edge = point(AT.x + 193, edge.y);
+    let back = point(edge.x - 50, edge.y);
+
+    assert_eq!(
+        f.view().pointer_shape(point(193, 12)),
+        Some(PointerShape::ColumnResize)
+    );
+    f.press(edge, 1);
+    f.hover(back);
+    f.release(back);
+    assert_eq!(f.logged(), ["resized 1 to 120", "resized 1 to 70"]);
 }
 
 #[test]
