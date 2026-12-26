@@ -63,6 +63,7 @@ use pushrod_extra_widgets::range_slider::RangeChanged;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
 use pushrod_extra_widgets::sidebar::SelectionChanged;
+use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
 use pushrod_extra_widgets::token_field::TokensChanged;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_extra_widgets::tree_view::{
@@ -93,8 +94,9 @@ pub const TITLE: &str = "Pushrod Extra Showcase";
 
 /// Builds the extra showcase: the showcase shell listing the extra widget pages, with the extra
 /// widgets registered, their custom events shown in the event log, the "Toggle drawers" action
-/// (Ctrl+D), which collapses or expands every drawer on the page shown, and a command palette
-/// (Ctrl+Shift+P) listing a few sample commands on every page.
+/// (Ctrl+D), which collapses or expands every drawer on the page shown, a command palette
+/// (Ctrl+Shift+P) listing a few sample commands on every page, and the host that shows the
+/// Toasts page's toasts.
 ///
 /// # Arguments
 ///
@@ -366,8 +368,53 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
     });
 
     add_command_palette(engine);
+    add_toasts(engine);
 
     state
+}
+
+/// Adds the window's toast host, the F8 shortcut that moves the focus to the newest toast, and
+/// the Undo action the Toasts page offers.  Toasts and the action are logged.
+///
+/// # Arguments
+///
+/// * `engine` - The engine that owns the widget tree.
+fn add_toasts(engine: &mut Engine<ShowcaseState>) {
+    let mut host = ToastHost::new();
+
+    host.set_layout_params(LayoutParams {
+        stretch: FLOATING,
+        ..LayoutParams::default()
+    });
+
+    let host = engine.add_widget(host);
+    let undo = engine.add_action(Action::new("_Undo").named(pages::toasts::UNDO));
+
+    engine.install_toasts(host);
+    engine.on_action(undo, move |state, ui| {
+        let mut entry = logged("Action", host, None);
+
+        entry.payload = "label: Undo".to_string();
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_toast_shown(move |state, ui, id| {
+        let mut entry = logged("ToastShown", host, None);
+
+        entry.payload = format!("toast: {}", id.0);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ToastAction, _>(move |state, ui, _source, chosen| {
+        let mut entry = logged("ToastAction", host, None);
+
+        entry.payload = format!("toast: {}", chosen.id.0);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_toast_closed(move |state, ui, id, reason| {
+        let mut entry = logged("ToastClosed", host, None);
+
+        entry.payload = format!("toast: {}, reason: {reason:?}", id.0);
+        event_log::record(state, ui, entry, false);
+    });
 }
 
 /// Adds the window's command palette, as in the roadmap mockup: sample commands with

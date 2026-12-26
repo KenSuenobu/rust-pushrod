@@ -632,7 +632,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 278 | ✅ [#475](https://github.com/KenSuenobu/rust-pushrod/issues/475) | 2.11 · `extra-widgets` | ? | S | Sparkline (word-sized trend line) |
 | 279 | ✅ [#478](https://github.com/KenSuenobu/rust-pushrod/issues/478) | 2.12 · `extra-widgets` | ? | S | Pagination (page navigator) |
 | 280 | ✅ [#479](https://github.com/KenSuenobu/rust-pushrod/issues/479) | 2.13 · `extra-widgets` | ? | S | Rating (stars) |
-| 281 | ⬜ [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477) | 6.11 · `extra-widgets` | ? | M | Toast notifications |
+| 281 | ✅ [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477) | 6.11 · `extra-widgets` | ? | M | Toast notifications |
 
 **279** · checkpoint · **pushrod-extra-widgets MVP released**
 

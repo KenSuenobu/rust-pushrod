@@ -84,6 +84,7 @@
 //! | [`Stepper`] | `extra.stepper` | [`stepper`] |
 //! | [`TaskDialog`] | `extra.task_dialog` | [`task_dialog`] |
 //! | [`TimeField`] | `extra.time_field` | [`time_field`] |
+//! | [`ToastHost`] | `extra.toasts` | [`toasts`] |
 //! | [`TokenField`] | `extra.token_field` | [`token_field`] |
 //! | [`ToolPalette`] |`extra.tool_palette` | [`tool_palette`] |
 //! | [`TreeView`] | `extra.tree_view` | [`tree_view`] |
@@ -133,6 +134,7 @@ pub mod sparkline;
 pub mod stepper;
 pub mod task_dialog;
 pub mod time_field;
+pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
 pub mod tree_view;
@@ -169,6 +171,7 @@ pub use sparkline::Sparkline;
 pub use stepper::Stepper;
 pub use task_dialog::{TaskChoice, TaskDialog};
 pub use time_field::{DateTimeField, TimeField};
+pub use toasts::ToastHost;
 pub use token_field::TokenField;
 pub use tool_palette::ToolPalette;
 pub use tree_view::TreeView;
@@ -237,6 +240,7 @@ use tree_view::VecTree;
 /// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
 /// | `extra.task_dialog` | [`TaskDialog::new`]; the application opens it with `Ui::open_modal` | `title` (text), `instruction` (text), `icon` (text: `info`, `warning`, `error`, or `question`; none by default), `message` (text), `details` (text), `check` (text, the check box's label), `commands` (text, one per line: the title, a tab, and the description), `buttons` (text, one label per line) |
 /// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
+/// | `extra.toasts` | [`ToastHost::new`] | `corner` (text: `top_left`, `top_right`, `bottom_left`, or `bottom_right`; default `bottom_right`), `max` (int, at least 1, default 3) |
 /// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
 /// | `extra.tool_palette` |[`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 /// | `extra.tree_view` | [`TreeView::new`] with a [`VecTree`] | `items` (text, one item per line, with a tab before it for each level and between its columns), `columns` (text, titles separated by commas; none by default), `selection_mode` (text: `single`, `range`, or `multiple`; default `single`), `row_height` (int, default 20), `draggable` (bool, default `false`) |
@@ -381,6 +385,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(field)
+    });
+    registry.register_with_events("extra.toasts", toasts::TOAST_EVENTS, |p| {
+        let mut host: Box<dyn Widget> = Box::new(ToastHost::new());
+
+        for name in toasts::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                host.set_property(name, value)?;
+            }
+        }
+
+        Ok(host)
     });
     registry.register_with_events("extra.token_field", token_field::TOKEN_FIELD_EVENTS, |p| {
         let mut field: Box<dyn Widget> = Box::new(TokenField::new());

@@ -60,6 +60,7 @@ use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::TimeField;
+use pushrod_extra_widgets::toasts::ToastHost;
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_extra_widgets::tree_view::TreeView;
@@ -569,8 +570,8 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
     let shift = Modifiers::CTRL | Modifiers::SHIFT;
 
     key(&mut engine, &mut state, Key::Char('p'), shift);
-    // The six sample commands, the showcase's "Toggle drawers", and the Undo and Redo actions
-    // the Showcase shell adds.
+    // The six sample commands, the showcase's "Toggle drawers", the Undo and Redo actions the
+    // Showcase shell adds, and the toasts' own Undo and "Go to Notification".
     assert!(engine.widgets().is_popup_open(id));
     assert_eq!(
         engine
@@ -579,7 +580,7 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
             .unwrap()
             .rows()
             .len(),
-        9
+        11
     );
 
     engine.dispatch(InputEvent::Text("sa".into()), &mut state);
@@ -2237,4 +2238,48 @@ fn the_rating_page_sets_a_clicked_star_and_reports_it() {
             .get_as::<Text>(id)
             .is_some_and(|text| text.get_text() == "Set to 4 of 5")
     }));
+}
+
+#[test]
+fn the_toasts_page_shows_a_toast_and_undoes_and_reports_it() {
+    let (mut engine, mut state) = start_on("Toasts");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let buttons: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Button>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+    let cache = engine.widgets();
+    let host = (0..cache.len() as WidgetId)
+        .find(|&id| cache.get_as::<ToastHost>(id).is_some())
+        .unwrap();
+
+    assert_eq!(buttons.len(), 5);
+    click(&mut engine, &mut state, buttons[1]);
+    finish_animations(&mut engine, &mut state);
+
+    let card = engine.widgets().part(host, "toast:0").unwrap();
+    let at = engine.widgets().absolute_origin(card);
+
+    assert_eq!(
+        at,
+        point(WINDOW.0 as i32 - 300, WINDOW.1 as i32 - 60),
+        "the shell's row leaves the toast in its corner"
+    );
+    assert!(log(&state).iter().any(|line| line.contains("ToastShown")));
+
+    let undo = engine.widgets().part(card, "action").unwrap();
+
+    click(&mut engine, &mut state, undo);
+    settle(&mut engine, &mut state);
+    assert_eq!(text(&mut engine, status), "Closed: Action");
+
+    for expected in ["ToastAction", "label: Undo", "reason: Action"] {
+        assert!(
+            log(&state).iter().any(|line| line.contains(expected)),
+            "{expected}"
+        );
+    }
 }

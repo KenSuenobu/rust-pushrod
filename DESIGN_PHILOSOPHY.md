@@ -241,7 +241,7 @@ widget adds its row here when it is added.
 | [Stepper (up and down arrows)](docs/extra-widgets/stepper.md) | Shipped | macOS NSStepper, the Mac OS 8 little arrows control, Win32 up-down control, Delphi TUpDown. |
 | [Task dialog (alert with details and options)](docs/extra-widgets/task-dialog.md) | Shipped | Windows task dialogs and command links, Qt QMessageBox detailed text and check box, macOS NSAlert suppression and accessory views, GEM form_alert. |
 | [Time field and date-time field](docs/extra-widgets/time-field.md) | Shipped | Qt QTimeEdit and QDateTimeEdit, KDE KTimeComboBox and KDateTimeEdit, macOS textual NSDatePicker, the Mac OS 8 clock control, Delphi TTimePicker. |
-| [Toast notifications](docs/extra-widgets/toasts.md) | Planned | Android snackbars, Windows and macOS in-app notifications, web toast libraries. |
+| [Toast notifications](docs/extra-widgets/toasts.md) | Shipped | Android snackbars, Windows and macOS in-app notifications, web toast libraries. |
 | [Token field (tags in a field)](docs/extra-widgets/token-field.md) | Shipped | macOS NSTokenField, tag modes of Ant Design's Select and Material's Autocomplete, Fluent's tag picker, Flutter's input chips. |
 | [Tool palette (grid of tool buttons)](docs/extra-widgets/tool-palette.md) | Shipped | Delphi's component palette, AmigaOS palette.gadget and ReAction speedbar, NeXTSTEP NSMatrix, paint-program tool boxes (GEM paint programs, MacPaint), Win32 toolbars in check-group mode. |
 | [Tree view (outline)](docs/extra-widgets/tree-view.md) | Shipped | Qt QTreeView, GTK tree views, macOS NSOutlineView, KDE, Motif XmContainer (outline mode), AmigaOS hierarchical listbrowser, Win32 tree view. |
