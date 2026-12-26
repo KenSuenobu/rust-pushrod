@@ -18,7 +18,7 @@
 
 use std::time::{Duration, Instant};
 
-use pushrod::backend::headless::HeadlessBackend;
+use pushrod::backend::headless::{HeadlessBackend, PaintCall};
 use pushrod::engine::Engine;
 use pushrod::geometry::{Vector, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
@@ -140,6 +140,31 @@ impl Fixture {
         let id = self.arrow(name);
 
         self.engine.widgets().get(id).unwrap().is_enabled()
+    }
+
+    /// Repaints the arrows and returns how many focus outlines they drew: the dotted top
+    /// edges, 10 pixels wide inside a 14 pixel arrow.
+    fn outlines(&mut self) -> usize {
+        for name in ["up", "down"] {
+            let id = self.arrow(name);
+
+            self.engine
+                .widgets()
+                .get_mut(id)
+                .unwrap()
+                .set_invalidated(true);
+        }
+
+        self.backend.painted.clear();
+        self.wait(0);
+
+        let edges = self.backend.painted.iter().flat_map(|(_, calls)| calls);
+
+        // Each outline has a top and a bottom edge.
+        edges
+            .filter(|call| matches!(call, PaintCall::DitherOverlay(r, _) if r.w == 10 && r.h == 1))
+            .count()
+            / 2
     }
 
     /// Returns the field's text.
@@ -277,6 +302,45 @@ fn keys_and_the_wheel_step_and_fractions_do_not_drift() {
         precise: Vector::new(0.0, 1.0),
     });
     assert_eq!(fixture.value(), 0.3);
+}
+
+#[test]
+fn a_focused_stepper_outlines_its_arrows() {
+    let mut fixture = Fixture::new(Stepper::new(0.0, 10.0).value(4.0));
+
+    assert_eq!(fixture.outlines(), 0);
+
+    // A click focuses the stepper without showing the outline.
+    fixture.click("up");
+    assert_eq!(fixture.outlines(), 0);
+
+    // Tab to the field, then back to the stepper.
+    fixture.key(Key::Tab);
+    assert_eq!(fixture.outlines(), 0);
+    fixture.key(Key::Tab);
+    assert_eq!(fixture.outlines(), 2);
+
+    // A click hides it again.
+    fixture.click("up");
+    assert_eq!(fixture.outlines(), 0);
+}
+
+#[test]
+fn tab_shows_the_outline_of_a_stepper_that_is_the_only_stop() {
+    let mut fixture = Fixture::new(Stepper::new(0.0, 10.0).value(4.0));
+    let field = fixture.field;
+
+    fixture
+        .engine
+        .widgets()
+        .get_mut(field)
+        .unwrap()
+        .set_enabled(false);
+    fixture.click("up");
+    assert_eq!(fixture.outlines(), 0);
+
+    fixture.key(Key::Tab);
+    assert_eq!(fixture.outlines(), 2);
 }
 
 #[test]

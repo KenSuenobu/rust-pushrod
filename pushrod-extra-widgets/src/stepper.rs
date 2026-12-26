@@ -28,7 +28,8 @@
 //! ```
 //!
 //! The arrows are two [`GlyphButton`] parts, named `"up"` and `"down"`.  An arrow is disabled
-//! while the value is at its limit, unless the stepper [wraps](Stepper::wraps).
+//! while the value is at its limit, unless the stepper [wraps](Stepper::wraps).  A stepper with
+//! the keyboard focus draws a dotted outline on both arrows.
 //!
 //! # Mouse and keyboard
 //!
@@ -164,7 +165,7 @@ impl Stepper {
         let mut core = WidgetCore::new(point(0, 0), size(WIDTH, HEIGHT));
 
         // The wheel bubbles up from the arrows.
-        core.set_event_mask(EventMask::KEYBOARD | EventMask::SCROLL);
+        core.set_event_mask(EventMask::KEYBOARD | EventMask::SCROLL | EventMask::FOCUS);
 
         let mut stepper = Self {
             core,
@@ -555,7 +556,8 @@ impl Widget for Stepper {
         paint::fill(p, self.style().background.unwrap_or(self.get_color()));
     }
 
-    /// Steps for Up, Down, Page Up, Page Down, and the wheel.
+    /// Steps for Up, Down, Page Up, Page Down, and the wheel, and has the arrows follow the
+    /// focus outline.
     ///
     /// # Arguments
     ///
@@ -568,6 +570,15 @@ impl Widget for Stepper {
     /// [`Propagation::Stop`] for the keys and wheel movement it handles; otherwise
     /// [`Propagation::Continue`].
     fn handle_event(&mut self, event: &Event, _ctx: &mut EventCtx) -> Propagation {
+        // The arrows cover the stepper, so they show its focus.  Tab brings the outline back
+        // without moving the focus when the stepper is the only stop.
+        if matches!(
+            event,
+            Event::FocusGained { .. } | Event::FocusLost { .. } | Event::KeyPressed { .. }
+        ) {
+            self.request_arrange_parts();
+        }
+
         if !self.is_enabled() {
             return Propagation::Continue;
         }
@@ -675,8 +686,8 @@ impl Composite for Stepper {
         }
     }
 
-    /// Makes the steps asked for, disables the arrows that can do nothing, and emits
-    /// `ValueChanged` if the value changed.
+    /// Makes the steps asked for, disables the arrows that can do nothing, shows the stepper's
+    /// focus on the arrows, and emits `ValueChanged` if the value changed.
     ///
     /// # Arguments
     ///
@@ -708,6 +719,20 @@ impl Composite for Stepper {
                 }
 
                 arrow.set_invalidated(true);
+            }
+        }
+
+        // The arrows paint over the stepper's own outline, so each one draws it.
+        let focus = VisualState::FOCUSED | VisualState::FOCUS_HIDDEN;
+        let shown = self.state() & focus;
+
+        for (name, ..) in ARROWS {
+            if let Some(arrow) = self.parts.get(name).and_then(|id| cache.get_mut(id)) {
+                let mut state = arrow.state();
+
+                state.remove(focus);
+                state.insert(shown);
+                arrow.set_state(state);
             }
         }
 
