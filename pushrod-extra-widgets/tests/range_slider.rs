@@ -24,6 +24,7 @@ use pushrod::drawing_mode::DrawingMode;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::layout::LayoutDirection;
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::range_slider::{RangeSlider, RangeSliderCallbacks};
@@ -41,11 +42,11 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// Builds the window around a slider.  A slider 112 pixels wide without value text has a
-    /// track of 100 pixels starting at window x 16, so over 0 to 100 one pixel is one unit.
+    /// Builds the window around a slider.  A slider 118 pixels wide without value text has a
+    /// track of 100 pixels starting at window x 19, so over 0 to 100 one pixel is one unit.
     fn new(slider: RangeSlider) -> Self {
         let mut engine: Engine<Log> = Engine::new(size(300, 120), 30);
-        let slider = engine.add_widget(slider.size(112, 24).at(10, 10));
+        let slider = engine.add_widget(slider.size(118, 24).at(10, 10));
         let next = engine.add_widget(RangeSlider::new(0.0, 1.0).at(10, 60));
 
         engine.on_range_change(slider, |log: &mut Log, _ui, _id, low, high| {
@@ -145,7 +146,7 @@ impl Fixture {
 
 /// The window point over a value of a 0 to 100 slider.
 fn over(value: i32) -> Point {
-    point(16 + value, 22)
+    point(19 + value, 22)
 }
 
 /// A 0 to 100 slider by ones, from 20 to 70.
@@ -329,23 +330,119 @@ fn tab_visits_both_thumbs_before_moving_on() {
 
     assert_eq!(f.focused(), Some(f.next));
 
+    // Straight back, the upper thumb comes first, then the lower one.
+    f.key_with(Key::Tab, Modifiers::SHIFT);
     f.focus();
     f.key(Key::Right);
 
-    assert_eq!(f.values(), (21.0, 70.0));
+    assert_eq!(f.values(), (20.0, 71.0));
 
-    f.key(Key::Tab);
     f.key_with(Key::Tab, Modifiers::SHIFT);
 
     assert_eq!(f.focused(), Some(f.slider));
 
     f.key(Key::Right);
 
-    assert_eq!(f.values(), (22.0, 70.0));
+    assert_eq!(f.values(), (21.0, 71.0));
 
     f.key_with(Key::Tab, Modifiers::SHIFT);
 
-    assert_eq!(f.focused(), Some(f.next));
+    assert_ne!(f.focused(), Some(f.slider));
+
+    // Left backward, it is entered forward on the lower thumb, and the upper one follows.
+    f.focus();
+    f.key(Key::Right);
+    f.key(Key::Tab);
+    f.key(Key::Right);
+
+    assert_eq!(f.values(), (22.0, 72.0));
+    assert_eq!(f.focused(), Some(f.slider));
+}
+
+#[test]
+fn a_click_on_a_thumb_keeps_its_value() {
+    // 100 pixels for 0 to 1000, so 204 falls between two of them.
+    let mut f = Fixture::new(RangeSlider::new(0.0, 1000.0).values(204.0, 700.0));
+
+    f.press(20);
+    f.release(20);
+
+    assert_eq!(f.values(), (204.0, 700.0));
+    assert!(f.log.iter().all(|entry| entry.0 == "finished"));
+}
+
+#[test]
+fn the_focus_outline_stays_inside_at_both_ends() {
+    let mut slider = RangeSlider::new(0.0, 100.0).size(118, 24);
+
+    assert_eq!(slider.focus_rect(), Some(Rect::new(0, 0, 18, 24)));
+
+    slider.set_values(100.0, 100.0);
+
+    assert_eq!(slider.focus_rect(), Some(Rect::new(100, 0, 18, 24)));
+}
+
+#[test]
+fn right_to_left_the_minimum_is_at_the_right() {
+    // Right to left, a value is this far from the left end of the track.
+    let mirrored = |value: i32| 100 - value;
+    let turned = |slider: RangeSlider| {
+        let mut f = Fixture::new(slider);
+
+        f.engine
+            .widgets()
+            .set_layout_direction(LayoutDirection::Rtl);
+        f.frame();
+        f
+    };
+    let mut f = turned(sample());
+
+    f.press(mirrored(70));
+    f.drag(mirrored(55));
+    f.release(mirrored(55));
+
+    assert_eq!(f.values(), (20.0, 55.0));
+
+    f.focus();
+    f.key(Key::Left);
+
+    assert_eq!(f.values(), (20.0, 56.0));
+
+    f.key(Key::Right);
+    f.key(Key::Right);
+
+    assert_eq!(f.values(), (20.0, 54.0));
+
+    let at_fifty = || RangeSlider::new(0.0, 100.0).step(1.0).values(50.0, 50.0);
+    let mut f = turned(at_fifty());
+
+    f.press(mirrored(50));
+    f.drag(mirrored(30));
+
+    assert_eq!(f.values(), (30.0, 50.0));
+
+    let mut f = turned(at_fifty());
+
+    f.press(mirrored(50));
+    f.drag(mirrored(80));
+
+    assert_eq!(f.values(), (50.0, 80.0));
+
+    // The value text takes the left end, and the track starts after it.
+    let mut f = turned(sample().show_value(true));
+    let slider = f.engine.widgets().get_as::<RangeSlider>(f.slider).unwrap();
+    let calls = painted(slider);
+    let text_x = calls.iter().find_map(|call| match call {
+        PaintCall::Text(bounds, text, _) if text == "20 to 70" => Some(bounds.x),
+        _ => None,
+    });
+    let track_x = calls.iter().find_map(|call| match call {
+        PaintCall::FillRect(bounds, _) if bounds.h == 2 => Some(bounds.x),
+        _ => None,
+    });
+
+    assert_eq!(text_x, Some(0));
+    assert!(track_x > Some(9));
 }
 
 #[test]
@@ -438,10 +535,10 @@ fn the_low_and_high_properties_stop_at_each_other() {
 
 #[test]
 fn it_draws_the_span_thumbs_and_values_as_in_the_mockup() {
-    let calls = painted(&sample().size(112, 24));
+    let calls = painted(&sample().size(118, 24));
 
-    assert!(calls.contains(&PaintCall::FillRect(Rect::new(26, 8, 50, 9), Color::BLACK)));
-    assert!(calls.contains(&PaintCall::FillRect(Rect::new(20, 3, 12, 18), Color::WHITE)));
+    assert!(calls.contains(&PaintCall::FillRect(Rect::new(29, 8, 50, 9), Color::BLACK)));
+    assert!(calls.contains(&PaintCall::FillRect(Rect::new(23, 3, 12, 18), Color::WHITE)));
 
     let labelled = painted(&sample().show_value(true));
 

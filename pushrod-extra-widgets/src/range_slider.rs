@@ -668,7 +668,8 @@ impl RangeSlider {
     }
 
     /// Returns where the track starts and how long it is.  The thumbs' centers travel over it,
-    /// so it is inset by half a thumb, and by the value text's room.
+    /// so it is inset by half a thumb, by the focus outline's margin (so the outline isn't
+    /// clipped at either end), and by the value text's room.
     fn track(&self) -> (i32, i32) {
         let reserved = self.text_width() as i32;
         // Right to left, the value text takes the room at the left end.
@@ -676,8 +677,8 @@ impl RangeSlider {
         let width = self.get_size().w.min(i32::MAX as u32) as i32;
 
         (
-            before + THUMB_WIDTH as i32 / 2,
-            (width - reserved - THUMB_WIDTH as i32).max(0),
+            before + THUMB_WIDTH as i32 / 2 + FOCUS_MARGIN,
+            (width - reserved - THUMB_WIDTH as i32 - 2 * FOCUS_MARGIN).max(0),
         )
     }
 
@@ -811,7 +812,12 @@ impl RangeSlider {
             unannounced: false,
         });
         self.set_invalidated(true);
-        self.follow(at.x, ctx);
+
+        // A press on a thumb only grabs it: a value doesn't survive the trip through whole
+        // pixels, so following the pointer now would change it.
+        if !on_thumb {
+            self.follow(at.x, ctx);
+        }
     }
 
     /// Moves what is being dragged to follow the pointer at the horizontal coordinate `x`.
@@ -881,15 +887,14 @@ impl RangeSlider {
             };
             let within = self.active == from;
 
-            // Leaving, the focus is reset, ready to come in again from the same side.
-            self.active = if within { to } else { from };
-            self.set_invalidated(true);
+            // Leaving keeps the thumb, so coming straight back the other way starts on it.
+            if within {
+                self.active = to;
+                self.set_invalidated(true);
+                return Propagation::Stop;
+            }
 
-            return if within {
-                Propagation::Stop
-            } else {
-                Propagation::Continue
-            };
+            return Propagation::Continue;
         }
 
         // Right to left, the values grow leftward.
