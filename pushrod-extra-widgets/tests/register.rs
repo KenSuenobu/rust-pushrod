@@ -171,6 +171,7 @@ fn register_adds_every_extra_widget() {
             "extra.sidebar",
             "extra.split_button",
             "extra.stepper",
+            "extra.task_dialog",
             "extra.time_field",
             "extra.token_field",
             "extra.tool_palette",

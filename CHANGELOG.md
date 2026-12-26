@@ -40,6 +40,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#266] `pushrod-extra-widgets` has a `Sidebar` that switches the pages of a stack [kenji]
 - [#267] `pushrod-extra-widgets` has an `InputDialog` that asks for one value [kenji]
 - [#268] `pushrod-extra-widgets` has a `ProgressDialog` for long tasks, with Cancel [kenji]
+- [#269] `pushrod-extra-widgets` has a `TaskDialog` with details and command choices [kenji]
 
 ### Changed
 

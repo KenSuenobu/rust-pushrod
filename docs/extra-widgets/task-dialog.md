@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Instruction, message, and copyable details
-- [ ] Check box state returned
-- [ ] Command choices with descriptions
-- [ ] Registered as `extra.task_dialog` with a page in the Pushrod Showcase (1.2)
+- [x] Instruction, message, and copyable details
+- [x] Check box state returned
+- [x] Command choices with descriptions
+- [x] Registered as `extra.task_dialog` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
