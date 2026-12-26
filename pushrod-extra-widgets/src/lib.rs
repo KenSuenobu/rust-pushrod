@@ -54,9 +54,11 @@
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
+//! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
+//! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
 
 #![warn(
@@ -78,6 +80,7 @@ pub mod command_palette;
 pub mod drag_value;
 pub mod drawer;
 pub mod log_view;
+pub mod menu_button;
 pub mod popover;
 pub mod property_grid;
 pub mod rich_text_view;
@@ -89,6 +92,7 @@ pub use command_palette::CommandPalette;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use log_view::LogView;
+pub use menu_button::{MenuButton, SplitButton};
 pub use popover::Popover;
 pub use property_grid::PropertyGrid;
 pub use rich_text_view::RichTextView;
@@ -100,6 +104,7 @@ use pushrod::action::Actions;
 use pushrod::error::Error;
 use pushrod::geometry::size;
 use pushrod::registry::WidgetRegistry;
+use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
 use tool_palette::{ToolLayout, ToolMode};
 
@@ -117,9 +122,11 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
+/// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
+/// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 ///
 /// # Arguments
@@ -218,6 +225,20 @@ pub fn register(registry: &mut WidgetRegistry) {
                 .timestamps(p.get_bool("timestamps").unwrap_or(false)),
         ))
     });
+    registry.register_with_events("extra.menu_button", menu_button::MENU_BUTTON_EVENTS, |p| {
+        let text = p.get_text("text").unwrap_or_default();
+
+        Ok(Box::new(MenuButton::new(text, Menu::new(""))))
+    });
+    registry.register_with_events(
+        "extra.split_button",
+        menu_button::SPLIT_BUTTON_EVENTS,
+        |p| {
+            let text = p.get_text("text").unwrap_or_default();
+
+            Ok(Box::new(SplitButton::new(text, Menu::new(""))))
+        },
+    );
     registry.register_with_events("extra.popover", popover::POPOVER_EVENTS, |p| {
         let popover =
             Popover::new(Box::new(Panel::new())).modal(p.get_bool("modal").unwrap_or(false));

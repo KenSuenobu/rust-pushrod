@@ -48,6 +48,7 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::log_view::LineActivated;
+use pushrod_extra_widgets::menu_button::MenuOpened;
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
 use pushrod_extra_widgets::property_grid::{
     PropertyBindRequested, PropertyChanged, PropertyRefused, format_value,
@@ -113,6 +114,10 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
             logged("PopoverClosed", closed.id, Some(closed.reason)),
             false,
         );
+    });
+
+    engine.on_custom::<MenuOpened, _>(|state, ui, _source, opened| {
+        event_log::record(state, ui, logged("MenuOpened", opened.id, None), false);
     });
 
     engine.on_custom::<DrawerCollapsed, _>(|state, ui, _source, collapsed| {

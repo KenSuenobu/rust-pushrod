@@ -607,7 +607,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 253 | ✅ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | — | Spin box |
 | 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | — | Combo box |
 | 255 | ✅ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | — | Extra widgets gallery example |
-| 256 | ⬜ [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) | 2.1 · `extra-widgets` | ? | M | Menu button and split button |
+| 256 | ✅ [#258](https://github.com/KenSuenobu/rust-pushrod/issues/258) | 2.1 · `extra-widgets` | ? | M | Menu button and split button |
 | 257 | ⬜ [#50](https://github.com/KenSuenobu/rust-pushrod/issues/50) | 2.2 · `extra-widgets` | ? | M | Segmented control |
 | 258 | ⬜ [#259](https://github.com/KenSuenobu/rust-pushrod/issues/259) | 2.3 · `extra-widgets` | ? | S | Stepper (up and down arrows) |
 | 259 | ⬜ [#127](https://github.com/KenSuenobu/rust-pushrod/issues/127) | 2.4 · `extra-widgets` | ? | M | Dial (rotary knob) |

@@ -51,10 +51,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Menu button opens its menu by click, Space, and Alt+Down
-- [ ] Split button: main part runs the default action, arrow part opens the menu
-- [ ] Menu items are actions with shortcuts and enabled state
-- [ ] Registered as `extra.menu_button` with a page in the Pushrod Showcase (1.2)
+- [x] Menu button opens its menu by click, Space, and Alt+Down
+- [x] Split button: main part runs the default action, arrow part opens the menu
+- [x] Menu items are actions with shortcuts and enabled state
+- [x] Registered as `extra.menu_button` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
