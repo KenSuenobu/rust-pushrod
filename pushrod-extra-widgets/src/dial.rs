@@ -719,7 +719,29 @@ impl Dial {
     /// * `steps` - How many; negative steps down.
     /// * `ctx` - Emits `ValueChanged`.
     fn step_by(&mut self, steps: i32, ctx: &mut EventCtx) {
-        self.move_to(self.value + f64::from(steps) * self.key_step(), ctx);
+        let mut target = self.value + f64::from(steps) * self.key_step();
+
+        // A wrapping dial goes round its steps, even when they don't divide the range.
+        if self.wrapping && self.span() > 0.0 {
+            target = self.min + (target - self.min).rem_euclid(self.key_turn());
+        }
+
+        self.move_to(target, ctx);
+    }
+
+    /// Returns how far the keys and wheel go to come round a wrapping dial: the range, rounded
+    /// up to a whole number of steps.
+    fn key_turn(&self) -> f64 {
+        if self.step > 0.0 {
+            // The allowance keeps a quotient such as 3.0000000001 from adding a step.
+            let turn = (self.span() / self.step - 1e-9).ceil().max(1.0) * self.step;
+
+            if turn.is_finite() {
+                return turn;
+            }
+        }
+
+        self.span()
     }
 
     /// Moves to a value from the keyboard or the wheel; a drag in progress goes on from there.
@@ -1139,8 +1161,10 @@ impl Widget for Dial {
                 Key::PageUp => self.step_by(PAGE_STEPS, ctx),
                 Key::PageDown => self.step_by(-PAGE_STEPS, ctx),
                 Key::Home => self.move_to(self.min, ctx),
-                // A wrapping dial's largest value is its smallest, so End stops a step short.
-                Key::End if self.wrapping => self.move_to(self.max - self.key_step(), ctx),
+                // A wrapping dial's largest value is its smallest, so End goes to the last step.
+                Key::End if self.wrapping => {
+                    self.move_to(self.min + self.key_turn() - self.key_step(), ctx);
+                }
                 Key::End => self.move_to(self.max, ctx),
                 _ => return Propagation::Continue,
             },

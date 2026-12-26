@@ -272,6 +272,30 @@ fn a_wrapping_dial_rolls_over_both_ways() {
 }
 
 #[test]
+fn a_wrapping_dial_visits_every_step_that_does_not_divide_the_range() {
+    let mut fixture = Fixture::new(Dial::new(0.0, 100.0).wrapping(true).step(30.0));
+
+    fixture.focus();
+    for (key, value) in [
+        (Key::Up, 30.0),
+        (Key::Up, 60.0),
+        (Key::Up, 90.0),
+        (Key::Up, 0.0),
+        (Key::Down, 90.0),
+        (Key::Home, 0.0),
+        (Key::End, 90.0),
+    ] {
+        fixture.key(key);
+        assert_eq!(fixture.value(), value, "{key:?}");
+    }
+
+    fixture.wheel(1);
+    assert_eq!(fixture.value(), 0.0);
+    fixture.wheel(-1);
+    assert_eq!(fixture.value(), 90.0);
+}
+
+#[test]
 fn keys_and_the_wheel_step_within_the_range() {
     let mut fixture = Fixture::new(Dial::new(0.0, 100.0).value(50.0).step(2.0));
 
