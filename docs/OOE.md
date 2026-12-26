@@ -603,7 +603,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 
 | # | Ticket | Code · area | Parallel | Effort | What and why |
 | --- | --- | --- | --- | --- | --- |
-| 252 | ⬜ [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | 5.9 · `pushrod` | ? | S | Stack layout (one child visible at a time) |
+| 252 | ✅ [#120](https://github.com/KenSuenobu/rust-pushrod/issues/120) | 5.9 · `pushrod` | ? | S | Stack layout (one child visible at a time) |
 | 253 | ✅ [#49](https://github.com/KenSuenobu/rust-pushrod/issues/49) | 4.2 · `pushrod` | ? | — | Spin box |
 | 254 | ✅ [#53](https://github.com/KenSuenobu/rust-pushrod/issues/53) | 4.6 · `pushrod` | ? | — | Combo box |
 | 255 | ✅ [#253](https://github.com/KenSuenobu/rust-pushrod/issues/253) | 1.2 · `extra-widgets` | ? | — | Extra widgets gallery example |
@@ -5172,8 +5172,8 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 
 **Show on video:**
 
-- [ ] Switching pages hides others and keeps their state
-- [ ] Size policy: largest or current
+- [x] Switching pages hides others and keeps their state
+- [x] Size policy: largest or current
 
 ### Step 253: Spin box
 

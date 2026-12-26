@@ -15,6 +15,7 @@ Layouts are optional and extensible. A container without a layout behaves exactl
 | [Row and Column](./row-and-column.md) | Children in a line, with spacing, margins, alignment, stretch, and `Spacer`: a column of fields, a row of buttons. |
 | [Form Layout](./form-layout.md) | "Label: field" rows with labels aligned to the widest label, stretching fields, full-width rows, and labels above fields when narrow. |
 | [Flow](./flow.md) | Children in rows that wrap when the width runs out: tag lists, icon views, wrapping toolbars. |
+| [Stack](./stack.md) | Children in the same area, one shown at a time: wizard steps, settings pages. |
 
 ## The pieces
 
@@ -23,8 +24,8 @@ Layouts are optional and extensible. A container without a layout behaves exactl
 | `SizeHint { min, preferred, max }` | What a widget reports: the smallest, wanted, and largest size. `UNBOUNDED` as a maximum means no limit. |
 | `LayoutParams { stretch, alignment, margin }` | What a child asks of its container: its share of extra space, how it sits in its slot (`Alignment` of `Align::Start`, `Center`, `End`, `Fill`; horizontally, `Align::Leading` and `Align::Trailing` are the same as `Start` and `End`), and the space around it (`Margin`). |
 | `LayoutDirection` | `Ltr`, `Rtl`, or `FromLocale` (the default). A right-to-left container mirrors what its layout placed; see [Right-to-left layout](../concepts/right-to-left.md). |
-| `ChildInfo { id, hint, params }` | What a layout is told about each visible child. |
-| `trait Layout` | `measure(children, available) -> SizeHint` and `arrange(children, bounds) -> Vec<Rect>`; optionally `focus_target(child)`, the widget a click on a child focuses (a form label's field), and `mirrors()`, whether a right-to-left container flips the rectangles (`true` by default). |
+| `ChildInfo { id, hint, params }` | What a layout is told about each visible child (each child, for a [Stack](./stack.md)). |
+| `trait Layout` | `measure(children, available) -> SizeHint` and `arrange(children, bounds) -> Vec<Rect>`; optionally `focus_target(child)`, the widget a click on a child focuses (a form label's field), `as_stack()`, the [Stack](./stack.md) of a layout that shows one child at a time, and `mirrors()`, whether a right-to-left container flips the rectangles (`true` by default). |
 
 `place_in_slot(slot, child)` applies a child's margin and alignment to a slot, so managers treat them the same way.
 
@@ -69,7 +70,7 @@ A widget with no hint of its own reports the size the application gave it (`set_
 
 ## Writing a layout
 
-This layout stacks its children in a column:
+This layout piles its children in a column:
 
 ```rust checked
 use pushrod::cache::WidgetCache;
@@ -78,9 +79,9 @@ use pushrod::layout::{ChildInfo, Layout, SizeHint};
 use pushrod::root_widget::RootWidget;
 
 #[derive(Debug)]
-struct Stack;
+struct Pile;
 
-impl Layout for Stack {
+impl Layout for Pile {
     fn measure(&self, children: &[ChildInfo], _available: Size) -> SizeHint {
         let w = children.iter().map(|c| c.hint.preferred.w).max().unwrap_or(0);
         let h = children.iter().map(|c| c.hint.preferred.h).sum();
@@ -111,7 +112,7 @@ fn main() {
     let first = cache.add_child(0, Box::new(RootWidget::new(size(40, 10))));
     let second = cache.add_child(0, Box::new(RootWidget::new(size(40, 20))));
 
-    cache.get_mut(0).unwrap().set_layout(Box::new(Stack));
+    cache.get_mut(0).unwrap().set_layout(Box::new(Pile));
 
     // The next frame measures and arranges; `draw_loop` does it before painting.
     let mut backend = pushrod::backend::headless::HeadlessBackend::new(size(100, 100));
@@ -125,7 +126,7 @@ fn main() {
 
 Rules for a layout:
 
-- It receives **visible children only**, and must return **one rectangle per child**, in the same order, relative to the container's upper left-hand corner. A missing rectangle leaves its child where it is.
+- It receives **visible children only** (a [Stack](./stack.md), or a layout that returns one from `as_stack`, receives the hidden ones too), and must return **one rectangle per child**, in the same order, relative to the container's upper left-hand corner. A missing rectangle leaves its child where it is.
 - It must be a **pure function** of its arguments, since layout can run any number of times.
 - It never paints; the engine repaints only the widgets whose size changed.
 - It works **left to right**; the cache mirrors its rectangles in a right-to-left container.

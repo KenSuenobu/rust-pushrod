@@ -2081,6 +2081,8 @@ Each image shows the widget step by step, drawn in Pushrod's current style; blue
 
 ### 5.9 (#120): Stack layout (one child visible at a time)
 
+**Status:** done (#120). `pushrod::layout::Stack` puts a container's children in one area and shows one; `WidgetCache::set_current` and `current` switch and read the page, `Stack::size_to` chooses `StackSize::Largest` or `Current`, and `PageChanged { container, index }` is emitted. Docs: `pushrod-docs/docs/layouts/stack.md`; tests in `tests/stack_layout.rs`; example `wizard`. The tab view keeps its own page switching.
+
 **Problem Statement.** Tab views, wizards, and settings pages switch between pages in the same space.
 
 **Solution / Scope.** `Stack` sized to its largest child (or the current one), showing one child; `set_current(index)` hides the others. Used by the tab view (4.4 (#51)).

@@ -158,14 +158,16 @@ impl WidgetCache {
     ///
     /// * `backend` - Supplies the painter that measures text.
     pub(super) fn run_layout(&mut self, backend: &mut dyn Backend) {
-        let seeds: Vec<WidgetId> = (0..self.cache.len() as WidgetId)
-            .filter(|id| self.cache[*id as usize].core().layout_dirty())
-            .collect();
-
-        if seeds.is_empty() {
+        if !self.cache.iter().any(|w| w.core().layout_dirty()) {
             return;
         }
 
+        // Hiding a stack's pages flags them, so it comes before the seeds are collected.
+        self.sync_stacks();
+
+        let seeds: Vec<WidgetId> = (0..self.cache.len() as WidgetId)
+            .filter(|id| self.cache[*id as usize].core().layout_dirty())
+            .collect();
         let adjust = self.paint_adjust();
 
         backend.measure(&mut |p| adjust.run(p, |p| self.layout_pass(&seeds, p)));
@@ -354,7 +356,8 @@ impl WidgetCache {
         widget.child_area().unwrap_or(widget.get_size())
     }
 
-    /// Collects what a container's layout needs to know about its visible children.  A child
+    /// Collects what a container's layout needs to know about its visible children (all of
+    /// them for a [`Stack`](crate::layout::Stack)).  A child
     /// that is itself a container with a layout reports what its layout measures, or, while it
     /// has no visible children, its own size hint.
     ///
@@ -365,15 +368,17 @@ impl WidgetCache {
     ///
     /// # Returns
     ///
-    /// One [`ChildInfo`] per visible child, in order.
+    /// One [`ChildInfo`] per child the layout is told about, in order.
     fn child_infos(&mut self, container: WidgetId, p: &mut dyn Painter) -> Vec<ChildInfo> {
         let children = self.children[container as usize].clone();
+        // A stack is told about its hidden pages: it may have to make room for them.
+        let stacked = self.stack(container).is_some();
         let mut infos = Vec::with_capacity(children.len());
 
         for id in children {
             // The tooltip box and the active drag image float by the pointer; no layout places
             // them.
-            if self.cache[id as usize].is_hidden()
+            if (!stacked && self.cache[id as usize].is_hidden())
                 || Some(id) == self.tooltip_box()
                 || Some(id) == self.active_drag_image()
             {

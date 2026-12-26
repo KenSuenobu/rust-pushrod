@@ -33,6 +33,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#959] Chassis in the browser keeps your projects, and gives and takes them as zips [kenji]
 - [#960] Chassis in the browser copies and pastes with other programs, and adds dropped files [kenji]
 - [#962] Try Chassis: one link opens Chassis in the browser with a sample project [kenji]
+- [#120] A `Stack` layout shows one child of a container at a time, for wizards and settings pages [kenji]
 
 ### Changed
 
