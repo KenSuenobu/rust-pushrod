@@ -25,6 +25,7 @@ pub mod menu_button;
 pub mod popover;
 pub mod property_grid;
 pub mod rich_text_view;
+pub mod segmented_control;
 pub mod tool_palette;
 
 use pushrod::geometry::Size;
@@ -51,6 +52,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(log_view::LogViewPage);
     registry.register(menu_button::MenuButtonPage);
     registry.register(rich_text_view::RichTextViewPage);
+    registry.register(segmented_control::SegmentedControlPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

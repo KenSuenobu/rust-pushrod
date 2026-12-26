@@ -54,6 +54,7 @@ use pushrod_extra_widgets::property_grid::{
     PropertyBindRequested, PropertyChanged, PropertyRefused, format_value,
 };
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
+use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -118,6 +119,19 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
 
     engine.on_custom::<MenuOpened, _>(|state, ui, _source, opened| {
         event_log::record(state, ui, logged("MenuOpened", opened.id, None), false);
+    });
+
+    engine.on_custom::<SegmentSelected, _>(|state, ui, _source, selected| {
+        let mut entry = logged("SegmentSelected", selected.id, None);
+
+        entry.payload = format!("index: {}", selected.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<SegmentToggled, _>(|state, ui, _source, toggled| {
+        let mut entry = logged("SegmentToggled", toggled.id, None);
+
+        entry.payload = format!("index: {}, on: {}", toggled.index, toggled.on);
+        event_log::record(state, ui, entry, false);
     });
 
     engine.on_custom::<DrawerCollapsed, _>(|state, ui, _source, collapsed| {

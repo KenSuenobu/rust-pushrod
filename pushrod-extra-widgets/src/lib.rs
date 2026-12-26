@@ -58,6 +58,7 @@
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
+//! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
 
@@ -84,6 +85,7 @@ pub mod menu_button;
 pub mod popover;
 pub mod property_grid;
 pub mod rich_text_view;
+pub mod segmented_control;
 pub mod tool_palette;
 
 pub use breadcrumb_bar::BreadcrumbBar;
@@ -96,6 +98,7 @@ pub use menu_button::{MenuButton, SplitButton};
 pub use popover::Popover;
 pub use property_grid::PropertyGrid;
 pub use rich_text_view::RichTextView;
+pub use segmented_control::SegmentedControl;
 pub use tool_palette::ToolPalette;
 
 use canvas_view::CanvasGrid;
@@ -106,6 +109,7 @@ use pushrod::geometry::size;
 use pushrod::registry::WidgetRegistry;
 use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
+use segmented_control::{Segment, SegmentMode};
 use tool_palette::{ToolLayout, ToolMode};
 
 /// Registers every extra widget with a registry, under the `extra.` type-name prefix, so form
@@ -126,6 +130,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
+/// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 ///
@@ -225,6 +230,23 @@ pub fn register(registry: &mut WidgetRegistry) {
                 .timestamps(p.get_bool("timestamps").unwrap_or(false)),
         ))
     });
+    registry.register_with_events(
+        "extra.segmented_control",
+        segmented_control::SEGMENTED_CONTROL_EVENTS,
+        |p| {
+            let mode = match p.get_text("mode") {
+                Some(name) => SegmentMode::from_name(name)
+                    .ok_or_else(|| Error::property("mode", "must be one or many"))?,
+                None => SegmentMode::One,
+            };
+            let segments = p.get_text("segments").unwrap_or_default();
+
+            Ok(Box::new(
+                SegmentedControl::new(mode, segments.lines().map(Segment::new))
+                    .fit_labels(p.get_bool("fit_labels").unwrap_or(false)),
+            ))
+        },
+    );
     registry.register_with_events("extra.menu_button", menu_button::MENU_BUTTON_EVENTS, |p| {
         let text = p.get_text("text").unwrap_or_default();
 

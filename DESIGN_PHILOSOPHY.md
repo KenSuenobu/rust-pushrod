@@ -232,7 +232,7 @@ widget adds its row here when it is added.
 | [Rich text view (formatted, read-only)](docs/extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
 | [Rule editor (query builder)](docs/extra-widgets/rule-editor.md) | Planned | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |
 | [Ruler](docs/extra-widgets/ruler.md) | Planned | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |
-| [Segmented control](docs/extra-widgets/segmented-control.md) | Planned | macOS NSSegmentedControl, GTK linked button boxes and GtkStackSwitcher, Qt exclusive QButtonGroup of tool buttons, Delphi TButtonGroup. |
+| [Segmented control](docs/extra-widgets/segmented-control.md) | Shipped | macOS NSSegmentedControl, GTK linked button boxes and GtkStackSwitcher, Qt exclusive QButtonGroup of tool buttons, Delphi TButtonGroup. |
 | [Settings dialog](docs/extra-widgets/settings-dialog.md) | Planned | KDE KPageDialog and KConfigDialog, libadwaita's preferences dialog, Windows property sheets, macOS Settings windows. |
 | [Shortcut field (key combination recorder)](docs/extra-widgets/shortcut-field.md) | Planned | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |
 | [Keyboard shortcuts editor](docs/extra-widgets/shortcuts-editor.md) | Planned | KDE KShortcutsEditor, the Qt Creator and GTK keyboard shortcut settings, macOS keyboard shortcut preferences. |

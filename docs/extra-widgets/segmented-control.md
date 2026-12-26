@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] One and Many modes
-- [ ] Per-segment disabled state, text, and icons
-- [ ] Keyboard navigation and selection
-- [ ] Registered as `extra.segmented_control` with a page in the Pushrod Showcase (1.2)
+- [x] One and Many modes
+- [x] Per-segment disabled state, text, and icons
+- [x] Keyboard navigation and selection
+- [x] Registered as `extra.segmented_control` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
