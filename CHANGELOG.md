@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-25
+
 ### Added
 
 - [#322] Chassis's assistant checks, confirmations, and limits are settings with safe defaults, which a project's `assistant.toml` can only tighten [kenji]

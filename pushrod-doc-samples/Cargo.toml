@@ -1,6 +1,6 @@
 [package]
 name = "pushrod-doc-samples"
-version = "0.0.132"
+version = "0.0.133"
 description = "Compiles the documentation samples marked `rust checked` so they cannot go stale"
 edition.workspace = true
 rust-version.workspace = true
@@ -14,13 +14,13 @@ name = "pushrod_doc_samples"
 path = "src/lib.rs"
 
 [dependencies]
-pushrod = { path = "..", version = "1.1.0" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.0" }
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.0" }
-pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.12" }
+pushrod = { path = "..", version = "1.1.1" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.1" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.1" }
+pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.13" }
 pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }
 pushrod-derive = { path = "../pushrod-derive", version = "0.1.2" }
-chassis-code-editor = { path = "../chassis-code-editor", version = "0.1.10" }
+chassis-code-editor = { path = "../chassis-code-editor", version = "0.1.11" }
 # The code editor page registers a language with the Rust grammar.
 tree-sitter-rust = "0.24"
 

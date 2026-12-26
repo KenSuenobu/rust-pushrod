@@ -27,10 +27,10 @@ syn = { version = "2.0.81", features = ["full"] }
 
 # The generated code uses the run time in `pushrod_widgets::struct_form`.
 [dev-dependencies]
-pushrod = { path = "..", version = "1.1.0" }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.0" }
+pushrod = { path = "..", version = "1.1.1" }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.1" }
 # The example opens a window.
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.0" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.1" }
 
 [[example]]
 name = "derive_form"
