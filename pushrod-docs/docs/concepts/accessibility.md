@@ -23,6 +23,7 @@ Pushrod draws every control itself, so the operating system cannot see a button 
 | `selection` | The caret and selection of a text field, in characters. |
 | `actions` | `CLICK`, `FOCUS`, `SET_VALUE`, `SET_TEXT`. |
 | `disabled` | Set for disabled widgets. |
+| `announced` | The name (or value) is read aloud when the widget appears or its text changes, without the focus moving. For short messages such as a [toast](../extra-widgets/toasts.md); set it with `with_announced(true)`. |
 
 The default implementation is a `Generic` node named by the tooltip, with the checked state of a toggle and `FOCUS` when the widget is focusable. Every standard widget overrides it. A custom widget builds on the defaults:
 

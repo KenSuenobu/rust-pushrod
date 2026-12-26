@@ -2,10 +2,12 @@
 // `cargo test -p pushrod-widgets --features accesskit`.  Sample text is fictional.
 #![cfg(feature = "accesskit")]
 
-use accesskit::{Action, ActionData, ActionRequest, Role, TreeId};
-use pushrod::accessibility::{AccessAction, from_request, node_id};
+use accesskit::{Action, ActionData, ActionRequest, Live, Role, TreeId};
+use pushrod::accessibility::{AccessAction, AccessInfo, from_request, node_id};
 use pushrod::engine::Engine;
-use pushrod::geometry::size;
+use pushrod::geometry::{point, size};
+use pushrod::paint::Painter;
+use pushrod::widget::{Widget, WidgetCore};
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::text_field::TextField;
 
@@ -100,6 +102,55 @@ fn a_text_field_carries_a_text_run_and_selection() {
         "héllo".len()
     );
     assert_eq!(selection.focus.character_index, 5);
+}
+
+/// A widget whose text is announced.
+#[derive(Debug)]
+struct Notice(WidgetCore);
+
+impl Widget for Notice {
+    fn core(&self) -> &WidgetCore {
+        &self.0
+    }
+
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.0
+    }
+
+    fn paint(&self, _p: &mut dyn Painter) {}
+
+    fn accessibility(&self) -> AccessInfo {
+        AccessInfo::new(pushrod::accessibility::Role::Label)
+            .with_name("Saved")
+            .with_announced(true)
+    }
+}
+
+#[test]
+fn an_announced_widget_is_a_polite_live_region_with_a_value() {
+    let mut engine: Engine = Engine::new(size(300, 200), 30);
+    let notice = engine.add_widget(Notice(WidgetCore::new(point(10, 10), size(80, 20))));
+    let check = engine.add_widget(CheckBox::new("Agree").at(10, 40));
+
+    engine.set_accessibility_active(true);
+
+    let update = engine
+        .accessibility_update()
+        .expect("update")
+        .to_accesskit();
+    let node = |id| {
+        update
+            .nodes
+            .iter()
+            .find(|(n, _)| *n == node_id(id))
+            .map(|(_, node)| node)
+            .expect("node")
+    };
+
+    assert_eq!(node(notice).live(), Some(Live::Polite));
+    assert_eq!(node(notice).label(), Some("Saved"));
+    assert_eq!(node(notice).value(), Some("Saved"));
+    assert_eq!(node(check).live(), None);
 }
 
 #[test]
