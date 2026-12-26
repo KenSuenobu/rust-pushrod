@@ -46,6 +46,8 @@
 
       body {
         margin: 0;
+        /* As wide as the frame in a narrow window, so the header can stay in sight sideways. */
+        min-width: min-content;
         padding: var(--gap);
         background: var(--page);
         color: var(--ink);
@@ -57,13 +59,18 @@
       .header {
         position: sticky;
         top: 0;
-        left: 0;
+        left: var(--gap);
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--gap);
         padding: var(--gap) 0;
         background: var(--page);
+      }
+
+      /* Only the frame is wider than a narrow window: the rest wraps to fit it. */
+      body > :not(.frame) {
+        max-width: calc(100vw - 6 * var(--gap));
       }
 
       .heading {
@@ -230,13 +237,15 @@
       var statusLine = document.getElementById("status");
       var chassisCanvas = document.getElementById("canvas");
       var loadingBar = document.getElementById("loading");
+      // The status says why Chassis isn't here yet, which the download's progress must not replace.
+      var held = false;
 
       // What loading.js shows while the program is on its way.
       var loadingPage = {
         progress: function (part, text) {
           loadingBar.setAttribute("aria-valuenow", Math.round(part * 100));
           document.getElementById("loaded").style.width = part * 100 + "%";
-          statusLine.textContent = text;
+          if (!held) { statusLine.textContent = text; }
         },
         loaded: function () { loadingBar.hidden = true; },
         failed: function (error) {
@@ -272,7 +281,10 @@
         preRun: [function () {
           chassisPage.start(Module, {
             kept: function (text) { keptLine.textContent = text; },
-            waiting: function (text) { statusLine.textContent = text; }
+            waiting: function (text) {
+              held = true;
+              statusLine.textContent = text;
+            }
           });
           chassisBrowser.start(Module);
         }],

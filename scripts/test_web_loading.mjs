@@ -135,6 +135,30 @@ test("the page has the hint, the loading bar, the phone's picture, and Install i
   assert.match(page, /sizes\.js[\s\S]*loading\.js[\s\S]*instantiateWasm[\s\S]*chassisLoading\.start/);
 });
 
+test("the download's progress leaves the reason for waiting in sight", () => {
+  const element = () => ({ style: {}, setAttribute() {}, addEventListener() {}, textContent: "" });
+  const elements = {};
+  let waiting;
+  let view;
+  const context = {
+    document: { getElementById: (id) => (elements[id] ??= element()) },
+    window: { addEventListener() {} },
+    chassisSizes: {},
+    chassisLoading: { instantiate: (sizes, page) => { view = page; } },
+    chassisPage: { start: (module, page) => { waiting = page.waiting; } },
+    chassisBrowser: { start() {} },
+  };
+  const script = read("chassis/web/index.html").match(/<script>\s*\/\/ Emscripten reads[\s\S]*?<\/script>/)[0];
+
+  runInNewContext(`${script.slice("<script>".length, -"</script>".length)}\nthis.module = Module;`, context);
+  context.module.preRun[0]();
+  view.progress(0.25, "Loading Chassis: 1.0 of 4.0 MB");
+  assert.equal(elements.status.textContent, "Loading Chassis: 1.0 of 4.0 MB");
+  waiting("Chassis is open in another tab.");
+  view.progress(0.5, "Loading Chassis: 2.0 of 4.0 MB");
+  assert.equal(elements.status.textContent, "Chassis is open in another tab.");
+});
+
 test("the build gathers everything the page asks for", () => {
   const build = read("scripts/build_web_chassis.sh");
 
