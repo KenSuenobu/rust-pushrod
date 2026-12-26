@@ -51,6 +51,7 @@
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`Calendar`] | `extra.calendar` | [`calendar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
+//! | [`CheckList`] | `extra.check_list` | [`check_list`] |
 //! | [`ColorPicker`] | `extra.color_picker` | [`color_picker`] |
 //! | [`ColorWell`] | `extra.color_well` | [`color_picker`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
@@ -93,6 +94,7 @@
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
+pub mod check_list;
 pub mod color_picker;
 pub mod command_palette;
 pub mod date_picker;
@@ -118,6 +120,7 @@ pub mod tree_view;
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
 pub use canvas_view::CanvasView;
+pub use check_list::CheckList;
 pub use color_picker::{ColorPicker, ColorWell};
 pub use command_palette::CommandPalette;
 pub use date_picker::DatePicker;
@@ -151,6 +154,7 @@ use pushrod::font::Font;
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
+use pushrod_widgets::list_view::VecModel;
 use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::table_view::{DEFAULT_COLUMN_WIDTH, TableColumn, column_titles};
@@ -169,6 +173,7 @@ use tree_view::VecTree;
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
+/// | `extra.check_list` | [`CheckList::new`] with a [`VecModel`] | `items` (text, one row per line), `header` (text; none by default) |
 /// | `extra.color_picker` | [`ColorPicker::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
 /// | `extra.color_well` | [`ColorWell::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
@@ -210,6 +215,14 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(Box::new(calendar))
+    });
+    registry.register_with_events("extra.check_list", check_list::CHECK_LIST_EVENTS, |p| {
+        let items = p.get_text("items").unwrap_or_default();
+        let header = p.get_text("header").unwrap_or_default();
+
+        Ok(Box::new(
+            CheckList::new(VecModel::new(items.lines())).header(header),
+        ))
     });
     registry.register_with_events("extra.date_picker", date_picker::DATE_PICKER_EVENTS, |p| {
         let mut picker = DatePicker::new();

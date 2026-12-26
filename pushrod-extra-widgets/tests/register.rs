@@ -22,10 +22,11 @@ use pushrod::engine::Engine;
 use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
 use pushrod::geometry::size;
 use pushrod::properties::Property as LiveProperty;
-use pushrod::registry::{Properties, WidgetRegistry};
+use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
@@ -138,6 +139,7 @@ fn register_adds_every_extra_widget() {
             "extra.breadcrumb_bar",
             "extra.calendar",
             "extra.canvas_view",
+            "extra.check_list",
             "extra.color_picker",
             "extra.color_well",
             "extra.command_palette",
@@ -963,5 +965,36 @@ fn a_registered_path_field_takes_its_kind_and_path() {
                 &Properties::new().with_text("kind", "socket")
             )
             .is_err()
+    );
+}
+
+#[test]
+fn a_registered_check_list_takes_its_items_and_header() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.check_list",
+            &Properties::new()
+                .with_text("items", "Documents\nPictures")
+                .with_text("header", "Include all"),
+        )
+        .unwrap();
+    let list = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<CheckList>()
+        .unwrap();
+    let header = list
+        .properties()
+        .into_iter()
+        .find(|p| p.name == "header")
+        .unwrap();
+
+    assert!(matches!(header.value, PropertyValue::Text(ref t) if t == "Include all"));
+    assert!(!list.is_checked(1));
+    assert_eq!(
+        registry.default_event("extra.check_list").map(|e| e.name),
+        Some("CheckChanged")
     );
 }

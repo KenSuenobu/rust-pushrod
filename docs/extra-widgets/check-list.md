@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Check state independent of selection
-- [ ] Space toggles the selected rows
-- [ ] Check-all header with mixed state
-- [ ] Registered as `extra.check_list` with a page in the Pushrod Showcase (1.2)
+- [x] Check state independent of selection
+- [x] Space toggles the selected rows
+- [x] Check-all header with mixed state
+- [x] Registered as `extra.check_list` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

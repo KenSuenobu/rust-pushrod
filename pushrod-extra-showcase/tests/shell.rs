@@ -33,6 +33,7 @@ use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::color_picker::{ColorPicker, ColorWell};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::date_picker::DatePicker;
@@ -1874,4 +1875,29 @@ fn the_tree_view_page_expands_a_folder_and_reports_it() {
 
     click_at(&mut engine, &mut state, point(origin.x + 10, origin.y + 31));
     assert_eq!(text(&mut engine, status), "Expanded: 2");
+}
+
+#[test]
+fn the_check_list_page_checks_all_and_reports_it() {
+    let (mut engine, mut state) = start_on("Check List");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let lists: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<CheckList>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(lists.len(), 2);
+
+    // The header's check box, mixed to start with.
+    let origin = engine.widgets().absolute_origin(lists[0]);
+
+    click_at(&mut engine, &mut state, point(origin.x + 12, origin.y + 10));
+
+    let folders = engine.widgets().get_as::<CheckList>(lists[0]).unwrap();
+
+    assert_eq!(folders.checked_rows(), [0, 1, 2, 3, 4]);
+    assert_eq!(text(&mut engine, status), "Row 5 checked; 5 checked.");
 }
