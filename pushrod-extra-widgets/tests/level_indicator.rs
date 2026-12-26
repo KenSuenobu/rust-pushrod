@@ -18,6 +18,7 @@
 
 use std::time::Instant;
 
+use pushrod::accessibility::{AccessActions, Role};
 use pushrod::backend::headless::{HeadlessBackend, PaintCall, RecordingPainter};
 use pushrod::color::Color;
 use pushrod::engine::Engine;
@@ -231,6 +232,17 @@ fn text_goes_below_inside_or_beside() {
 
     assert!(area.y >= 3 && area.y + area.h as i32 <= 21, "{area:?}");
 
+    // The plate keeps off the end of the fill: right of a low level, left of a high one.
+    let plated = |used: f64| {
+        let indicator = disk(used).text("GB").text_placement(TextPlacement::Inside);
+
+        text_area(&indicator).unwrap()
+    };
+    let (low, high) = (plated(10.0), plated(96.0));
+
+    assert_eq!(low.x + low.w as i32, 201);
+    assert_eq!(high.x, 5);
+
     let beside = disk(45.0)
         .text("45 GB")
         .text_placement(TextPlacement::Beside)
@@ -391,4 +403,18 @@ fn properties_read_and_set_the_indicator() {
             .set_property("segments", &PropertyValue::Text("5".into()))
             .is_err()
     );
+}
+
+#[test]
+fn a_screen_reader_hears_the_level_and_can_set_only_an_editable_one() {
+    let shown = disk(45.0).accessibility();
+
+    assert_eq!(shown.role, Role::ProgressIndicator);
+    assert!(!shown.actions.contains(AccessActions::SET_VALUE));
+
+    let edited = disk(45.0).text("45 GB").editable(true).accessibility();
+
+    assert_eq!(edited.role, Role::Slider);
+    assert!(edited.actions.contains(AccessActions::SET_VALUE));
+    assert_eq!(edited.value.as_deref(), Some("45 GB"));
 }

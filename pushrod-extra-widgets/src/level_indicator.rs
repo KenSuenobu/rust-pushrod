@@ -166,7 +166,9 @@ pub enum TextPlacement {
     /// Under the bar, at its left.
     #[default]
     Below,
-    /// Centered in the bar, on a plate so that it reads over any fill.
+    /// In the bar, on a plate so that it reads over any fill.  The plate is at the right end of
+    /// the bar, or at the left end when the fill reaches too far for that.  Text wider than about
+    /// half the bar can still hide where the fill ends.
     Inside,
     /// Right of the bar, which gives up 118 pixels for it.
     Beside,
@@ -805,12 +807,14 @@ impl LevelIndicator {
                     .text_width(&style, &self.text)
                     .saturating_add(4)
                     .min(track.w);
-                let plate = Rect::new(
-                    track.x + (track.w - width) as i32 / 2,
-                    track.y,
-                    width,
-                    track.h,
-                );
+                // Keep the plate off the end of the fill, which is what shows the level.
+                let filled = Self::pixels(track.w, self.fraction(self.value));
+                let offset = if track.w - width >= filled {
+                    track.w - width
+                } else {
+                    0
+                };
+                let plate = Rect::new(track.x + offset as i32, track.y, width, track.h);
 
                 p.fill_rect(plate, paper);
                 (plate, TextJustify::Center)

@@ -79,7 +79,7 @@ pub fn strength() -> LevelIndicator {
 
 ## Text
 
-Text goes below the bar, centered inside it on a small plate so that it reads over any fill, or beside it. Beside, the bar gives up 118 pixels of the width, so stacked indicators line up; make the widget wider to keep the bar long. Text too long for its place is cut short.
+Text goes below the bar, inside it, or beside it. Inside, it sits on a small plate so that it reads over any fill: at the right end of the bar, or at the left end when the fill reaches too far for that. Text wider than about half the bar can still hide where the fill ends. Beside, the bar gives up 118 pixels of the width, so stacked indicators line up; make the widget wider to keep the bar long. Text too long for its place is cut short.
 
 ## Mouse and keyboard
 
