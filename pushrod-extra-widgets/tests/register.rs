@@ -30,6 +30,7 @@ use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::path_field::PathField;
@@ -148,6 +149,7 @@ fn register_adds_every_extra_widget() {
             "extra.dial",
             "extra.drag_value",
             "extra.drawer",
+            "extra.editable_list",
             "extra.font_button",
             "extra.font_chooser",
             "extra.level_indicator",
@@ -996,5 +998,38 @@ fn a_registered_check_list_takes_its_items_and_header() {
     assert_eq!(
         registry.default_event("extra.check_list").map(|e| e.name),
         Some("CheckChanged")
+    );
+}
+
+#[test]
+fn a_registered_editable_list_takes_its_items_and_unique() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.editable_list",
+            &Properties::new()
+                .with_text("items", "/usr/share/fonts\n/opt/fonts")
+                .with_bool("unique", true),
+        )
+        .unwrap();
+    let list = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<EditableList>()
+        .unwrap();
+    let unique = list
+        .properties()
+        .into_iter()
+        .find(|p| p.name == "unique")
+        .unwrap();
+
+    assert!(matches!(unique.value, PropertyValue::Bool(true)));
+    assert_eq!(list.items(), ["/usr/share/fonts", "/opt/fonts"]);
+    assert_eq!(
+        registry
+            .default_event("extra.editable_list")
+            .map(|e| e.name),
+        Some("ItemsChanged")
     );
 }

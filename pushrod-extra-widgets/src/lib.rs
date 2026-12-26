@@ -60,6 +60,7 @@
 //! | [`Dial`] | `extra.dial` | [`dial`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
+//! | [`EditableList`] | `extra.editable_list` | [`editable_list`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
@@ -101,6 +102,7 @@ pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod editable_list;
 pub mod font_chooser;
 pub mod level_indicator;
 pub mod log_view;
@@ -127,6 +129,7 @@ pub use date_picker::DatePicker;
 pub use dial::Dial;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
+pub use editable_list::EditableList;
 pub use font_chooser::{FontButton, FontChooser};
 pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
@@ -182,6 +185,7 @@ use tree_view::VecTree;
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
+/// | `extra.editable_list` | [`EditableList::new`] | `items` (text, one item per line), `unique` (bool, default `false`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
@@ -224,6 +228,16 @@ pub fn register(registry: &mut WidgetRegistry) {
             CheckList::new(VecModel::new(items.lines())).header(header),
         ))
     });
+    registry.register_with_events(
+        "extra.editable_list",
+        editable_list::EDITABLE_LIST_EVENTS,
+        |p| {
+            let items = p.get_text("items").unwrap_or_default();
+            let unique = p.get_bool("unique").unwrap_or(false);
+
+            Ok(Box::new(EditableList::new(items.lines()).unique(unique)))
+        },
+    );
     registry.register_with_events("extra.date_picker", date_picker::DATE_PICKER_EVENTS, |p| {
         let mut picker = DatePicker::new();
 

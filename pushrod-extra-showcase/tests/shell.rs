@@ -40,6 +40,7 @@ use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
@@ -1900,4 +1901,38 @@ fn the_check_list_page_checks_all_and_reports_it() {
 
     assert_eq!(folders.checked_rows(), [0, 1, 2, 3, 4]);
     assert_eq!(text(&mut engine, status), "Row 5 checked; 5 checked.");
+}
+
+#[test]
+fn the_editable_list_page_removes_an_item_and_reports_it() {
+    let (mut engine, mut state) = start_on("Editable List");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let lists: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<EditableList>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(lists.len(), 2);
+
+    // The first row, then the `-` button.
+    let origin = engine.widgets().absolute_origin(lists[0]);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 100, origin.y + 11),
+    );
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 38, origin.y + 113),
+    );
+
+    let folders = engine.widgets().get_as::<EditableList>(lists[0]).unwrap();
+
+    assert_eq!(folders.items(), ["/home/user/fonts"]);
+    assert_eq!(text(&mut engine, status), "Items: /home/user/fonts");
 }

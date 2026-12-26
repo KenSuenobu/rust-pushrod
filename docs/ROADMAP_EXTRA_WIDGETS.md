@@ -1364,6 +1364,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/editable-list.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#264). `pushrod-extra-widgets/src/editable_list.rs`: `EditableList::new(items)` with `.validate`, `.unique`, `.at`, and `.size`, plus `items` and `set_items`; parts `list` (`ListView`), `add`, `remove`, `up`, `down` (`GlyphButton`), `editor` (`TextField`), and `mark`; posts `ItemsChanged { id }` (`on_items_change`, `EditableListCallbacks`); registered as `extra.editable_list` (`items`, `unique`). Showcase: the Editable List page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/editable_list.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/editable-list.md`.
+
 ### 4.8: Dual list (list builder)
 
 *Issue [#278](https://github.com/KenSuenobu/rust-pushrod/issues/278)* · *Extra widgets 3: specialized views and assistants*
