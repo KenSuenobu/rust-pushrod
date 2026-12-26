@@ -53,6 +53,7 @@ use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverO
 use pushrod_extra_widgets::property_grid::{
     PropertyBindRequested, PropertyChanged, PropertyRefused, format_value,
 };
+use pushrod_extra_widgets::range_slider::RangeChanged;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
@@ -231,6 +232,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("LinkActivated", activated.id, None);
 
         entry.payload = format!("url: {}", activated.url);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<RangeChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("RangeChanged", changed.id, None);
+
+        entry.payload = format!("low: {}, high: {}", changed.low, changed.high);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {

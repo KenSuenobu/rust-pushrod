@@ -29,6 +29,7 @@ use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPla
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
+use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::stepper::Stepper;
@@ -137,6 +138,7 @@ fn register_adds_every_extra_widget() {
             "extra.menu_button",
             "extra.popover",
             "extra.property_grid",
+            "extra.range_slider",
             "extra.rich_text_view",
             "extra.segmented_control",
             "extra.split_button",
@@ -635,4 +637,37 @@ fn a_registered_dial_takes_its_range_step_value_and_look() {
     assert_eq!(dial.get_notches(), 8);
     assert!(dial.shows_value());
     assert_eq!(dial.get_prefix(), "Angle");
+}
+
+#[test]
+fn a_registered_range_slider_takes_its_range_values_gap_and_look() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.range_slider",
+            &Properties::new()
+                .with_float("min", 10.0)
+                .with_float("max", 50.0)
+                .with_float("low", 20.0)
+                .with_float("high", 22.0)
+                .with_float("step", 1.0)
+                .with_float("min_gap", 5.0)
+                .with_float("ticks", 10.0)
+                .with_bool("show_value", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let slider = widget.downcast_ref::<RangeSlider>().unwrap();
+
+    assert_eq!(slider.range(), (10.0, 50.0));
+    assert_eq!(slider.get_values(), (20.0, 25.0));
+    assert_eq!(slider.get_step(), 1.0);
+    assert_eq!(slider.get_min_gap(), 5.0);
+    assert_eq!(
+        registry.default_event("extra.range_slider").map(|e| e.name),
+        Some("RangeChanged")
+    );
 }

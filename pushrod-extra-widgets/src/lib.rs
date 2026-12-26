@@ -59,6 +59,7 @@
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
+//! | [`RangeSlider`] | `extra.range_slider` | [`range_slider`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
@@ -89,6 +90,7 @@ pub mod log_view;
 pub mod menu_button;
 pub mod popover;
 pub mod property_grid;
+pub mod range_slider;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod stepper;
@@ -105,6 +107,7 @@ pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
 pub use popover::Popover;
 pub use property_grid::PropertyGrid;
+pub use range_slider::RangeSlider;
 pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
 pub use stepper::Stepper;
@@ -141,6 +144,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
+/// | `extra.range_slider` | [`RangeSlider::new`] | `min` (float, default 0), `max` (float, default 100), `low` (float, default `min`), `high` (float, default `max`), `step` (float, default 0: no snapping), `min_gap` (float, default 0), `ticks` (float, default 0: none), `show_value` (bool, default `false`) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
@@ -347,6 +351,25 @@ pub fn register(registry: &mut WidgetRegistry) {
             Ok(Box::new(
                 PropertyGrid::new(property_grid::PropertyList::default()).divider(divider),
             ))
+        },
+    );
+    registry.register_with_events(
+        "extra.range_slider",
+        range_slider::RANGE_SLIDER_EVENTS,
+        |p| {
+            let min = p.get_float("min").unwrap_or(0.0);
+            let max = p.get_float("max").unwrap_or(100.0);
+            let slider = RangeSlider::new(min, max)
+                .step(p.get_float("step").unwrap_or(0.0))
+                .min_gap(p.get_float("min_gap").unwrap_or(0.0))
+                .values(
+                    p.get_float("low").unwrap_or(f64::NAN),
+                    p.get_float("high").unwrap_or(f64::NAN),
+                )
+                .ticks(p.get_float("ticks").unwrap_or(0.0))
+                .show_value(p.get_bool("show_value").unwrap_or(false));
+
+            Ok(Box::new(slider))
         },
     );
     registry.register_with_events(
