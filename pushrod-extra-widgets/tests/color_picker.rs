@@ -483,6 +483,41 @@ fn a_recent_color_can_be_chosen_again_and_keeps_its_place() {
 }
 
 #[test]
+fn one_click_chooses_a_recent_color_while_an_edit_is_not_yet_remembered() {
+    let typed = Color::RGB(18, 52, 86);
+    let (mut h, picker) = Harness::with_picker(ColorPicker::new(GREEN).recent([RED, BLUE]));
+    let hex = h.part(picker, "hex");
+    let red = h.swatch(picker, "recent", 0);
+
+    h.retype(hex, "#123456");
+    assert_eq!(h.colors(), [typed]);
+    h.press(red);
+    // The recent colors stay as they are under the press.
+    assert_eq!(h.picker(picker).get_recent(), [RED, BLUE]);
+    h.release(red);
+    assert_eq!(h.colors(), [RED]);
+    assert_eq!(h.picker(picker).get_recent(), [RED, BLUE, typed]);
+
+    // A press let go elsewhere chooses nothing; the edit is remembered once the focus moves on.
+    let slider = h.part(picker, "slider:0");
+
+    assert!(h.engine.widgets().set_focus(slider));
+    h.frame();
+    h.key(Key::End);
+
+    let slid = Color::RGB(255, 40, 40);
+
+    assert_eq!(h.colors(), [slid]);
+    h.press(red);
+    h.release(point(690, 330));
+    assert!(h.colors().is_empty());
+    assert_eq!(h.picker(picker).get_recent(), [RED, BLUE, typed]);
+    assert!(h.engine.widgets().set_focus(slider));
+    h.frame();
+    assert_eq!(h.picker(picker).get_recent(), [RED, BLUE, typed, slid]);
+}
+
+#[test]
 fn a_color_dragged_from_one_well_lands_in_another() {
     let (mut h, from, _) = Harness::with_well();
     let to = h.add(ColorWell::new(RED).at(500, 12));

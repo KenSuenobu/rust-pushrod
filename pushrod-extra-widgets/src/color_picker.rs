@@ -503,9 +503,14 @@ enum PickerRequest {
     Field(usize),
     /// Read the hex field while the user types.
     Hex,
-    /// The user is done with a slider or field: tidy the fields, except the one that has the
-    /// focus now (by name), and remember the color.
-    Done(Option<&'static str>),
+    /// The user is done with a slider or field: tidy the fields, and remember the color.
+    Done {
+        /// The field that has the focus now (by name), which is left as typed.
+        focused: Option<&'static str>,
+        /// Whether to remember the color now.  Not when the focus went to the recent colors:
+        /// showing another one there would lose the click that moved the focus.
+        remember: bool,
+    },
 }
 
 /// A panel for choosing a color.  See the [module documentation](self).
@@ -822,6 +827,8 @@ impl ColorPicker {
                     .and_then(ToolPalette::cursor);
 
                 if let Some(&color) = activated.and_then(|index| self.recent.get(index)) {
+                    // The edit made before the click, held back until now: see `Done`.
+                    self.remember();
                     self.user_value(color, ctx);
                     self.remember();
                 }
@@ -854,8 +861,11 @@ impl ColorPicker {
 
                 return Some(HEX_PART);
             }
-            PickerRequest::Done(focused) => {
-                self.remember();
+            PickerRequest::Done { focused, remember } => {
+                if remember {
+                    self.remember();
+                }
+
                 return focused;
             }
         }
@@ -1125,13 +1135,14 @@ impl Widget for ColorPicker {
         {
             let focused = new.and_then(|id| self.parts.name_of(id));
 
-            // The user may already be typing in the next field.
-            self.push(PickerRequest::Done(
-                FIELD_PARTS
+            self.push(PickerRequest::Done {
+                // The user may already be typing in the next field.
+                focused: FIELD_PARTS
                     .into_iter()
                     .chain([HEX_PART])
                     .find(|name| Some(*name) == focused),
-            ));
+                remember: focused != Some(RECENT_PART),
+            });
         }
 
         Propagation::Continue
@@ -1263,7 +1274,10 @@ impl Composite for ColorPicker {
                 Some(n) => PickerRequest::Field(n),
                 None => PickerRequest::Hex,
             },
-            Event::EditingFinished { .. } => PickerRequest::Done(None),
+            Event::EditingFinished { .. } => PickerRequest::Done {
+                focused: None,
+                remember: true,
+            },
             _ => return,
         };
 
