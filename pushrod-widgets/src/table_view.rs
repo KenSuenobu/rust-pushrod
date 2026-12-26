@@ -960,6 +960,20 @@ impl TableRow {
         }
     }
 
+    /// Takes the table's cell painters, repainting if they moved to other columns.
+    ///
+    /// # Arguments
+    ///
+    /// * `painters` - The table's painters.
+    fn set_painters(&mut self, painters: &[CellPainter]) {
+        let columns = painters.iter().map(|c| c.column);
+
+        if !self.painters.iter().map(|c| c.column).eq(columns) {
+            self.painters = painters.to_vec();
+            self.set_invalidated(true);
+        }
+    }
+
     /// Detaches the row from the model (it is hidden).
     fn unbind(&mut self) {
         if self.index.take().is_some() {
@@ -1553,6 +1567,8 @@ impl Composite for TableView {
                 continue;
             };
 
+            row.set_painters(&self.painters);
+
             if slot < shown {
                 let index = self.top + slot;
                 let style = self
@@ -2011,7 +2027,8 @@ impl TableView {
 
     /// Removes a column.  If the table was sorted by it the sort is forgotten (the rows stay in
     /// the order they are in), and if it was sorted by a later column that column's number moves
-    /// down by one.
+    /// down by one.  A [`cell_painter`](TableView::cell_painter) likewise goes with its column:
+    /// it is dropped with a removed column and moves down with a later one.
     ///
     /// # Arguments
     ///
@@ -2032,6 +2049,14 @@ impl TableView {
             Some((c, asc)) if c > index => Some((c - 1, asc)),
             other => other,
         };
+        self.painters.retain(|c| c.column != index);
+
+        for painter in &mut self.painters {
+            if painter.column > index {
+                painter.column -= 1;
+            }
+        }
+
         self.request_arrange_parts();
 
         Some(removed)

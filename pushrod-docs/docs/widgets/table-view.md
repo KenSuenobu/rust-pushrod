@@ -227,7 +227,7 @@ pub fn picked() -> Engine<Picked> {
 |---|---|
 | `columns()` | The columns, left to right. |
 | `add_column(column)` | Adds a column at the right. Returns `false` if every header cell is in use (see `max_columns`). |
-| `remove_column(index)` | Removes a column and returns it. A sort by a later column follows it; a sort by the removed column is forgotten. |
+| `remove_column(index)` | Removes a column and returns it. A sort and a cell painter on a later column follow it; those on the removed column are forgotten. |
 | `set_column_title(index, title)` / `set_column_width(index, width)` | Changes a column. A width is never below the column's `min_width`. |
 | `sorted_by()` / `sort_by(column, ascending)` | The sort now in effect, as `Some((column, ascending))`; and sorting from code, as a header click would, without `SortChanged`. |
 | `selected_rows()` / `is_selected(row)` | The selected model rows, in ascending order; whether one row is selected. |
