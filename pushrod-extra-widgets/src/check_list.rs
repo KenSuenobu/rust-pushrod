@@ -638,8 +638,8 @@ impl CheckList {
             check_box.set_origin(point(corner.x + origin.x + BOX_INSET, corner.y + origin.y));
             check_box.set_size(size(BOX_WIDTH, height));
 
-            // A lone `&` would make the next letter a mnemonic.
-            let name = text.replace('&', "&&");
+            // A lone `_` would make the next letter a mnemonic, which toggles the box.
+            let name = text.replace('_', "__");
 
             if check_box.get_text() != name {
                 check_box.set_text(name);

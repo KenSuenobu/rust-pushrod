@@ -227,6 +227,21 @@ fn space_checks_the_selected_rows_then_clears_them() {
 }
 
 #[test]
+fn an_underscore_in_a_row_is_not_a_mnemonic() {
+    let mut f = Fixture::new(&["Documents", "a_b"], 124);
+
+    f.send(InputEvent::KeyDown {
+        key: Key::Char('b'),
+        modifiers: Modifiers::ALT,
+        repeat: false,
+    });
+    f.frame();
+
+    assert_eq!(f.list().checked_rows(), [0]);
+    assert!(f.log.events.is_empty());
+}
+
+#[test]
 fn the_header_checks_all_then_clears_all() {
     let mut f = Fixture::new(&FOLDERS, 124);
 
