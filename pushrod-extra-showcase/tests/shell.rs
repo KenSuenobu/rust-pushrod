@@ -47,6 +47,7 @@ use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::stepper::Stepper;
+use pushrod_extra_widgets::time_field::TimeField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -1612,4 +1613,38 @@ fn the_date_picker_page_steps_a_date_and_reports_it() {
 
     assert_eq!(text(&mut engine, status), "Date set to 2027-11-24");
     assert!(log(&state).iter().any(|line| line.contains("DateChanged")));
+}
+
+#[test]
+fn the_time_field_page_steps_a_time_and_reports_it() {
+    let (mut engine, mut state) = start_on("Time Field");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let start = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<TimeField>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+
+    engine.advance(Instant::now(), &mut state);
+    assert!(engine.widgets().set_focus(start));
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Up,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut state,
+    );
+
+    for _ in 0..3 {
+        engine
+            .widgets()
+            .draw_loop(&mut HeadlessBackend::new(size(1024, 700)));
+        engine.advance(Instant::now(), &mut state);
+    }
+
+    assert_eq!(text(&mut engine, status), "Set to 10:30");
+    assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
 }

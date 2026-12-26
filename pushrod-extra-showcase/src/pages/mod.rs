@@ -32,6 +32,7 @@ pub mod range_slider;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod stepper;
+pub mod time_field;
 pub mod tool_palette;
 
 use pushrod::geometry::Size;
@@ -65,6 +66,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(range_slider::RangeSliderPage);
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);
+    registry.register(time_field::TimeFieldPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

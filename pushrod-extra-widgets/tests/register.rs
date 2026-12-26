@@ -35,6 +35,7 @@ use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::stepper::Stepper;
+use pushrod_extra_widgets::time_field::{DateTimeField, Time, TimeField};
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 
 /// The prefix every extra widget's type name starts with.
@@ -134,6 +135,7 @@ fn register_adds_every_extra_widget() {
             "extra.canvas_view",
             "extra.command_palette",
             "extra.date_picker",
+            "extra.date_time_field",
             "extra.dial",
             "extra.drag_value",
             "extra.drawer",
@@ -147,6 +149,7 @@ fn register_adds_every_extra_widget() {
             "extra.segmented_control",
             "extra.split_button",
             "extra.stepper",
+            "extra.time_field",
             "extra.tool_palette"
         ]
     );
@@ -740,5 +743,50 @@ fn a_registered_date_picker_takes_its_format_limits_and_value() {
     assert_eq!(
         registry.default_event("extra.date_picker").map(|e| e.name),
         Some("ValueChanged")
+    );
+}
+
+#[test]
+fn registered_time_fields_take_their_format_and_value() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let properties = |value: &str| {
+        Properties::new()
+            .with_text("format", "24")
+            .with_bool("seconds", true)
+            .with_int("step", 15)
+            .with_text("value", value)
+    };
+    let widget = registry
+        .create("extra.time_field", &properties("21:05:30"))
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let field = widget.downcast_ref::<TimeField>().unwrap();
+
+    assert_eq!(field.get_value(), Time::new(21, 5, 30).unwrap());
+
+    let widget = registry
+        .create("extra.date_time_field", &properties("2026-11-24 09:45"))
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let field = widget.downcast_ref::<DateTimeField>().unwrap();
+
+    assert_eq!(
+        field.get_value(),
+        (
+            Date::new(2026, 11, 24).unwrap(),
+            Time::new(9, 45, 0).unwrap()
+        )
+    );
+    assert_eq!(
+        registry.default_event("extra.time_field").map(|e| e.name),
+        Some("ValueChanged")
+    );
+    assert!(
+        registry
+            .create("extra.time_field", &properties("noon"))
+            .is_err()
     );
 }

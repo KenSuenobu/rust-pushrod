@@ -49,14 +49,16 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Part-by-part editing with keys and stepper
-- [ ] 12- and 24-hour formats
-- [ ] Date-time field keeps one combined value
-- [ ] Registered as `extra.time_field` with a page in the Pushrod Showcase (1.2)
+- [x] Part-by-part editing with keys and stepper
+- [x] 12- and 24-hour formats
+- [x] Date-time field keeps one combined value
+- [x] Registered as `extra.time_field` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
 Extra widgets: 2.3 ([#259](https://github.com/KenSuenobu/rust-pushrod/issues/259)), 3.2 ([#91](https://github.com/KenSuenobu/rust-pushrod/issues/91)); Pushrod: Pushrod 2.6 [#32](https://github.com/KenSuenobu/rust-pushrod/issues/32) Text field: single-line entry with input masks, validation, and numeric mode
+
+**Status:** done (#261). `pushrod-extra-widgets/src/time_field.rs`; tests in `pushrod-extra-widgets/tests/time_field.rs`; the Time Field page in `pushrod-extra-showcase`; docs in `pushrod-docs/docs/extra-widgets/time-field.md`.
 
 ## Implementation notes
 

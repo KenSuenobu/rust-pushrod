@@ -460,7 +460,19 @@ impl WidgetCache {
         let events = self.finish(ctx);
 
         for event in events {
+            // A composite announcing its own change is also heard by the composite it is a part
+            // of.  What it emits for its own parts is not handed back to it.
+            let translated = if event.widget_id() == Some(id) {
+                self.translate_part_event(&event)
+            } else {
+                Vec::new()
+            };
+
             self.queue_event(event);
+
+            for generated in translated {
+                self.queue_event(generated);
+            }
         }
     }
 
