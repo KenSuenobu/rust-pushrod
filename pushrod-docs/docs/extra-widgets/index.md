@@ -107,7 +107,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 
 | Widget | What it is | Release |
 |---|---|---|
-| [Input dialog (ask for one value)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/input-dialog.md) | A one-call modal dialog asking for a single text, number, or choice. | first release |
+| [Input dialog (ask for one value)](input-dialog.md) | A one-call modal dialog asking for a single text, number, or choice. Done. | first release |
 | [Progress dialog](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/progress-dialog.md) | A modal dialog with a message, a progress bar, and Cancel, for long tasks. | first release |
 | [Task dialog (alert with details and options)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/task-dialog.md) | An alert with a main instruction, expandable details, a "don't ask again" box, and command choices. | first release |
 | [Wizard (step-by-step assistant)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/wizard.md) | Pages shown one at a time with Back, Next, and Finish, and a list of steps. | later |
