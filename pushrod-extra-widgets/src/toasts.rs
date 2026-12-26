@@ -89,7 +89,7 @@ use pushrod::controllers::{ClickController, ControllerEvent};
 use pushrod::engine::{Engine, Ui};
 use pushrod::error::{Error, Result};
 use pushrod::event::{
-    EngineEvent, Event, EventCtx, EventKind, EventMask, EventTarget, Propagation,
+    EngineEvent, EngineEventKind, Event, EventCtx, EventKind, EventMask, EventTarget, Propagation,
 };
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, Size, point, size};
@@ -371,7 +371,8 @@ impl Toast {
     ///
     /// # Arguments
     ///
-    /// * `action` - A registered action; an unknown one is left out.
+    /// * `action` - A registered action; an unknown or disabled one is left out, and so is one
+    ///   disabled while the toast shows.
     ///
     /// # Returns
     ///
@@ -458,6 +459,7 @@ impl<S> ToastUi for Ui<'_, S> {
         let action = toast
             .action
             .and_then(|id| self.action(id))
+            .filter(|action| action.enabled)
             .map(|action| (action.id, action.label.clone()));
         let cache = self.widgets();
         let host = (0..cache.len() as WidgetId).find(|&id| cache.get_as::<ToastHost>(id).is_some());
@@ -531,6 +533,16 @@ impl<S: 'static> ToastCallbacks<S> for Engine<S> {
         self.on_custom::<ToastAction, _>(|_state, ui, _source, chosen| {
             ui.trigger_action(chosen.action);
         });
+        self.on_engine_event_filtered(
+            &[EngineEventKind::ActionChanged],
+            move |_state, ui, event| {
+                if let EngineEvent::ActionChanged { action } = event
+                    && ui.action(*action).is_some_and(|action| !action.enabled)
+                {
+                    ToastHost::withdraw(ui.widgets(), host, *action);
+                }
+            },
+        );
 
         focus
     }
@@ -787,6 +799,40 @@ impl ToastHost {
         }
     }
 
+    /// Takes a disabled action off the toasts that offer it.  The toasts stay, with their ×.
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The window's widgets.
+    /// * `host` - The host.
+    /// * `action` - The action.
+    fn withdraw(cache: &mut WidgetCache, host: WidgetId, action: ActionId) {
+        let Some(widget) = cache.get_as_mut::<ToastHost>(host) else {
+            return;
+        };
+        let mut slots = Vec::new();
+
+        for shown in &mut widget.shown {
+            if shown.action == Some(action) {
+                shown.action = None;
+                slots.push(shown.slot);
+            }
+        }
+
+        for slot in slots {
+            if cache.focused() == Some(slot.action) {
+                cache.set_focus(slot.close);
+            }
+
+            if let Some(card) = cache.get_as_mut::<Card>(slot.card) {
+                card.label = None;
+            }
+
+            // Arranging fails only when the card is gone; there is then nothing to change.
+            let _ = cache.arrange_parts(slot.card);
+        }
+    }
+
     /// Returns whether a widget is a toast or a button on one.
     fn holds(&self, id: WidgetId) -> bool {
         self.shown.iter().any(|shown| shown.slot.holds(id))
@@ -890,6 +936,7 @@ impl ToastHost {
         );
         let count = self.shown.len();
         let bounds = card_size(window);
+        let pointer = cache.pointer_position();
 
         for (index, shown) in self.shown.iter_mut().enumerate() {
             let card = shown.slot.card;
@@ -904,7 +951,7 @@ impl ToastHost {
 
             shown.x = Some(x);
 
-            if let Some(widget) = cache.get_mut(card) {
+            if let Some(widget) = cache.get_as_mut::<Card>(card) {
                 let outside = if self.corner.is_left() {
                     -(bounds.w as i32)
                 } else {
@@ -921,6 +968,8 @@ impl ToastHost {
                 widget.set_origin(point(from, y));
                 widget.set_size(bounds);
                 widget.set_hidden(false);
+                // The cache reports the pointer leaving only when the mouse moves.
+                widget.set_moved_away(pointer.is_some_and(|at| !rect.contains(at.x, at.y)));
             }
 
             // Arranging fails only when the card is gone; there is then nothing to place.
@@ -1179,6 +1228,8 @@ struct Card {
     primed: bool,
     /// The card or the part the pointer is over.
     hovered: Option<WidgetId>,
+    /// Whether the card has moved from under the pointer, which `hovered` doesn't know yet.
+    moved_away: bool,
     /// Whether the focus is in the card.
     focused: bool,
     /// Why the card is done, once it is.
@@ -1203,6 +1254,7 @@ impl Card {
             remaining: Duration::ZERO,
             primed: false,
             hovered: None,
+            moved_away: false,
             focused: false,
             done: None,
         };
@@ -1230,6 +1282,7 @@ impl Card {
         self.label = label;
         self.primed = false;
         self.hovered = None;
+        self.moved_away = false;
         self.focused = false;
         self.done = None;
         self.set_invalidated(true);
@@ -1237,7 +1290,16 @@ impl Card {
 
     /// Returns whether the time stands still.
     fn paused(&self) -> bool {
-        self.hovered.is_some() || self.focused
+        (self.hovered.is_some() && !self.moved_away) || self.focused
+    }
+
+    /// Notes whether the card has moved from under the pointer.  The time then starts afresh, so
+    /// that what passed while it stood still doesn't count.
+    fn set_moved_away(&mut self, moved_away: bool) {
+        if self.moved_away != moved_away {
+            self.moved_away = moved_away;
+            self.primed = false;
+        }
     }
 
     /// Says that the card is done, once.
@@ -1260,7 +1322,10 @@ impl Card {
     /// Notes the pointer arriving at the card or a part, or leaving it.
     fn hover(&mut self, event: &Event, ctx: &mut EventCtx) {
         match event {
-            Event::PointerEntered { id } => self.hovered = Some(*id),
+            Event::PointerEntered { id } => {
+                self.hovered = Some(*id);
+                self.moved_away = false;
+            }
             Event::PointerExited { id } if self.hovered == Some(*id) => self.hovered = None,
             _ => return,
         }

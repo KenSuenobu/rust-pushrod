@@ -270,6 +270,41 @@ fn an_unknown_action_is_left_out() {
 }
 
 #[test]
+fn a_disabled_action_is_left_out() {
+    let mut f = Fixture::new();
+
+    f.engine.set_action_enabled(f.undo, false);
+
+    let id = f.show(Toast::new("Contact deleted").action(f.undo));
+
+    // Where the action would be, a click does nothing, and the toast stays.
+    f.click(ACTION);
+    assert_eq!(f.texts(), ["Contact deleted"]);
+    f.click(CLOSE);
+    assert_eq!(f.seen.closed, [(id, ToastCloseReason::Dismissed)]);
+    assert_eq!(f.seen.undone, 0);
+}
+
+#[test]
+fn an_action_disabled_while_its_toast_shows_goes_away() {
+    let mut f = Fixture::new();
+    let id = f.show(Toast::new("Contact deleted").action(f.undo));
+
+    f.key(Key::F(8));
+    assert_eq!(f.focused_name().as_deref(), Some("Undo"));
+    f.engine.set_action_enabled(f.undo, false);
+    f.wait(0);
+    assert_eq!(f.focused_name().as_deref(), Some("Close"));
+
+    f.click(ACTION);
+    f.key(Key::Char('u'));
+    assert_eq!(f.texts(), ["Contact deleted"]);
+    f.click(CLOSE);
+    assert_eq!(f.seen.closed, [(id, ToastCloseReason::Dismissed)]);
+    assert_eq!(f.seen.undone, 0);
+}
+
+#[test]
 fn the_close_button_dismisses() {
     let mut f = Fixture::new();
     let id = f.show("Saved");
@@ -310,6 +345,38 @@ fn hovering_pauses_the_timeout_over_every_part() {
         f.wait(1_000);
         assert!(f.texts().is_empty(), "{place:?}");
     }
+}
+
+#[test]
+fn a_toast_pushed_from_under_a_resting_pointer_goes_on() {
+    let mut f = Fixture::new();
+    let first = f.show("One");
+
+    f.point_at(MESSAGE);
+    f.wait(60_000);
+    assert_eq!(f.texts(), ["One"]);
+
+    // "Two" pushes "One" up, and the mouse doesn't move.
+    f.show(Toast::new("Two").timeout(Duration::from_secs(60)));
+    f.wait(4_000);
+    assert_eq!(f.texts(), ["One", "Two"]);
+    f.wait(1_000);
+    assert_eq!(f.texts(), ["Two"]);
+    assert_eq!(f.seen.closed, [(first, ToastCloseReason::Timeout)]);
+}
+
+#[test]
+fn a_toast_that_comes_back_under_a_resting_pointer_is_paused_again() {
+    let mut f = Fixture::new();
+
+    f.show("One");
+    f.point_at(MESSAGE);
+    f.show(Toast::new("Two").timeout(Duration::from_secs(1)));
+    f.wait(1_000);
+    assert_eq!(f.texts(), ["One"]);
+    f.wait(60_000);
+    f.wait(60_000);
+    assert_eq!(f.texts(), ["One"]);
 }
 
 #[test]

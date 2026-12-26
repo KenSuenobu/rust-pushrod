@@ -58,7 +58,7 @@ A plain text is a toast too: `ui.toast("Saved")`. `ui.toast` returns the toast's
 |---|---|
 | `Toast::new(text)` | A toast with one short line of text. A longer text is cut with an ellipsis; a screen reader still reads all of it. |
 | `.kind(kind)` | `ToastKind::Info` (a black bar, the default), `Success` (green), `Warning` (yellow), or `Error` (red). The bar is only a hint: the text must say what happened. |
-| `.action(id)` | Offers an [action](../events/actions-and-keyboard-shortcuts.md) beside the text, under the action's label. |
+| `.action(id)` | Offers an [action](../events/actions-and-keyboard-shortcuts.md) beside the text, under the action's label. A disabled action is left out, and one disabled while the toast shows goes away; the toast stays. |
 | `.timeout(duration)` | How long it stays: 5 seconds by default, 10 with an action. |
 
 | Host method | What it does |
