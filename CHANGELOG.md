@@ -29,6 +29,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#261] `pushrod-extra-widgets` has a `TimeField` and a `DateTimeField` [kenji]
 - [#46] `pushrod-extra-widgets` has a `ColorWell` and a `ColorPicker` [kenji]
 - [#46] `ToolItem::color` adds a color swatch to a `ToolPalette` [kenji]
+- [#129] `pushrod-extra-widgets` has a `FontButton` and a `FontChooser` [kenji]
 
 ### Changed
 

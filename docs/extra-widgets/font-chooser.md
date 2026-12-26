@@ -49,14 +49,16 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Family, style, and size lists with filtering
-- [ ] Preview text editable
-- [ ] Popover and dialog use
-- [ ] Registered as `extra.font_chooser` with a page in the Pushrod Showcase (1.2)
+- [x] Family, style, and size lists with filtering
+- [x] Preview text editable
+- [x] Popover and dialog use
+- [x] Registered as `extra.font_chooser` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
 Extra widgets: 1.3 ([#254](https://github.com/KenSuenobu/rust-pushrod/issues/254)); Pushrod: Pushrod 4.5 [#52](https://github.com/KenSuenobu/rust-pushrod/issues/52) List view, Pushrod 1.24 [#137](https://github.com/KenSuenobu/rust-pushrod/issues/137) Fonts: shared font handles and a built-in default font, Pushrod 2.6 [#32](https://github.com/KenSuenobu/rust-pushrod/issues/32) Text field: single-line entry with input masks, validation, and numeric mode, Pushrod 6.7 [#66](https://github.com/KenSuenobu/rust-pushrod/issues/66) Modal dialogs: run a form until a dismissing control is chosen
+
+**Status:** done (#129). `pushrod-extra-widgets/src/font_chooser.rs`; tests in `pushrod-extra-widgets/tests/font_chooser.rs`; the Font Chooser page in `pushrod-extra-showcase`; docs in `pushrod-docs/docs/extra-widgets/font-chooser.md`.
 
 ## Implementation notes
 

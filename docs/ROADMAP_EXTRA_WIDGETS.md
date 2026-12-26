@@ -932,6 +932,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/font-chooser.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#129). `pushrod-extra-widgets/src/font_chooser.rs`: `FontButton` with `.fonts`, `.at`, `.size`, and `chooser()`, and `FontChooser` with `.fonts` and `.at`; both have `set_fonts`, `set_value`, and `get_value`, and emit `FontChanged { id, font }` and `ValueChanged`; registered as `extra.font_button` and `extra.font_chooser`. Showcase: the Font Chooser page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/font_chooser.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/font-chooser.md`.
+
 ### 3.6: Path field (file or folder with Browse)
 
 *Issue [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262)* · *Extra widgets 2: everyday controls and pickers*

@@ -447,7 +447,14 @@ fn expect_model(name: &str, value: &PropertyValue) -> Result<ColorModel> {
 }
 
 /// Enables or disables parts with their composite.
-fn enable_parts<'a>(
+///
+/// # Arguments
+///
+/// * `cache` - The cache holding the parts.
+/// * `parts` - The composite's parts.
+/// * `names` - The names of the parts to change.
+/// * `enabled` - Whether the composite is enabled.
+pub(crate) fn enable_parts<'a>(
     cache: &mut WidgetCache,
     parts: &PartList,
     names: impl IntoIterator<Item = &'a str>,
@@ -957,7 +964,12 @@ fn announce(id: WidgetId, color: Color, ctx: &mut EventCtx) {
 }
 
 /// Writes a field's text if it is another one, so the caret stays where it is otherwise.
-fn write_text(field: &mut TextField, text: &str) {
+///
+/// # Arguments
+///
+/// * `field` - The field.
+/// * `text` - The text it must show.
+pub(crate) fn write_text(field: &mut TextField, text: &str) {
     if field.text() != text {
         field.set_text(text);
         field.set_invalidated(true);

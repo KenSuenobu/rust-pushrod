@@ -24,6 +24,7 @@ pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod font_chooser;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
@@ -69,6 +70,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(date_picker::DatePickerPage);
     registry.register(time_field::TimeFieldPage);
     registry.register(color_picker::ColorPickerPage);
+    registry.register(font_chooser::FontChooserPage::default());
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

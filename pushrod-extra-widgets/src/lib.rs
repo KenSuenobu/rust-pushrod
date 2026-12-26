@@ -59,6 +59,8 @@
 //! | [`Dial`] | `extra.dial` | [`dial`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
+//! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
+//! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
@@ -94,6 +96,7 @@ pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod font_chooser;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
@@ -115,6 +118,7 @@ pub use date_picker::DatePicker;
 pub use dial::Dial;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
+pub use font_chooser::{FontButton, FontChooser};
 pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
@@ -134,6 +138,7 @@ use level_indicator::{LevelStyle, TextPlacement};
 use pushrod::action::Actions;
 use pushrod::color::Color;
 use pushrod::error::Error;
+use pushrod::font::Font;
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
@@ -161,6 +166,8 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
+/// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
+/// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
@@ -215,6 +222,16 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(ColorWell::new(color).model(model)))
     });
+    registry.register_with_events(
+        "extra.font_button",
+        font_chooser::FONT_CHOOSER_EVENTS,
+        |p| with_font(Box::new(FontButton::new(Font::default())), p),
+    );
+    registry.register_with_events(
+        "extra.font_chooser",
+        font_chooser::FONT_CHOOSER_EVENTS,
+        |p| with_font(Box::new(FontChooser::new(Font::default())), p),
+    );
     registry.register_with_events("extra.time_field", time_field::TIME_FIELD_EVENTS, |p| {
         configured(Box::new(TimeField::new()), p)
     });
@@ -495,6 +512,17 @@ fn color_and_model(p: &Properties) -> Result<(Color, ColorModel), Error> {
     };
 
     Ok((p.get_color("value").unwrap_or(Color::BLACK), model))
+}
+
+/// Sets a new font button's or chooser's font from the properties a form gives.
+fn with_font(mut widget: Box<dyn Widget>, p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    for name in font_chooser::PROPERTY_NAMES {
+        if let Some(value) = p.get(name) {
+            widget.set_property(name, value)?;
+        }
+    }
+
+    Ok(widget)
 }
 
 /// Sets a new time or date-time field's properties from the ones a form gives.
