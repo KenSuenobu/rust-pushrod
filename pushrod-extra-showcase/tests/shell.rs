@@ -30,6 +30,7 @@ use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
+use pushrod_extra_widgets::accordion::Accordion;
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
@@ -1876,6 +1877,40 @@ fn the_tree_view_page_expands_a_folder_and_reports_it() {
 
     click_at(&mut engine, &mut state, point(origin.x + 10, origin.y + 31));
     assert_eq!(text(&mut engine, status), "Expanded: 2");
+}
+
+#[test]
+fn the_accordion_page_opens_a_section_and_reports_it() {
+    let (mut engine, mut state) = start_on("Accordion");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let accordions: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Accordion>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(accordions.len(), 2);
+
+    // The third header, below the open "Shapes" section.
+    let origin = engine.widgets().absolute_origin(accordions[0]);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 40, origin.y + 140),
+    );
+
+    let accordion = engine.widgets().get_as::<Accordion>(accordions[0]).unwrap();
+
+    assert!(accordion.is_open(2));
+    assert!(!accordion.is_open(0));
+
+    let content = accordion.content(2).unwrap();
+
+    assert_eq!(engine.widgets().children_of(content).len(), 1);
+    assert_eq!(text(&mut engine, status), "Opened section 3.");
 }
 
 #[test]

@@ -1764,6 +1764,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/accordion.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#265). `pushrod-extra-widgets/src/accordion.rs`: `Accordion::new(titles)` with `.multiple`, `.open`, `.at`, and `.size`, plus `set_open`, `is_open`, and `content`; parts `header:N` and `section:N` (a `Container`); posts `SectionChanged { id, index }` (`on_section_change`, `AccordionCallbacks`); registered as `extra.accordion` (`sections`, `multiple`, `open`). The headers are drawn by the accordion, to match the mockup, rather than being `Expander`s. Showcase: the Accordion page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/accordion.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/accordion.md`.
+
 ### 5.3: Sidebar (navigation list)
 
 *Issue [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266)* · *Extra widgets 2: everyday controls and pickers*

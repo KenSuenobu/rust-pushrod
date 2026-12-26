@@ -18,12 +18,14 @@
 //! as before, and that a form mixing standard and extra widgets loads.
 
 use pushrod::color::Color;
+use pushrod::composite::Composite;
 use pushrod::engine::Engine;
-use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
+use pushrod::form::{FormFile, FormValue, FormWriter, ObjectRecord, Property};
 use pushrod::geometry::size;
 use pushrod::properties::Property as LiveProperty;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
+use pushrod_extra_widgets::accordion::Accordion;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::check_list::CheckList;
@@ -137,6 +139,7 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         names(&registry),
         vec![
+            "extra.accordion",
             "extra.breadcrumb_bar",
             "extra.calendar",
             "extra.canvas_view",
@@ -999,6 +1002,64 @@ fn a_registered_check_list_takes_its_items_and_header() {
         registry.default_event("extra.check_list").map(|e| e.name),
         Some("CheckChanged")
     );
+}
+
+#[test]
+fn a_registered_accordion_takes_its_sections_and_modes() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.accordion",
+            &Properties::new()
+                .with_text("sections", "Shapes\nText\nColors")
+                .with_bool("multiple", true)
+                .with_int("open", 2),
+        )
+        .unwrap();
+    let accordion = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<Accordion>()
+        .unwrap();
+
+    assert!(!accordion.is_open(0));
+    assert!(accordion.is_open(2));
+    assert_eq!(
+        registry.default_event("extra.accordion").map(|e| e.name),
+        Some("SectionChanged")
+    );
+}
+
+#[test]
+fn a_written_accordion_loads_with_its_sections_and_open_one() {
+    for open in [Some(1), None] {
+        let mut built: Engine<()> = Engine::new(size(320, 240), 30);
+        let mut accordion = Accordion::new(["Shapes", "Text"]);
+
+        accordion.set_open(0, false);
+
+        if let Some(index) = open {
+            accordion.set_open(index, true);
+        }
+
+        let id = built.add_widget(accordion);
+        let mut writer = FormWriter::new();
+
+        writer.register_type::<Accordion>("extra.accordion");
+        writer.add_form("main", built.widgets(), id).unwrap();
+
+        let mut engine: Engine<()> = Engine::new(size(320, 240), 30);
+
+        pushrod_extra_widgets::register(engine.widget_registry());
+
+        let form = engine.load_form(writer.file(), "main").unwrap();
+        let loaded = engine.widgets().get_as::<Accordion>(form.root()).unwrap();
+
+        assert!(loaded.part("header:1").is_some());
+        assert_eq!(loaded.is_open(0), open == Some(0));
+        assert_eq!(loaded.is_open(1), open == Some(1));
+    }
 }
 
 #[test]

@@ -15,6 +15,7 @@
 
 //! The extra showcase's pages, one per extra widget, and the helpers they share.
 
+pub mod accordion;
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
@@ -81,6 +82,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(tree_view::TreeViewPage);
     registry.register(check_list::CheckListPage);
     registry.register(editable_list::EditableListPage);
+    registry.register(accordion::AccordionPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under
