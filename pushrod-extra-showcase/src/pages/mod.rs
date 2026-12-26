@@ -18,6 +18,7 @@
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
+pub mod check_list;
 pub mod color_picker;
 pub mod command_palette;
 pub mod date_picker;
@@ -77,6 +78,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(path_field::PathFieldPage);
     registry.register(token_field::TokenFieldPage);
     registry.register(tree_view::TreeViewPage);
+    registry.register(check_list::CheckListPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

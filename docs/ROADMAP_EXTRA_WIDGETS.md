@@ -1330,6 +1330,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/check-list.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#263). `pushrod-extra-widgets/src/check_list.rs`: `CheckList::new(source)` over a `ListModel`, with `.header`, `.selection_mode`, `.at`, and `.size`, plus `is_checked`, `is_mixed`, `checked_rows`, `set_checked`, `set_mixed`, and `update_model`; parts `list` (`ListView`), `header`, and `box:N` (`CheckBox`); posts `CheckChanged { id, index, checked }` (`on_check_change`, `CheckListCallbacks`) and emits `SelectionChanged` and `Activated`; registered as `extra.check_list` (`items`, `header`). Showcase: the Check List page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/check_list.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/check-list.md`.
+
 ### 4.7: Editable list (add, remove, reorder)
 
 *Issue [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264)* · *Extra widgets 2: everyday controls and pickers*
