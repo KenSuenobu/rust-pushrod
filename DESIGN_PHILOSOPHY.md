@@ -228,7 +228,7 @@ widget adds its row here when it is added.
 | [Property grid (name and value inspector)](docs/extra-widgets/property-grid.md) | Shipped | Delphi's Object Inspector and TValueListEditor, the Qt property browser used by Qt Designer, NeXTSTEP Interface Builder inspectors, Visual Studio's property window. |
 | [Range slider (two thumbs)](docs/extra-widgets/range-slider.md) | Shipped | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
 | [Rating (stars)](docs/extra-widgets/rating.md) | Planned | Media library and review ratings across platforms. |
-| [Recent files menu](docs/extra-widgets/recent-files-menu.md) | Planned | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
+| [Recent files menu](docs/extra-widgets/recent-files-menu.md) | Shipped | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
 | [Rich text view (formatted, read-only)](docs/extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
 | [Rule editor (query builder)](docs/extra-widgets/rule-editor.md) | Planned | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |
 | [Ruler](docs/extra-widgets/ruler.md) | Planned | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |

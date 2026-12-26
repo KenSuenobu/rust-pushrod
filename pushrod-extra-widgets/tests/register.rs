@@ -166,6 +166,7 @@ fn register_adds_every_extra_widget() {
             "extra.progress_dialog",
             "extra.property_grid",
             "extra.range_slider",
+            "extra.recent_files_menu",
             "extra.rich_text_view",
             "extra.segmented_control",
             "extra.sidebar",
@@ -1155,5 +1156,28 @@ fn a_registered_input_dialog_takes_its_kind_and_start_value() {
         registry
             .create("extra.input_dialog", &kind("date"))
             .is_err()
+    );
+}
+
+#[test]
+fn a_registered_recent_files_menu_takes_its_maximum() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.recent_files_menu",
+            &Properties::new().with_int("max", 4),
+        )
+        .unwrap();
+
+    assert!(made.properties().contains(&LiveProperty::int("max", 4)));
+    assert!(made.is_hidden());
+    assert_eq!(
+        registry
+            .default_event("extra.recent_files_menu")
+            .map(|e| e.name),
+        Some("RecentChosen")
     );
 }

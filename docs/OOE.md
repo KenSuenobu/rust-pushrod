@@ -628,7 +628,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 274 | ✅ [#267](https://github.com/KenSuenobu/rust-pushrod/issues/267) | 6.1 · `extra-widgets` | ? | S | Input dialog (ask for one value) |
 | 275 | ✅ [#268](https://github.com/KenSuenobu/rust-pushrod/issues/268) | 6.2 · `extra-widgets` | ? | S | Progress dialog |
 | 276 | ✅ [#269](https://github.com/KenSuenobu/rust-pushrod/issues/269) | 6.3 · `extra-widgets` | ? | M | Task dialog (alert with details and options) |
-| 277 | ⬜ [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) | 6.10 · `extra-widgets` | ? | S | Recent files menu |
+| 277 | ✅ [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) | 6.10 · `extra-widgets` | ? | S | Recent files menu |
 | 278 | ⬜ [#475](https://github.com/KenSuenobu/rust-pushrod/issues/475) | 2.11 · `extra-widgets` | ? | S | Sparkline (word-sized trend line) |
 | 279 | ⬜ [#478](https://github.com/KenSuenobu/rust-pushrod/issues/478) | 2.12 · `extra-widgets` | ? | S | Pagination (page navigator) |
 | 280 | ⬜ [#479](https://github.com/KenSuenobu/rust-pushrod/issues/479) | 2.13 · `extra-widgets` | ? | S | Rating (stars) |
