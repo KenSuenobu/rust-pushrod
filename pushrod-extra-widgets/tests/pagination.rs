@@ -216,6 +216,27 @@ fn typing_rows_per_page_reports_it_and_refuses_nonsense() {
 }
 
 #[test]
+fn leaving_the_field_takes_the_rows_typed() {
+    let mut harness = Harness::new(Pagination::new(20).rows_per_page(25));
+
+    // The field's box is 44 pixels wide, 114 after nine buttons.
+    harness.click(point(10 + 284 + 114 + 22, 23));
+
+    for _ in 0..8 {
+        harness.key(Key::End);
+        harness.key(Key::Backspace);
+    }
+
+    harness.send(InputEvent::Text("50".to_string()));
+    assert!(harness.log.sizes.is_empty());
+    harness.key(Key::Tab);
+
+    assert_eq!(harness.log.sizes, [50]);
+    assert_eq!(harness.log.changes, 1);
+    assert_eq!(harness.pager().get_rows_per_page(), Some(50));
+}
+
+#[test]
 fn the_field_follows_the_pagination() {
     let mut harness = Harness::new(Pagination::new(20));
     let field = harness.field();

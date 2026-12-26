@@ -71,7 +71,9 @@ use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder};
 use pushrod::engine::{Engine, Ui};
 use pushrod::error::{Error, Result};
-use pushrod::event::{Event, EventCtx, EventKind, EventMask, EventPhase, EventTarget, Propagation};
+use pushrod::event::{
+    EngineEvent, Event, EventCtx, EventKind, EventMask, EventPhase, EventTarget, Propagation,
+};
 use pushrod::font::Font;
 use pushrod::geometry::{Point, Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
@@ -311,7 +313,10 @@ impl Pagination {
         let mut core = WidgetCore::new(point(0, 0), size(width_for(pages, false), HEIGHT));
 
         core.set_event_mask(
-            EventMask::POINTER_BUTTONS | EventMask::POINTER_MOTION | EventMask::KEYBOARD,
+            EventMask::POINTER_BUTTONS
+                | EventMask::POINTER_MOTION
+                | EventMask::KEYBOARD
+                | EventMask::ENGINE,
         );
 
         let mut pagination = Self {
@@ -959,6 +964,16 @@ impl Widget for Pagination {
                     && !modifiers.intersects(Modifiers::CTRL | Modifiers::ALT | Modifiers::GUI) =>
             {
                 self.key(*key, ctx)
+            }
+            // The field's own `EditingFinished` for a lost focus does not reach its composite.
+            Event::Engine(EngineEvent::FocusChanged { old: Some(old), .. })
+                if self.parts.get(ROWS_PART) == Some(*old)
+                    && self.is_enabled()
+                    && self.rows.is_some() =>
+            {
+                self.typed = true;
+                self.request_arrange_parts();
+                Propagation::Continue
             }
             _ => Propagation::Continue,
         }
