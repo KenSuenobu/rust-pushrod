@@ -30,6 +30,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#929] Chassis imports Delphi and Lazarus forms (`.dfm`, `.lfm`), text or binary [kenji]
 - [#931] Chassis imports Atari and PC GEM resource files (`.rsc`), with their names [kenji]
 - [#959] Chassis in the browser keeps your projects, and gives and takes them as zips [kenji]
+- [#960] Chassis in the browser copies and pastes with other programs, and adds dropped files [kenji]
 
 ### Changed
 
@@ -39,6 +40,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#322] Chassis's designer and preview show a gray panel for a widget type they don't have, instead of not opening the form [kenji]
 - [#320] Chassis's **Apply** makes one undo step for each request whose changes waited, not one for all of them; undo each request on its own [kenji]
 - [#958] Chassis lays out generated code itself, as `rustfmt` does, so it no longer needs `rustfmt` installed; nothing to do [kenji]
+- [#960] Chassis in the browser: New, Try It, Switch Tab, and the palette are Alt+Shift+N, R, S, P [kenji]
+- [#960] Web builds on a Mac take Cmd as Ctrl (`pushrod-sdl2`); match Ctrl there, as elsewhere [kenji]
 
 ### Fixed
 

@@ -111,7 +111,54 @@ pub(crate) fn to_modifiers(keymod: Mod) -> Modifiers {
         out |= Modifiers::CAPS_LOCK;
     }
 
-    out
+    as_command(out, apple_browser())
+}
+
+/// In a browser on an Apple computer, makes Cmd count as Ctrl.  A web build is compiled with the
+/// Ctrl shortcuts, and the browser pastes into the page only on Cmd+V there.
+///
+/// # Arguments
+///
+/// * `held` - The modifiers held.
+/// * `apple` - Whether the page runs on an Apple computer.
+///
+/// # Returns
+///
+/// The modifiers, with [`Modifiers::GUI`] turned into [`Modifiers::CTRL`] if `apple`.
+fn as_command(mut held: Modifiers, apple: bool) -> Modifiers {
+    if apple && held.contains(Modifiers::GUI) {
+        held.remove(Modifiers::GUI);
+        held.insert(Modifiers::CTRL);
+    }
+
+    held
+}
+
+/// Returns whether the program runs in a browser on macOS, iOS, or iPadOS.
+#[cfg(target_os = "emscripten")]
+fn apple_browser() -> bool {
+    unsafe extern "C" {
+        /// Runs a script in the page and returns its number.
+        fn emscripten_run_script_int(script: *const std::ffi::c_char) -> std::ffi::c_int;
+    }
+
+    static APPLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+    *APPLE.get_or_init(|| {
+        let script = c"Number(/Mac|iPhone|iPad/.test(globalThis.navigator?.platform))";
+
+        // SAFETY: the script is a NUL-terminated string that outlives the call.
+        #[allow(unsafe_code)]
+        let apple = unsafe { emscripten_run_script_int(script.as_ptr()) };
+
+        apple != 0
+    })
+}
+
+/// Returns `false`: only a browser build asks.
+#[cfg(not(target_os = "emscripten"))]
+fn apple_browser() -> bool {
+    false
 }
 
 /// Converts an `SDL2` mouse button to a Pushrod [`MouseButton`].
@@ -430,7 +477,7 @@ pub(crate) fn scancode_modifiers(pressed: impl Fn(Scancode) -> bool) -> Modifier
     held.set(Modifiers::CTRL, any(Scancode::LCtrl, Scancode::RCtrl));
     held.set(Modifiers::ALT, any(Scancode::LAlt, Scancode::RAlt));
     held.set(Modifiers::GUI, any(Scancode::LGui, Scancode::RGui));
-    held
+    as_command(held, apple_browser())
 }
 
 /// Puts an [`InputEvent::ModifiersChanged`] before each mouse press.
@@ -833,6 +880,15 @@ mod tests {
         assert_eq!(to_key(Keycode::A), Key::Char('a'));
         assert_eq!(to_key(Keycode::Period), Key::Char('.'));
         assert_eq!(to_key(Keycode::F5), Key::F(5));
+    }
+
+    #[test]
+    fn cmd_counts_as_ctrl_only_in_a_browser_on_an_apple_computer() {
+        let held = Modifiers::GUI | Modifiers::SHIFT;
+
+        assert_eq!(as_command(held, true), Modifiers::CTRL | Modifiers::SHIFT);
+        assert_eq!(as_command(held, false), held);
+        assert_eq!(as_command(Modifiers::ALT, true), Modifiers::ALT);
     }
 
     #[test]

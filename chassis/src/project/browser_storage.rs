@@ -26,7 +26,7 @@
 //!   person's choice, and code that doesn't parse, which **Save** refuses, is kept too;
 //! * a project's zip, [in](BrowserStorage::import) and [out](BrowserStorage::pack);
 //! * the **mailbox**, a folder in the page's memory where the page leaves a zip that was chosen or
-//!   dropped, and its answers.
+//!   dropped, other dropped files, pasted text, and its answers.
 //!
 //! Nothing here, or in the page's script, sends anything over the network.
 //!
@@ -71,6 +71,17 @@ const OUTGOING: &str = "download.zip";
 
 /// The page's answer to the last request to keep the projects, in the mailbox.
 const ANSWER: &str = "kept";
+
+/// The text pasted into the page, in the mailbox.
+#[cfg(any(test, all(target_os = "emscripten", feature = "web")))]
+const PASTED: &str = "paste";
+
+/// The note that a copying key was pressed in the page, in the mailbox.
+#[cfg(any(test, all(target_os = "emscripten", feature = "web")))]
+const COPYING: &str = "copy";
+
+/// The folder of the files dropped on the page, in the mailbox.
+const DROPPED: &str = "drop";
 
 /// The answer that says the projects are kept; any other text says why they aren't.
 const ANSWER_OK: &str = "ok";
@@ -359,6 +370,58 @@ impl BrowserStorage {
         } else {
             Err(answer)
         })
+    }
+
+    /// Takes the text pasted into the page.
+    ///
+    /// # Returns
+    ///
+    /// The text; `None` if nothing was pasted.
+    #[cfg(any(test, all(target_os = "emscripten", feature = "web")))]
+    pub(crate) fn take_pasted(&self) -> Option<String> {
+        Some(String::from_utf8_lossy(&self.take(PASTED)?).into_owned())
+    }
+
+    /// Takes the page's note that a key that copies or cuts was pressed.
+    ///
+    /// # Returns
+    ///
+    /// `true` if one was.
+    #[cfg(any(test, all(target_os = "emscripten", feature = "web")))]
+    pub(crate) fn take_copying(&self) -> bool {
+        self.take(COPYING).is_some()
+    }
+
+    /// Returns the files the page left after a drop, to be removed with
+    /// [`remove_dropped`](Self::remove_dropped) once they are read.
+    ///
+    /// # Returns
+    ///
+    /// Their paths, by name; empty if nothing was dropped.
+    pub(crate) fn dropped(&self) -> Vec<PathBuf> {
+        let Ok(entries) = self.mailbox.list(Path::new(DROPPED)) else {
+            return Vec::new();
+        };
+        let mut files: Vec<PathBuf> = entries
+            .into_iter()
+            .filter(|entry| entry.kind == EntryKind::File)
+            .map(|entry| self.mailbox.root().join(entry.path))
+            .collect();
+
+        files.sort();
+        files
+    }
+
+    /// Removes files that [`dropped`](Self::dropped) returned.
+    ///
+    /// # Arguments
+    ///
+    /// * `files` - The files.
+    pub(crate) fn remove_dropped(&self, files: &[PathBuf]) {
+        for name in files.iter().filter_map(|file| file.file_name()) {
+            // One that stays is taken again, which undo puts right.
+            let _ = self.mailbox.remove(&Path::new(DROPPED).join(name));
+        }
     }
 
     /// Takes a file out of the mailbox.

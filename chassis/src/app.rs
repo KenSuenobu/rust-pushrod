@@ -1240,7 +1240,7 @@ fn add_toolbar(
 }
 
 /// Adds the command palette: every command, with its menu as its category and its shortcut,
-/// opened by **Ctrl+Shift+P** just below the menu bar.  It floats, so the window's column leaves
+/// opened by **Ctrl+Shift+P** (Alt+Shift+P in a browser) just below the menu bar.  It floats, so the window's column leaves
 /// it out.
 ///
 /// # Arguments
@@ -1256,6 +1256,10 @@ fn add_palette(
     actions: &[(Command, ActionId)],
 ) -> (WidgetId, ActionId) {
     let mut palette = CommandPalette::new(engine.actions()).top(BAR_HEIGHT as i32);
+
+    if web::BROWSER {
+        palette = palette.shortcut(web::palette_shortcut());
+    }
 
     for &(command, action) in actions {
         let category = if web::BROWSER && web::blocked(command).is_some() {

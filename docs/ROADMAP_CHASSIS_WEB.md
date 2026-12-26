@@ -168,6 +168,8 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
+**Status:** done (#960). In a page, New, Try It, Switch Tab, and the command palette are Alt+Shift+N, R, S, and P, and `chassis/web/browser.js` stops the browser from acting on the other keys. `chassis/src/web.rs` passes copied and pasted text between the page and Chassis, dropped pictures and files are added to the open project, and `pushrod-sdl2` takes Cmd as Ctrl in a browser on a Mac. The page says that a screen reader can't read it. Tests in `chassis/tests/web.rs`, `chassis/tests/web_projects.rs`, and `scripts/test_web_browser.mjs`. Mockup: `docs/mockups/chassis-web-4.png`. The three browsers and a tablet are checked by hand.
+
 ### 30.5: Try It: try a form in the page before it is built
 
 **Issue:** [#961](https://github.com/KenSuenobu/rust-pushrod/issues/961) · `chassis:` · Complexity **M** · Phase **W2** · MVP **N** · Parallel **N**

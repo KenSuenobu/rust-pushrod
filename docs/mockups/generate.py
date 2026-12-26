@@ -2883,6 +2883,33 @@ def chassis_web_projects():
             ("3. Above the window, the page says where projects are", d, None),
             ("4. When the browser can't keep the project, the status bar says so", e, None)]
 
+@sb("chassis-web", 4)
+def chassis_web_manners():
+    """Browser manners: other keys in the menus, and what the page says about its limits (#960)."""
+    a = _kept_window()
+    a.rect(1, 1, 42, 22, fill=BLACK, outline=None); a.text(10, 3, "File", WHITE, 13)
+    a.menu(1, 24, 260, [("New", "Alt+Shift+N", ""), ("New from Template…", "", ""), ("Open", "Ctrl+O", ""),
+                        ("Open Recent", "", "sub"), ("New Form from Struct…", "", ""), ("Import Form…", "", ""),
+                        ("Save", "Ctrl+S", ""), ("Download Project", "", ""), ("", "", "sep"),
+                        ("Quit", "Ctrl+Q", "disabled")], hover=0)
+    b = _kept_window()
+    b.rect(258, 1, 38, 22, fill=BLACK, outline=None); b.text(264, 3, "Run", WHITE, 13)
+    b.menu(258, 24, 220, [("Try It", "Alt+Shift+R", ""), ("Stop", "Shift+F5", "disabled"), ("", "", "sep"),
+                          ("SDL2", "", "check"), ("SDL3", "", "")], hover=0)
+    for c in (a, b):
+        hint = "ContactDialog   Alt+Shift+S switches"
+        c.rect(690, 66, 225, 18, fill=PANEL, outline=None)
+        c.text(910 - c.tw(hint, 12), 67, hint, MID, 12)
+    d = C(760, 96, bg=WHITE)
+    d.text(10, 8, "Chassis is drawn as a picture, so a screen reader can't read it. The desktop", BLACK, 13)
+    d.text(10, 28, "version works with one:", BLACK, 13)
+    d.text(10 + d.tw("version works with one: ", 13), 28, "get desktop Chassis", NOTE, 13)
+    d.text(10, 52, "Keys: the browser keeps some, so New is Alt+Shift+N, Try It Alt+Shift+R, …", DARK, 13)
+    d.text(10, 72, "Touch: a tablet is fine for looking and trying; designing is meant for a mouse.", DARK, 13)
+    return [("1. New has other keys: the browser keeps Ctrl+N", a, None),
+            ("2. So does Try It: F5 reloads a page", b, None),
+            ("3. The page says what doesn't work, above and below the window", d, None)]
+
 # ---- Chassis 27.1: import a form from another tool ------------------------------------------
 def _sign_in_form(c, x, y):
     """The form of the 27.1 mockup, 320 x 200, at x, y."""

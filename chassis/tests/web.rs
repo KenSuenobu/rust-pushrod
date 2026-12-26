@@ -31,13 +31,16 @@ use chassis::editor_tabs::EditorTab;
 use chassis::inspector::InspectorTab;
 use chassis::project::{Project, new_project, open_project};
 use chassis::{cli, web};
+use pushrod::action::Shortcut;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::widget::WidgetId;
+use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::tool_palette::ToolPalette;
 use pushrod_widgets::button::Button;
+use pushrod_widgets::menu::shortcut_label;
 use pushrod_widgets::tab_view::TabView;
 use pushrod_widgets::text::Text;
 use tempfile::TempDir;
@@ -255,8 +258,10 @@ fn try_it_shows_the_live_form_in_the_window_and_closes() {
 
     let designed = page.state.resources.clone();
 
-    // F5, Run's shortcut, tries the form; no build starts.
-    page.key(Key::F(5), Modifiers::empty());
+    // Alt+Shift+R, Run's shortcut in a browser, tries the form; no build starts.
+    let run = Command::Run.shortcut().unwrap();
+
+    page.key(run.key, run.modifiers);
     assert!(page.trying());
     assert_eq!(page.state.last_command, Some(Command::Run));
     assert!(!page.state.build.is_active());
@@ -323,4 +328,65 @@ fn the_assistant_stays_closed_and_says_why() {
 
     assert!(!page.state.assistant.chat.open);
     assert_eq!(page.state.message, web::ASSISTANT);
+}
+
+#[test]
+fn no_command_has_a_shortcut_the_browser_keeps() {
+    let ctrl = Modifiers::CTRL;
+    let kept = [
+        Shortcut::new(Key::Char('n'), ctrl),
+        Shortcut::new(Key::Char('n'), ctrl | Modifiers::SHIFT),
+        Shortcut::new(Key::Char('t'), ctrl),
+        Shortcut::new(Key::Char('w'), ctrl),
+        Shortcut::new(Key::Char('p'), ctrl | Modifiers::SHIFT),
+        Shortcut::new(Key::F(5), Modifiers::empty()),
+        Shortcut::new(Key::F(12), Modifiers::empty()),
+    ];
+    let page = Page::open();
+    let mut seen = Vec::new();
+
+    for command in Command::ALL {
+        if web::blocked(command).is_some() {
+            continue;
+        }
+
+        let id = page.state.action(command).unwrap();
+
+        if let Some(shortcut) = page.engine.actions().get(id).unwrap().shortcut {
+            assert!(!kept.contains(&shortcut), "{command:?}");
+            assert!(!seen.contains(&shortcut), "{command:?}");
+            seen.push(shortcut);
+        }
+    }
+}
+
+#[test]
+fn the_other_keys_run_their_commands_and_the_menus_show_them() {
+    let mut page = Page::open();
+    let other = Modifiers::ALT | Modifiers::SHIFT;
+
+    for (command, letter) in [(Command::New, 'n'), (Command::SwitchTab, 's')] {
+        let shortcut = command.shortcut().unwrap();
+
+        assert_eq!(shortcut, Shortcut::new(Key::Char(letter), other));
+        assert!(shortcut_label(&shortcut).starts_with("Alt+Shift+"));
+    }
+
+    assert_eq!(page.state.editor.active(), EditorTab::Designer);
+    page.key(Key::Char('s'), other);
+    assert_eq!(page.state.editor.active(), EditorTab::Code);
+    page.key(Key::Char('s'), other);
+    assert_eq!(page.state.editor.active(), EditorTab::Designer);
+
+    page.key(Key::Char('p'), other);
+
+    let palette = page.state.ids.palette;
+
+    assert!(
+        page.engine
+            .widgets()
+            .get_as::<CommandPalette>(palette)
+            .unwrap()
+            .is_open()
+    );
 }

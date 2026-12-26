@@ -16,7 +16,7 @@
 //!
 //! The editor shows the open form in one of two tabs: **Designer**, the form as it looks, and
 //! **Code**, its handler file.  A strip above the editor holds the two tabs on the left and, on
-//! the right, the form's name and a reminder that **F12** switches.  While the Code tab shows,
+//! the right, the form's name and a reminder that **F12** (Alt+Shift+S in a browser) switches.  While the Code tab shows,
 //! a **Recipes…** button follows the tabs; it opens the
 //! [Recipes dialog](crate::code::recipe_dialog).
 //!
@@ -48,6 +48,7 @@
 //!     Code --> Code: open another form
 //! ```
 
+use crate::web;
 use std::collections::HashMap;
 
 use pushrod::appearance::StateStyle;
@@ -67,7 +68,11 @@ use pushrod_widgets::text::Text;
 use crate::workspace;
 
 /// The reminder shown after the form's name on the right of the tab strip.
-pub const SWITCH_HINT: &str = "F12 switches";
+pub const SWITCH_HINT: &str = if web::BROWSER {
+    "Alt+Shift+S switches"
+} else {
+    "F12 switches"
+};
 
 /// The height of the tab strip, in pixels: the height of a `TabView`'s tabs.
 pub const STRIP_H: u32 = 24;

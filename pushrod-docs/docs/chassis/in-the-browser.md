@@ -14,18 +14,65 @@ WebAssembly is an **experimental** target. Projects are kept in your browser's s
 
 :::
 
-![Chassis in a browser page: the menu bar, the toolbar with Try It where the desktop has Run, the project drawer and the palette on the left, a form with a label and a selected button in the middle, and the inspector on the right. The Run menu is open: Try It is enabled, Stop is gray, and its tooltip reads Not in a browser: it has no Rust compiler, so no program runs here to stop](/img/screenshots/chassis-web-reasons.png)
+![Chassis in a browser page: the menu bar, the toolbar with Try It where the desktop has Run, the project drawer and the palette on the left, a form in the middle, and the inspector on the right. The Run menu is open: Try It, with Alt+Shift+R, is enabled, Stop is gray, and its tooltip reads Not in a browser: it has no Rust compiler, so no program runs here to stop](/img/screenshots/chassis-web-reasons.png)
 
 ## Design and try a form
 
 1. Click **New**, type a name such as `hello`, and click **Save**. The project goes in `/home/user`, a folder [the browser keeps](#your-projects-stay-in-the-browser).
 2. Drag a **Label** and a **Button** from the palette onto the form.
 3. Double-click the button and type the handler's code in the **Code** tab.
-4. Press **F5**, or click **Try It**.
+4. Press **Alt+Shift+R**, or click **Try It**.
 
 **Try It** takes the place of **Run**. A browser has no Rust compiler, so instead of building the program it shows the open form over the designer, with live widgets: type in its fields, press Tab, choose from its lists. Your handlers don't run; they do once the project is built on a computer. **Close** or Escape goes back to the designer, and so does a button of the form that closes a dialog. **Form ▸ Preview** does the same.
 
 ![Try It: a dialog titled Try It: MainWindow over the designer, holding the form with its label and button; below it, Handlers run once the project is built, and a Close button](/img/screenshots/chassis-web-try-it.png)
+
+## Keys, clipboard, files, and touch
+
+![Mockup of Chassis in a browser: the File menu shows New with Alt+Shift+N, the Run menu shows Try It with Alt+Shift+R, and the page says that a screen reader can't read the drawing](/img/screenshots/chassis-web-manners.png)
+
+### Keys
+
+A browser keeps some keys for itself, so these commands have others in a page. The menus show them.
+
+| Command | Desktop | In the browser | Why |
+|---|---|---|---|
+| **New** | Ctrl+N | **Alt+Shift+N** | Ctrl+N opens a browser window. |
+| **Try It** (**Run**) | F5 | **Alt+Shift+R** | F5 reloads the page. |
+| **Switch Tab** | F12 | **Alt+Shift+S** | F12 opens the developer tools. |
+| Command palette | Ctrl+Shift+P | **Alt+Shift+P** | Firefox opens a private window. |
+
+The other [shortcuts](./keyboard-shortcuts.md) are the desktop's: the page stops the browser from saving, opening, reloading, or searching the page on them. Ctrl+F5 and Ctrl+Shift+R still reload it.
+
+In a browser on a Mac, **Cmd** works as **Ctrl**, and the menus name the keys with Ctrl.
+
+### Copy and paste
+
+- **Text you copy or cut** in Chassis, such as code, goes to your computer's clipboard. A browser only lets a page copy in answer to a key or a click: if it refuses, the text is copied at your next one in the page.
+- **To paste text from another program**, press **Ctrl+V** (**Cmd+V** on a Mac). A page can't read the clipboard on its own, so **Paste** in a menu pastes what was last copied or pasted in the page.
+- **Copied widgets** stay in the page, as they stay in Chassis on the desktop.
+- A page served over plain HTTP from another computer can't copy to the clipboard. Use HTTPS, or `localhost`.
+
+### Dropped files
+
+Drop pictures or other files on the page to add them to the open project: PNG pictures as [images](./projects-and-resources.md), the rest as files. A zip dropped on its own [opens as a project](#take-a-project-home). Files over 64 MB are left out.
+
+```mermaid
+flowchart LR
+    D[Files dropped on the page] --> Z{One zip?}
+    Z -->|yes| O[Open the project]
+    Z -->|no| P{PNG?}
+    P -->|yes| I[Images]
+    P -->|no| F[Files]
+```
+
+### Screens and touch
+
+Chassis draws at the screen's full resolution, also after you resize or zoom the tab. A tablet with touch is fine for looking and trying: tap to click, drag to scroll. Designing is meant for a mouse or a trackpad, and typing needs a keyboard.
+
+### Screen readers
+
+In a page, Chassis is a picture that **a screen reader can't read**, and the page says so. [Desktop Chassis](./overview.md#installing-chassis) works with one.
 
 ## Your projects stay in the browser
 
@@ -79,7 +126,7 @@ A command that can't work in a page is disabled, never missing, and its tooltip 
 
 | Topic | In the browser |
 |---|---|
-| **Run** (F5) | Becomes **Try It**: the form in the page, without its handlers. |
+| **Run** (Alt+Shift+R) | Becomes **Try It**: the form in the page, without its handlers. |
 | **Stop** | Disabled: no program runs here. |
 | **Package as Flatpak** | Disabled: a page can't start the programs that build it. |
 | **Quit** | Disabled: close the tab instead. |
@@ -89,7 +136,10 @@ A command that can't work in a page is disabled, never missing, and its tooltip 
 | **Open** | Takes a project's zip from your computer. **Open Recent** opens the projects kept here. |
 | **Download Project** | Only here: [the project as a zip](#take-a-project-home). |
 | Other files | Pushrod's file chooser, such as **New**'s, shows the page's own files, not your computer's. |
-| Clipboard | Cut, Copy, and Paste work inside the page. |
+| Keys | The browser keeps some, so a few commands have [others](#keys). |
+| Clipboard | Text goes to and from [other programs](#copy-and-paste). |
+| Dropped files | [Added to the open project](#dropped-files); a zip opens. |
+| Screen readers | [Can't read the page](#screen-readers). |
 | Git marks in the project drawer | Not shown. |
 | rust-analyzer in the Code tab | Not started. Highlighting is the desktop's. |
 
@@ -116,7 +166,8 @@ It gathers the page in `target/web-chassis` (or the folder given as its argument
 | File | What it is |
 |---|---|
 | `index.html` | The page, from `chassis/web/index.html`: the canvas and the list of differences. Chassis takes the size the page gives it. |
-| `projects.js` | Keeps the projects, from `chassis/web/projects.js`: copies them to and from the browser's storage, and takes and gives zips. |
+| `projects.js` | Keeps the projects, from `chassis/web/projects.js`: copies them to and from the browser's storage, takes and gives zips, and takes dropped files. |
+| `browser.js` | Keys and the clipboard, from `chassis/web/browser.js`. |
 | `chassis.js` | Emscripten's loader. |
 | `chassis.wasm` | Chassis, with its fonts and icons inside. |
 
@@ -180,6 +231,29 @@ To test it on the desktop, with folders in place of the browser's storage, and t
 ```sh
 cargo test -p pushrod-chassis --features web --test web_projects
 node --test scripts/test_web_projects.mjs
+```
+
+Each animation frame passes the clipboard between the page and Chassis:
+
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant J as browser.js
+    participant C as Chassis (each frame)
+    U->>J: Ctrl+V
+    J->>C: the pasted text (mailbox)
+    C->>C: set the clipboard, then handle Ctrl+V
+    U->>J: Ctrl+C
+    C->>C: handle Ctrl+C
+    C-->>J: the copied text
+    J-->>U: the computer's clipboard
+```
+
+The keys and the clipboard are tested on the desktop and with Node.js:
+
+```sh
+cargo test -p pushrod-chassis --features web --lib web
+node --test scripts/test_web_browser.mjs
 ```
 
 ## In CI
