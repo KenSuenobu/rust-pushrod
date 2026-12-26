@@ -623,6 +623,29 @@ fn dropped_pictures_and_files_are_added_to_the_project() {
     assert!(!picture.exists() && !notes.exists());
 }
 
+#[cfg(unix)]
+#[test]
+fn a_refused_file_is_still_reported_when_pictures_are_added_with_it() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let browser = Browser::new();
+    let mut page = browser.open_with_project();
+    drop_file(&browser, "logo.png", &PNG);
+    let notes = drop_file(&browser, "notes.txt", b"hello");
+    fs::set_permissions(&notes, fs::Permissions::from_mode(0o000)).unwrap();
+
+    page.tick();
+
+    let file = page.state.resources.as_ref().unwrap();
+
+    assert!(file.resources.images.by_name("LOGO").is_some());
+    assert!(
+        page.state.message.contains("notes.txt"),
+        "{}",
+        page.state.message
+    );
+}
+
 #[test]
 fn a_file_dropped_without_a_project_says_to_open_one() {
     let browser = Browser::new();

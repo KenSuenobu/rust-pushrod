@@ -161,8 +161,9 @@ fn alt_shift(letter: char) -> Shortcut {
 #[cfg(any(test, all(target_os = "emscripten", feature = "web")))]
 #[derive(Debug, Default)]
 struct Clipboard {
-    /// The text the page and Chassis last agreed on.
-    seen: String,
+    /// The backend's count of clipboard writes after the last step, so a later write is a copy,
+    /// even of the same text.
+    writes: u64,
     /// Chassis's text, set aside while a key that copies is handled.
     held: Option<String>,
 }
@@ -178,7 +179,6 @@ impl Clipboard {
     fn before_step(&mut self, backend: &mut impl Backend, storage: &BrowserStorage) {
         if let Some(text) = storage.take_pasted() {
             backend.set_clipboard_text(&text);
-            self.seen = text;
         }
 
         // A key that copies or cuts was pressed.  Emptied, the clipboard shows whether it copies
@@ -187,6 +187,9 @@ impl Clipboard {
             self.held = Some(backend.clipboard_text().unwrap_or_default());
             backend.set_clipboard_text("");
         }
+
+        // What the page wrote above is not Chassis's copy.
+        self.writes = backend.clipboard_writes();
     }
 
     /// Looks for text Chassis copied, after the frame's input is handled.
@@ -199,19 +202,17 @@ impl Clipboard {
     ///
     /// The text the page should copy; `None` if Chassis copied nothing.
     fn after_step(&mut self, backend: &mut impl Backend) -> Option<String> {
+        let copied = backend.clipboard_writes() != self.writes;
         let now = backend.clipboard_text().unwrap_or_default();
 
-        if let Some(held) = self.held.take() {
-            if now.is_empty() {
-                backend.set_clipboard_text(&held);
-                return None;
-            }
-        } else if now.is_empty() || now == self.seen {
-            return None;
+        if let Some(held) = self.held.take()
+            && now.is_empty()
+        {
+            backend.set_clipboard_text(&held);
         }
 
-        self.seen.clone_from(&now);
-        Some(now)
+        self.writes = backend.clipboard_writes();
+        (copied && !now.is_empty()).then_some(now)
     }
 }
 
@@ -453,6 +454,16 @@ mod tests {
         for _ in 0..2 {
             page.leave("copy", "");
             assert_eq!(page.frame(Some("same")).as_deref(), Some("same"));
+        }
+    }
+
+    #[test]
+    fn copying_the_same_text_again_without_a_key_gives_it_again() {
+        let mut page = Page::new();
+
+        for _ in 0..2 {
+            assert_eq!(page.frame(Some("same")).as_deref(), Some("same"));
+            assert_eq!(page.frame(None), None);
         }
     }
 

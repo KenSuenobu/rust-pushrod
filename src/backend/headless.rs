@@ -391,6 +391,8 @@ pub struct HeadlessBackend {
     /// The number of times the engine read the clipboard ([`Backend::clipboard_text`]), so a test
     /// can prove it is read only to paste.
     pub clipboard_reads: usize,
+    /// What [`Backend::clipboard_writes`] answers.
+    clipboard_writes: u64,
     /// The primary selection contents, as the engine last offered them or a test set them.
     pub primary_selection: Option<String>,
     /// Every [`Backend::set_primary_selection_text`] call, in order.
@@ -993,6 +995,16 @@ impl Backend for HeadlessBackend {
     /// * `text` - The text to store.
     fn set_clipboard_text(&mut self, text: &str) {
         self.clipboard = Some(text.to_string());
+        self.clipboard_writes += 1;
+    }
+
+    /// Returns how many times [`Backend::set_clipboard_text`] was called.
+    ///
+    /// # Returns
+    ///
+    /// The number of writes.
+    fn clipboard_writes(&self) -> u64 {
+        self.clipboard_writes
     }
 
     /// Stores the primary selection and records the write in

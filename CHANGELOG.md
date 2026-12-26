@@ -23,6 +23,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#927] Chassis imports forms with a preview and a report (File ▸ Import Form…, `chassis import`), and Form ▸ Suggest a Layout puts widgets in rows and columns [kenji]
 - [#488] Applications can opt in to the system's Open and Save dialogs on Windows and macOS (`pushrod-sdl2`) with `Engine::set_file_chooser_style`; Pushrod's chooser stays the default [kenji]
 - [#488] Engine events `FileChooserOpened` and `FileChooserClosed` [kenji]
+- [#960] `Backend::clipboard_writes` tells an application that text was copied, even text the clipboard already held [kenji]
 - [#958] Chassis builds for the browser (experimental): design forms in a page, with **Try It** in place of **Run** [kenji]
 - [#489] Chassis's Project ▸ Project Settings… chooses Pushrod's file chooser or the system's [kenji]
 - [#490] Chassis packages a project as a Flatpak, each permission with its reason [kenji]

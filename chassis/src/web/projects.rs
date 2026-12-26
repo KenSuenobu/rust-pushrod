@@ -286,12 +286,21 @@ fn add_files(state: &mut ChassisState, ui: &mut Ui<ChassisState>, paths: &[PathB
                 .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
         });
 
+    let mut refused = String::new();
+
     if !others.is_empty() {
         files::import_paths(state, ui, &others);
+        refused.clone_from(&state.message);
     }
 
     if !pictures.is_empty() {
         images::import_paths(state, ui, &pictures);
+
+        // Adding the pictures clears the status bar.
+        if state.message.is_empty() && !refused.is_empty() {
+            state.message = refused;
+            app::refresh_status(ui.widgets(), state);
+        }
     }
 }
 
