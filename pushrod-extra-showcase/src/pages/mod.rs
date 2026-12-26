@@ -21,6 +21,7 @@ pub mod command_palette;
 pub mod drag_value;
 pub mod drawer;
 pub mod log_view;
+pub mod menu_button;
 pub mod popover;
 pub mod property_grid;
 pub mod rich_text_view;
@@ -48,6 +49,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(tool_palette::ToolPalettePage);
     registry.register(breadcrumb_bar::BreadcrumbBarPage);
     registry.register(log_view::LogViewPage);
+    registry.register(menu_button::MenuButtonPage);
     registry.register(rich_text_view::RichTextViewPage);
 }
 

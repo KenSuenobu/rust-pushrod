@@ -36,6 +36,7 @@ use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
+use pushrod_extra_widgets::menu_button::SplitButton;
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
@@ -47,6 +48,7 @@ use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::container::ScrollBars;
 use pushrod_widgets::glyph_button::GlyphButton;
+use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
@@ -1314,4 +1316,42 @@ fn a_bind_button_on_the_property_grid_page_is_logged() {
             .iter()
             .any(|line| line.contains("PropertyBindRequested") && line.contains("name: Disabled"))
     );
+}
+
+#[test]
+fn the_menu_button_page_reports_the_menu_and_the_item_chosen() {
+    let (mut engine, mut state) = start_on("Menu Button");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let split = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<SplitButton>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let origin = engine.widgets().absolute_origin(split);
+
+    // The label part.
+    click_at(&mut engine, &mut state, point(origin.x + 20, origin.y + 13));
+    assert_eq!(
+        text(&mut engine, status),
+        "Clicked: the default action, Save."
+    );
+
+    // The arrow part, then the second item.
+    click_at(&mut engine, &mut state, point(origin.x + 62, origin.y + 13));
+
+    let menu = engine
+        .widgets()
+        .get_as::<SplitButton>(split)
+        .and_then(SplitButton::menu)
+        .unwrap();
+
+    assert!(engine.widgets().is_popup_open(menu));
+    assert!(log(&state).iter().any(|line| line.contains("MenuOpened")));
+
+    let item = engine.widgets().get_as::<Menu>(menu).unwrap().items()[1];
+
+    click(&mut engine, &mut state, item);
+    assert_eq!(text(&mut engine, status), "Chosen: Save As…");
 }

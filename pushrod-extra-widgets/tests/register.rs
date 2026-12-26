@@ -128,9 +128,11 @@ fn register_adds_every_extra_widget() {
             "extra.drag_value",
             "extra.drawer",
             "extra.log_view",
+            "extra.menu_button",
             "extra.popover",
             "extra.property_grid",
             "extra.rich_text_view",
+            "extra.split_button",
             "extra.tool_palette"
         ]
     );
