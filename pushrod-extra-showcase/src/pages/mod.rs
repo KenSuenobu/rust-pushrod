@@ -18,6 +18,7 @@
 pub mod breadcrumb_bar;
 pub mod canvas_view;
 pub mod command_palette;
+pub mod dial;
 pub mod drag_value;
 pub mod drawer;
 pub mod log_view;
@@ -55,6 +56,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(rich_text_view::RichTextViewPage);
     registry.register(segmented_control::SegmentedControlPage);
     registry.register(stepper::StepperPage);
+    registry.register(dial::DialPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

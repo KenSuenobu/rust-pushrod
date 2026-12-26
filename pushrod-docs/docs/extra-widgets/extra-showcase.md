@@ -18,7 +18,7 @@ cargo run -p pushrod-extra-showcase
 flowchart LR
     subgraph Window["Pushrod Extra Showcase"]
         direction LR
-        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Property Grid<br/>• Tool Palette<br/>• Breadcrumb Bar<br/>• Drag Value<br/>• Log View<br/>• Menu Button<br/>• Rich Text View<br/>• Segmented Control<br/>• Stepper"]
+        List["Search field<br/>Extra widgets<br/>• Canvas View<br/>• Command Palette<br/>• Drawer<br/>• Popover<br/>• Property Grid<br/>• Tool Palette<br/>• Breadcrumb Bar<br/>• Drag Value<br/>• Log View<br/>• Menu Button<br/>• Rich Text View<br/>• Segmented Control<br/>• Stepper<br/>• Dial"]
         subgraph Right[" "]
             direction TB
             Page["Title, description, Source<br/>the selected page"]
@@ -51,6 +51,7 @@ flowchart LR
 | [Menu Button](menu-button.md) | The mockup's **Sort by** menu button and **Save** split button. **Click** Sort by and choose an item; click **Save** to run the default action, or its **arrow** for Save As… and Save a Copy…, shown with their shortcuts. **Tab** to a button and press **Space** or **Alt+Down**. The line at the bottom of the page reports what was chosen. |
 | [Segmented Control](segmented-control.md) | As in the mockup: a **Day / Week / Month** switch, **B / I / U / S** toggles, and a switch with **Month** disabled, then a row of segments with icons. **Click** a segment, or **Tab** to a control, move with the **arrow keys**, and press **Space**. The line at the bottom of the page lists what is on. |
 | [Stepper](stepper.md) | As in the mockup: a level field with its arrows, one at its maximum with the up arrow disabled, and a page number followed by "of 12". **Click** or **hold** an arrow, or type a number in a field. The line at the bottom of the page shows the value stepped to. |
+| [Dial](dial.md) | As in the mockup: a volume dial and a disabled one, with a wrapping angle dial between them. **Drag** up or down, **drag** around the rim, turn the wheel, or use the arrow keys. The line at the bottom of the page shows the value turned to. |
 | [Rich Text View](rich-text-view.md) | The mockup's release notes: a **heading**, a paragraph with **bold** text, a bulleted list, a shaded **code block**, and an underlined **link**, then a rule and more to scroll to (a numbered list with `code` and *italic* text). **Click a link**: the status line and the event log report `LinkActivated` with its URL; tick **Open links in the browser** to have it open too. **Drag** across the text to select it, **Shift-click** to extend, and press **Ctrl+A** and **Ctrl+C** to copy. Scroll with the **wheel**, the **scroll bar**, or **Page Up**, **Page Down**, **Home**, and **End**. Use the property panel to make it narrower and watch the text rewrap. |
 | [Drag Value](drag-value.md) | Four number boxes: **X** and **Y** positions, an **Opacity** from 0 to 100 shown as `50 %`, and an **Angle** with one decimal shown as `90.0°`. **Drag a number sideways** to change it; hold **Shift** for fine steps and **Ctrl** for coarse ones. **Click without dragging** (or Tab to a box and press **Return**) to type: try `12*4+2`, then **Return** to commit or **Escape** to cancel. The arrow keys step the value. The line at the bottom of the page reports the last change. |
 

@@ -33,6 +33,7 @@ use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::command_palette::CommandPalette;
+use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
@@ -1419,5 +1420,43 @@ fn the_stepper_page_steps_its_buddy_field() {
         "5"
     );
     assert_eq!(text(&mut engine, status), "Stepped to 5");
+    assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
+}
+
+#[test]
+fn the_dial_page_turns_a_dial_and_reports_it() {
+    let (mut engine, mut state) = start_on("Dial");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let dials: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Dial>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+    let at = center(&mut engine, dials[0]);
+
+    // A click gives the dial the keyboard; an arrow key then turns it.
+    click_at(&mut engine, &mut state, at);
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Up,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut state,
+    );
+    engine.advance(Instant::now(), &mut state);
+
+    assert_eq!(dials.len(), 3);
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<Dial>(dials[0])
+            .unwrap()
+            .get_value(),
+        31.0
+    );
+    assert_eq!(text(&mut engine, status), "Turned to 31");
     assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
 }
