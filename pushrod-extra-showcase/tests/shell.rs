@@ -36,6 +36,7 @@ use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
 use pushrod_extra_widgets::popover::Popover;
@@ -1458,5 +1459,50 @@ fn the_dial_page_turns_a_dial_and_reports_it() {
         31.0
     );
     assert_eq!(text(&mut engine, status), "Turned to 31");
+    assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
+}
+
+#[test]
+fn the_level_indicator_page_sets_the_editable_one_and_reports_it() {
+    let (mut engine, mut state) = start_on("Level Indicator");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let editable: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| {
+            engine
+                .widgets()
+                .get_as::<LevelIndicator>(id)
+                .is_some_and(LevelIndicator::is_editable)
+        })
+        .collect();
+    let status = *children.last().unwrap();
+    let at = center(&mut engine, editable[0]);
+
+    // A click on the bar, which is above the widget's center, fills up to the segment there.
+    click_at(&mut engine, &mut state, point(at.x, at.y - 10));
+
+    assert_eq!(editable.len(), 1);
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<LevelIndicator>(editable[0])
+            .unwrap()
+            .get_value(),
+        3.0
+    );
+    // It was 3 of 5 already, so an arrow key is what changes it.
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Right,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut state,
+    );
+    engine.advance(Instant::now(), &mut state);
+
+    assert_eq!(text(&mut engine, status), "Set to 4");
     assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
 }

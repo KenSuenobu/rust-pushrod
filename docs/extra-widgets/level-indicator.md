@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Continuous and discrete styles
-- [ ] Warning and critical thresholds visible without color
-- [ ] Optional text and editable mode
-- [ ] Registered as `extra.level_indicator` with a page in the Pushrod Showcase (1.2)
+- [x] Continuous and discrete styles
+- [x] Warning and critical thresholds visible without color
+- [x] Optional text and editable mode
+- [x] Registered as `extra.level_indicator` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

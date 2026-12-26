@@ -21,6 +21,7 @@ pub mod command_palette;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
 pub mod popover;
@@ -57,6 +58,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(segmented_control::SegmentedControlPage);
     registry.register(stepper::StepperPage);
     registry.register(dial::DialPage);
+    registry.register(level_indicator::LevelIndicatorPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

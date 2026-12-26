@@ -217,7 +217,7 @@ widget adds its row here when it is added.
 | [Image viewer (zoom and pan)](docs/extra-widgets/image-viewer.md) | Planned | Qt QGraphicsView image viewers, GTK GtkPicture in a scrolled window, macOS image views in Preview, KDE Gwenview. |
 | [Image well](docs/extra-widgets/image-well.md) | Planned | macOS editable NSImageView, the Mac OS 8 image well, KDE KPixmapRegionSelector, avatar pickers in GTK and KDE settings. |
 | [Input dialog (ask for one value)](docs/extra-widgets/input-dialog.md) | Planned | Qt QInputDialog, Motif prompt and selection dialogs (XmSelectionBox), KDE input dialogs, Delphi InputBox, Java JOptionPane. |
-| [Level indicator (meter)](docs/extra-widgets/level-indicator.md) | Planned | macOS NSLevelIndicator, GTK GtkLevelBar, KDE KCapacityBar, AmigaOS fuelgauge.gadget, MUI Levelmeter. |
+| [Level indicator (meter)](docs/extra-widgets/level-indicator.md) | Shipped | macOS NSLevelIndicator, GTK GtkLevelBar, KDE KCapacityBar, AmigaOS fuelgauge.gadget, MUI Levelmeter. |
 | [Log view (append-only output)](docs/extra-widgets/log-view.md) | Shipped | Output panels in VS Code and Qt Creator, Dear ImGui's console and log examples, plain-text log widgets in Qt. |
 | [Menu button and split button](docs/extra-widgets/menu-button.md) | Shipped | Qt QToolButton menu modes, GTK GtkMenuButton and libadwaita's split button, macOS pull-down buttons and NSComboButton, Win32 split buttons, the Mac OS 8 bevel button with a pop-up arrow. |
 | [New password (enter, confirm, strength)](docs/extra-widgets/new-password.md) | Planned | KDE KNewPasswordWidget, the macOS password assistant, account setup screens in GTK and Windows. |
