@@ -228,7 +228,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Toast notifications](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/toasts.md) | Planned | Android snackbars, Windows and macOS in-app notifications, web toast libraries. |
 | [Token field (tags in a field)](extra-widgets/token-field.md) | Shipped | macOS NSTokenField, tag modes of Ant Design's Select and Material's Autocomplete, Fluent's tag picker, Flutter's input chips. |
 | [Tool palette (grid of tool buttons)](./extra-widgets/tool-palette.md) | Shipped | Delphi's component palette, AmigaOS palette.gadget and ReAction speedbar, NeXTSTEP NSMatrix, paint-program tool boxes (GEM paint programs, MacPaint), Win32 toolbars in check-group mode. |
-| [Tree view (outline)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/tree-view.md) | Planned | Qt QTreeView, GTK tree views, macOS NSOutlineView, KDE, Motif XmContainer (outline mode), AmigaOS hierarchical listbrowser, Win32 tree view. |
+| [Tree view (outline)](./extra-widgets/tree-view.md) | Shipped | Qt QTreeView, GTK tree views, macOS NSOutlineView, KDE, Motif XmContainer (outline mode), AmigaOS hierarchical listbrowser, Win32 tree view. |
 | [Wizard (step-by-step assistant)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/wizard.md) | Planned | GTK GtkAssistant, Qt QWizard, KDE KAssistantDialog, Windows wizards, Mac OS X setup assistants. |
 
 ## Checking a proposal

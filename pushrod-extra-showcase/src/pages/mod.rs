@@ -38,6 +38,7 @@ pub mod stepper;
 pub mod time_field;
 pub mod token_field;
 pub mod tool_palette;
+pub mod tree_view;
 
 use pushrod::geometry::Size;
 use pushrod::widget::WidgetId;
@@ -75,6 +76,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(font_chooser::FontChooserPage::default());
     registry.register(path_field::PathFieldPage);
     registry.register(token_field::TokenFieldPage);
+    registry.register(tree_view::TreeViewPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

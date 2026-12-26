@@ -1154,6 +1154,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 - Lazy children from a data source
 - Optional columns and drag to reparent
 
+**Status:** done (#55). `pushrod-extra-widgets/src/tree_view.rs`: `TreeView` with `.selection_mode`, `.column`, `.draggable`, and `.row_height`, plus `expand`, `collapse`, `expand_all`, `select`, and `selected_items`; the `TreeSource` trait and the ready-made `VecTree` in `src/tree_view/source.rs`; emits `SelectionChanged { id }`, `ItemExpanded { id, item }`, `ItemCollapsed { id, item }`, `ItemActivated { id, item }`, and `ItemMoved { id, item, parent, index }`; registered as `extra.tree_view`. Showcase: the Tree View page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/tree_view.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/tree-view.md`.
+
 **Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.1 ([#252](https://github.com/KenSuenobu/rust-pushrod/issues/252)); Pushrod: Pushrod 4.5 [#52](https://github.com/KenSuenobu/rust-pushrod/issues/52) List view, Pushrod 4.9 [#92](https://github.com/KenSuenobu/rust-pushrod/issues/92) Table view, Pushrod 5.3 [#58](https://github.com/KenSuenobu/rust-pushrod/issues/58) Container: a scrollable viewport onto fixed-size content, Pushrod 9.8 [#100](https://github.com/KenSuenobu/rust-pushrod/issues/100) Drag and drop within the application
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
