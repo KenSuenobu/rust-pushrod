@@ -21,6 +21,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#259] `pushrod-extra-widgets` has a `Stepper`: up and down arrows that step a value [kenji]
 - [#259] `Ui::bind` binds properties from a callback [kenji]
 - [#127] `pushrod-extra-widgets` has a `Dial`: a rotary knob for volume, pan, or angles [kenji]
+- [#54] `pushrod-extra-widgets` has a `LevelIndicator` with warning marks [kenji]
 
 ## [1.1.1] - 2026-12-25
 

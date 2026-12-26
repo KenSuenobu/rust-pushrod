@@ -25,6 +25,7 @@ use pushrod::widget::Widget;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
@@ -131,6 +132,7 @@ fn register_adds_every_extra_widget() {
             "extra.dial",
             "extra.drag_value",
             "extra.drawer",
+            "extra.level_indicator",
             "extra.log_view",
             "extra.menu_button",
             "extra.popover",
@@ -554,6 +556,53 @@ fn a_registered_stepper_takes_its_range_step_value_and_wrapping() {
     assert_eq!(stepper.get_step(), 2.0);
     assert_eq!(stepper.get_value(), 3.0);
     assert!(stepper.get_wraps());
+}
+
+#[test]
+fn a_registered_level_indicator_takes_its_range_thresholds_and_look() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.level_indicator",
+            &Properties::new()
+                .with_float("max", 5.0)
+                .with_float("value", 4.0)
+                .with_float("warning", 3.5)
+                .with_float("critical", 4.5)
+                .with_int("segments", 5)
+                .with_text("text", "4 of 5")
+                .with_text("text_placement", "beside")
+                .with_bool("editable", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let indicator = widget.downcast_ref::<LevelIndicator>().unwrap();
+
+    assert_eq!(indicator.range(), (0.0, 5.0));
+    assert_eq!(indicator.get_value(), 4.0);
+    assert_eq!(indicator.get_warning(), Some(3.5));
+    assert_eq!(indicator.get_critical(), Some(4.5));
+    assert_eq!(indicator.get_level_style(), LevelStyle::Discrete(5));
+    assert_eq!(indicator.get_text(), "4 of 5");
+    assert_eq!(indicator.get_text_placement(), TextPlacement::Beside);
+    assert!(indicator.is_editable());
+    assert!(
+        registry
+            .create(
+                "extra.level_indicator",
+                &Properties::new().with_text("text_placement", "above"),
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.level_indicator")
+            .map(|e| e.name),
+        Some("ValueChanged")
+    );
 }
 
 #[test]

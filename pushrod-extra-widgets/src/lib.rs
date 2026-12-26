@@ -54,6 +54,7 @@
 //! | [`Dial`] | `extra.dial` | [`dial`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
+//! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
@@ -83,6 +84,7 @@ pub mod command_palette;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
 pub mod popover;
@@ -98,6 +100,7 @@ pub use command_palette::CommandPalette;
 pub use dial::Dial;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
+pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
 pub use popover::Popover;
@@ -109,6 +112,7 @@ pub use tool_palette::ToolPalette;
 
 use canvas_view::CanvasGrid;
 use drawer::DrawerSide;
+use level_indicator::{LevelStyle, TextPlacement};
 use pushrod::action::Actions;
 use pushrod::error::Error;
 use pushrod::geometry::size;
@@ -132,6 +136,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
+/// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
@@ -205,6 +210,36 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(dial))
     });
+    registry.register_with_events(
+        "extra.level_indicator",
+        level_indicator::LEVEL_INDICATOR_EVENTS,
+        |p| {
+            let min = p.get_float("min").unwrap_or(0.0);
+            let segments = p
+                .get_int("segments")
+                .map_or(0, |n| n.clamp(0, i64::from(u32::MAX)) as u32);
+            let placement = match p.get_text("text_placement") {
+                Some(name) => TextPlacement::from_name(name)?,
+                None => TextPlacement::Below,
+            };
+            let mut indicator = LevelIndicator::new(min, p.get_float("max").unwrap_or(100.0))
+                .value(p.get_float("value").unwrap_or(min))
+                .level_style(LevelStyle::Discrete(segments))
+                .text(p.get_text("text").unwrap_or_default())
+                .text_placement(placement)
+                .editable(p.get_bool("editable").unwrap_or(false));
+
+            if let Some(warning) = p.get_float("warning") {
+                indicator = indicator.warning(warning);
+            }
+
+            if let Some(critical) = p.get_float("critical") {
+                indicator = indicator.critical(critical);
+            }
+
+            Ok(Box::new(indicator))
+        },
+    );
     registry.register_with_events("extra.drag_value", drag_value::DRAG_VALUE_EVENTS, |p| {
         let decimals = p
             .get_int("decimals")
