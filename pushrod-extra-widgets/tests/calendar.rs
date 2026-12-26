@@ -368,6 +368,41 @@ fn shift_and_the_keys_extend_a_range_and_space_clicks() {
 }
 
 #[test]
+fn space_starts_and_ends_a_range_with_plain_keys_between() {
+    let mut f = Fixture::new(sample().mode(CalendarMode::Range));
+
+    f.key(Key::Char(' '));
+    f.key(Key::Right);
+    f.key(Key::Right);
+
+    assert_eq!(f.selected(), "2026-11-25 to 2026-11-27");
+
+    f.key(Key::Char(' '));
+
+    assert_eq!(f.selected(), "2026-11-25 to 2026-11-27");
+
+    // The range is ended, so a plain key chooses one day, and doesn't start another range.
+    f.key(Key::Right);
+
+    assert_eq!(f.selected(), "2026-11-28 to 2026-11-28");
+
+    f.click(10);
+
+    assert_eq!(f.selected(), "2026-11-10 to 2026-11-10");
+
+    // The page keys move the end of a started range too, and a click ends it.
+    f.key(Key::PageUp);
+
+    assert_eq!(f.selected(), "2026-10-10 to 2026-11-10");
+
+    f.key(Key::PageDown);
+    f.click(12);
+    f.click(20);
+
+    assert_eq!(f.selected(), "2026-11-20 to 2026-11-20");
+}
+
+#[test]
 fn a_disabled_calendar_ignores_input() {
     let mut calendar = sample().date(november(24));
 

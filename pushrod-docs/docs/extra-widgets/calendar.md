@@ -82,7 +82,7 @@ The previous and next buttons are [glyph buttons](../widgets/glyph-button.md), t
 | Left, Right / Up, Down | The day before or after / a week before or after. |
 | Page Up / Page Down | A month back or forward, on the same day or the last one of a shorter month. With nothing selected, only the month changes. |
 | Shift with an arrow or page key | Moves the end of the range. |
-| Space | Does what a click on the focused day does. |
+| Space | Does what a click on the focused day does. In a range, the first Space starts it, the arrow and page keys then move its end, and the second Space ends it. |
 
 The keyboard starts from the selection, or from today.
 

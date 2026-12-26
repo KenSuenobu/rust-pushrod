@@ -48,6 +48,9 @@
 //! | Shift with those keys | moves the end of the range |
 //! | Space | does what a click on the focused day does |
 //!
+//! Once a click or Space has started a range, the arrow and page keys move its end, until
+//! another click or Space ends it.
+//!
 //! # Events
 //!
 //! When the user changes the selection, the calendar posts [`DateSelected`] with the first and
@@ -542,7 +545,7 @@ pub struct Calendar {
     month: Date,
     /// The day the selection started from, and the day the user moves; in either order.
     selection: Option<(Date, Date)>,
-    /// Whether the next click ends the range.
+    /// Whether a range is started: the next click ends it, and until then the keys move its end.
     open: bool,
     /// What the user can choose.
     mode: CalendarMode,
@@ -1121,10 +1124,11 @@ impl Calendar {
         if self.selection.is_none() && matches!(key, Key::PageUp | Key::PageDown) {
             self.go_to(target, ctx);
         } else {
-            let extend = shift && self.mode == CalendarMode::Range;
+            let extend = self.mode == CalendarMode::Range && (shift || self.open);
 
             self.choose(target, extend, ctx);
-            self.open = self.mode == CalendarMode::Range && !extend;
+            // A plain key keeps a started range open; Shift finishes it.
+            self.open &= !shift;
         }
 
         Propagation::Stop
