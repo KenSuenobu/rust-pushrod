@@ -6,7 +6,7 @@ description: "A compact grid or list of small picture buttons: one selected at a
 
 # Tool palette
 
-`ToolPalette` (module `pushrod_extra_widgets::tool_palette`, registered as `extra.tool_palette`) is a compact grid of small picture buttons, one selected at a time, with the names shown as tooltips: the tool box of a paint program, a row of color swatches, or Chassis's widget palette. Each item is a name and an icon: an image file, drawn like an [image button](../widgets/image-button.md)'s picture, or a short text such as `A`. Items can sit under **group header rows**.
+`ToolPalette` (module `pushrod_extra_widgets::tool_palette`, registered as `extra.tool_palette`) is a compact grid of small picture buttons, one selected at a time, with the names shown as tooltips: the tool box of a paint program, a row of color swatches, or Chassis's widget palette. Each item is a name and an icon: an image file, drawn like an [image button](../widgets/image-button.md)'s picture, a short text such as `A`, or a color. Items can sit under **group header rows**.
 
 It is drawn flat, by the palette itself: white cells with one-pixel black lines, gray header rows, and the selected item inverted (black, its icon white). No bevels or shadows.
 
@@ -89,12 +89,12 @@ Turn tooltips on once for the window (`engine.enable_tooltips()`) to see the nam
 | `.cell_size(px)` | The side of a grid cell (at least 8). | 30 |
 | `.row_height(px)` | The height of a row in the list layout (at least 8). | 26 |
 | `.lines(on)` | Whether cells and list rows have one-pixel lines around them. `false` lays a list flat on its background, like a list view's rows (Chassis's widget palette); header rows keep their lines. | `true` |
-| `.item(item)` | Adds an item: `ToolItem::new(name, image_path)` or `ToolItem::text(name, glyph)`. | |
+| `.item(item)` | Adds an item: `ToolItem::new(name, image_path)`, `ToolItem::text(name, glyph)`, or `ToolItem::color(name, color)`. | |
 | `.group(name)` | Starts a group: a header row, followed by the items added after it. | |
 | `.at(x, y)` | The position. | 0, 0 |
 | `.size(w, h)` | The size. Without it the palette keeps the size of its content: `columns` cells wide (140 pixels for a list) and as tall as its rows. | fits its content |
 
-Draw image icons black on a transparent background (16 by 16 pixels suits the default cell), so they turn white on a selected item.
+Draw image icons black on a transparent background (16 by 16 pixels suits the default cell), so they turn white on a selected item. A color in a grid is not inverted, which would change it: a selected one gets a thick frame, as in the [color picker](color-picker.md).
 
 In a form file, `extra.tool_palette` takes the common properties and `layout` (text: `grid` or `list`), `columns` (int), `cell_size` (int), and `mode` (text: `select`, `click`, or `drag`). Any other `layout` or `mode` is refused when the form loads. The application adds the items.
 

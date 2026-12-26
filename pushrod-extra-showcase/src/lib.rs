@@ -37,6 +37,7 @@ pub mod pages;
 use std::path::PathBuf;
 
 use pushrod::action::{Action, Shortcut, ShortcutScope};
+use pushrod::color::Color;
 use pushrod::engine::Engine;
 use pushrod::input::{Key, Modifiers};
 use pushrod::layout::LayoutParams;
@@ -44,6 +45,7 @@ use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{SegmentActivated, SiblingChosen};
 use pushrod_extra_widgets::calendar::{DateSelected, MonthChanged};
 use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
+use pushrod_extra_widgets::color_picker::ColorChanged;
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
 };
@@ -258,6 +260,13 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("DateChanged", changed.id, None);
 
         entry.payload = format!("date: {}", changed.date);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ColorChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("ColorChanged", changed.id, None);
+        let Color { r, g, b, .. } = changed.color;
+
+        entry.payload = format!("color: #{r:02X}{g:02X}{b:02X}");
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {

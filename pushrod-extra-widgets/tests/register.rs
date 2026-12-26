@@ -17,9 +17,11 @@
 //! `extra.` type names, replaces no standard widget, and leaves forms of standard widgets loading
 //! as before, and that a form mixing standard and extra widgets loads.
 
+use pushrod::color::Color;
 use pushrod::engine::Engine;
 use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
 use pushrod::geometry::size;
+use pushrod::properties::Property as LiveProperty;
 use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
@@ -133,6 +135,8 @@ fn register_adds_every_extra_widget() {
             "extra.breadcrumb_bar",
             "extra.calendar",
             "extra.canvas_view",
+            "extra.color_picker",
+            "extra.color_well",
             "extra.command_palette",
             "extra.date_picker",
             "extra.date_time_field",
@@ -215,6 +219,35 @@ fn register_adds_every_extra_widget() {
             .map(|e| e.name),
         Some("LinkActivated")
     );
+}
+
+#[test]
+fn registered_color_widgets_take_their_value_and_model() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let blue = Color::RGB(50, 80, 160);
+
+    for name in ["extra.color_picker", "extra.color_well"] {
+        assert_eq!(
+            registry.default_event(name).map(|e| e.name),
+            Some("ColorChanged")
+        );
+
+        let properties = Properties::new()
+            .with_text("model", "hsv")
+            .with_color("value", blue);
+        let made = registry.create(name, &properties).unwrap().properties();
+
+        assert!(made.contains(&LiveProperty::color("value", blue)), "{name}");
+        assert!(made.contains(&LiveProperty::text("model", "hsv")), "{name}");
+        assert!(
+            registry
+                .create(name, &Properties::new().with_text("model", "cmyk"))
+                .is_err()
+        );
+    }
 }
 
 #[test]

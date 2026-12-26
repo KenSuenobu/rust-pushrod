@@ -504,8 +504,80 @@ impl Popover {
         true
     }
 
-    /// Moves a popover that just opened, for a compound widget in this crate that lines it up
-    /// with more than its anchor.
+    /// Opens a popover that is a part of a compound widget, lined up with the compound widget's
+    /// leading edge and with the notch at another of its parts.  Call it from the compound
+    /// widget's [`Composite::sync_parts`].
+    ///
+    /// # Arguments
+    ///
+    /// * `cache` - The window's widgets.
+    /// * `id` - The popover, a part of `owner`.
+    /// * `owner` - The compound widget, which is out of the cache while its parts are synced.
+    /// * `anchor` - The part the notch points at: the popover's anchor.
+    /// * `outset` - How far the popover reaches past the owner's leading edge, in pixels.
+    pub(crate) fn open_from_part(
+        cache: &mut WidgetCache,
+        id: WidgetId,
+        owner: &dyn Widget,
+        anchor: WidgetId,
+        outset: i32,
+    ) {
+        if Self::open(cache, id).is_err() {
+            return;
+        }
+
+        // The owner is out of the cache while it syncs, so its place is worked out from itself.
+        let parent = owner.get_parent();
+        let around = cache.absolute_origin(parent);
+        let (scrolled, backdrop) = cache.get(parent).map_or((point(0, 0), BACKGROUND), |p| {
+            (p.child_offset(), p.get_color())
+        });
+        let origin = point(
+            around.x + owner.get_origin().x - scrolled.x,
+            around.y + owner.get_origin().y - scrolled.y,
+        );
+        let (Some(own), Some(part)) = (
+            cache.get(id).map(|popover| popover.get_size()),
+            cache.get(anchor).map(|part| {
+                Rect::new(
+                    origin.x + part.get_origin().x,
+                    origin.y + part.get_origin().y,
+                    part.get_size().w,
+                    part.get_size().h,
+                )
+            }),
+        ) else {
+            return;
+        };
+        let window = cache
+            .get(ROOT_WIDGET_ID)
+            .map_or(own, |root| root.get_size());
+        let mut placement = place(part, own, window);
+
+        if matches!(placement.side, Side::Below | Side::Above) {
+            let width = own.w as i32;
+            let center = part.x + part.w as i32 / 2;
+            let margin = NOTCH as i32 + 2;
+            let lined_up = if owner.is_rtl() {
+                origin.x + owner.get_size().w as i32 + outset - width
+            } else {
+                origin.x - outset
+            };
+            // The notch must reach the anchor, and the popover stays in the window.
+            let x = lined_up
+                .clamp(center + margin - width, center - margin)
+                .min(window.w as i32 - width)
+                .max(0);
+
+            placement.bounds.x = x;
+            placement.notch = (center - x).clamp(margin, width - margin);
+        }
+
+        // The popover's parent is the owner.
+        Self::move_to(cache, id, placement, origin, backdrop);
+    }
+
+    /// Moves a popover that just opened, to line it up with more than its anchor.
     ///
     /// # Arguments
     ///
@@ -514,7 +586,7 @@ impl Popover {
     /// * `placement` - Where it goes, in window coordinates.
     /// * `parent` - The window position of the popover's parent.
     /// * `backdrop` - The color around the notch.
-    pub(crate) fn move_to(
+    fn move_to(
         cache: &mut WidgetCache,
         id: WidgetId,
         placement: Placement,

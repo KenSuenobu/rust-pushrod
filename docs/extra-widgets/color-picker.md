@@ -49,14 +49,16 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Swatches, recent colors, RGB and HSV sliders, hex field
-- [ ] Popover and inline use
-- [ ] Drag a color between wells
-- [ ] Registered as `extra.color_picker` with a page in the Pushrod Showcase (1.2)
+- [x] Swatches, recent colors, RGB and HSV sliders, hex field
+- [x] Popover and inline use
+- [x] Drag a color between wells
+- [x] Registered as `extra.color_picker` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
 Extra widgets: 1.3 ([#254](https://github.com/KenSuenobu/rust-pushrod/issues/254)), 2.6 ([#42](https://github.com/KenSuenobu/rust-pushrod/issues/42)); Pushrod: Pushrod 3.2 [#40](https://github.com/KenSuenobu/rust-pushrod/issues/40) Slider, Pushrod 2.6 [#32](https://github.com/KenSuenobu/rust-pushrod/issues/32) Text field: single-line entry with input masks, validation, and numeric mode, Pushrod 9.8 [#100](https://github.com/KenSuenobu/rust-pushrod/issues/100) Drag and drop within the application
+
+**Status:** done (#46). `pushrod-extra-widgets/src/color_picker.rs`; tests in `pushrod-extra-widgets/tests/color_picker.rs`; the Color Picker page in `pushrod-extra-showcase`; docs in `pushrod-docs/docs/extra-widgets/color-picker.md`.
 
 ## Implementation notes
 

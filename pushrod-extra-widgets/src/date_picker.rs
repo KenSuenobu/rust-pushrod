@@ -96,13 +96,13 @@ use pushrod::locale::{self, DateOrder};
 use pushrod::paint::{self, Painter};
 use pushrod::properties::{Property, core_properties, expect_text, set_core_property, track};
 use pushrod::registry::{EventInfo, PayloadField, PropertyValue};
-use pushrod::widget::{ROOT_WIDGET_ID, VisualState, Widget, WidgetCore, WidgetId};
+use pushrod::widget::{VisualState, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text_field::TextField;
 
 use crate::calendar::{Calendar, Date, DayClicked};
-use crate::popover::{self, NOTCH, Popover, Side};
+use crate::popover::Popover;
 
 /// The name of the field part.
 const FIELD_PART: &str = "field";
@@ -804,62 +804,11 @@ impl DatePicker {
             calendar.set_month(self.value.unwrap_or(today));
         }
 
-        if !self.is_enabled() || Popover::open(cache, popover).is_err() {
-            return;
+        if self.is_enabled()
+            && let Some(button) = self.parts.get(BUTTON_PART)
+        {
+            Popover::open_from_part(cache, popover, self, button, POPOVER_OUTSET);
         }
-
-        // The picker is out of the cache while it syncs, so its place is worked out from itself.
-        let parent = self.get_parent();
-        let around = cache.absolute_origin(parent);
-        let (scrolled, backdrop) = cache.get(parent).map_or((point(0, 0), Color::WHITE), |p| {
-            (p.child_offset(), p.get_color())
-        });
-        let origin = point(
-            around.x + self.get_origin().x - scrolled.x,
-            around.y + self.get_origin().y - scrolled.y,
-        );
-        let width = self.get_size().w as i32;
-        let Some(button) = self
-            .parts
-            .get(BUTTON_PART)
-            .and_then(|id| cache.get(id))
-            .map(|b| {
-                Rect::new(
-                    origin.x + b.get_origin().x,
-                    origin.y + b.get_origin().y,
-                    b.get_size().w,
-                    b.get_size().h,
-                )
-            })
-        else {
-            return;
-        };
-        let window = cache
-            .get(ROOT_WIDGET_ID)
-            .map_or(POPOVER_SIZE, |root| root.get_size());
-        let mut placement = popover::place(button, POPOVER_SIZE, window);
-
-        if matches!(placement.side, Side::Below | Side::Above) {
-            let own = POPOVER_SIZE.w as i32;
-            let center = button.x + button.w as i32 / 2;
-            let margin = NOTCH as i32 + 2;
-            let lined_up = if self.is_rtl() {
-                origin.x + width + POPOVER_OUTSET - own
-            } else {
-                origin.x - POPOVER_OUTSET
-            };
-            // The notch must reach the button, and the popover stays in the window.
-            let x = lined_up
-                .clamp(center + margin - own, center - margin)
-                .min(window.w as i32 - own)
-                .max(0);
-
-            placement.bounds.x = x;
-            placement.notch = (center - x).clamp(margin, own - margin);
-        }
-
-        // The popover's parent is the picker.
-        Popover::move_to(cache, popover, placement, origin, backdrop);
     }
 
     /// Passes the enabled state on to the parts, and closes the calendar of a disabled picker.

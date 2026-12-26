@@ -51,6 +51,8 @@
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`Calendar`] | `extra.calendar` | [`calendar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
+//! | [`ColorPicker`] | `extra.color_picker` | [`color_picker`] |
+//! | [`ColorWell`] | `extra.color_well` | [`color_picker`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
@@ -86,6 +88,7 @@
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
+pub mod color_picker;
 pub mod command_palette;
 pub mod date_picker;
 pub mod dial;
@@ -106,6 +109,7 @@ pub mod tool_palette;
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
 pub use canvas_view::CanvasView;
+pub use color_picker::{ColorPicker, ColorWell};
 pub use command_palette::CommandPalette;
 pub use date_picker::DatePicker;
 pub use dial::Dial;
@@ -124,9 +128,11 @@ pub use time_field::{DateTimeField, TimeField};
 pub use tool_palette::ToolPalette;
 
 use canvas_view::CanvasGrid;
+use color_picker::ColorModel;
 use drawer::DrawerSide;
 use level_indicator::{LevelStyle, TextPlacement};
 use pushrod::action::Actions;
+use pushrod::color::Color;
 use pushrod::error::Error;
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
@@ -147,6 +153,8 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
+/// | `extra.color_picker` | [`ColorPicker::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
+/// | `extra.color_well` | [`ColorWell::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
@@ -192,6 +200,20 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(Box::new(picker))
+    });
+    registry.register_with_events(
+        "extra.color_picker",
+        color_picker::COLOR_PICKER_EVENTS,
+        |p| {
+            let (color, model) = color_and_model(p)?;
+
+            Ok(Box::new(ColorPicker::new(color).model(model)))
+        },
+    );
+    registry.register_with_events("extra.color_well", color_picker::COLOR_PICKER_EVENTS, |p| {
+        let (color, model) = color_and_model(p)?;
+
+        Ok(Box::new(ColorWell::new(color).model(model)))
     });
     registry.register_with_events("extra.time_field", time_field::TIME_FIELD_EVENTS, |p| {
         configured(Box::new(TimeField::new()), p)
@@ -462,6 +484,17 @@ pub fn register(registry: &mut WidgetRegistry) {
             ))
         },
     );
+}
+
+/// Reads the color and the slider model a form gives a color well or picker.
+fn color_and_model(p: &Properties) -> Result<(Color, ColorModel), Error> {
+    let model = match p.get_text("model") {
+        Some(name) => ColorModel::from_name(name)
+            .ok_or_else(|| Error::property("model", "must be rgb or hsv"))?,
+        None => ColorModel::default(),
+    };
+
+    Ok((p.get_color("value").unwrap_or(Color::BLACK), model))
 }
 
 /// Sets a new time or date-time field's properties from the ones a form gives.

@@ -33,6 +33,7 @@ use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::color_picker::{ColorPicker, ColorWell};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
@@ -1647,4 +1648,68 @@ fn the_time_field_page_steps_a_time_and_reports_it() {
 
     assert_eq!(text(&mut engine, status), "Set to 10:30");
     assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
+}
+
+#[test]
+fn the_color_picker_page_changes_a_well_from_its_popover_and_reports_it() {
+    let (mut engine, mut state) = start_on("Color Picker");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let fill = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<ColorWell>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let picker = engine
+        .widgets()
+        .get_as::<ColorWell>(fill)
+        .and_then(ColorWell::picker)
+        .unwrap();
+    let swatches = engine.widgets().part(picker, "swatches").unwrap();
+
+    // The well, then blue: the fourth swatch of the second row.
+    for (target, at) in [(fill, point(20, 14)), (swatches, point(105, 45))] {
+        let origin = engine.widgets().absolute_origin(target);
+        let position = point(origin.x + at.x, origin.y + at.y);
+
+        for event in [
+            InputEvent::MouseMove { position },
+            InputEvent::MouseDown {
+                position,
+                button: MouseButton::Left,
+                clicks: 1,
+            },
+            InputEvent::MouseUp {
+                position,
+                button: MouseButton::Left,
+                clicks: 1,
+            },
+        ] {
+            engine.dispatch(event, &mut state);
+        }
+
+        for _ in 0..4 {
+            engine
+                .widgets()
+                .draw_loop(&mut HeadlessBackend::new(size(1024, 700)));
+            engine.advance(Instant::now(), &mut state);
+        }
+    }
+
+    assert_eq!(text(&mut engine, status), "Color set to #3250A0");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ColorChanged") && line.contains("#3250A0"))
+    );
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<ColorPicker>(picker)
+            .unwrap()
+            .get_recent()
+            .len(),
+        2
+    );
 }

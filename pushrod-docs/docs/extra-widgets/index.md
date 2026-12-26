@@ -66,7 +66,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Calendar (month view)](calendar.md) | A month grid for choosing a day or a range of days, usable on its own or in the date picker. Done. | first release |
 | [Date picker](date-picker.md) | A date field with a drop-down month calendar. Done. | first release |
 | [Time field and date-time field](time-field.md) | A time entry with steppable parts, and a combined date-and-time field. Done. | first release |
-| [Color well and color picker](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/color-picker.md) | A swatch button that opens a color picker with swatches, sliders, and a hex field. | first release |
+| [Color well and color picker](color-picker.md) | A swatch button that opens a color picker with swatches, sliders, and a hex field. Done. | first release |
 | [Font chooser](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/font-chooser.md) | A font button that opens a chooser with family, style, size, and a preview. | first release |
 | [Path field (file or folder with Browse)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/path-field.md) | A text field for a file or folder path, with a Browse button and drop support. | first release |
 | [Image well](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/image-well.md) | A framed area that shows an image and accepts a new one by drop, paste, or Choose. | later |
