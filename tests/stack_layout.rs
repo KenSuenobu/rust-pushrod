@@ -237,6 +237,19 @@ fn removing_the_shown_page_shows_its_neighbor_and_reports_it() {
 }
 
 #[test]
+fn choosing_the_replacement_of_a_removed_page_reports_it() {
+    let (mut cache, stack, pages, _) = wizard(Stack::new());
+
+    cache.set_current(stack, 2).unwrap();
+    frame(&mut cache);
+    cache.remove(pages[2]).unwrap();
+
+    assert_eq!(cache.set_current(stack, 1), Ok(true));
+    assert_eq!(frame(&mut cache), [(stack, 1)]);
+    assert!(!cache.get(pages[1]).unwrap().is_hidden());
+}
+
+#[test]
 fn the_stack_decides_which_page_is_hidden() {
     let (mut cache, _, pages, _) = wizard(Stack::new());
 

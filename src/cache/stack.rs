@@ -53,7 +53,9 @@ impl WidgetCache {
         let Some(stack) = self.stack(container) else {
             return Err(refuse(format!("widget {container} has no stack layout")));
         };
-        let before = stack.index_in(&pages).map(|i| pages[i]);
+        let before = stack
+            .shown()
+            .or_else(|| stack.index_in(&pages).map(|i| pages[i]));
         let Some(&page) = pages.get(index) else {
             return Err(refuse(format!(
                 "widget {container} has no page {index}: it has {}",
