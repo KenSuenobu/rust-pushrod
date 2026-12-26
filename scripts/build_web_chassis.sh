@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Builds the experimental browser version of Chassis (issue #958), gathers the page into one
-# folder (index.html, projects.js, browser.js, chassis.js and chassis.wasm), and reports the size of the download.
+# folder (index.html, projects.js, browser.js, loading.js, sizes.js, chassis.js, chassis.wasm, and
+# the picture phones are shown, phone.png), and reports the size of the download.
 #
 # Needs the Emscripten SDK on the PATH (emcc; see https://emscripten.org/docs/getting_started/)
 # and the Rust target: rustup target add wasm32-unknown-emscripten
@@ -51,7 +52,8 @@ done
 mkdir -p "$out"
 cp "$js" "$out/chassis.js"
 cp "$wasm" "$out/chassis.wasm"
-cp chassis/web/index.html chassis/web/projects.js chassis/web/browser.js "$out/"
+cp chassis/web/index.html chassis/web/projects.js chassis/web/browser.js chassis/web/loading.js "$out/"
+cp pushrod-docs/static/img/screenshots/chassis-web-sample.png "$out/phone.png"
 
 echo "web chassis: $out"
 
@@ -60,10 +62,15 @@ goal=10000000
 raw=0
 packed=0
 
-for file in "$out/index.html" "$out/projects.js" "$out/browser.js" "$out/chassis.js" "$out/chassis.wasm"; do
+for file in "$out/index.html" "$out/projects.js" "$out/browser.js" "$out/loading.js" \
+  "$out/chassis.js" "$out/chassis.wasm"; do
   raw=$((raw + $(wc -c <"$file")))
   packed=$((packed + $(gzip -9 -c "$file" | wc -c)))
 done
+
+# The page shows these while it loads (loading.js).
+printf 'var chassisSizes = { download: %d, wasm: %d };\n' \
+  "$packed" "$(wc -c <"$out/chassis.wasm")" >"$out/sizes.js"
 
 megabytes() {
   awk -v bytes="$1" 'BEGIN { printf "%.1f MB", bytes / 1000000 }'

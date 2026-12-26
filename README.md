@@ -4,6 +4,8 @@
 
 **[Try Pushrod in your browser](https://pushrod.nobudata.com/showcase/)** (an experimental web build of the Showcase). To use Pushrod for real, [install it](https://pushrod.nobudata.com/getting-started/installation).
 
+**[Try Chassis in your browser](https://pushrod.nobudata.com/try-chassis/)**: design a form with nothing installed (experimental).
+
 Pushrod is a library that uses the SDL2 or SDL3 library to interact with the operating system, and uses
 OpenGL for the drawing layer.
 

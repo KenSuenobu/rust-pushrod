@@ -52,7 +52,7 @@
 //! file, with its settings in the inspector.
 //!
 //! `--kept` shows a project kept in the browser: the File menu (`menu`), or the alert that offers
-//! a download (`reminder`).  It needs the `web` feature.
+//! a download (`reminder`), or the sample a first visit opens (`sample`).  It needs the `web` feature.
 //!
 //! ```text
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-window.png
@@ -99,6 +99,7 @@
 //! cargo run -p pushrod-chassis --example screenshot -- chassis-tutorial-run.png --tutorial run
 //! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-kept.png --kept menu
 //! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-reminder.png --kept reminder
+//! cargo run -p pushrod-chassis --features web --example screenshot -- chassis-web-sample.png --kept sample
 //! ```
 
 mod assistant_view;

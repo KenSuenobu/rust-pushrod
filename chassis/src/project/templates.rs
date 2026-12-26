@@ -196,6 +196,26 @@ const MAIN_WIDTH: u32 = 460;
 /// The height of the main window of the dialog templates, in pixels.
 const MAIN_HEIGHT: u32 = 240;
 
+/// Returns the form of the sample that Try Chassis opens on in the browser: the empty
+/// `MainWindow` with a label that says what to do first.
+///
+/// # Returns
+///
+/// The resource file.
+pub(crate) fn sample_resources() -> FormFile {
+    let mut file = starter_resources();
+    let root = file.forms[0].root;
+
+    add_widget(
+        &mut file,
+        root,
+        TEXT,
+        "Drag a Button from the palette onto this form.",
+        [16, 16, 360, 22],
+    );
+    file
+}
+
 /// Adds a widget to a form.
 ///
 /// # Arguments

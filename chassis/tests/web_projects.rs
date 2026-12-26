@@ -657,3 +657,74 @@ fn a_file_dropped_without_a_project_says_to_open_one() {
     assert!(page.state.message.starts_with("Open a project first"));
     assert!(!notes.exists());
 }
+
+#[test]
+fn a_first_visit_opens_the_sample_project_and_keeps_it() {
+    let browser = Browser::new();
+    let mut page = browser.open();
+
+    projects::open_sample(&mut page.state, &mut page.engine);
+    page.tick();
+
+    assert_eq!(page.root(), browser.home().join(projects::SAMPLE));
+    assert!(!page.state.status.modified, "{}", page.state.message);
+    assert_eq!(page.state.editor.form(), Some("MainWindow"));
+    // The label that says what to do first is on the form, and no button yet.
+    let file = page.state.resources.as_ref().unwrap();
+    let types: Vec<&str> = file.objects.iter().map(|o| o.type_name.as_str()).collect();
+
+    assert_eq!(types, ["pushrod.panel", "pushrod.text"]);
+    assert!(page.state.keep.requests.contains(&PageRequest::Keep));
+
+    // The next visit brings the same project back, and makes no other.
+    drop(page);
+
+    let mut page = browser.open();
+
+    projects::open_sample(&mut page.state, &mut page.engine);
+    assert_eq!(page.root(), browser.home().join(projects::SAMPLE));
+}
+
+#[test]
+fn the_sample_never_replaces_or_joins_kept_work() {
+    let browser = Browser::new();
+    let mut page = browser.open_with_project();
+    let kept = files(&FolderStorage::new(browser.home().join("hello")));
+
+    projects::open_sample(&mut page.state, &mut page.engine);
+    assert_eq!(
+        files(&FolderStorage::new(browser.home().join("hello"))),
+        kept
+    );
+
+    // Kept, though none is open: no sample either.
+    new_project(browser.home().join("other"), &app::registry()).unwrap();
+    fs::remove_dir_all(browser.home().join("hello")).unwrap();
+    fs::remove_dir_all(browser.home().join(".config")).unwrap();
+    drop(page);
+
+    let mut page = browser.open();
+
+    projects::open_sample(&mut page.state, &mut page.engine);
+    assert!(page.state.project.is_none());
+    assert!(!browser.home().join("hello").exists());
+}
+
+#[test]
+fn a_sample_that_cannot_be_made_is_explained() {
+    let browser = Browser::new();
+    let mut page = browser.open();
+
+    // A file sits where the sample's folder would go.
+    fs::write(browser.home().join(projects::SAMPLE), "").unwrap();
+    projects::open_sample(&mut page.state, &mut page.engine);
+
+    assert!(page.state.project.is_none());
+    assert!(
+        page.state
+            .message
+            .starts_with("The sample project could not be made"),
+        "{}",
+        page.state.message
+    );
+}

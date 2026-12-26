@@ -32,6 +32,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#931] Chassis imports Atari and PC GEM resource files (`.rsc`), with their names [kenji]
 - [#959] Chassis in the browser keeps your projects, and gives and takes them as zips [kenji]
 - [#960] Chassis in the browser copies and pastes with other programs, and adds dropped files [kenji]
+- [#962] Try Chassis: one link opens Chassis in the browser with a sample project [kenji]
 
 ### Changed
 

@@ -218,6 +218,8 @@ flowchart LR
 
 **Documentation.** A page under `pushrod-docs/docs/`, its screenshots, and a release note.
 
+**Status:** done (#962). `/try-chassis/` on the documentation site, built by `.github/workflows/docs.yml` from the newest release tag (a short notice until a release holds it), and sent compressed (`pushrod-docs/nginx.conf`). A first visit opens the sample project `hello` (`open_sample` in `chassis/src/web/projects.rs`); `chassis/web/loading.js` shows the download's size and gives phones a picture. Tests in `chassis/tests/web_projects.rs` and `scripts/test_web_loading.mjs`. Docs: `pushrod-docs/docs/chassis/try-chassis.md`. Mockup: `docs/mockups/chassis-web-5.png`. The 30 seconds are checked by hand once it is published.
+
 ## Epic 31: Save to GitHub, and share ([#954](https://github.com/KenSuenobu/rust-pushrod/issues/954))
 
 **Problem.** A project kept in one browser can't be built, backed up or shown to anyone.

@@ -597,7 +597,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 481 | ✅ [#958](https://github.com/KenSuenobu/rust-pushrod/issues/958) | 30.2 · `chassis` | N | M | Build Chassis for the browser (*Chassis on the web*) |
 | 482 | ✅ [#959](https://github.com/KenSuenobu/rust-pushrod/issues/959) | 30.3 · `chassis` | N | M | Keep projects in the browser (*Chassis on the web*) |
 | 483 | ✅ [#960](https://github.com/KenSuenobu/rust-pushrod/issues/960) | 30.4 · `chassis` | Y | S | Browser manners: keys, files, clipboard and touch (*Chassis on the web*) |
-| 484 | ⬜ [#962](https://github.com/KenSuenobu/rust-pushrod/issues/962) | 30.6 · `chassis` | N | S | Try Chassis page (*Chassis on the web*) |
+| 484 | ✅ [#962](https://github.com/KenSuenobu/rust-pushrod/issues/962) | 30.6 · `chassis` | N | S | Try Chassis page (*Chassis on the web*) |
 
 **248** · checkpoint · **Chassis v2 released**
 
@@ -5149,8 +5149,8 @@ Right after Chassis v2 is released: the desktop program, compiled for the web, s
 **Show on video:**
 
 - [ ] From the link to a movable button in under 30 seconds on an ordinary connection
-- [ ] It updates itself with each release
-- [ ] The README links to it
+- [x] It updates itself with each release
+- [x] The README links to it
 
 ### Step 485: Checkpoint: Chassis on the web W1: Chassis in the browser
 

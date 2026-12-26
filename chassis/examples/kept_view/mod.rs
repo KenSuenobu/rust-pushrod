@@ -63,7 +63,8 @@ fn open(root: &Path) -> Result<Project, String> {
 /// # Arguments
 ///
 /// * `path` - Where to save the PNG.
-/// * `show` - `menu` for the File menu, or `reminder` for the alert that offers a download.
+/// * `show` - `menu` for the File menu, `reminder` for the alert that offers a download, or
+///   `sample` for what a first visit shows.
 ///
 /// # Returns
 ///
@@ -71,10 +72,10 @@ fn open(root: &Path) -> Result<Project, String> {
 ///
 /// # Errors
 ///
-/// A message if `show` is neither, or if the project, the window, or the file fails.
+/// A message if `show` is none of those, or if the project, the window, or the file fails.
 pub fn render(path: &str, show: &str) -> Result<(), String> {
-    if !["menu", "reminder"].contains(&show) {
-        return Err("--kept takes menu or reminder".to_string());
+    if !["menu", "reminder", "sample"].contains(&show) {
+        return Err("--kept takes menu, reminder, or sample".to_string());
     }
 
     let folder = tempfile::tempdir().map_err(|e| e.to_string())?;
@@ -86,6 +87,7 @@ pub fn render(path: &str, show: &str) -> Result<(), String> {
     // The reminder names a project by its path below the browser's folder.
     let named = Path::new(HOME).join(PROJECTS[0]);
     let reminder = show == "reminder";
+    let sample = show == "sample";
     let project = open(if reminder { &named } else { &kept[0] })?;
 
     let window = app::window_size();
@@ -98,8 +100,13 @@ pub fn render(path: &str, show: &str) -> Result<(), String> {
     engine.dispatch(InputEvent::ScaleChanged(backend.scale_factor()), &mut state);
     state.settings = Settings::load_from(folder.path().join("settings.json"));
     projects::start(&mut state, &mut engine, storage);
-    app::set_project(&mut state, &mut engine, project);
-    state.settings.recent = kept.to_vec();
+    if sample {
+        projects::open_sample(&mut state, &mut engine);
+    } else {
+        app::set_project(&mut state, &mut engine, project);
+        state.settings.recent = kept.to_vec();
+    }
+
     app::show_recent(engine.widgets(), &state);
 
     if reminder {
