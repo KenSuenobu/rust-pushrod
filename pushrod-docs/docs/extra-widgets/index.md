@@ -84,7 +84,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Data grid (editable table)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/data-grid.md) | A table whose cells edit in place with typed editors, with row add and delete. | later |
 | [Property grid](property-grid.md) | Categorized name/value rows with an editor per value type. Done. | first release |
 | [Check list](check-list.md) | A list with a check box on every row, separate from the selection. Done. | first release |
-| [Editable list (add, remove, reorder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/editable-list.md) | A list with + and - buttons underneath, in-place editing, and reordering. | first release |
+| [Editable list (add, remove, reorder)](editable-list.md) | A list with + and - buttons underneath, in-place editing, and reordering. Done. | first release |
 | [Dual list (list builder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/dual-list.md) | Available and chosen lists side by side, with buttons to move items between them and order the chosen list. | later |
 | [Breadcrumb bar](breadcrumb-bar.md) | A row of clickable path segments, with a menu of siblings on each separator. Done. | first release |
 | [Filter field (live filter for lists, tables, and trees)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/filter-field.md) | A search field bound to a list, table, or tree that hides non-matching rows as you type. | later |

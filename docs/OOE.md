@@ -622,7 +622,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 268 | ✅ [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307) | 3.10 · `extra-widgets` | ? | L | Token field (tags in a field) |
 | 269 | ✅ [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) | 4.1 · `extra-widgets` | ? | L | Tree view (outline) |
 | 270 | ✅ [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263) | 4.6 · `extra-widgets` | ? | S | Check list |
-| 271 | ⬜ [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264) | 4.7 · `extra-widgets` | ? | M | Editable list (add, remove, reorder) |
+| 271 | ✅ [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264) | 4.7 · `extra-widgets` | ? | M | Editable list (add, remove, reorder) |
 | 272 | ⬜ [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) | 5.2 · `extra-widgets` | ? | S | Accordion (one section open at a time) |
 | 273 | ⬜ [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) | 5.3 · `extra-widgets` | ? | M | Sidebar (navigation list) |
 | 274 | ⬜ [#267](https://github.com/KenSuenobu/rust-pushrod/issues/267) | 6.1 · `extra-widgets` | ? | S | Input dialog (ask for one value) |
@@ -5506,9 +5506,9 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 
 **Show on video:**
 
-- [ ] Add, remove, edit, and reorder
-- [ ] Validation and uniqueness
-- [ ] Buttons disabled when not applicable
+- [x] Add, remove, edit, and reorder
+- [x] Validation and uniqueness
+- [x] Buttons disabled when not applicable
 
 ### Step 272: Accordion (one section open at a time)
 

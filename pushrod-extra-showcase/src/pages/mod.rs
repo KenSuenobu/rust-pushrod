@@ -25,6 +25,7 @@ pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod editable_list;
 pub mod font_chooser;
 pub mod level_indicator;
 pub mod log_view;
@@ -79,6 +80,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(token_field::TokenFieldPage);
     registry.register(tree_view::TreeViewPage);
     registry.register(check_list::CheckListPage);
+    registry.register(editable_list::EditableListPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

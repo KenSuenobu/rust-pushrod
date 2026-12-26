@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Add, remove, edit, and reorder
-- [ ] Validation and uniqueness
-- [ ] Buttons disabled when not applicable
-- [ ] Registered as `extra.editable_list` with a page in the Pushrod Showcase (1.2)
+- [x] Add, remove, edit, and reorder
+- [x] Validation and uniqueness
+- [x] Buttons disabled when not applicable
+- [x] Registered as `extra.editable_list` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
