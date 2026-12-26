@@ -371,9 +371,13 @@ fn open_menu(button: Anchor, cache: &mut WidgetCache, menu: WidgetId) -> bool {
         return true;
     };
     let parent = cache.absolute_origin(button.parent);
+    // A scrolling parent, such as a container's content, shifts its children by its offset.
+    let scrolled = cache
+        .get(button.parent)
+        .map_or(point(0, 0), |w| w.child_offset());
     let here = Rect::new(
-        parent.x + button.bounds.x,
-        parent.y + button.bounds.y,
+        parent.x + button.bounds.x - scrolled.x,
+        parent.y + button.bounds.y - scrolled.y,
         button.bounds.w,
         button.bounds.h,
     );

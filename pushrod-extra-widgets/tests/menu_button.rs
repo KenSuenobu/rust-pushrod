@@ -25,6 +25,7 @@ use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::menu_button::{MenuButton, MenuButtonCallbacks, SplitButton};
+use pushrod_widgets::container::Container;
 use pushrod_widgets::menu::{Menu, MenuItem};
 
 /// What the callbacks saw, in order.
@@ -197,6 +198,42 @@ fn a_click_opens_the_menu_under_the_button_and_another_closes_it() {
     h.click(SORT);
     assert!(!h.is_open(h.sort));
     assert!(h.take_log().is_empty());
+}
+
+#[test]
+fn the_menu_opens_under_a_button_in_a_scrolled_container() {
+    let mut h = Harness::new();
+    let container = Container::new(point(0, 100), size(300, 100), size(300, 600));
+    let container = h.engine.add_widget(container);
+    let content = h
+        .engine
+        .widgets()
+        .get_as::<Container>(container)
+        .unwrap()
+        .content();
+    let menu = Menu::new("").item(MenuItem::new("One"));
+    let button = h
+        .engine
+        .add_child_widget(content, MenuButton::new("Scrolled", menu).at(20, 220));
+
+    h.engine
+        .widgets()
+        .get_as_mut::<Container>(container)
+        .unwrap()
+        .scroll_to(point(0, 200));
+    h.frame();
+
+    // Scrolled into view, at y=120 in the window.
+    let shown = h.engine.widgets().absolute_origin(button);
+
+    assert_eq!(shown, point(20, 120));
+
+    h.click(point(shown.x + 10, shown.y + 10));
+    assert!(h.is_open(button));
+
+    let menu = menu_of(&mut h.engine, button);
+
+    assert_eq!(h.engine.widgets().absolute_origin(menu), point(20, 145));
 }
 
 #[test]
