@@ -30,6 +30,7 @@
 //!   the [`linear`] module.
 //! * [`Flow`] - rows that wrap when the width runs out; see the [`flow`] module.
 //! * [`FormLayout`] - aligned "Label: field" rows; see the [`form`] module.
+//! * [`Stack`] - children in the same area, one shown at a time; see the [`stack`] module.
 //! * [`Anchors`] - autoresizing for containers without a layout: a child keeps its margins or
 //!   stretches when the container is resized; see the [`anchors`] module.
 //! * [`LayoutDirection`] - left to right or right to left; a right-to-left container mirrors
@@ -43,16 +44,16 @@
 //!
 //! # Examples
 //!
-//! A layout that stacks its children in a column, written by an application:
+//! A layout that piles its children in a column, written by an application:
 //!
 //! ```rust
 //! use pushrod::geometry::{Rect, Size, size};
 //! use pushrod::layout::{ChildInfo, Layout, SizeHint};
 //!
 //! #[derive(Debug)]
-//! struct Stack;
+//! struct Pile;
 //!
-//! impl Layout for Stack {
+//! impl Layout for Pile {
 //!     fn measure(&self, children: &[ChildInfo], _available: Size) -> SizeHint {
 //!         let w = children.iter().map(|c| c.hint.preferred.w).max().unwrap_or(0);
 //!         let h = children.iter().map(|c| c.hint.preferred.h).sum();
@@ -80,12 +81,14 @@ pub mod direction;
 pub mod flow;
 pub mod form;
 pub mod linear;
+pub mod stack;
 
 pub use anchors::Anchors;
 pub use direction::LayoutDirection;
 pub use flow::Flow;
 pub use form::FormLayout;
 pub use linear::{Column, Row, Spacer};
+pub use stack::{Stack, StackSize};
 
 use crate::geometry::{Rect, Size};
 use crate::widget::WidgetId;
@@ -339,7 +342,8 @@ pub struct ChildInfo {
 
 /// A layout manager: measures a container's children and places them.
 ///
-/// Applications implement it to add their own managers.  Only visible children are passed in.
+/// Applications implement it to add their own managers.  Only visible children are passed in,
+/// except to a [`Stack`].
 /// A layout must be a pure function of its arguments, so it can be run any number of times.
 pub trait Layout {
     /// Reports the size the container needs to hold its children.
@@ -411,6 +415,19 @@ pub trait Layout {
     fn form_cell(&self, child: WidgetId) -> Option<[u16; 4]> {
         let _ = child;
 
+        None
+    }
+
+    /// Says whether this layout shows one child at a time.  The cache then hides every child
+    /// but the one the [`Stack`] shows, and passes the hidden ones to [`Layout::measure`] and
+    /// [`Layout::arrange`] too.  A layout of your own that wraps a [`Stack`] returns it here so
+    /// that its pages can be switched with
+    /// [`WidgetCache::set_current`](crate::cache::WidgetCache::set_current).
+    ///
+    /// # Returns
+    ///
+    /// The stack that keeps the current page, or `None` (the default) to show every child.
+    fn as_stack(&self) -> Option<&Stack> {
         None
     }
 

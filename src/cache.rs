@@ -68,6 +68,7 @@ mod pointer;
 mod popup;
 mod preferences;
 mod scroll;
+mod stack;
 mod tooltip;
 mod touch;
 mod tree;

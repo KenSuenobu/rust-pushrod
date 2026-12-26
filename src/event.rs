@@ -355,6 +355,8 @@ pub enum EngineEventKind {
     LayoutChanged,
     /// See [`EngineEvent::AnchorsApplied`].
     AnchorsApplied,
+    /// See [`EngineEvent::PageChanged`].
+    PageChanged,
     /// See [`EngineEvent::EventBroadcast`].
     EventBroadcast,
     /// See [`EngineEvent::CustomEventDropped`].
@@ -591,6 +593,15 @@ pub enum EngineEvent {
         container: WidgetId,
         /// How many children moved or were resized.
         children: usize,
+    },
+    /// A container with a [`Stack`](crate::layout::Stack) layout shows another page than
+    /// before: [`WidgetCache::set_current`](crate::cache::WidgetCache::set_current) chose one,
+    /// or the page that showed was removed.
+    PageChanged {
+        /// The ID of the container with the stack.
+        container: WidgetId,
+        /// The number of the page that shows now, from `0`.
+        index: usize,
     },
     /// An event mask changed.
     EventMaskChanged {
@@ -1249,6 +1260,7 @@ impl EngineEvent {
             EngineEvent::PartsArranged { .. } => EngineEventKind::PartsArranged,
             EngineEvent::LayoutChanged { .. } => EngineEventKind::LayoutChanged,
             EngineEvent::AnchorsApplied { .. } => EngineEventKind::AnchorsApplied,
+            EngineEvent::PageChanged { .. } => EngineEventKind::PageChanged,
             EngineEvent::EventBroadcast { .. } => EngineEventKind::EventBroadcast,
             EngineEvent::CustomEventDropped { .. } => EngineEventKind::CustomEventDropped,
             EngineEvent::FontLoaded { .. } => EngineEventKind::FontLoaded,
