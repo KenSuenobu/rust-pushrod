@@ -1123,7 +1123,16 @@ impl TokenField {
     ) {
         match request {
             Request::Typed => {
-                self.read_tokens(cache, ctx, field);
+                // Refused text may hold separators.  Correcting it must not split it again, which
+                // would move the caret and take what is only half typed.
+                let split = cache.get_as::<TextField>(field).is_some_and(|widget| {
+                    inserted(&self.text, &widget.text()).contains(self.separators.as_slice())
+                });
+
+                if split {
+                    self.read_tokens(cache, ctx, field);
+                }
+
                 self.show_suggestions(cache, field, list);
             }
             Request::Insert(text) => {
@@ -1943,9 +1952,40 @@ impl Composite for TokenField {
     }
 }
 
+/// Returns the part of `after` that an edit of `before` put in: what is left without the start and
+/// the end they share.
+fn inserted<'a>(before: &str, after: &'a str) -> &'a str {
+    let start: usize = before
+        .chars()
+        .zip(after.chars())
+        .take_while(|(old, new)| old == new)
+        .map(|(_, new)| new.len_utf8())
+        .sum();
+    let (before, after) = (&before[start..], &after[start..]);
+    let end: usize = before
+        .chars()
+        .rev()
+        .zip(after.chars().rev())
+        .take_while(|(old, new)| old == new)
+        .map(|(_, new)| new.len_utf8())
+        .sum();
+
+    &after[..after.len() - end]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inserted_text_is_what_an_edit_put_in() {
+        assert_eq!(inserted("", "a,b"), "a,b");
+        assert_eq!(inserted("ana,bob", "ana@,bob"), "@");
+        assert_eq!(inserted("ana,bob", "an,bob"), "");
+        assert_eq!(inserted("a,b", "c;d"), "c;d");
+        assert_eq!(inserted("é,é", "éè,é"), "è");
+        assert_eq!(inserted("aa", "aaa"), "a");
+    }
 
     /// Two tokens on a line, and one on the next.
     const TOKENS: [Rect; 3] = [

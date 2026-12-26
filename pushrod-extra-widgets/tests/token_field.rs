@@ -681,6 +681,45 @@ fn a_refused_token_stays_as_text() {
 }
 
 #[test]
+fn correcting_refused_text_keeps_the_caret_and_waits_for_return() {
+    let mut h = Harness::focused(TokenField::new().validate(|text| text.contains('@')));
+
+    h.send(InputEvent::Text("ana,bob".into()));
+    assert_eq!((h.tokens(), h.text()), (String::new(), "ana,bob".into()));
+
+    h.key(Key::Home);
+
+    for _ in 0..3 {
+        h.key(Key::Right);
+    }
+
+    h.typed("@x.org");
+    assert_eq!(
+        (h.tokens(), h.text()),
+        (String::new(), "ana@x.org,bob".into())
+    );
+
+    h.key(Key::Return);
+    assert_eq!((h.tokens(), h.text()), ("ana@x.org".into(), "bob".into()));
+    assert_eq!(h.log, ["ana@x.org"]);
+}
+
+#[test]
+fn a_list_pasted_over_refused_text_is_split() {
+    let mut h = Harness::focused(TokenField::new().validate(|text| text.contains('@')));
+
+    h.send(InputEvent::Text("ana,bob".into()));
+    h.send(InputEvent::KeyDown {
+        key: Key::Home,
+        modifiers: Modifiers::SHIFT,
+        repeat: false,
+    });
+    h.send(InputEvent::Text("eve@x.org,dan".into()));
+
+    assert_eq!((h.tokens(), h.text()), ("eve@x.org".into(), "dan".into()));
+}
+
+#[test]
 fn unique_refuses_a_duplicate() {
     let mut h = Harness::focused(tags().unique(true));
 
