@@ -39,6 +39,7 @@ use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
@@ -1711,5 +1712,60 @@ fn the_color_picker_page_changes_a_well_from_its_popover_and_reports_it() {
             .get_recent()
             .len(),
         2
+    );
+}
+
+#[test]
+fn the_font_chooser_page_changes_a_font_from_its_popover_and_reports_it() {
+    let (mut engine, mut state) = start_on("Font Chooser");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let button = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<FontButton>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let chooser = engine
+        .widgets()
+        .get_as::<FontButton>(button)
+        .and_then(FontButton::chooser)
+        .unwrap();
+    let styles = engine.widgets().part(chooser, "styles").unwrap();
+
+    // The font button, then Bold: the third style.
+    for (target, at) in [(button, point(20, 14)), (styles, point(30, 51))] {
+        let origin = engine.widgets().absolute_origin(target);
+        let position = point(origin.x + at.x, origin.y + at.y);
+
+        for event in [
+            InputEvent::MouseMove { position },
+            InputEvent::MouseDown {
+                position,
+                button: MouseButton::Left,
+                clicks: 1,
+            },
+            InputEvent::MouseUp {
+                position,
+                button: MouseButton::Left,
+                clicks: 1,
+            },
+        ] {
+            engine.dispatch(event, &mut state);
+        }
+
+        for _ in 0..4 {
+            engine
+                .widgets()
+                .draw_loop(&mut HeadlessBackend::new(size(1024, 700)));
+            engine.advance(Instant::now(), &mut state);
+        }
+    }
+
+    assert_eq!(text(&mut engine, status), "Font set to Sans Bold 11");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("FontChanged") && line.contains("Sans Bold 11"))
     );
 }

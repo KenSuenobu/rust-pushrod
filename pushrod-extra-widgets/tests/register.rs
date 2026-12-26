@@ -143,6 +143,8 @@ fn register_adds_every_extra_widget() {
             "extra.dial",
             "extra.drag_value",
             "extra.drawer",
+            "extra.font_button",
+            "extra.font_chooser",
             "extra.level_indicator",
             "extra.log_view",
             "extra.menu_button",
@@ -247,6 +249,41 @@ fn registered_color_widgets_take_their_value_and_model() {
                 .create(name, &Properties::new().with_text("model", "cmyk"))
                 .is_err()
         );
+    }
+}
+
+#[test]
+fn registered_font_widgets_take_their_font() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    for name in ["extra.font_button", "extra.font_chooser"] {
+        assert_eq!(
+            registry.default_event(name).map(|e| e.name),
+            Some("FontChanged")
+        );
+
+        let properties = Properties::new()
+            .with_text("font_family", "Serif")
+            .with_int("font_size", 18)
+            .with_text("font_style", "bold");
+        let made = registry.create(name, &properties).unwrap().properties();
+
+        for property in [
+            LiveProperty::text("font_family", "Serif"),
+            LiveProperty::int("font_size", 18),
+            LiveProperty::text("font_style", "bold"),
+        ] {
+            assert!(made.contains(&property), "{name}: {property:?}");
+        }
+
+        for properties in [
+            Properties::new().with_text("font_style", "oblique"),
+            Properties::new().with_int("font_size", 0),
+        ] {
+            assert!(registry.create(name, &properties).is_err());
+        }
     }
 }
 

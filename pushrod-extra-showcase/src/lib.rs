@@ -51,6 +51,7 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::date_picker::DateChanged;
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
+use pushrod_extra_widgets::font_chooser::FontChanged;
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
@@ -106,6 +107,9 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
 
     pushrod_widgets::register(widgets);
     pushrod_extra_widgets::register(widgets);
+
+    // The families the Font Chooser page offers, so the window can draw them.
+    pages::font_chooser::register_samples(engine.fonts());
 
     let state = shell::build_with(engine, settings_path, registry);
 
@@ -267,6 +271,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let Color { r, g, b, .. } = changed.color;
 
         entry.payload = format!("color: #{r:02X}{g:02X}{b:02X}");
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<FontChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("FontChanged", changed.id, None);
+
+        entry.payload = format!("font: {}", pages::font_chooser::describe(&changed.font));
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {
