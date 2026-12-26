@@ -105,6 +105,10 @@ Only a value that **really changed** is copied:
 - A two-way binding never copies its own result back. A slider at 40.4 bound to a field showing "40" stays at 40.4.
 - When several bindings form a circle, a change travels around it once. It never passes through the same binding twice, even if the transforms never agree.
 
+## Binding from a callback
+
+`ui.bind(..)` is `engine.bind(..)` for widgets created while the application runs: call it from a callback, and finish it with `build()`.
+
 ## Unbinding
 
 `engine.unbind(id)`, or `ui.unbind(id)` in a callback, takes a binding out and returns `true` if it existed. Both properties keep their values. Removing either widget takes its bindings out too.

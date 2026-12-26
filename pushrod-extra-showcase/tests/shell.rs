@@ -41,6 +41,7 @@ use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
+use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -1390,4 +1391,33 @@ fn the_segmented_control_page_reports_what_is_on() {
             .iter()
             .any(|line| line.contains("SegmentToggled") && line.contains("on: true"))
     );
+}
+
+#[test]
+fn the_stepper_page_steps_its_buddy_field() {
+    let (mut engine, mut state) = start_on("Stepper");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let stepper = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Stepper>(id).is_some())
+        .unwrap();
+    let field = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<TextField>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let up = engine.widgets().part(stepper, "up").unwrap();
+    let at = center(&mut engine, up);
+
+    click_at(&mut engine, &mut state, at);
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(field).unwrap().text(),
+        "5"
+    );
+    assert_eq!(text(&mut engine, status), "Stepped to 5");
+    assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
 }

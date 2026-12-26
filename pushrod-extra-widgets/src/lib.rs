@@ -60,6 +60,7 @@
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
+//! | [`Stepper`] | `extra.stepper` | [`stepper`] |
 //! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
 
 #![warn(
@@ -86,6 +87,7 @@ pub mod popover;
 pub mod property_grid;
 pub mod rich_text_view;
 pub mod segmented_control;
+pub mod stepper;
 pub mod tool_palette;
 
 pub use breadcrumb_bar::BreadcrumbBar;
@@ -99,6 +101,7 @@ pub use popover::Popover;
 pub use property_grid::PropertyGrid;
 pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
+pub use stepper::Stepper;
 pub use tool_palette::ToolPalette;
 
 use canvas_view::CanvasGrid;
@@ -132,6 +135,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
+/// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
 /// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 ///
 /// # Arguments
@@ -247,6 +251,15 @@ pub fn register(registry: &mut WidgetRegistry) {
             ))
         },
     );
+    registry.register_with_events("extra.stepper", stepper::STEPPER_EVENTS, |p| {
+        let min = p.get_float("min").unwrap_or(0.0);
+        let stepper = Stepper::new(min, p.get_float("max").unwrap_or(100.0))
+            .step(p.get_float("step").unwrap_or(1.0))
+            .value(p.get_float("value").unwrap_or(min))
+            .wraps(p.get_bool("wraps").unwrap_or(false));
+
+        Ok(Box::new(stepper))
+    });
     registry.register_with_events("extra.menu_button", menu_button::MENU_BUTTON_EVENTS, |p| {
         let text = p.get_text("text").unwrap_or_default();
 

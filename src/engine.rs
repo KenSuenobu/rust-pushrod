@@ -1333,6 +1333,35 @@ impl<'a, S> Ui<'a, S> {
         self.widgets.set_property(id, name, value)
     }
 
+    /// Binds one `Widget`'s property to another's from a callback, so that the target follows
+    /// the source.  Use it for widgets that are created while the application runs; before
+    /// that, [`Engine::bind`] does the same.
+    ///
+    /// # Arguments
+    ///
+    /// * `source` - The `Widget` that is followed.
+    /// * `source_property` - The name of its property.
+    /// * `target` - The `Widget` that follows.
+    /// * `target_property` - The name of its property.
+    ///
+    /// # Returns
+    ///
+    /// A [`BindingBuilder`]; nothing is bound until [`BindingBuilder::build`].
+    pub fn bind(
+        &mut self,
+        source: WidgetId,
+        source_property: &str,
+        target: WidgetId,
+        target_property: &str,
+    ) -> BindingBuilder<'_> {
+        BindingBuilder::new(
+            self.bindings,
+            self.widgets,
+            (source, source_property),
+            (target, target_property),
+        )
+    }
+
     /// Takes out a property binding made with [`Engine::bind`].  Both properties keep the
     /// values they have.
     ///

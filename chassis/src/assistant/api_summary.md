@@ -59,6 +59,7 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn get_mut<T: Widget>(&mut self, id: WidgetId) -> Option<&mut T>`: Retrieves a `Widget` by ID as its concrete type, for modification.
 - `fn widgets(&mut self) -> &mut WidgetCache`: Returns the window's widget tree.
 - `fn set_widget_property(&mut self, id: WidgetId, name: &str, value: &PropertyValue) -> Result<bool>`: Sets a `Widget`'s property by name, and emits `EngineEvent::PropertyChanged` when the value changed.
+- `fn bind(&mut self, source: WidgetId, source_property: &str, target: WidgetId, target_property: &str) -> BindingBuilder<'_>`: Binds one `Widget`'s property to another's from a callback, so that the target follows the source.
 - `fn unbind(&mut self, id: BindingId) -> bool`: Takes out a property binding made with `Engine::bind`.
 - `fn set_focus(&mut self, id: WidgetId) -> bool`: Gives the keyboard focus to a `Widget`.
 - `fn checked_in_group(&self, parent: WidgetId) -> Option<WidgetId>`: Returns the checked member of the radio group under `parent`: the checked `Behavior::EXCLUSIVE` child.

@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Click steps; holding repeats with a delay
-- [ ] Limits disable the matching arrow unless wrapping
-- [ ] Buddy binding keeps another widget in step
-- [ ] Registered as `extra.stepper` with a page in the Pushrod Showcase (1.2)
+- [x] Click steps; holding repeats with a delay
+- [x] Limits disable the matching arrow unless wrapping
+- [x] Buddy binding keeps another widget in step
+- [x] Registered as `extra.stepper` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

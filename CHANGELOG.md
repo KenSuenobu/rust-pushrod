@@ -18,6 +18,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#50] `pushrod-extra-widgets` has a `SegmentedControl`: joined buttons to pick or toggle [kenji]
+- [#259] `pushrod-extra-widgets` has a `Stepper`: up and down arrows that step a value [kenji]
+- [#259] `Ui::bind` binds properties from a callback [kenji]
 
 ## [1.1.1] - 2026-12-25
 
