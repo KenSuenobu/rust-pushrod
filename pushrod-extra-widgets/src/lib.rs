@@ -78,6 +78,7 @@
 //! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`Stepper`] | `extra.stepper` | [`stepper`] |
+//! | [`TaskDialog`] | `extra.task_dialog` | [`task_dialog`] |
 //! | [`TimeField`] | `extra.time_field` | [`time_field`] |
 //! | [`TokenField`] | `extra.token_field` | [`token_field`] |
 //! | [`ToolPalette`] |`extra.tool_palette` | [`tool_palette`] |
@@ -122,6 +123,7 @@ pub mod rich_text_view;
 pub mod segmented_control;
 pub mod sidebar;
 pub mod stepper;
+pub mod task_dialog;
 pub mod time_field;
 pub mod token_field;
 pub mod tool_palette;
@@ -153,6 +155,7 @@ pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
 pub use sidebar::Sidebar;
 pub use stepper::Stepper;
+pub use task_dialog::{TaskChoice, TaskDialog};
 pub use time_field::{DateTimeField, TimeField};
 pub use token_field::TokenField;
 pub use tool_palette::ToolPalette;
@@ -169,6 +172,7 @@ use pushrod::font::Font;
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
+use pushrod_widgets::alert::AlertKind;
 use pushrod_widgets::list_view::VecModel;
 use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
@@ -215,6 +219,7 @@ use tree_view::VecTree;
 /// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
+/// | `extra.task_dialog` | [`TaskDialog::new`]; the application opens it with `Ui::open_modal` | `title` (text), `instruction` (text), `icon` (text: `info`, `warning`, `error`, or `question`; none by default), `message` (text), `details` (text), `check` (text, the check box's label), `commands` (text, one per line: the title, a tab, and the description), `buttons` (text, one label per line) |
 /// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
 /// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
 /// | `extra.tool_palette` |[`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
@@ -327,6 +332,7 @@ pub fn register(registry: &mut WidgetRegistry) {
         |p| with_font(Box::new(FontChooser::new(Font::default())), p),
     );
     registry.register("extra.input_dialog", input_dialog_from);
+    registry.register("extra.task_dialog", task_dialog_from);
     registry.register_with_events("extra.path_field", path_field::PATH_FIELD_EVENTS, |p| {
         let mut field: Box<dyn Widget> = Box::new(PathField::new());
 
@@ -639,6 +645,45 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(view))
     });
+}
+
+/// Builds the task dialog a form describes.
+fn task_dialog_from(p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    let text = |name| p.get_text(name).unwrap_or_default();
+    let mut dialog = TaskDialog::new(text("instruction"))
+        .title(text("title"))
+        .message(text("message"))
+        .details(text("details"));
+
+    dialog = match p.get_text("icon") {
+        None => dialog,
+        Some("info") => dialog.icon(AlertKind::Info),
+        Some("warning") => dialog.icon(AlertKind::Warning),
+        Some("error") => dialog.icon(AlertKind::Error),
+        Some("question") => dialog.icon(AlertKind::Question),
+        Some(_) => {
+            return Err(Error::property(
+                "icon",
+                "must be info, warning, error, or question",
+            ));
+        }
+    };
+
+    if let Some(label) = p.get_text("check") {
+        dialog = dialog.check(label);
+    }
+
+    for line in text("commands").lines() {
+        let (title, description) = line.split_once('\t').unwrap_or((line, ""));
+
+        dialog = dialog.command(title, description);
+    }
+
+    for label in text("buttons").lines() {
+        dialog = dialog.button(label);
+    }
+
+    Ok(Box::new(dialog))
 }
 
 /// Builds the input dialog a form describes.

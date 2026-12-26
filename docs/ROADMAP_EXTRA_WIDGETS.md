@@ -1992,6 +1992,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/task-dialog.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#269). `pushrod-extra-widgets/src/task_dialog.rs`: `TaskDialog` with `title`, `icon`, `message`, `details`, `check`, `command`, `button`, `default_choice`, `open`, `choice`, and `is_checked`; `TaskChoice`; registered as `extra.task_dialog`. Showcase: the Task Dialog page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/task_dialog.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/task-dialog.md`.
+
 ### 6.4: Wizard (step-by-step assistant)
 
 *Issue [#282](https://github.com/KenSuenobu/rust-pushrod/issues/282)* · *Extra widgets 3: specialized views and assistants*

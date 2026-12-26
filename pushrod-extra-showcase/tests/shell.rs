@@ -2073,3 +2073,27 @@ fn the_progress_dialog_page_shows_long_tasks_and_reports_their_end() {
     assert_eq!(engine.widgets().top_modal(), None);
     assert_eq!(text(&mut engine, status), "Canceled.");
 }
+
+#[test]
+fn the_task_dialog_page_reports_the_choice() {
+    let (mut engine, mut state) = start_on("Task Dialog");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let status = *children.last().unwrap();
+
+    for (button, part, answer) in [
+        (1, "command:1", "Chose Don't save."),
+        (2, "button:0", "Chose OK."),
+    ] {
+        click(&mut engine, &mut state, children[button]);
+        settle(&mut engine, &mut state);
+
+        let dialog = engine.widgets().top_modal().expect("a dialog opened");
+        let part = engine.widgets().part(dialog, part).unwrap();
+
+        click(&mut engine, &mut state, part);
+
+        assert_eq!(engine.widgets().top_modal(), None);
+        assert_eq!(text(&mut engine, status), answer);
+    }
+}
