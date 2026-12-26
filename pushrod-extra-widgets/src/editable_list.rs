@@ -862,16 +862,17 @@ impl EditableList {
             return false;
         };
         let height = view.get_row_height();
-        // The rows end where the scroll bar starts.
-        let width = view
+        // The row widgets say where the rows are across: in a right-to-left list the scroll bar
+        // is at the left, and `row_origin` does not mirror.
+        let (x, width) = view
             .typed_parts()
             .rows
             .first()
             .and_then(|&row| cache.get(row))
-            .map_or(0, |row| row.get_size().w);
+            .map_or((origin.x, 0), |row| (row.get_origin().x, row.get_size().w));
 
         let ring = EDITOR_RING as i32;
-        let origin = point(origin.x - ring, origin.y - ring);
+        let origin = point(x - ring, origin.y - ring);
         let extent = size(width + 2 * EDITOR_RING, height + 2 * EDITOR_RING);
 
         if let Some(field) = cache.get_mut(editor) {

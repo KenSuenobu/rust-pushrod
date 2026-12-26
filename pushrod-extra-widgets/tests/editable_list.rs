@@ -23,6 +23,7 @@ use pushrod::composite::Composite;
 use pushrod::engine::Engine;
 use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
+use pushrod::layout::LayoutDirection;
 use pushrod::registry::PropertyValue;
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::editable_list::{EditableList, EditableListCallbacks};
@@ -489,4 +490,26 @@ fn the_keyboard_reaches_the_buttons() {
     f.frame();
 
     assert_eq!(f.items(), ["/home/user/fonts"]);
+}
+
+#[test]
+fn a_right_to_left_editor_covers_its_row_beside_the_scroll_bar() {
+    // Returns the editor's left edge and width over the first of enough rows to scroll.
+    let editor = |direction| {
+        let mut f = Fixture::new(EditableList::new(["a", "b", "c", "d", "e", "f"]));
+
+        f.engine.set_layout_direction(direction);
+        f.frame();
+        f.down(Fixture::row(0), 2);
+        f.up(Fixture::row(0));
+        assert_eq!(f.editor().as_deref(), Some("a"));
+
+        let id = f.part("editor");
+        let field = f.engine.widgets().get(id).unwrap();
+
+        (field.get_origin().x, field.get_size().w as i32)
+    };
+    let (left, width) = editor(LayoutDirection::Ltr);
+
+    assert_eq!(editor(LayoutDirection::Rtl), (220 - left - width, width));
 }
