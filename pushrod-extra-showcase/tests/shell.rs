@@ -31,6 +31,7 @@ use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
+use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::dial::Dial;
@@ -1534,4 +1535,40 @@ fn the_range_slider_page_moves_a_thumb_and_reports_it() {
 
     assert_eq!(text(&mut engine, status), "Set to 21 to 70");
     assert!(log(&state).iter().any(|line| line.contains("RangeChanged")));
+}
+
+#[test]
+fn the_calendar_page_chooses_a_day_changes_the_month_and_reports_it() {
+    let (mut engine, mut state) = start_on("Calendar");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let calendars: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Calendar>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(calendars.len(), 4);
+    assert!(engine.widgets().set_focus(calendars[0]));
+
+    for (key, shown) in [
+        (Key::Right, "Chose 2026-11-25"),
+        (Key::PageDown, "Chose 2026-12-25"),
+    ] {
+        engine.dispatch(
+            InputEvent::KeyDown {
+                key,
+                modifiers: Modifiers::empty(),
+                repeat: false,
+            },
+            &mut state,
+        );
+        engine.advance(Instant::now(), &mut state);
+
+        assert_eq!(text(&mut engine, status), shown);
+    }
+
+    assert!(log(&state).iter().any(|line| line.contains("DateSelected")));
+    assert!(log(&state).iter().any(|line| line.contains("MonthChanged")));
 }

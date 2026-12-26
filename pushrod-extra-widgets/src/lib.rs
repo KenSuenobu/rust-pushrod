@@ -49,6 +49,7 @@
 //! | Widget | Type name | Module |
 //! |---|---|---|
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
+//! | [`Calendar`] | `extra.calendar` | [`calendar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
@@ -80,6 +81,7 @@
 #![forbid(unsafe_code)]
 
 pub mod breadcrumb_bar;
+pub mod calendar;
 pub mod canvas_view;
 pub mod command_palette;
 pub mod dial;
@@ -97,6 +99,7 @@ pub mod stepper;
 pub mod tool_palette;
 
 pub use breadcrumb_bar::BreadcrumbBar;
+pub use calendar::Calendar;
 pub use canvas_view::CanvasView;
 pub use command_palette::CommandPalette;
 pub use dial::Dial;
@@ -119,7 +122,8 @@ use level_indicator::{LevelStyle, TextPlacement};
 use pushrod::action::Actions;
 use pushrod::error::Error;
 use pushrod::geometry::size;
-use pushrod::registry::WidgetRegistry;
+use pushrod::registry::{PropertyValue, WidgetRegistry};
+use pushrod::widget::Widget;
 use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
 use segmented_control::{Segment, SegmentMode};
@@ -134,6 +138,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | Type name | Built from | Properties |
 /// |---|---|---|
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
+/// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
@@ -156,6 +161,17 @@ use tool_palette::{ToolLayout, ToolMode};
 /// * `registry` - The registry to add the extra widgets to, usually
 ///   `engine.widget_registry()`.
 pub fn register(registry: &mut WidgetRegistry) {
+    registry.register_with_events("extra.calendar", calendar::CALENDAR_EVENTS, |p| {
+        let mut calendar = Calendar::new();
+
+        for name in calendar::PROPERTY_NAMES {
+            if let Some(text) = p.get_text(name) {
+                calendar.set_property(name, &PropertyValue::Text(text.to_string()))?;
+            }
+        }
+
+        Ok(Box::new(calendar))
+    });
     registry.register_with_events("extra.canvas_view", canvas_view::CANVAS_VIEW_EVENTS, |p| {
         let pixels = |name: &str, default: u32| {
             p.get_int(name)

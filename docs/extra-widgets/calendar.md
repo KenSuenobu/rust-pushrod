@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Single and range selection
-- [ ] Min/max limits and marked days
-- [ ] Keyboard navigation by day and month
-- [ ] Registered as `extra.calendar` with a page in the Pushrod Showcase (1.2)
+- [x] Single and range selection
+- [x] Min/max limits and marked days
+- [x] Keyboard navigation by day and month
+- [x] Registered as `extra.calendar` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

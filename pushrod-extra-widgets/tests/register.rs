@@ -22,6 +22,7 @@ use pushrod::form::{FormFile, FormValue, ObjectRecord, Property};
 use pushrod::geometry::size;
 use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
+use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
@@ -128,6 +129,7 @@ fn register_adds_every_extra_widget() {
         names(&registry),
         vec![
             "extra.breadcrumb_bar",
+            "extra.calendar",
             "extra.canvas_view",
             "extra.command_palette",
             "extra.dial",
@@ -669,5 +671,46 @@ fn a_registered_range_slider_takes_its_range_values_gap_and_look() {
     assert_eq!(
         registry.default_event("extra.range_slider").map(|e| e.name),
         Some("RangeChanged")
+    );
+}
+
+#[test]
+fn a_registered_calendar_takes_its_mode_dates_and_marks() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let november = |day| Date::new(2026, 11, day).unwrap();
+    let widget = registry
+        .create(
+            "extra.calendar",
+            &Properties::new()
+                .with_text("mode", "range")
+                .with_text("min", "2026-10-05")
+                .with_text("start", "2026-11-09")
+                .with_text("end", "2026-11-13")
+                .with_text("month", "2026-12-01")
+                .with_text("marks", "2026-11-03\n2026-11-18"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let calendar = widget.downcast_ref::<Calendar>().unwrap();
+
+    assert_eq!(calendar.get_mode(), CalendarMode::Range);
+    assert_eq!(calendar.limits(), (Date::new(2026, 10, 5), None));
+    assert_eq!(calendar.get_selection(), Some((november(9), november(13))));
+    assert_eq!(calendar.get_month(), Date::new(2026, 12, 1).unwrap());
+    assert_eq!(calendar.get_marks(), [november(3), november(18)]);
+    assert_eq!(
+        registry.default_event("extra.calendar").map(|e| e.name),
+        Some("DateSelected")
+    );
+    assert!(
+        registry
+            .create(
+                "extra.calendar",
+                &Properties::new().with_text("start", "tomorrow")
+            )
+            .is_err()
     );
 }

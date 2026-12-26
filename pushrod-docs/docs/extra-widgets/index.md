@@ -63,7 +63,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 
 | Widget | What it is | Release |
 |---|---|---|
-| [Calendar (month view)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/calendar.md) | A month grid for choosing a day or a range of days, usable on its own or in the date picker. | first release |
+| [Calendar (month view)](calendar.md) | A month grid for choosing a day or a range of days, usable on its own or in the date picker. Done. | first release |
 | [Date picker](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/date-picker.md) | A date field with a drop-down month calendar. | first release |
 | [Time field and date-time field](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/time-field.md) | A time entry with steppable parts, and a combined date-and-time field. | first release |
 | [Color well and color picker](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/color-picker.md) | A swatch button that opens a color picker with swatches, sliders, and a hex field. | first release |

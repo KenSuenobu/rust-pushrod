@@ -16,6 +16,7 @@
 //! The extra showcase's pages, one per extra widget, and the helpers they share.
 
 pub mod breadcrumb_bar;
+pub mod calendar;
 pub mod canvas_view;
 pub mod command_palette;
 pub mod dial;
@@ -61,6 +62,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(dial::DialPage);
     registry.register(level_indicator::LevelIndicatorPage);
     registry.register(range_slider::RangeSliderPage);
+    registry.register(calendar::CalendarPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under
