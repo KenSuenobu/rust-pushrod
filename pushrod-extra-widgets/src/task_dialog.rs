@@ -37,8 +37,10 @@
 //!
 //! * **Return** chooses the focused command or button, and otherwise the default one: the first
 //!   command, or the first button if there are no commands ([`TaskDialog::default_choice`] picks
-//!   another).  The focus starts on the default, which is drawn inverted if it is a command and
-//!   with a ring if it is a button.
+//!   another).  The default is drawn inverted if it is a command and with a ring if it is a
+//!   button, and [`TaskDialog::open`] starts the focus on it.  A dialog you open yourself with
+//!   [`Ui::open_modal`] starts on its first Tab stop instead, so give the default's part the
+//!   focus with `set_focus`.
 //! * **Escape** chooses the last button.  A dialog with commands and no buttons has no Escape.
 //! * With neither commands nor buttons, the dialog has one **OK** button.
 //!
@@ -333,7 +335,9 @@ impl TaskDialog {
     }
 
     /// Picks the default choice, which Return makes and which has the focus at the start, for a
-    /// dialog whose first choice is not the safe one.
+    /// dialog whose first choice is not the safe one.  Only [`TaskDialog::open`] moves the focus
+    /// there: after `Ui::open_modal`, focus the choice's part (such as `"command:1"`) with
+    /// `set_focus`, or Return acts on whatever has the focus.
     ///
     /// # Arguments
     ///

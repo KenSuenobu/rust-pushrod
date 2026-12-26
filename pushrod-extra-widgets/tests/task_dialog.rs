@@ -25,6 +25,7 @@ use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::{ROOT_WIDGET_ID, WidgetId};
 use pushrod_extra_widgets::task_dialog::{TaskChoice, TaskDialog};
 use pushrod_widgets::alert::AlertKind;
+use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 
 /// What the completion closure reported, each time it ran.
@@ -230,6 +231,31 @@ fn a_dialog_with_no_choices_has_an_ok_button() {
     fixture.click("button:0");
 
     assert_eq!(fixture.answers, [(TaskChoice::Button(0), false)]);
+}
+
+#[test]
+fn a_locale_change_translates_the_ok_button_the_dialog_made() {
+    let mut fixture = Fixture::open(TaskDialog::new("Done."));
+    let ok = fixture.part("button:0").unwrap();
+
+    fixture.engine.set_locale("es-ES").unwrap();
+    fixture.frame();
+
+    let widgets = fixture.engine.widgets();
+
+    assert_eq!(widgets.get_as::<Button>(ok).unwrap().get_text(), "Aceptar");
+
+    // A caption the application changed is its own, and stays.
+    widgets
+        .get_as_mut::<Button>(ok)
+        .unwrap()
+        .set_text("Close".to_string());
+    fixture.engine.set_locale("en-US").unwrap();
+    fixture.frame();
+
+    let widgets = fixture.engine.widgets();
+
+    assert_eq!(widgets.get_as::<Button>(ok).unwrap().get_text(), "Close");
 }
 
 #[test]

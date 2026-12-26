@@ -68,7 +68,7 @@ pub fn ask_to_save(ui: &mut Ui<Closing>) {
 | `default_choice(choice)` | The choice Return makes, if the first one is not the safe one. |
 
 - **The choice** is `TaskChoice::Command(n)` or `TaskChoice::Button(n)`, counted from zero in the order added.
-- **Return** chooses the focused command or button, else the default: the first command, or the first button if there are none. The focus starts on the default, which is drawn inverted (a command) or with a ring (a button).
+- **Return** chooses the focused command or button, else the default: the first command, or the first button if there are none. The default is drawn inverted (a command) or with a ring (a button), and `open` starts the focus on it.
 - **Escape** chooses the last button, so put Cancel last. A dialog with commands and no buttons has no Escape.
 - **No commands and no buttons:** the dialog gets one **OK** button.
 - **Long text** wraps by an estimate of its length; add a line break if a line of very wide characters is cut off.
@@ -78,6 +78,8 @@ The parts are ordinary widgets named `title`, `icon`, `instruction`, `message`, 
 ## In a form file
 
 `extra.task_dialog` takes `title`, `instruction`, `icon` (`info`, `warning`, `error`, or `question`), `message`, `details`, `check` (the check box's label), `commands` (one per line: the title, a tab, and the description), and `buttons` (one label per line). The application opens it with `Ui::open_modal`, and in the closure reads the answer with `TaskDialog::choice(dismissed_by)` and `TaskDialog::is_checked(cache)`.
+
+`Ui::open_modal` puts the focus on the dialog's first Tab stop, not on the default choice. After opening, focus the default's part (such as `command:0`) with `set_focus`, or Return acts on whatever has the focus.
 
 ## Events and callbacks
 
