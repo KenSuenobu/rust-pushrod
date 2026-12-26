@@ -39,6 +39,7 @@ use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::{DateTimeField, Time, TimeField};
+use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 
 /// The prefix every extra widget's type name starts with.
@@ -158,6 +159,7 @@ fn register_adds_every_extra_widget() {
             "extra.split_button",
             "extra.stepper",
             "extra.time_field",
+            "extra.token_field",
             "extra.tool_palette"
         ]
     );
@@ -859,6 +861,39 @@ fn registered_time_fields_take_their_format_and_value() {
     assert!(
         registry
             .create("extra.time_field", &properties("noon"))
+            .is_err()
+    );
+}
+
+#[test]
+fn a_registered_token_field_takes_its_tokens_split_at_its_separators() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.token_field",
+            &Properties::new()
+                .with_text("tokens", "rust; gui, widgets;")
+                .with_text("separators", ";")
+                .with_bool("unique", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let field = widget.downcast_ref::<TokenField>().unwrap();
+
+    assert_eq!(field.get_tokens(), ["rust", "gui, widgets"]);
+    assert_eq!(
+        registry.default_event("extra.token_field").map(|e| e.name),
+        Some("TokensChanged")
+    );
+    assert!(
+        registry
+            .create(
+                "extra.token_field",
+                &Properties::new().with_text("unique", "sometimes")
+            )
             .is_err()
     );
 }

@@ -1090,6 +1090,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 - Wraps to more lines as tokens are added
 - Suggestions, validation, and uniqueness
 
+**Status:** done (#307). `pushrod-extra-widgets/src/token_field.rs`: `TokenField` with `.tokens`, `.suggestions`, `.separators`, `.validate`, `.unique`, `.at`, and `.size`, plus `set_tokens`, `get_tokens`, and `set_suggestions`; emits `TokensChanged { id }`; registered as `extra.token_field`. Showcase: the Token Field page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/token_field.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/token-field.md`.
+
 **Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.3 ([#254](https://github.com/KenSuenobu/rust-pushrod/issues/254)); Pushrod: Pushrod 2.6 [#32](https://github.com/KenSuenobu/rust-pushrod/issues/32) Text field: single-line entry with input masks, validation, and numeric mode, Pushrod 5.10 [#121](https://github.com/KenSuenobu/rust-pushrod/issues/121) Flow layout (wrapping rows), Pushrod 4.5 [#52](https://github.com/KenSuenobu/rust-pushrod/issues/52) List view
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.

@@ -73,7 +73,8 @@
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`Stepper`] | `extra.stepper` | [`stepper`] |
 //! | [`TimeField`] | `extra.time_field` | [`time_field`] |
-//! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
+//! | [`TokenField`] | `extra.token_field` | [`token_field`] |
+//! | [`ToolPalette`] |`extra.tool_palette` | [`tool_palette`] |
 
 #![warn(
     missing_docs,
@@ -109,6 +110,7 @@ pub mod rich_text_view;
 pub mod segmented_control;
 pub mod stepper;
 pub mod time_field;
+pub mod token_field;
 pub mod tool_palette;
 
 pub use breadcrumb_bar::BreadcrumbBar;
@@ -132,6 +134,7 @@ pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
 pub use stepper::Stepper;
 pub use time_field::{DateTimeField, TimeField};
+pub use token_field::TokenField;
 pub use tool_palette::ToolPalette;
 
 use canvas_view::CanvasGrid;
@@ -183,7 +186,8 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
 /// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
-/// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
+/// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
+/// | `extra.tool_palette` |[`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 ///
 /// # Arguments
 ///
@@ -240,6 +244,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         let mut field: Box<dyn Widget> = Box::new(PathField::new());
 
         for name in path_field::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                field.set_property(name, value)?;
+            }
+        }
+
+        Ok(field)
+    });
+    registry.register_with_events("extra.token_field", token_field::TOKEN_FIELD_EVENTS, |p| {
+        let mut field: Box<dyn Widget> = Box::new(TokenField::new());
+
+        for name in token_field::PROPERTY_NAMES {
             if let Some(value) = p.get(name) {
                 field.set_property(name, value)?;
             }

@@ -36,6 +36,7 @@ pub mod rich_text_view;
 pub mod segmented_control;
 pub mod stepper;
 pub mod time_field;
+pub mod token_field;
 pub mod tool_palette;
 
 use pushrod::geometry::Size;
@@ -73,6 +74,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(color_picker::ColorPickerPage);
     registry.register(font_chooser::FontChooserPage::default());
     registry.register(path_field::PathFieldPage);
+    registry.register(token_field::TokenFieldPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

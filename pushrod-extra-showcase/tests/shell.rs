@@ -51,6 +51,7 @@ use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::TimeField;
+use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -1808,4 +1809,37 @@ fn the_path_field_page_takes_a_dropped_folder_and_reports_it() {
         format!("Path set to {}", folder.display())
     );
     assert!(log(&state).iter().any(|line| line.contains("PathChanged")));
+}
+
+#[test]
+fn the_token_field_page_adds_a_token_and_reports_it() {
+    let (mut engine, mut state) = start_on("Token Field");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let fields: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<TokenField>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(fields.len(), 2);
+
+    let text_part = engine.widgets().part(fields[0], "field").unwrap();
+
+    click(&mut engine, &mut state, text_part);
+    engine.dispatch(InputEvent::Text("sdl2".into()), &mut state);
+    settle(&mut engine, &mut state);
+    engine.dispatch(InputEvent::Text(",".into()), &mut state);
+    settle(&mut engine, &mut state);
+
+    assert_eq!(
+        text(&mut engine, status),
+        "Tokens: rust, gui, widgets, sdl2"
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("TokensChanged"))
+    );
 }
