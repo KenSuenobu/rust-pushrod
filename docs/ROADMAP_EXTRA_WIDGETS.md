@@ -1924,6 +1924,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/input-dialog.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#267). `pushrod-extra-widgets/src/input_dialog.rs`: `InputDialog::text`, `::number`, and `::choice`, with `.title`, `.validate`, `.open`, and `value`; parts `title`, `message`, `field`, `cancel`, and `ok`; registered as `extra.input_dialog`. A choice that is not editable uses a `ChoiceButton`, since a `ComboBox` is always editable. Showcase: the Input Dialog page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/input_dialog.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/input-dialog.md`.
+
 ### 6.2: Progress dialog
 
 *Issue [#268](https://github.com/KenSuenobu/rust-pushrod/issues/268)* · *Extra widgets 2: everyday controls and pickers*

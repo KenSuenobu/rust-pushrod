@@ -28,6 +28,7 @@ pub mod drag_value;
 pub mod drawer;
 pub mod editable_list;
 pub mod font_chooser;
+pub mod input_dialog;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
@@ -85,6 +86,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(editable_list::EditableListPage);
     registry.register(accordion::AccordionPage);
     registry.register(sidebar::SidebarPage);
+    registry.register(input_dialog::InputDialogPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

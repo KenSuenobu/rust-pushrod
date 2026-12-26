@@ -38,6 +38,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#264] `pushrod-extra-widgets` has an `EditableList` with add and remove buttons [kenji]
 - [#265] `pushrod-extra-widgets` has an `Accordion` of collapsible sections [kenji]
 - [#266] `pushrod-extra-widgets` has a `Sidebar` that switches the pages of a stack [kenji]
+- [#267] `pushrod-extra-widgets` has an `InputDialog` that asks for one value [kenji]
 
 ### Changed
 

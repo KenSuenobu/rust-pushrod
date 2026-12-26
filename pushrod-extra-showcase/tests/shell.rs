@@ -2003,3 +2003,33 @@ fn the_sidebar_page_switches_pages_and_reports_it() {
             .any(|line| line.contains("SelectionChanged"))
     );
 }
+
+#[test]
+fn the_input_dialog_page_asks_and_reports_the_answer() {
+    let (mut engine, mut state) = start_on("Input Dialog");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let status = *children.last().unwrap();
+
+    for (button, answer) in [
+        (1, None),
+        (2, Some("Chose 2 copies.")),
+        (3, Some("Chose A4.")),
+    ] {
+        let origin = engine.widgets().absolute_origin(children[button]);
+
+        click_at(&mut engine, &mut state, point(origin.x + 20, origin.y + 12));
+
+        let dialog = engine.widgets().top_modal().expect("a dialog opened");
+
+        // The empty folder name is rejected; the other two dialogs start with an answer.
+        let name = if answer.is_some() { "ok" } else { "cancel" };
+        let part = engine.widgets().part(dialog, name).unwrap();
+        let origin = engine.widgets().absolute_origin(part);
+
+        click_at(&mut engine, &mut state, point(origin.x + 20, origin.y + 12));
+
+        assert_eq!(engine.widgets().top_modal(), None);
+        assert_eq!(text(&mut engine, status), answer.unwrap_or("Canceled."));
+    }
+}

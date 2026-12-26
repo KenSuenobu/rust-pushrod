@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Text, number, and choice forms
-- [ ] Validation disables OK
-- [ ] Completion receives None on Cancel
-- [ ] Registered as `extra.input_dialog` with a page in the Pushrod Showcase (1.2)
+- [x] Text, number, and choice forms
+- [x] Validation disables OK
+- [x] Completion receives None on Cancel
+- [x] Registered as `extra.input_dialog` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

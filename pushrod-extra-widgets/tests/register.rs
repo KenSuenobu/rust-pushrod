@@ -33,6 +33,7 @@ use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
+use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::path_field::PathField;
@@ -156,6 +157,7 @@ fn register_adds_every_extra_widget() {
             "extra.editable_list",
             "extra.font_button",
             "extra.font_chooser",
+            "extra.input_dialog",
             "extra.level_indicator",
             "extra.log_view",
             "extra.menu_button",
@@ -1124,5 +1126,32 @@ fn a_registered_sidebar_takes_its_items_selection_and_filter() {
     assert_eq!(
         registry.default_event("extra.sidebar").map(|e| e.name),
         Some("SelectionChanged")
+    );
+}
+
+#[test]
+fn a_registered_input_dialog_takes_its_kind_and_start_value() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let kind = |name: &str| Properties::new().with_text("kind", name);
+
+    for (properties, number) in [
+        (Properties::new().with_text("value", "Invoices"), false),
+        (kind("choice").with_text("items", "A4\nLetter"), false),
+        (kind("number").with_float("number", 2.0), true),
+    ] {
+        let made = registry.create("extra.input_dialog", &properties).unwrap();
+        let widget = made.as_ref() as &dyn std::any::Any;
+
+        assert_eq!(widget.is::<InputDialog<f64>>(), number);
+        assert_eq!(widget.is::<InputDialog<String>>(), !number);
+    }
+
+    assert!(
+        registry
+            .create("extra.input_dialog", &kind("date"))
+            .is_err()
     );
 }

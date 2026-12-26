@@ -64,6 +64,7 @@
 //! | [`EditableList`] | `extra.editable_list` | [`editable_list`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
+//! | [`InputDialog`] | `extra.input_dialog` | [`input_dialog`] |
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
@@ -107,6 +108,7 @@ pub mod drag_value;
 pub mod drawer;
 pub mod editable_list;
 pub mod font_chooser;
+pub mod input_dialog;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
@@ -136,6 +138,7 @@ pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use editable_list::EditableList;
 pub use font_chooser::{FontButton, FontChooser};
+pub use input_dialog::InputDialog;
 pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
@@ -195,6 +198,7 @@ use tree_view::VecTree;
 /// | `extra.editable_list` | [`EditableList::new`] | `items` (text, one item per line), `unique` (bool, default `false`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
+/// | `extra.input_dialog` | [`InputDialog::text`], [`InputDialog::number`], or [`InputDialog::choice`]; the application opens it with `Ui::open_modal` | `kind` (text: `text`, `number`, or `choice`; default `text`), `title` (text), `label` (text), `value` (text, what a `text` dialog starts with), `number` (float, default `min`), `min` (float, default 0), `max` (float, default 100), `items` (text, one item per line), `editable` (bool, default `false`) |
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
@@ -318,6 +322,7 @@ pub fn register(registry: &mut WidgetRegistry) {
         font_chooser::FONT_CHOOSER_EVENTS,
         |p| with_font(Box::new(FontChooser::new(Font::default())), p),
     );
+    registry.register("extra.input_dialog", input_dialog_from);
     registry.register_with_events("extra.path_field", path_field::PATH_FIELD_EVENTS, |p| {
         let mut field: Box<dyn Widget> = Box::new(PathField::new());
 
@@ -625,6 +630,38 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(view))
     });
+}
+
+/// Builds the input dialog a form describes.
+fn input_dialog_from(p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    let title = p.get_text("title").unwrap_or_default();
+    let label = p.get_text("label").unwrap_or_default();
+
+    match p.get_text("kind").unwrap_or("text") {
+        "text" => {
+            let value = p.get_text("value").unwrap_or_default();
+
+            Ok(Box::new(InputDialog::text(label, value).title(title)))
+        }
+        "number" => {
+            let min = p.get_float("min").unwrap_or(0.0);
+            let max = p.get_float("max").unwrap_or(100.0);
+            let value = p.get_float("number").unwrap_or(min);
+
+            Ok(Box::new(
+                InputDialog::number(label, value, min, max).title(title),
+            ))
+        }
+        "choice" => {
+            let items = p.get_text("items").unwrap_or_default();
+            let editable = p.get_bool("editable").unwrap_or(false);
+
+            Ok(Box::new(
+                InputDialog::choice(label, items.lines(), editable).title(title),
+            ))
+        }
+        _ => Err(Error::property("kind", "must be text, number, or choice")),
+    }
 }
 
 /// Reads the color and the slider model a form gives a color well or picker.
