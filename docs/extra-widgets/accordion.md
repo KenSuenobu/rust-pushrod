@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Opening one closes the others (or multiple mode)
-- [ ] Open section fills the height
-- [ ] Keyboard navigation between headers
-- [ ] Registered as `extra.accordion` with a page in the Pushrod Showcase (1.2)
+- [x] Opening one closes the others (or multiple mode)
+- [x] Open section fills the height
+- [x] Keyboard navigation between headers
+- [x] Registered as `extra.accordion` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

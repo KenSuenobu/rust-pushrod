@@ -36,6 +36,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#307] `pushrod-extra-widgets` has a `TokenField`: tags typed in a field [kenji]
 - [#55] `pushrod-extra-widgets` has a `TreeView`: items inside items [kenji]
 - [#264] `pushrod-extra-widgets` has an `EditableList` with add and remove buttons [kenji]
+- [#265] `pushrod-extra-widgets` has an `Accordion` of collapsible sections [kenji]
 
 ### Changed
 

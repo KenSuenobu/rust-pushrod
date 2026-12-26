@@ -24,6 +24,7 @@ use pushrod::geometry::size;
 use pushrod::properties::Property as LiveProperty;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
+use pushrod_extra_widgets::accordion::Accordion;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::check_list::CheckList;
@@ -137,6 +138,7 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         names(&registry),
         vec![
+            "extra.accordion",
             "extra.breadcrumb_bar",
             "extra.calendar",
             "extra.canvas_view",
@@ -998,6 +1000,33 @@ fn a_registered_check_list_takes_its_items_and_header() {
     assert_eq!(
         registry.default_event("extra.check_list").map(|e| e.name),
         Some("CheckChanged")
+    );
+}
+
+#[test]
+fn a_registered_accordion_takes_its_sections_and_modes() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.accordion",
+            &Properties::new()
+                .with_text("sections", "Shapes\nText\nColors")
+                .with_bool("multiple", true)
+                .with_int("open", 2),
+        )
+        .unwrap();
+    let accordion = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<Accordion>()
+        .unwrap();
+
+    assert!(!accordion.is_open(0));
+    assert!(accordion.is_open(2));
+    assert_eq!(
+        registry.default_event("extra.accordion").map(|e| e.name),
+        Some("SectionChanged")
     );
 }
 
