@@ -236,7 +236,7 @@ widget adds its row here when it is added.
 | [Settings dialog](docs/extra-widgets/settings-dialog.md) | Planned | KDE KPageDialog and KConfigDialog, libadwaita's preferences dialog, Windows property sheets, macOS Settings windows. |
 | [Shortcut field (key combination recorder)](docs/extra-widgets/shortcut-field.md) | Planned | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |
 | [Keyboard shortcuts editor](docs/extra-widgets/shortcuts-editor.md) | Planned | KDE KShortcutsEditor, the Qt Creator and GTK keyboard shortcut settings, macOS keyboard shortcut preferences. |
-| [Sidebar (navigation list)](docs/extra-widgets/sidebar.md) | Planned | macOS source lists, GTK GtkStackSidebar, KDE KPageWidget's list mode, libadwaita's sidebar, Windows navigation panes. |
+| [Sidebar (navigation list)](docs/extra-widgets/sidebar.md) | Shipped | macOS source lists, GTK GtkStackSidebar, KDE KPageWidget's list mode, libadwaita's sidebar, Windows navigation panes. |
 | [Sparkline (word-sized trend line)](docs/extra-widgets/sparkline.md) | Planned | Edward Tufte's sparklines, Excel sparklines. |
 | [Stepper (up and down arrows)](docs/extra-widgets/stepper.md) | Shipped | macOS NSStepper, the Mac OS 8 little arrows control, Win32 up-down control, Delphi TUpDown. |
 | [Task dialog (alert with details and options)](docs/extra-widgets/task-dialog.md) | Planned | Windows task dialogs and command links, Qt QMessageBox detailed text and check box, macOS NSAlert suppression and accessory views, GEM form_alert. |

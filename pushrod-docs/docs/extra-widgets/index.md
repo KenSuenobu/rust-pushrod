@@ -100,7 +100,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 |---|---|---|
 | [Drawer](drawer.md) | A side panel with a title bar that collapses to a thin strip and remembers its width. Done. | first release |
 | [Accordion (one section open at a time)](accordion.md) | A stack of titled sections where opening one closes the others. Done. | first release |
-| [Sidebar (navigation list)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/sidebar.md) | A list of sections with icons and headings that switches the page beside it. | first release |
+| [Sidebar (navigation list)](sidebar.md) | A list of sections with icons and headings that switches the page beside it. Done. | first release |
 | [Document tabs (closable and reorderable)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/document-tabs.md) | A tab bar for open documents: close buttons, a modified mark, drag to reorder, and overflow. | later |
 
 ### Dialogs and assistants

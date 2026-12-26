@@ -1798,6 +1798,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/sidebar.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#266). `pushrod-extra-widgets/src/sidebar.rs`: `Sidebar::new(items)` of `SidebarItem::new` and `::heading` (with `.icon` and `.count`), with `.stack`, `.filter_field`, `.at`, and `.size`, plus `selected`, `select`, and `set_count`; parts `filter`, `list`, and `scroll`; emits `SelectionChanged { id }` (`on_selection_change`) and posts `SelectionChanged { id, index }`; registered as `extra.sidebar` (`items`, `selected`, `filter`). The rows are drawn by the sidebar rather than a list view, which has one row height, no headings, and no counts. Showcase: the Sidebar page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/sidebar.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/sidebar.md`.
+
 ### 5.4: Document tabs (closable and reorderable)
 
 *Issue [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281)* · *Extra widgets 3: specialized views and assistants*

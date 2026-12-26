@@ -52,6 +52,7 @@ use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
+use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::TimeField;
 use pushrod_extra_widgets::token_field::TokenField;
@@ -1970,4 +1971,35 @@ fn the_editable_list_page_removes_an_item_and_reports_it() {
 
     assert_eq!(folders.items(), ["/home/user/fonts"]);
     assert_eq!(text(&mut engine, status), "Items: /home/user/fonts");
+}
+
+#[test]
+fn the_sidebar_page_switches_pages_and_reports_it() {
+    let (mut engine, mut state) = start_on("Sidebar");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let sidebars: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Sidebar>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+    // The stack is the panel before the first sidebar.
+    let stack = children[children.iter().position(|&id| id == sidebars[0]).unwrap() - 1];
+
+    assert_eq!(sidebars.len(), 2);
+    assert_eq!(engine.widgets().current(stack), Some(0));
+
+    // "Storage", the third item.
+    let origin = engine.widgets().absolute_origin(sidebars[0]);
+
+    click_at(&mut engine, &mut state, point(origin.x + 40, origin.y + 97));
+
+    assert_eq!(engine.widgets().current(stack), Some(2));
+    assert_eq!(text(&mut engine, status), "Chose item 3.");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("SelectionChanged"))
+    );
 }
