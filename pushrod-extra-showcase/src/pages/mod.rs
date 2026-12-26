@@ -38,6 +38,7 @@ pub mod popover;
 pub mod progress_dialog;
 pub mod property_grid;
 pub mod range_slider;
+pub mod rating;
 pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod segmented_control;
@@ -80,6 +81,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(level_indicator::LevelIndicatorPage);
     registry.register(sparkline::SparklinePage);
     registry.register(pagination::PaginationPage);
+    registry.register(rating::RatingPage);
     registry.register(range_slider::RangeSliderPage);
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);

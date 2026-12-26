@@ -74,6 +74,7 @@
 //! | [`ProgressDialog`] | `extra.progress_dialog` | [`progress_dialog`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
 //! | [`RangeSlider`] | `extra.range_slider` | [`range_slider`] |
+//! | [`Rating`] | `extra.rating` | [`rating`] |
 //! | [`RecentFiles`] | `extra.recent_files_menu` | [`recent_files_menu`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
@@ -123,6 +124,7 @@ pub mod popover;
 pub mod progress_dialog;
 pub mod property_grid;
 pub mod range_slider;
+pub mod rating;
 pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod segmented_control;
@@ -158,6 +160,7 @@ pub use popover::Popover;
 pub use progress_dialog::ProgressDialog;
 pub use property_grid::PropertyGrid;
 pub use range_slider::RangeSlider;
+pub use rating::Rating;
 pub use recent_files_menu::RecentFiles;
 pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
@@ -224,6 +227,7 @@ use tree_view::VecTree;
 /// | `extra.progress_dialog` | [`ProgressDialog::new`], hidden until [`ProgressDialog::start`] uses it | none |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
 /// | `extra.range_slider` | [`RangeSlider::new`] | `min` (float, default 0), `max` (float, default 100), `low` (float, default `min`), `high` (float, default `max`), `step` (float, default 0: no snapping), `min_gap` (float, default 0), `ticks` (float, default 0: none), `show_value` (bool, default `false`) |
+/// | `extra.rating` | [`Rating::new`] | `max` (int 1 to 100, default 5), `half_steps` (bool, default `false`), `value` (float, default 0), `read_only` (bool, default `false`) |
 /// | `extra.recent_files_menu` | [`RecentFiles::new`]; the application attaches it to a submenu | `max` (int, default 10), `application` (text, the name the list is saved under; none by default, so it is not saved) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
@@ -355,6 +359,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(pager)
+    });
+    registry.register_with_events("extra.rating", rating::RATING_EVENTS, |p| {
+        let mut stars: Box<dyn Widget> = Box::new(Rating::new(5));
+
+        for name in rating::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                stars.set_property(name, value)?;
+            }
+        }
+
+        Ok(stars)
     });
     registry.register_with_events("extra.path_field", path_field::PATH_FIELD_EVENTS, |p| {
         let mut field: Box<dyn Widget> = Box::new(PathField::new());

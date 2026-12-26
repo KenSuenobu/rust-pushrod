@@ -211,7 +211,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Progress dialog](./extra-widgets/progress-dialog.md) | Shipped | Qt QProgressDialog, KDE job progress dialogs, the Windows progress dialog, BeOS/Haiku BStatusBar windows. |
 | [Property grid (name and value inspector)](./extra-widgets/property-grid.md) | Shipped | Delphi's Object Inspector and TValueListEditor, the Qt property browser used by Qt Designer, NeXTSTEP Interface Builder inspectors, Visual Studio's property window. |
 | [Range slider (two thumbs)](./extra-widgets/range-slider.md) | Shipped | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
-| [Rating (stars)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/rating.md) | Planned | Media library and review ratings across platforms. |
+| [Rating (stars)](./extra-widgets/rating.md) | Shipped | Media library and review ratings across platforms. |
 | [Recent files menu](./extra-widgets/recent-files-menu.md) | Shipped | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
 | [Rich text view (formatted, read-only)](./extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
 | [Rule editor (query builder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/rule-editor.md) | Planned | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |

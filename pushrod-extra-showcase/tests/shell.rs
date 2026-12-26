@@ -52,6 +52,7 @@ use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
+use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
@@ -2207,4 +2208,33 @@ fn the_pagination_page_pages_through_its_table() {
         .unwrap();
 
     assert_eq!(model.cell(0, 0), "126");
+}
+
+#[test]
+fn the_rating_page_sets_a_clicked_star_and_reports_it() {
+    let (mut engine, mut state) = start_on("Rating");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let rating = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Rating>(id).is_some())
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(rating);
+
+    // The fourth star.
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 108, origin.y + 18),
+    );
+
+    let cache = engine.widgets();
+
+    assert_eq!(cache.get_as::<Rating>(rating).unwrap().get_value(), 4.0);
+    assert!(children.iter().any(|&id| {
+        cache
+            .get_as::<Text>(id)
+            .is_some_and(|text| text.get_text() == "Set to 4 of 5")
+    }));
 }

@@ -55,6 +55,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Level indicator (meter)](level-indicator.md) | A bar showing a level against warning and critical thresholds, continuous or in discrete segments. Done. | first release |
 | [Sparkline (word-sized trend line)](sparkline.md) | A tiny line or bar trend with no axes, sized for a table cell or a line of text. Done. | first release |
 | [Pagination (page navigator)](pagination.md) | Previous and next, first and last pages, and the neighbors of the current page, with an optional rows-per-page field. Done. | first release |
+| [Rating (stars)](rating.md) | Flat stars for entering or showing a rating, with half steps and a read-only mode. Done. | first release |
 | [Tool palette (grid of tool buttons)](tool-palette.md) | A grid of icon buttons with one-of-many selection and optional drag out, for tools, swatches, or components. Done. | first release |
 | [Ruler](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/ruler.md) | A horizontal or vertical scale in pixels, points, or units, with markers that can be dragged. | later |
 | [Shortcut field (key combination recorder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcut-field.md) | A field that records the key combination pressed while it has focus. | later |

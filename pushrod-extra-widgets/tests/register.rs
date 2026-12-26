@@ -41,6 +41,7 @@ use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
+use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::sidebar::Sidebar;
@@ -169,6 +170,7 @@ fn register_adds_every_extra_widget() {
             "extra.progress_dialog",
             "extra.property_grid",
             "extra.range_slider",
+            "extra.rating",
             "extra.recent_files_menu",
             "extra.rich_text_view",
             "extra.segmented_control",
@@ -731,6 +733,33 @@ fn a_registered_pagination_takes_its_pages_and_rows() {
     assert_eq!(
         registry.default_event("extra.pagination").map(|e| e.name),
         Some("PageChanged")
+    );
+}
+
+#[test]
+fn a_registered_rating_takes_its_stars_and_mode() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.rating",
+            &Properties::new()
+                .with_float("value", 7.5)
+                .with_int("max", 10)
+                .with_bool("half_steps", true)
+                .with_bool("read_only", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let stars = widget.downcast_ref::<Rating>().unwrap();
+
+    assert_eq!((stars.get_value(), stars.get_max()), (7.5, 10));
+    assert!(stars.is_half_steps() && stars.is_read_only());
+    assert_eq!(
+        registry.default_event("extra.rating").map(|e| e.name),
+        Some("RatingChanged")
     );
 }
 

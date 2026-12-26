@@ -17,6 +17,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ### Added
 
+- [#479] `pushrod-extra-widgets` has a `Rating`: stars to enter or show [kenji]
 - [#309] `pushrod-extra-widgets` has `RecentFiles`: an Open Recent submenu [kenji]
 - [#263] `pushrod-extra-widgets` has a `CheckList` with a check-all header [kenji]
 - [#50] `pushrod-extra-widgets` has a `SegmentedControl`: joined buttons to pick or toggle [kenji]
