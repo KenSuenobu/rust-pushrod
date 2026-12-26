@@ -64,6 +64,7 @@
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
+//! | [`PathField`] | `extra.path_field` | [`path_field`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
 //! | [`RangeSlider`] | `extra.range_slider` | [`range_slider`] |
@@ -100,6 +101,7 @@ pub mod font_chooser;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
+pub mod path_field;
 pub mod popover;
 pub mod property_grid;
 pub mod range_slider;
@@ -122,6 +124,7 @@ pub use font_chooser::{FontButton, FontChooser};
 pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
+pub use path_field::PathField;
 pub use popover::Popover;
 pub use property_grid::PropertyGrid;
 pub use range_slider::RangeSlider;
@@ -171,6 +174,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
+/// | `extra.path_field` | [`PathField::new`] | `kind` (text: `open`, `save`, or `folder`; default `open`), `filters` (text, patterns separated by commas), `must_exist` (bool, default `false`), `completion` (bool, default `false`), `path` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
 /// | `extra.range_slider` | [`RangeSlider::new`] | `min` (float, default 0), `max` (float, default 100), `low` (float, default `min`), `high` (float, default `max`), `step` (float, default 0: no snapping), `min_gap` (float, default 0), `ticks` (float, default 0: none), `show_value` (bool, default `false`) |
@@ -232,6 +236,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         font_chooser::FONT_CHOOSER_EVENTS,
         |p| with_font(Box::new(FontChooser::new(Font::default())), p),
     );
+    registry.register_with_events("extra.path_field", path_field::PATH_FIELD_EVENTS, |p| {
+        let mut field: Box<dyn Widget> = Box::new(PathField::new());
+
+        for name in path_field::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                field.set_property(name, value)?;
+            }
+        }
+
+        Ok(field)
+    });
     registry.register_with_events("extra.time_field", time_field::TIME_FIELD_EVENTS, |p| {
         configured(Box::new(TimeField::new()), p)
     });

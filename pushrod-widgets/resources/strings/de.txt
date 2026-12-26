@@ -3,6 +3,7 @@ pushrod.ok = OK
 pushrod.cancel = Abbrechen
 pushrod.open = Öffnen
 pushrod.save = Speichern
+pushrod.choose = Wählen
 pushrod.file_chooser.folder = Ordner:
 pushrod.file_chooser.filter = Filter:
 pushrod.file_chooser.name = Name:

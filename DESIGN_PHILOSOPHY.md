@@ -222,7 +222,7 @@ widget adds its row here when it is added.
 | [Menu button and split button](docs/extra-widgets/menu-button.md) | Shipped | Qt QToolButton menu modes, GTK GtkMenuButton and libadwaita's split button, macOS pull-down buttons and NSComboButton, Win32 split buttons, the Mac OS 8 bevel button with a pop-up arrow. |
 | [New password (enter, confirm, strength)](docs/extra-widgets/new-password.md) | Planned | KDE KNewPasswordWidget, the macOS password assistant, account setup screens in GTK and Windows. |
 | [Pagination (page navigator)](docs/extra-widgets/pagination.md) | Planned | Web and data-table pagination controls. |
-| [Path field (file or folder with Browse)](docs/extra-widgets/path-field.md) | Planned | KDE KUrlRequester, AmigaOS getfile.gadget and MUI Popasl, GTK file chooser buttons, Delphi TButtonedEdit. |
+| [Path field (file or folder with Browse)](docs/extra-widgets/path-field.md) | Shipped | KDE KUrlRequester, AmigaOS getfile.gadget and MUI Popasl, GTK file chooser buttons, Delphi TButtonedEdit. |
 | [Popover: a floating panel anchored to a control](docs/extra-widgets/popover.md) | Shipped | macOS NSPopover, GTK GtkPopover, MUI Popobject, and the pop-up panels of KDE's date and color buttons. |
 | [Progress dialog](docs/extra-widgets/progress-dialog.md) | Planned | Qt QProgressDialog, KDE job progress dialogs, the Windows progress dialog, BeOS/Haiku BStatusBar windows. |
 | [Property grid (name and value inspector)](docs/extra-widgets/property-grid.md) | Shipped | Delphi's Object Inspector and TValueListEditor, the Qt property browser used by Qt Designer, NeXTSTEP Interface Builder inspectors, Visual Studio's property window. |

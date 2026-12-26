@@ -49,10 +49,12 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Browse opens the chooser at the current path
-- [ ] Typed, browsed, and dropped paths
-- [ ] Missing-path mark when required
-- [ ] Registered as `extra.path_field` with a page in the Pushrod Showcase (1.2)
+- [x] Browse opens the chooser at the current path
+- [x] Typed, browsed, and dropped paths
+- [x] Missing-path mark when required
+- [x] Registered as `extra.path_field` with a page in the Pushrod Showcase (1.2)
+
+**Status:** done (#262). `pushrod-extra-widgets/src/path_field.rs`; tests in `pushrod-extra-widgets/tests/path_field.rs`; the Path Field page in `pushrod-extra-showcase`; docs in `pushrod-docs/docs/extra-widgets/path-field.md`.
 
 ## Depends on
 

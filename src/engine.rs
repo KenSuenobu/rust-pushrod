@@ -1006,7 +1006,8 @@ impl<'a, S> Ui<'a, S> {
     where
         F: FnOnce(&mut S, &mut Ui<S>, FileDialogAnswer) + 'static,
     {
-        let native = self.file_dialogs.available
+        let native = !dialog.pick_folder
+            && self.file_dialogs.available
             && self.file_chooser_style() == FileChooserStyle::NativeWhereAvailable;
 
         // The window's root can't be a dialog, nor can one that is open; `open_modal` reports both.

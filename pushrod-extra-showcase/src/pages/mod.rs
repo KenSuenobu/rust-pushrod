@@ -28,6 +28,7 @@ pub mod font_chooser;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
+pub mod path_field;
 pub mod popover;
 pub mod property_grid;
 pub mod range_slider;
@@ -71,6 +72,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(time_field::TimeFieldPage);
     registry.register(color_picker::ColorPickerPage);
     registry.register(font_chooser::FontChooserPage::default());
+    registry.register(path_field::PathFieldPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

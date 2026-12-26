@@ -44,6 +44,8 @@ pub const CANCEL: &str = "pushrod.cancel";
 pub const OPEN: &str = "pushrod.open";
 /// The title and default button of a file chooser that saves a file: `Save`.
 pub const SAVE: &str = "pushrod.save";
+/// The title and default button of a file chooser that picks a folder.
+pub const CHOOSE: &str = "pushrod.choose";
 /// The label of a file chooser's folder field: `Folder:`.
 pub const FILE_CHOOSER_FOLDER: &str = "pushrod.file_chooser.folder";
 /// The label of a file chooser's filter field: `Filter:`.
@@ -161,11 +163,12 @@ mod tests {
     use super::*;
 
     /// Every key, in the order of the English file.
-    const KEYS: [&str; 12] = [
+    const KEYS: [&str; 13] = [
         OK,
         CANCEL,
         OPEN,
         SAVE,
+        CHOOSE,
         FILE_CHOOSER_FOLDER,
         FILE_CHOOSER_FILTER,
         FILE_CHOOSER_NAME,

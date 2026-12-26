@@ -1,12 +1,12 @@
 ---
 sidebar_position: 18.98
 title: File Chooser
-description: A modal Open or Save dialog drawn by Pushrod, with a folder field, a filter, a file list, and a completion closure that gets the chosen path or None. Optionally, the system's own dialogs on Windows and macOS.
+description: A modal Open, Save, or Choose-folder dialog drawn by Pushrod, with a folder field, a filter, a file list, and a completion closure that gets the chosen path or None. Optionally, the system's own dialogs on Windows and macOS.
 ---
 
 # File Chooser
 
-`FileChooser` (module `pushrod_widgets::file_chooser`): a modal dialog for choosing a file to open or a name to save under. Pushrod draws it from its own widgets, so it looks the same on every platform. An application can opt in to the [system's own dialogs](#native-chooser-on-windows-and-macos) on Windows and macOS. `ui.file_chooser(..)` builds it, opens it as a [modal dialog](../forms/modal-dialogs.md), and removes it when it closes. A completion closure then gets `Some(path)`, or `None` if the user cancelled.
+`FileChooser` (module `pushrod_widgets::file_chooser`): a modal dialog for choosing a file to open, a name to save under, or a folder. Pushrod draws it from its own widgets, so it looks the same on every platform. An application can opt in to the [system's own dialogs](#native-chooser-on-windows-and-macos) on Windows and macOS. `ui.file_chooser(..)` builds it, opens it as a [modal dialog](../forms/modal-dialogs.md), and removes it when it closes. A completion closure then gets `Some(path)`, or `None` if the user cancelled.
 
 The file chooser is a [composite widget](../guides/composite-widgets.md): its fields are [Text Fields](text-field.md), its list is a [List View](list-view.md), and its buttons are [Buttons](button.md), so each can be retrieved and restyled.
 
@@ -55,7 +55,7 @@ pub fn build_open_button(engine: &mut Engine<Option<PathBuf>>) -> WidgetId {
 
 | Argument | Type | Meaning |
 |---|---|---|
-| `mode` | `FileChooserMode` | `Open` chooses a file that exists; `Save` chooses a name, which need not exist. It sets the title and the default button's label. |
+| `mode` | `FileChooserMode` | `Open` chooses a file that exists; `Save` chooses a name, which need not exist; `Folder` chooses a folder that exists. It sets the title and the default button's label. |
 | `start` | a path | The folder listed first. |
 | `filter` | `&str` | The patterns files must match; empty lists every file. |
 | `completion` | `FnOnce(&mut S, &mut Ui<S>, Option<PathBuf>)` | Runs once after the dialog is removed, with the chosen path or `None`. |
@@ -72,12 +72,16 @@ A chooser can also be built by hand with `FileChooser::new(mode, start).filter("
 | Filter | Types patterns with `*` (any run of characters) and `?` (one character), separated by commas: `*.png, *.bmp`. Letters match in either case. The list follows as the filter is typed. Folders are always listed. |
 | List | `..` goes up; a name ending in `/` is a folder. Clicking a file puts its name in the Name field. A double-click, or Return, enters a folder or chooses a file. Arrow keys and typing a name's first letters move the selection. |
 | Name | Types the file to open or the name to save under. A folder name, `..`, or a whole path also works. |
-| Default button | `Open` or `Save`, drawn inside a [ring](./button.md#the-default-button); Return presses it. It enters a folder if the name is one; otherwise it chooses the file. |
+| Default button | `Open`, `Save`, or `Choose`, drawn inside a [ring](./button.md#the-default-button); Return presses it. It enters a folder if the name is one; otherwise it chooses the file. |
 | `Cancel` | Closes with `None`; Escape presses it. |
 
 The list shows `..` first (unless the folder is the root), then folders, then files, each sorted by name ignoring case. Nothing is hidden.
 
 In `Save` mode a name that already exists is returned like any other: the application decides whether to ask before overwriting, for example with an [alert](alert.md) from the completion closure. Browsing folders keeps a typed name.
+
+## Choosing a folder
+
+`FileChooserMode::Folder` lists folders only, so the Filter field does nothing. Selecting a row puts its name in the Name field, and `Choose` takes that folder. While the field is empty, `Choose` takes the folder being listed. A double-click still enters a folder. A folder chooser is always Pushrod's own, also with [native dialogs](#native-chooser-on-windows-and-macos) turned on.
 
 ## Buttons and filter choices
 
@@ -174,7 +178,7 @@ To try it, run the [Showcase](../guides/showcase.md) on Windows or macOS (`cargo
 
 | Method | Does |
 |---|---|
-| `mode()` | `Open` or `Save`. |
+| `mode()` | `Open`, `Save`, or `Folder`. |
 | `folder()` | The folder being listed. |
 | `entries()` | The rows of the list: each an `Entry { name, is_dir }`. |
 | `filter_choices()` | The patterns added with `add_filter_choice`. |
@@ -204,7 +208,7 @@ The chooser emits no event of its own. Its parts emit theirs (`SelectionChanged`
 
 | Part | Type | Holds |
 |---|---|---|
-| `title` | `Text` | The title: `Open` or `Save`. |
+| `title` | `Text` | The title: `Open`, `Save`, or `Choose`. |
 | `folder_label`, `filter_label`, `name_label` | `Text` | `Folder:`, `Filter:`, `Name:`. |
 | `folder` | `TextField` | The folder being listed. |
 | `filter` | `TextField` | The filter. |
@@ -250,5 +254,4 @@ Inspired by: File selectors on TOS, Motif, AmigaOS, Qt, and GTK. Names, look, an
 
 ## Planned
 
-- A Folder mode that returns a directory.
 - Choosing several files at once.
