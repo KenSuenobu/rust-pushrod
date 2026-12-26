@@ -24,6 +24,7 @@ use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
@@ -132,6 +133,7 @@ fn register_adds_every_extra_widget() {
             "extra.calendar",
             "extra.canvas_view",
             "extra.command_palette",
+            "extra.date_picker",
             "extra.dial",
             "extra.drag_value",
             "extra.drawer",
@@ -712,5 +714,31 @@ fn a_registered_calendar_takes_its_mode_dates_and_marks() {
                 &Properties::new().with_text("start", "tomorrow")
             )
             .is_err()
+    );
+}
+
+#[test]
+fn a_registered_date_picker_takes_its_format_limits_and_value() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.date_picker",
+            &Properties::new()
+                .with_text("format", "dd.mm.yyyy")
+                .with_text("max", "2026-11-20")
+                .with_text("value", "2026-11-24"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let picker = widget.downcast_ref::<DatePicker>().unwrap();
+
+    assert_eq!(picker.get_value(), Date::new(2026, 11, 20));
+    assert_eq!(picker.limits(), (None, Date::new(2026, 11, 20)));
+    assert_eq!(
+        registry.default_event("extra.date_picker").map(|e| e.name),
+        Some("ValueChanged")
     );
 }

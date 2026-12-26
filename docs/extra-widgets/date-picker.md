@@ -49,14 +49,16 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Typed and chosen dates stay in step
-- [ ] Min/max enforced
-- [ ] Up/Down steps the date part under the caret
-- [ ] Registered as `extra.date_picker` with a page in the Pushrod Showcase (1.2)
+- [x] Typed and chosen dates stay in step
+- [x] Min/max enforced
+- [x] Up/Down steps the date part under the caret
+- [x] Registered as `extra.date_picker` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
 Extra widgets: 1.3 ([#254](https://github.com/KenSuenobu/rust-pushrod/issues/254)), 3.1 ([#260](https://github.com/KenSuenobu/rust-pushrod/issues/260)); Pushrod: Pushrod 2.6 [#32](https://github.com/KenSuenobu/rust-pushrod/issues/32) Text field: single-line entry with input masks, validation, and numeric mode, Pushrod 2.2 [#28](https://github.com/KenSuenobu/rust-pushrod/issues/28) Glyph button (small single-character button)
+
+**Status:** done (#91). `pushrod-extra-widgets/src/date_picker.rs`; tests in `pushrod-extra-widgets/tests/date_picker.rs`; the Date Picker page in `pushrod-extra-showcase`; docs in `pushrod-docs/docs/extra-widgets/date-picker.md`.
 
 ## Implementation notes
 

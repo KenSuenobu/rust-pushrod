@@ -114,6 +114,7 @@ While a password field has the keyboard focus and Caps Lock is on, it draws an i
 | `text()` | The text the user typed (never the bullets of a password). |
 | `set_text(&str)` | Replaces the text, puts the caret at the end, emits no event, and skips the mask and validator. |
 | `selected_text()` / `caret()` | The selection, and the caret position in `char`s (code points) from the start. The caret is always on a [cluster](#characters-are-clusters) boundary. |
+| `select(range)` | Selects these `char` positions and puts the caret at the end of them, emitting no event. With a mask, typing over a selection inside the text overwrites from its start. |
 | `get_backspace_by()` | What Backspace removes without a selection (`BackspaceUnit::Cluster` or `CodePoint`). |
 | `validity()` | `Valid`, `Intermediate` or `Invalid`, judged by the mask or validator (`Valid` with neither). |
 | `value_i64()` / `value_f64()` | The text as a number, read with the locale's separators (`1.234,56` in `de-DE`), or `None`. |

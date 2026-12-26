@@ -1960,6 +1960,22 @@ impl TextField {
         self.chars[from..to].iter().collect()
     }
 
+    /// Selects part of the text and puts the caret at the end of the selection, emitting
+    /// nothing.  Use it to show the user which part of the text a command just changed, such as
+    /// the day of a date.  With a mask, typing over the selection overwrites from its start.
+    ///
+    /// # Arguments
+    ///
+    /// * `range` - The first `char` selected and the one after the last, counted from the start
+    ///   of the text.  Positions past the end stop there, and one inside a cluster moves to the
+    ///   cluster's start.
+    pub fn select(&mut self, range: std::ops::Range<usize>) {
+        let end = range.end.min(self.chars.len());
+
+        self.anchor = boundaries::floor_boundary(&self.chars, range.start.min(end));
+        self.move_caret(end, true);
+    }
+
     /// Returns where the caret is.
     ///
     /// # Returns
@@ -2477,9 +2493,9 @@ impl TextField {
     /// Types one character at the caret, replacing the selection, if the rules allow it.
     fn type_char(&mut self, c: char, ctx: &mut EventCtx) {
         let (from, to) = self.selection();
-        let Some(base) = self.without(from, to) else {
-            return;
-        };
+        // A mask cuts only from its end: typing over a selection inside the text keeps the rest
+        // and overwrites from the selection's start.
+        let base = self.without(from, to).unwrap_or_else(|| self.chars.clone());
         let at = from.min(base.len());
 
         let (text, caret) = if let Some(mask) = &self.mask {

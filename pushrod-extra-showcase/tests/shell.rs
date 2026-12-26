@@ -34,6 +34,7 @@ use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::command_palette::CommandPalette;
+use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
@@ -1571,4 +1572,44 @@ fn the_calendar_page_chooses_a_day_changes_the_month_and_reports_it() {
 
     assert!(log(&state).iter().any(|line| line.contains("DateSelected")));
     assert!(log(&state).iter().any(|line| line.contains("MonthChanged")));
+}
+
+#[test]
+fn the_date_picker_page_steps_a_date_and_reports_it() {
+    let (mut engine, mut state) = start_on("Date Picker");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let pickers: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<DatePicker>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(pickers.len(), 3);
+
+    // The first picker's field: the caret is at its end, on the year.
+    engine.advance(Instant::now(), &mut state);
+
+    let field = engine.widgets().part(pickers[0], "field").unwrap();
+
+    assert!(engine.widgets().set_focus(field));
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Up,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut state,
+    );
+
+    for _ in 0..3 {
+        engine
+            .widgets()
+            .draw_loop(&mut HeadlessBackend::new(size(1024, 700)));
+        engine.advance(Instant::now(), &mut state);
+    }
+
+    assert_eq!(text(&mut engine, status), "Date set to 2027-11-24");
+    assert!(log(&state).iter().any(|line| line.contains("DateChanged")));
 }

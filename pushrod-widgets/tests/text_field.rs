@@ -647,6 +647,18 @@ fn typing_inside_a_mask_overwrites() {
 }
 
 #[test]
+fn typing_over_a_selection_inside_a_mask_overwrites_from_its_start() {
+    let (mut cache, id) = focused(TextField::new().with_mask("99/99"));
+
+    typed(&mut cache, id, "1234");
+    cache.get_as_mut::<TextField>(id).unwrap().select(0..2);
+    // One key at a time: two characters at once are an insertion, not typing.
+    keyed(&mut cache, id, "98");
+
+    assert_eq!(get(&cache, id).text(), "98/34");
+}
+
+#[test]
 fn integer_fields_reject_non_digits_and_out_of_range() {
     let (mut cache, id) = focused(IntegerField::range(0, 120));
 

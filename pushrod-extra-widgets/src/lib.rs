@@ -52,6 +52,7 @@
 //! | [`Calendar`] | `extra.calendar` | [`calendar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
+//! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
@@ -84,6 +85,7 @@ pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
 pub mod command_palette;
+pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
@@ -102,6 +104,7 @@ pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
 pub use canvas_view::CanvasView;
 pub use command_palette::CommandPalette;
+pub use date_picker::DatePicker;
 pub use dial::Dial;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
@@ -141,6 +144,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
+/// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
@@ -171,6 +175,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(Box::new(calendar))
+    });
+    registry.register_with_events("extra.date_picker", date_picker::DATE_PICKER_EVENTS, |p| {
+        let mut picker = DatePicker::new();
+
+        for name in date_picker::PROPERTY_NAMES {
+            if let Some(text) = p.get_text(name) {
+                picker.set_property(name, &PropertyValue::Text(text.to_string()))?;
+            }
+        }
+
+        Ok(Box::new(picker))
     });
     registry.register_with_events("extra.canvas_view", canvas_view::CANVAS_VIEW_EVENTS, |p| {
         let pixels = |name: &str, default: u32| {
