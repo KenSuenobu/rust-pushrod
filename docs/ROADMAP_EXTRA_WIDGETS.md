@@ -1958,6 +1958,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/progress-dialog.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#268). `pushrod-extra-widgets/src/progress_dialog.rs`: `ProgressDialog::start` returns a `ProgressHandle` with `set_progress`, `set_message`, `set_delay`, `set_time_left`, `cancelled`, and `finish`; `CancelRequested` and `on_cancel`; parts `title`, `message`, `bar`, `time`, and `cancel`; registered as `extra.progress_dialog`. Showcase: the Progress Dialog page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/progress_dialog.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/progress-dialog.md`.
+
 ### 6.3: Task dialog (alert with details and options)
 
 *Issue [#269](https://github.com/KenSuenobu/rust-pushrod/issues/269)* · *Extra widgets 2: everyday controls and pickers*

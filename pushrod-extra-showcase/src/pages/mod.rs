@@ -34,6 +34,7 @@ pub mod log_view;
 pub mod menu_button;
 pub mod path_field;
 pub mod popover;
+pub mod progress_dialog;
 pub mod property_grid;
 pub mod range_slider;
 pub mod rich_text_view;
@@ -87,6 +88,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(accordion::AccordionPage);
     registry.register(sidebar::SidebarPage);
     registry.register(input_dialog::InputDialogPage);
+    registry.register(progress_dialog::ProgressDialogPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

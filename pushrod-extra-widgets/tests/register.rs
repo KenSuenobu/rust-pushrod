@@ -163,6 +163,7 @@ fn register_adds_every_extra_widget() {
             "extra.menu_button",
             "extra.path_field",
             "extra.popover",
+            "extra.progress_dialog",
             "extra.property_grid",
             "extra.range_slider",
             "extra.rich_text_view",

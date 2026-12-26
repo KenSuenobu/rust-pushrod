@@ -208,7 +208,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Pagination (page navigator)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/pagination.md) | Planned | Web and data-table pagination controls. |
 | [Path field (file or folder with Browse)](extra-widgets/path-field.md) | Shipped | KDE KUrlRequester, AmigaOS getfile.gadget and MUI Popasl, GTK file chooser buttons, Delphi TButtonedEdit. |
 | [Popover: a floating panel anchored to a control](./extra-widgets/popover.md) | Shipped | macOS NSPopover, GTK GtkPopover, MUI Popobject, and the pop-up panels of KDE's date and color buttons. |
-| [Progress dialog](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/progress-dialog.md) | Planned | Qt QProgressDialog, KDE job progress dialogs, the Windows progress dialog, BeOS/Haiku BStatusBar windows. |
+| [Progress dialog](./extra-widgets/progress-dialog.md) | Shipped | Qt QProgressDialog, KDE job progress dialogs, the Windows progress dialog, BeOS/Haiku BStatusBar windows. |
 | [Property grid (name and value inspector)](./extra-widgets/property-grid.md) | Shipped | Delphi's Object Inspector and TValueListEditor, the Qt property browser used by Qt Designer, NeXTSTEP Interface Builder inspectors, Visual Studio's property window. |
 | [Range slider (two thumbs)](./extra-widgets/range-slider.md) | Shipped | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
 | [Rating (stars)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/rating.md) | Planned | Media library and review ratings across platforms. |
