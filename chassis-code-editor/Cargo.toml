@@ -1,6 +1,6 @@
 [package]
 name = "chassis-code-editor"
-version = "0.1.10"
+version = "0.1.11"
 authors = ["Ken Suenobu <ksuenobu@fastmail.com>"]
 description = "The code editor of Chassis, the visual form designer for Pushrod: editing core and view"
 readme = "README.md"
@@ -25,8 +25,8 @@ path = "src/lib.rs"
 [dependencies]
 ropey = { version = "1.6", default-features = false, features = ["simd"] }
 unicode-segmentation = "1"
-pushrod = { path = "..", version = "1.1.0", optional = true }
-pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.0", optional = true }
+pushrod = { path = "..", version = "1.1.1", optional = true }
+pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.1", optional = true }
 log = { version = "0.4.21", optional = true }
 tree-sitter = "0.27"
 tree-sitter-rust = "0.24"
@@ -39,7 +39,7 @@ view = ["dep:pushrod", "dep:pushrod-widgets", "dep:log"]
 # The example editor opens a window; the golden-image test reads PNGs (through Pushrod's
 # harness, `pushrod-sdl2/tests/support/golden.rs`).
 [dev-dependencies]
-pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.0" }
+pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.1" }
 png = "0.18"
 
 [[example]]
