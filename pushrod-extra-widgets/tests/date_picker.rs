@@ -307,6 +307,19 @@ fn arrows_and_return_choose_in_the_calendar_and_escape_keeps_the_value() {
 }
 
 #[test]
+fn return_in_the_calendar_of_an_empty_picker_chooses_the_outlined_day() {
+    let mut h =
+        Harness::new(DatePicker::new().format(pushrod::locale::DateOrder::MonthDayYear, '/'));
+
+    h.open();
+    assert_eq!(h.selection(), None);
+    h.key(Key::Return);
+    assert!(!h.is_open());
+    assert_eq!(h.value(), Some(november(25)));
+    assert_eq!(h.text(), "11/25/2026");
+}
+
+#[test]
 fn a_typed_date_updates_the_value_and_the_calendar() {
     let mut h = Harness::mockup();
 

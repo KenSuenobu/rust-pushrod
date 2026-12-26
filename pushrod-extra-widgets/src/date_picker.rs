@@ -715,12 +715,13 @@ impl DatePicker {
             Request::Open | Request::Toggle if !open => self.open_calendar(cache, popover),
             Request::Choose(date) if open => self.choose(cache, ctx, date),
             Request::ChooseSelected if open => {
-                let selected = self
+                // The day the calendar outlines, as Space chooses, even with nothing selected.
+                let focused = self
                     .calendar
                     .and_then(|id| cache.get_as::<Calendar>(id))
-                    .and_then(Calendar::get_selection);
+                    .map(Calendar::focused_day);
 
-                if let Some((date, _)) = selected {
+                if let Some(date) = focused {
                     self.choose(cache, ctx, date);
                 }
             }

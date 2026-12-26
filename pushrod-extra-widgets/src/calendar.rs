@@ -979,7 +979,7 @@ impl Calendar {
 
     /// Returns the day the keyboard moves from, always in the month shown: the end of the
     /// selection, or else today, or the same day of this month when that is in another one.
-    fn focused_day(&self) -> Date {
+    pub(crate) fn focused_day(&self) -> Date {
         let day = self
             .selection
             .map_or_else(|| self.current_day(), |(_, end)| end);
