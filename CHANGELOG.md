@@ -44,6 +44,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#269] `pushrod-extra-widgets` has a `TaskDialog` with details and command choices [kenji]
 - [#475] `pushrod-extra-widgets` has a `Sparkline`: a word-sized trend line [kenji]
 - [#475] `TableView::cell_painter` draws a column's cells with a callback [kenji]
+- [#478] `pushrod-extra-widgets` has a `Pagination`: a page navigator [kenji]
 
 ### Changed
 

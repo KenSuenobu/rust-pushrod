@@ -711,6 +711,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/pagination.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#478). `pushrod-extra-widgets/src/pagination.rs`: `Pagination::new(pages)` with `.page`, `.rows_per_page`, `.at`, and `.size`; `PageChanged` and `PageSizeChanged`, received with `PaginationCallbacks`; registered as `extra.pagination`. The data grid (4.4) doesn't exist yet: the pagination works with any table through its events, and the Showcase pages a table view. Showcase: the Pagination page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/pagination.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/pagination.md`.
+
 ### 2.13: Rating (stars)
 
 *Issue [#479](https://github.com/KenSuenobu/rust-pushrod/issues/479)* · *Extra widgets 2: everyday controls and pickers*

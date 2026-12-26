@@ -47,6 +47,7 @@ use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
+use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
@@ -70,7 +71,7 @@ use pushrod_widgets::container::ScrollBars;
 use pushrod_widgets::glyph_button::GlyphButton;
 use pushrod_widgets::menu::{Menu, MenuBar, MenuItem};
 use pushrod_widgets::panel::Panel;
-use pushrod_widgets::table_view::TableView;
+use pushrod_widgets::table_view::{TableModel, TableView, VecTable};
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 
@@ -2168,4 +2169,42 @@ fn the_sparkline_page_draws_trends_alone_and_in_a_table() {
         .count();
 
     assert_eq!((lines, tables), (5, 1));
+}
+
+#[test]
+fn the_pagination_page_pages_through_its_table() {
+    let (mut engine, mut state) = start_on("Pagination");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let pager = children
+        .iter()
+        .rev()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Pagination>(id).is_some())
+        .unwrap();
+    let table = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<TableView>(id).is_some())
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(pager);
+
+    // Page 5 shows ‹ 1 … 4 5 6 … 20 ›: the last button is Next.
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 270, origin.y + 13),
+    );
+
+    let cache = engine.widgets();
+
+    assert_eq!(cache.get_as::<Pagination>(pager).unwrap().get_page(), 6);
+
+    let model = cache
+        .get_as::<TableView>(table)
+        .unwrap()
+        .model::<VecTable>()
+        .unwrap();
+
+    assert_eq!(model.cell(0, 0), "126");
 }

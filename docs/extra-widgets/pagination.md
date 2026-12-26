@@ -50,11 +50,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] The right page numbers at the start, middle, and end
-- [ ] Keyboard navigation
-- [ ] Rows-per-page events
-- [ ] Works with the data grid
-- [ ] Registered as `extra.pagination` with a page in the Pushrod Showcase (1.2)
+- [x] The right page numbers at the start, middle, and end
+- [x] Keyboard navigation
+- [x] Rows-per-page events
+- [x] Works with the data grid (through `PageChanged`; shown with a table view until the data grid, 4.4, exists)
+- [x] Registered as `extra.pagination` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
