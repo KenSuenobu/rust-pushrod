@@ -2227,6 +2227,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/recent-files-menu.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#309). `pushrod-extra-widgets/src/recent_files_menu.rs`: `RecentFiles` with `application`, `file`, `store`, `add`, `clear`, `files`, `menu`, `attach`, and `follow`; `RecentFilesCallbacks`; `RecentChosen`; registered as `extra.recent_files_menu`. Showcase: the Recent Files page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/recent_files_menu.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/recent-files-menu.md`.
+
 ### 6.11: Toast notifications
 
 *Issue [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477)* · *Extra widgets 2: everyday controls and pickers*

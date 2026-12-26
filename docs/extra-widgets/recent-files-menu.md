@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Add moves to top and caps the list
-- [ ] Numbered items with mnemonics; Clear Menu
-- [ ] Persists across runs; missing files handled
-- [ ] Registered as `extra.recent_files_menu` with a page in the Pushrod Showcase (1.2)
+- [x] Add moves to top and caps the list
+- [x] Numbered items with mnemonics; Clear Menu
+- [x] Persists across runs; missing files handled
+- [x] Registered as `extra.recent_files_menu` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

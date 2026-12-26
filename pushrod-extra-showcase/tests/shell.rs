@@ -25,6 +25,7 @@
 use std::time::{Duration, Instant};
 
 use pushrod::backend::headless::HeadlessBackend;
+use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
@@ -50,6 +51,7 @@ use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
+use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::sidebar::Sidebar;
@@ -65,7 +67,7 @@ use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::container::ScrollBars;
 use pushrod_widgets::glyph_button::GlyphButton;
-use pushrod_widgets::menu::Menu;
+use pushrod_widgets::menu::{Menu, MenuBar, MenuItem};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
@@ -2096,4 +2098,55 @@ fn the_task_dialog_page_reports_the_choice() {
         assert_eq!(engine.widgets().top_modal(), None);
         assert_eq!(text(&mut engine, status), answer);
     }
+}
+
+#[test]
+fn the_recent_files_page_reports_the_file_chosen_and_moves_it_up() {
+    let (mut engine, mut state) = start_on("Recent Files");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let find = |engine: &mut Engine<ShowcaseState>, bar: bool| {
+        children
+            .iter()
+            .copied()
+            .find(|&id| {
+                if bar {
+                    engine.widgets().get_as::<MenuBar>(id).is_some()
+                } else {
+                    engine.widgets().get_as::<RecentFiles>(id).is_some()
+                }
+            })
+            .unwrap()
+    };
+    let bar = find(&mut engine, true);
+    let recent = find(&mut engine, false);
+    let status = *children.last().unwrap();
+    let cache = engine.widgets();
+    let title = cache.get_as::<MenuBar>(bar).unwrap().typed_parts().titles[0];
+    let file = cache.get_as::<MenuBar>(bar).unwrap().menus()[0];
+    let open_recent = cache.get_as::<Menu>(file).unwrap().items()[2];
+    let submenu = cache
+        .get_as::<MenuItem>(open_recent)
+        .unwrap()
+        .submenu_id()
+        .unwrap();
+
+    click(&mut engine, &mut state, title);
+    click(&mut engine, &mut state, open_recent);
+
+    let item = engine.widgets().get_as::<Menu>(submenu).unwrap().items()[1];
+
+    click(&mut engine, &mut state, item);
+
+    let chosen = text(&mut engine, status);
+
+    assert!(chosen.starts_with("Chosen: projects"), "{chosen}");
+
+    let top = &engine
+        .widgets()
+        .get_as::<RecentFiles>(recent)
+        .unwrap()
+        .files()[0];
+
+    assert!(top.ends_with("projects/demo/settings.prsc"));
 }

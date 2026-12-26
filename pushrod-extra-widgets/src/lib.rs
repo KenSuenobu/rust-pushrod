@@ -73,6 +73,7 @@
 //! | [`ProgressDialog`] | `extra.progress_dialog` | [`progress_dialog`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
 //! | [`RangeSlider`] | `extra.range_slider` | [`range_slider`] |
+//! | [`RecentFiles`] | `extra.recent_files_menu` | [`recent_files_menu`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
@@ -119,6 +120,7 @@ pub mod popover;
 pub mod progress_dialog;
 pub mod property_grid;
 pub mod range_slider;
+pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod sidebar;
@@ -151,6 +153,7 @@ pub use popover::Popover;
 pub use progress_dialog::ProgressDialog;
 pub use property_grid::PropertyGrid;
 pub use range_slider::RangeSlider;
+pub use recent_files_menu::RecentFiles;
 pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
 pub use sidebar::Sidebar;
@@ -214,6 +217,7 @@ use tree_view::VecTree;
 /// | `extra.progress_dialog` | [`ProgressDialog::new`], hidden until [`ProgressDialog::start`] uses it | none |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
 /// | `extra.range_slider` | [`RangeSlider::new`] | `min` (float, default 0), `max` (float, default 100), `low` (float, default `min`), `high` (float, default `max`), `step` (float, default 0: no snapping), `min_gap` (float, default 0), `ticks` (float, default 0: none), `show_value` (bool, default `false`) |
+/// | `extra.recent_files_menu` | [`RecentFiles::new`]; the application attaches it to a submenu | `max` (int, default 10), `application` (text, the name the list is saved under; none by default, so it is not saved) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
@@ -582,6 +586,23 @@ pub fn register(registry: &mut WidgetRegistry) {
                 .show_value(p.get_bool("show_value").unwrap_or(false));
 
             Ok(Box::new(slider))
+        },
+    );
+    registry.register_with_events(
+        "extra.recent_files_menu",
+        recent_files_menu::RECENT_FILES_EVENTS,
+        |p| {
+            let max = p
+                .get_int("max")
+                .map_or(recent_files_menu::DEFAULT_MAX, |max| {
+                    max.clamp(1, i64::from(u16::MAX)) as usize
+                });
+            let recent = RecentFiles::new(max);
+
+            Ok(Box::new(match p.get_text("application") {
+                Some(name) => recent.application(name),
+                None => recent,
+            }))
         },
     );
     registry.register_with_events(

@@ -37,6 +37,7 @@ pub mod popover;
 pub mod progress_dialog;
 pub mod property_grid;
 pub mod range_slider;
+pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod sidebar;
@@ -91,6 +92,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(input_dialog::InputDialogPage);
     registry.register(progress_dialog::ProgressDialogPage);
     registry.register(task_dialog::TaskDialogPage);
+    registry.register(recent_files_menu::RecentFilesMenuPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under
