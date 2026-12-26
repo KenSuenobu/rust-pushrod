@@ -33,6 +33,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#46] `ToolItem::color` adds a color swatch to a `ToolPalette` [kenji]
 - [#129] `pushrod-extra-widgets` has a `FontButton` and a `FontChooser` [kenji]
 - [#307] `pushrod-extra-widgets` has a `TokenField`: tags typed in a field [kenji]
+- [#55] `pushrod-extra-widgets` has a `TreeView`: items inside items [kenji]
 
 ### Changed
 

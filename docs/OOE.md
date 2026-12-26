@@ -620,7 +620,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 266 | ✅ [#129](https://github.com/KenSuenobu/rust-pushrod/issues/129) | 3.5 · `extra-widgets` | ? | M | Font chooser |
 | 267 | ✅ [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262) | 3.6 · `extra-widgets` | ? | S | Path field (file or folder with Browse) |
 | 268 | ✅ [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307) | 3.10 · `extra-widgets` | ? | L | Token field (tags in a field) |
-| 269 | ⬜ [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) | 4.1 · `extra-widgets` | ? | L | Tree view (outline) |
+| 269 | ✅ [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) | 4.1 · `extra-widgets` | ? | L | Tree view (outline) |
 | 270 | ⬜ [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263) | 4.6 · `extra-widgets` | ? | S | Check list |
 | 271 | ⬜ [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264) | 4.7 · `extra-widgets` | ? | M | Editable list (add, remove, reorder) |
 | 272 | ⬜ [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) | 5.2 · `extra-widgets` | ? | S | Accordion (one section open at a time) |
@@ -5470,9 +5470,9 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 
 **Show on video:**
 
-- [ ] Expand and collapse by mouse and keyboard
-- [ ] Lazy children from a data source
-- [ ] Optional columns and drag to reparent
+- [x] Expand and collapse by mouse and keyboard
+- [x] Lazy children from a data source
+- [x] Optional columns and drag to reparent
 
 ### Step 270: Check list
 

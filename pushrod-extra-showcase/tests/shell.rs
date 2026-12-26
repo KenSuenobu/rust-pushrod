@@ -53,6 +53,7 @@ use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::TimeField;
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
+use pushrod_extra_widgets::tree_view::TreeView;
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::ShowcaseState;
@@ -1842,4 +1843,35 @@ fn the_token_field_page_adds_a_token_and_reports_it() {
             .iter()
             .any(|line| line.contains("TokensChanged"))
     );
+}
+
+#[test]
+fn the_tree_view_page_expands_a_folder_and_reports_it() {
+    let (mut engine, mut state) = start_on("Tree View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let trees: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<TreeView>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(trees.len(), 3);
+
+    let origin = engine.widgets().absolute_origin(trees[0]);
+
+    click_at(&mut engine, &mut state, point(origin.x + 10, origin.y + 11));
+
+    let folders = engine.widgets().get_as::<TreeView>(trees[0]).unwrap();
+
+    assert_eq!(folders.shown_items(), [0, 1, 3, 6]);
+    assert_eq!(text(&mut engine, status), "Expanded: Documents");
+    assert!(log(&state).iter().any(|line| line.contains("ItemExpanded")));
+
+    // The numbers are computed as they are opened.
+    let origin = engine.widgets().absolute_origin(trees[2]);
+
+    click_at(&mut engine, &mut state, point(origin.x + 10, origin.y + 31));
+    assert_eq!(text(&mut engine, status), "Expanded: 2");
 }

@@ -75,6 +75,7 @@
 //! | [`TimeField`] | `extra.time_field` | [`time_field`] |
 //! | [`TokenField`] | `extra.token_field` | [`token_field`] |
 //! | [`ToolPalette`] |`extra.tool_palette` | [`tool_palette`] |
+//! | [`TreeView`] | `extra.tree_view` | [`tree_view`] |
 
 #![warn(
     missing_docs,
@@ -112,6 +113,7 @@ pub mod stepper;
 pub mod time_field;
 pub mod token_field;
 pub mod tool_palette;
+pub mod tree_view;
 
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
@@ -136,6 +138,7 @@ pub use stepper::Stepper;
 pub use time_field::{DateTimeField, TimeField};
 pub use token_field::TokenField;
 pub use tool_palette::ToolPalette;
+pub use tree_view::TreeView;
 
 use canvas_view::CanvasGrid;
 use color_picker::ColorModel;
@@ -150,8 +153,10 @@ use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
+use pushrod_widgets::table_view::{DEFAULT_COLUMN_WIDTH, TableColumn, column_titles};
 use segmented_control::{Segment, SegmentMode};
 use tool_palette::{ToolLayout, ToolMode};
+use tree_view::VecTree;
 
 /// Registers every extra widget with a registry, under the `extra.` type-name prefix, so form
 /// files and Chassis can load them by type name.
@@ -188,6 +193,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
 /// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
 /// | `extra.tool_palette` |[`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
+/// | `extra.tree_view` | [`TreeView::new`] with a [`VecTree`] | `items` (text, one item per line, with a tab before it for each level and between its columns), `columns` (text, titles separated by commas; none by default), `selection_mode` (text: `single`, `range`, or `multiple`; default `single`), `row_height` (int, default 20), `draggable` (bool, default `false`) |
 ///
 /// # Arguments
 ///
@@ -531,6 +537,22 @@ pub fn register(registry: &mut WidgetRegistry) {
             ))
         },
     );
+    registry.register_with_events("extra.tree_view", tree_view::TREE_VIEW_EVENTS, |p| {
+        let items = VecTree::outline(p.get_text("items").unwrap_or_default());
+        let mut view = TreeView::new(items);
+
+        for title in column_titles(p.get_text("columns").unwrap_or_default()) {
+            view = view.column(TableColumn::new(title, DEFAULT_COLUMN_WIDTH));
+        }
+
+        for name in tree_view::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                view.set_property(name, value)?;
+            }
+        }
+
+        Ok(Box::new(view))
+    });
 }
 
 /// Reads the color and the slider model a form gives a color well or picker.

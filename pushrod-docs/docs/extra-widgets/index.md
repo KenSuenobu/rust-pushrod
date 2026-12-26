@@ -78,7 +78,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 
 | Widget | What it is | Release |
 |---|---|---|
-| [Tree view (outline)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/tree-view.md) | A hierarchical list with expand/collapse triangles, backed by a tree data source. | first release |
+| [Tree view (outline)](tree-view.md) | A hierarchical list with expand/collapse triangles, backed by a tree data source. Done. | first release |
 | [Column browser](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/column-browser.md) | Columns of lists where selecting an item in one column fills the next, as in NeXTSTEP and the Mac Finder. | later |
 | [Icon grid view](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/icon-grid.md) | A scrolling grid of icons with captions, rubber-band selection, and drag and drop. | later |
 | [Data grid (editable table)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/data-grid.md) | A table whose cells edit in place with typed editors, with row add and delete. | later |

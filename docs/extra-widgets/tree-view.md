@@ -52,10 +52,12 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Expand and collapse by mouse and keyboard
-- [ ] Lazy children from a data source
-- [ ] Optional columns and drag to reparent
-- [ ] Registered as `extra.tree_view` with a page in the Pushrod Showcase (1.2)
+- [x] Expand and collapse by mouse and keyboard
+- [x] Lazy children from a data source
+- [x] Optional columns and drag to reparent
+- [x] Registered as `extra.tree_view` with a page in the Pushrod Showcase (1.2)
+
+**Status:** done (#55). `pushrod-extra-widgets/src/tree_view.rs` and `src/tree_view/source.rs`; tests in `pushrod-extra-widgets/tests/tree_view.rs`; the Tree View page in `pushrod-extra-showcase`; docs in `pushrod-docs/docs/extra-widgets/tree-view.md`. The events about one item are named `ItemExpanded`, `ItemCollapsed`, and `ItemActivated`; `on_item_activate` gives the item.
 
 ## Depends on
 

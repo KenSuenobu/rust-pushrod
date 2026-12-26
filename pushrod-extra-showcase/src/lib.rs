@@ -64,6 +64,9 @@ use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
 use pushrod_extra_widgets::token_field::TokensChanged;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
+use pushrod_extra_widgets::tree_view::{
+    ItemActivated, ItemCollapsed, ItemExpanded, ItemMoved, TreeColumnResized, TreeSorted,
+};
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::{self, FLOATING, ShowcaseState};
@@ -289,6 +292,45 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
     });
     engine.on_custom::<TokensChanged, _>(|state, ui, _source, changed| {
         event_log::record(state, ui, logged("TokensChanged", changed.id, None), false);
+    });
+    engine.on_custom::<ItemExpanded, _>(|state, ui, _source, expanded| {
+        let mut entry = logged("ItemExpanded", expanded.id, None);
+
+        entry.payload = format!("item: {}", expanded.item);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ItemCollapsed, _>(|state, ui, _source, collapsed| {
+        let mut entry = logged("ItemCollapsed", collapsed.id, None);
+
+        entry.payload = format!("item: {}", collapsed.item);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ItemActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("ItemActivated", activated.id, None);
+
+        entry.payload = format!("item: {}", activated.item);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ItemMoved, _>(|state, ui, _source, moved| {
+        let mut entry = logged("ItemMoved", moved.id, None);
+
+        entry.payload = format!(
+            "item: {}, parent: {:?}, index: {}",
+            moved.item, moved.parent, moved.index
+        );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TreeSorted, _>(|state, ui, _source, sorted| {
+        let mut entry = logged("TreeSorted", sorted.id, None);
+
+        entry.payload = format!("column: {}, ascending: {}", sorted.column, sorted.ascending);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TreeColumnResized, _>(|state, ui, _source, resized| {
+        let mut entry = logged("TreeColumnResized", resized.id, None);
+
+        entry.payload = format!("column: {}, width: {}", resized.column, resized.width);
+        event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {
         let mut entry = logged("SiblingChosen", chosen.id, None);

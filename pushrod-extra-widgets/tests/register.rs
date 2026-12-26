@@ -41,6 +41,7 @@ use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::{DateTimeField, Time, TimeField};
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
+use pushrod_extra_widgets::tree_view::TreeView;
 
 /// The prefix every extra widget's type name starts with.
 const PREFIX: &str = "extra.";
@@ -160,7 +161,8 @@ fn register_adds_every_extra_widget() {
             "extra.stepper",
             "extra.time_field",
             "extra.token_field",
-            "extra.tool_palette"
+            "extra.tool_palette",
+            "extra.tree_view"
         ]
     );
     assert_eq!(
@@ -893,6 +895,42 @@ fn a_registered_token_field_takes_its_tokens_split_at_its_separators() {
             .create(
                 "extra.token_field",
                 &Properties::new().with_text("unique", "sometimes")
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn a_registered_tree_view_takes_its_items_and_columns() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.tree_view",
+            &Properties::new()
+                .with_text("items", "Documents\n\tq3.txt\t12 KB\nPictures")
+                .with_text("columns", "Name, Size")
+                .with_text("selection_mode", "multiple")
+                .with_int("row_height", 24)
+                .with_bool("draggable", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let view = widget.downcast_ref::<TreeView>().unwrap();
+
+    assert_eq!(view.shown_items(), [0, 2]);
+    assert_eq!(view.columns().len(), 2);
+    assert_eq!(
+        registry.default_event("extra.tree_view").map(|e| e.name),
+        Some("SelectionChanged")
+    );
+    assert!(
+        registry
+            .create(
+                "extra.tree_view",
+                &Properties::new().with_text("selection_mode", "some")
             )
             .is_err()
     );
