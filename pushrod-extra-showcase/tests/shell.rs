@@ -2033,3 +2033,43 @@ fn the_input_dialog_page_asks_and_reports_the_answer() {
         assert_eq!(text(&mut engine, status), answer.unwrap_or("Canceled."));
     }
 }
+
+#[test]
+fn the_progress_dialog_page_shows_long_tasks_and_reports_their_end() {
+    let (mut engine, mut state) = start_on("Progress Dialog");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    // The last child is the worker that does the tasks; the line before it reports them.
+    let status = children[children.len() - 2];
+    let mut backend = HeadlessBackend::new(size(WINDOW.0, WINDOW.1));
+    let mut now = Instant::now();
+    let mut pass = |engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, ms| {
+        for _ in 0..2 {
+            now += Duration::from_millis(ms);
+            engine.widgets().draw_loop(&mut backend);
+            engine.advance(now, state);
+        }
+
+        engine.widgets().draw_loop(&mut backend);
+    };
+
+    // The quick task ends before its dialog would appear.
+    click(&mut engine, &mut state, children[3]);
+    pass(&mut engine, &mut state, 300);
+
+    assert_eq!(engine.widgets().top_modal(), None);
+    assert_eq!(text(&mut engine, status), "Done.");
+
+    // The export runs long enough to show it, and is canceled.
+    click(&mut engine, &mut state, children[1]);
+    pass(&mut engine, &mut state, 600);
+
+    let dialog = engine.widgets().top_modal().expect("the dialog appeared");
+    let cancel = engine.widgets().part(dialog, "cancel").unwrap();
+
+    click(&mut engine, &mut state, cancel);
+    pass(&mut engine, &mut state, 20);
+
+    assert_eq!(engine.widgets().top_modal(), None);
+    assert_eq!(text(&mut engine, status), "Canceled.");
+}

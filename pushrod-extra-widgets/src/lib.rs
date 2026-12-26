@@ -70,6 +70,7 @@
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
 //! | [`PathField`] | `extra.path_field` | [`path_field`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
+//! | [`ProgressDialog`] | `extra.progress_dialog` | [`progress_dialog`] |
 //! | [`PropertyGrid`] | `extra.property_grid` | [`property_grid`] |
 //! | [`RangeSlider`] | `extra.range_slider` | [`range_slider`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
@@ -114,6 +115,7 @@ pub mod log_view;
 pub mod menu_button;
 pub mod path_field;
 pub mod popover;
+pub mod progress_dialog;
 pub mod property_grid;
 pub mod range_slider;
 pub mod rich_text_view;
@@ -144,6 +146,7 @@ pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
 pub use path_field::PathField;
 pub use popover::Popover;
+pub use progress_dialog::ProgressDialog;
 pub use property_grid::PropertyGrid;
 pub use range_slider::RangeSlider;
 pub use rich_text_view::RichTextView;
@@ -204,6 +207,7 @@ use tree_view::VecTree;
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.path_field` | [`PathField::new`] | `kind` (text: `open`, `save`, or `folder`; default `open`), `filters` (text, patterns separated by commas), `must_exist` (bool, default `false`), `completion` (bool, default `false`), `path` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
+/// | `extra.progress_dialog` | [`ProgressDialog::new`], hidden until [`ProgressDialog::start`] uses it | none |
 /// | `extra.property_grid` | [`PropertyGrid::new`] with an empty [`PropertyList`](property_grid::PropertyList); the application sets the source | `divider` (int, default 110) |
 /// | `extra.range_slider` | [`RangeSlider::new`] | `min` (float, default 0), `max` (float, default 100), `low` (float, default `min`), `high` (float, default `max`), `step` (float, default 0: no snapping), `min_gap` (float, default 0), `ticks` (float, default 0: none), `show_value` (bool, default `false`) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
@@ -535,6 +539,11 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(popover))
     });
+    registry.register_with_events(
+        "extra.progress_dialog",
+        progress_dialog::PROGRESS_DIALOG_EVENTS,
+        |_| Ok(Box::new(ProgressDialog::new())),
+    );
     registry.register_with_events(
         "extra.property_grid",
         property_grid::PROPERTY_GRID_EVENTS,

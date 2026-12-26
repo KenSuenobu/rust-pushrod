@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Delayed appearance for quick tasks
-- [ ] Determinate and busy progress
-- [ ] Cancel reported to the task
-- [ ] Registered as `extra.progress_dialog` with a page in the Pushrod Showcase (1.2)
+- [x] Delayed appearance for quick tasks
+- [x] Determinate and busy progress
+- [x] Cancel reported to the task
+- [x] Registered as `extra.progress_dialog` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
