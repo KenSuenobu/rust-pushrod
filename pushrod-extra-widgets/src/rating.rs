@@ -788,6 +788,12 @@ impl Widget for Rating {
                 id,
                 action: AccessActionKind::SetValue,
             }) if *id == self.get_id() => {
+                // Without half steps the user chooses whole stars only.
+                if !self.half_steps && self.halves % 2 == 1 {
+                    self.halves += 1;
+                    self.set_invalidated(true);
+                }
+
                 self.report(ctx);
                 Propagation::Continue
             }

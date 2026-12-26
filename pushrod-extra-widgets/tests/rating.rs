@@ -267,6 +267,22 @@ fn a_screen_reader_hears_and_sets_the_value() {
 }
 
 #[test]
+fn a_screen_reader_sets_whole_stars_without_half_steps() {
+    let mut fixture = Fixture::new(Rating::new(5));
+    let id = fixture.id;
+
+    assert!(fixture.engine.perform_access_action(
+        id,
+        AccessAction::SetValue(2.5),
+        &mut fixture.log
+    ));
+    fixture.frame();
+
+    assert_eq!(fixture.rating().get_value(), 3.0);
+    assert_eq!(fixture.log.ratings, [3.0]);
+}
+
+#[test]
 fn a_right_to_left_rating_counts_from_the_right() {
     let mut fixture = Fixture::new(Rating::new(5));
     let id = fixture.id;

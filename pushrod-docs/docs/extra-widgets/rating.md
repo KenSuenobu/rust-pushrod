@@ -60,7 +60,7 @@ A style's `foreground` colors the set stars, `background` the inside of the empt
 | Right, Up / Left, Down | One star more / less; half a star with half steps. Left and Right swap in a right-to-left window, where the stars fill from the right. |
 | Home / End | No stars / all of them. |
 
-A screen reader hears the value, such as "4 of 5", and can set it unless the rating is read only.
+A screen reader hears the value, such as "4 of 5", and can set it unless the rating is read only. Without half steps, a half it asks for becomes the next whole star.
 
 ## Events and callbacks
 
