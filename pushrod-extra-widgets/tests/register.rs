@@ -29,6 +29,7 @@ use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
+use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 
 /// The prefix every extra widget's type name starts with.
@@ -135,6 +136,7 @@ fn register_adds_every_extra_widget() {
             "extra.rich_text_view",
             "extra.segmented_control",
             "extra.split_button",
+            "extra.stepper",
             "extra.tool_palette"
         ]
     );
@@ -159,6 +161,10 @@ fn register_adds_every_extra_widget() {
             .default_event("extra.segmented_control")
             .map(|e| e.name),
         Some("SelectionChanged")
+    );
+    assert_eq!(
+        registry.default_event("extra.stepper").map(|e| e.name),
+        Some("ValueChanged")
     );
     assert_eq!(
         registry.default_event("extra.canvas_view").map(|e| e.name),
@@ -516,4 +522,30 @@ fn a_registered_segmented_control_takes_its_segments_mode_and_sizing() {
             )
             .is_err()
     );
+}
+
+#[test]
+fn a_registered_stepper_takes_its_range_step_value_and_wrapping() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.stepper",
+            &Properties::new()
+                .with_float("min", 1.0)
+                .with_float("max", 12.0)
+                .with_float("step", 2.0)
+                .with_float("value", 3.0)
+                .with_bool("wraps", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let stepper = widget.downcast_ref::<Stepper>().unwrap();
+
+    assert_eq!(stepper.range(), (1.0, 12.0));
+    assert_eq!(stepper.get_step(), 2.0);
+    assert_eq!(stepper.get_value(), 3.0);
+    assert!(stepper.get_wraps());
 }
