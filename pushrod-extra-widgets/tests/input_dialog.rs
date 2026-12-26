@@ -24,6 +24,7 @@ use pushrod::geometry::{point, size};
 use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::input_dialog::InputDialog;
+use pushrod_widgets::button::Button;
 use pushrod_widgets::spin_box::SpinBox;
 
 /// What the completion closures received.
@@ -331,6 +332,55 @@ fn a_dialog_the_application_built_reports_its_value_and_stays_in_place() {
     let widgets = engine.widgets();
     let built = widgets.get_as::<InputDialog<String>>(dialog).unwrap();
 
-    assert_eq!(built.value().as_deref(), Some("Drafts"));
+    assert_eq!(built.value(widgets).as_deref(), Some("Drafts"));
     assert_eq!(built.get_origin(), point(0, 0));
+}
+
+#[test]
+fn a_dialog_the_application_opened_counts_a_number_typed_just_before_return() {
+    let mut f = Fixture::new(|engine, id| {
+        let dialog = engine.add_widget(InputDialog::number("Copies:", 2.0, 1.0, 50.0));
+        let mut opened = false;
+
+        *id.borrow_mut() = dialog;
+        engine.on_idle(move |_, ui| {
+            if !std::mem::replace(&mut opened, true) {
+                ui.open_modal(dialog, move |log: &mut Log, ui, _| {
+                    let cache = ui.widgets();
+                    let built = cache.get_as::<InputDialog<f64>>(dialog);
+
+                    log.numbers.push(built.and_then(|d| d.value(cache)));
+                })
+                .unwrap();
+            }
+        });
+    });
+
+    f.select_all();
+    f.type_text("7");
+    f.engine.dispatch(Fixture::press(Key::Return), &mut f.log);
+
+    assert_eq!(f.log.numbers, [Some(7.0)]);
+}
+
+#[test]
+fn a_locale_change_translates_the_captions_the_application_left_alone() {
+    let mut f = text(InputDialog::text("Name:", "Drafts"));
+    let (cancel, ok) = (f.part("cancel"), f.part("ok"));
+
+    f.engine
+        .widgets()
+        .get_as_mut::<Button>(ok)
+        .unwrap()
+        .set_text("Create".to_string());
+    f.engine.set_locale("fr-FR").unwrap();
+    f.frame();
+
+    let widgets = f.engine.widgets();
+
+    assert_eq!(
+        widgets.get_as::<Button>(cancel).unwrap().get_text(),
+        "Annuler"
+    );
+    assert_eq!(widgets.get_as::<Button>(ok).unwrap().get_text(), "Create");
 }

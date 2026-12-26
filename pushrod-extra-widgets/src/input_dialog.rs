@@ -148,8 +148,6 @@ pub struct InputDialog<T> {
     /// Turns what the field holds into the value.
     convert: fn(Raw) -> Option<T>,
     validator: Option<Validator<T>>,
-    /// What the field held when the parts were last brought up to date.
-    current: Option<Raw>,
     /// The captions the dialog last gave its Cancel and OK buttons, which follow the locale.
     captions: [String; 2],
     relabel: bool,
@@ -173,7 +171,6 @@ impl<T> std::fmt::Debug for InputDialog<T> {
             .field("title", &self.title)
             .field("label", &self.label)
             .field("field", &self.field)
-            .field("current", &self.current)
             .finish_non_exhaustive()
     }
 }
@@ -267,7 +264,6 @@ impl<T: 'static> InputDialog<T> {
             field,
             convert,
             validator: None,
-            current: None,
             captions: [strings::text(strings::CANCEL), strings::text(strings::OK)],
             relabel: false,
             centered: false,
@@ -311,12 +307,16 @@ impl<T: 'static> InputDialog<T> {
     /// Returns the value in the field, for a dialog the application opened itself (one made from
     /// a form file, opened with `Ui::open_modal`).
     ///
+    /// # Arguments
+    ///
+    /// * `cache` - The cache holding the dialog's parts: `ui.widgets()` in a callback.
+    ///
     /// # Returns
     ///
-    /// The value as of the last change, or `None` if there is none or
+    /// The value the field shows now, or `None` if there is none or
     /// [`InputDialog::validate`]'s check rejects it.
-    pub fn value(&self) -> Option<T> {
-        self.current.clone().and_then(|raw| self.accept(raw))
+    pub fn value(&self, cache: &WidgetCache) -> Option<T> {
+        self.read(cache).and_then(|raw| self.accept(raw))
     }
 
     /// Adds the dialog to the window, centers it, and opens it as a modal dialog.  Choosing OK
@@ -427,7 +427,7 @@ where
         let answer = if cache.part(id, "ok") == Some(dismissed_by) {
             let value = cache
                 .get_as::<InputDialog<T>>(id)
-                .and_then(|dialog| dialog.read(cache).and_then(|raw| dialog.accept(raw)));
+                .and_then(|dialog| dialog.value(cache));
 
             // OK was still enabled for a value that has since been changed to one the check
             // rejects, within one frame: ask again.
@@ -626,9 +626,7 @@ impl<T: 'static> Composite for InputDialog<T> {
             self.captions = captions;
         }
 
-        self.current = self.read(cache);
-
-        let accepted = self.value().is_some();
+        let accepted = self.value(cache).is_some();
 
         if let Some(ok) = self.parts.get("ok").and_then(|id| cache.get_mut(id))
             && ok.is_enabled() != accepted

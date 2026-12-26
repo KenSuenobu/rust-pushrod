@@ -64,7 +64,7 @@ pub fn new_folder(ui: &mut Ui<Folders>) {
 | `.title(text)` | The title bar's text. It is empty by default. |
 | `.validate(check)` | OK is enabled only while `check(&value)` returns `true`. |
 | `.open(ui, completion)` | Adds the dialog to the window, centers it, opens it, and returns its ID. |
-| `.value()` | For a dialog you opened yourself (from a form file): the value now, or `None` if there is none or it is rejected. |
+| `.value(cache)` | For a dialog you opened yourself (from a form file): the value now, or `None` if there is none or it is rejected. |
 
 The parts are ordinary widgets named `title`, `message`, `field`, `cancel`, and `ok`. After `open`, get one with `ui.widgets().part(dialog, "field")`, for example to give a number's spin box decimals with `set_decimals`.
 
@@ -81,7 +81,7 @@ The parts are ordinary widgets named `title`, `message`, `field`, `cancel`, and 
 | `items` | text, one item per line, for `choice` | none |
 | `editable` | bool, for `choice` | `false` |
 
-A dialog from a form is opened like any other modal dialog, with `Ui::open_modal`; read its value with `value()` in the callback. It stays where the form puts it, and is not removed when it closes. A form can't give it a `validate` closure.
+A dialog from a form is opened like any other modal dialog, with `Ui::open_modal`; read its value with `value(cache)` in the callback, where `cache` is `ui.widgets()`. It stays where the form puts it, and is not removed when it closes. A form can't give it a `validate` closure.
 
 ## Events and callbacks
 
