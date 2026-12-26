@@ -75,7 +75,7 @@ pub fn build(engine: &mut Engine<Tools>) -> WidgetId {
 | `.at(x, y)` | The position. | 0, 0 |
 | `.size(w, h)` | The size. Each header takes 24 pixels of the height. | 200, 200 |
 
-In a form file, `extra.accordion` takes the common properties, `sections` (text, one title per line), `multiple` (bool), and `open` (int). The application adds each section's controls.
+In a form file, `extra.accordion` takes the common properties, `sections` (text, one title per line), `multiple` (bool), and `open` (int, -1 for none). The application adds each section's controls. A saved form keeps the titles, `multiple`, and the first open section; in multiple mode, the other open sections load closed. Once the accordion is added, `set_property` can rename `sections` but not change their number.
 
 ## Methods
 
@@ -109,6 +109,7 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 ## Notes
 
+- **Disabled:** a disabled accordion's headers can't be clicked, keyed, or focused. `set_open` still works.
 - **Events from code:** `set_open` posts no `SectionChanged`. Closing a section posts none either.
 - **Focus:** if the section that closes holds the keyboard focus, the focus moves to its header.
 - **Small sizes:** with no height left after the headers, no section's content shows.

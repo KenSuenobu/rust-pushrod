@@ -176,7 +176,7 @@ use tree_view::VecTree;
 ///
 /// | Type name | Built from | Properties |
 /// |---|---|---|
-/// | `extra.accordion` | [`Accordion::new`]; the application adds each section's controls | `sections` (text, one title per line), `multiple` (bool, default `false`), `open` (int, the open section, default 0) |
+/// | `extra.accordion` | [`Accordion::new`]; the application adds each section's controls | `sections` (text, one title per line), `multiple` (bool, default `false`), `open` (int, the open section, -1 for none, default 0) |
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
@@ -217,6 +217,10 @@ pub fn register(registry: &mut WidgetRegistry) {
         let sections = p.get_text("sections").unwrap_or_default();
         let multiple = p.get_bool("multiple").unwrap_or(false);
         let mut accordion = Accordion::new(sections.lines()).multiple(multiple);
+
+        if p.get_int("open") == Some(-1) {
+            accordion.set_open(0, false);
+        }
 
         let open = p
             .get_int("open")

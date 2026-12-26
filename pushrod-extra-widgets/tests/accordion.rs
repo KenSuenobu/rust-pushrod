@@ -300,6 +300,80 @@ fn focus_leaves_a_section_that_closes() {
 }
 
 #[test]
+fn a_disabled_accordion_opens_nothing_until_enabled_again() {
+    let mut fixture = Fixture::new(false);
+    let set_enabled = |fixture: &mut Fixture, enabled| {
+        fixture
+            .engine
+            .widgets()
+            .get_mut(fixture.accordion)
+            .unwrap()
+            .set_enabled(enabled);
+        fixture.frame();
+    };
+
+    set_enabled(&mut fixture, false);
+    fixture.click(100, 10 + 128 + 12);
+    fixture.send(InputEvent::KeyDown {
+        key: Key::Char('c'),
+        modifiers: Modifiers::ALT,
+        repeat: false,
+    });
+    fixture.frame();
+
+    assert_eq!(fixture.open(), [0]);
+    assert!(fixture.log.is_empty());
+
+    set_enabled(&mut fixture, true);
+    fixture.click(100, 10 + 128 + 12);
+
+    assert_eq!(fixture.open(), [2]);
+    assert_eq!(fixture.log, [2]);
+}
+
+#[test]
+fn sections_and_open_are_properties() {
+    let mut fixture = Fixture::new(false);
+    let widgets = fixture.engine.widgets();
+    let accordion = widgets.get_as_mut::<Accordion>(fixture.accordion).unwrap();
+    let text = |value: &str| PropertyValue::Text(value.to_string());
+
+    assert!(
+        !accordion
+            .set_property("sections", &text("Shapes\nText\n_Colors\nLayers"))
+            .unwrap()
+    );
+    assert!(
+        accordion
+            .set_property("sections", &text("A\nB\nC\nD"))
+            .unwrap()
+    );
+    // The parts are made: sections can be renamed, not added or removed.
+    assert!(accordion.set_property("sections", &text("A")).is_err());
+    assert!(
+        accordion
+            .set_property("open", &PropertyValue::Int(4))
+            .is_err()
+    );
+    assert!(
+        accordion
+            .set_property("open", &PropertyValue::Int(-1))
+            .unwrap()
+    );
+    assert!((0..4).all(|i| !accordion.is_open(i)));
+
+    let mut unadded = Accordion::new(["A"]);
+
+    assert!(unadded.set_property("sections", &text("A\nB")).unwrap());
+    assert!(
+        unadded
+            .set_property("open", &PropertyValue::Int(1))
+            .unwrap()
+    );
+    assert!(unadded.is_open(1) && !unadded.is_open(0));
+}
+
+#[test]
 fn closing_and_leaving_multiple_mode_keeps_one_section_open() {
     let mut accordion = Accordion::new(["A", "B", "C"]).multiple(true).open(2);
 

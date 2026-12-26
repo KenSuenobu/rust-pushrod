@@ -70,15 +70,16 @@ use pushrod::color::Color;
 use pushrod::composite::{Composite, PartList, PartsBuilder};
 use pushrod::controllers::{ClickController, ControllerEvent};
 use pushrod::engine::{Engine, Ui};
+use pushrod::error::Error;
 use pushrod::event::{Event, EventCtx, EventKind, EventMask, EventTarget, Propagation};
 use pushrod::font::Font;
 use pushrod::geometry::{Rect, point, size};
 use pushrod::input::{Key, Modifiers, MouseButton};
 use pushrod::layout::direction::mirror;
 use pushrod::paint::{self, Painter, TextJustify, TextStyle, Truncate};
-use pushrod::properties::{Property, core_properties, expect_bool, set_core_property};
+use pushrod::properties::{Property, core_properties, expect_bool, expect_text, set_core_property};
 use pushrod::registry::{EventInfo, PayloadField, PropertyValue};
-use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
+use pushrod::widget::{Behavior, VisualState, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::container::{Container, ContentSize};
 
 /// The height of a section's header, its one-pixel border included.
@@ -156,6 +157,14 @@ impl Header {
     fn set_open(&mut self, open: bool) {
         if self.open != open {
             self.open = open;
+            self.set_invalidated(true);
+        }
+    }
+
+    /// Renames the section, repainting only on a change.
+    fn set_title(&mut self, title: &str) {
+        if self.title != title {
+            title.clone_into(&mut self.title);
             self.set_invalidated(true);
         }
     }
@@ -601,6 +610,69 @@ impl Accordion {
         self.changed();
     }
 
+    /// Returns the first open section.
+    fn first_open(&self) -> Option<usize> {
+        self.sections.iter().position(|section| section.open)
+    }
+
+    /// Takes the titles, one per line.  Once the sections have their parts, they can be renamed
+    /// but not added or removed.
+    fn set_titles(&mut self, lines: &str) -> pushrod::error::Result<bool> {
+        let titles: Vec<&str> = lines.lines().collect();
+
+        if titles
+            .iter()
+            .copied()
+            .eq(self.sections.iter().map(|section| section.title.as_str()))
+        {
+            return Ok(false);
+        }
+
+        if titles.len() != self.sections.len() {
+            if !self.parts.is_empty() {
+                return Err(Error::property(
+                    "sections",
+                    "the number of sections cannot change once the accordion is added",
+                ));
+            }
+
+            self.sections.resize_with(titles.len(), || Section {
+                title: String::new(),
+                open: false,
+                content: None,
+            });
+        }
+
+        for (section, title) in self.sections.iter_mut().zip(titles) {
+            title.clone_into(&mut section.title);
+        }
+
+        self.changed();
+        Ok(true)
+    }
+
+    /// Shows only the section `open`, or none for -1, unless it is the first open one already.
+    fn show_only(&mut self, open: i64) -> pushrod::error::Result<bool> {
+        let index = usize::try_from(open)
+            .ok()
+            .filter(|&index| index < self.sections.len());
+
+        if index.is_none() && open != -1 {
+            return Err(Error::property("open", "must be a section, or -1 for none"));
+        }
+
+        if index == self.first_open() {
+            return Ok(false);
+        }
+
+        for (i, section) in self.sections.iter_mut().enumerate() {
+            section.open = Some(i) == index;
+        }
+
+        self.changed();
+        Ok(true)
+    }
+
     /// Schedules the parts to be brought up to date, and a repaint.
     fn changed(&mut self) {
         self.request_arrange_parts();
@@ -711,7 +783,21 @@ impl Widget for Accordion {
         &mut self.core
     }
 
-    /// Lists the widget's properties: the core properties, then `multiple`.
+    /// Enables or disables the accordion and its headers.
+    ///
+    /// # Arguments
+    ///
+    /// * `enabled` - `false` to stop sections from being opened or closed by the user.
+    fn set_enabled(&mut self, enabled: bool) {
+        let mut state = self.state();
+
+        state.set(VisualState::DISABLED, !enabled);
+        self.set_state(state);
+        self.request_arrange_parts();
+    }
+
+    /// Lists the widget's properties: the core properties, then `sections`, `multiple`, and
+    /// `open` (the first open section, or -1).
     ///
     /// # Returns
     ///
@@ -719,11 +805,20 @@ impl Widget for Accordion {
     fn properties(&self) -> Vec<Property> {
         let mut list = core_properties(self);
 
+        let titles: Vec<&str> = self.sections.iter().map(|s| s.title.as_str()).collect();
+        let open = self
+            .first_open()
+            .and_then(|index| i64::try_from(index).ok())
+            .unwrap_or(-1);
+
+        list.push(Property::text("sections", titles.join("\n")));
         list.push(Property::bool("multiple", self.multiple));
+        list.push(Property::int("open", open));
         list
     }
 
-    /// Sets a property by name; `multiple`, or else a core property.
+    /// Sets a property by name; `sections` (one title per line), `multiple`, `open`, or else a
+    /// core property.
     ///
     /// # Arguments
     ///
@@ -736,10 +831,19 @@ impl Widget for Accordion {
     ///
     /// # Errors
     ///
-    /// [`Error::Property`](pushrod::error::Error::Property) for an unknown or read-only
-    /// property, or a value of the wrong kind.
+    /// [`Error::Property`] for an unknown or read-only
+    /// property, a value of the wrong kind, an `open` that is not a section or -1, or a new
+    /// number of `sections` once the accordion is added.
     fn set_property(&mut self, name: &str, value: &PropertyValue) -> pushrod::error::Result<bool> {
         match name {
+            "sections" => self.set_titles(expect_text(name, value)?),
+            "open" => {
+                let PropertyValue::Int(open) = *value else {
+                    return Err(Error::property("open", "must be a whole number"));
+                };
+
+                self.show_only(open)
+            }
             "multiple" => {
                 let multiple = expect_bool(name, value)?;
                 let changed = self.multiple != multiple;
@@ -886,6 +990,7 @@ impl Composite for Accordion {
         let headers = self.parts.list("header");
         let containers = self.parts.list("section");
         let stack = self.stack();
+        let enabled = self.is_enabled();
 
         for (((section, &header), &container), (_, body)) in self
             .sections
@@ -895,7 +1000,12 @@ impl Composite for Accordion {
             .zip(stack)
         {
             if let Some(header) = cache.get_as_mut::<Header>(header) {
+                header.set_title(&section.title);
                 header.set_open(section.open);
+
+                if header.is_enabled() != enabled {
+                    header.set_enabled(enabled);
+                }
             }
 
             let shown = body.and_then(inside).is_some();
