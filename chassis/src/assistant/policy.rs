@@ -315,6 +315,8 @@ fn command_needs(command: Command) -> Needs {
         | Command::About => READ,
         // Saving keeps whatever kind of edit was made.
         Command::Save => Needs::Any(EDITS),
+        #[cfg(feature = "web")]
+        Command::DownloadProject => Needs::Any(EDITS),
         // The step undone may be of any kind.
         Command::Undo | Command::Redo => Needs::All(EDITS),
         Command::Cut

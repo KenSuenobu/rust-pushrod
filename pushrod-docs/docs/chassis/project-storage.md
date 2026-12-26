@@ -6,7 +6,7 @@ description: How Chassis reads and writes a project through one storage interfac
 
 # Project storage
 
-Chassis reads and writes every file of a project, and its own settings, through one interface: `ProjectStorage`, in the `chassis` crate's `project::storage` module. On the desktop the files are in a folder on disk, as they always were. [In the browser](./in-the-browser.md) the folder is in the page's memory, so the same code works there unchanged; `MemoryStorage` needs no folder at all.
+Chassis reads and writes every file of a project, and its own settings, through one interface: `ProjectStorage`, in the `chassis` crate's `project::storage` module. On the desktop the files are in a folder on disk, as they always were. [In the browser](./in-the-browser.md) the folder is in the page, which copies it to the browser's own storage, so the same code works there unchanged; `MemoryStorage` needs no folder at all.
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ Settings work the same way: `Settings::read_from(storage, rel)` and `settings.wr
 
 ## A whole project as a zip
 
-The `project::archive` module packs a project into a zip and reads one back, so a project can leave the browser and come back.
+The `project::archive` module packs a project into a zip and reads one back, so a project can [leave the browser and come back](./in-the-browser.md#take-a-project-home).
 
 | Function | What it does |
 |---|---|

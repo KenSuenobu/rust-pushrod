@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Builds the experimental browser version of Chassis (issue #958), gathers the page into one
-# folder (index.html, chassis.js and chassis.wasm), and reports the size of the download.
+# folder (index.html, projects.js, chassis.js and chassis.wasm), and reports the size of the download.
 #
 # Needs the Emscripten SDK on the PATH (emcc; see https://emscripten.org/docs/getting_started/)
 # and the Rust target: rustup target add wasm32-unknown-emscripten
@@ -51,7 +51,7 @@ done
 mkdir -p "$out"
 cp "$js" "$out/chassis.js"
 cp "$wasm" "$out/chassis.wasm"
-cp chassis/web/index.html "$out/index.html"
+cp chassis/web/index.html chassis/web/projects.js "$out/"
 
 echo "web chassis: $out"
 
@@ -60,7 +60,7 @@ goal=10000000
 raw=0
 packed=0
 
-for file in "$out/index.html" "$out/chassis.js" "$out/chassis.wasm"; do
+for file in "$out/index.html" "$out/projects.js" "$out/chassis.js" "$out/chassis.wasm"; do
   raw=$((raw + $(wc -c <"$file")))
   packed=$((packed + $(gzip -9 -c "$file" | wc -c)))
 done

@@ -65,6 +65,7 @@ use crate::assistant::AssistantSettings;
 use crate::assistant::activity::SavedTurn;
 use crate::editor_tabs::EditorTab;
 use crate::project::storage::{FolderStorage, ProjectStorage};
+use crate::web;
 use crate::workspace::{self, WorkspaceIds};
 
 /// The name of the settings file.
@@ -73,8 +74,9 @@ pub const FILE_NAME: &str = "settings.json";
 /// The environment variable that names the settings folder, instead of the system's.
 pub const CONFIG_DIR_VAR: &str = "CHASSIS_CONFIG_DIR";
 
-/// How many recent projects are kept, and so how many entries **Open Recent** has.
-pub const MAX_RECENT: usize = 8;
+/// How many recent projects are kept, and so how many entries **Open Recent** has: more in a
+/// browser, where it is the only way to a project kept there.
+pub const MAX_RECENT: usize = if web::BROWSER { 24 } else { 8 };
 
 /// How many projects keep their open form and active tab.
 pub const MAX_PROJECTS: usize = 32;
@@ -141,6 +143,10 @@ pub struct Settings {
     pub editor_theme: Option<String>,
     /// Whether AI assistants may connect, where Chassis listens for them, and their token.
     pub assistant: AssistantSettings,
+    /// The projects with changes that weren't downloaded, each with the time of the first, in
+    /// seconds since 1 January 1970.  Only Chassis in a browser notes them
+    /// ([`projects`](crate::web::projects)).
+    pub undownloaded: Vec<(PathBuf, u64)>,
 }
 
 /// Returns the folder the settings file lives in.
@@ -430,6 +436,17 @@ impl Settings {
                 .filter(|id| !id.is_empty())
                 .map(str::to_string),
             assistant: AssistantSettings::from_json(root.get("assistant")),
+            undownloaded: root
+                .get("undownloaded")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| {
+                    let path = entry.get("path").and_then(path_from)?;
+
+                    Some((path, entry.get("since").and_then(Value::as_u64)?))
+                })
+                .collect(),
         })
     }
 
@@ -493,6 +510,16 @@ impl Settings {
         }
 
         root.insert("assistant".into(), self.assistant.to_json());
+
+        if !self.undownloaded.is_empty() {
+            let undownloaded = self
+                .undownloaded
+                .iter()
+                .map(|(path, since)| json!({ "path": path.to_string_lossy(), "since": since }))
+                .collect();
+
+            root.insert("undownloaded".into(), Value::Array(undownloaded));
+        }
 
         serde_json::to_string_pretty(&Value::Object(root)).unwrap_or_default()
     }
@@ -565,10 +592,48 @@ impl Settings {
     pub fn forget(&mut self, root: &Path) {
         self.recent.retain(|path| path != root);
         self.projects.retain(|(path, _)| path != root);
+        self.note_download(root);
 
         if self.last_project.as_deref() == Some(root) {
             self.last_project = None;
         }
+    }
+
+    /// Notes that a project changed, unless it already has changes that weren't downloaded.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The project's folder.
+    /// * `now` - The time, in seconds since 1 January 1970.
+    pub fn note_change(&mut self, root: &Path, now: u64) {
+        if self.changed_since_download(root).is_none() {
+            self.undownloaded.push((root.to_path_buf(), now));
+        }
+    }
+
+    /// Notes that a project was downloaded as it is.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The project's folder.
+    pub fn note_download(&mut self, root: &Path) {
+        self.undownloaded.retain(|(path, _)| path != root);
+    }
+
+    /// Returns since when a project has changes that weren't downloaded.
+    ///
+    /// # Arguments
+    ///
+    /// * `root` - The project's folder.
+    ///
+    /// # Returns
+    ///
+    /// The time, in seconds since 1 January 1970; `None` if there are none.
+    pub fn changed_since_download(&self, root: &Path) -> Option<u64> {
+        self.undownloaded
+            .iter()
+            .find(|(path, _)| path == root)
+            .map(|&(_, since)| since)
     }
 
     /// Returns what is remembered about a project.
@@ -768,7 +833,8 @@ pub fn restore_layout(cache: &mut WidgetCache, ids: &WorkspaceIds, layout: &Pane
 }
 
 /// Fills **Open Recent**'s entries with the recent projects, and disables the ones left over.
-/// With no recent project, the first entry reads [`NO_RECENT`].
+/// With no recent project, the first entry reads [`NO_RECENT`].  In a browser, where every
+/// project is in one folder, an entry is the project's name.
 ///
 /// # Arguments
 ///
@@ -779,6 +845,7 @@ pub fn show_recent(cache: &mut WidgetCache, items: &[WidgetId], recent: &[PathBu
     for (slot, &id) in items.iter().enumerate() {
         let path = recent.get(slot);
         let text = match path {
+            Some(path) if web::BROWSER => web::projects::project_name(path),
             Some(path) => path.to_string_lossy().into_owned(),
             None if slot == 0 => NO_RECENT.to_string(),
             None => String::new(),

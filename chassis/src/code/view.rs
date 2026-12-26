@@ -1151,6 +1151,36 @@ pub fn saved(state: &mut ChassisState, host: &mut impl CommandHost) {
     load(state, host);
 }
 
+/// Puts back an unsaved edit of a handler file, as it was when the browser's page closed.  Call it
+/// before the form's code is shown.
+///
+/// # Arguments
+///
+/// * `state` - The application state.
+/// * `edit` - The edit, as [`edits`] listed it.
+pub(crate) fn restore(state: &mut ChassisState, edit: &CodeEdit) {
+    let name = state
+        .project
+        .as_ref()
+        .and_then(|project| project.resource_file()?.form_by_id(edit.form))
+        .map(|form| form.name.clone())
+        .unwrap_or_default();
+
+    state.code.buffers.insert(
+        edit.form,
+        CodeBuffer {
+            text: edit.text.clone(),
+            original: edit
+                .original
+                .clone()
+                .unwrap_or_else(|| handler_stub_text(&name)),
+            on_disk: edit.original.is_some(),
+            functions: Vec::new(),
+            guards: Vec::new(),
+        },
+    );
+}
+
 /// Forgets every form's code, as when another project is opened.
 ///
 /// # Arguments

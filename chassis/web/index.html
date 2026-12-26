@@ -15,13 +15,18 @@
   limitations under the License.
 
   The page of the experimental browser build of Chassis (issue #958).
-  scripts/build_web_chassis.sh copies it next to chassis.js and chassis.wasm.
+  scripts/build_web_chassis.sh copies it, and projects.js, next to chassis.js and chassis.wasm.
   Drawn flat, as DESIGN_PHILOSOPHY.md asks: no bevels, gradients, shadows, or rounded corners.
 -->
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!--
+      Projects stay in the browser: the page may only connect to the server it came from, to load
+      itself, and may not send a form.  Emscripten needs `unsafe-eval`.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
     <title>Chassis (experimental web build)</title>
     <style>
       :root {
@@ -31,7 +36,7 @@
         --rule: #bebebe;
         --note: #285aa0;
         --gap: 8px;
-        --above: 110px;
+        --above: 150px;
         --least-width: 1000px;
         --least-height: 640px;
       }
@@ -53,6 +58,10 @@
       .note {
         margin: 0 0 var(--gap);
         color: var(--note);
+      }
+
+      .kept {
+        margin: 0 0 var(--gap);
       }
 
       .status {
@@ -89,9 +98,12 @@
     <h1 class="heading">Chassis</h1>
     <p class="note">
       This is an <strong>experimental</strong> WebAssembly build: SDL2 through Emscripten.
-      Projects made here are lost when the page is closed or reloaded.
       To build programs with Chassis, install it on your computer:
       <a href="https://pushrod.nobudata.com/chassis/overview#installing-chassis">Installing Chassis</a>.
+    </p>
+    <p class="kept">
+      Projects are kept in this browser, on this computer. Nothing is uploaded.
+      <span id="kept">The browser may clear them, and a private window always does: use Download Project for a copy of your own.</span>
     </p>
     <p class="status" id="status">Loading...</p>
     <div class="frame">
@@ -99,14 +111,16 @@
     </div>
     <ul class="differences">
       <li>Try It takes the place of Run: it shows the open form, live, over the designer. Your handlers run once the project is built on a computer.</li>
-      <li>Files: projects are kept in the page's memory, in the folder /home/user until the page is closed or reloaded.</li>
+      <li>Files: Open takes a project's zip from your computer, or drop one on the page. Download Project gives a zip that builds with cargo run. Open Recent lists the projects kept here.</li>
       <li>Disabled, with the reason in the tooltip: Stop, Quit, and the assistant.</li>
       <li>Clipboard: cut, copy, and paste work inside the page only.</li>
       <li>Not here: Git marks in the project drawer and rust-analyzer in the code editor.</li>
     </ul>
+    <script src="projects.js"></script>
     <script>
       // Emscripten reads this object before the program starts.
       // Not `status`: that name is a property of the window.
+      var keptLine = document.getElementById("kept");
       var statusLine = document.getElementById("status");
       var chassisCanvas = document.getElementById("canvas");
 
@@ -115,6 +129,13 @@
 
       var Module = {
         canvas: chassisCanvas,
+        // The projects are read before Chassis starts, and kept from then on.
+        preRun: [function () {
+          chassisPage.start(Module, {
+            kept: function (text) { keptLine.textContent = text; },
+            waiting: function (text) { statusLine.textContent = text; }
+          });
+        }],
         // The build names its files after the program's hashed name; the page ships them
         // under fixed names.
         locateFile: function (path) {

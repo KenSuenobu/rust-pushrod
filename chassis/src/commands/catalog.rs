@@ -1096,6 +1096,8 @@ fn describe(command: Command) -> &'static str {
             "Puts the widgets of the selected container, or the form, in rows and columns."
         }
         Command::Save => "Saves the project.",
+        #[cfg(feature = "web")]
+        Command::DownloadProject => "Saves the project and downloads it as a zip.",
         Command::Quit => "Ends Chassis, asking to save first when the project has changes.",
         Command::Undo => "Undoes the last change.",
         Command::Redo => "Redoes the last undone change.",
