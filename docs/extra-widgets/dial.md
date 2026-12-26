@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Drag, wheel, and keys change the value within range
-- [ ] Wrapping mode for angles
-- [ ] Notches and optional value text
-- [ ] Registered as `extra.dial` with a page in the Pushrod Showcase (1.2)
+- [x] Drag, wheel, and keys change the value within range
+- [x] Wrapping mode for angles
+- [x] Notches and optional value text
+- [x] Registered as `extra.dial` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

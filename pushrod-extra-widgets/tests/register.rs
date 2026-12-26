@@ -23,6 +23,7 @@ use pushrod::geometry::size;
 use pushrod::registry::{Properties, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::popover::{Popover, Side};
@@ -127,6 +128,7 @@ fn register_adds_every_extra_widget() {
             "extra.breadcrumb_bar",
             "extra.canvas_view",
             "extra.command_palette",
+            "extra.dial",
             "extra.drag_value",
             "extra.drawer",
             "extra.log_view",
@@ -161,6 +163,10 @@ fn register_adds_every_extra_widget() {
             .default_event("extra.segmented_control")
             .map(|e| e.name),
         Some("SelectionChanged")
+    );
+    assert_eq!(
+        registry.default_event("extra.dial").map(|e| e.name),
+        Some("ValueChanged")
     );
     assert_eq!(
         registry.default_event("extra.stepper").map(|e| e.name),
@@ -548,4 +554,36 @@ fn a_registered_stepper_takes_its_range_step_value_and_wrapping() {
     assert_eq!(stepper.get_step(), 2.0);
     assert_eq!(stepper.get_value(), 3.0);
     assert!(stepper.get_wraps());
+}
+
+#[test]
+fn a_registered_dial_takes_its_range_step_value_and_look() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.dial",
+            &Properties::new()
+                .with_float("min", 0.0)
+                .with_float("max", 360.0)
+                .with_float("step", 15.0)
+                .with_float("value", 390.0)
+                .with_bool("wrapping", true)
+                .with_int("notches", 8)
+                .with_bool("show_value", true)
+                .with_text("prefix", "Angle"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let dial = widget.downcast_ref::<Dial>().unwrap();
+
+    assert_eq!(dial.range(), (0.0, 360.0));
+    assert_eq!(dial.get_step(), 15.0);
+    assert_eq!(dial.get_value(), 30.0);
+    assert!(dial.is_wrapping());
+    assert_eq!(dial.get_notches(), 8);
+    assert!(dial.shows_value());
+    assert_eq!(dial.get_prefix(), "Angle");
 }

@@ -51,6 +51,7 @@
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
+//! | [`Dial`] | `extra.dial` | [`dial`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
@@ -79,6 +80,7 @@
 pub mod breadcrumb_bar;
 pub mod canvas_view;
 pub mod command_palette;
+pub mod dial;
 pub mod drag_value;
 pub mod drawer;
 pub mod log_view;
@@ -93,6 +95,7 @@ pub mod tool_palette;
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use canvas_view::CanvasView;
 pub use command_palette::CommandPalette;
+pub use dial::Dial;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use log_view::LogView;
@@ -126,6 +129,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
+/// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
@@ -186,6 +190,21 @@ pub fn register(registry: &mut WidgetRegistry) {
             Ok(Box::new(CommandPalette::new(&Actions::default()).top(top)))
         },
     );
+    registry.register_with_events("extra.dial", dial::DIAL_EVENTS, |p| {
+        let min = p.get_float("min").unwrap_or(0.0);
+        let mut dial = Dial::new(min, p.get_float("max").unwrap_or(100.0))
+            .step(p.get_float("step").unwrap_or(1.0))
+            .wrapping(p.get_bool("wrapping").unwrap_or(false))
+            .value(p.get_float("value").unwrap_or(min))
+            .show_value(p.get_bool("show_value").unwrap_or(false))
+            .prefix(p.get_text("prefix").unwrap_or_default());
+
+        if let Some(notches) = p.get_int("notches") {
+            dial = dial.notches(notches.clamp(0, i64::from(u32::MAX)) as u32);
+        }
+
+        Ok(Box::new(dial))
+    });
     registry.register_with_events("extra.drag_value", drag_value::DRAG_VALUE_EVENTS, |p| {
         let decimals = p
             .get_int("decimals")

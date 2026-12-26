@@ -51,7 +51,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Menu button and split button](menu-button.md) | A button that opens a menu, and a button with a separate arrow part that opens one. Done. | first release |
 | [Segmented control](segmented-control.md) | A row of joined buttons: pick one, or toggle several. Done. | first release |
 | [Stepper (up and down arrows)](stepper.md) | A pair of small up/down arrows that step a value, attachable to any field. Done. | first release |
-| [Dial (rotary knob)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/dial.md) | A round control turned by dragging, the wheel, or the keyboard, for values like volume, pan, or angle. | first release |
+| [Dial (rotary knob)](dial.md) | A round control turned by dragging, the wheel, or the keyboard, for values like volume, pan, or angle. Done. | first release |
 | [Level indicator (meter)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/level-indicator.md) | A bar showing a level against warning and critical thresholds, continuous or in discrete segments. | first release |
 | [Tool palette (grid of tool buttons)](tool-palette.md) | A grid of icon buttons with one-of-many selection and optional drag out, for tools, swatches, or components. Done. | first release |
 | [Ruler](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/ruler.md) | A horizontal or vertical scale in pixels, points, or units, with markers that can be dragged. | later |
