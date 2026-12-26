@@ -33,7 +33,7 @@ Drawn flat, in the standard Pushrod style: fills, one-pixel borders, and text; i
 |---|---|---|
 | `ToastShown { id }` | A toast appears | `on_toast_shown(..)` |
 | `ToastAction { id, action }` | Its action is chosen | the action's own callback |
-| `ToastClosed { id, reason }` | Timeout, ×, or replaced | `on_toast_closed(..)` |
+| `ToastClosed { id, reason }` | Timeout, × or Escape, replaced, or its action chosen | `on_toast_closed(..)` |
 
 Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
 
@@ -51,13 +51,13 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Appears, runs its action, closes after its timeout
-- [ ] Hover pauses the timeout
-- [ ] Several stack; the oldest leaves first
-- [ ] Announced by screen readers
-- [ ] Keyboard reachable
-- [ ] No sliding with reduced motion
-- [ ] Registered as `extra.toasts` with a page in the Pushrod Showcase (1.2)
+- [x] Appears, runs its action, closes after its timeout
+- [x] Hover pauses the timeout
+- [x] Several stack; the oldest leaves first
+- [x] Announced by screen readers
+- [x] Keyboard reachable
+- [x] No sliding with reduced motion
+- [x] Registered as `extra.toasts` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

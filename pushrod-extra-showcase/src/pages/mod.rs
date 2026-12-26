@@ -47,6 +47,7 @@ pub mod sparkline;
 pub mod stepper;
 pub mod task_dialog;
 pub mod time_field;
+pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
 pub mod tree_view;
@@ -98,6 +99,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(input_dialog::InputDialogPage);
     registry.register(progress_dialog::ProgressDialogPage);
     registry.register(task_dialog::TaskDialogPage);
+    registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }
 

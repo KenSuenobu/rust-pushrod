@@ -180,6 +180,7 @@ fn register_adds_every_extra_widget() {
             "extra.stepper",
             "extra.task_dialog",
             "extra.time_field",
+            "extra.toasts",
             "extra.token_field",
             "extra.tool_palette",
             "extra.tree_view"
@@ -974,6 +975,37 @@ fn registered_time_fields_take_their_format_and_value() {
             .create("extra.time_field", &properties("noon"))
             .is_err()
     );
+}
+
+#[test]
+fn a_registered_toast_host_takes_its_corner_and_limit() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.toasts",
+            &Properties::new()
+                .with_text("corner", "top_left")
+                .with_int("max", 2),
+        )
+        .unwrap();
+    let listed = widget.properties();
+
+    assert!(listed.contains(&LiveProperty::text("corner", "top_left")));
+    assert!(listed.contains(&LiveProperty::int("max", 2)));
+    assert_eq!(
+        registry.default_event("extra.toasts").map(|e| e.name),
+        Some("ToastClosed")
+    );
+
+    for wrong in [
+        Properties::new().with_text("corner", "middle"),
+        Properties::new().with_int("max", 0),
+    ] {
+        assert!(registry.create("extra.toasts", &wrong).is_err());
+    }
 }
 
 #[test]

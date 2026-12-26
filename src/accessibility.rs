@@ -244,6 +244,9 @@ pub struct AccessInfo {
     pub selection: Option<TextSelection>,
     /// The actions the `Widget` accepts.
     pub actions: AccessActions,
+    /// A screen reader reads the name (or the value) aloud when the `Widget` appears or its text
+    /// changes, once it has finished what it is saying, without the focus moving.
+    pub announced: bool,
 }
 
 impl AccessInfo {
@@ -401,6 +404,23 @@ impl AccessInfo {
     #[must_use]
     pub fn with_actions(mut self, actions: AccessActions) -> Self {
         self.actions = actions;
+        self
+    }
+
+    /// Sets whether a screen reader reads the `Widget` aloud when it appears or its text changes,
+    /// without the focus moving: for a short message the user should hear, such as "Saved".  Keep
+    /// it for such messages; a `Widget` whose text changes often would never stop talking.
+    ///
+    /// # Arguments
+    ///
+    /// * `announced` - `true` to have it read aloud.
+    ///
+    /// # Returns
+    ///
+    /// The description, changed.
+    #[must_use]
+    pub fn with_announced(mut self, announced: bool) -> Self {
+        self.announced = announced;
         self
     }
 }
@@ -794,7 +814,13 @@ mod kit {
                 out.push((run_id, run));
             }
             (Some(text), None) => node.set_value(text.as_str()),
+            // The macOS adapter announces only a node's value.
+            (None, _) if info.announced => node.set_value(info.name.as_str()),
             _ => {}
+        }
+
+        if info.announced {
+            node.set_live(ak::Live::Polite);
         }
 
         out.insert(0, (node_id(n.id), node));
@@ -854,10 +880,12 @@ mod tests {
     fn builder_sets_fields() {
         let info = AccessInfo::new(Role::Button)
             .with_name("_OK")
-            .with_actions(AccessActions::CLICK);
+            .with_actions(AccessActions::CLICK)
+            .with_announced(true);
 
         assert_eq!(info.role, Role::Button);
         assert_eq!(info.name, "OK");
+        assert!(info.announced && !AccessInfo::new(Role::Label).announced);
         assert!(info.actions.contains(AccessActions::CLICK));
     }
 }

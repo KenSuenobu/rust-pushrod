@@ -17,6 +17,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ### Added
 
+- [#477] `pushrod-extra-widgets` has a `ToastHost`: brief corner messages [kenji]
 - [#479] `pushrod-extra-widgets` has a `Rating`: stars to enter or show [kenji]
 - [#309] `pushrod-extra-widgets` has `RecentFiles`: an Open Recent submenu [kenji]
 - [#263] `pushrod-extra-widgets` has a `CheckList` with a check-all header [kenji]

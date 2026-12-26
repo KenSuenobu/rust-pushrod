@@ -129,7 +129,7 @@ The same pass added behaviors to the core and standard widgets rather than new w
 |---|---|
 | Print and page-setup dialogs (GEM, Mac OS, GTK, Qt, KDE, Win32) | **Reopened 2026-12-20** as 7.14 ([#788](https://github.com/KenSuenobu/rust-pushrod/issues/788)): Chassis v3 14.6 adds printing. |
 | Screen-mode requester (AmigaOS), MDI areas (Qt, Win32) | Pushrod windows are separate OS windows, each with its own engine. |
-| Toast notifications (libadwaita, Android-style) | Ruled out: the message bar (Pushrod 2.20) covers non-blocking notices. |
+| Toast notifications (libadwaita, Android-style) | Ruled out at first, then added as 6.11 ([#477](https://github.com/KenSuenobu/rust-pushrod/issues/477)): the message bar (Pushrod 2.20) stays until it is closed. |
 | LCD / numeric display (Qt QLCDNumber) | Shelved earlier; a boxed label with a large font covers it. |
 | LED indicator (KDE KLed) | Single toolkit; the level indicator's discrete style with one segment covers it. |
 | Rating stars (macOS, KDE) | Rare outside media and shopping apps; the level indicator's editable discrete style covers it. |
@@ -2253,7 +2253,7 @@ Like every Pushrod widget, it can also receive application-defined custom events
 |---|---|---|
 | `ToastShown { id }` | A toast appears | `on_toast_shown(..)` |
 | `ToastAction { id, action }` | Its action is chosen | the action's own callback |
-| `ToastClosed { id, reason }` | Timeout, ×, or replaced | `on_toast_closed(..)` |
+| `ToastClosed { id, reason }` | Timeout, × or Escape, replaced, or its action chosen | `on_toast_closed(..)` |
 
 Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
 
@@ -2271,6 +2271,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/toasts.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
+
+**Status:** done (#477). `pushrod-extra-widgets/src/toasts.rs`: `ToastHost` with `.corner`, `.max`, and `.shortcut`; `Toast` with `.kind`, `.action`, and `.timeout`, shown with `ToastUi::toast`; `ToastShown`, `ToastAction`, and `ToastClosed`, received with `ToastCallbacks`; registered as `extra.toasts`. Core: `AccessInfo::announced`, which has a screen reader read a widget aloud when it appears. Showcase: the Toasts page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/toasts.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`, `pushrod-widgets/tests/accesskit.rs`. Docs: `pushrod-docs/docs/extra-widgets/toasts.md`.
 
 ## Epic 7: Application widgets ([#774](https://github.com/KenSuenobu/rust-pushrod/issues/774))
 
