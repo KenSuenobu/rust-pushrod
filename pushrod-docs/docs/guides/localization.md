@@ -122,6 +122,7 @@ The few strings Pushrod shows of its own come from a built-in table in `pushrod-
 | `pushrod.cancel` | Cancel | The file chooser |
 | `pushrod.open` | Open | The file chooser's title and button, opening |
 | `pushrod.save` | Save | The file chooser's title and button, saving |
+| `pushrod.choose` | Choose | The file chooser's title and button, choosing a folder |
 | `pushrod.file_chooser.folder` | Folder: | The file chooser |
 | `pushrod.file_chooser.filter` | Filter: | The file chooser |
 | `pushrod.file_chooser.name` | Name: | The file chooser |

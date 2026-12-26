@@ -414,3 +414,14 @@ fn several_windows_in_an_application_driven_loop_show_native_dialogs() {
     assert_eq!(system.borrow().shown.len(), 1);
     assert_eq!(windows.state().results, [Some("a.rs".into())]);
 }
+
+#[test]
+fn a_folder_chooser_is_pushrods_even_with_native_dialogs() {
+    let mut backend = NativeBackend::new(WINDOW, true, []);
+    let style = Some(FileChooserStyle::NativeWhereAvailable);
+    let state = run(engine(style, FileChooserMode::Folder), &mut backend);
+
+    assert_eq!(state.events, DRAWN);
+    assert!(state.drawn);
+    assert!(backend.system.borrow().shown.is_empty());
+}

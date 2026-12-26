@@ -31,6 +31,7 @@ use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
+use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
@@ -148,6 +149,7 @@ fn register_adds_every_extra_widget() {
             "extra.level_indicator",
             "extra.log_view",
             "extra.menu_button",
+            "extra.path_field",
             "extra.popover",
             "extra.property_grid",
             "extra.range_slider",
@@ -857,6 +859,36 @@ fn registered_time_fields_take_their_format_and_value() {
     assert!(
         registry
             .create("extra.time_field", &properties("noon"))
+            .is_err()
+    );
+}
+
+#[test]
+fn a_registered_path_field_takes_its_kind_and_path() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.path_field",
+            &Properties::new()
+                .with_text("kind", "folder")
+                .with_text("path", "no-such-folder")
+                .with_bool("must_exist", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let field = widget.downcast_ref::<PathField>().unwrap();
+
+    assert_eq!(field.get_path(), std::path::Path::new("no-such-folder"));
+    assert!(field.is_missing());
+    assert!(
+        registry
+            .create(
+                "extra.path_field",
+                &Properties::new().with_text("kind", "socket")
+            )
             .is_err()
     );
 }

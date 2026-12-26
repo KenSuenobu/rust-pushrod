@@ -88,6 +88,10 @@ pub struct FileDialog {
     /// The patterns files must match any of, where `*` stands for any run of characters and `?`
     /// for one, ignoring case: `*.png`.  Empty when every file may be chosen.
     pub patterns: Vec<String>,
+    /// `true` to ask for a folder.  The system has no dialog for that here, so
+    /// [`Ui::open_file_dialog`](crate::engine::Ui::open_file_dialog) shows Pushrod's own chooser
+    /// and no backend is asked.
+    pub pick_folder: bool,
 }
 
 impl FileDialog {
@@ -108,6 +112,7 @@ impl FileDialog {
             folder: folder.into(),
             name: String::new(),
             patterns: Vec::new(),
+            pick_folder: false,
         }
     }
 }

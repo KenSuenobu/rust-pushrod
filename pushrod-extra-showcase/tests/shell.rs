@@ -43,6 +43,7 @@ use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
+use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::Popover;
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
@@ -1768,4 +1769,43 @@ fn the_font_chooser_page_changes_a_font_from_its_popover_and_reports_it() {
             .iter()
             .any(|line| line.contains("FontChanged") && line.contains("Sans Bold 11"))
     );
+}
+
+#[test]
+fn the_path_field_page_takes_a_dropped_folder_and_reports_it() {
+    let (mut engine, mut state) = start_on("Path Field");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let fields: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<PathField>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(fields.len(), 3);
+
+    let folder = std::env::temp_dir();
+    let origin = engine.widgets().absolute_origin(fields[0]);
+
+    engine.dispatch(
+        InputEvent::FilesDropped {
+            position: point(origin.x + 20, origin.y + 12),
+            paths: vec![folder.clone()],
+        },
+        &mut state,
+    );
+
+    for _ in 0..3 {
+        engine
+            .widgets()
+            .draw_loop(&mut HeadlessBackend::new(size(1024, 700)));
+        engine.advance(Instant::now(), &mut state);
+    }
+
+    assert_eq!(
+        text(&mut engine, status),
+        format!("Path set to {}", folder.display())
+    );
+    assert!(log(&state).iter().any(|line| line.contains("PathChanged")));
 }

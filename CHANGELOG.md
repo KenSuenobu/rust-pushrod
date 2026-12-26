@@ -28,6 +28,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#91] `TextField::select` selects part of a field's text from code [kenji]
 - [#261] `pushrod-extra-widgets` has a `TimeField` and a `DateTimeField` [kenji]
 - [#46] `pushrod-extra-widgets` has a `ColorWell` and a `ColorPicker` [kenji]
+- [#262] `pushrod-extra-widgets` has a `PathField`: a path with a Browse button [kenji]
+- [#262] The file chooser has a `Folder` mode that chooses a folder [kenji]
 - [#46] `ToolItem::color` adds a color swatch to a `ToolPalette` [kenji]
 - [#129] `pushrod-extra-widgets` has a `FontButton` and a `FontChooser` [kenji]
 

@@ -751,3 +751,34 @@ fn reload_lists_what_the_application_added() {
         Err(Error::UnknownWidget { id: 999 })
     ));
 }
+
+#[test]
+fn a_folder_chooser_lists_only_folders_and_chooses_the_one_selected() {
+    let sandbox = Sandbox::new();
+    let mut h = Harness::open(FileChooserMode::Folder, &sandbox.root, "");
+
+    assert_eq!(h.rows(), ["..", "docs/", "src/"]);
+    assert_eq!(FileChooserMode::Folder.title(), "Choose");
+
+    h.click_row("src/", 1);
+
+    let choose = h.open_button();
+    let id = h.handle.id();
+
+    h.click(choose);
+
+    // Chosen, so closed and removed.
+    assert_eq!(h.engine.widgets().top_modal(), None);
+    assert!(h.engine.widgets().get(id).is_none());
+    assert_eq!(h.state.results, [Some(sandbox.path("src"))]);
+}
+
+#[test]
+fn a_folder_chooser_enters_a_double_clicked_folder() {
+    let sandbox = Sandbox::new();
+    let mut h = Harness::open(FileChooserMode::Folder, &sandbox.root, "");
+
+    h.click_row("src/", 2);
+
+    assert_eq!(h.chooser().folder(), sandbox.path("src"));
+}

@@ -68,7 +68,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Time field and date-time field](time-field.md) | A time entry with steppable parts, and a combined date-and-time field. Done. | first release |
 | [Color well and color picker](color-picker.md) | A swatch button that opens a color picker with swatches, sliders, and a hex field. Done. | first release |
 | [Font chooser](font-chooser.md) | A font button that opens a chooser with family, style, size, and a preview. Done. | first release |
-| [Path field (file or folder with Browse)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/path-field.md) | A text field for a file or folder path, with a Browse button and drop support. | first release |
+| [Path field (file or folder with Browse)](path-field.md) | A text field for a file or folder path, with a Browse button and drop support. Done. | first release |
 | [Image well](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/image-well.md) | A framed area that shows an image and accepts a new one by drop, paste, or Choose. | later |
 | [New password (enter, confirm, strength)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/new-password.md) | Two password fields with a strength meter and a match check. | later |
 | [Character picker](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/character-picker.md) | A searchable grid of characters by block, with a preview and code point. | later |

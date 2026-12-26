@@ -14,14 +14,14 @@
 
 //! # File Chooser
 //!
-//! A modal dialog for choosing a file to open or a name to save under, drawn by Pushrod so it
-//! looks the same on every platform.  An application may opt in to the operating system's own
+//! A modal dialog for choosing a file to open, a name to save under, or a folder, drawn by
+//! Pushrod so it looks the same on every platform.  An application may opt in to the operating system's own
 //! dialogs instead (see [Native dialogs](#native-dialogs)).
 //!
 //! [`FileChooserExt::file_chooser`] builds a [`FileChooser`] from existing `Widget`s, centers it
 //! in the window, and opens it as a modal dialog ([`Ui::open_modal`]).  When it closes it is
 //! removed from the window and the completion closure runs with `Some(path)` for the default
-//! button (`Open` or `Save`) or `None` for `Cancel`.
+//! button (`Open`, `Save`, or `Choose`) or `None` for `Cancel`.
 //!
 //! ```text
 //!  +---------------------- Open ----------------------+
@@ -61,6 +61,12 @@
 //!   path.
 //! * **Return** presses the default button; **Escape** cancels.
 //!
+//! # Choosing a folder
+//!
+//! [`FileChooserMode::Folder`] lists folders only, and the Filter field does nothing.  `Choose`
+//! takes the folder named in the Name field (selecting a row puts its name there), or the folder
+//! being listed while that field is empty.  A double-click still enters a folder.
+//!
 //! # Parts
 //!
 //! Every piece is an ordinary part ([`FileChooserParts`]) that can be retrieved and restyled:
@@ -77,6 +83,7 @@
 //! [`pushrod::file_dialog`]), `ui.file_chooser(..)` shows the system's Open or Save dialog on
 //! Windows and macOS, with the same folder, filter, and completion closure.  Every other system,
 //! and every backend without native dialogs, still shows Pushrod's chooser.
+//! [`FileChooserMode::Folder`] always shows Pushrod's chooser.
 //!
 //! The parts belong to Pushrod's chooser: while a native dialog is shown they exist but are
 //! hidden, so restyling them, [`FileChooser::add_button`], and
@@ -189,6 +196,8 @@ pub enum FileChooserMode {
     Open,
     /// Choose a name to save under; the file need not exist.
     Save,
+    /// Choose an existing folder.
+    Folder,
 }
 
 impl FileChooserMode {
@@ -197,11 +206,12 @@ impl FileChooserMode {
     ///
     /// # Returns
     ///
-    /// `Open` or `Save` in English, `Öffnen` or `Speichern` in German.
+    /// `Open`, `Save`, or `Choose` in English; `Öffnen`, `Speichern`, or `Wählen` in German.
     pub fn title(self) -> String {
         strings::text(match self {
             FileChooserMode::Open => strings::OPEN,
             FileChooserMode::Save => strings::SAVE,
+            FileChooserMode::Folder => strings::CHOOSE,
         })
     }
 }
@@ -651,7 +661,8 @@ impl FileChooser {
     ///
     /// # Arguments
     ///
-    /// * `mode` - [`FileChooserMode::Open`] or [`FileChooserMode::Save`].
+    /// * `mode` - [`FileChooserMode::Open`], [`FileChooserMode::Save`], or
+    ///   [`FileChooserMode::Folder`].
     /// * `start` - The folder to list first.  It is made absolute when it exists; a folder that
     ///   cannot be read lists nothing but `..`.
     ///
@@ -986,6 +997,10 @@ impl FileChooser {
     fn refresh(&mut self, cache: &mut WidgetCache) {
         self.filter = self.field(cache, "filter");
         self.entries = list_folder(&self.folder, &self.filter);
+
+        if self.mode == FileChooserMode::Folder {
+            self.entries.retain(|entry| entry.is_dir);
+        }
         self.set_field(cache, "folder", &self.folder.display().to_string());
 
         if let Some(model) = self
@@ -1008,7 +1023,7 @@ impl FileChooser {
     fn navigate(&mut self, cache: &mut WidgetCache, folder: PathBuf) {
         self.folder = std::fs::canonicalize(&folder).unwrap_or(folder);
 
-        if self.mode == FileChooserMode::Open {
+        if self.mode != FileChooserMode::Save {
             self.set_field(cache, "name", "");
         }
 
@@ -1048,7 +1063,7 @@ impl FileChooser {
             return;
         };
 
-        if !entry.is_dir || self.mode == FileChooserMode::Open {
+        if !entry.is_dir || self.mode != FileChooserMode::Save {
             self.set_field(cache, "name", &entry.label());
         }
     }
@@ -1075,7 +1090,8 @@ impl FileChooser {
 
     /// Acts on the default button, in this order: goes to the folder typed in the Folder field
     /// if it was edited; enters the folder the Name field names; otherwise chooses the named
-    /// file.  Opening needs a file that exists; saving needs only a name.
+    /// file.  Opening needs a file that exists; saving needs only a name.  Choosing a folder takes
+    /// the named folder, or the one listed when no name is given.
     ///
     /// # Arguments
     ///
@@ -1100,13 +1116,24 @@ impl FileChooser {
         let name = self.field(cache, "name");
         let name = name.trim();
 
+        let folders = self.mode == FileChooserMode::Folder;
+
         if name.is_empty() {
+            if folders {
+                self.finish(cache, ctx, self.folder.clone());
+            }
+
             return;
         }
 
         let path = self.resolve(name.trim_end_matches('/'));
 
-        if name == PARENT || path.is_dir() {
+        // `..` is always somewhere to go, not a folder to choose.
+        let parent = name.trim_end_matches('/') == PARENT;
+
+        if folders && !parent && path.is_dir() {
+            self.finish(cache, ctx, path);
+        } else if parent || path.is_dir() {
             self.navigate(cache, path);
         } else if self.mode == FileChooserMode::Save || path.is_file() {
             self.finish(cache, ctx, path);
@@ -1222,7 +1249,8 @@ pub trait FileChooserExt<S>: crate::sealed::Sealed {
     ///
     /// # Arguments
     ///
-    /// * `mode` - [`FileChooserMode::Open`] or [`FileChooserMode::Save`].
+    /// * `mode` - [`FileChooserMode::Open`], [`FileChooserMode::Save`], or
+    ///   [`FileChooserMode::Folder`].
     /// * `start` - The folder to list first.
     /// * `filter` - The patterns files must match, such as `*.rs`; empty lists every file.
     /// * `completion` - Runs once with the application state, a [`Ui`], and the chosen path.
@@ -1269,7 +1297,7 @@ impl<S> FileChooserExt<S> for Ui<'_, S> {
     ///
     /// # Arguments
     ///
-    /// * `mode` - Open or Save.
+    /// * `mode` - Open, Save, or Folder.
     /// * `start` - The folder to list first.
     /// * `filter` - The patterns files must match.
     /// * `completion` - Runs once with the chosen path.
@@ -1290,7 +1318,8 @@ impl<S> FileChooserExt<S> for Ui<'_, S> {
         let start = start.as_ref();
         let mut widget = FileChooser::new(mode, start).filter(filter);
 
-        if self.has_native_file_dialog()
+        if mode != FileChooserMode::Folder
+            && self.has_native_file_dialog()
             && self.file_chooser_style() == FileChooserStyle::NativeWhereAvailable
         {
             widget = widget.replaced_by_native();
@@ -1302,6 +1331,7 @@ impl<S> FileChooserExt<S> for Ui<'_, S> {
         let mut dialog = FileDialog::new(mode == FileChooserMode::Save, folder);
 
         dialog.patterns = patterns(filter).map(str::to_string).collect();
+        dialog.pick_folder = mode == FileChooserMode::Folder;
 
         let id = self.widgets().add_child(ROOT_WIDGET_ID, Box::new(widget));
         let parts = self

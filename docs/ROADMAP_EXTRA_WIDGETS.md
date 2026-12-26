@@ -960,6 +960,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 - Typed, browsed, and dropped paths
 - Missing-path mark when required
 
+**Status:** done (#262). `pushrod-extra-widgets/src/path_field.rs`: `PathField` with `.kind`, `.path`, `.filters`, `.must_exist`, `.completion`, `.at`, and `.size`, plus `set_path`, `get_path`, and `is_missing`; emits `PathChanged { id, path }` and `ValueChanged`; registered as `extra.path_field`. `FileChooserMode::Folder` adds the folder chooser. Showcase: the Path Field page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/path_field.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/path-field.md`.
+
 **Parallelism / Dependencies.** Parallelizable. Extra widgets: 1.1 ([#252](https://github.com/KenSuenobu/rust-pushrod/issues/252)); Pushrod: Pushrod 2.6 [#32](https://github.com/KenSuenobu/rust-pushrod/issues/32) Text field: single-line entry with input masks, validation, and numeric mode, Pushrod 2.12 [#38](https://github.com/KenSuenobu/rust-pushrod/issues/38) File chooser dialog (drawn by Pushrod), Pushrod 9.8 [#100](https://github.com/KenSuenobu/rust-pushrod/issues/100) Drag and drop within the application
 
 **Technical Stack.** Rust (edition 2024, Rust 1.100), `pushrod`, `pushrod-widgets`.

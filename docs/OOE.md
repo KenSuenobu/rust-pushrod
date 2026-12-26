@@ -618,7 +618,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 264 | ✅ [#261](https://github.com/KenSuenobu/rust-pushrod/issues/261) | 3.3 · `extra-widgets` | ? | M | Time field and date-time field |
 | 265 | ✅ [#46](https://github.com/KenSuenobu/rust-pushrod/issues/46) | 3.4 · `extra-widgets` | ? | L | Color well and color picker |
 | 266 | ✅ [#129](https://github.com/KenSuenobu/rust-pushrod/issues/129) | 3.5 · `extra-widgets` | ? | M | Font chooser |
-| 267 | ⬜ [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262) | 3.6 · `extra-widgets` | ? | S | Path field (file or folder with Browse) |
+| 267 | ✅ [#262](https://github.com/KenSuenobu/rust-pushrod/issues/262) | 3.6 · `extra-widgets` | ? | S | Path field (file or folder with Browse) |
 | 268 | ⬜ [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307) | 3.10 · `extra-widgets` | ? | L | Token field (tags in a field) |
 | 269 | ⬜ [#55](https://github.com/KenSuenobu/rust-pushrod/issues/55) | 4.1 · `extra-widgets` | ? | L | Tree view (outline) |
 | 270 | ⬜ [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263) | 4.6 · `extra-widgets` | ? | S | Check list |
@@ -5434,9 +5434,9 @@ The rest of the `pushrod-extra-widgets` crate's first two milestones: the popove
 
 **Show on video:**
 
-- [ ] Browse opens the chooser at the current path
-- [ ] Typed, browsed, and dropped paths
-- [ ] Missing-path mark when required
+- [x] Browse opens the chooser at the current path
+- [x] Typed, browsed, and dropped paths
+- [x] Missing-path mark when required
 
 ### Step 268: Token field (tags in a field)
 
