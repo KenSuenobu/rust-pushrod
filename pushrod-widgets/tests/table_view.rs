@@ -28,6 +28,7 @@ use pushrod_widgets::list_view::SelectionMode;
 use pushrod_widgets::table_view::{
     ColumnResized, HeaderCell, SortChanged, TableColumn, TableModel, TableRow, TableView, VecTable,
 };
+use std::sync::{Arc, Mutex};
 
 /// What the callbacks saw, in order.
 type Log = Vec<String>;
@@ -564,6 +565,39 @@ fn removing_a_column_keeps_the_sort_pointing_at_the_right_one() {
     f.table().remove_column(0);
 
     assert_eq!(f.table().sorted_by(), None);
+}
+
+#[test]
+fn a_cell_painter_goes_with_its_column_when_one_is_removed() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&seen);
+    let mut f = Fixture::new(
+        TableView::new(VecTable::new([["a", "b", "c", "d"]]))
+            .at(X, Y)
+            .size(300, 126)
+            .column(TableColumn::new("A", 50))
+            .column(TableColumn::new("B", 50))
+            .column(TableColumn::new("C", 50))
+            .column(TableColumn::new("D", 50))
+            .cell_painter(2, move |_, _, text, _| {
+                log.lock().unwrap().push(text.to_string());
+            }),
+    );
+
+    // A column before the painted one: the painter moves down to column 1.  This model keeps
+    // its columns, so column 1 still reads "b".
+    seen.lock().unwrap().clear();
+    f.table().remove_column(1);
+    f.frame();
+
+    assert_eq!(*seen.lock().unwrap(), ["b"]);
+
+    // The painted column: its painter goes too, and does not take over the next one.
+    seen.lock().unwrap().clear();
+    f.table().remove_column(1);
+    f.frame();
+
+    assert!(seen.lock().unwrap().is_empty());
 }
 
 #[test]

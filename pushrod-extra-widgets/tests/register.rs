@@ -43,6 +43,7 @@ use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::sidebar::Sidebar;
+use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::{DateTimeField, Time, TimeField};
 use pushrod_extra_widgets::token_field::TokenField;
@@ -170,6 +171,7 @@ fn register_adds_every_extra_widget() {
             "extra.rich_text_view",
             "extra.segmented_control",
             "extra.sidebar",
+            "extra.sparkline",
             "extra.split_button",
             "extra.stepper",
             "extra.task_dialog",
@@ -702,6 +704,42 @@ fn a_registered_level_indicator_takes_its_range_thresholds_and_look() {
             .map(|e| e.name),
         Some("ValueChanged")
     );
+}
+
+#[test]
+fn a_registered_sparkline_takes_its_values_and_look() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.sparkline",
+            &Properties::new()
+                .with_text("values", "3, 5 4")
+                .with_bool("bars", true)
+                .with_bool("min_max", true)
+                .with_float("reference", 4.0)
+                .with_text("range", "12, 0"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let sparkline = widget.downcast_ref::<Sparkline>().unwrap();
+
+    assert_eq!(sparkline.get_values(), [3.0, 5.0, 4.0]);
+    assert!(sparkline.is_bars());
+    assert!(sparkline.has_min_max());
+    assert_eq!(sparkline.get_reference(), Some(4.0));
+    assert_eq!(sparkline.get_range(), Some((0.0, 12.0)));
+
+    for (name, text) in [("values", "3, x"), ("range", "1")] {
+        assert!(
+            registry
+                .create("extra.sparkline", &Properties::new().with_text(name, text))
+                .is_err(),
+            "{name}"
+        );
+    }
 }
 
 #[test]

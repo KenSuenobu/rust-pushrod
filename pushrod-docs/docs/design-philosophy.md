@@ -221,7 +221,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Shortcut field (key combination recorder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcut-field.md) | Planned | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |
 | [Keyboard shortcuts editor](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcuts-editor.md) | Planned | KDE KShortcutsEditor, the Qt Creator and GTK keyboard shortcut settings, macOS keyboard shortcut preferences. |
 | [Sidebar (navigation list)](./extra-widgets/sidebar.md) | Shipped | macOS source lists, GTK GtkStackSidebar, KDE KPageWidget's list mode, libadwaita's sidebar, Windows navigation panes. |
-| [Sparkline (word-sized trend line)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/sparkline.md) | Planned | Edward Tufte's sparklines, Excel sparklines. |
+| [Sparkline (word-sized trend line)](./extra-widgets/sparkline.md) | Shipped | Edward Tufte's sparklines, Excel sparklines. |
 | [Stepper (up and down arrows)](./extra-widgets/stepper.md) | Shipped | macOS NSStepper, the Mac OS 8 little arrows control, Win32 up-down control, Delphi TUpDown. |
 | [Task dialog (alert with details and options)](./extra-widgets/task-dialog.md) | Shipped | Windows task dialogs and command links, Qt QMessageBox detailed text and check box, macOS NSAlert suppression and accessory views, GEM form_alert. |
 | [Time field and date-time field](./extra-widgets/time-field.md) | Shipped | Qt QTimeEdit and QDateTimeEdit, KDE KTimeComboBox and KDateTimeEdit, macOS textual NSDatePicker, the Mac OS 8 clock control, Delphi TTimePicker. |

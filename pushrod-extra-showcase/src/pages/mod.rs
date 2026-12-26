@@ -41,6 +41,7 @@ pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod sidebar;
+pub mod sparkline;
 pub mod stepper;
 pub mod task_dialog;
 pub mod time_field;
@@ -76,6 +77,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(stepper::StepperPage);
     registry.register(dial::DialPage);
     registry.register(level_indicator::LevelIndicatorPage);
+    registry.register(sparkline::SparklinePage);
     registry.register(range_slider::RangeSliderPage);
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);

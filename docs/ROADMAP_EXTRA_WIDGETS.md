@@ -675,6 +675,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/sparkline.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#475). `pushrod-extra-widgets/src/sparkline.rs`: `Sparkline::new(values)` with `.bars`, `.min_max`, `.reference`, `.range`, `.at`, and `.size`; `Sparkline::cell_painter()` for the new `TableView::cell_painter`; no events; registered as `extra.sparkline`. Showcase: the Sparkline page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/sparkline.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/sparkline.md`.
+
 ### 2.12: Pagination (page navigator)
 
 *Issue [#478](https://github.com/KenSuenobu/rust-pushrod/issues/478)* · *Extra widgets 2: everyday controls and pickers*

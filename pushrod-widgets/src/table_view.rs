@@ -36,6 +36,8 @@
 //! * **Sorting:** a click on a sortable header asks the model to sort ([`TableModel::sort`]),
 //!   ascending the first time and then alternating.  The view does not reorder anything itself, so
 //!   a model that sorts on a server or from an index works the same as [`VecTable`].
+//! * **Cell painters:** [`TableView::cell_painter`] draws a column's cells with a callback in
+//!   place of their text, for a small picture such as a trend line.
 //! * **Resizing:** drag the right edge of a header.  The width never goes below the column's
 //!   minimum.  In outline [drawing mode](pushrod::drawing_mode) only a dotted outline of the
 //!   column follows the pointer, and the column is resized once, on release.
@@ -85,6 +87,8 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
+use std::panic::{RefUnwindSafe, UnwindSafe};
+use std::sync::Arc;
 
 /// The default height of the header row, in pixels.
 pub const DEFAULT_HEADER_HEIGHT: u32 = 24;
@@ -800,6 +804,39 @@ fn paint_sort_triangle(p: &mut dyn Painter, corner: Point, up: bool, color: Colo
     }
 }
 
+/// A callback that draws a cell in place of its text.  The bounds let a [`TableRow`] keep the
+/// auto traits it has always had.
+type CellPaintFn =
+    dyn Fn(&mut dyn Painter, Rect, &str, Color) + Send + Sync + UnwindSafe + RefUnwindSafe;
+
+/// One column's cell painter, shared by the table and its rows.
+#[derive(Clone)]
+struct CellPainter {
+    column: usize,
+    paint: Arc<CellPaintFn>,
+}
+
+impl fmt::Debug for CellPainter {
+    /// Writes the column; the callback itself has nothing to show.
+    ///
+    /// # Arguments
+    ///
+    /// * `f` - Where to write.
+    ///
+    /// # Returns
+    ///
+    /// The result of writing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `f` does.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CellPainter")
+            .field("column", &self.column)
+            .finish_non_exhaustive()
+    }
+}
+
 /// One recycled row: a rectangle of cells that the table rebinds as it scrolls.
 #[derive(Debug)]
 pub struct TableRow {
@@ -812,6 +849,7 @@ pub struct TableRow {
     font: TextStyle,
     row_color: Option<Color>,
     row_background: Option<Color>,
+    painters: Vec<CellPainter>,
 }
 
 impl TableRow {
@@ -835,6 +873,7 @@ impl TableRow {
             font: TextStyle::new(Font::default(), Color::BLACK, TextJustify::Left),
             row_color: None,
             row_background: None,
+            painters: Vec::new(),
         }
     }
 
@@ -921,6 +960,20 @@ impl TableRow {
         }
     }
 
+    /// Takes the table's cell painters, repainting if they moved to other columns.
+    ///
+    /// # Arguments
+    ///
+    /// * `painters` - The table's painters.
+    fn set_painters(&mut self, painters: &[CellPainter]) {
+        let columns = painters.iter().map(|c| c.column);
+
+        if !self.painters.iter().map(|c| c.column).eq(columns) {
+            self.painters = painters.to_vec();
+            self.set_invalidated(true);
+        }
+    }
+
     /// Detaches the row from the model (it is hidden).
     fn unbind(&mut self) {
         if self.index.take().is_some() {
@@ -980,24 +1033,25 @@ impl Widget for TableRow {
 
         paint::fill(p, background);
 
-        for (slot, text) in self.slots.iter().zip(&self.cells) {
-            let mut cell_font = font.clone();
+        for (column, (slot, text)) in self.slots.iter().zip(&self.cells).enumerate() {
             let right = slot.x + slot.width as i32 - 1;
-
-            cell_font.justification = justify_of(slot.align_index);
-            paint::text(
-                p,
-                Rect::new(
-                    slot.x + CELL_PADDING,
-                    0,
-                    slot.width.saturating_sub(CELL_PADDING as u32 * 2),
-                    bounds.h,
-                ),
-                &cell_font,
-                foreground,
-                text,
-                Truncate::End,
+            let area = Rect::new(
+                slot.x + CELL_PADDING,
+                0,
+                slot.width.saturating_sub(CELL_PADDING as u32 * 2),
+                bounds.h,
             );
+
+            if let Some(painter) = self.painters.iter().find(|c| c.column == column) {
+                p.clip(Some(area));
+                (painter.paint)(p, area, text, foreground);
+                p.clip(None);
+            } else {
+                let mut cell_font = font.clone();
+
+                cell_font.justification = justify_of(slot.align_index);
+                paint::text(p, area, &cell_font, foreground, text, Truncate::End);
+            }
 
             if !self.selected {
                 p.line(point(right, 0), point(right, bounds.h as i32 - 1), GRID);
@@ -1053,6 +1107,7 @@ pub struct TableView {
     model: Box<dyn TableModel>,
     columns: Vec<TableColumn>,
     row_style: Option<Box<dyn Fn(usize) -> RowStyle>>,
+    painters: Vec<CellPainter>,
     mode: SelectionMode,
     row_height: u32,
     header_height: u32,
@@ -1417,7 +1472,10 @@ impl Composite for TableView {
         }
 
         for i in 0..self.pool {
-            parts.add(format!("row:{i}"), TableRow::new());
+            let mut row = TableRow::new();
+
+            row.painters.clone_from(&self.painters);
+            parts.add(format!("row:{i}"), row);
         }
 
         parts.add("scroll", ScrollBar::vertical());
@@ -1508,6 +1566,8 @@ impl Composite for TableView {
             let Some(row) = cache.get_as_mut::<TableRow>(id) else {
                 continue;
             };
+
+            row.set_painters(&self.painters);
 
             if slot < shown {
                 let index = self.top + slot;
@@ -1677,6 +1737,7 @@ impl TableView {
             model: Box::new(model),
             columns: Vec::new(),
             row_style: None,
+            painters: Vec::new(),
             mode: SelectionMode::Single,
             row_height: DEFAULT_ROW_HEIGHT,
             header_height: DEFAULT_HEADER_HEIGHT,
@@ -1880,6 +1941,60 @@ impl TableView {
         self
     }
 
+    /// Draws a column's cells with a callback in place of their text, for a small picture such
+    /// as a trend line or a meter.  The model still supplies each cell's text, which the callback
+    /// reads its data from and which a screen reader hears.  Sorting still compares that text, so
+    /// make the column not [`sortable`](TableColumn::sortable) when the text has no useful order.
+    ///
+    /// Call it before the table is added to the engine; a second call for the same column
+    /// replaces the first.
+    ///
+    /// # Arguments
+    ///
+    /// * `column` - The column, as numbered in the view and the model.
+    /// * `painter` - Draws one cell.  It is given the painter (clipped to the cell), the area
+    ///   inside the cell's padding in the row's coordinates, the cell's text, and the color to
+    ///   draw in, which is white while the row is selected.
+    ///
+    /// # Returns
+    ///
+    /// The table, for chaining.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::geometry::Rect;
+    /// use pushrod_widgets::table_view::{TableColumn, TableView, VecTable};
+    ///
+    /// let table = TableView::new(VecTable::new([["Disk", "40"]]))
+    ///     .column(TableColumn::new("Name", 100))
+    ///     .column(TableColumn::new("Used", 120))
+    ///     .cell_painter(1, |p, area, text, ink| {
+    ///         let percent = text.parse::<u32>().unwrap_or(0).min(100);
+    ///         let bar = Rect::new(area.x, area.y + 6, area.w * percent / 100, 8);
+    ///
+    ///         p.fill_rect(bar, ink);
+    ///     });
+    /// ```
+    #[must_use]
+    pub fn cell_painter(
+        mut self,
+        column: usize,
+        painter: impl Fn(&mut dyn Painter, Rect, &str, Color)
+        + Send
+        + Sync
+        + UnwindSafe
+        + RefUnwindSafe
+        + 'static,
+    ) -> Self {
+        self.painters.retain(|c| c.column != column);
+        self.painters.push(CellPainter {
+            column,
+            paint: Arc::new(painter),
+        });
+        self
+    }
+
     /// Returns the columns, left to right.
     ///
     /// # Returns
@@ -1912,7 +2027,8 @@ impl TableView {
 
     /// Removes a column.  If the table was sorted by it the sort is forgotten (the rows stay in
     /// the order they are in), and if it was sorted by a later column that column's number moves
-    /// down by one.
+    /// down by one.  A [`cell_painter`](TableView::cell_painter) likewise goes with its column:
+    /// it is dropped with a removed column and moves down with a later one.
     ///
     /// # Arguments
     ///
@@ -1933,6 +2049,14 @@ impl TableView {
             Some((c, asc)) if c > index => Some((c - 1, asc)),
             other => other,
         };
+        self.painters.retain(|c| c.column != index);
+
+        for painter in &mut self.painters {
+            if painter.column > index {
+                painter.column -= 1;
+            }
+        }
+
         self.request_arrange_parts();
 
         Some(removed)
