@@ -624,7 +624,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 270 | ✅ [#263](https://github.com/KenSuenobu/rust-pushrod/issues/263) | 4.6 · `extra-widgets` | ? | S | Check list |
 | 271 | ✅ [#264](https://github.com/KenSuenobu/rust-pushrod/issues/264) | 4.7 · `extra-widgets` | ? | M | Editable list (add, remove, reorder) |
 | 272 | ✅ [#265](https://github.com/KenSuenobu/rust-pushrod/issues/265) | 5.2 · `extra-widgets` | ? | S | Accordion (one section open at a time) |
-| 273 | ⬜ [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) | 5.3 · `extra-widgets` | ? | M | Sidebar (navigation list) |
+| 273 | ✅ [#266](https://github.com/KenSuenobu/rust-pushrod/issues/266) | 5.3 · `extra-widgets` | ? | M | Sidebar (navigation list) |
 | 274 | ⬜ [#267](https://github.com/KenSuenobu/rust-pushrod/issues/267) | 6.1 · `extra-widgets` | ? | S | Input dialog (ask for one value) |
 | 275 | ⬜ [#268](https://github.com/KenSuenobu/rust-pushrod/issues/268) | 6.2 · `extra-widgets` | ? | S | Progress dialog |
 | 276 | ⬜ [#269](https://github.com/KenSuenobu/rust-pushrod/issues/269) | 6.3 · `extra-widgets` | ? | M | Task dialog (alert with details and options) |

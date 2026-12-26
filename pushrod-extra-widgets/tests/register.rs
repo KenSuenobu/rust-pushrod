@@ -41,6 +41,7 @@ use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
+use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::time_field::{DateTimeField, Time, TimeField};
 use pushrod_extra_widgets::token_field::TokenField;
@@ -164,6 +165,7 @@ fn register_adds_every_extra_widget() {
             "extra.range_slider",
             "extra.rich_text_view",
             "extra.segmented_control",
+            "extra.sidebar",
             "extra.split_button",
             "extra.stepper",
             "extra.time_field",
@@ -1092,5 +1094,35 @@ fn a_registered_editable_list_takes_its_items_and_unique() {
             .default_event("extra.editable_list")
             .map(|e| e.name),
         Some("ItemsChanged")
+    );
+}
+
+#[test]
+fn a_registered_sidebar_takes_its_items_selection_and_filter() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.sidebar",
+            &Properties::new()
+                .with_text("items", "# System\nStorage\nUpdates\t3")
+                .with_int("selected", 1)
+                .with_bool("filter", true),
+        )
+        .unwrap();
+    let sidebar = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<Sidebar>()
+        .unwrap();
+
+    assert_eq!(sidebar.selected(), Some(1));
+    assert!(sidebar.properties().iter().any(|property| {
+        property.name == "items"
+            && property.value == PropertyValue::Text("# System\nStorage\nUpdates\t3".into())
+    }));
+    assert_eq!(
+        registry.default_event("extra.sidebar").map(|e| e.name),
+        Some("SelectionChanged")
     );
 }

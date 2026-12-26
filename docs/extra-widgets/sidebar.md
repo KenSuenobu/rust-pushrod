@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Headings, icons, and counts
-- [ ] Bound to a stack layout
-- [ ] Keyboard navigation
-- [ ] Registered as `extra.sidebar` with a page in the Pushrod Showcase (1.2)
+- [x] Headings, icons, and counts
+- [x] Bound to a stack layout
+- [x] Keyboard navigation
+- [x] Registered as `extra.sidebar` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

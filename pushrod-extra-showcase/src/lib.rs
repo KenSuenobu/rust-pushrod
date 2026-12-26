@@ -62,6 +62,7 @@ use pushrod_extra_widgets::property_grid::{
 use pushrod_extra_widgets::range_slider::RangeChanged;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
+use pushrod_extra_widgets::sidebar::SelectionChanged;
 use pushrod_extra_widgets::token_field::TokensChanged;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_extra_widgets::tree_view::{
@@ -145,6 +146,13 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("SegmentToggled", toggled.id, None);
 
         entry.payload = format!("index: {}, on: {}", toggled.index, toggled.on);
+        event_log::record(state, ui, entry, false);
+    });
+
+    engine.on_custom::<SelectionChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("SelectionChanged", changed.id, None);
+
+        entry.payload = format!("index: {}", changed.index);
         event_log::record(state, ui, entry, false);
     });
 

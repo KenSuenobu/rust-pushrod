@@ -37,6 +37,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#55] `pushrod-extra-widgets` has a `TreeView`: items inside items [kenji]
 - [#264] `pushrod-extra-widgets` has an `EditableList` with add and remove buttons [kenji]
 - [#265] `pushrod-extra-widgets` has an `Accordion` of collapsible sections [kenji]
+- [#266] `pushrod-extra-widgets` has a `Sidebar` that switches the pages of a stack [kenji]
 
 ### Changed
 

@@ -37,6 +37,7 @@ pub mod property_grid;
 pub mod range_slider;
 pub mod rich_text_view;
 pub mod segmented_control;
+pub mod sidebar;
 pub mod stepper;
 pub mod time_field;
 pub mod token_field;
@@ -83,6 +84,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(check_list::CheckListPage);
     registry.register(editable_list::EditableListPage);
     registry.register(accordion::AccordionPage);
+    registry.register(sidebar::SidebarPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

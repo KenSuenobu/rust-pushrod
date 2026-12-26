@@ -73,6 +73,7 @@
 //! | [`RangeSlider`] | `extra.range_slider` | [`range_slider`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
+//! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`Stepper`] | `extra.stepper` | [`stepper`] |
 //! | [`TimeField`] | `extra.time_field` | [`time_field`] |
@@ -115,6 +116,7 @@ pub mod property_grid;
 pub mod range_slider;
 pub mod rich_text_view;
 pub mod segmented_control;
+pub mod sidebar;
 pub mod stepper;
 pub mod time_field;
 pub mod token_field;
@@ -143,6 +145,7 @@ pub use property_grid::PropertyGrid;
 pub use range_slider::RangeSlider;
 pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
+pub use sidebar::Sidebar;
 pub use stepper::Stepper;
 pub use time_field::{DateTimeField, TimeField};
 pub use token_field::TokenField;
@@ -201,6 +204,7 @@ use tree_view::VecTree;
 /// | `extra.range_slider` | [`RangeSlider::new`] | `min` (float, default 0), `max` (float, default 100), `low` (float, default `min`), `high` (float, default `max`), `step` (float, default 0: no snapping), `min_gap` (float, default 0), `ticks` (float, default 0: none), `show_value` (bool, default `false`) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
+/// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
 /// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
@@ -234,6 +238,21 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(Box::new(accordion))
+    });
+    registry.register_with_events("extra.sidebar", sidebar::SIDEBAR_EVENTS, |p| {
+        let mut sidebar = Sidebar::new([]);
+
+        if let Some(items) = p.get_text("items") {
+            sidebar.set_property("items", &PropertyValue::Text(items.to_string()))?;
+        }
+
+        if let Some(selected) = p.get_int("selected").filter(|&selected| selected >= 0) {
+            sidebar.set_property("selected", &PropertyValue::Int(selected))?;
+        }
+
+        let filter = p.get_bool("filter").unwrap_or(false);
+
+        Ok(Box::new(sidebar.filter_field(filter)))
     });
     registry.register_with_events("extra.calendar", calendar::CALENDAR_EVENTS, |p| {
         let mut calendar = Calendar::new();
