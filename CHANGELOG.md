@@ -26,6 +26,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#260] `pushrod-extra-widgets` has a `Calendar` for a day or a range [kenji]
 - [#91] `pushrod-extra-widgets` has a `DatePicker`: a date field and calendar [kenji]
 - [#91] `TextField::select` selects part of a field's text from code [kenji]
+- [#261] `pushrod-extra-widgets` has a `TimeField` and a `DateTimeField` [kenji]
+
+### Changed
+
+- [#261] A composite hears a composite part's change made in `sync_parts`; ignore it if unwanted [kenji]
 
 ### Fixed
 

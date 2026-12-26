@@ -248,6 +248,113 @@ impl Composite for Echo {
     }
 }
 
+/// A composite that announces its own change while its parts are synced.
+struct Late {
+    core: WidgetCore,
+    parts: PartList,
+}
+
+impl Widget for Late {
+    fn core(&self) -> &WidgetCore {
+        &self.core
+    }
+
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.core
+    }
+
+    fn paint(&self, _p: &mut dyn Painter) {}
+
+    fn as_composite(&self) -> Option<&dyn Composite> {
+        Some(self)
+    }
+
+    fn as_composite_mut(&mut self) -> Option<&mut dyn Composite> {
+        Some(self)
+    }
+}
+
+impl Composite for Late {
+    fn build(&mut self, _parts: &mut PartsBuilder) {}
+
+    fn part_list(&self) -> &PartList {
+        &self.parts
+    }
+
+    fn part_list_mut(&mut self) -> &mut PartList {
+        &mut self.parts
+    }
+
+    fn sync_parts(&mut self, _cache: &mut WidgetCache, ctx: &mut EventCtx) {
+        ctx.emit(Event::ValueChanged { id: self.get_id() });
+    }
+}
+
+/// An `Outer` whose part is a `Late`.
+struct LateOwner(Outer);
+
+impl Widget for LateOwner {
+    fn core(&self) -> &WidgetCore {
+        &self.0.core
+    }
+
+    fn core_mut(&mut self) -> &mut WidgetCore {
+        &mut self.0.core
+    }
+
+    fn paint(&self, _p: &mut dyn Painter) {}
+
+    fn as_composite(&self) -> Option<&dyn Composite> {
+        Some(self)
+    }
+
+    fn as_composite_mut(&mut self) -> Option<&mut dyn Composite> {
+        Some(self)
+    }
+}
+
+impl Composite for LateOwner {
+    fn build(&mut self, parts: &mut PartsBuilder) {
+        parts.add(
+            "late",
+            Late {
+                core: WidgetCore::new(point(0, 0), size(5, 5)),
+                parts: PartList::new(),
+            },
+        );
+    }
+
+    fn part_list(&self) -> &PartList {
+        &self.0.parts
+    }
+
+    fn part_list_mut(&mut self) -> &mut PartList {
+        &mut self.0.parts
+    }
+
+    fn handle_part_event(&mut self, part: WidgetId, event: &Event, ctx: &mut EventCtx) {
+        self.0.handle_part_event(part, event, ctx);
+    }
+}
+
+#[test]
+fn a_change_announced_while_syncing_reaches_the_owning_composite() {
+    let mut cache = cache();
+    let owner = cache.add(Box::new(LateOwner(Outer {
+        core: WidgetCore::new(point(0, 0), size(10, 10)),
+        parts: PartList::new(),
+    })));
+    let late = cache.part(owner, "late").unwrap();
+
+    cache.take_pending_events();
+    cache.arrange_parts(late).unwrap();
+
+    let events = cache.take_pending_events();
+
+    assert!(matches!(events[0], Event::ValueChanged { id } if id == late));
+    assert!(matches!(events[1], Event::Activated { id } if id == owner));
+}
+
 fn cache() -> WidgetCache {
     let mut cache = WidgetCache::new();
 

@@ -53,6 +53,7 @@
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
+//! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
@@ -66,6 +67,7 @@
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`Stepper`] | `extra.stepper` | [`stepper`] |
+//! | [`TimeField`] | `extra.time_field` | [`time_field`] |
 //! | [`ToolPalette`] | `extra.tool_palette` | [`tool_palette`] |
 
 #![warn(
@@ -98,6 +100,7 @@ pub mod range_slider;
 pub mod rich_text_view;
 pub mod segmented_control;
 pub mod stepper;
+pub mod time_field;
 pub mod tool_palette;
 
 pub use breadcrumb_bar::BreadcrumbBar;
@@ -117,6 +120,7 @@ pub use range_slider::RangeSlider;
 pub use rich_text_view::RichTextView;
 pub use segmented_control::SegmentedControl;
 pub use stepper::Stepper;
+pub use time_field::{DateTimeField, TimeField};
 pub use tool_palette::ToolPalette;
 
 use canvas_view::CanvasGrid;
@@ -125,7 +129,7 @@ use level_indicator::{LevelStyle, TextPlacement};
 use pushrod::action::Actions;
 use pushrod::error::Error;
 use pushrod::geometry::size;
-use pushrod::registry::{PropertyValue, WidgetRegistry};
+use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
@@ -145,6 +149,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
+/// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
@@ -158,6 +163,7 @@ use tool_palette::{ToolLayout, ToolMode};
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
+/// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
 /// | `extra.tool_palette` | [`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 ///
 /// # Arguments
@@ -187,6 +193,14 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(picker))
     });
+    registry.register_with_events("extra.time_field", time_field::TIME_FIELD_EVENTS, |p| {
+        configured(Box::new(TimeField::new()), p)
+    });
+    registry.register_with_events(
+        "extra.date_time_field",
+        time_field::TIME_FIELD_EVENTS,
+        |p| configured(Box::new(DateTimeField::new()), p),
+    );
     registry.register_with_events("extra.canvas_view", canvas_view::CANVAS_VIEW_EVENTS, |p| {
         let pixels = |name: &str, default: u32| {
             p.get_int(name)
@@ -448,4 +462,23 @@ pub fn register(registry: &mut WidgetRegistry) {
             ))
         },
     );
+}
+
+/// Sets a new time or date-time field's properties from the ones a form gives.
+fn configured(mut widget: Box<dyn Widget>, p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    for name in time_field::TIME_PROPERTY_NAMES {
+        let value = match name {
+            "seconds" => p.get_bool(name).map(PropertyValue::Bool),
+            "step" => p.get_int(name).map(PropertyValue::Int),
+            _ => p
+                .get_text(name)
+                .map(|text| PropertyValue::Text(text.to_string())),
+        };
+
+        if let Some(value) = value {
+            widget.set_property(name, &value)?;
+        }
+    }
+
+    Ok(widget)
 }
