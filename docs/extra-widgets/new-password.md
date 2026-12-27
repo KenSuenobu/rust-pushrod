@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Strength meter and rule messages
-- [ ] Match check and show/hide
-- [ ] Acceptable state bindable to OK
-- [ ] Registered as `extra.new_password` with a page in the Pushrod Showcase (1.2)
+- [x] Strength meter and rule messages
+- [x] Match check and show/hide
+- [x] Acceptable state bindable to OK
+- [x] Registered as `extra.new_password` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

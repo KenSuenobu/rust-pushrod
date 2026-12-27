@@ -55,6 +55,7 @@ use pushrod_extra_widgets::font_chooser::FontChanged;
 use pushrod_extra_widgets::image_well::ImageChanged;
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
+use pushrod_extra_widgets::new_password::PasswordChanged;
 use pushrod_extra_widgets::path_field::PathChanged;
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
 use pushrod_extra_widgets::property_grid::{
@@ -324,6 +325,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
                 .combo
                 .map_or_else(|| "none".to_string(), |combo| shortcut_label(&combo))
         );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PasswordChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("PasswordChanged", changed.id, None);
+
+        entry.payload = format!("acceptable: {}", changed.acceptable);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<TokensChanged, _>(|state, ui, _source, changed| {

@@ -641,7 +641,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 283 | ✅ [#270](https://github.com/KenSuenobu/rust-pushrod/issues/270) | 2.7 · `extra-widgets` | ? | M | Ruler |
 | 284 | ✅ [#271](https://github.com/KenSuenobu/rust-pushrod/issues/271) | 2.8 · `extra-widgets` | ? | M | Shortcut field (key combination recorder) |
 | 285 | ✅ [#272](https://github.com/KenSuenobu/rust-pushrod/issues/272) | 3.7 · `extra-widgets` | ? | M | Image well |
-| 286 | ⬜ [#273](https://github.com/KenSuenobu/rust-pushrod/issues/273) | 3.8 · `extra-widgets` | ? | M | New password (enter, confirm, strength) |
+| 286 | ✅ [#273](https://github.com/KenSuenobu/rust-pushrod/issues/273) | 3.8 · `extra-widgets` | ? | M | New password (enter, confirm, strength) |
 | 287 | ⬜ [#274](https://github.com/KenSuenobu/rust-pushrod/issues/274) | 3.9 · `extra-widgets` | ? | M | Character picker |
 | 288 | ⬜ [#45](https://github.com/KenSuenobu/rust-pushrod/issues/45) | 4.2 · `extra-widgets` | ? | M | Column browser |
 | 289 | ⬜ [#275](https://github.com/KenSuenobu/rust-pushrod/issues/275) | 4.3 · `extra-widgets` | ? | L | Icon grid view |

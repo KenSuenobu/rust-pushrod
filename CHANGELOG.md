@@ -23,6 +23,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#270] `pushrod-extra-widgets` has a `Ruler` with draggable markers [kenji]
 - [#271] `pushrod-extra-widgets` has a `ShortcutField` that records key combos [kenji]
 - [#271] `Widget::captures_shortcuts` lets a widget receive shortcut presses [kenji]
+- [#273] `pushrod-extra-widgets` has a `NewPassword` widget [kenji]
+- [#273] `TextField::set_revealed` shows or hides a password field [kenji]
 
 ## [1.1.2] - 2026-12-26
 

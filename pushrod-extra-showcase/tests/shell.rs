@@ -25,6 +25,7 @@
 use std::time::{Duration, Instant};
 
 use pushrod::backend::headless::HeadlessBackend;
+use pushrod::composite::Composite;
 use pushrod::composite::TypedParts;
 use pushrod::engine::Engine;
 use pushrod::geometry::{Point, point, size};
@@ -47,6 +48,7 @@ use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
+use pushrod_extra_widgets::new_password::NewPassword;
 use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::Popover;
@@ -2323,5 +2325,52 @@ fn the_shortcut_field_page_rejects_opens_combination_and_reports_a_free_one() {
         log(&state)
             .iter()
             .any(|line| line.contains("ShortcutChanged"))
+    );
+}
+
+#[test]
+fn the_new_password_page_enables_ok_when_both_fields_match() {
+    let (mut engine, mut state) = start_on("New Password");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let fields = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<NewPassword>(id).is_some())
+        .unwrap();
+    let ok = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Button>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+
+    assert!(!engine.widgets().get(ok).unwrap().is_enabled());
+
+    for name in ["password", "confirm"] {
+        let part = engine
+            .widgets()
+            .get_as::<NewPassword>(fields)
+            .and_then(|fields| fields.part(name))
+            .unwrap();
+        let origin = engine.widgets().absolute_origin(part);
+
+        click_at(&mut engine, &mut state, point(origin.x + 8, origin.y + 12));
+        engine.dispatch(InputEvent::Text("correct horse".to_string()), &mut state);
+
+        for _ in 0..3 {
+            engine
+                .widgets()
+                .draw_loop(&mut HeadlessBackend::new(size(1024, 700)));
+            engine.advance(Instant::now(), &mut state);
+        }
+    }
+
+    assert!(engine.widgets().get(ok).unwrap().is_enabled());
+    assert_eq!(text(&mut engine, status), "The password can be used.");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("PasswordChanged"))
     );
 }
