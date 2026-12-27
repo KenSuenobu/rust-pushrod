@@ -216,6 +216,14 @@ pub enum InputEvent {
         /// The dropped files, in the order the system reported them.
         paths: Vec<std::path::PathBuf>,
     },
+    /// Files dragged from the operating system are over the window, or have left it.  A backend
+    /// sends it each time the drag moves; the engine reports the drop target under it with
+    /// [`EngineEvent::FilesHovered`](crate::event::EngineEvent::FilesHovered).  The `SDL3`
+    /// backend sends it; `SDL2` doesn't report a drag before the drop.
+    FilesHovered {
+        /// Where the drag is, in window coordinates, or `None` when it left without a drop.
+        position: Option<Point>,
+    },
     /// A key went down (or repeated).
     KeyDown {
         /// The key.
@@ -378,6 +386,7 @@ impl InputEvent {
             | InputEvent::AccessAction { .. }
             | InputEvent::ModifiersChanged(_)
             | InputEvent::FilesDropped { .. }
+            | InputEvent::FilesHovered { .. }
             | InputEvent::RenderTargetsReset
             | InputEvent::RenderDeviceReset
             | InputEvent::PreferencesChanged(_) => None,

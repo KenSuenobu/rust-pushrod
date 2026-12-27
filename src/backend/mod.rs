@@ -542,6 +542,19 @@ pub trait Backend {
     /// * `text` - The text to store.
     fn set_clipboard_text(&mut self, text: &str);
 
+    /// Reads a picture from the clipboard, as the bytes of an image file (PNG, BMP, or JPEG).
+    ///
+    /// Like [`Backend::clipboard_text`], the engine calls this only to answer a paste a `Widget`
+    /// asked for, with [`EventCtx::request_image_paste`](crate::event::EventCtx::request_image_paste).
+    /// The default is `None`, for a backend whose clipboard carries only text.
+    ///
+    /// # Returns
+    ///
+    /// The image file's bytes, or `None` if the clipboard holds no picture.
+    fn clipboard_image(&mut self) -> Option<Vec<u8>> {
+        None
+    }
+
     /// Returns how many times [`Backend::set_clipboard_text`] has stored text.  Compare two
     /// answers to learn whether anything was copied in between, even text the clipboard already
     /// held, which reading the clipboard can't show.  The default is always `0`, for a backend

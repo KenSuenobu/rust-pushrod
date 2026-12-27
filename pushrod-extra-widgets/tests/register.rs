@@ -167,6 +167,7 @@ fn register_adds_every_extra_widget() {
             "extra.editable_list",
             "extra.font_button",
             "extra.font_chooser",
+            "extra.image_well",
             "extra.input_dialog",
             "extra.level_indicator",
             "extra.log_view",
@@ -1316,6 +1317,32 @@ fn a_registered_recent_files_menu_takes_its_maximum() {
             .default_event("extra.recent_files_menu")
             .map(|e| e.name),
         Some("RecentChosen")
+    );
+}
+
+#[test]
+fn a_registered_image_well_takes_its_image_and_crop() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.image_well",
+            &Properties::new()
+                .with_text("image", "avatar.png")
+                .with_bool("square_crop", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let well = widget
+        .downcast_ref::<pushrod_extra_widgets::ImageWell>()
+        .unwrap();
+
+    assert_eq!(well.get_image(), Some("avatar.png"));
+    assert_eq!(
+        registry.default_event("extra.image_well").map(|e| e.name),
+        Some("ImageChanged")
     );
 }
 

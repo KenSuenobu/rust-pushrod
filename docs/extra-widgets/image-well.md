@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Drop, choose, and clear; paste of a file path on SDL2 and of image data on SDL3
-- [ ] Drop feedback outline
-- [ ] Optional square crop
-- [ ] Registered as `extra.image_well` with a page in the Pushrod Showcase (1.2)
+- [x] Drop, choose, and clear; paste of a file path on SDL2 and of image data on SDL3
+- [x] Drop feedback outline
+- [x] Optional square crop
+- [x] Registered as `extra.image_well` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 
