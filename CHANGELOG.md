@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-26
+
 ### Added
 
 - [#477] `pushrod-extra-widgets` has a `ToastHost`: brief corner messages [kenji]
