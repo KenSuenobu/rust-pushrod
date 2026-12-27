@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Records combinations with modifiers
-- [ ] Escape cancels, Backspace clears
-- [ ] Conflicts reported inline
-- [ ] Registered as `extra.shortcut_field` with a page in the Pushrod Showcase (1.2)
+- [x] Records combinations with modifiers
+- [x] Escape cancels, Backspace clears
+- [x] Conflicts reported inline
+- [x] Registered as `extra.shortcut_field` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

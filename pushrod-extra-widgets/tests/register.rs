@@ -17,11 +17,13 @@
 //! `extra.` type names, replaces no standard widget, and leaves forms of standard widgets loading
 //! as before, and that a form mixing standard and extra widgets loads.
 
+use pushrod::action::Shortcut;
 use pushrod::color::Color;
 use pushrod::composite::Composite;
 use pushrod::engine::Engine;
 use pushrod::form::{FormFile, FormValue, FormWriter, ObjectRecord, Property};
 use pushrod::geometry::size;
+use pushrod::input::{Key, Modifiers};
 use pushrod::properties::Property as LiveProperty;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
@@ -45,6 +47,7 @@ use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::ruler::{Ruler, RulerUnit};
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
+use pushrod_extra_widgets::shortcut_field::ShortcutField;
 use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
@@ -176,6 +179,7 @@ fn register_adds_every_extra_widget() {
             "extra.rich_text_view",
             "extra.ruler",
             "extra.segmented_control",
+            "extra.shortcut_field",
             "extra.sidebar",
             "extra.sparkline",
             "extra.split_button",
@@ -1338,5 +1342,44 @@ fn a_registered_ruler_takes_its_orientation_unit_and_markers() {
     assert_eq!(
         registry.default_event("extra.ruler").map(|e| e.name),
         Some("MarkerMoved")
+    );
+}
+
+#[test]
+fn a_registered_shortcut_field_takes_its_value() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.shortcut_field",
+            &Properties::new().with_text("value", "Ctrl+Shift+S"),
+        )
+        .unwrap();
+    let field = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<ShortcutField>()
+        .unwrap();
+
+    assert_eq!(
+        field.get_value(),
+        Some(Shortcut::new(
+            Key::Char('s'),
+            Modifiers::CTRL | Modifiers::SHIFT
+        ))
+    );
+    assert!(
+        registry
+            .create(
+                "extra.shortcut_field",
+                &Properties::new().with_text("value", "Hyper+S")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.shortcut_field")
+            .map(|e| e.name),
+        Some("ShortcutChanged")
     );
 }

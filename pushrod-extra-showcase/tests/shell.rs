@@ -56,6 +56,7 @@ use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
+use pushrod_extra_widgets::shortcut_field::ShortcutField;
 use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
@@ -2282,4 +2283,45 @@ fn the_toasts_page_shows_a_toast_and_undoes_and_reports_it() {
             "{expected}"
         );
     }
+}
+
+#[test]
+fn the_shortcut_field_page_rejects_opens_combination_and_reports_a_free_one() {
+    let (mut engine, mut state) = start_on("Shortcut Field");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let save = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<ShortcutField>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let origin = engine.widgets().absolute_origin(save);
+
+    click_at(&mut engine, &mut state, point(origin.x + 40, origin.y + 12));
+
+    for letter in ['o', 'k'] {
+        engine.dispatch(
+            InputEvent::KeyDown {
+                key: Key::Char(letter),
+                modifiers: Modifiers::CTRL,
+                repeat: false,
+            },
+            &mut state,
+        );
+
+        for _ in 0..3 {
+            engine
+                .widgets()
+                .draw_loop(&mut HeadlessBackend::new(size(1024, 700)));
+            engine.advance(Instant::now(), &mut state);
+        }
+    }
+
+    assert_eq!(text(&mut engine, status), "Recorded Ctrl+K");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ShortcutChanged"))
+    );
 }

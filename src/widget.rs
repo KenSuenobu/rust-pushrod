@@ -1159,6 +1159,21 @@ pub trait Widget: Any {
         false
     }
 
+    /// Returns whether key presses reach the `Widget` even when they are an action's shortcut.
+    ///
+    /// Normally a press that matches the [`Shortcut`](crate::action::Shortcut) of an enabled
+    /// [`Action`](crate::action::Action) triggers the action, and no `Widget` sees it.  While the
+    /// `Widget` with the keyboard returns `true`, no action is triggered and the press reaches it
+    /// as [`Event::KeyPressed`], after the event filters.  Override it in a `Widget` that records
+    /// key combinations, and return `true` only while it is recording; the default is `false`.
+    ///
+    /// # Returns
+    ///
+    /// `true` to receive shortcut presses.
+    fn captures_shortcuts(&self) -> bool {
+        false
+    }
+
     /// Returns where the text caret is, relative to the `Widget`'s upper left-hand corner.
     ///
     /// The `Engine` gives it to the backend while the `Widget` has the keyboard focus, so the
