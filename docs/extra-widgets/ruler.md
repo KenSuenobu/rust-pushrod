@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Units, origin, and zoom
-- [ ] Follows an attached container's scroll
-- [ ] Pointer tracking line and draggable markers
-- [ ] Registered as `extra.ruler` with a page in the Pushrod Showcase (1.2)
+- [x] Units, origin, and zoom
+- [x] Follows an attached container's scroll
+- [x] Pointer tracking line and draggable markers
+- [x] Registered as `extra.ruler` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

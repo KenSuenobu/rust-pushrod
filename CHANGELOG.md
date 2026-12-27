@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#270] `pushrod-extra-widgets` has a `Ruler` with draggable markers [kenji]
+
 ## [1.1.2] - 2026-12-26
 
 ### Added

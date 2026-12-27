@@ -61,6 +61,7 @@ use pushrod_extra_widgets::property_grid::{
 };
 use pushrod_extra_widgets::range_slider::RangeChanged;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
+use pushrod_extra_widgets::ruler::{MarkerMoved, RulerCallbacks};
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
 use pushrod_extra_widgets::sidebar::SelectionChanged;
 use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
@@ -263,6 +264,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         entry.payload = format!("low: {}, high: {}", changed.low, changed.high);
         event_log::record(state, ui, entry, false);
     });
+    engine.on_custom::<MarkerMoved, _>(|state, ui, _source, moved| {
+        let mut entry = logged("MarkerMoved", moved.id, None);
+
+        entry.payload = format!("index: {}, position: {:.2}", moved.index, moved.position);
+        event_log::record(state, ui, entry, false);
+    });
     engine.on_custom::<DateSelected, _>(|state, ui, _source, selected| {
         let mut entry = logged("DateSelected", selected.id, None);
 
@@ -367,6 +374,8 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         }
     });
 
+    // The Ruler page's rulers follow its canvas.
+    engine.install_rulers();
     add_command_palette(engine);
     add_toasts(engine);
 
