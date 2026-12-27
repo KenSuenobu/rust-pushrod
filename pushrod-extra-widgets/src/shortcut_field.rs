@@ -822,7 +822,10 @@ impl Widget for ShortcutField {
             } if ctx.phase() == EventPhase::Target => {
                 return self.key(*key, *modifiers, *repeat, ctx);
             }
-            Event::KeyReleased { modifiers, .. } if self.recording => self.hold(*modifiers),
+            // Letting go of a rejected combination leaves its message up.
+            Event::KeyReleased { modifiers, .. } if self.recording && self.rejected.is_none() => {
+                self.hold(*modifiers);
+            }
             _ => {}
         }
 

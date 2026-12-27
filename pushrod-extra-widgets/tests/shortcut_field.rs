@@ -223,6 +223,17 @@ fn a_combination_in_use_is_rejected_inline_and_runs_no_action() {
     assert_eq!(fixture.field().accessibility().description, "Used by Open");
     assert_eq!((fixture.log.changes.len(), fixture.log.opened), (0, 0));
 
+    // Letting go of the keys, the letter first, leaves the message up.
+    fixture.send(InputEvent::KeyUp {
+        key: Key::Char('o'),
+        modifiers: Modifiers::CTRL,
+    });
+    fixture.send(InputEvent::KeyUp {
+        key: Key::Other(0x4000_00e0),
+        modifiers: Modifiers::empty(),
+    });
+    assert_eq!(fixture.drawn().0, ["Ctrl+O", "Used by Open"]);
+
     // It goes on recording, so the next one is taken.
     fixture.press(Key::Char('k'), Modifiers::CTRL);
     assert_eq!(fixture.log.changes, [Some(ctrl('k'))]);
