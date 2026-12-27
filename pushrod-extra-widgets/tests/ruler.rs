@@ -293,6 +293,19 @@ fn a_marker_stops_at_the_ends() {
 }
 
 #[test]
+fn a_marker_past_either_end_cannot_be_grabbed() {
+    let mut f = Fixture::scrolling(&[-3.0, 402.0]);
+
+    for x in [41, 438] {
+        f.press(x, 30);
+        f.move_to(200, 30);
+        f.release(200, 30);
+    }
+
+    assert!(f.log.is_empty());
+}
+
+#[test]
 fn a_press_away_from_the_markers_moves_nothing() {
     let mut f = Fixture::scrolling(&[60.0]);
 
@@ -415,6 +428,26 @@ fn a_canvas_views_zoom_and_scroll_are_followed() {
 
     assert_eq!(f.ruler(top).get_scale(), 2.0);
     assert_eq!(f.ruler(top).get_offset(), 100.0);
+}
+
+#[test]
+fn a_canvas_views_frame_is_allowed_for() {
+    let mut f = Fixture::new(
+        CanvasView::new(size(900, 700)).at(40, 34).size(400, 104),
+        &[60.0],
+    );
+    let (top, side) = (f.top, f.side);
+
+    // The content starts 1 pixel inside the canvas, so its point 100 is 101 pixels along.
+    assert!(filled(f.ruler(top), Rect::new(101, 12, 1, 10)));
+    assert!(filled(f.ruler(side), Rect::new(18, 101, 10, 1)));
+
+    // A marker dragged to window x 151 is at point 110 of the content.
+    f.press(101, 30);
+    f.move_to(151, 30);
+    f.release(151, 30);
+
+    assert_eq!(f.log, [(0, 110.0)]);
 }
 
 #[test]

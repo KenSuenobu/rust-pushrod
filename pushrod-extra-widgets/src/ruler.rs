@@ -36,6 +36,9 @@
 //! - [`scale`](Ruler::scale) is the zoom factor of what is measured;
 //! - [`offset`](Ruler::set_offset) is how far it is scrolled, in zoomed pixels.
 //!
+//! A ruler that follows a [`CanvasView`] adds the width of the canvas's frame, so that its ticks
+//! line up with the content drawn inside it.
+//!
 //! # Following a view
 //!
 //! Give the ruler the view it measures with [`view`](Ruler::view), line it up with the view (a
@@ -112,7 +115,7 @@ use pushrod::registry::{EventInfo, PayloadField, PropertyValue};
 use pushrod::widget::{Behavior, Widget, WidgetCore, WidgetId};
 use pushrod_widgets::container::Container;
 
-use crate::canvas_view::{CanvasView, ViewChanged};
+use crate::canvas_view::{BORDER, CanvasView, ViewChanged};
 
 /// The length of a horizontal or vertical ruler when it is made.
 const LENGTH: u32 = 400;
@@ -357,6 +360,8 @@ fn follow<S>(ui: &mut Ui<S>, id: WidgetId, pointer: Option<Point>) {
         return;
     };
     let across = ruler.orientation;
+    // A canvas draws its content inside its frame.
+    let inset = ui.get::<CanvasView>(view).map_or(0, |_| BORDER);
     let scrolled = ui
         .get::<CanvasView>(view)
         .map(|canvas| (canvas.offset(), Some(f64::from(canvas.get_zoom()))))
@@ -395,6 +400,7 @@ fn follow<S>(ui: &mut Ui<S>, id: WidgetId, pointer: Option<Point>) {
         }
     }
 
+    ruler.set_inset(f64::from(inset));
     ruler.set_pointer(line);
     ruler.guide_length = length.unwrap_or(GUIDE_LENGTH);
 }
@@ -480,6 +486,8 @@ pub struct Ruler {
     scale: f64,
     /// How far the view is scrolled, in zoomed pixels.
     offset: f64,
+    /// How far inside the view's edge its content starts, in pixels.
+    inset: f64,
     /// The markers, in units.
     markers: Vec<f64>,
     /// The view that is followed.
@@ -516,6 +524,7 @@ impl Ruler {
             zero: 0.0,
             scale: 1.0,
             offset: 0.0,
+            inset: 0.0,
             markers: Vec::new(),
             view: None,
             pointer: None,
@@ -776,6 +785,7 @@ impl Ruler {
     pub fn set_view(&mut self, view: Option<WidgetId>) {
         self.view = view;
         self.set_pointer(None);
+        self.set_inset(0.0);
         self.guide_length = GUIDE_LENGTH;
     }
 
@@ -792,6 +802,14 @@ impl Ruler {
     fn changed(&mut self) {
         self.set_invalidated(true);
         self.request_arrange_parts();
+    }
+
+    /// Sets how far inside the view's edge its content starts.
+    fn set_inset(&mut self, pixels: f64) {
+        if pixels != self.inset {
+            self.inset = pixels;
+            self.changed();
+        }
     }
 
     /// Moves or hides the pointer line.
@@ -820,12 +838,14 @@ impl Ruler {
 
     /// Returns how many pixels from the start a position in units is.
     fn pixel_of(&self, position: f64) -> i32 {
-        (position * self.pixels_per_unit() + self.zero * self.scale - self.offset).round() as i32
+        (position * self.pixels_per_unit() + self.zero * self.scale - self.offset + self.inset)
+            .round() as i32
     }
 
     /// Returns the position in units a number of pixels from the start.
     fn position_at(&self, pixel: i32) -> f64 {
-        (f64::from(pixel) - self.zero * self.scale + self.offset) / self.pixels_per_unit()
+        (f64::from(pixel) - self.inset - self.zero * self.scale + self.offset)
+            / self.pixels_per_unit()
     }
 
     /// Returns the units from one number to the next (1, 2, or 5 times a power of ten), and how
@@ -874,12 +894,10 @@ impl Ruler {
     fn marker_at(&self, pixel: i32) -> Option<usize> {
         (0..self.markers.len())
             .rev()
-            .map(|index| {
-                (
-                    index,
-                    self.pixel_of(self.markers[index]).saturating_sub(pixel),
-                )
-            })
+            .map(|index| (index, self.pixel_of(self.markers[index])))
+            // A marker that isn't drawn can't be grabbed.
+            .filter(|&(_, at)| at >= 0 && at < self.length())
+            .map(|(index, at)| (index, at.saturating_sub(pixel)))
             .filter(|(_, distance)| distance.unsigned_abs() <= GRAB as u32)
             .min_by_key(|(_, distance)| distance.unsigned_abs())
             .map(|(index, _)| index)

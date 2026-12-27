@@ -80,7 +80,7 @@ The numbers step by 1, 2, or 5 times a power of ten, so they stay readable at an
 After `engine.install_rulers()`, every ruler with a view shows a line where the pointer is over that view. It also takes:
 
 - the scroll offset of a `Container`;
-- the scroll offset and zoom of a [`CanvasView`](canvas-view.md).
+- the scroll offset and zoom of a [`CanvasView`](canvas-view.md), allowing for its 1-pixel frame so that the ticks line up with the content.
 
 It reads them when the view reports a change and when the pointer moves. For any other view, call `set_offset` and `set_scale` yourself.
 
