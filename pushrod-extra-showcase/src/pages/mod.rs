@@ -28,6 +28,7 @@ pub mod drag_value;
 pub mod drawer;
 pub mod editable_list;
 pub mod font_chooser;
+pub mod image_well;
 pub mod input_dialog;
 pub mod level_indicator;
 pub mod log_view;
@@ -96,6 +97,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(color_picker::ColorPickerPage);
     registry.register(font_chooser::FontChooserPage::default());
     registry.register(path_field::PathFieldPage);
+    registry.register(image_well::ImageWellPage);
     registry.register(token_field::TokenFieldPage);
     registry.register(tree_view::TreeViewPage);
     registry.register(check_list::CheckListPage);

@@ -48,6 +48,7 @@ use sdl3::image::SaveSurface;
 use sdl3::keyboard::{TextInputOptions, TextInputType, TextInputUtil};
 use sdl3::pixels::PixelFormat;
 use sdl3::render::{BlendMode, Canvas, create_renderer};
+use sdl3::sys::clipboard::{SDL_GetClipboardData, SDL_HasClipboardData};
 use sdl3::sys::locale::SDL_GetPreferredLocales;
 use sdl3::sys::render::SDL_SetRenderVSync;
 use sdl3::sys::stdinc::SDL_free;
@@ -1481,6 +1482,14 @@ impl Backend for Sdl3Backend {
             .filter(|t| !t.is_empty())
     }
 
+    fn clipboard_image(&mut self) -> Option<Vec<u8>> {
+        // The formats `SDL3_image` reads that systems put on a clipboard: macOS, Wayland, and
+        // X11 offer PNG; Windows offers a bitmap.
+        [c"image/png", c"image/bmp", c"image/jpeg"]
+            .into_iter()
+            .find_map(clipboard_data)
+    }
+
     fn has_clipboard_text(&mut self) -> bool {
         // `SDL3` checks without reading on Windows, macOS and Wayland.  On X11,
         // `SDL_HasClipboardText` reads the whole clipboard, so callers must not poll this.
@@ -1536,6 +1545,34 @@ fn saw(events: &[Event], wanted: &WindowEvent) -> bool {
     events
         .iter()
         .any(|event| matches!(event, Event::Window { win_event, .. } if win_event == wanted))
+}
+
+/// Reads the clipboard's data of one MIME type.
+///
+/// # Returns
+///
+/// A copy of the data, or `None` if the clipboard holds none of that type.
+fn clipboard_data(mime: &CStr) -> Option<Vec<u8>> {
+    // SAFETY: `mime` is a C string that lives through both calls.  `SDL_GetClipboardData`
+    // returns null or a buffer of `size` bytes, which is copied and then freed once with
+    // `SDL_free`.
+    unsafe {
+        if !SDL_HasClipboardData(mime.as_ptr()) {
+            return None;
+        }
+
+        let mut size = 0;
+        let data = SDL_GetClipboardData(mime.as_ptr(), &raw mut size);
+
+        if data.is_null() {
+            return None;
+        }
+
+        let bytes = std::slice::from_raw_parts(data.cast::<u8>(), size).to_vec();
+
+        SDL_free(data);
+        (!bytes.is_empty()).then_some(bytes)
+    }
 }
 
 /// Asks `SDL3` for the user's first preferred locale.

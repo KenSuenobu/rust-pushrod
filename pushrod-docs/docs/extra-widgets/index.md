@@ -72,8 +72,8 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Color well and color picker](color-picker.md) | A swatch button that opens a color picker with swatches, sliders, and a hex field. Done. | first release |
 | [Font chooser](font-chooser.md) | A font button that opens a chooser with family, style, size, and a preview. Done. | first release |
 | [Path field (file or folder with Browse)](path-field.md) | A text field for a file or folder path, with a Browse button and drop support. Done. | first release |
+| [New password (enter, confirm, strength)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/new-password.md) | Two password fields with a strength meter and a match check. | later |
 | [Image well](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/image-well.md) | A framed area that shows an image and accepts a new one by drop, paste, or Choose. | later |
-| [New password (enter, confirm, strength)](new-password.md) | Two password fields with a strength meter and a match check. Done. | later |
 | [Character picker](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/character-picker.md) | A searchable grid of characters by block, with a preview and code point. | later |
 | [Token field (tags in a field)](token-field.md) | A text field whose entries become removable tokens, with optional suggestions. Done. | first release |
 

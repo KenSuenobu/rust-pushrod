@@ -134,6 +134,7 @@ pub struct WidgetCache {
     /// The property animations that are running, and whether motion is reduced.
     animations: AnimationSchedule,
     paste_requests: Vec<WidgetId>,
+    image_paste_requests: Vec<WidgetId>,
     primary_requests: Vec<WidgetId>,
     /// Whether a `Widget` asked the engine to check the clipboard for text.
     clipboard_check: bool,
@@ -234,6 +235,7 @@ impl WidgetCache {
             animating: Vec::new(),
             animations: AnimationSchedule::default(),
             paste_requests: Vec::new(),
+            image_paste_requests: Vec::new(),
             clipboard_check: false,
             clipboard_has_text: false,
             primary_requests: Vec::new(),
@@ -460,6 +462,42 @@ impl WidgetCache {
         ctx.set_modifiers(self.held_modifiers);
 
         let event = Event::PasteText { id, text };
+
+        self.send_input(id, &event, EventPhase::Target, &mut ctx);
+
+        self.finish(ctx)
+    }
+
+    /// Takes the picture paste requests `Widget`s made with
+    /// [`EventCtx::request_image_paste`](crate::event::EventCtx::request_image_paste).
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s that asked, one entry per request.
+    pub(crate) fn take_image_paste_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.image_paste_requests)
+    }
+
+    /// Sends [`Event::PasteImage`] to the `Widget` that asked to paste, as
+    /// [`WidgetCache::deliver_paste`] sends text.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The `Widget` that asked to paste.
+    /// * `data` - The clipboard picture.
+    ///
+    /// # Returns
+    ///
+    /// The events the `Widget` generated while pasting.
+    pub(crate) fn deliver_image_paste(&mut self, id: WidgetId, data: Vec<u8>) -> Vec<Event> {
+        let mut ctx = self.event_ctx();
+
+        ctx.set_modifiers(self.held_modifiers);
+
+        let event = Event::PasteImage {
+            id,
+            data: data.into(),
+        };
 
         self.send_input(id, &event, EventPhase::Target, &mut ctx);
 
@@ -1128,6 +1166,8 @@ impl WidgetCache {
         self.start_requested_animations(ctx.take_animation_starts());
 
         self.paste_requests.extend(ctx.take_paste_requests());
+        self.image_paste_requests
+            .extend(ctx.take_image_paste_requests());
         self.clipboard_check |= ctx.take_clipboard_check();
         self.primary_requests.extend(ctx.take_primary_requests());
 
@@ -1839,6 +1879,8 @@ impl WidgetCache {
             InputEvent::FilesDropped { position, paths } => {
                 self.dnd_files(position, paths, &mut ctx);
             }
+
+            InputEvent::FilesHovered { position } => self.dnd_files_hover(position),
 
             InputEvent::KeyDown {
                 key,

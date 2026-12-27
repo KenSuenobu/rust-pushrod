@@ -51,6 +51,8 @@ pub(super) struct DndState {
     targets: HashMap<WidgetId, DropTarget>,
     pending: Option<(WidgetId, Point)>,
     active: Option<Session>,
+    /// The target under files dragged from the operating system.
+    hovered: Option<WidgetId>,
 }
 
 impl WidgetCache {
@@ -393,6 +395,8 @@ impl WidgetCache {
     /// * `paths` - The files.
     /// * `ctx` - Collects the `Dropped` event.
     pub(super) fn dnd_files(&mut self, position: Point, paths: Vec<PathBuf>, ctx: &mut EventCtx) {
+        self.dnd_files_hover(None);
+
         let count = paths.len();
         let payload = DragPayload::new(paths);
         let target = self.find_drop_target(position, None, &payload);
@@ -402,5 +406,36 @@ impl WidgetCache {
         }
 
         self.queue_event(Event::Engine(EngineEvent::FilesDropped { target, count }));
+    }
+
+    /// Follows files dragged from the operating system: moves the `DRAG_OVER` highlight to the
+    /// target under them, and queues [`EngineEvent::FilesHovered`] when the target changes.  The
+    /// files aren't known yet, so targets are asked about an empty list of paths.
+    ///
+    /// # Arguments
+    ///
+    /// * `position` - Where the drag is, or `None` once it is over.
+    pub(super) fn dnd_files_hover(&mut self, position: Option<Point>) {
+        let found = position.and_then(|position| {
+            let payload = DragPayload::new(Vec::<PathBuf>::new());
+
+            self.find_drop_target(position, None, &payload)
+        });
+        let old = self.dnd.hovered;
+
+        if found == old {
+            return;
+        }
+
+        if let Some(previous) = old {
+            self.set_state_flag(previous, VisualState::DRAG_OVER, false);
+        }
+
+        if let Some(next) = found {
+            self.set_state_flag(next, VisualState::DRAG_OVER, true);
+        }
+
+        self.dnd.hovered = found;
+        self.queue_event(Event::Engine(EngineEvent::FilesHovered { target: found }));
     }
 }

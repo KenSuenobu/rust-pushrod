@@ -116,7 +116,7 @@ A widget that edits text needs three things:
    `TextInputPurpose::Text`.
 
 To paste, call `ctx.request_paste()` from `handle_event` (on the Paste command) and insert the text
-of the `Event::PasteText` that follows. Never read the clipboard any other way: the engine reads it
+of the `Event::PasteText` that follows. A widget that takes pictures calls `ctx.request_image_paste()` instead, and gets an `Event::PasteImage` when the backend finds a picture (SDL3), or else the `PasteText`. Never read the clipboard any other way: the engine reads it
 only to answer a request, so a focused field does not trigger the macOS clipboard access alert.
 
 For the primary selection on X11 and Wayland, call `ctx.set_primary_selection_text(text)` when the

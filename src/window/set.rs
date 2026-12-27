@@ -976,6 +976,7 @@ fn passes_to_inert(event: &InputEvent, pressing: bool) -> bool {
         | InputEvent::Text(_)
         | InputEvent::Composition { .. }
         | InputEvent::FilesDropped { .. }
+        | InputEvent::FilesHovered { position: Some(_) }
         | InputEvent::AccessAction { .. } => false,
         _ => true,
     }

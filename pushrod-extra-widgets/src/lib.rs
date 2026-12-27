@@ -64,6 +64,7 @@
 //! | [`EditableList`] | `extra.editable_list` | [`editable_list`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
+//! | [`ImageWell`] | `extra.image_well` | [`image_well`] |
 //! | [`InputDialog`] | `extra.input_dialog` | [`input_dialog`] |
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
@@ -118,6 +119,7 @@ pub mod drag_value;
 pub mod drawer;
 pub mod editable_list;
 pub mod font_chooser;
+pub mod image_well;
 pub mod input_dialog;
 pub mod level_indicator;
 pub mod log_view;
@@ -158,6 +160,7 @@ pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use editable_list::EditableList;
 pub use font_chooser::{FontButton, FontChooser};
+pub use image_well::ImageWell;
 pub use input_dialog::InputDialog;
 pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
@@ -229,6 +232,7 @@ use tree_view::VecTree;
 /// | `extra.editable_list` | [`EditableList::new`] | `items` (text, one item per line), `unique` (bool, default `false`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
+/// | `extra.image_well` | [`ImageWell::new`] | `image` (text, an image file's path; none by default), `square_crop` (bool, default `false`) |
 /// | `extra.input_dialog` | [`InputDialog::text`], [`InputDialog::number`], or [`InputDialog::choice`]; the application opens it with `Ui::open_modal` | `kind` (text: `text`, `number`, or `choice`; default `text`), `title` (text), `label` (text), `value` (text, what a `text` dialog starts with), `number` (float, default `min`), `min` (float, default 0), `max` (float, default 100), `items` (text, one item per line), `editable` (bool, default `false`) |
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
@@ -364,6 +368,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         |p| with_font(Box::new(FontChooser::new(Font::default())), p),
     );
     registry.register("extra.input_dialog", input_dialog_from);
+    registry.register_with_events("extra.image_well", image_well::IMAGE_WELL_EVENTS, |p| {
+        let mut well: Box<dyn Widget> = Box::new(ImageWell::new());
+
+        for name in image_well::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                well.set_property(name, value)?;
+            }
+        }
+
+        Ok(well)
+    });
     registry.register("extra.task_dialog", task_dialog_from);
     registry.register_with_events("extra.pagination", pagination::PAGINATION_EVENTS, |p| {
         let mut pager: Box<dyn Widget> = Box::new(Pagination::new(1));
