@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Blocks, name search, and recent characters
-- [ ] Preview with name and code point
-- [ ] Grid virtualized for large blocks
-- [ ] Registered as `extra.character_picker` with a page in the Pushrod Showcase (1.2)
+- [x] Blocks, name search, and recent characters
+- [x] Preview with name and code point
+- [x] Grid virtualized for large blocks
+- [x] Registered as `extra.character_picker` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

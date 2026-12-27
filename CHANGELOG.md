@@ -22,6 +22,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#271] `Widget::captures_shortcuts` lets a widget receive shortcut presses [kenji]
 - [#273] `pushrod-extra-widgets` has a `NewPassword` widget [kenji]
 - [#273] `TextField::set_revealed` shows or hides a password field [kenji]
+- [#274] `pushrod-extra-widgets` has a `CharacterPicker` widget [kenji]
 
 ## [1.1.2] - 2026-12-26
 

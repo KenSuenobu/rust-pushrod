@@ -19,6 +19,7 @@ pub mod accordion;
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
+pub mod character_picker;
 pub mod check_list;
 pub mod color_picker;
 pub mod command_palette;
@@ -90,6 +91,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(ruler::RulerPage);
     registry.register(shortcut_field::ShortcutFieldPage);
     registry.register(new_password::NewPasswordPage);
+    registry.register(character_picker::CharacterPickerPage);
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);
     registry.register(time_field::TimeFieldPage);

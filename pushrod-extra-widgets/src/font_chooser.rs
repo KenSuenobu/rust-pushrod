@@ -360,7 +360,15 @@ fn emphasis(style: FontStyle) -> FontStyle {
 }
 
 /// Returns a style's name: one of those listed, or `Bold Italic`, which only code can set.
-fn style_name(style: FontStyle) -> &'static str {
+///
+/// # Arguments
+///
+/// * `style` - The style; an underline or a strikethrough is ignored.
+///
+/// # Returns
+///
+/// The name, such as `Bold`.
+pub(crate) fn style_name(style: FontStyle) -> &'static str {
     let emphasis = emphasis(style);
 
     STYLES
@@ -426,8 +434,24 @@ fn font_properties(widget: &dyn Widget, font: &Font) -> Vec<Property> {
 
 /// Reads one of [`PROPERTY_NAMES`] into a font.
 ///
-/// Returns the font with the property changed, or `None` for any other property.
-fn font_with_property(font: &Font, name: &str, value: &PropertyValue) -> Result<Option<Font>> {
+/// # Arguments
+///
+/// * `font` - The font to start from.
+/// * `name` - The property name.
+/// * `value` - The property's new value.
+///
+/// # Returns
+///
+/// The font with the property changed, or `None` for any other property.
+///
+/// # Errors
+///
+/// Returns [`Error::Property`] if the value is the wrong kind, out of range, or not a style.
+pub(crate) fn font_with_property(
+    font: &Font,
+    name: &str,
+    value: &PropertyValue,
+) -> Result<Option<Font>> {
     Ok(Some(match name {
         "font_family" => Font::new(expect_text(name, value)?, font.size(), font.style()),
         "font_size" => {

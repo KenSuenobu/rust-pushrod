@@ -36,6 +36,7 @@ use pushrod_extra_widgets::accordion::Accordion;
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::character_picker::CharacterPicker;
 use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::color_picker::{ColorPicker, ColorWell};
 use pushrod_extra_widgets::command_palette::CommandPalette;
@@ -2372,5 +2373,29 @@ fn the_new_password_page_enables_ok_when_both_fields_match() {
         log(&state)
             .iter()
             .any(|line| line.contains("PasswordChanged"))
+    );
+}
+
+#[test]
+fn the_character_picker_page_inserts_the_mockups_arrow() {
+    let (mut engine, mut state) = start_on("Character Picker");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let picker = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<CharacterPicker>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let insert = engine.widgets().part(picker, "insert").unwrap();
+
+    click(&mut engine, &mut state, insert);
+    settle(&mut engine, &mut state);
+
+    assert_eq!(text(&mut engine, status), "Inserted U+2192");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("CharacterChosen") && line.contains("U+2192"))
     );
 }

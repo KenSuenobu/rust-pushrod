@@ -45,6 +45,7 @@ use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::breadcrumb_bar::{SegmentActivated, SiblingChosen};
 use pushrod_extra_widgets::calendar::{DateSelected, MonthChanged};
 use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
+use pushrod_extra_widgets::character_picker::CharacterChosen;
 use pushrod_extra_widgets::color_picker::ColorChanged;
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
@@ -120,8 +121,10 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
     pushrod_widgets::register(widgets);
     pushrod_extra_widgets::register(widgets);
 
-    // The families the Font Chooser page offers, so the window can draw them.
+    // The families the Font Chooser page offers, and the Character Picker page's, so the window
+    // can draw them.
     pages::font_chooser::register_samples(engine.fonts());
+    pages::character_picker::register_symbols(engine.fonts());
 
     let state = shell::build_with(engine, settings_path, registry);
 
@@ -319,6 +322,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
                 .combo
                 .map_or_else(|| "none".to_string(), |combo| shortcut_label(&combo))
         );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<CharacterChosen, _>(|state, ui, _source, chosen| {
+        let mut entry = logged("CharacterChosen", chosen.id, None);
+
+        entry.payload = format!("ch: U+{:04X}", u32::from(chosen.ch));
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<PasswordChanged, _>(|state, ui, _source, changed| {

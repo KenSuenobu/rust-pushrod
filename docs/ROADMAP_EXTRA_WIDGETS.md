@@ -1076,6 +1076,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/character-picker.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#274). `pushrod-extra-widgets/src/character_picker.rs`: `CharacterPicker::new(font)` with `.value`, `.recent`, `.at`, and `.size`; 17 blocks, whose names are in `character_names.txt` (written by `scripts/generate_character_names.py`); posts `CharacterChosen` (`on_character_choose`); registered as `extra.character_picker`. As in the mockup, the recent characters are under the grid. Showcase: the Character Picker page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/character_picker.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/character-picker.md`.
+
 ### 3.10: Token field (tags in a field)
 
 *Issue [#307](https://github.com/KenSuenobu/rust-pushrod/issues/307)* · *Extra widgets 2: everyday controls and pickers*
