@@ -38,6 +38,7 @@ use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
+use pushrod_extra_widgets::new_password::NewPassword;
 use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::{Popover, Side};
@@ -168,6 +169,7 @@ fn register_adds_every_extra_widget() {
             "extra.level_indicator",
             "extra.log_view",
             "extra.menu_button",
+            "extra.new_password",
             "extra.pagination",
             "extra.path_field",
             "extra.popover",
@@ -1381,5 +1383,30 @@ fn a_registered_shortcut_field_takes_its_value() {
             .default_event("extra.shortcut_field")
             .map(|e| e.name),
         Some("ShortcutChanged")
+    );
+}
+
+#[test]
+fn a_registered_new_password_takes_its_minimum_length() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.new_password",
+            &Properties::new().with_int("min_length", 12),
+        )
+        .unwrap();
+    let fields = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<NewPassword>()
+        .unwrap();
+
+    assert!(fields.properties().iter().any(|property| {
+        property.name == "min_length" && property.value == PropertyValue::Int(12)
+    }));
+    assert_eq!(
+        registry.default_event("extra.new_password").map(|e| e.name),
+        Some("PasswordChanged")
     );
 }

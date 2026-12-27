@@ -32,6 +32,7 @@ pub mod input_dialog;
 pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
+pub mod new_password;
 pub mod pagination;
 pub mod path_field;
 pub mod popover;
@@ -88,6 +89,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(range_slider::RangeSliderPage);
     registry.register(ruler::RulerPage);
     registry.register(shortcut_field::ShortcutFieldPage);
+    registry.register(new_password::NewPasswordPage);
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);
     registry.register(time_field::TimeFieldPage);

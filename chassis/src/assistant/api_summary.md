@@ -206,6 +206,7 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn value_f64(&self) -> Option<f64>`: Returns the text as a decimal number, read with the current locale's separators (`1,234.56` in `en-US`, `1.234,56` in `de-DE`).
 - `fn set_number(&mut self, value: f64) -> bool`: Shows a number in a numeric field (`IntegerField`, `NumberField`, or a field with another validator that writes numbers), with the current locale's separators: `1,234.56` in `en-US`, `1.234,56` in `de-DE`.
 - `fn is_revealed(&self) -> bool`: Returns whether a password field is showing its characters.
+- `fn set_revealed(&mut self, revealed: bool)`: Shows or hides the characters of a `password` field, as clicking its reveal accessory does.
 - `fn insert_text(&mut self, text: &str, ctx: &mut EventCtx) -> bool`: Inserts text at the caret, replacing the selection, as one edit: what a paste and an input method commit do.
 
 ## `pushrod_widgets::text_area::TextArea`
