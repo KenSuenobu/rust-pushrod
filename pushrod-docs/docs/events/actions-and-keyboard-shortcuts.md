@@ -107,6 +107,8 @@ For any other key, use `Shortcut::new(Key::Char('b'), Modifiers::CTRL)`. Charact
 
 A matching shortcut is handled before the key reaches the focused widget, so it takes priority over a text field. When two enabled actions share a shortcut and scope, the one registered first wins.
 
+The exception is a focused widget that returns `true` from `Widget::captures_shortcuts`: no action is triggered, and the press reaches the widget, after the event filters. It is for widgets that record key combinations, such as the [shortcut field](../extra-widgets/shortcut-field.md), which returns `true` only while it is recording.
+
 ## Action groups
 
 An exclusive group works like radio buttons: checking one action unchecks the others, and the checked action cannot be unchecked by clicking it again.

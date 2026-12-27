@@ -234,7 +234,7 @@ widget adds its row here when it is added.
 | [Ruler](docs/extra-widgets/ruler.md) | Shipped | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |
 | [Segmented control](docs/extra-widgets/segmented-control.md) | Shipped | macOS NSSegmentedControl, GTK linked button boxes and GtkStackSwitcher, Qt exclusive QButtonGroup of tool buttons, Delphi TButtonGroup. |
 | [Settings dialog](docs/extra-widgets/settings-dialog.md) | Planned | KDE KPageDialog and KConfigDialog, libadwaita's preferences dialog, Windows property sheets, macOS Settings windows. |
-| [Shortcut field (key combination recorder)](docs/extra-widgets/shortcut-field.md) | Planned | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |
+| [Shortcut field (key combination recorder)](docs/extra-widgets/shortcut-field.md) | Shipped | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |
 | [Keyboard shortcuts editor](docs/extra-widgets/shortcuts-editor.md) | Planned | KDE KShortcutsEditor, the Qt Creator and GTK keyboard shortcut settings, macOS keyboard shortcut preferences. |
 | [Sidebar (navigation list)](docs/extra-widgets/sidebar.md) | Shipped | macOS source lists, GTK GtkStackSidebar, KDE KPageWidget's list mode, libadwaita's sidebar, Windows navigation panes. |
 | [Sparkline (word-sized trend line)](docs/extra-widgets/sparkline.md) | Shipped | Edward Tufte's sparklines, Excel sparklines. |

@@ -43,6 +43,7 @@ pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod ruler;
 pub mod segmented_control;
+pub mod shortcut_field;
 pub mod sidebar;
 pub mod sparkline;
 pub mod stepper;
@@ -86,6 +87,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(rating::RatingPage);
     registry.register(range_slider::RangeSliderPage);
     registry.register(ruler::RulerPage);
+    registry.register(shortcut_field::ShortcutFieldPage);
     registry.register(calendar::CalendarPage);
     registry.register(date_picker::DatePickerPage);
     registry.register(time_field::TimeFieldPage);

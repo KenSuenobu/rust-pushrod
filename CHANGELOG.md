@@ -18,6 +18,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Added
 
 - [#270] `pushrod-extra-widgets` has a `Ruler` with draggable markers [kenji]
+- [#271] `pushrod-extra-widgets` has a `ShortcutField` that records key combos [kenji]
+- [#271] `Widget::captures_shortcuts` lets a widget receive shortcut presses [kenji]
 
 ## [1.1.2] - 2026-12-26
 

@@ -572,6 +572,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/shortcut-field.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#271). `pushrod-extra-widgets/src/shortcut_field.rs`: `ShortcutField::new()` with `.value`, `.conflicts`, `.at`, and `.size`; the value is the core's `Shortcut`; posts `ShortcutChanged` (`on_shortcut_change`); registered as `extra.shortcut_field`. Core: `Widget::captures_shortcuts`. Showcase: the Shortcut Field page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/shortcut_field.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/shortcut-field.md`.
+
 ### 2.9: Drag value (numeric scrubber)
 
 *Issue [#302](https://github.com/KenSuenobu/rust-pushrod/issues/302)* · *Extra widgets 1: crate and Chassis widgets*

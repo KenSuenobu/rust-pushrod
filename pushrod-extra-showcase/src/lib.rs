@@ -63,6 +63,7 @@ use pushrod_extra_widgets::range_slider::RangeChanged;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::ruler::{MarkerMoved, RulerCallbacks};
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
+use pushrod_extra_widgets::shortcut_field::ShortcutChanged;
 use pushrod_extra_widgets::sidebar::SelectionChanged;
 use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
 use pushrod_extra_widgets::token_field::TokensChanged;
@@ -73,6 +74,7 @@ use pushrod_extra_widgets::tree_view::{
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::{self, FLOATING, ShowcaseState};
+use pushrod_widgets::menu::shortcut_label;
 
 /// Adds a page for every extra widget to a showcase registry, all under the **Extra widgets**
 /// group.  This is the one call that lists the extra widgets in a Showcase: [`build`] uses it,
@@ -305,6 +307,17 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("PathChanged", changed.id, None);
 
         entry.payload = format!("path: {}", changed.path.display());
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ShortcutChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("ShortcutChanged", changed.id, None);
+
+        entry.payload = format!(
+            "combo: {}",
+            changed
+                .combo
+                .map_or_else(|| "none".to_string(), |combo| shortcut_label(&combo))
+        );
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<TokensChanged, _>(|state, ui, _source, changed| {

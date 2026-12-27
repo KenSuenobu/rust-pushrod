@@ -79,6 +79,7 @@
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`Ruler`] | `extra.ruler` | [`ruler`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
+//! | [`ShortcutField`] | `extra.shortcut_field` | [`shortcut_field`] |
 //! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
 //! | [`Sparkline`] | `extra.sparkline` | [`sparkline`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
@@ -131,6 +132,7 @@ pub mod recent_files_menu;
 pub mod rich_text_view;
 pub mod ruler;
 pub mod segmented_control;
+pub mod shortcut_field;
 pub mod sidebar;
 pub mod sparkline;
 pub mod stepper;
@@ -169,6 +171,7 @@ pub use recent_files_menu::RecentFiles;
 pub use rich_text_view::RichTextView;
 pub use ruler::{Ruler, RulerOrientation, RulerUnit};
 pub use segmented_control::SegmentedControl;
+pub use shortcut_field::ShortcutField;
 pub use sidebar::Sidebar;
 pub use sparkline::Sparkline;
 pub use stepper::Stepper;
@@ -238,6 +241,7 @@ use tree_view::VecTree;
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
+/// | `extra.shortcut_field` | [`ShortcutField::new`]; the application sets what conflicts with [`ShortcutField::set_conflicts`] | `value` (text such as `Ctrl+Shift+S`; none by default) |
 /// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
 /// | `extra.sparkline` | [`Sparkline::new`] | `values` (text, numbers separated by commas or spaces), `bars` (bool, default `false`), `min_max` (bool, default `false`), `reference` (float, none by default), `range` (text, the bottom and top of the scale; empty by default, to fit the values) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
@@ -401,6 +405,19 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(scale)
     });
+    registry.register_with_events(
+        "extra.shortcut_field",
+        shortcut_field::SHORTCUT_FIELD_EVENTS,
+        |p| {
+            let mut field: Box<dyn Widget> = Box::new(ShortcutField::new());
+
+            if let Some(value) = p.get("value") {
+                field.set_property("value", value)?;
+            }
+
+            Ok(field)
+        },
+    );
     registry.register_with_events("extra.toasts", toasts::TOAST_EVENTS, |p| {
         let mut host: Box<dyn Widget> = Box::new(ToastHost::new());
 

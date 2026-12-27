@@ -5260,6 +5260,11 @@ impl<S> Engine<S> {
             modifiers,
             repeat: false,
         } = &event
+            // A widget recording a key combination takes the press instead of the action.
+            && !self
+                .widget_cache
+                .get(self.widget_cache.key_target())
+                .is_some_and(|widget| widget.captures_shortcuts())
             && let Some(action) = self
                 .actions
                 .find_shortcut(&self.widget_cache, *key, *modifiers)
