@@ -1,6 +1,6 @@
 {
   "name": "pushrod-docs",
-  "version": "0.84.111",
+  "version": "0.84.112",
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",

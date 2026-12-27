@@ -15,6 +15,8 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-27
+
 ### Added
 
 - [#272] `pushrod-extra-widgets` has an `ImageWell`: a slot for a picture [kenji]
