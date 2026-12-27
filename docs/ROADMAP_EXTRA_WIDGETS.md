@@ -1010,6 +1010,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/image-well.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#272). `pushrod-extra-widgets/src/image_well.rs`: `ImageWell` with `.image`, `.square_crop`, `.at`, and `.size`, plus `set_image`, `get_image`, and `selection`; posts `ImageChanged` (`on_image_change`); registered as `extra.image_well`. The core adds `EventCtx::request_image_paste`, `Event::PasteImage`, and `Backend::clipboard_image` (SDL3). Showcase: the Image Well page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/image_well.rs`, `tests/register.rs`. Docs: `pushrod-docs/docs/extra-widgets/image-well.md`.
+
 ### 3.8: New password (enter, confirm, strength)
 
 *Issue [#273](https://github.com/KenSuenobu/rust-pushrod/issues/273)* · *Extra widgets 3: specialized views and assistants*

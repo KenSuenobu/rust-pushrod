@@ -3052,9 +3052,10 @@ impl<S> Engine<S> {
     }
 
     /// Answers the paste requests `Widget`s made since the last call: reads the clipboard once
-    /// for each and sends the `Widget` [`Event::PasteText`].  The clipboard is read nowhere else,
-    /// so it is never polled.  The events the `Widget`s generate reach the callbacks with the
-    /// next pending events.
+    /// for each and sends the `Widget` [`Event::PasteText`], or [`Event::PasteImage`] when it
+    /// asked for a picture and there is one.  The clipboard is read nowhere else, so it is never
+    /// polled.  The events the `Widget`s generate reach the callbacks with the next pending
+    /// events.
     ///
     /// # Arguments
     ///
@@ -3065,6 +3066,19 @@ impl<S> Engine<S> {
                 continue;
             };
             let generated = self.widget_cache.deliver_paste(id, text);
+            let expanded = self.expand_custom(generated);
+
+            self.pasted.extend(expanded);
+        }
+
+        for id in self.widget_cache.take_image_paste_requests() {
+            let generated = if let Some(data) = backend.clipboard_image() {
+                self.widget_cache.deliver_image_paste(id, data)
+            } else if let Some(text) = backend.clipboard_text() {
+                self.widget_cache.deliver_paste(id, text)
+            } else {
+                continue;
+            };
             let expanded = self.expand_custom(generated);
 
             self.pasted.extend(expanded);

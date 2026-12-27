@@ -215,7 +215,7 @@ widget adds its row here when it is added.
 | [Font chooser](docs/extra-widgets/font-chooser.md) | Shipped | GTK GtkFontButton and GtkFontChooser, Qt QFontDialog and QFontComboBox, KDE KFontRequester and KFontChooser, AmigaOS getfont.gadget, GEM's font selector (fnts), Motif XmFontSelector. |
 | [Icon grid view](docs/extra-widgets/icon-grid.md) | Planned | macOS NSCollectionView, GTK GtkIconView and GtkGridView, Qt QListView in icon mode, KDE file views, Motif XmContainer (spatial mode), Win32 list view in icon mode, the Atari and Amiga desktops. |
 | [Image viewer (zoom and pan)](docs/extra-widgets/image-viewer.md) | Planned | Qt QGraphicsView image viewers, GTK GtkPicture in a scrolled window, macOS image views in Preview, KDE Gwenview. |
-| [Image well](docs/extra-widgets/image-well.md) | Planned | macOS editable NSImageView, the Mac OS 8 image well, KDE KPixmapRegionSelector, avatar pickers in GTK and KDE settings. |
+| [Image well](docs/extra-widgets/image-well.md) | Shipped | macOS editable NSImageView, the Mac OS 8 image well, KDE KPixmapRegionSelector, avatar pickers in GTK and KDE settings. |
 | [Input dialog (ask for one value)](docs/extra-widgets/input-dialog.md) | Shipped | Qt QInputDialog, Motif prompt and selection dialogs (XmSelectionBox), KDE input dialogs, Delphi InputBox, Java JOptionPane. |
 | [Level indicator (meter)](docs/extra-widgets/level-indicator.md) | Shipped | macOS NSLevelIndicator, GTK GtkLevelBar, KDE KCapacityBar, AmigaOS fuelgauge.gadget, MUI Levelmeter. |
 | [Log view (append-only output)](docs/extra-widgets/log-view.md) | Shipped | Output panels in VS Code and Qt Creator, Dear ImGui's console and log examples, plain-text log widgets in Qt. |

@@ -52,6 +52,7 @@ use pushrod_extra_widgets::command_palette::{
 use pushrod_extra_widgets::date_picker::DateChanged;
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::font_chooser::FontChanged;
+use pushrod_extra_widgets::image_well::ImageChanged;
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
 use pushrod_extra_widgets::path_field::PathChanged;
@@ -301,6 +302,11 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("FontChanged", changed.id, None);
 
         entry.payload = format!("font: {}", pages::font_chooser::describe(&changed.font));
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ImageChanged, _>(|state, ui, _source, changed| {
+        let entry = logged("ImageChanged", changed.id, None);
+
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<PathChanged, _>(|state, ui, _source, changed| {

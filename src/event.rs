@@ -59,6 +59,7 @@
 //! | Keyboard | `TextComposing` | The input method's pre-edit text changes; it is not field content until committed. |
 //! | Keyboard | `TextEntered` | Text is typed, or an input-method composition is committed. |
 //! | Keyboard | `PasteText` | The clipboard text a widget asked for with `EventCtx::request_paste`. |
+//! | Keyboard | `PasteImage` | The clipboard picture a widget asked for with `EventCtx::request_image_paste`. |
 //! | Focus | `FocusGained` | A widget becomes the keyboard focus. |
 //! | Focus | `FocusLost` | A widget stops being the keyboard focus. |
 //! | Semantic | `Activated` | A widget is activated (button, menu item, Return on a default action). |
@@ -105,6 +106,7 @@ use crate::widget::WidgetId;
 use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Where a [`CustomEvent`] is delivered.
@@ -1395,6 +1397,8 @@ pub enum EventKind {
     TextComposing,
     /// See [`Event::PasteText`].
     PasteText,
+    /// See [`Event::PasteImage`].
+    PasteImage,
     /// See [`Event::FocusGained`].
     FocusGained,
     /// See [`Event::FocusLost`].
@@ -1479,6 +1483,7 @@ impl EventKind {
             K::Tick => Some(EventMask::TIMER),
             K::Custom => Some(EventMask::CUSTOM),
             K::PasteText
+            | K::PasteImage
             | K::Clicked
             | K::Activated
             | K::Toggled
@@ -1662,6 +1667,16 @@ pub enum Event {
         id: WidgetId,
         /// The clipboard text.
         text: String,
+    },
+    /// The clipboard picture widget `id` asked for with [`EventCtx::request_image_paste`].
+    ///
+    /// It is delivered as [`Event::PasteText`] is: to that widget only, never filtered by a mask,
+    /// and it does not propagate.
+    PasteImage {
+        /// The widget that asked to paste.
+        id: WidgetId,
+        /// The picture, as the bytes of an image file (PNG, BMP, or JPEG).
+        data: Arc<[u8]>,
     },
 
     // ---- Focus ----
@@ -1884,6 +1899,7 @@ impl Event {
             Event::TextEntered { .. } => EventKind::TextEntered,
             Event::TextComposing { .. } => EventKind::TextComposing,
             Event::PasteText { .. } => EventKind::PasteText,
+            Event::PasteImage { .. } => EventKind::PasteImage,
             Event::FocusGained { .. } => EventKind::FocusGained,
             Event::FocusLost { .. } => EventKind::FocusLost,
             Event::Activated { .. } => EventKind::Activated,
@@ -1935,6 +1951,7 @@ impl Event {
             | Event::TextEntered { id, .. }
             | Event::TextComposing { id, .. }
             | Event::PasteText { id, .. }
+            | Event::PasteImage { id, .. }
             | Event::FocusGained { id }
             | Event::FocusLost { id }
             | Event::Activated { id }
@@ -2084,6 +2101,7 @@ pub struct EventCtx {
     animating: Vec<WidgetId>,
     animations: Vec<AnimationRequest>,
     paste_requests: Vec<WidgetId>,
+    image_paste_requests: Vec<WidgetId>,
     primary_requests: Vec<WidgetId>,
     clipboard_check: bool,
     clipboard_write: Option<String>,
@@ -2345,6 +2363,28 @@ impl EventCtx {
     /// The `Widget`s that asked to paste, one entry per request.
     pub(crate) fn take_paste_requests(&mut self) -> Vec<WidgetId> {
         std::mem::take(&mut self.paste_requests)
+    }
+
+    /// Asks to paste a picture, or else text, for the `Widget` currently handling an event.
+    ///
+    /// Like [`EventCtx::request_paste`], but the engine first reads a picture with
+    /// `Backend::clipboard_image` and sends [`Event::PasteImage`].  When the clipboard holds no
+    /// picture, or the backend cannot read one (SDL2), the answer is the [`Event::PasteText`] of
+    /// `request_paste`, so a `Widget` can take a file's path instead.  Does nothing outside event
+    /// handling.
+    pub fn request_image_paste(&mut self) {
+        if let Some(id) = self.source {
+            self.image_paste_requests.push(id);
+        }
+    }
+
+    /// Takes the picture paste requests the `Widget`s made, in order.
+    ///
+    /// # Returns
+    ///
+    /// The `Widget`s that asked, one entry per request.
+    pub(crate) fn take_image_paste_requests(&mut self) -> Vec<WidgetId> {
+        std::mem::take(&mut self.image_paste_requests)
     }
 
     /// Asks the engine to find out whether the clipboard holds text, for a `Widget` that shows a

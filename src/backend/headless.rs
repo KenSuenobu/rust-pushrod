@@ -388,8 +388,12 @@ pub struct HeadlessBackend {
     pub secure_input_calls: Vec<bool>,
     /// The clipboard contents.
     pub clipboard: Option<String>,
-    /// The number of times the engine read the clipboard ([`Backend::clipboard_text`]), so a test
-    /// can prove it is read only to paste.
+    /// The picture on the clipboard, as the bytes of an image file, which
+    /// [`Backend::clipboard_image`] returns.  Set it to test a `Widget` that pastes pictures.
+    pub clipboard_image: Option<Vec<u8>>,
+    /// The number of times the engine read the clipboard ([`Backend::clipboard_text`], or a
+    /// picture found by [`Backend::clipboard_image`]), so a test can prove it is read only to
+    /// paste.
     pub clipboard_reads: usize,
     /// What [`Backend::clipboard_writes`] answers.
     clipboard_writes: u64,
@@ -975,6 +979,20 @@ impl Backend for HeadlessBackend {
     fn clipboard_text(&mut self) -> Option<String> {
         self.clipboard_reads += 1;
         self.clipboard.clone()
+    }
+
+    /// Reads the stored picture, counting the read in [`HeadlessBackend::clipboard_reads`] only
+    /// when there is one.
+    ///
+    /// # Returns
+    ///
+    /// The bytes of [`HeadlessBackend::clipboard_image`].
+    fn clipboard_image(&mut self) -> Option<Vec<u8>> {
+        if self.clipboard_image.is_some() {
+            self.clipboard_reads += 1;
+        }
+
+        self.clipboard_image.clone()
     }
 
     /// Returns whether text is stored, without counting a read.
