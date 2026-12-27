@@ -1042,6 +1042,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/new-password.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#273). `pushrod-extra-widgets/src/new_password.rs`: `NewPassword::new()` with `.min_length`, `.rule`, `.score`, `.at`, and `.size`; the read-only `acceptable` property binds to OK; posts `PasswordChanged` (`on_password_change`); registered as `extra.new_password`. Widgets: `TextField::set_revealed`. Showcase: the New Password page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/new_password.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/new-password.md`.
+
 ### 3.9: Character picker
 
 *Issue [#274](https://github.com/KenSuenobu/rust-pushrod/issues/274)* · *Extra widgets 3: specialized views and assistants*

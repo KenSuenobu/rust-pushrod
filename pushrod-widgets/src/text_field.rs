@@ -2064,9 +2064,23 @@ impl TextField {
     ///
     /// # Returns
     ///
-    /// `true` after the reveal accessory was clicked.
+    /// `true` after the reveal accessory was clicked, or [`TextField::set_revealed`] showed them.
     pub fn is_revealed(&self) -> bool {
         self.revealed
+    }
+
+    /// Shows or hides the characters of a [`password`](TextField::password) field, as clicking
+    /// its reveal accessory does.  Use it for a "Show" control of your own, such as one check box
+    /// for several fields.  A field that is not a password always shows its text.  Emits no event.
+    ///
+    /// # Arguments
+    ///
+    /// * `revealed` - `true` to show the characters, `false` to hide them.
+    pub fn set_revealed(&mut self, revealed: bool) {
+        if self.revealed != revealed {
+            self.revealed = revealed;
+            self.set_invalidated(true);
+        }
     }
 
     /// Returns whether the field is set to warn of Caps Lock.
