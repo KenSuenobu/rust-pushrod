@@ -18,6 +18,7 @@
 
 use crate::backend::Sdl3Backend;
 use crate::context::SdlContext;
+use crate::input::DROP_POSITION;
 use crate::input::Wake;
 use pushrod::error::Error;
 use pushrod::preferences::SystemPreferences;
@@ -196,6 +197,10 @@ fn sort_events(
                 }
                 continue;
             }
+            // A drag of files from the system, carried as a user event (see `hovered_event`).
+            Event::User {
+                window_id, type_, ..
+            } if *type_ == DROP_POSITION => place(Some(*window_id)).or_else(|| place(focused)),
             // A wake-up only ends the wait.  Reading it frees what it carries.
             Event::User { .. } => {
                 let _ = event.as_user_event_type::<Wake>();
@@ -225,6 +230,7 @@ fn sort_events(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::input::hovered_event;
     use sdl3::event::WindowEvent;
 
     /// A window event of one window.
@@ -276,6 +282,16 @@ mod tests {
         let sorted = sort_events([reset.clone()], &[5, 7], None);
 
         assert_eq!(sorted.windows, [vec![reset.clone()], vec![reset]]);
+    }
+
+    #[test]
+    fn a_drag_of_files_goes_to_the_window_it_is_over() {
+        let drag = hovered_event(7, 1.0, 2.0);
+
+        assert_eq!(
+            sort_events([drag.clone()], &[5, 7], Some(5)).windows,
+            [vec![], vec![drag]]
+        );
     }
 
     #[test]

@@ -443,6 +443,8 @@ pub enum EngineEventKind {
     DragEnded,
     /// See [`EngineEvent::FilesDropped`].
     FilesDropped,
+    /// See [`EngineEvent::FilesHovered`].
+    FilesHovered,
     /// See [`EngineEvent::UndoStackChanged`].
     UndoStackChanged,
     /// See [`EngineEvent::CommandUndone`].
@@ -939,6 +941,14 @@ pub enum EngineEvent {
         /// How many files were dropped.
         count: usize,
     },
+    /// Files dragged from the operating system moved over another drop target, or off every one.
+    /// Use it to show where a drop would land.  Only the `SDL3` backend reports such a drag
+    /// before it is dropped.
+    FilesHovered {
+        /// The target that would receive the files, or `None` if there is none, the drag left the
+        /// window, or the files were dropped.
+        target: Option<WidgetId>,
+    },
     /// The undo stack changed: a command was pushed, merged, undone, redone, or forgotten.
     UndoStackChanged {
         /// Whether there is a command to undo.
@@ -1310,6 +1320,7 @@ impl EngineEvent {
             EngineEvent::DragMoved { .. } => EngineEventKind::DragMoved,
             EngineEvent::DragEnded { .. } => EngineEventKind::DragEnded,
             EngineEvent::FilesDropped { .. } => EngineEventKind::FilesDropped,
+            EngineEvent::FilesHovered { .. } => EngineEventKind::FilesHovered,
             EngineEvent::UndoStackChanged { .. } => EngineEventKind::UndoStackChanged,
             EngineEvent::CommandUndone { .. } => EngineEventKind::CommandUndone,
             EngineEvent::CommandRedone { .. } => EngineEventKind::CommandRedone,

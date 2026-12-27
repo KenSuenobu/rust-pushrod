@@ -17,7 +17,10 @@
 //! the waker, which event types are enabled, the system preferences watch, and the live-resize
 //! watch.
 
-use crate::input::{InputContext, Wake, to_input_events, touch_device_type, types_to_disable};
+use crate::input::{
+    DROP_POSITION, InputContext, Wake, hovered_event, to_input_events, touch_device_type,
+    types_to_disable,
+};
 use crate::preferences::{PreferenceWatch, WATCH_INTERVAL, read_system_preferences};
 use crate::units::Unit;
 use pushrod::backend::Waker;
@@ -26,11 +29,13 @@ use pushrod::geometry::{Size, point};
 use pushrod::input::InputEvent;
 use pushrod::preferences::SystemPreferences;
 use sdl3::event::{Event, EventWatch, EventWatchCallback, WindowEvent};
+use sdl3::sys::events::{SDL_Event, SDL_PollEvent, SDL_WaitEventTimeout};
 use sdl3::video::SystemTheme;
 use sdl3::{EventPump, EventSubsystem, Sdl, VideoSubsystem};
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::mem::MaybeUninit;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -124,6 +129,32 @@ impl EventWatchCallback for LiveResize {
         if let Err(payload) = result {
             *self.slot.panic.borrow_mut() = Some(payload);
         }
+    }
+}
+
+/// Takes the next event from `SDL3`'s queue.  The `sdl3` crate's own polling loses where a drag
+/// of files is, so that event is read here.
+///
+/// # Returns
+///
+/// The event, or `None` if the queue is empty.
+fn next_event() -> Option<Event> {
+    let mut raw = MaybeUninit::<SDL_Event>::uninit();
+
+    // SAFETY: `SDL_PollEvent` fills the event when it returns `true`; `r#type` says which member
+    // of the union was written.  Called only by `SdlContext::poll`, which holds the event pump.
+    unsafe {
+        if !SDL_PollEvent(raw.as_mut_ptr()) {
+            return None;
+        }
+
+        let raw = raw.assume_init();
+
+        Some(if raw.r#type == DROP_POSITION {
+            hovered_event(raw.drop.windowID.0, raw.drop.x, raw.drop.y)
+        } else {
+            Event::from_ll(raw)
+        })
     }
 }
 
@@ -226,15 +257,18 @@ impl SdlContext {
     ///
     /// The events of every window, in order.
     pub(crate) fn poll(&self, wait: Option<Duration>) -> Vec<Event> {
-        let mut pump = self.pump.borrow_mut();
-        let mut raw = Vec::new();
+        // Held so nothing else reads the queue meanwhile.
+        let _pump = self.pump.borrow_mut();
 
         if let Some(wait) = wait {
-            raw.extend(pump.wait_event_timeout(wait));
+            let timeout = i32::try_from(wait.as_millis()).unwrap_or(i32::MAX);
+
+            // SAFETY: the event pump exists, on this thread; with no event to fill, `SDL3` only
+            // waits and leaves the event in the queue.
+            unsafe { SDL_WaitEventTimeout(std::ptr::null_mut(), timeout) };
         }
 
-        raw.extend(pump.poll_iter());
-        raw
+        std::iter::from_fn(next_event).collect()
     }
 
     /// Runs `gather`, which takes events from `SDL3`, and hands the resize events that arrive

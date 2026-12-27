@@ -31,6 +31,7 @@ use pushrod::input::{InputEvent, Key, Modifiers, MouseButton, TouchDevice, Touch
 use sdl3::event::{Event, EventType, WindowEvent};
 use sdl3::keyboard::{Keycode, Mod, Scancode};
 use sdl3::mouse::MouseButton as SdlButton;
+use sdl3::sys::events::SDL_EventType;
 use sdl3::sys::keyboard::SDL_GetKeyFromScancode;
 use sdl3::sys::keycode::SDL_Keymod;
 use sdl3::sys::scancode::SDL_Scancode;
@@ -421,6 +422,34 @@ fn is_made_from_touch(event: &Event) -> bool {
     }
 }
 
+/// The number `SDL3` gives the event that says where a drag of files from the system is.
+pub(crate) const DROP_POSITION: u32 = SDL_EventType::DROP_POSITION.0;
+
+/// Keeps a drag's position and window, which the `sdl3` crate leaves out, as a user event.
+/// `SDL3` gives [`DROP_POSITION`] to no user event.
+///
+/// # Arguments
+///
+/// * `window_id` - The window the drag is over.
+/// * `x` - Horizontal position in the window.
+/// * `y` - Vertical position in the window.
+///
+/// # Returns
+///
+/// The event.  The pointers carry the bits of the coordinates and are never followed.
+pub(crate) fn hovered_event(window_id: u32, x: f32, y: f32) -> Event {
+    let carry = |value: f32| std::ptr::without_provenance_mut(value.to_bits() as usize);
+
+    Event::User {
+        timestamp: 0,
+        window_id,
+        type_: DROP_POSITION,
+        code: 0,
+        data1: carry(x),
+        data2: carry(y),
+    }
+}
+
 /// Converts a batch of `SDL3` events, gathering the files of each drop into one
 /// [`InputEvent::FilesDropped`], and converting finger events to [`InputEvent::Touch`].
 ///
@@ -477,10 +506,25 @@ pub(crate) fn to_input_events(
                 y,
                 ..
             } => out.push(context.finger(TouchPhase::Cancelled, touch_id, finger_id, x, y)),
+            Event::User {
+                type_,
+                data1,
+                data2,
+                ..
+            } if type_ == DROP_POSITION => {
+                let read = |data: *mut std::ffi::c_void| f32::from_bits(data.addr() as u32);
+
+                out.push(InputEvent::FilesHovered {
+                    position: Some(context.unit.to_logical_point(read(data1), read(data2))),
+                });
+            }
             Event::DropBegin { .. } => pending.clear(),
             Event::DropFile { filename, .. } => pending.push(PathBuf::from(filename)),
             Event::DropComplete { .. } => {
-                if !pending.is_empty() {
+                // Also how `SDL3` says the drag left the window: then there are no files.
+                if pending.is_empty() {
+                    out.push(InputEvent::FilesHovered { position: None });
+                } else {
                     out.push(InputEvent::FilesDropped {
                         position: pointer,
                         paths: std::mem::take(pending),
@@ -923,7 +967,23 @@ mod tests {
     }
 
     #[test]
-    fn a_drop_split_across_polls_is_joined_and_empty_drops_are_ignored() {
+    fn a_drag_of_files_keeps_its_position() {
+        let out = to_input_events(
+            [hovered_event(3, 12.0, 34.0)],
+            &context(Point { x: 0, y: 0 }),
+            &mut Vec::new(),
+        );
+
+        assert_eq!(
+            out,
+            vec![InputEvent::FilesHovered {
+                position: Some(Point { x: 12, y: 34 }),
+            }]
+        );
+    }
+
+    #[test]
+    fn a_drop_split_across_polls_is_joined_and_an_empty_one_ends_the_drag() {
         let mut pending = Vec::new();
         let file = Event::DropFile {
             timestamp: 0,
@@ -940,8 +1000,10 @@ mod tests {
             to_input_events([complete()], &context(Point { x: 0, y: 0 }), &mut pending).len(),
             1
         );
-        assert!(
-            to_input_events([complete()], &context(Point { x: 0, y: 0 }), &mut pending).is_empty()
+        // With no files, the drag only left the window.
+        assert_eq!(
+            to_input_events([complete()], &context(Point { x: 0, y: 0 }), &mut pending),
+            vec![InputEvent::FilesHovered { position: None }]
         );
     }
 

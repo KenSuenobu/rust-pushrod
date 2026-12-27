@@ -1880,6 +1880,8 @@ impl WidgetCache {
                 self.dnd_files(position, paths, &mut ctx);
             }
 
+            InputEvent::FilesHovered { position } => self.dnd_files_hover(position),
+
             InputEvent::KeyDown {
                 key,
                 modifiers: keymod,

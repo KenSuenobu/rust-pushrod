@@ -78,6 +78,7 @@ flowchart TD
 | `DragMoved { source, position, target }` | The pointer moved during a drag; `target` is the accepting target under it, if any. |
 | `DragEnded { source, target, dropped }` | A drag ended; `dropped` is `true` when a target accepted the payload. |
 | `FilesDropped { target, count }` | Files were dropped on the window from the OS; `target` is the accepting widget, if any. |
+| `FilesHovered { target }` | Files dragged from the OS moved over another drop target; `target` is `None` when there is none, the drag left, or the files were dropped. SDL3 only. |
 | `RenderReset { device }` | The GPU lost what was drawn, and every widget was invalidated to repaint on the next frame. `device` is `false` when only the contents of textures were lost, and `true` when the GPU device was reset and every texture is gone; the backend has already rebuilt its own. See [GPU resets](../platforms/backends.md#gpu-resets). |
 | `LayersChanged { own, merged }` | A visible widget moved from one texture to another: it now paints into an ancestor's texture, or got a texture of its own back. `own` and `merged` count the visible widgets of each kind. See [Layers and invalidation](../concepts/layers-and-invalidation.md). |
 | `TextureEvicted { id, bytes }` | The texture of widget `id`, which was not drawn on that frame, was freed to keep within the texture memory budget. It is repainted when it is next shown. |

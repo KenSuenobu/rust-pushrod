@@ -34,7 +34,7 @@
 //!
 //! | Input | What happens |
 //! |---|---|
-//! | Drop a `PathBuf` or `Vec<PathBuf>` | takes the first image file; a dotted outline shows while the drag is over the well |
+//! | Drop a `PathBuf` or `Vec<PathBuf>` | takes the first image file; a dotted outline shows while the drag is over the well (for files from the operating system, on SDL3 only) |
 //! | Double-click, Return, or Space | opens Pushrod's file chooser |
 //! | Ctrl+V (Cmd+V) | takes the clipboard's picture (SDL3), or else the image file whose path is on the clipboard |
 //! | Delete or Backspace | clears the well |
@@ -918,7 +918,9 @@ impl Widget for ImageWell {
     /// [`Propagation::Stop`] for a press on the well and the keys it handles.
     fn handle_event(&mut self, event: &Event, ctx: &mut EventCtx) -> Propagation {
         match event {
-            Event::Engine(EngineEvent::DragMoved { target, .. }) => {
+            Event::Engine(
+                EngineEvent::DragMoved { target, .. } | EngineEvent::FilesHovered { target },
+            ) => {
                 let over = target.is_some() && *target == self.parts.get(DROP_PART);
 
                 if over != self.drag_over {

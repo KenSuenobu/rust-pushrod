@@ -89,6 +89,8 @@ engine.on_drop(zone, |state, _ui, payload| {
 
 If no widget accepts `Vec<PathBuf>` there, the files are ignored and `FilesDropped { target: None, .. }` is emitted. The headless equivalent for tests is `InputEvent::FilesDropped { position, paths }`.
 
+While such files hover, the SDL3 backend sends `InputEvent::FilesHovered { position }`, with `None` when the drag leaves the window. The target under them gets `VisualState::DRAG_OVER`, and `FilesHovered { target }` is emitted when it changes. The files aren't known until the drop, so a target's predicate is asked about an empty list of paths. SDL2 reports nothing before the drop.
+
 ## Engine events
 
 | Event | When |
@@ -97,6 +99,7 @@ If no widget accepts `Vec<PathBuf>` there, the files are ignored and `FilesDropp
 | `DragMoved { source, position, target }` | The pointer moved during the drag; `position` is in window coordinates and `target` is the accepting target under it, if any. The other widgets get no pointer events during a drag, so follow the pointer with this, as a form designer does to draw where the payload would land. |
 | `DragEnded { source, target, dropped }` | The drag ended. `dropped` is `true` and `target` is set only for a drop on an accepting target. |
 | `FilesDropped { target, count }` | Files were dropped on the window from the OS. `target` is the accepting widget, if any. |
+| `FilesHovered { target }` | Files dragged from the OS moved over another drop target, or off every one. SDL3 only. |
 
 See [Engine events](./engine-events.md).
 

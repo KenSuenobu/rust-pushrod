@@ -68,7 +68,7 @@ An image file is one whose name ends in `.png`, `.jpg`, `.jpeg`, `.bmp`, `.gif`,
 Two limits come from SDL:
 
 - **Pasting a picture** works on the SDL3 backend only. SDL2's clipboard carries text, so on SDL2 copy a file's path instead.
-- **The dotted outline** shows for a drag that starts inside the window. Files dragged in from the operating system are taken when they are dropped, but SDL does not report them while they hover, so no outline shows.
+- **The dotted outline** shows for a drag that starts inside the window, and, on SDL3, for files dragged in from the operating system. SDL2 does not report such files before they are dropped, so there they are taken on the drop with no outline first.
 
 A pasted picture is kept in memory for as long as the application runs.
 

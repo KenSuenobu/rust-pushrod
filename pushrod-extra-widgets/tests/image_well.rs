@@ -21,6 +21,7 @@ use std::time::Instant;
 
 use pushrod::backend::headless::{HeadlessBackend, PaintCall};
 use pushrod::color::Color;
+use pushrod::composite::Composite;
 use pushrod::dnd::{DragPayload, DragSource};
 use pushrod::engine::Engine;
 use pushrod::geometry::{Rect, point, size};
@@ -29,6 +30,7 @@ use pushrod::text::KeyBindings;
 use pushrod::widget::{Widget, WidgetId};
 use pushrod_extra_widgets::image_well::{ImageWell, ImageWellCallbacks};
 use pushrod_widgets::button::Button;
+use pushrod_widgets::file_chooser::FileChooser;
 
 /// The pictures reported: what the well held at each change.
 type Log = Vec<Option<String>>;
@@ -273,6 +275,77 @@ fn a_double_click_opens_the_file_chooser() {
     fixture.key(Key::Escape, Modifiers::empty());
     assert!(fixture.engine.widgets().open_modals().is_empty());
     assert!(fixture.log.is_empty());
+}
+
+#[test]
+fn choosing_a_file_in_the_chooser_shows_and_reports_it() {
+    let (folder, _, _) = files("choose");
+    // The chooser answers with the folder's real path, which the temporary folder's may not be.
+    let folder = folder.canonicalize().unwrap();
+    let picture = folder.join("photo.png");
+    let first = folder.join("avatar.png");
+
+    std::fs::write(&first, png(4, 4)).unwrap();
+
+    // The chooser starts in the folder of the well's picture, and lists its files by name.
+    let well = ImageWell::new().image(first.to_string_lossy());
+    let mut fixture = Fixture::new(well);
+    let path = picture.to_string_lossy().into_owned();
+
+    fixture.click(60, 60, 1);
+    fixture.key(Key::Return, Modifiers::empty());
+
+    // Type the second picture's name in the chooser's name field, and confirm.
+    let chooser = fixture.engine.widgets().open_modals()[0];
+    let name = fixture
+        .engine
+        .widgets()
+        .get_as::<FileChooser>(chooser)
+        .and_then(|chooser| chooser.part_list().get("name"))
+        .unwrap();
+
+    assert!(fixture.engine.widgets().set_focus(name));
+    fixture.send(InputEvent::Text("photo.png".to_string()));
+    fixture.key(Key::Return, Modifiers::empty());
+
+    assert!(fixture.engine.widgets().open_modals().is_empty());
+    assert_eq!(fixture.well().get_image(), Some(path.as_str()));
+    assert_eq!(fixture.log, [Some(path)]);
+
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn files_hovering_from_the_system_outline_the_well_until_they_leave_or_drop() {
+    let (folder, picture, _) = files("hover");
+    let mut fixture = Fixture::new(ImageWell::new());
+    let outlined = |fixture: &Fixture| {
+        fixture
+            .painted()
+            .iter()
+            .any(|call| matches!(call, PaintCall::DitherOverlay(..)))
+    };
+    let hover = |x, y| InputEvent::FilesHovered {
+        position: Some(point(x, y)),
+    };
+
+    fixture.send(hover(60, 60));
+    assert!(outlined(&fixture));
+
+    // Off the well, then back, then out of the window.
+    fixture.send(hover(250, 200));
+    assert!(!outlined(&fixture));
+
+    fixture.send(hover(60, 60));
+    fixture.send(InputEvent::FilesHovered { position: None });
+    assert!(!outlined(&fixture));
+
+    fixture.send(hover(60, 60));
+    fixture.drop_files(vec![picture.clone()]);
+    assert!(!outlined(&fixture));
+    assert_eq!(fixture.log, [Some(picture.to_string_lossy().into_owned())]);
+
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 #[test]
