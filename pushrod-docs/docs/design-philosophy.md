@@ -179,7 +179,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Breadcrumb bar (path control)](./extra-widgets/breadcrumb-bar.md) | Shipped | macOS NSPathControl, KDE KUrlNavigator, the GTK file chooser's path bar, Windows Explorer's address bar. |
 | [Calendar (month view)](./extra-widgets/calendar.md) | Shipped | GTK GtkCalendar, Qt QCalendarWidget, KDE KDatePicker, AmigaOS datebrowser.gadget, macOS graphical NSDatePicker, Win32 month calendar control. |
 | [Canvas view (zoomable surface of items)](./extra-widgets/canvas-view.md) | Shipped | Tk's Canvas, Qt's Graphics View, JavaFX's scene graph, the node canvases of egui and Dear ImGui add-ons. |
-| [Character picker](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/character-picker.md) | Planned | KDE KCharSelect, the Windows Character Map, the macOS character viewer, GTK's emoji chooser. |
+| [Character picker](./extra-widgets/character-picker.md) | Shipped | KDE KCharSelect, the Windows Character Map, the macOS character viewer, GTK's emoji chooser. |
 | [Charts: line, bar, area, and donut](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/charts.md) | Planned | Qt Charts, Swift Charts, Excel's chart types, Edward Tufte's data-ink guidance. |
 | [Check list](./extra-widgets/check-list.md) | Shipped | Delphi TCheckListBox, Qt checkable list items, Win32 list views with check boxes, macOS tables with a check column, KDE settings lists. |
 | [Color well and color picker](./extra-widgets/color-picker.md) | Shipped | macOS NSColorWell and the color panel, GTK GtkColorButton and GtkColorChooser, Qt QColorDialog, KDE KColorButton, AmigaOS colorwheel.gadget and getcolor.gadget, Motif XmColorSelector. |

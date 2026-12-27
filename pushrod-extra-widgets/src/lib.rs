@@ -52,6 +52,7 @@
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`Calendar`] | `extra.calendar` | [`calendar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
+//! | [`CharacterPicker`] | `extra.character_picker` | [`character_picker`] |
 //! | [`CheckList`] | `extra.check_list` | [`check_list`] |
 //! | [`ColorPicker`] | `extra.color_picker` | [`color_picker`] |
 //! | [`ColorWell`] | `extra.color_well` | [`color_picker`] |
@@ -110,6 +111,7 @@ pub mod accordion;
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
+pub mod character_picker;
 pub mod check_list;
 pub mod color_picker;
 pub mod command_palette;
@@ -151,6 +153,7 @@ pub use accordion::Accordion;
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
 pub use canvas_view::CanvasView;
+pub use character_picker::CharacterPicker;
 pub use check_list::CheckList;
 pub use color_picker::{ColorPicker, ColorWell};
 pub use command_palette::CommandPalette;
@@ -220,6 +223,7 @@ use tree_view::VecTree;
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
+/// | `extra.character_picker` | [`CharacterPicker::new`] | `font_family` (text; empty by default, for the default family), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`), `value` (text, one character; the first of Latin-1 by default), `recent` (text, the characters used last, one after the other) |
 /// | `extra.check_list` | [`CheckList::new`] with a [`VecModel`] | `items` (text, one row per line), `header` (text; none by default) |
 /// | `extra.color_picker` | [`ColorPicker::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
 /// | `extra.color_well` | [`ColorWell::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
@@ -357,6 +361,21 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(ColorWell::new(color).model(model)))
     });
+    registry.register_with_events(
+        "extra.character_picker",
+        character_picker::CHARACTER_PICKER_EVENTS,
+        |p| {
+            let mut picker: Box<dyn Widget> = Box::new(CharacterPicker::new(Font::default()));
+
+            for name in character_picker::PROPERTY_NAMES {
+                if let Some(value) = p.get(name) {
+                    picker.set_property(name, value)?;
+                }
+            }
+
+            Ok(picker)
+        },
+    );
     registry.register_with_events(
         "extra.font_button",
         font_chooser::FONT_CHOOSER_EVENTS,

@@ -22,3 +22,6 @@ following the
 [extra widgets roadmap](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/ROADMAP_EXTRA_WIDGETS.md).
 Each one gets a page in the [Extra widgets](https://pushrod.nobudata.com/extra-widgets) section of
 the documentation site.
+
+The character names in `src/character_names.txt` come from the Unicode Character Database, under
+the [Unicode License](LICENSE-UNICODE).

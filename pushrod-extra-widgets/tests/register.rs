@@ -30,6 +30,7 @@ use pushrod::widget::Widget;
 use pushrod_extra_widgets::accordion::Accordion;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
+use pushrod_extra_widgets::character_picker::CharacterPicker;
 use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
@@ -153,6 +154,7 @@ fn register_adds_every_extra_widget() {
             "extra.breadcrumb_bar",
             "extra.calendar",
             "extra.canvas_view",
+            "extra.character_picker",
             "extra.check_list",
             "extra.color_picker",
             "extra.color_well",
@@ -1435,5 +1437,54 @@ fn a_registered_new_password_takes_its_minimum_length() {
     assert_eq!(
         registry.default_event("extra.new_password").map(|e| e.name),
         Some("PasswordChanged")
+    );
+}
+
+#[test]
+fn a_registered_character_picker_takes_its_properties() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.character_picker",
+            &Properties::new()
+                .with_text("font_family", "Symbols")
+                .with_text("font_style", "bold")
+                .with_text("value", "→")
+                .with_text("recent", "—…•"),
+        )
+        .unwrap();
+    let picker = (made.as_ref() as &dyn std::any::Any)
+        .downcast_ref::<CharacterPicker>()
+        .unwrap();
+
+    assert_eq!(picker.get_value(), Some('→'));
+    assert_eq!(picker.get_recent(), ['—', '…', '•']);
+
+    for (name, value) in [("font_family", "Symbols"), ("font_style", "bold")] {
+        assert!(picker.properties().iter().any(|property| {
+            property.name == name && property.value == PropertyValue::Text(value.to_string())
+        }));
+    }
+
+    for value in ["", "→→", "a"] {
+        assert!(
+            registry
+                .create(
+                    "extra.character_picker",
+                    &Properties::new().with_text("value", value),
+                )
+                .is_err(),
+            "{value}"
+        );
+    }
+
+    assert_eq!(
+        registry
+            .default_event("extra.character_picker")
+            .map(|e| e.name),
+        Some("CharacterChosen")
     );
 }
