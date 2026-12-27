@@ -538,6 +538,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/ruler.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#270). `pushrod-extra-widgets/src/ruler.rs`: `Ruler::new(RulerOrientation)` with `.unit`, `.zero`, `.scale`, `.markers`, `.view`, `.at`, and `.size`; `engine.install_rulers()` makes rulers follow a `Container` or `CanvasView`; posts `MarkerMoved` (`on_marker_move`); registered as `extra.ruler`. Showcase: the Ruler page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/ruler.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/ruler.md`.
+
 ### 2.8: Shortcut field (key combination recorder)
 
 *Issue [#271](https://github.com/KenSuenobu/rust-pushrod/issues/271)* · *Extra widgets 3: specialized views and assistants*

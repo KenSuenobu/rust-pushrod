@@ -77,6 +77,7 @@
 //! | [`Rating`] | `extra.rating` | [`rating`] |
 //! | [`RecentFiles`] | `extra.recent_files_menu` | [`recent_files_menu`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
+//! | [`Ruler`] | `extra.ruler` | [`ruler`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
 //! | [`Sparkline`] | `extra.sparkline` | [`sparkline`] |
@@ -128,6 +129,7 @@ pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
 pub mod rich_text_view;
+pub mod ruler;
 pub mod segmented_control;
 pub mod sidebar;
 pub mod sparkline;
@@ -165,6 +167,7 @@ pub use range_slider::RangeSlider;
 pub use rating::Rating;
 pub use recent_files_menu::RecentFiles;
 pub use rich_text_view::RichTextView;
+pub use ruler::{Ruler, RulerOrientation, RulerUnit};
 pub use segmented_control::SegmentedControl;
 pub use sidebar::Sidebar;
 pub use sparkline::Sparkline;
@@ -233,6 +236,7 @@ use tree_view::VecTree;
 /// | `extra.rating` | [`Rating::new`] | `max` (int 1 to 100, default 5), `half_steps` (bool, default `false`), `value` (float, default 0), `read_only` (bool, default `false`) |
 /// | `extra.recent_files_menu` | [`RecentFiles::new`]; the application attaches it to a submenu | `max` (int, default 10), `application` (text, the name the list is saved under; none by default, so it is not saved) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
+/// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
 /// | `extra.sparkline` | [`Sparkline::new`] | `values` (text, numbers separated by commas or spaces), `bars` (bool, default `false`), `min_max` (bool, default `false`), `reference` (float, none by default), `range` (text, the bottom and top of the scale; empty by default, to fit the values) |
@@ -385,6 +389,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(field)
+    });
+    registry.register_with_events("extra.ruler", ruler::RULER_EVENTS, |p| {
+        let mut scale: Box<dyn Widget> = Box::new(Ruler::new(RulerOrientation::Horizontal));
+
+        for name in ruler::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                scale.set_property(name, value)?;
+            }
+        }
+
+        Ok(scale)
     });
     registry.register_with_events("extra.toasts", toasts::TOAST_EVENTS, |p| {
         let mut host: Box<dyn Widget> = Box::new(ToastHost::new());

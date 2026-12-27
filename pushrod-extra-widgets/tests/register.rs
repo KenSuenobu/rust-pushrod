@@ -43,6 +43,7 @@ use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
+use pushrod_extra_widgets::ruler::{Ruler, RulerUnit};
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
@@ -173,6 +174,7 @@ fn register_adds_every_extra_widget() {
             "extra.rating",
             "extra.recent_files_menu",
             "extra.rich_text_view",
+            "extra.ruler",
             "extra.segmented_control",
             "extra.sidebar",
             "extra.sparkline",
@@ -1306,5 +1308,35 @@ fn a_registered_recent_files_menu_takes_its_maximum() {
             .default_event("extra.recent_files_menu")
             .map(|e| e.name),
         Some("RecentChosen")
+    );
+}
+
+#[test]
+fn a_registered_ruler_takes_its_orientation_unit_and_markers() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.ruler",
+            &Properties::new()
+                .with_text("orientation", "vertical")
+                .with_text("unit", "inches")
+                .with_text("markers", "1, 2"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let ruler = widget.downcast_ref::<Ruler>().unwrap();
+
+    assert_eq!(ruler.get_unit(), RulerUnit::Inches);
+    assert_eq!(ruler.get_markers(), [1.0, 2.0]);
+    assert_eq!(
+        (ruler.get_markers().len(), ruler.get_unit()),
+        (2, RulerUnit::Inches)
+    );
+    assert_eq!(
+        registry.default_event("extra.ruler").map(|e| e.name),
+        Some("MarkerMoved")
     );
 }

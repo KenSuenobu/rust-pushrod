@@ -57,7 +57,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Pagination (page navigator)](pagination.md) | Previous and next, first and last pages, and the neighbors of the current page, with an optional rows-per-page field. Done. | first release |
 | [Rating (stars)](rating.md) | Flat stars for entering or showing a rating, with half steps and a read-only mode. Done. | first release |
 | [Tool palette (grid of tool buttons)](tool-palette.md) | A grid of icon buttons with one-of-many selection and optional drag out, for tools, swatches, or components. Done. | first release |
-| [Ruler](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/ruler.md) | A horizontal or vertical scale in pixels, points, or units, with markers that can be dragged. | later |
+| [Ruler](ruler.md) | A horizontal or vertical scale in pixels, points, or units, with markers that can be dragged. Done. | later |
 | [Shortcut field (key combination recorder)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcut-field.md) | A field that records the key combination pressed while it has focus. | later |
 | [Drag value](drag-value.md) | A compact number that changes as you drag it sideways, and becomes a text field when clicked. Done. | first release |
 | [Range slider (two thumbs)](range-slider.md) | A slider with two thumbs selecting a lower and an upper value. Done. | first release |
