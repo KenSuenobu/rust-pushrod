@@ -68,6 +68,7 @@ use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
 use pushrod_extra_widgets::new_password::NewPassword;
 use pushrod_extra_widgets::node_graph::{NodeGraph, PortSide, Wire};
+use pushrod_extra_widgets::onscreen_keyboard::OnscreenKeyboard;
 use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::Popover;
@@ -4526,5 +4527,93 @@ fn the_waveform_page_selects_by_dragging_and_plays() {
         log(&state)
             .iter()
             .any(|line| line.contains("WaveformChanged") && line.contains("Selected"))
+    );
+}
+
+#[test]
+fn the_onscreen_keyboard_page_types_into_the_focused_field_and_follows_the_focus() {
+    let (mut engine, mut state) = start_on("On-screen Keyboard");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let find = |engine: &mut Engine<ShowcaseState>,
+                wanted: fn(&mut Engine<ShowcaseState>, WidgetId) -> bool| {
+        children
+            .iter()
+            .copied()
+            .filter(|&id| wanted(engine, id))
+            .collect::<Vec<_>>()
+    };
+    let fields = find(&mut engine, |engine, id| {
+        engine.widgets().get_as::<TextField>(id).is_some()
+    });
+    let keyboards = find(&mut engine, |engine, id| {
+        engine.widgets().get_as::<OnscreenKeyboard>(id).is_some()
+    });
+    let check = find(&mut engine, |engine, id| {
+        engine.widgets().get_as::<CheckBox>(id).is_some()
+    })[0];
+    let (name, amount) = (fields[0], fields[1]);
+    let (keypad, keyboard) = (keyboards[0], keyboards[1]);
+    // The status line is the last text the page built.
+    let status = *children.last().unwrap();
+    let hidden = |engine: &mut Engine<ShowcaseState>| {
+        engine
+            .widgets()
+            .get_as::<OnscreenKeyboard>(keyboard)
+            .unwrap()
+            .is_hidden()
+    };
+    // The center of a key: `from` and `width` in key widths, 48 pixels each, rows 46 apart.
+    let key =
+        |engine: &mut Engine<ShowcaseState>, id: WidgetId, row: i32, from: f64, width: f64| {
+            let origin = engine.widgets().absolute_origin(id);
+
+            point(
+                origin.x + (4.0 + (from + width / 2.0) * 48.0 - 2.0) as i32,
+                origin.y + 4 + row * 46 + 21,
+            )
+        };
+
+    // As in the mockup: the keyboard waits for a field to have the focus.
+    assert!(hidden(&mut engine));
+
+    click(&mut engine, &mut state, name);
+    assert!(!hidden(&mut engine));
+
+    // Shift, J, then a, as the mockup types "Ja".
+    for (row, from, width) in [(2, 0.0, 1.25), (1, 6.5, 1.0), (1, 0.5, 1.0)] {
+        let at = key(&mut engine, keyboard, row, from, width);
+
+        click_at(&mut engine, &mut state, at);
+    }
+
+    assert_eq!(
+        engine.widgets().get_as::<TextField>(name).unwrap().text(),
+        "Ja"
+    );
+    assert_eq!(engine.widgets().focused(), Some(name));
+
+    // The keypad types 7 into the Amount field.
+    click(&mut engine, &mut state, amount);
+
+    let seven = key(&mut engine, keypad, 0, 0.0, 1.0);
+
+    click_at(&mut engine, &mut state, seven);
+    assert_eq!(text(&mut engine, status), "Name: Ja. Amount: 7.");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("KeyTapped") && line.contains("Char('7')"))
+    );
+
+    // Unchecking the box stops following the focus: the keyboard stays shown.
+    click(&mut engine, &mut state, check);
+    assert!(!hidden(&mut engine));
+    assert!(
+        !engine
+            .widgets()
+            .get_as::<OnscreenKeyboard>(keyboard)
+            .unwrap()
+            .is_following_focus()
     );
 }

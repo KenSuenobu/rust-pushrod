@@ -136,6 +136,8 @@ pub struct WidgetCache {
     paste_requests: Vec<WidgetId>,
     image_paste_requests: Vec<WidgetId>,
     primary_requests: Vec<WidgetId>,
+    /// The keys and text `Widget`s sent with `EventCtx::send_input`, for the engine to route.
+    sent_input: Vec<InputEvent>,
     /// Whether a `Widget` asked the engine to check the clipboard for text.
     clipboard_check: bool,
     /// Whether the clipboard held text when the engine last checked.
@@ -236,6 +238,7 @@ impl WidgetCache {
             animations: AnimationSchedule::default(),
             paste_requests: Vec::new(),
             image_paste_requests: Vec::new(),
+            sent_input: Vec::new(),
             clipboard_check: false,
             clipboard_has_text: false,
             primary_requests: Vec::new(),
@@ -316,6 +319,7 @@ impl WidgetCache {
         ctx.set_drawing_mode_state(self.drawing.state());
         ctx.set_primary_selection(self.primary_selection);
         ctx.set_key_bindings(Rc::clone(&self.key_bindings));
+        ctx.set_text_input_wanted(self.text_input_wanted);
         ctx
     }
 
@@ -356,6 +360,16 @@ impl WidgetCache {
     /// [`EditCommand::Undo`] or [`EditCommand::Redo`] for each request, in order.
     pub fn take_history_requests(&mut self) -> Vec<EditCommand> {
         std::mem::take(&mut self.history_requests)
+    }
+
+    /// Takes the keys and text `Widget`s sent with
+    /// [`EventCtx::send_input`](crate::event::EventCtx::send_input) since the last call.
+    ///
+    /// # Returns
+    ///
+    /// The key presses, releases, and text, in the order sent.
+    pub(crate) fn take_sent_input(&mut self) -> Vec<InputEvent> {
+        std::mem::take(&mut self.sent_input)
     }
 
     /// Takes the paste requests `Widget`s made with
@@ -1175,6 +1189,7 @@ impl WidgetCache {
             self.primary_write = Some(text);
         }
         self.history_requests.extend(ctx.take_history_requests());
+        self.sent_input.extend(ctx.take_sent_input());
 
         if let Some(text) = ctx.take_clipboard_write() {
             self.clipboard_write = Some(text);

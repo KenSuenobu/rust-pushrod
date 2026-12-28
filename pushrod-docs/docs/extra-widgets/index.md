@@ -139,3 +139,4 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Timeline and Gantt chart](timeline.md) | Bars over time with dependencies, milestones and progress, on a zoomable time axis. Done. | later |
 | [Node graph editor](node-graph.md) | Nodes with input and output ports, connected by wires, on the canvas view. Done. | later |
 | [Waveform view and transport bar](waveform.md) | Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls. Done. | later |
+| [On-screen keyboard and numeric keypad](onscreen-keyboard.md) | Touch keyboards for kiosks and embedded panels: a full keyboard and a numeric keypad. Done. | later |

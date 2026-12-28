@@ -76,6 +76,7 @@ use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
 use pushrod_extra_widgets::new_password::PasswordChanged;
 use pushrod_extra_widgets::node_graph::GraphEdited;
+use pushrod_extra_widgets::onscreen_keyboard::KeyTapped;
 use pushrod_extra_widgets::path_field::PathChanged;
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
 use pushrod_extra_widgets::property_grid::{
@@ -624,6 +625,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("TransportChanged", changed.id, None);
 
         entry.payload = format!("action: {:?}, at: {}", changed.action, changed.at);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<KeyTapped, _>(|state, ui, _source, tapped| {
+        let mut entry = logged("KeyTapped", tapped.id, None);
+
+        entry.payload = format!("key: {:?}, text: {:?}", tapped.key, tapped.text);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<RowsCleared, _>(|state, ui, _source, cleared| {
