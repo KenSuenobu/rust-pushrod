@@ -169,6 +169,17 @@ class PlanTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nothing is waiting"):
             prepare_release.plan(self.root, None, DATE)
 
+    def test_a_level_asked_for_releases_with_nothing_waiting(self):
+        before = prepare_release.read(self.root, "CHANGELOG.md")
+        for level, expected in (("patch", "1.0.2"), ("minor", "1.1.0"), ("major", "2.0.0")):
+            version, _, files = prepare_release.plan(self.root, level, DATE)
+            after = files["CHANGELOG.md"]
+            self.assertEqual(version, expected)
+            self.assertIn(
+                f"## [{expected}] - {DATE}\n\nNo changes are recorded since 1.0.1.\n", after
+            )
+            self.assertEqual(check_release.check_new_version("1.0.1", version, before, after), [])
+
     def test_a_missing_tag_is_refused(self):
         self.changelog("\n### Fixed\n\n- [#2] Two [ada]\n")
         self.git("tag", "-d", "v1.0.1")

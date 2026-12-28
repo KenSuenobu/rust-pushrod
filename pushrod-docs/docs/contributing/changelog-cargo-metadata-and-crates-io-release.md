@@ -174,7 +174,8 @@ flowchart TD
    that names them, moves the version of Chassis and of the other crates that changed, and puts the
    entries under `## [X.Y.Z] - YYYY-MM-DD`. `./release.sh --dry-run` only prints the versions, and
    `--level minor` (or `patch`, or `major`) sets the level itself, with a warning when the entries
-   call for a larger one.
+   call for a larger one. With nothing waiting under `## [Unreleased]`, it releases only when you
+   give `--level`.
 2. **Read** the notes it shows as someone who uses Pushrod would. Answer `y`, and it opens a pull
    request named `Release X.Y.Z`. Any other answer puts everything back.
 3. **Merge** once CI passes.
@@ -215,7 +216,7 @@ done, such as v2, name that version:
 This is `./release.sh` with Chassis's version given (`--chassis 2.0.0`), so everything under
 [Publishing a release](#publishing-a-release) applies. Chassis is built on the crates beside it, so it
 goes out with a Pushrod release, a patch unless you add `--level`, and needs an entry waiting under
-`## [Unreleased]`. The version has to be later than the one Chassis has. The changelog section starts
+`## [Unreleased]` or a `--level`. The version has to be later than the one Chassis has. The changelog section starts
 with *This release includes Chassis 2.0.0.*
 
 ```mermaid
