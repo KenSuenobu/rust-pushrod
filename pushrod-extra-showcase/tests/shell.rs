@@ -49,6 +49,7 @@ use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::data_grid::DataGrid;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
+use pushrod_extra_widgets::diff_view::{DiffMode, DiffView};
 use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::document_tabs::DocumentTabs;
 use pushrod_extra_widgets::drag_value::DragValue;
@@ -3735,4 +3736,94 @@ fn the_activity_list_page_runs_its_jobs_and_reaches_the_feed_through_the_buttons
 
     click(&mut engine, &mut state, bulk);
     assert_eq!(model.len(), 1004);
+}
+
+#[test]
+fn the_diff_view_page_steps_through_changes_and_compares_folders() {
+    let (mut engine, mut state) = start_on("Diff View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let view = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<DiffView>(id).is_some())
+        .unwrap();
+    let status = children
+        .iter()
+        .copied()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+    let button = |engine: &mut Engine<ShowcaseState>, label: &str| {
+        children
+            .iter()
+            .copied()
+            .find(|&id| {
+                engine
+                    .widgets()
+                    .get_as::<Button>(id)
+                    .is_some_and(|b| b.get_text() == label)
+            })
+            .unwrap()
+    };
+    let diff = |engine: &mut Engine<ShowcaseState>| {
+        let view = engine.widgets().get_as::<DiffView>(view).unwrap();
+
+        (
+            view.get_mode(),
+            view.is_folders(),
+            view.current_change(),
+            view.change_count(),
+        )
+    };
+
+    // The mockup's file: the import, the two lines in main, and the added line.
+    assert_eq!(text(&mut engine, status), "3 changes.");
+    assert_eq!(diff(&mut engine), (DiffMode::SideBySide, false, None, 3));
+
+    let next = button(&mut engine, "Next");
+
+    click(&mut engine, &mut state, next);
+    click(&mut engine, &mut state, next);
+    assert_eq!(text(&mut engine, status), "Change 2 of 3.");
+
+    let inline = button(&mut engine, "Inline");
+
+    click(&mut engine, &mut state, inline);
+    assert_eq!(diff(&mut engine), (DiffMode::Inline, false, Some(1), 3));
+
+    let previous = button(&mut engine, "Previous");
+
+    click(&mut engine, &mut state, previous);
+    assert_eq!(text(&mut engine, status), "Change 1 of 3.");
+
+    // The two folders: README changed, docs missing, src/dialog.rs and tests new.
+    let folders = button(&mut engine, "Folders");
+
+    click(&mut engine, &mut state, folders);
+    assert_eq!(diff(&mut engine), (DiffMode::Inline, true, None, 4));
+    assert_eq!(text(&mut engine, status), "4 changes.");
+
+    // Clicking the header focuses the view; F7 reaches the first change and Return opens it.
+    let origin = engine.widgets().absolute_origin(view);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 100, origin.y + 10),
+    );
+    key(&mut engine, &mut state, Key::F(7), Modifiers::empty());
+    key(&mut engine, &mut state, Key::Return, Modifiers::empty());
+
+    assert_eq!(text(&mut engine, status), "Open README.md (Changed).");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ChangeReached"))
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("EntryActivated"))
+    );
 }

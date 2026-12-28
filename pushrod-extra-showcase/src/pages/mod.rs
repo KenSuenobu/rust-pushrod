@@ -30,6 +30,7 @@ pub mod command_palette;
 pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
+pub mod diff_view;
 pub mod dock_layout;
 pub mod document_tabs;
 pub mod drag_value;
@@ -145,6 +146,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(recent_files_menu::RecentFilesMenuPage);
     registry.register(terminal_view::TerminalViewPage);
     registry.register(activity_list::ActivityListPage);
+    registry.register(diff_view::DiffViewPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

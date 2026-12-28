@@ -38,6 +38,7 @@ use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::data_grid::{CellEditor, DataGrid};
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
+use pushrod_extra_widgets::diff_view::{Change, DiffMode, DiffView};
 use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
@@ -175,6 +176,7 @@ fn register_adds_every_extra_widget() {
             "extra.date_picker",
             "extra.date_time_field",
             "extra.dial",
+            "extra.diff_view",
             "extra.dock_layout",
             "extra.document_tabs",
             "extra.donut_chart",
@@ -1983,5 +1985,53 @@ fn a_registered_activity_list_starts_with_an_empty_model() {
             .default_event("extra.activity_list")
             .map(|e| e.name),
         Some("JobRequested")
+    );
+}
+
+#[test]
+fn a_registered_diff_view_compares_its_two_texts() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.diff_view",
+            &Properties::new()
+                .with_text("old", "a\nb\n")
+                .with_text("new", "a\nc\n")
+                .with_text("old_title", "v1")
+                .with_text("new_title", "v2")
+                .with_text("mode", "inline"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let view = widget.downcast_ref::<DiffView>().unwrap();
+
+    assert_eq!(view.get_mode(), DiffMode::Inline);
+    assert_eq!(view.get_titles(), ("v1", "v2"));
+    assert_eq!(view.lines()[1].change, Change::Changed);
+    assert_eq!(view.change_count(), 1);
+    assert_eq!(
+        registry.default_event("extra.diff_view").map(|e| e.name),
+        Some("ChangeReached")
+    );
+
+    let empty = registry
+        .create("extra.diff_view", &Properties::new())
+        .unwrap();
+    let empty: &dyn std::any::Any = empty.as_ref();
+    let empty = empty.downcast_ref::<DiffView>().unwrap();
+
+    assert_eq!(empty.get_mode(), DiffMode::SideBySide);
+    assert_eq!(empty.get_titles(), ("Old", "New"));
+    assert_eq!(empty.change_count(), 0);
+    assert!(
+        registry
+            .create(
+                "extra.diff_view",
+                &Properties::new().with_text("mode", "split")
+            )
+            .is_err()
     );
 }

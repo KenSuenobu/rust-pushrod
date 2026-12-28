@@ -1477,6 +1477,132 @@ def activity_list():
             ("6. Selected with the keyboard: Space pauses, Delete cancels", g, None)]
 
 
+DV_W, DV_HEAD, DV_ROW, DV_MAP = 640, 22, 18, 12   # the diff view: width, header, a row, the minimap
+DV_SOFT, DV_FILL, DV_FILLER = (90, 90, 90), (226, 226, 226), (170, 170, 170)
+
+DV_OLD = ["use pushrod::engine::Engine;", "", "fn main() {", "    let mut engine = Engine::new(size(400, 300), 30);",
+          "    let total = price * 2;", "    log(total);", "    engine.run();", "}"]
+DV_NEW = ["use pushrod::engine::{Engine, Ui};", "", "fn main() {", "    let mut engine = Engine::new(size(640, 480), 60);",
+          "    let total = price * count;", "    engine.run();", "    save(total);", "}"]
+# Side-by-side rows: (change, old line, new line, old changed words, new changed words), as the widget pairs them.
+DV_ROWS = [("~", 0, 0, [], ["{", ", Ui}"]), ("", 1, 1, [], []), ("", 2, 2, [], []),
+           ("~", 3, 3, ["400", "300", "30"], ["640", "480", "60"]), ("~", 4, 4, ["2"], ["count"]),
+           ("-", 5, None, [], []), ("", 6, 5, [], []), ("+", None, 6, [], []), ("", 7, 7, [], [])]
+DV_CHANGES = [(0, 1), (3, 6), (7, 8)]   # the rows of each change
+
+def _dv_line(c, x, y, w, numbers, mark, text, words, changed, num_w=22):
+    """One line in a column: its numbers, its mark, the text, and its changed words inverted."""
+    if changed: c.rect(x, y, w, DV_ROW, fill=DV_FILL, outline=None)
+    for n in numbers:
+        if n is not None: s = str(n + 1); c.text(x + n_w(c, num_w, s), y + 2, s, DV_SOFT, 11)
+        x += num_w
+    if mark: _bold(c, x + 3, y + 1, mark, BLACK, 12)
+    x += 14; c.text(x, y + 1, text, BLACK, 12)
+    at = 0
+    for word in words:
+        i = text.index(word, at); at = i + len(word)
+        wx = x + c.tw(text[:i], 12); ww = c.tw(word, 12)
+        c.rect(wx, y + 1, ww, DV_ROW - 2, fill=BLACK, outline=None); c.text(wx, y + 1, word, WHITE, 12)
+
+def n_w(c, width, s):
+    """Where a right-aligned number starts in its column."""
+    return width - 4 - c.tw(s, 11)
+
+def _dv_filler(c, x, y, w):
+    """The missing side of a removed or added line: dithered."""
+    c.rect(x, y, w, DV_ROW, fill=DV_FILLER, outline=None); c.dither(x, y, w, DV_ROW, WHITE)
+
+def _dv_frame(c, x, y, rows, titles, inline=False, current=None, changes=DV_CHANGES, total=None):
+    """The frame, the header with the titles, the minimap of changes, and the scroll bar."""
+    h = DV_HEAD + rows * DV_ROW + 2; body_w = DV_W - 1 - 16 - DV_MAP; total = total or rows
+    c.rect(x + 1, y + 1, DV_W - 17, DV_HEAD, fill=(236, 236, 236), outline=None); c.line(x + 1, y + DV_HEAD, x + DV_W - 17, y + DV_HEAD)
+    if inline:
+        _bold(c, x + 6, y + 4, "- " + titles[0], BLACK, 12); _bold(c, x + 6 + body_w // 2, y + 4, "+ " + titles[1], BLACK, 12)
+    else:
+        half = body_w // 2
+        _bold(c, x + 6, y + 4, titles[0], BLACK, 12); _bold(c, x + 6 + half + 1, y + 4, titles[1], BLACK, 12)
+        c.line(x + 1 + half, y + 1, x + 1 + half, y + h - 2)
+    mx = x + 1 + body_w; my = y + 1 + DV_HEAD; mh = rows * DV_ROW
+    c.rect(mx, my, DV_MAP, mh, fill=WHITE, outline=None); c.line(mx, my, mx, my + mh)
+    for n, (a, b) in enumerate(changes):
+        top = my + a * mh // total; hh = max(2, (b - a) * mh // total)
+        if n == current: c.rect(mx + 1, top, DV_MAP - 1, hh, fill=BLACK, outline=None)
+        else: c.rect(mx + 3, top, DV_MAP - 5, hh, fill=BLACK, outline=None)
+    c.rect(x, y, DV_W, h, fill=None, outline=BLACK); c.scrollbar(x + DV_W - 16, y, h, True, 0.0, 1.0)
+    return h
+
+def _dv_side_by_side(c, x, y, current=None):
+    body_w = DV_W - 1 - 16 - DV_MAP; half = body_w // 2
+    c.rect(x, y, DV_W, DV_HEAD + len(DV_ROWS) * DV_ROW + 2, fill=WHITE, outline=None)
+    for n, (mark, o, nw, ow, nwd) in enumerate(DV_ROWS):
+        ry = y + 1 + DV_HEAD + n * DV_ROW; changed = mark != ""
+        for side, (cx, cw) in enumerate([(x + 1, half), (x + 2 + half, body_w - half - 1)]):
+            idx, lines, words = (o, DV_OLD, ow) if side == 0 else (nw, DV_NEW, nwd)
+            if idx is None: _dv_filler(c, cx, ry, cw); continue
+            _dv_line(c, cx, ry, cw, [idx], mark, lines[idx], words, changed)
+        if current is not None and DV_CHANGES[current][0] <= n < DV_CHANGES[current][1]:
+            c.rect(x + 1, ry, 3, DV_ROW, fill=BLACK, outline=None); c.rect(x + 2 + half, ry, 3, DV_ROW, fill=BLACK, outline=None)
+    return _dv_frame(c, x, y, len(DV_ROWS), ("main.rs (old)", "main.rs (new)"), current=current)
+
+def _dv_inline(c, x, y):
+    rows = []
+    for mark, o, nw, ow, nwd in DV_ROWS:
+        if mark == "": rows.append(([o, nw], "", DV_OLD[o], [], False))
+        if mark in ("~", "-"): rows.append(([o, None], "-", DV_OLD[o], ow, True))
+        if mark in ("~", "+"): rows.append(([None, nw], "+", DV_NEW[nw], nwd, True))
+    body_w = DV_W - 1 - 16 - DV_MAP
+    c.rect(x, y, DV_W, DV_HEAD + len(rows) * DV_ROW + 2, fill=WHITE, outline=None)
+    for n, (numbers, mark, text, words, changed) in enumerate(rows):
+        _dv_line(c, x + 1, y + 1 + DV_HEAD + n * DV_ROW, body_w, numbers, mark, text, words, changed)
+    return _dv_frame(c, x, y, len(rows), ("main.rs (old)", "main.rs (new)"), inline=True,
+                     changes=[(0, 2), (5, 10), (11, 12)], total=len(rows))
+
+# The folder comparison: (path depth, name, folder, change) in tree order.
+DV_TREE = [(0, "Cargo.toml", False, ""), (0, "README.md", False, "~"), (0, "assets", True, ""), (1, "icon.png", False, ""),
+           (0, "docs", True, "-"), (1, "notes.txt", False, "-"), (0, "src", True, "~"), (1, "dialog.rs", False, "+"),
+           (1, "form.rs", False, ""), (1, "main.rs", False, ""), (0, "tests", True, "+"), (1, "form.rs", False, "+")]
+DV_TAGS = {"~": "changed", "-": "missing", "+": "new"}
+
+def _dv_entry(c, x, y, w, depth, name, folder, mark, selected=False):
+    """A folder entry: its mark, its indent and icon, its name, and a tag saying how it differs."""
+    if mark: c.rect(x, y, w, DV_ROW, fill=DV_FILL, outline=None)
+    if mark: _bold(c, x + 7, y + 1, mark, BLACK, 12)
+    ix = x + 4 + 14 + depth * 16
+    if folder: c.rect(ix, y + 4, 6, 2, fill=BLACK, outline=None); c.rect(ix, y + 6, 14, 9, fill=None, outline=BLACK)
+    else: c.rect(ix + 2, y + 3, 10, 13, fill=None, outline=BLACK)
+    c.text(ix + 20, y + 1, name, BLACK, 12)
+    if mark: tag = DV_TAGS[mark]; c.text(x + w - 4 - c.tw(tag, 11), y + 2, tag, DV_SOFT, 11)
+
+def _dv_folders(c, x, y, pointer_row=None):
+    body_w = DV_W - 1 - 16 - DV_MAP; half = body_w // 2
+    c.rect(x, y, DV_W, DV_HEAD + len(DV_TREE) * DV_ROW + 2, fill=WHITE, outline=None)
+    for n, (depth, name, folder, mark) in enumerate(DV_TREE):
+        ry = y + 1 + DV_HEAD + n * DV_ROW
+        for side, (cx, cw) in enumerate([(x + 1, half), (x + 2 + half, body_w - half - 1)]):
+            if (side == 0 and mark == "+") or (side == 1 and mark == "-"): _dv_filler(c, cx, ry, cw); continue
+            _dv_entry(c, cx, ry, cw, depth, name, folder, mark)
+        if pointer_row == n:
+            c.rect(x + 1, ry, 3, DV_ROW, fill=BLACK, outline=None); c.rect(x + 2 + half, ry, 3, DV_ROW, fill=BLACK, outline=None)
+    h = _dv_frame(c, x, y, len(DV_TREE), ("contact-dialog 1.0", "contact-dialog 1.1"),
+                  current=2 if pointer_row == 7 else None, changes=[(1, 2), (4, 6), (7, 8), (10, 12)])
+    if pointer_row is not None: c.pointer(x + half + 120, y + 1 + DV_HEAD + pointer_row * DV_ROW + 8)
+    return h
+
+@xw("7.4")
+def diff_view():
+    rows = len(DV_ROWS)
+    a = C(DV_W + 24, DV_HEAD + rows * DV_ROW + 26); _dv_side_by_side(a, 12, 12)
+    b = C(DV_W + 24, DV_HEAD + rows * DV_ROW + 26); _dv_side_by_side(b, 12, 12, current=1)
+    d = C(DV_W + 24, DV_HEAD + 12 * DV_ROW + 26); _dv_inline(d, 12, 12)
+    e = C(DV_W + 24, DV_HEAD + len(DV_TREE) * DV_ROW + 26); _dv_folders(e, 12, 12)
+    f = C(DV_W + 24, DV_HEAD + len(DV_TREE) * DV_ROW + 26); _dv_folders(f, 12, 12, pointer_row=7)
+    return [("1. Side by side: changed lines gray, changed words inverted, the missing side dithered", a, None),
+            ("2. F7 (or Alt+Down) goes to the next change: a bar marks it, the minimap too", b, "ChangeReached(1 of 3)"),
+            ("3. Inline: a changed line shows its old version, then its new one", d, None),
+            ("4. Two folders: new, missing, and changed entries marked", e, None),
+            ("5. Double-click an entry to open it", f, "EntryActivated(src/dialog.rs)")]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))

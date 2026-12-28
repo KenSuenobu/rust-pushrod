@@ -55,6 +55,7 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::data_grid::{CellEdited, CellRefused, RowAdded, RowsDeleted};
 use pushrod_extra_widgets::date_picker::DateChanged;
+use pushrod_extra_widgets::diff_view::{ChangeReached, EntryActivated};
 use pushrod_extra_widgets::dock_layout::{
     DockPreview, PaneActivated, PaneClosed, PaneFloated, PaneHidden, PaneMoved, PaneRestored,
 };
@@ -561,6 +562,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("RowsCleared", cleared.id, None);
 
         entry.payload = format!("group: {:?}, rows: {}", cleared.group, cleared.jobs.len());
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ChangeReached, _>(|state, ui, _source, reached| {
+        let mut entry = logged("ChangeReached", reached.id, None);
+
+        entry.payload = format!("change: {}, count: {}", reached.change, reached.count);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<EntryActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("EntryActivated", activated.id, None);
+
+        entry.payload = format!("path: {}, change: {:?}", activated.path, activated.change);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<TextCopied, _>(|state, ui, _source, copied| {

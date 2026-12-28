@@ -189,6 +189,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Data grid (editable table)](./extra-widgets/data-grid.md) | Shipped | Delphi TStringGrid and TDBGrid, Qt QTableView with item delegates, Win32 grid controls, GTK editable cell renderers. |
 | [Date picker](./extra-widgets/date-picker.md) | Shipped | Qt QDateEdit, KDE KDateComboBox, Win32 date and time picker, GTK date entries, the Mac OS 8 clock control. |
 | [Dial (rotary knob)](./extra-widgets/dial.md) | Shipped | Qt QDial, MUI Knob, macOS circular NSSlider, and audio software. |
+| [Diff view (text and folders)](./extra-widgets/diff-view.md) | Shipped | Meld, WinMerge, KDiff3, KDE's Kompare, the side-by-side and inline diff editors of VS Code and JetBrains IDEs, and the unified output of GNU diff. |
 | [Dock layout: tabbed panes that can be rearranged and pulled out](./extra-widgets/dock-layout.md) | Shipped | Qt dock widgets, Visual Studio and JetBrains tool windows, Delphi docking. |
 | [Document tabs (closable and reorderable)](./extra-widgets/document-tabs.md) | Shipped | Qt QTabBar (closable, movable), GTK notebooks and libadwaita's tab bar, KDE editors, macOS window tabs, code editors. |
 | [Drag value (numeric scrubber)](./extra-widgets/drag-value.md) | Shipped | egui's DragValue, Dear ImGui's drag fields, numeric fields in Blender, Figma, Unity, and Godot inspectors. |
