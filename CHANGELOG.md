@@ -15,6 +15,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-28
+
+This release includes Chassis 1.0.0.
+
 ### Added
 
 - [#45] `pushrod-extra-widgets` has a `ColumnBrowser`: columns of lists [kenji]
