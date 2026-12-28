@@ -2163,6 +2163,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/find-bar.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#285). `pushrod-extra-widgets/src/find_bar.rs`: `FindBar::attach(area)` (or `attach_to::<T>` for any `Searchable` widget) with a find field, ▲ and ▼, a match count, and Aa, Word, and .* options; `with_replace` shows the Replace and Replace All row. `Searchable` (find all, select a match, replace) is implemented for `TextArea`; `SearchQuery` does the matching. Return and Shift+Return go next and previous, Escape hides the bar, and `install_find_bars` makes Ctrl+F and Ctrl+H open it. Emits `SearchChanged` and `Replaced`; registered as `extra.find_bar`. Showcase: the Find Bar page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/find_bar.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/find-bar.md`.
+
 ### 6.8: Keyboard shortcuts editor
 
 *Issue [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286)* · *Extra widgets 3: specialized views and assistants*

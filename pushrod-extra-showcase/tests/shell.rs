@@ -50,6 +50,7 @@ use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::dual_list::DualList;
 use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::filter_field::FilterField;
+use pushrod_extra_widgets::find_bar::FindBar;
 use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::image_viewer::{ImageViewer, ZoomMode};
@@ -89,6 +90,7 @@ use pushrod_widgets::menu::{Menu, MenuBar, MenuItem};
 use pushrod_widgets::panel::Panel;
 use pushrod_widgets::table_view::{TableModel, TableView, VecTable};
 use pushrod_widgets::text::Text;
+use pushrod_widgets::text_area::TextArea;
 use pushrod_widgets::text_field::TextField;
 
 /// The test window's size: tall enough that both popovers open below their buttons.
@@ -596,7 +598,8 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
 
     key(&mut engine, &mut state, Key::Char('p'), shift);
     // The six sample commands, the showcase's "Toggle drawers", the Undo and Redo actions the
-    // Showcase shell adds, and the toasts' own Undo and "Go to Notification".
+    // Showcase shell adds, the toasts' own Undo and "Go to Notification", and the find bars'
+    // Find and Replace.
     assert!(engine.widgets().is_popup_open(id));
     assert_eq!(
         engine
@@ -605,7 +608,7 @@ fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
             .unwrap()
             .rows()
             .len(),
-        11
+        13
     );
 
     engine.dispatch(InputEvent::Text("sa".into()), &mut state);
@@ -2705,6 +2708,59 @@ fn the_about_dialog_page_opens_the_about_box_and_reports_it_closed() {
 
     assert!(engine.widgets().top_modal().is_none());
     assert_eq!(text(&mut engine, status), "Closed the About box.");
+}
+
+#[test]
+fn the_find_bar_page_finds_steps_and_replaces_and_ctrl_f_reopens_it() {
+    let (mut engine, mut state) = start_on("Find Bar");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let area = children[1];
+    let bar = children[2];
+    let status = children[3];
+
+    assert!(engine.widgets().get_as::<TextArea>(area).is_some());
+    assert!(engine.widgets().get_as::<FindBar>(bar).is_some());
+
+    let find = engine.widgets().part(bar, "find").unwrap();
+    let count = engine.widgets().part(bar, "count").unwrap();
+
+    engine.widgets().set_focus(find);
+    engine.dispatch(InputEvent::Text("item".into()), &mut state);
+    settle(&mut engine, &mut state);
+
+    assert_eq!(text(&mut engine, count), "1 of 4");
+    assert_eq!(text(&mut engine, status), "SearchChanged: 4 matches");
+
+    key(&mut engine, &mut state, Key::Return, Modifiers::empty());
+    assert_eq!(text(&mut engine, count), "2 of 4");
+
+    let replacement = engine.widgets().part(bar, "replacement").unwrap();
+
+    engine.widgets().set_focus(replacement);
+    engine.dispatch(InputEvent::Text("entry".into()), &mut state);
+    settle(&mut engine, &mut state);
+
+    let replace_all = engine.widgets().part(bar, "replace_all").unwrap();
+
+    click(&mut engine, &mut state, replace_all);
+    settle(&mut engine, &mut state);
+
+    assert_eq!(
+        engine.widgets().get_as::<TextArea>(area).unwrap().text(),
+        "let total = entrys.len();\nfor entry in entrys {\n    total += entry.price;\n}"
+    );
+    assert_eq!(text(&mut engine, status), "Replaced: 4 matches");
+    assert!(log(&state).iter().any(|line| line.contains("Replaced")));
+
+    // The click leaves the focus in the Showcase's shell; Escape needs it in the bar.
+    engine.widgets().set_focus(find);
+    key(&mut engine, &mut state, Key::Escape, Modifiers::empty());
+    assert!(engine.widgets().get(bar).unwrap().is_hidden());
+
+    key(&mut engine, &mut state, Key::Char('f'), Modifiers::CTRL);
+    assert!(!engine.widgets().get(bar).unwrap().is_hidden());
+    assert_eq!(engine.widgets().focused(), Some(find));
 }
 
 /// Returns a part of the settings dialog that is open.
