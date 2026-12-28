@@ -185,6 +185,19 @@ impl Fixture {
     }
 }
 
+/// Returns the modifier the platform's shortcuts use: Cmd on macOS, Ctrl elsewhere.
+///
+/// # Returns
+///
+/// The modifier to hold with a key.
+fn command() -> Modifiers {
+    if cfg!(target_os = "macos") {
+        Modifiers::GUI
+    } else {
+        Modifiers::CTRL
+    }
+}
+
 #[test]
 fn typing_counts_the_matches_and_selects_the_first() {
     let mut f = Fixture::new(CODE, false);
@@ -398,7 +411,7 @@ fn escape_and_close_hide_the_bar_and_return_the_focus() {
     assert!(f.bar_hidden());
     assert_eq!(f.engine.widgets().focused(), Some(f.area));
 
-    f.key_with(Key::Char('f'), Modifiers::CTRL);
+    f.key_with(Key::Char('f'), command());
     assert!(!f.bar_hidden());
 
     let find = f.part("find");
@@ -411,7 +424,7 @@ fn escape_and_close_hide_the_bar_and_return_the_focus() {
 }
 
 #[test]
-fn ctrl_f_and_ctrl_h_open_the_bar_bound_to_the_focused_widget() {
+fn the_find_and_replace_shortcuts_open_the_bar_bound_to_the_focused_widget() {
     let mut f = Fixture::new(CODE, false);
     let bar = f.bar;
     let area = f.area;
@@ -420,7 +433,12 @@ fn ctrl_f_and_ctrl_h_open_the_bar_bound_to_the_focused_widget() {
     f.engine.widgets().set_focus(area);
     f.frame();
 
-    f.key_with(Key::Char('h'), Modifiers::CTRL);
+    // Cmd+H hides the application on macOS, so the replace row has another shortcut there.
+    if cfg!(target_os = "macos") {
+        f.key_with(Key::Char('f'), Modifiers::GUI | Modifiers::ALT);
+    } else {
+        f.key_with(Key::Char('h'), Modifiers::CTRL);
+    }
     assert!(!f.bar_hidden());
     assert!(f.shown("replacement"));
 
@@ -429,7 +447,7 @@ fn ctrl_f_and_ctrl_h_open_the_bar_bound_to_the_focused_widget() {
     assert_eq!(f.engine.widgets().focused(), Some(find));
 
     f.key(Key::Escape);
-    f.key_with(Key::Char('f'), Modifiers::CTRL);
+    f.key_with(Key::Char('f'), command());
     assert!(!f.shown("replacement"));
 }
 
@@ -440,7 +458,7 @@ fn reopening_counts_again_after_the_text_changed() {
     f.find("item");
     f.key(Key::Escape);
     f.area().set_text("item item");
-    f.key_with(Key::Char('f'), Modifiers::CTRL);
+    f.key_with(Key::Char('f'), command());
 
     assert_eq!(f.count(), "1 of 2");
 }

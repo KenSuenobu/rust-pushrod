@@ -693,15 +693,18 @@ fn correcting_refused_text_keeps_the_caret_and_waits_for_return() {
         h.key(Key::Right);
     }
 
-    h.typed("@x.org");
+    h.typed("@example.com");
     assert_eq!(
         (h.tokens(), h.text()),
-        (String::new(), "ana@x.org,bob".into())
+        (String::new(), "ana@example.com,bob".into())
     );
 
     h.key(Key::Return);
-    assert_eq!((h.tokens(), h.text()), ("ana@x.org".into(), "bob".into()));
-    assert_eq!(h.log, ["ana@x.org"]);
+    assert_eq!(
+        (h.tokens(), h.text()),
+        ("ana@example.com".into(), "bob".into())
+    );
+    assert_eq!(h.log, ["ana@example.com"]);
 }
 
 #[test]
@@ -714,9 +717,12 @@ fn a_list_pasted_over_refused_text_is_split() {
         modifiers: Modifiers::SHIFT,
         repeat: false,
     });
-    h.send(InputEvent::Text("eve@x.org,dan".into()));
+    h.send(InputEvent::Text("eve@example.com,dan".into()));
 
-    assert_eq!((h.tokens(), h.text()), ("eve@x.org".into(), "dan".into()));
+    assert_eq!(
+        (h.tokens(), h.text()),
+        ("eve@example.com".into(), "dan".into())
+    );
 }
 
 #[test]

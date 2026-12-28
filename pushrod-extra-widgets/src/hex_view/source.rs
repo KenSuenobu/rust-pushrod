@@ -74,7 +74,7 @@ impl ByteSource for Vec<u8> {
     ///
     /// The vector's length.
     fn len(&self) -> u64 {
-        self.as_slice().len() as u64
+        Vec::len(self) as u64
     }
 
     /// Copies bytes out of the vector.

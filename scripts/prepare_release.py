@@ -26,8 +26,8 @@ Usage:
     python3 scripts/prepare_release.py --chassis 2.0.0  (the version of Chassis you say)
     python3 scripts/prepare_release.py --dry-run        (only says what it would do)
 
-Exit status: 0 when the files are ready, 1 when there is nothing to release and no `--level`, the last release's
-tag isn't here (`git fetch --tags`), or the version for Chassis isn't a later one.
+Exit status: 0 when the files are ready, 1 when there is nothing to release and no `--level`, the last release
+has no tag because it hasn't finished, or the version for Chassis isn't a later one.
 """
 
 import argparse
@@ -53,6 +53,8 @@ OWN_VERSION = {
 # Crates with a version of their own that is bumped at every release: they name the core's version.
 EVERY_RELEASE = {"pushrod-chassis": "chassis", "pushrod-doc-samples": "pushrod-doc-samples"}
 PUSHROD_VERSION_FILE = "chassis/src/project/io.rs"
+# The runs of the workflow that publishes a release, and tags it once it is on crates.io.
+RELEASE_RUNS = "https://github.com/KenSuenobu/rust-pushrod/actions/workflows/release.yml"
 SITE_FILES = ("pushrod-docs/package.json", "pushrod-docs/package-lock.json")
 
 
@@ -209,7 +211,11 @@ def plan(root, level, date, chassis=None):
     current = check_release.manifest_version(read(root, "Cargo.toml"))
     tag = f"v{current}"
     if not check_release.git(root, "tag", "--list", tag).strip():
-        raise ValueError(f"the tag {tag} isn't here: run `git fetch --tags`")
+        raise ValueError(
+            f"{current} hasn't finished releasing: it has no tag {tag}, which it gets once it is on crates.io. "
+            f"See whether its Release run failed or is still going: {RELEASE_RUNS} "
+            "(if it did finish, run `git fetch --tags`)"
+        )
     version = check_release.next_version(current, level)
 
     versions = {name: version for name in check_release.PUBLISHED}

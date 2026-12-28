@@ -608,6 +608,19 @@ fn key(
     settle(engine, state);
 }
 
+/// Returns the modifier the platform's shortcuts use: Cmd on macOS, Ctrl elsewhere.
+///
+/// # Returns
+///
+/// The modifier to hold with a key.
+fn command() -> Modifiers {
+    if cfg!(target_os = "macos") {
+        Modifiers::GUI
+    } else {
+        Modifiers::CTRL
+    }
+}
+
 #[test]
 fn ctrl_shift_p_opens_the_palette_and_return_runs_a_command() {
     let (mut engine, mut state) = start_on("Command Palette");
@@ -2166,7 +2179,7 @@ fn the_data_grid_page_edits_a_cell_refuses_a_quantity_and_adds_a_row() {
     assert_eq!(text(&mut engine, status), "Qty must be positive");
     assert!(log(&state).iter().any(|line| line.contains("CellRefused")));
 
-    key(&mut engine, &mut state, Key::Char('a'), Modifiers::CTRL);
+    key(&mut engine, &mut state, Key::Char('a'), command());
     engine.dispatch(InputEvent::Text("12".to_string()), &mut state);
     key(&mut engine, &mut state, Key::Return, Modifiers::empty());
 
@@ -2818,7 +2831,7 @@ fn the_find_bar_page_finds_steps_and_replaces_and_ctrl_f_reopens_it() {
     key(&mut engine, &mut state, Key::Escape, Modifiers::empty());
     assert!(engine.widgets().get(bar).unwrap().is_hidden());
 
-    key(&mut engine, &mut state, Key::Char('f'), Modifiers::CTRL);
+    key(&mut engine, &mut state, Key::Char('f'), command());
     assert!(!engine.widgets().get(bar).unwrap().is_hidden());
     assert_eq!(engine.widgets().focused(), Some(find));
 }
