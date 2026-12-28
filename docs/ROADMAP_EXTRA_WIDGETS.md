@@ -2399,6 +2399,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#776). `pushrod-extra-widgets/src/hex_view.rs`, with `hex_view/source.rs` (`ByteSource`, implemented for `Vec<u8>` and `FileSource`, read through a cache of 32 pages of 64 KiB), `hex_view/buffer.rs` (the edits, as a piece table over the source, with undo and redo), and `hex_view/find.rs` (finding forward and back a megabyte at a time, and `parse_hex`). `HexView::new()` with `.data`, `.bytes_per_row` (1 to 64), `.editable`, and `.edit_mode` (`EditMode::Overwrite` or `Insert`). Offset, hex, and text columns under a header, the cursor and selection drawn in both (inverted in the column with the keyboard, gray in the other), changed bytes red. `find`, `find_previous`, `go_to`, `select`, `selected_hex`, `selected_text`; Ctrl+C copies as the active column shows the selection, Ctrl+Shift+C as the other. Typing overwrites or inserts (Insert switches), Backspace and Delete remove, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, the two digits of a byte being one step; `read` gives the edited bytes. Emits `ValueChanged`, `SelectionChanged`, and `BytesCopied` (`HexViewCallbacks::on_bytes_copied`); registered as `extra.hex_view`. Mockup: `docs/mockups/xw-7.2-1.png`. Showcase: the Hex View page in `pushrod-extra-showcase`, with a made-up gigabyte. Tests: `pushrod-extra-widgets/tests/hex_view.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/hex-view.md`, `docs/extra-widgets/hex-view.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.3 ([#777](https://github.com/KenSuenobu/rust-pushrod/issues/777)): Activity list (jobs with progress)
@@ -2469,6 +2471,8 @@ flowchart LR
 **Parallelism / Dependencies.** Parallelizable. None; Chassis v3 14.4 uses it.
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#779). `pushrod-extra-widgets/src/record_navigator.rs`. `RecordNavigator::new(source)` shows a bar of eight glyph buttons in two joined groups: First, Previous, Next, Last, then Add, Delete, Save, Cancel, each with a tooltip that names it. The `source` is an `Rc<RefCell<..>>` of any `RecordSource`, a two-method trait: `allows(command)` says whether a `RecordCommand` can run now, which enables or disables its button, and `run(command)` does it. A click, or Space or Return on the outlined button, runs the command on the source and posts `RecordCommanded` (`RecordNavigatorCallbacks::on_record_command`); the bar reads the source on every event and after each command, and `refresh()` follows changes made elsewhere. Left, Right, Home, and End move the outline over the enabled buttons. Registered as `extra.record_navigator` (over a source that allows nothing). Mockup: `docs/mockups/xw-7.5-1.png`. Showcase: the Record Navigator page in `pushrod-extra-showcase`, over four sample customers. Tests: `pushrod-extra-widgets/tests/record_navigator.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/record-navigator.md`, `docs/extra-widgets/record-navigator.md`.
 
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 

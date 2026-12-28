@@ -215,6 +215,7 @@ widget adds its row here when it is added.
 | [Filter field (live filter for lists, tables, and trees)](docs/extra-widgets/filter-field.md) | Shipped | KDE KTreeWidgetSearchLine, GTK GtkSearchEntry with filter models, macOS search fields in source lists. |
 | [Find and replace bar](docs/extra-widgets/find-bar.md) | Shipped | KDE's search bars in Kate and Okular, GTK GtkSearchBar, macOS NSTextFinder's find bar, browser find bars. |
 | [Font chooser](docs/extra-widgets/font-chooser.md) | Shipped | GTK GtkFontButton and GtkFontChooser, Qt QFontDialog and QFontComboBox, KDE KFontRequester and KFontChooser, AmigaOS getfont.gadget, GEM's font selector (fnts), Motif XmFontSelector. |
+| [Hex view and hex editor](docs/extra-widgets/hex-view.md) | Shipped | HxD, Hex Fiend, KDE Okteta, GNU Emacs hexl-mode, the xxd and hexdump dumps, debugger memory windows such as Visual Studio's. |
 | [Icon grid view](docs/extra-widgets/icon-grid.md) | Shipped | macOS NSCollectionView, GTK GtkIconView and GtkGridView, Qt QListView in icon mode, KDE file views, Motif XmContainer (spatial mode), Win32 list view in icon mode, the Atari and Amiga desktops. |
 | [Image viewer (zoom and pan)](docs/extra-widgets/image-viewer.md) | Shipped | Qt QGraphicsView image viewers, GTK GtkPicture in a scrolled window, macOS image views in Preview, KDE Gwenview. |
 | [Image well](docs/extra-widgets/image-well.md) | Shipped | macOS editable NSImageView, the Mac OS 8 image well, KDE KPixmapRegionSelector, avatar pickers in GTK and KDE settings. |
@@ -231,6 +232,7 @@ widget adds its row here when it is added.
 | [Range slider (two thumbs)](docs/extra-widgets/range-slider.md) | Shipped | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
 | [Rating (stars)](docs/extra-widgets/rating.md) | Shipped | Media library and review ratings across platforms. |
 | [Recent files menu](docs/extra-widgets/recent-files-menu.md) | Shipped | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
+| [Record navigator](docs/extra-widgets/record-navigator.md) | Shipped | Delphi's TDBNavigator and Lazarus's DBNavigator, the record buttons of Microsoft Access forms, Visual Basic's Data control, the navigation bar of Qt's data-widget-mapper examples. |
 | [Rich text view (formatted, read-only)](docs/extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
 | [Rule editor (query builder)](docs/extra-widgets/rule-editor.md) | Shipped | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |
 | [Ruler](docs/extra-widgets/ruler.md) | Shipped | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |

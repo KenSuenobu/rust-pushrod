@@ -42,6 +42,7 @@ use pushrod_extra_widgets::diff_view::{Change, DiffMode, DiffView};
 use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
+use pushrod_extra_widgets::hex_view::{EditMode, HexView};
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
@@ -53,6 +54,7 @@ use pushrod_extra_widgets::popover::{Popover, Side};
 use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
+use pushrod_extra_widgets::record_navigator::{RecordCommand, RecordNavigator};
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::{Field, RuleEditor};
 use pushrod_extra_widgets::ruler::{Ruler, RulerUnit};
@@ -188,6 +190,7 @@ fn register_adds_every_extra_widget() {
             "extra.find_bar",
             "extra.font_button",
             "extra.font_chooser",
+            "extra.hex_view",
             "extra.icon_grid",
             "extra.image_viewer",
             "extra.image_well",
@@ -204,6 +207,7 @@ fn register_adds_every_extra_widget() {
             "extra.range_slider",
             "extra.rating",
             "extra.recent_files_menu",
+            "extra.record_navigator",
             "extra.rich_text_view",
             "extra.rule_editor",
             "extra.ruler",
@@ -1967,6 +1971,68 @@ fn a_registered_terminal_view_takes_its_screen_scrollback_and_cursor() {
 }
 
 #[test]
+fn a_registered_hex_view_takes_its_row_width_and_editing() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.hex_view",
+            &Properties::new()
+                .with_int("bytes_per_row", 8)
+                .with_bool("editable", true)
+                .with_text("mode", "insert"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let view = widget.downcast_ref::<HexView>().unwrap();
+
+    assert_eq!(view.get_bytes_per_row(), 8);
+    assert!(view.is_editable());
+    assert_eq!(view.get_edit_mode(), EditMode::Insert);
+    // Sized to its narrower rows.
+    assert_eq!(view.get_size().w, view.fitting_width());
+    assert_eq!(
+        registry.default_event("extra.hex_view").map(|e| e.name),
+        Some("ValueChanged")
+    );
+
+    // Without properties: 16 bytes a row, read-only, overwriting.
+    let plain = registry
+        .create("extra.hex_view", &Properties::new())
+        .unwrap();
+    let plain: &dyn std::any::Any = plain.as_ref();
+    let plain = plain.downcast_ref::<HexView>().unwrap();
+
+    assert_eq!(plain.get_bytes_per_row(), 16);
+    assert!(!plain.is_editable());
+    assert_eq!(plain.get_edit_mode(), EditMode::Overwrite);
+
+    // Too many bytes a row is the most a row holds; an unknown mode is an error.
+    let wide = registry
+        .create(
+            "extra.hex_view",
+            &Properties::new().with_int("bytes_per_row", 500),
+        )
+        .unwrap();
+    let wide: &dyn std::any::Any = wide.as_ref();
+
+    assert_eq!(
+        wide.downcast_ref::<HexView>().unwrap().get_bytes_per_row(),
+        64
+    );
+    assert!(
+        registry
+            .create(
+                "extra.hex_view",
+                &Properties::new().with_text("mode", "replace")
+            )
+            .is_err()
+    );
+}
+
+#[test]
 fn a_registered_activity_list_starts_with_an_empty_model() {
     let mut registry = WidgetRegistry::new();
 
@@ -2033,5 +2099,27 @@ fn a_registered_diff_view_compares_its_two_texts() {
                 &Properties::new().with_text("mode", "split")
             )
             .is_err()
+    );
+}
+
+#[test]
+fn a_registered_record_navigator_starts_with_every_button_disabled() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create("extra.record_navigator", &Properties::new())
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let bar = widget.downcast_ref::<RecordNavigator>().unwrap();
+
+    assert!(!bar.is_command_enabled(RecordCommand::Next));
+    assert!(!bar.is_command_enabled(RecordCommand::Save));
+    assert_eq!(
+        registry
+            .default_event("extra.record_navigator")
+            .map(|e| e.name),
+        Some("RecordCommanded")
     );
 }

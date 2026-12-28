@@ -1387,6 +1387,93 @@ def terminal_view():
             ("6. Scrolled back: wide characters take two cells; marks sit on their letter", g, None)]
 
 
+HEX_RED = (176, 0, 0)      # a byte changed since the data was set
+
+def _hex_view(c, x, y, data, base=0, rows=8, bpr=16, cursor=None, low=False, sel=None, side="hex",
+              focused=True, changed=(), pos=0.0, size=1.0):
+    """Draws a hex view: a header, then offset, hex and text columns, with its scroll bar.
+
+    data: the bytes shown, from offset `base`; cursor: an offset; low: the cursor is on the low digit
+    (the high one was typed); sel: (first, last) offsets, both included; side: the column with the
+    keyboard, "hex" or "text"; changed: offsets drawn in red."""
+    cw, ch = TERM_CW, TERM_CH
+    digits = 8; groups = (bpr - 1) // 8; hex_cells = 3 * bpr - 1 + groups
+    cells = digits + 2 + hex_cells + 2 + bpr
+    w = cells * cw + 21; h = (rows + 1) * ch + 1 + 6
+    c.rect(x, y, w, h, fill=WHITE)
+    left = x + 3; top = y + 3
+    hex_x = left + (digits + 2) * cw; text_x = hex_x + (hex_cells + 2) * cw
+    def put(px, py, s, color):
+        c.d.text((px * _S, (py + 1) * _S), s, fill=color, font=mono(13))
+    # The header: the column offsets of a row, under a one-pixel rule.
+    put(left, top, "Offset", DARK)
+    for i in range(bpr):
+        put(hex_x + (3 * i + i // 8) * cw, top, f"{i:02X}", DARK)
+    put(text_x, top, "Text", DARK)
+    c.rect(x + 1, top + ch, w - 18, 1, fill=GRAY, outline=None)
+    for rx in (hex_x - cw, text_x - cw):
+        c.rect(rx, y + 1, 1, h - 2, fill=GRAY, outline=None)
+    lo, hi = sel if sel else (None, None)
+    for r in range(rows):
+        ry = top + ch + 1 + r * ch; row = base + r * bpr
+        put(left, ry, f"{row:08X}", DARK)
+        for i in range(bpr):
+            off = row + i
+            if off - base >= len(data): break
+            b = data[off - base]
+            bx = hex_x + (3 * i + i // 8) * cw; tx = text_x + i * cw
+            printable = 0x20 <= b < 0x7f
+            ink = HEX_RED if off in changed else BLACK
+            picked = sel is not None and lo <= off <= hi
+            for column, cx, n, s, plain in (("hex", bx, 2, f"{b:02X}", ink), ("text", tx, 1, chr(b) if printable else ".", ink if printable else MID)):
+                fg = plain
+                if picked:
+                    # The selection: inverted in the column with the keyboard, gray in the other.
+                    last = off == hi or i == bpr - 1
+                    span = n * cw + (cw if column == "hex" and not last else 0) + (cw if column == "hex" and not last and i % 8 == 7 else 0)
+                    if column == side: c.rect(cx, ry, span, ch, fill=BLACK, outline=None); fg = WHITE
+                    else: c.rect(cx, ry, span, ch, fill=GRAY, outline=None)
+                if off == cursor:
+                    cx2, n2 = (cx + cw, 1) if column == "hex" and low else (cx, n)
+                    if focused and column == side:
+                        c.rect(cx2, ry, n2 * cw, ch, fill=BLACK, outline=None)
+                        if column == "hex" and low: put(cx, ry, s[0], fg); put(cx + cw, ry, s[1], WHITE); continue
+                        fg = WHITE
+                    else:
+                        c.rect(cx, ry, n * cw, ch, fill=None, outline=BLACK)
+                put(cx, ry, s, fg)
+    c.scrollbar(x + w - 16, y, h, True, pos, size)
+    return w, h
+
+HEX_DATA = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x01\x00\x00\x00\x00\xc0\x08\x06\x00\x00\x00\x5c\x72\xa8"
+            b"\x66\x00\x00\x00\x1ftEXtComment\x00Made with Pushrod\x9a\x3c\x51\x07\x00\x00\x00\x09pHYs\x00\x00"
+            b"\x0e\xc4\x00\x00\x0e\xc4\x01\x95\x2b\x0e\x1b\x00\x00\x20\x00IDATx\x9c\xec\xbdy\x9c\x1d\x55\x99"
+            b"\xf7\xff\x9c\xaa\xbb\xf4\x92\x84\x90\x40\x08\x10\x96\x80\x20\x9b\x0a\x82\x08\x8a\x22\x2e\xa0\xa2"
+            b"\xa8\xe8\x8c\x8e\xe3\x3a\xa3\x8e\xce\xa8")
+
+@xw("7.2")
+def hex_view():
+    w, h = _hex_view(C(1, 1), 0, 0, HEX_DATA)
+    W, H = w + 24, h + 24
+    a = C(W, H); _hex_view(a, 12, 12, HEX_DATA, cursor=0x10, size=0.4)
+    b = C(W, H); _hex_view(b, 12, 12, HEX_DATA, cursor=0x0F, sel=(0x0C, 0x0F), size=0.4)
+    b.pointer(12 + 3 + (10 + 3 * 15) * TERM_CW + 10, 12 + 3 + TERM_CH + 1 + 8)
+    d = C(W, H); start = HEX_DATA.index(b"Pushrod")
+    _hex_view(d, 12, 12, HEX_DATA, cursor=start + 6, sel=(start, start + 6), side="text", size=0.4)
+    tail = bytes((n * 37 + 11) % 256 for n in range(128)); base = 0x40000000 - 128
+    e = C(W, H); _hex_view(e, 12, 12, tail, base=base, cursor=base + 0x40, pos=1.0, size=0.02)
+    typed = bytearray(HEX_DATA); typed[0x10:0x12] = b"\x41\x20"
+    f = C(W, H); _hex_view(f, 12, 12, bytes(typed), cursor=0x11, low=True, changed={0x10, 0x11}, size=0.4)
+    inserted = HEX_DATA[:0x10] + b"\xca\xfe" + HEX_DATA[0x10:]
+    g = C(W, H); _hex_view(g, 12, 12, inserted, cursor=0x12, changed={0x10, 0x11}, size=0.4)
+    return [("1. Offset, hex and text columns; the cursor on a byte", a, None),
+            ("2. Dragging in the hex column selects; the text column follows", b, "SelectionChanged"),
+            ("3. find(b\"Pushrod\") selects the match, here from the text column", d, "SelectionChanged"),
+            ("4. go_to(0x3FFFFFC0) in a 1 GB file, read a page at a time", e, "SelectionChanged"),
+            ("5. Overwrite: 4, 1, 2 typed; the cursor waits for the low digit; changes are red", f, "ValueChanged"),
+            ("6. Insert: CA FE pushes the rest along; Ctrl+Z, Ctrl+Y", g, "ValueChanged")]
+
+
 AL_W, AL_HEAD, AL_ROW = 440, 22, 52     # the activity list: width, a group header, a job row
 AL_BTN_W, AL_BTN_H, AL_RULE = 56, 20, (200, 200, 200)
 
@@ -1601,6 +1688,51 @@ def diff_view():
             ("3. Inline: a changed line shows its old version, then its new one", d, None),
             ("4. Two folders: new, missing, and changed entries marked", e, None),
             ("5. Double-click an entry to open it", f, "EntryActivated(src/dialog.rs)")]
+
+
+RN_W, RN_H, RN_GAP = 30, 26, 12     # the record navigator: a button's size, the gap between its two groups
+RN_NAMES = ("first", "previous", "next", "last", "add", "delete", "save", "cancel")
+
+def _rn_glyph(c, x, y, kind, ink):
+    """A 10-pixel pictogram: bars and triangles to move, a plus, a minus, a check, and a cross."""
+    if kind == "first": c.rect(x, y, 2, 10, fill=ink, outline=None); c.poly([(x + 9, y), (x + 9, y + 10), (x + 3, y + 5)], fill=ink)
+    elif kind == "previous": c.poly([(x + 8, y), (x + 8, y + 10), (x + 2, y + 5)], fill=ink)
+    elif kind == "next": c.poly([(x + 2, y), (x + 2, y + 10), (x + 8, y + 5)], fill=ink)
+    elif kind == "last": c.poly([(x, y), (x, y + 10), (x + 6, y + 5)], fill=ink); c.rect(x + 8, y, 2, 10, fill=ink, outline=None)
+    elif kind == "add": c.rect(x, y + 4, 10, 2, fill=ink, outline=None); c.rect(x + 4, y, 2, 10, fill=ink, outline=None)
+    elif kind == "delete": c.rect(x, y + 4, 10, 2, fill=ink, outline=None)
+    elif kind == "save": c.line(x, y + 5, x + 3, y + 9, ink, 2); c.line(x + 3, y + 9, x + 10, y + 1, ink, 2)
+    else: c.line(x + 1, y + 1, x + 9, y + 9, ink, 2); c.line(x + 9, y + 1, x + 1, y + 9, ink, 2)
+
+def _rn_x(kind):
+    """The left edge of a button, from the bar's left edge: the groups share borders and sit RN_GAP apart."""
+    n = RN_NAMES.index(kind)
+    return (n % 4) * (RN_W - 1) + (RN_GAP + 4 * (RN_W - 1) + 1 if n >= 4 else 0)
+
+def _rn_bar(c, x, y, off=(), pressed=None, focus=None):
+    """The bar: four moving buttons and four editing buttons in two joined groups; `off` are disabled."""
+    for kind in RN_NAMES:
+        bx = x + _rn_x(kind); p = kind == pressed
+        c.rect(bx, y, RN_W, RN_H, fill=BLACK if p else WHITE)
+        _rn_glyph(c, bx + 10, y + 8, kind, WHITE if p else BLACK)
+        if kind in off: c.dither(bx, y, RN_W, RN_H, PANEL)
+        if kind == focus: c.dotted(bx + 2, y + 2, RN_W - 4, RN_H - 4, BLACK)
+
+@xw("7.5")
+def record_navigator():
+    width = 2 * (4 * (RN_W - 1) + 1) + RN_GAP + 28
+    def frame(off=(), pressed=None, focus=None, tip=None, tip_at=None):
+        c = C(width, 66); _rn_bar(c, 14, 12, off, pressed, focus)
+        if tip: bx = 14 + _rn_x(tip_at); c.pointer(bx + 18, 12 + 16); c.tooltip(bx - 4, 12 + RN_H + 4, tip)
+        elif pressed: c.pointer(14 + _rn_x(pressed) + 18, 12 + 16)
+        return c
+    mid = ("save", "cancel")
+    return [("1. In the middle of the records: Save and Cancel have nothing to act on", frame(mid), None),
+            ("2. At the first record: First and Previous are disabled", frame(("first", "previous", "save", "cancel")), None),
+            ("3. Next pressed: the model moves", frame(mid, pressed="next"), "RecordCommanded(Next)"),
+            ("4. Resting on a button shows its name", frame(mid, tip="Add a record", tip_at="add"), None),
+            ("5. Edits pending: Save and Cancel are enabled", frame(("add", "delete"), pressed="save"), "RecordCommanded(Save)"),
+            ("6. With the keyboard: Left and Right move the outline, Space or Return presses", frame(mid, focus="next"), None)]
 
 
 def main():

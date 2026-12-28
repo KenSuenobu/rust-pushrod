@@ -67,6 +67,7 @@ use pushrod_extra_widgets::dual_list::ChosenChanged;
 use pushrod_extra_widgets::filter_field::FilterChanged;
 use pushrod_extra_widgets::find_bar::{FindBarCallbacks, Replaced, SearchChanged};
 use pushrod_extra_widgets::font_chooser::FontChanged;
+use pushrod_extra_widgets::hex_view::BytesCopied;
 use pushrod_extra_widgets::icon_grid::{IconActivated, Renamed};
 use pushrod_extra_widgets::image_viewer::ZoomChanged;
 use pushrod_extra_widgets::image_well::ImageChanged;
@@ -79,6 +80,7 @@ use pushrod_extra_widgets::property_grid::{
     PropertyBindRequested, PropertyChanged, PropertyRefused, format_value,
 };
 use pushrod_extra_widgets::range_slider::RangeChanged;
+use pushrod_extra_widgets::record_navigator::RecordCommanded;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
 use pushrod_extra_widgets::rule_editor::RulesChanged;
 use pushrod_extra_widgets::ruler::{MarkerMoved, RulerCallbacks};
@@ -558,6 +560,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         entry.payload = format!("job: {:?}, request: {:?}", requested.job, requested.request);
         event_log::record(state, ui, entry, false);
     });
+    engine.on_custom::<RecordCommanded, _>(|state, ui, _source, commanded| {
+        let mut entry = logged("RecordCommanded", commanded.id, None);
+
+        entry.payload = format!("command: {:?}", commanded.command);
+        event_log::record(state, ui, entry, false);
+    });
     engine.on_custom::<RowsCleared, _>(|state, ui, _source, cleared| {
         let mut entry = logged("RowsCleared", cleared.id, None);
 
@@ -580,6 +588,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("TextCopied", copied.id, None);
 
         entry.payload = format!("text: {}", copied.text.replace('\n', " / "));
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<BytesCopied, _>(|state, ui, _source, copied| {
+        let mut entry = logged("BytesCopied", copied.id, None);
+
+        entry.payload = format!("text: {}", copied.text);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<IconActivated, _>(|state, ui, _source, activated| {

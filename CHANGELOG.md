@@ -34,8 +34,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#474] `pushrod-extra-widgets` has a `Chart` and a `DonutChart`: line, bar, area, and donut charts [kenji]
 - [#476] `pushrod-extra-widgets` has a `DockLayout`: tabbed panes to move, group, float, and restore [kenji]
 - [#775] `pushrod-extra-widgets` has a `TerminalView`: a terminal grid [kenji]
+- [#776] `pushrod-extra-widgets` has a `HexView`: a paged hex view and editor [kenji]
 - [#777] `pushrod-extra-widgets` has an `ActivityList`: jobs with progress [kenji]
 - [#778] `pushrod-extra-widgets` has a `DiffView`: texts and folders compared [kenji]
+- [#779] `pushrod-extra-widgets` has a `RecordNavigator`: buttons to move through records and save or cancel an edit [kenji]
 
 ## [1.1.3] - 2026-12-27
 

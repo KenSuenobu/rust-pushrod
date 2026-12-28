@@ -40,6 +40,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod find_bar;
 pub mod font_chooser;
+pub mod hex_view;
 pub mod icon_grid;
 pub mod image_viewer;
 pub mod image_well;
@@ -56,6 +57,7 @@ pub mod property_grid;
 pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
+pub mod record_navigator;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
@@ -145,8 +147,10 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
     registry.register(terminal_view::TerminalViewPage);
+    registry.register(hex_view::HexViewPage);
     registry.register(activity_list::ActivityListPage);
     registry.register(diff_view::DiffViewPage);
+    registry.register(record_navigator::RecordNavigatorPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under
