@@ -54,6 +54,7 @@ use pushrod_extra_widgets::command_palette::{
 use pushrod_extra_widgets::date_picker::DateChanged;
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::font_chooser::FontChanged;
+use pushrod_extra_widgets::icon_grid::{IconActivated, Renamed};
 use pushrod_extra_widgets::image_well::ImageChanged;
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
@@ -395,6 +396,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("PathActivated", activated.id, None);
 
         entry.payload = format!("path: {:?}", activated.path);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<IconActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("IconActivated", activated.id, None);
+
+        entry.payload = format!("index: {}", activated.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<Renamed, _>(|state, ui, _source, renamed| {
+        let mut entry = logged("Renamed", renamed.id, None);
+
+        entry.payload = format!("index: {}, text: {}", renamed.index, renamed.text);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {

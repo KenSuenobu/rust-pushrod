@@ -37,6 +37,7 @@ use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
+use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
@@ -169,6 +170,7 @@ fn register_adds_every_extra_widget() {
             "extra.editable_list",
             "extra.font_button",
             "extra.font_chooser",
+            "extra.icon_grid",
             "extra.image_well",
             "extra.input_dialog",
             "extra.level_indicator",
@@ -1355,6 +1357,42 @@ fn a_registered_recent_files_menu_takes_its_maximum() {
             .default_event("extra.recent_files_menu")
             .map(|e| e.name),
         Some("RecentChosen")
+    );
+}
+
+#[test]
+fn a_registered_icon_grid_takes_its_items_and_cell_size() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.icon_grid",
+            &Properties::new()
+                .with_text("items", "Report\tdocument.png\nNotes")
+                .with_int("cell_width", 96)
+                .with_int("cell_height", 72),
+        )
+        .unwrap();
+    let made: &dyn std::any::Any = made.as_ref();
+    let grid = made.downcast_ref::<IconGrid>().unwrap();
+
+    assert_eq!(grid.len(), 2);
+    assert_eq!(grid.caption(0).as_deref(), Some("Report"));
+    assert_eq!(grid.caption(1).as_deref(), Some("Notes"));
+    assert_eq!(grid.get_cell_size(), size(96, 72));
+    assert_eq!(
+        registry.default_event("extra.icon_grid").map(|e| e.name),
+        Some("SelectionChanged")
+    );
+    assert!(
+        registry
+            .create(
+                "extra.icon_grid",
+                &Properties::new().with_int("cell_height", 3)
+            )
+            .is_err()
     );
 }
 

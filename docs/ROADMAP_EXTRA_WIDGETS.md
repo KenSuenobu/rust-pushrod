@@ -1247,6 +1247,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/icon-grid.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#275). `pushrod-extra-widgets/src/icon_grid.rs`: `IconGrid::new(source)` over an `IconSource` (implemented for `Vec<IconItem>`), with `.cell_size`, `.at`, and `.size`, plus `selection`, `set_selection`, `cursor`, `start_rename`, `renaming`, `column_count`, `update_source`, and `refresh`; one `IconWidget` per cell in view inside the `container` part (a `Container`), used again as it scrolls; the rubber band is the core's dotted drag outline; icons drag out with an `IconDrag` payload, and dropped on the grid they move with `IconSource::move_items`; F2 renames in the `editor` part (a `TextField`). Emits `SelectionChanged { id }` and `Activated { id }`, and posts `IconActivated { id, index }` (`on_icon_activate`) and `Renamed { id, index, text }` (`on_rename`, `IconGridCallbacks`); registered as `extra.icon_grid` (`items`, `cell_width`, `cell_height`). Showcase: the Icon Grid page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/icon_grid.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/icon-grid.md`.
+
 ### 4.4: Data grid (editable table)
 
 *Issue [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276)* · *Extra widgets 3: specialized views and assistants*
