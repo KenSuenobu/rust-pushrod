@@ -67,6 +67,7 @@ use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
 use pushrod_extra_widgets::new_password::NewPassword;
+use pushrod_extra_widgets::node_graph::{NodeGraph, PortSide, Wire};
 use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::Popover;
@@ -4297,4 +4298,110 @@ fn the_scheduler_page_moves_an_event_by_dragging_and_opens_the_month() {
             .iter()
             .any(|line| line.contains("ScheduleViewChanged"))
     );
+}
+
+/// Returns the window position of a port of the Node Graph page's graph.
+fn graph_port(
+    engine: &mut Engine<ShowcaseState>,
+    graph: WidgetId,
+    node: u64,
+    side: PortSide,
+    index: usize,
+) -> Point {
+    let origin = engine.widgets().absolute_origin(graph);
+    let view = engine.widgets().get_as::<NodeGraph>(graph).unwrap();
+    let at = view.to_view(
+        view.node(node)
+            .and_then(|node| node.port_position(side, index))
+            .unwrap(),
+    );
+
+    // The viewport starts inside the one-pixel border.
+    point(origin.x + 1 + at.x, origin.y + 1 + at.y)
+}
+
+#[test]
+fn the_node_graph_page_wires_only_compatible_ports_undoes_and_loads_500_nodes() {
+    let (mut engine, mut state) = start_on("Node Graph");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let graph = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<NodeGraph>(id).is_some())
+        .unwrap();
+    let buttons: Vec<WidgetId> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Button>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+    let wires = |engine: &mut Engine<ShowcaseState>| {
+        engine
+            .widgets()
+            .get_as::<NodeGraph>(graph)
+            .unwrap()
+            .wires()
+            .to_vec()
+    };
+    // As in the mockup: Number (1) and Text (2) go into Add (3) and Format (4), then Print (5).
+    let number_out = graph_port(&mut engine, graph, 1, PortSide::Output, 0);
+    let text_out = graph_port(&mut engine, graph, 2, PortSide::Output, 0);
+    let add_b = graph_port(&mut engine, graph, 3, PortSide::Input, 1);
+
+    assert_eq!(text(&mut engine, status), "Nothing changed yet.");
+    assert_eq!(wires(&mut engine).len(), 4);
+
+    // A text does not go into a number port: nothing changes.
+    drag(&mut engine, &mut state, text_out, add_b);
+
+    assert_eq!(wires(&mut engine).len(), 4);
+    assert_eq!(text(&mut engine, status), "Nothing changed yet.");
+
+    drag(&mut engine, &mut state, number_out, add_b);
+
+    assert!(wires(&mut engine).contains(&Wire::new(1, 0, 3, 1)));
+    assert_eq!(
+        text(&mut engine, status),
+        "Connected Number.Value to Add.B."
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("GraphEdited") && line.contains("Edit"))
+    );
+
+    click(&mut engine, &mut state, buttons[0]);
+
+    assert_eq!(wires(&mut engine).len(), 4);
+    assert_eq!(
+        text(&mut engine, status),
+        "Undo: Disconnected Number.Value from Add.B."
+    );
+
+    click(&mut engine, &mut state, buttons[1]);
+
+    assert!(wires(&mut engine).contains(&Wire::new(1, 0, 3, 1)));
+    assert_eq!(
+        text(&mut engine, status),
+        "Redo: Connected Number.Value to Add.B."
+    );
+
+    click(&mut engine, &mut state, buttons[2]);
+
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<NodeGraph>(graph)
+            .unwrap()
+            .nodes()
+            .len(),
+        500
+    );
+    assert_eq!(text(&mut engine, status), "500 nodes and 499 wires.");
+
+    click(&mut engine, &mut state, buttons[3]);
+
+    assert_eq!(wires(&mut engine).len(), 4);
+    assert_eq!(text(&mut engine, status), "Nothing changed yet.");
 }

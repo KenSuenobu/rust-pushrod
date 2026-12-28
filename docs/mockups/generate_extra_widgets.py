@@ -2074,6 +2074,99 @@ def scheduler():
             ("6. The day shows them at full width; the selected event is inverted", g, None)]
 
 
+# ---- 7.10 node graph editor -------------------------------------------------
+NG_W, NG_H = 600, 300      # the viewport
+NG_SCALE = 0.06            # the minimap: 2000 by 1500 of content in 120 by 90
+# number: (title, x, y, inputs, outputs); a port is (name, type)
+NG_NODES = {1: ("Number", 40, 40, [], [("Value", "number")]),
+            2: ("Text", 40, 140, [], [("Value", "text")]),
+            3: ("Add", 240, 40, [("A", "number"), ("B", "number")], [("Sum", "number")]),
+            4: ("Format", 240, 160, [("Value", "number"), ("Label", "text")], [("Text", "text")]),
+            5: ("Print", 440, 100, [("Text", "text")], [])}
+NG_WIRES = [(1, 0, 3, 0), (3, 0, 4, 0), (2, 0, 4, 1), (4, 0, 5, 0)]   # (from node, output, to node, input)
+
+
+def _ng_port(nodes, n, side, i, zoom=1.0):
+    """The center of a port: on the node's left edge for an input, its right edge for an output."""
+    _, x, y, _, _ = nodes[n]
+    return 10 + (x + (140 if side == "out" else 0)) * zoom, 10 + (y + 32 + 20 * i) * zoom
+
+
+def _ng_wire(c, a, b, zoom=1.0):
+    """A wire: a curve that leaves an output to the right and reaches an input from the left."""
+    (x0, y0), (x3, y3) = a, b
+    reach = max(abs(x3 - x0) / 2, 30 * zoom); pts = []
+    for k in range(25):
+        t = k / 24; u = 1 - t
+        pts.append((u ** 3 * x0 + 3 * u * u * t * (x0 + reach) + 3 * u * t * t * (x3 - reach) + t ** 3 * x3,
+                    (u ** 3 + 3 * u * u * t) * y0 + (3 * u * t * t + t ** 3) * y3))
+    for p, q in zip(pts, pts[1:]): c.line(p[0], p[1], q[0], q[1])
+
+
+def _ng(c, nodes=NG_NODES, wires=NG_WIRES, sel=(), drag=None, band=None, zoom=1.0):
+    """The node graph at (10, 10): a dotted grid, wires, nodes, and the minimap in the corner.
+
+    `drag` is (node, output, (x, y)): a wire dragged from that output to that point, which dithers every port
+    it cannot go to. `sel` holds the selected nodes, whose title bars are inverted; `band` is the rubber band."""
+    x0, y0 = 10, 10
+    c.rect(x0, y0, NG_W, NG_H, fill=WHITE)
+    step = int(20 * zoom)
+    for gy in range(y0 + step, y0 + NG_H, step):
+        for gx in range(x0 + step, x0 + NG_W, step): c.rect(gx, gy, 1, 1, fill=MID, outline=None)
+    for a, o, b, i in wires: _ng_wire(c, _ng_port(nodes, a, "out", o, zoom), _ng_port(nodes, b, "in", i, zoom), zoom)
+    wired = {(a, "out", o) for a, o, _, _ in wires} | {(b, "in", i) for _, _, b, i in wires}
+    shut = set()
+    if drag:
+        src, out, _ = drag; kind = nodes[src][4][out][1]; wired.add((src, "out", out))
+        for n, (_, _, _, ins, outs) in nodes.items():
+            shut |= {(n, "out", k) for k in range(len(outs)) if (n, k) != (src, out)}
+            shut |= {(n, "in", k) for k, (_, t) in enumerate(ins) if n == src or t != kind or (src, out, n, k) in wires}
+    size = int(round(12 * zoom)); small = int(round(11 * zoom)); s = int(round(9 * zoom))
+    for n, (title, nx, ny, ins, outs) in nodes.items():
+        x, y, w, th = x0 + int(nx * zoom), y0 + int(ny * zoom), int(140 * zoom), int(22 * zoom)
+        h = int((26 + 20 * max(1, len(ins), len(outs))) * zoom)
+        c.rect(x, y, w, h, fill=WHITE); c.rect(x, y, w, th, fill=BLACK if n in sel else PANEL)
+        c.ctext(x, y, w, th, title, WHITE if n in sel else BLACK, size)
+        for side, ports in (("in", ins), ("out", outs)):
+            for k, (name, _) in enumerate(ports):
+                px, py = _ng_port(nodes, n, side, k, zoom); px, py = int(px), int(py)
+                c.rect(px - s // 2, py - s // 2, s, s, fill=BLACK if (n, side, k) in wired else WHITE)
+                if (n, side, k) in shut: c.dither(px - s // 2, py - s // 2, s, s, WHITE)
+                tx = px + s // 2 + int(5 * zoom) if side == "in" else px - s // 2 - int(5 * zoom) - c.tw(name, small)
+                c.text(tx, py - int(8 * zoom), name, BLACK, small)
+    if drag:
+        src, out, to = drag; _ng_wire(c, _ng_port(nodes, src, "out", out, zoom), to, zoom)
+    if band: c.dotted(*band)
+    # What is outside the viewport is not drawn.
+    c.rect(x0 + NG_W, 0, 10, NG_H + 20, fill=PANEL, outline=None); c.rect(0, y0 + NG_H, NG_W + 20, 10, fill=PANEL, outline=None)
+    mx, my = x0 + NG_W - 126, y0 + NG_H - 96
+    c.rect(mx, my, 120, 90, fill=WHITE)
+    for n, (_, nx, ny, ins, outs) in nodes.items():
+        c.rect(mx + round(nx * NG_SCALE), my + round(ny * NG_SCALE), 8, 3 if max(len(ins), len(outs)) < 2 else 4,
+               fill=BLACK if n in sel else MID, outline=None)
+    c.rect(mx, my, round(NG_W / zoom * NG_SCALE), round(NG_H / zoom * NG_SCALE), fill=None)
+    c.rect(x0, y0, NG_W, NG_H, fill=None)
+
+
+@xw("7.10")
+def node_graph():
+    W, H = NG_W + 20, NG_H + 20
+    a = C(W, H); _ng(a)
+    b = C(W, H); _ng(b, drag=(1, 0, (228, 108))); b.pointer(228, 108)
+    more = NG_WIRES + [(1, 0, 3, 1)]
+    d = C(W, H); _ng(d, wires=more); d.pointer(252, 104)
+    e = C(W, H); _ng(e, wires=more, sel={3, 4}, band=(232, 34, 176, 216)); e.pointer(406, 248)
+    left = {n: v for n, v in NG_NODES.items() if n not in (3, 4)}
+    f = C(W, H); _ng(f, nodes=left, wires=[])
+    g = C(W, H); _ng(g, wires=more, zoom=1.6); g.pointer(300, 150)
+    return [("1. Nodes with typed ports, joined by curved wires; the minimap shows the whole graph", a, None),
+            ("2. Dragging a wire from a port: the ports it cannot go to are dithered", b, None),
+            ("3. Dropped on a compatible port, it connects", d, "GraphEdited(WireAdded)"),
+            ("4. A rubber band selects nodes: their title bars are inverted", e, "SelectionChanged"),
+            ("5. Delete removes them with their wires; Ctrl+Z brings them back", f, "GraphEdited(NodesRemoved)"),
+            ("6. Ctrl+wheel zooms around the pointer; the minimap outlines the part in view", g, "ViewChanged(zoom 1.6)")]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))

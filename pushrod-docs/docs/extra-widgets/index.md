@@ -136,3 +136,4 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Help and Markdown view](help-view.md) | Help pages from Markdown with contents, links between pages, Back and Forward, tables, images, and find. Done. | later |
 | [Rich text editor](rich-text-editor.md) | An editable rich text area: bold, italic, underline, fonts and sizes, colors, headings, lists, links, and images, with undo, a formatted clipboard, and Markdown and HTML. Done. | later |
 | [Scheduler (day, week, month)](scheduler.md) | Events on a day, week or month grid, created, moved and resized by dragging. Done. | later |
+| [Node graph editor](node-graph.md) | Nodes with input and output ports, connected by wires, on the canvas view. Done. | later |
