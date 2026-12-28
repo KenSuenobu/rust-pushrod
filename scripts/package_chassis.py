@@ -8,7 +8,7 @@ and archives the folder. The archive runs on a machine that has none of them ins
 
 * Linux: the libraries go in `lib/`. `patchelf` sets the executable's run path to `$ORIGIN/lib`
   and each library's to `$ORIGIN`. The C library, the display, audio, and GPU libraries come from
-  the system (see `LINUX_SYSTEM`). Archive: `.tar.gz`.
+  the system (see `LINUX_SYSTEM`), and so does whatever only they need. Archive: `.tar.gz`.
 * macOS: the libraries go in `lib/`. `install_name_tool` points every reference at
   `@executable_path/lib` or `@loader_path`, and everything is signed again (ad hoc), as Apple
   silicon requires. Libraries under `/usr/lib` and `/System` come from the system. Archive:
@@ -17,8 +17,8 @@ and archives the folder. The archive runs on a machine that has none of them ins
 
 The folder and archive are named `chassis-<version>-<target>`, and hold README.md and LICENSE.
 After packaging, the script runs the packaged `chassis --help`, which loads every library, and
-fails if it does not start, or (Linux and macOS) if a library still comes from outside the folder
-or the system.
+fails if it does not start, or (Linux and macOS) if the executable or a packaged library needs one
+that is neither in the folder nor the system's.
 
 Usage:
     python3 scripts/package_chassis.py --binary target/release/chassis --version 1.0.83 \
@@ -99,6 +99,48 @@ def is_linux_system(name):
     return name.startswith(LINUX_SYSTEM)
 
 
+def linux_needed(path):
+    """Returns the libraries a Linux executable or library names itself.
+
+    Args:
+        path: The executable or library.
+
+    Returns:
+        The names, without the libraries that those need in turn.
+    """
+    return run("patchelf", "--print-needed", path).split()
+
+
+def linux_to_bundle(executable, found, needed=linux_needed):
+    """Returns the libraries to package: what the executable needs, other than through the system.
+
+    A library that only a system library needs, such as `libsndfile` for PulseAudio's, is left
+    out: the loader takes it from the system, where the library that needs it is.
+
+    Args:
+        executable: The executable.
+        found: Where the loader finds each library (`linux_dependencies`).
+        needed: Returns the libraries a file names; `linux_needed` by default.
+
+    Returns:
+        A dict mapping each library's name to its path.
+
+    Raises:
+        SystemExit: A library isn't installed.
+    """
+    bundled = {}
+    pending = [executable]
+    while pending:
+        for name in needed(pending.pop()):
+            if name in bundled or is_linux_system(name):
+                continue
+            if found.get(name) is None:
+                raise SystemExit(f"{name} is not found: install it before packaging")
+            bundled[name] = found[name]
+            pending.append(found[name])
+    return bundled
+
+
 def bundle_linux(stage, executable):
     """Copies the libraries a Linux executable needs into `lib/` and sets the run paths.
 
@@ -108,11 +150,8 @@ def bundle_linux(stage, executable):
     """
     lib = os.path.join(stage, "lib")
     os.makedirs(lib, exist_ok=True)
-    for name, path in linux_dependencies(executable).items():
-        if path is None:
-            raise SystemExit(f"{name} is not found: install it before packaging")
-        if not is_linux_system(name):
-            shutil.copy2(os.path.realpath(path), os.path.join(lib, name))
+    for name, path in linux_to_bundle(executable, linux_dependencies(executable)).items():
+        shutil.copy2(os.path.realpath(path), os.path.join(lib, name))
     run("patchelf", "--set-rpath", "$ORIGIN/lib", executable)
     for name in os.listdir(lib):
         copy = os.path.join(lib, name)
@@ -121,7 +160,7 @@ def bundle_linux(stage, executable):
 
 
 def check_linux(stage, executable):
-    """Checks that every library a packaged Linux executable loads is in the folder or the system.
+    """Checks that every library the packaged Linux files need is in the folder or the system.
 
     Args:
         stage: The packaged folder.
@@ -130,13 +169,15 @@ def check_linux(stage, executable):
     Returns:
         A list of problem descriptions, empty when every library is accounted for.
     """
-    lib = os.path.join(os.path.realpath(stage), "lib")
-    problems = []
-    for name, path in linux_dependencies(executable).items():
-        if path is None:
-            problems.append(f"{name} is not found")
-        elif not is_linux_system(name) and not os.path.realpath(path).startswith(lib + os.sep):
-            problems.append(f"{name} is loaded from {path}, not from lib/")
+    lib = os.path.join(stage, "lib")
+    bundled = sorted(os.listdir(lib))
+    problems = [
+        f"{name} is not found" for name, path in linux_dependencies(executable).items() if path is None
+    ]
+    for path in [executable] + [os.path.join(lib, name) for name in bundled]:
+        for name in linux_needed(path):
+            if not is_linux_system(name) and name not in bundled:
+                problems.append(f"{os.path.basename(path)} needs {name}, which is not in lib/")
     return problems
 
 

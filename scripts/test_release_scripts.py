@@ -57,6 +57,24 @@ class PackageChassisTest(unittest.TestCase):
                      "libpng16.so.16", "libmagic.so.1"]:
             self.assertFalse(package_chassis.is_linux_system(name), name)
 
+    def test_linux_takes_what_chassis_needs_and_not_what_only_the_system_needs(self):
+        names = {
+            "chassis": ["libSDL2-2.0.so.0", "libc.so.6"],
+            "/usr/lib/libSDL2-2.0.so.0": ["libpulse.so.0", "libsamplerate.so.0"],
+            "/usr/lib/libpulse.so.0": ["libsndfile.so.1"],
+            "/usr/lib/libsamplerate.so.0": ["libc.so.6"],
+        }
+        found = {
+            name: f"/usr/lib/{name}"
+            for name in ["libSDL2-2.0.so.0", "libpulse.so.0", "libsamplerate.so.0", "libsndfile.so.1"]
+        }
+        bundled = package_chassis.linux_to_bundle("chassis", found, names.__getitem__)
+        self.assertEqual(sorted(bundled), ["libSDL2-2.0.so.0", "libsamplerate.so.0"])
+
+        del found["libsamplerate.so.0"]
+        with self.assertRaises(SystemExit):
+            package_chassis.linux_to_bundle("chassis", found, names.__getitem__)
+
     def test_rpath_names_are_found_in_the_search_folders(self):
         with tempfile.TemporaryDirectory() as folder:
             library = os.path.join(folder, "libSDL3.dylib")
