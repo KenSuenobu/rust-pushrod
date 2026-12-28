@@ -51,10 +51,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Close buttons, modified marks, middle-click close
-- [ ] Drag to reorder and context menu
-- [ ] Overflow arrows and tab list menu
-- [ ] Registered as `extra.document_tabs` with a page in the Pushrod Showcase (1.2)
+- [x] Close buttons, modified marks, middle-click close
+- [x] Drag to reorder and context menu
+- [x] Overflow arrows and tab list menu
+- [x] Registered as `extra.document_tabs` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

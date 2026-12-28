@@ -189,7 +189,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Date picker](./extra-widgets/date-picker.md) | Shipped | Qt QDateEdit, KDE KDateComboBox, Win32 date and time picker, GTK date entries, the Mac OS 8 clock control. |
 | [Dial (rotary knob)](./extra-widgets/dial.md) | Shipped | Qt QDial, MUI Knob, macOS circular NSSlider, and audio software. |
 | [Dock layout: tabbed panes that can be rearranged and pulled out](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/dock-layout.md) | Planned | Qt dock widgets, Visual Studio and JetBrains tool windows, Delphi docking. |
-| [Document tabs (closable and reorderable)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/document-tabs.md) | Planned | Qt QTabBar (closable, movable), GTK notebooks and libadwaita's tab bar, KDE editors, macOS window tabs, code editors. |
+| [Document tabs (closable and reorderable)](./extra-widgets/document-tabs.md) | Shipped | Qt QTabBar (closable, movable), GTK notebooks and libadwaita's tab bar, KDE editors, macOS window tabs, code editors. |
 | [Drag value (numeric scrubber)](./extra-widgets/drag-value.md) | Shipped | egui's DragValue, Dear ImGui's drag fields, numeric fields in Blender, Figma, Unity, and Godot inspectors. |
 | [Drawer (collapsible side panel)](./extra-widgets/drawer.md) | Shipped | macOS NSDrawer and collapsible split-view sidebars, Delphi TSplitView, Qt QDockWidget, libadwaita's overlay split view. |
 | [Dual list (list builder)](./extra-widgets/dual-list.md) | Shipped | KDE KActionSelector, Windows column choosers, toolbar customizers in many toolkits. |

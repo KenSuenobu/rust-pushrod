@@ -44,6 +44,7 @@ use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::data_grid::DataGrid;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
+use pushrod_extra_widgets::document_tabs::DocumentTabs;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::dual_list::DualList;
@@ -2265,6 +2266,97 @@ fn the_image_viewer_page_fits_the_picture_and_reports_a_double_click_zoom() {
     );
     assert_eq!(text(&mut engine, status), "Zoom: 100%");
     assert!(log(&state).iter().any(|line| line.contains("ZoomChanged")));
+}
+
+#[test]
+fn the_document_tabs_page_keeps_a_modified_tab_and_closes_a_saved_one() {
+    let (mut engine, mut state) = start_on("Document Tabs");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let bars: Vec<WidgetId> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<DocumentTabs>(id).is_some())
+        .collect();
+    let (wide, narrow) = (bars[0], bars[1]);
+    let status = *children.last().unwrap();
+    let tab_at = |engine: &mut Engine<ShowcaseState>, index: usize, glyph: bool| {
+        let origin = engine.widgets().absolute_origin(wide);
+        let rect = engine
+            .widgets()
+            .get_as::<DocumentTabs>(wide)
+            .unwrap()
+            .tab_rect(index)
+            .unwrap();
+        let x = if glyph {
+            rect.x + rect.w as i32 - 14
+        } else {
+            rect.x + 14
+        };
+
+        point(origin.x + x, origin.y + 13)
+    };
+
+    assert!(
+        engine
+            .widgets()
+            .get_as::<DocumentTabs>(narrow)
+            .unwrap()
+            .overflows()
+    );
+
+    // lib.rs is modified: the page's `can_close` keeps it.
+    let glyph = tab_at(&mut engine, 1, true);
+
+    click_at(&mut engine, &mut state, glyph);
+
+    assert_eq!(
+        text(&mut engine, status),
+        "lib.rs has unsaved changes: press Save first."
+    );
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<DocumentTabs>(wide)
+            .unwrap()
+            .tab_count(),
+        3
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("CloseRequested"))
+    );
+
+    // Activate lib.rs, save it, and close it.
+    let tab = tab_at(&mut engine, 1, false);
+
+    click_at(&mut engine, &mut state, tab);
+    assert_eq!(text(&mut engine, status), "Activated lib.rs.");
+    assert!(log(&state).iter().any(|line| line.contains("TabActivated")));
+
+    let save = children
+        .iter()
+        .copied()
+        .find(|&id| {
+            engine
+                .widgets()
+                .get_as::<Button>(id)
+                .is_some_and(|b| b.get_text() == "Save")
+        })
+        .unwrap();
+
+    click(&mut engine, &mut state, save);
+    assert_eq!(text(&mut engine, status), "Saved lib.rs.");
+
+    let glyph = tab_at(&mut engine, 1, true);
+
+    click_at(&mut engine, &mut state, glyph);
+
+    let bar = engine.widgets().get_as::<DocumentTabs>(wide).unwrap();
+
+    assert_eq!(bar.tab_count(), 2);
+    assert_eq!(bar.title(1), Some("notes.md"));
 }
 
 #[test]

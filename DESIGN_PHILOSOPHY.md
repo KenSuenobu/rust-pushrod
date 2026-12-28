@@ -205,7 +205,7 @@ widget adds its row here when it is added.
 | [Date picker](docs/extra-widgets/date-picker.md) | Shipped | Qt QDateEdit, KDE KDateComboBox, Win32 date and time picker, GTK date entries, the Mac OS 8 clock control. |
 | [Dial (rotary knob)](docs/extra-widgets/dial.md) | Shipped | Qt QDial, MUI Knob, macOS circular NSSlider, and audio software. |
 | [Dock layout: tabbed panes that can be rearranged and pulled out](docs/extra-widgets/dock-layout.md) | Planned | Qt dock widgets, Visual Studio and JetBrains tool windows, Delphi docking. |
-| [Document tabs (closable and reorderable)](docs/extra-widgets/document-tabs.md) | Planned | Qt QTabBar (closable, movable), GTK notebooks and libadwaita's tab bar, KDE editors, macOS window tabs, code editors. |
+| [Document tabs (closable and reorderable)](docs/extra-widgets/document-tabs.md) | Shipped | Qt QTabBar (closable, movable), GTK notebooks and libadwaita's tab bar, KDE editors, macOS window tabs, code editors. |
 | [Drag value (numeric scrubber)](docs/extra-widgets/drag-value.md) | Shipped | egui's DragValue, Dear ImGui's drag fields, numeric fields in Blender, Figma, Unity, and Godot inspectors. |
 | [Drawer (collapsible side panel)](docs/extra-widgets/drawer.md) | Shipped | macOS NSDrawer and collapsible split-view sidebars, Delphi TSplitView, Qt QDockWidget, libadwaita's overlay split view. |
 | [Dual list (list builder)](docs/extra-widgets/dual-list.md) | Shipped | KDE KActionSelector, Windows column choosers, toolbar customizers in many toolkits. |

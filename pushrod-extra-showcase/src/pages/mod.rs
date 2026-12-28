@@ -27,6 +27,7 @@ pub mod command_palette;
 pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
+pub mod document_tabs;
 pub mod drag_value;
 pub mod drawer;
 pub mod dual_list;
@@ -120,6 +121,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(editable_list::EditableListPage);
     registry.register(accordion::AccordionPage);
     registry.register(sidebar::SidebarPage);
+    registry.register(document_tabs::DocumentTabsPage);
     registry.register(input_dialog::InputDialogPage);
     registry.register(progress_dialog::ProgressDialogPage);
     registry.register(task_dialog::TaskDialogPage);

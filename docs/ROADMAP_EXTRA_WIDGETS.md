@@ -1864,6 +1864,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/document-tabs.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#281). `pushrod-extra-widgets/src/document_tabs.rs`: `DocumentTabs::new(titles)` with `.at` and `.size`; `add_tab`, `remove_tab`, `set_title`, `set_active`, `set_modified`, `overflows`, and `tab_rect`; a × on the active and hovered tab and a dot on a modified one, middle-click close, drag to reorder, a context menu (Close, Close Others, Close to the Right), and ◀ ▶ ▼ buttons with a tab list when the tabs overflow; Ctrl+Tab cycles the tabs. The bar never closes a tab itself: the application's `can_close` answers `CloseRequested` with `remove_tab`. A `page` part (a `Panel`) holds the editor and a `menu` part the menus. Emits `TabActivated { id, index }` (`on_tab_activate`), `CloseRequested { id, index }` (`on_tab_close_request`, since `Engine::on_close_request` is the window's), and `TabMoved { id, from, to }` (`on_tab_move`), all in `DocumentTabsCallbacks`; registered as `extra.document_tabs` (`tabs`, `active`, `modified`). Showcase: the Document Tabs page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/document_tabs.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/document-tabs.md`.
+
 ### 5.5: Dock layout: tabbed panes that can be rearranged and pulled out
 
 *Issue [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476)* · *Extra widgets 3: specialized views and assistants*

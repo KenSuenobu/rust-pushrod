@@ -62,6 +62,7 @@
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
+//! | [`DocumentTabs`] | `extra.document_tabs` | [`document_tabs`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`DualList`] | `extra.dual_list` | [`dual_list`] |
@@ -126,6 +127,7 @@ pub mod command_palette;
 pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
+pub mod document_tabs;
 pub mod drag_value;
 pub mod drawer;
 pub mod dual_list;
@@ -175,6 +177,7 @@ pub use command_palette::CommandPalette;
 pub use data_grid::DataGrid;
 pub use date_picker::DatePicker;
 pub use dial::Dial;
+pub use document_tabs::DocumentTabs;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use dual_list::DualList;
@@ -256,6 +259,7 @@ use tree_view::VecTree;
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
+/// | `extra.document_tabs` | [`DocumentTabs::new`]; the application puts its editor in the `page` part | `tabs` (text, one title per line), `active` (int, the active tab, default 0), `modified` (text, the positions of the modified tabs separated by commas, such as `1, 3`; none by default) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.dual_list` | [`DualList::new`] | `available` (text, one item per line), `chosen` (text, one item per line), `available_label` (text, default `Available`), `chosen_label` (text, default `Chosen`), `filters` (bool, default `false`) |
@@ -683,6 +687,38 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(dial))
     });
+    registry.register_with_events(
+        "extra.document_tabs",
+        document_tabs::DOCUMENT_TABS_EVENTS,
+        |p| {
+            let tabs = p.get_text("tabs").unwrap_or_default();
+            let mut bar = DocumentTabs::new(tabs.lines());
+
+            for index in p.get_text("modified").unwrap_or_default().split(',') {
+                let index = index.trim();
+
+                if index.is_empty() {
+                    continue;
+                }
+
+                let index = index.parse::<usize>().ok().filter(|&i| i < bar.tab_count());
+                let Some(index) = index else {
+                    return Err(pushrod::error::Error::property(
+                        "modified",
+                        "must list tab positions separated by commas",
+                    ));
+                };
+
+                bar.set_modified(index, true);
+            }
+
+            if let Some(active) = p.get_int("active").and_then(|a| usize::try_from(a).ok()) {
+                bar.set_active(active);
+            }
+
+            Ok(Box::new(bar))
+        },
+    );
     registry.register_with_events(
         "extra.level_indicator",
         level_indicator::LEVEL_INDICATOR_EVENTS,
