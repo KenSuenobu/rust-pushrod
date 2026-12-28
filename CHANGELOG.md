@@ -49,6 +49,11 @@ This release includes Chassis 1.0.0.
 - [#784] `pushrod-extra-widgets` has a `NodeGraph`: nodes, typed ports, and wires [kenji]
 - [#785] `pushrod-extra-widgets` has a `Waveform`: zoom, selection, markers, and a transport bar [kenji]
 - [#786] `pushrod-extra-widgets` has an `OnscreenKeyboard` and numeric keypad; `pushrod` adds `EventCtx::send_input` [kenji]
+- [#787] `pushrod-extra-widgets` has a `Gauge`: a read-only dial with ranges [kenji]
+
+### Changed
+
+- [#787] An animation tick asked for by a hidden or disabled widget now arrives when it can receive one, so remove the widget or check its state on `Tick` if it must not resume [kenji]
 
 ### Documentation and project
 

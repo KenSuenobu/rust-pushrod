@@ -40,6 +40,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod find_bar;
 pub mod font_chooser;
+pub mod gauge;
 pub mod help_view;
 pub mod hex_view;
 pub mod icon_grid;
@@ -111,6 +112,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(segmented_control::SegmentedControlPage);
     registry.register(stepper::StepperPage);
     registry.register(dial::DialPage);
+    registry.register(gauge::GaugePage);
     registry.register(level_indicator::LevelIndicatorPage);
     registry.register(sparkline::SparklinePage);
     registry.register(pagination::PaginationPage);

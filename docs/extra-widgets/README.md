@@ -106,4 +106,5 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | ✅ [Node graph editor](node-graph.md) | Nodes with input and output ports, connected by wires, on the canvas view. (done) | [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784) | X4 |
 | ✅ [Waveform view and transport bar](waveform.md) | Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls. (done) | [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | X4 |
 | ✅ [On-screen keyboard and numeric keypad](onscreen-keyboard.md) | Touch keyboards for kiosks and embedded panels: a full keyboard and a numeric keypad. (done) | [#786](https://github.com/KenSuenobu/rust-pushrod/issues/786) | X4 |
+| ✅ [Gauge](gauge.md) | A read-only analog dial with a scale, colored ranges, and a needle. (done) | [#787](https://github.com/KenSuenobu/rust-pushrod/issues/787) | X4 |
 
