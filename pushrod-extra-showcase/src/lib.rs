@@ -75,6 +75,7 @@ use pushrod_extra_widgets::image_well::ImageChanged;
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
 use pushrod_extra_widgets::new_password::PasswordChanged;
+use pushrod_extra_widgets::node_graph::GraphEdited;
 use pushrod_extra_widgets::onscreen_keyboard::KeyTapped;
 use pushrod_extra_widgets::path_field::PathChanged;
 use pushrod_extra_widgets::popover::{PopoverCloseReason, PopoverClosed, PopoverOpened};
@@ -586,6 +587,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
             changed.event.id(),
             changed.event.title()
         );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<GraphEdited, _>(|state, ui, _source, edited| {
+        let mut entry = logged("GraphEdited", edited.id, None);
+
+        entry.payload = format!("cause: {:?}, edits: {}", edited.cause, edited.edits.len());
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<ScheduleViewChanged, _>(|state, ui, _source, shown| {
