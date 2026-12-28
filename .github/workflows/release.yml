@@ -140,7 +140,7 @@ jobs:
           - { os: windows-latest, target: x86_64-windows }
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/target
-      # Windows only: where the SDL2 development libraries are unpacked.
+      # Windows and Intel Macs only: where the SDL2 libraries are unpacked.
       SDL_DIR: ${{ github.workspace }}/sdl
       VERSION: ${{ needs.publish.outputs.version }}
       CHASSIS_VERSION: ${{ needs.publish.outputs.chassis }}
@@ -155,11 +155,16 @@ jobs:
       - name: Install SDL2 and patchelf (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev patchelf
-      - name: Install SDL2 (macOS)
-        if: runner.os == 'macOS'
+      - name: Install SDL2 (macOS, Apple silicon)
+        if: matrix.target == 'aarch64-macos'
         run: |
           brew install sdl2 sdl2_image sdl2_ttf
           echo "LIBRARY_PATH=$(brew --prefix)/lib" >> "$GITHUB_ENV"
+      - name: Install SDL2 (macOS, Intel, which Homebrew no longer has builds for)
+        if: matrix.target == 'x86_64-macos'
+        run: |
+          scripts/install_sdl2_macos.sh "$SDL_DIR"
+          echo "LIBRARY_PATH=$SDL_DIR" >> "$GITHUB_ENV"
       - name: Install SDL2 (Windows)
         if: runner.os == 'Windows'
         run: |
@@ -185,6 +190,8 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             binary="$binary.exe"
             for d in SDL2-2.30.9 SDL2_ttf-2.22.0 SDL2_image-2.8.2; do lib_dirs+=(--lib-dir "$SDL_DIR/$d/lib/x64"); done
+          elif [ "${{ matrix.target }}" = "x86_64-macos" ]; then
+            lib_dirs+=(--lib-dir "$SDL_DIR")
           fi
           package() {
             python3 scripts/package_chassis.py --binary "$binary" --version "$1" --target "${{ matrix.target }}" --out dist "${lib_dirs[@]}"

@@ -241,7 +241,7 @@ runners, and attach the archive to the release:
 |---|---|---|
 | `ubuntu-24.04` | `chassis-X.Y.Z-x86_64-linux.tar.gz` | From apt, copied into `lib/` |
 | `macos-15` | `chassis-X.Y.Z-aarch64-macos.tar.gz` | From Homebrew, copied into `lib/` |
-| `macos-15-intel` | `chassis-X.Y.Z-x86_64-macos.tar.gz` | From Homebrew, copied into `lib/` |
+| `macos-15-intel` | `chassis-X.Y.Z-x86_64-macos.tar.gz` | SDL's own builds (`scripts/install_sdl2_macos.sh`), copied into `lib/`: Homebrew has none for Intel |
 | `windows-latest` | `chassis-X.Y.Z-x86_64-windows.zip` | The official VC development builds, `.dll` files beside `chassis.exe` |
 
 `scripts/package_chassis.py` does the packaging. It copies every library `chassis` loads into the
@@ -250,7 +250,7 @@ and GPU libraries on Linux, with whatever only they need, and `/usr/lib` and `/S
 copies (`patchelf` on Linux, `install_name_tool` and an ad hoc signature on macOS). Homebrew's SDL2
 is sdl2-compat, which opens SDL3 at run time, so on macOS SDL3 is packed too. Finally the script
 runs the packaged `chassis --help` and fails the job if it doesn't start, or if a library it needs is
-neither in the archive nor the system's. CI packages the Linux build on every pull request too. Try it on your own machine after a release build:
+neither in the archive nor the system's. CI packages the Linux and Intel Mac builds on every pull request too. Try it on your own machine after a release build:
 
 ```bash
 cargo build --release -p pushrod-chassis --bin chassis

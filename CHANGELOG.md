@@ -19,6 +19,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [0] Chassis's assistant knows `set_action_shortcut`, which its API summary left out [kenji]
 - [0] Releases can carry a Linux download of Chassis: packaging it no longer fails over libraries that only the system's own need [kenji]
+- [0] Releases can carry an Intel Mac download of Chassis, built with SDL's own libraries instead of Homebrew's [kenji]
 
 ### Documentation and project
 

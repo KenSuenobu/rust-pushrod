@@ -659,6 +659,29 @@ jobs:
           python3 scripts/package_chassis.py --binary target/release/chassis --version 0.0.0 --target x86_64-linux --out dist
           ls dist/*/lib
 
+  package-intel-mac:
+    # The Intel Mac download of Chassis, with SDL's own builds of SDL2, as the Release workflow does.
+    name: Package Chassis (Intel Mac)
+    runs-on: macos-15-intel
+    env:
+      SDL_DIR: ${{ github.workspace }}/sdl
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install SDL2
+        run: |
+          scripts/install_sdl2_macos.sh "$SDL_DIR"
+          echo "LIBRARY_PATH=$SDL_DIR" >> "$GITHUB_ENV"
+      - name: Build
+        run: cargo build --release -p pushrod-chassis --bin chassis
+      - name: Package with the SDL libraries, and check that it starts
+        run: |
+          python3 scripts/package_chassis.py --binary target/release/chassis --version 0.0.0 --target x86_64-macos --out dist --lib-dir "$SDL_DIR"
+          ls dist/*/lib
+
   sample-data:
     name: Sample data (no real e-mail addresses or home paths)
     runs-on: ubuntu-24.04
