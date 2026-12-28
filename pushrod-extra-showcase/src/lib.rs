@@ -84,6 +84,7 @@ use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSe
 use pushrod_extra_widgets::tree_view::{
     ItemActivated, ItemCollapsed, ItemExpanded, ItemMoved, TreeColumnResized, TreeSorted,
 };
+use pushrod_extra_widgets::wizard::PageChanged as WizardPageChanged;
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::{self, FLOATING, ShowcaseState};
@@ -345,6 +346,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("ZoomChanged", changed.id, None);
 
         entry.payload = format!("factor: {:.2}", changed.factor);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<WizardPageChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("PageChanged", changed.id, None);
+
+        entry.payload = format!("index: {}", changed.index);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<PathChanged, _>(|state, ui, _source, changed| {

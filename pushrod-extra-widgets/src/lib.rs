@@ -101,6 +101,7 @@
 //! | [`TokenField`] | `extra.token_field` | [`token_field`] |
 //! | [`ToolPalette`] |`extra.tool_palette` | [`tool_palette`] |
 //! | [`TreeView`] | `extra.tree_view` | [`tree_view`] |
+//! | [`Wizard`] | `extra.wizard` | [`wizard`] |
 
 #![warn(
     missing_docs,
@@ -164,6 +165,7 @@ pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
 pub mod tree_view;
+pub mod wizard;
 
 pub use accordion::Accordion;
 pub use breadcrumb_bar::BreadcrumbBar;
@@ -214,6 +216,7 @@ pub use toasts::ToastHost;
 pub use token_field::TokenField;
 pub use tool_palette::ToolPalette;
 pub use tree_view::TreeView;
+pub use wizard::{Wizard, WizardOutcome, WizardPage};
 
 use canvas_view::CanvasGrid;
 use color_picker::ColorModel;
@@ -298,6 +301,7 @@ use tree_view::VecTree;
 /// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
 /// | `extra.tool_palette` |[`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 /// | `extra.tree_view` | [`TreeView::new`] with a [`VecTree`] | `items` (text, one item per line, with a tab before it for each level and between its columns), `columns` (text, titles separated by commas; none by default), `selection_mode` (text: `single`, `range`, or `multiple`; default `single`), `row_height` (int, default 20), `draggable` (bool, default `false`) |
+/// | `extra.wizard` | [`Wizard::new`] with an empty `Panel` for each page, to add controls to; the application opens it with `Ui::open_modal` | `title` (text), `pages` (text, one page per line: the step's name, optionally followed by a tab and the page's title; the step's name is the title when there is none), `step_list` (bool, default `true`) |
 ///
 /// # Arguments
 ///
@@ -971,6 +975,28 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(view))
     });
+    registry.register_with_events("extra.wizard", wizard::WIZARD_EVENTS, wizard_from);
+}
+
+/// Builds the wizard a form describes: an empty `Panel` for each page.
+fn wizard_from(p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    let pages = p
+        .get_text("pages")
+        .unwrap_or_default()
+        .lines()
+        .map(|line| {
+            let (step, title) = line.split_once('\t').unwrap_or((line, line));
+            let mut page = Panel::new();
+
+            page.set_color(Color::RGB(236, 236, 236));
+            WizardPage::new(step, title, Box::new(page))
+        })
+        .collect();
+    let wizard = Wizard::new(pages)
+        .title(p.get_text("title").unwrap_or_default())
+        .step_list(p.get_bool("step_list").unwrap_or(true));
+
+    Ok(Box::new(wizard))
 }
 
 /// Builds the task dialog a form describes.
