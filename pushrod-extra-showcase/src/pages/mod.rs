@@ -17,6 +17,7 @@
 
 pub mod about_dialog;
 pub mod accordion;
+pub mod activity_list;
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
@@ -143,6 +144,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
     registry.register(terminal_view::TerminalViewPage);
+    registry.register(activity_list::ActivityListPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

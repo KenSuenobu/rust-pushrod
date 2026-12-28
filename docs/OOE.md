@@ -660,7 +660,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 302 | ✅ [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | 5.5 · `extra-widgets` | ? | XL | Dock layout: tabbed panes that can be rearranged and pulled out |
 | 339 | ✅ [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) | 7.1 · `extra-widgets` | N | L | Terminal view (cell grid, cursor, selection, scrollback) |
 | 340 | ⬜ [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) | 7.2 · `extra-widgets` | Y | L | Hex view and hex editor |
-| 341 | ⬜ [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | 7.3 · `extra-widgets` | Y | M | Activity list (jobs with progress) |
+| 341 | ✅ [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | 7.3 · `extra-widgets` | Y | M | Activity list (jobs with progress) |
 | 342 | ⬜ [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) | 7.4 · `extra-widgets` | Y | L | Diff view (text and folders) |
 | 343 | ⬜ [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | 7.5 · `extra-widgets` | Y | S | Record navigator |
 | 344 | ⬜ [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | 7.6 · `extra-widgets` | Y | L | Help and Markdown view |
@@ -6117,9 +6117,9 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] 1,000 rows update live without stutter
-- [ ] Each button reaches the app's job model
-- [ ] Failed jobs show their reason and offer Retry
+- [x] 1,000 rows update live without stutter
+- [x] Each button reaches the app's job model
+- [x] Failed jobs show their reason and offer Retry
 
 ### Step 342: Diff view (text and folders)
 
