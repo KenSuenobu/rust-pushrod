@@ -87,6 +87,7 @@
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
 //! | [`NewPassword`] | `extra.new_password` | [`new_password`] |
+//! | [`NodeGraph`] | `extra.node_graph` | [`node_graph`] |
 //! | [`Pagination`] | `extra.pagination` | [`pagination`] |
 //! | [`PathField`] | `extra.path_field` | [`path_field`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
@@ -168,6 +169,7 @@ pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
 pub mod new_password;
+pub mod node_graph;
 pub mod pagination;
 pub mod path_field;
 pub mod popover;
@@ -235,6 +237,7 @@ pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
 pub use new_password::NewPassword;
+pub use node_graph::NodeGraph;
 pub use pagination::Pagination;
 pub use path_field::PathField;
 pub use popover::Popover;
@@ -336,6 +339,7 @@ use tree_view::VecTree;
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.new_password` | [`NewPassword::new`]; the application adds its rules | `min_length` (int, at least 1, default 10) |
+/// | `extra.node_graph` | [`NodeGraph::new`] with no nodes; the application adds its nodes and wires with `add_node` and `add_wire` | `content_width`, `content_height` (int, default 4000 by 3000), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`), `minimap` (bool, default `true`) |
 /// | `extra.pagination` | [`Pagination::new`] | `pages` (int, default 1), `page` (int, default 1), `rows_per_page` (int, default 0: no field) |
 /// | `extra.path_field` | [`PathField::new`] | `kind` (text: `open`, `save`, or `folder`; default `open`), `filters` (text, patterns separated by commas), `must_exist` (bool, default `false`), `completion` (bool, default `false`), `path` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
@@ -850,6 +854,30 @@ pub fn register(registry: &mut WidgetRegistry) {
             CanvasView::new(content)
                 .grid(grid)
                 .snap(p.get_bool("snap").unwrap_or(false))
+                .zoom(p.get_float("zoom").map_or(1.0, |zoom| zoom as f32)),
+        ))
+    });
+    registry.register_with_events("extra.node_graph", node_graph::NODE_GRAPH_EVENTS, |p| {
+        let pixels = |name: &str, default: u32| {
+            p.get_int(name)
+                .map_or(default, |v| v.clamp(1, i64::from(u16::MAX)) as u32)
+        };
+        let spacing = pixels("grid_spacing", canvas_view::DEFAULT_GRID_SPACING);
+        let grid = match p.get_text("grid") {
+            Some(name) => CanvasGrid::from_name(name, spacing)
+                .ok_or_else(|| Error::property("grid", "must be none, dots, or lines"))?,
+            None => CanvasGrid::None,
+        };
+        let content = size(
+            pixels("content_width", node_graph::DEFAULT_CONTENT_SIZE.w),
+            pixels("content_height", node_graph::DEFAULT_CONTENT_SIZE.h),
+        );
+
+        Ok(Box::new(
+            NodeGraph::new(content)
+                .grid(grid)
+                .snap(p.get_bool("snap").unwrap_or(false))
+                .minimap(p.get_bool("minimap").unwrap_or(true))
                 .zoom(p.get_float("zoom").map_or(1.0, |zoom| zoom as f32)),
         ))
     });

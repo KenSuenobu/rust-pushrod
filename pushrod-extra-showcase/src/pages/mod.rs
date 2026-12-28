@@ -50,6 +50,7 @@ pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
 pub mod new_password;
+pub mod node_graph;
 pub mod pagination;
 pub mod path_field;
 pub mod popover;
@@ -160,6 +161,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(rich_text_editor::RichTextEditorPage);
     registry.register(scheduler::SchedulerPage);
     registry.register(timeline::TimelinePage);
+    registry.register(node_graph::NodeGraphPage);
     registry.register(waveform::WaveformPage);
 }
 

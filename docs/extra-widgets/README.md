@@ -103,5 +103,6 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | ✅ [Rich text editor](rich-text-editor.md) | An editable rich text area: bold, italic, underline, fonts and sizes, colors, headings, lists, links, and images, with undo, a formatted clipboard, and Markdown and HTML. (done) | [#781](https://github.com/KenSuenobu/rust-pushrod/issues/781) | X4 |
 | ✅ [Scheduler (day, week, month)](scheduler.md) | Events on a day, week or month grid, created, moved and resized by dragging. (done) | [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | X4 |
 | ✅ [Timeline and Gantt chart](timeline.md) | Bars over time with dependencies, milestones and progress, on a zoomable time axis. (done) | [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | X4 |
+| ✅ [Node graph editor](node-graph.md) | Nodes with input and output ports, connected by wires, on the canvas view. (done) | [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784) | X4 |
 | ✅ [Waveform view and transport bar](waveform.md) | Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls. (done) | [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | X4 |
 

@@ -1997,62 +1997,6 @@ impl CanvasView {
         Propagation::Stop
     }
 
-    /// Draws the grid over the visible part of the content.
-    ///
-    /// # Arguments
-    ///
-    /// * `p` - The painter, targeting the canvas and clipped to the viewport.
-    fn paint_grid(&self, p: &mut dyn Painter) {
-        let Some(spacing) = self.grid.spacing() else {
-            return;
-        };
-        let step = spacing as f32 * self.zoom;
-
-        if step < MIN_GRID_STEP {
-            return;
-        }
-
-        let border = BORDER as i32;
-        let content = self.scaled_content();
-        // The grid marks along one direction that are both visible and inside the content, in
-        // canvas coordinates.
-        let marks = |offset: i32, visible: u32, content: u32| -> Vec<i32> {
-            let first = (offset as f32 / step).ceil().max(0.0) as i32;
-            let end = (offset + visible as i32).min(content as i32 + 1);
-
-            (first..)
-                .map(|n| (n as f32 * step).round() as i32)
-                .take_while(|&at| at < end)
-                .map(|at| at - offset + border)
-                .collect()
-        };
-        let columns = marks(self.offset.x, self.view.w, content.w);
-        let rows = marks(self.offset.y, self.view.h, content.h);
-
-        match self.grid {
-            CanvasGrid::None => {}
-            CanvasGrid::Dots { .. } => {
-                for &y in &rows {
-                    for &x in &columns {
-                        p.fill_rect(Rect::new(x, y, 1, 1), GRID_DOT);
-                    }
-                }
-            }
-            CanvasGrid::Lines { .. } => {
-                let wide = (content.w as i32 - self.offset.x).clamp(0, self.view.w as i32);
-                let tall = (content.h as i32 - self.offset.y).clamp(0, self.view.h as i32);
-
-                for &x in &columns {
-                    p.fill_rect(Rect::new(x, border, 1, tall as u32), GRID_LINE);
-                }
-
-                for &y in &rows {
-                    p.fill_rect(Rect::new(border, y, wide as u32, 1), GRID_LINE);
-                }
-            }
-        }
-    }
-
     /// Draws the connectors that cross the viewport.
     ///
     /// # Arguments
@@ -2176,7 +2120,14 @@ impl Widget for CanvasView {
 
         paint::fill(p, self.get_color());
         p.clip(Some(Rect::new(border, border, self.view.w, self.view.h)));
-        self.paint_grid(p);
+        paint_grid(
+            p,
+            self.grid,
+            self.zoom,
+            self.offset,
+            self.view,
+            self.scaled_content(),
+        );
         self.paint_connectors(p);
         p.clip(None);
         paint::border(p, self.get_size(), INK, BORDER as u8);
@@ -2552,7 +2503,7 @@ fn disarm(cache: &mut WidgetCache, item: WidgetId) {
 /// # Returns
 ///
 /// The size less the border on each side.
-fn inner_size(outer: Size) -> Size {
+pub(crate) fn inner_size(outer: Size) -> Size {
     size(
         outer.w.saturating_sub(2 * BORDER),
         outer.h.saturating_sub(2 * BORDER),
@@ -2568,7 +2519,7 @@ fn inner_size(outer: Size) -> Size {
 /// # Returns
 ///
 /// The factor allowed; 1 for a factor that is not a number.
-fn clamp_zoom(zoom: f32) -> f32 {
+pub(crate) fn clamp_zoom(zoom: f32) -> f32 {
     if zoom.is_nan() {
         1.0
     } else {
@@ -2586,7 +2537,7 @@ fn clamp_zoom(zoom: f32) -> f32 {
 /// # Returns
 ///
 /// The nearest grid coordinate.
-fn snap_to(value: i32, spacing: u32) -> i32 {
+pub(crate) fn snap_to(value: i32, spacing: u32) -> i32 {
     let spacing = spacing.max(1) as i32;
 
     (value as f32 / spacing as f32).round() as i32 * spacing
@@ -2602,7 +2553,7 @@ fn snap_to(value: i32, spacing: u32) -> i32 {
 /// # Returns
 ///
 /// The rectangle that holds both points, at least one pixel in each direction.
-fn spanning(a: Point, b: Point) -> Rect {
+pub(crate) fn spanning(a: Point, b: Point) -> Rect {
     Rect::new(
         a.x.min(b.x),
         a.y.min(b.y),
@@ -2617,7 +2568,7 @@ fn spanning(a: Point, b: Point) -> Rect {
 ///
 /// * `p` - The painter.
 /// * `bounds` - The rectangle.
-fn dotted_rect(p: &mut dyn Painter, bounds: Rect) {
+pub(crate) fn dotted_rect(p: &mut dyn Painter, bounds: Rect) {
     let Rect { x, y, w, h } = bounds;
 
     if w == 0 || h == 0 {
@@ -2628,6 +2579,73 @@ fn dotted_rect(p: &mut dyn Painter, bounds: Rect) {
     p.dither_overlay(Rect::new(x, y + h as i32 - 1, w, 1), INK);
     p.dither_overlay(Rect::new(x, y, 1, h), INK);
     p.dither_overlay(Rect::new(x + w as i32 - 1, y, 1, h), INK);
+}
+
+/// Draws a grid over the visible part of some zoomed content.
+///
+/// # Arguments
+///
+/// * `p` - The painter, clipped to the viewport, which is [`BORDER`] pixels inside the surface.
+/// * `grid` - The grid.
+/// * `zoom` - The zoom factor.
+/// * `offset` - The point of the zoomed content at the viewport's upper left-hand corner.
+/// * `view` - The viewport's size.
+/// * `content` - The size of the zoomed content.
+pub(crate) fn paint_grid(
+    p: &mut dyn Painter,
+    grid: CanvasGrid,
+    zoom: f32,
+    offset: Point,
+    view: Size,
+    content: Size,
+) {
+    let Some(spacing) = grid.spacing() else {
+        return;
+    };
+    let step = spacing as f32 * zoom;
+
+    if step < MIN_GRID_STEP {
+        return;
+    }
+
+    let border = BORDER as i32;
+    // The grid marks along one direction that are both visible and inside the content, in
+    // surface coordinates.
+    let marks = |offset: i32, visible: u32, content: u32| -> Vec<i32> {
+        let first = (offset as f32 / step).ceil().max(0.0) as i32;
+        let end = (offset + visible as i32).min(content as i32 + 1);
+
+        (first..)
+            .map(|n| (n as f32 * step).round() as i32)
+            .take_while(|&at| at < end)
+            .map(|at| at - offset + border)
+            .collect()
+    };
+    let columns = marks(offset.x, view.w, content.w);
+    let rows = marks(offset.y, view.h, content.h);
+
+    match grid {
+        CanvasGrid::None => {}
+        CanvasGrid::Dots { .. } => {
+            for &y in &rows {
+                for &x in &columns {
+                    p.fill_rect(Rect::new(x, y, 1, 1), GRID_DOT);
+                }
+            }
+        }
+        CanvasGrid::Lines { .. } => {
+            let wide = (content.w as i32 - offset.x).clamp(0, view.w as i32);
+            let tall = (content.h as i32 - offset.y).clamp(0, view.h as i32);
+
+            for &x in &columns {
+                p.fill_rect(Rect::new(x, border, 1, tall as u32), GRID_LINE);
+            }
+
+            for &y in &rows {
+                p.fill_rect(Rect::new(border, y, wide as u32, 1), GRID_LINE);
+            }
+        }
+    }
 }
 
 /// Callbacks for canvas view events, registered by canvas ID.

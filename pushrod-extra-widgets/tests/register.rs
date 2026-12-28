@@ -49,6 +49,7 @@ use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::new_password::NewPassword;
+use pushrod_extra_widgets::node_graph::NodeGraph;
 use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::{Popover, Side};
@@ -205,6 +206,7 @@ fn register_adds_every_extra_widget() {
             "extra.log_view",
             "extra.menu_button",
             "extra.new_password",
+            "extra.node_graph",
             "extra.pagination",
             "extra.path_field",
             "extra.popover",
@@ -2233,6 +2235,59 @@ fn a_registered_scheduler_takes_its_view_date_and_snap_and_has_no_events() {
     assert_eq!(
         registry.default_event("extra.scheduler").map(|e| e.name),
         Some("ScheduleChanged")
+    );
+}
+
+#[test]
+fn a_registered_node_graph_takes_its_content_size_grid_and_zoom_and_has_no_nodes() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.node_graph",
+            &Properties::new()
+                .with_int("content_width", 1200)
+                .with_int("content_height", 900)
+                .with_text("grid", "dots")
+                .with_int("grid_spacing", 10)
+                .with_bool("snap", true)
+                .with_bool("minimap", false)
+                .with_float("zoom", 2.0),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let graph = widget.downcast_ref::<NodeGraph>().unwrap();
+
+    assert_eq!(graph.content_size(), size(1200, 900));
+    assert_eq!(graph.get_grid(), CanvasGrid::Dots { spacing: 10 });
+    assert!(graph.snaps());
+    assert!(!graph.has_minimap());
+    assert_eq!(graph.get_zoom(), 2.0);
+    assert!(graph.nodes().is_empty());
+    assert!(graph.wires().is_empty());
+
+    let plain = registry
+        .create("extra.node_graph", &Properties::new())
+        .unwrap();
+    let plain: &dyn std::any::Any = plain.as_ref();
+    let plain = plain.downcast_ref::<NodeGraph>().unwrap();
+
+    assert_eq!(plain.content_size(), size(4000, 3000));
+    assert_eq!(plain.get_grid(), CanvasGrid::None);
+    assert!(plain.has_minimap());
+    assert!(
+        registry
+            .create(
+                "extra.node_graph",
+                &Properties::new().with_text("grid", "hexagons")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry.default_event("extra.node_graph").map(|e| e.name),
+        Some("GraphEdited")
     );
 }
 
