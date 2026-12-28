@@ -2127,6 +2127,8 @@ pub struct EventCtx {
     key_bindings: Rc<KeyBindings>,
     history_requests: Vec<EditCommand>,
     focus_request: Option<WidgetId>,
+    sent_input: Vec<crate::input::InputEvent>,
+    text_input_wanted: bool,
 }
 
 impl EventCtx {
@@ -2353,6 +2355,64 @@ impl EventCtx {
     /// The `Widget` to focus, if one was asked for.
     pub(crate) fn take_focus_request(&mut self) -> Option<WidgetId> {
         self.focus_request.take()
+    }
+
+    /// Types a key or text, as if it came from the keyboard, for an on-screen keyboard or a
+    /// button that types.
+    ///
+    /// After the handler returns, the engine routes the input exactly as it routes the backend's:
+    /// to the top pop-up or the focused `Widget`, through the event filters, action shortcuts, and
+    /// the Tab, arrow, Return, and Escape rules, and the events the `Widget`s generate reach the
+    /// callbacks.  Requests are routed in the order made.  Only
+    /// [`InputEvent::KeyDown`](crate::input::InputEvent::KeyDown),
+    /// [`InputEvent::KeyUp`](crate::input::InputEvent::KeyUp), and
+    /// [`InputEvent::Text`](crate::input::InputEvent::Text) are taken; anything else is ignored, as is a
+    /// call outside event handling.  A physical key sends `KeyDown`, then `Text` for a printable
+    /// key, then `KeyUp`: send the same, so a `Widget` that reads either sees the key.
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The key press, key release, or text.
+    pub fn send_input(&mut self, event: crate::input::InputEvent) {
+        use crate::input::InputEvent;
+
+        let keyboard = matches!(
+            event,
+            InputEvent::KeyDown { .. } | InputEvent::KeyUp { .. } | InputEvent::Text(_)
+        );
+
+        if keyboard && self.source.is_some() {
+            self.sent_input.push(event);
+        }
+    }
+
+    /// Takes the input `Widget`s sent with [`EventCtx::send_input`].
+    ///
+    /// # Returns
+    ///
+    /// The key presses, releases, and text, in the order sent.
+    pub(crate) fn take_sent_input(&mut self) -> Vec<crate::input::InputEvent> {
+        std::mem::take(&mut self.sent_input)
+    }
+
+    /// Returns whether the focused `Widget` takes typed text (a text field or area), for an
+    /// on-screen keyboard that shows itself only then.  Read it when
+    /// [`EngineEvent::FocusChanged`] arrives: it already describes the new focus.
+    ///
+    /// # Returns
+    ///
+    /// `true` while a `Widget` that accepts text input has the focus.
+    pub fn text_input_wanted(&self) -> bool {
+        self.text_input_wanted
+    }
+
+    /// Records whether the focused `Widget` takes typed text, for [`EventCtx::text_input_wanted`].
+    ///
+    /// # Arguments
+    ///
+    /// * `wanted` - Whether it does.
+    pub(crate) fn set_text_input_wanted(&mut self, wanted: bool) {
+        self.text_input_wanted = wanted;
     }
 
     /// Asks to paste, for the `Widget` currently handling an event.

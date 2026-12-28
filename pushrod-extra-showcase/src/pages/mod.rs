@@ -50,6 +50,7 @@ pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
 pub mod new_password;
+pub mod onscreen_keyboard;
 pub mod pagination;
 pub mod path_field;
 pub mod popover;
@@ -161,6 +162,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(scheduler::SchedulerPage);
     registry.register(timeline::TimelinePage);
     registry.register(waveform::WaveformPage);
+    registry.register(onscreen_keyboard::OnscreenKeyboardPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

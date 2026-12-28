@@ -243,7 +243,8 @@ impl WidgetCache {
     /// For each `Widget` that cannot take focus, its container's layout is asked first through
     /// [`Layout::focus_target`](crate::layout::Layout::focus_target), so a click on a form
     /// label focuses its field.  A click on something that cannot take focus leaves the focus
-    /// where it is.
+    /// where it is, and so does one that reaches a `Widget` with
+    /// [`Behavior::NO_FOCUS_ON_PRESS`] before a focusable one.
     ///
     /// # Arguments
     ///
@@ -253,13 +254,27 @@ impl WidgetCache {
 
         candidates.extend(self.ancestors(target));
 
-        let found = candidates.iter().find_map(|&id| {
+        let mut found = None;
+
+        for id in candidates {
             if self.can_focus(id) {
-                Some(id)
-            } else {
-                self.layout_focus_target(id)
+                found = Some(id);
+                break;
             }
-        });
+
+            let keeps_focus = self
+                .get(id)
+                .is_some_and(|w| w.behavior().contains(Behavior::NO_FOCUS_ON_PRESS));
+
+            if keeps_focus {
+                break;
+            }
+
+            if let Some(layout_target) = self.layout_focus_target(id) {
+                found = Some(layout_target);
+                break;
+            }
+        }
 
         if let Some(id) = found {
             self.set_focus_source(FocusSource::Pointer);

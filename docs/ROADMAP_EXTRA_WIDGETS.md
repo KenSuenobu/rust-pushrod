@@ -2643,6 +2643,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#786). `pushrod-extra-widgets/src/onscreen_keyboard.rs`, with the layouts in `onscreen_keyboard/layout.rs`. `OnscreenKeyboard::new(layout)` draws a `KeyboardLayout`: named pages of rows of keys read from text (`KeyboardLayout::parse`), with `us_english()` (`letters`, `shift`, `symbols`) and `numeric_keypad()` (`digits`) built in. A key released over sends the key press, the text, and the release through the new core `EventCtx::send_input`, which the engine routes as typed input, so the focused field, filters, shortcuts, and Tab behave as for a physical keyboard; Back, Return, and Tab send keys only; Shift shows capitals once, then locks, then goes back; `?123` and `ABC` switch to and from the symbols. The keyboard takes no focus and keeps it in the field with the new core `Behavior::NO_FOCUS_ON_PRESS`; with `follow_focus` it shows itself while a text editor has the focus, read with the new core `EventCtx::text_input_wanted`. Posts `KeyTapped` (`OnscreenKeyboardCallbacks::on_key_tap`). Registered as `extra.onscreen_keyboard` (`layout`, `follow_focus`). Mockup: `docs/mockups/xw-7.12-1.png`. Showcase: the On-screen Keyboard page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/onscreen_keyboard.rs`, the layout module's unit tests, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`, and in the core `tests/sent_input.rs` and `tests/focus.rs`. Docs: `pushrod-docs/docs/extra-widgets/onscreen-keyboard.md`, `docs/extra-widgets/onscreen-keyboard.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.13 ([#787](https://github.com/KenSuenobu/rust-pushrod/issues/787)): Gauge: a read-only style of the dial

@@ -43,6 +43,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#782] `pushrod-extra-widgets` has a `Scheduler`: day, week, and month views edited by dragging [kenji]
 - [#783] `pushrod-extra-widgets` has a `Timeline`: a Gantt chart with arrows, milestones, and zoom [kenji]
 - [#785] `pushrod-extra-widgets` has a `Waveform`: zoom, selection, markers, and a transport bar [kenji]
+- [#786] `pushrod-extra-widgets` has an `OnscreenKeyboard` and numeric keypad; `pushrod` adds `EventCtx::send_input` [kenji]
 
 ## [1.1.3] - 2026-12-27
 

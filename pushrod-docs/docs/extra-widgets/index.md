@@ -138,3 +138,4 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Scheduler (day, week, month)](scheduler.md) | Events on a day, week or month grid, created, moved and resized by dragging. Done. | later |
 | [Timeline and Gantt chart](timeline.md) | Bars over time with dependencies, milestones and progress, on a zoomable time axis. Done. | later |
 | [Waveform view and transport bar](waveform.md) | Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls. Done. | later |
+| [On-screen keyboard and numeric keypad](onscreen-keyboard.md) | Touch keyboards for kiosks and embedded panels: a full keyboard and a numeric keypad. Done. | later |

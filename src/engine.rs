@@ -118,6 +118,11 @@ pub use crate::timer::TimerId;
 /// that post a custom event in response to a custom event forever.
 pub const MAX_CUSTOM_EVENTS_PER_FRAME: usize = 1000;
 
+/// The most keys and text `Widget`s may send with `EventCtx::send_input` in answer to one input
+/// event, counting what the sent input sends in turn; the rest are dropped, so a `Widget` that
+/// sends a key for every key it receives cannot loop forever.
+const MAX_SENT_INPUT: usize = 64;
+
 /// A posted payload waiting for the UI thread: the target and the `Send` data.
 type Posted = (EventTarget, Box<dyn Any + Send>);
 
@@ -5292,7 +5297,8 @@ impl<S> Engine<S> {
 
     /// Routes a single input event to the `Widget`s and returns the `Event`s they
     /// generated, without calling any callbacks other than the event filters.  Window-level
-    /// events (quit, expose, resize) are handled here.
+    /// events (quit, expose, resize) are handled here.  The keys and text the `Widget`s send with
+    /// [`EventCtx::send_input`](crate::event::EventCtx::send_input) are routed after it, in order.
     ///
     /// # Arguments
     ///
@@ -5303,6 +5309,43 @@ impl<S> Engine<S> {
     ///
     /// The generated events, in order.
     fn route(&mut self, event: InputEvent, mut state: Option<&mut S>) -> Vec<Event> {
+        let mut events = self.route_one(event, state.as_deref_mut());
+        let mut budget = MAX_SENT_INPUT;
+
+        // Keys and text a `Widget` sent, such as an on-screen keyboard's, are routed as typed,
+        // right after the event that sent them.
+        loop {
+            let sent = self.widget_cache.take_sent_input();
+
+            if sent.is_empty() {
+                break;
+            }
+
+            for input in sent {
+                if budget == 0 {
+                    break;
+                }
+
+                budget -= 1;
+                events.extend(self.route_one(input, state.as_deref_mut()));
+            }
+        }
+
+        events
+    }
+
+    /// Routes one input event, as [`Engine::route`] does, without the input `Widget`s send in
+    /// answer.
+    ///
+    /// # Arguments
+    ///
+    /// * `event` - The input event.
+    /// * `state` - The application state for the event filters, or `None` to run none.
+    ///
+    /// # Returns
+    ///
+    /// The generated events, in order.
+    fn route_one(&mut self, event: InputEvent, mut state: Option<&mut S>) -> Vec<Event> {
         // Secure event input follows the window's activation, even with window events masked.
         if let InputEvent::FocusChanged(focused) = event {
             self.window_active = focused;

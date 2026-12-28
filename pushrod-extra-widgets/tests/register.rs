@@ -49,6 +49,7 @@ use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
 use pushrod_extra_widgets::log_view::LogView;
 use pushrod_extra_widgets::new_password::NewPassword;
+use pushrod_extra_widgets::onscreen_keyboard::{KeyboardLayout, OnscreenKeyboard};
 use pushrod_extra_widgets::pagination::Pagination;
 use pushrod_extra_widgets::path_field::PathField;
 use pushrod_extra_widgets::popover::{Popover, Side};
@@ -205,6 +206,7 @@ fn register_adds_every_extra_widget() {
             "extra.log_view",
             "extra.menu_button",
             "extra.new_password",
+            "extra.onscreen_keyboard",
             "extra.pagination",
             "extra.path_field",
             "extra.popover",
@@ -2300,5 +2302,48 @@ fn a_registered_waveform_takes_its_looping_and_has_no_audio() {
     assert_eq!(
         registry.default_event("extra.waveform").map(|e| e.name),
         Some("WaveformChanged")
+    );
+}
+
+#[test]
+fn a_registered_onscreen_keyboard_takes_its_layout_and_follow_focus() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.onscreen_keyboard",
+            &Properties::new()
+                .with_text("layout", "numeric_keypad")
+                .with_bool("follow_focus", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let keypad = widget.downcast_ref::<OnscreenKeyboard>().unwrap();
+
+    assert_eq!(keypad.get_layout(), &KeyboardLayout::numeric_keypad());
+    assert!(keypad.is_following_focus());
+
+    let widget = registry
+        .create("extra.onscreen_keyboard", &Properties::new())
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let keyboard = widget.downcast_ref::<OnscreenKeyboard>().unwrap();
+
+    assert_eq!(keyboard.get_layout(), &KeyboardLayout::us_english());
+    assert!(
+        registry
+            .create(
+                "extra.onscreen_keyboard",
+                &Properties::new().with_text("layout", "dvorak")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.onscreen_keyboard")
+            .map(|e| e.name),
+        Some("KeyTapped")
     );
 }

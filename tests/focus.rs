@@ -606,3 +606,26 @@ fn ui_set_focus_and_focused_work_and_callbacks_fire() {
     );
     assert_eq!(engine.widgets().focused(), Some(second));
 }
+
+#[test]
+fn a_press_on_a_widget_with_no_focus_on_press_leaves_the_focus_where_it_is() {
+    let mut form = Form::new();
+    let container = form.add(0, 0, FOCUSABLE);
+    let keyboard = form.add(container, 0, Behavior::NO_FOCUS_ON_PRESS);
+    let field = form.add(0, 30, FOCUSABLE);
+
+    form.click(35);
+    assert_eq!(form.cache.focused(), Some(field));
+
+    // The keyboard is on top of its focusable container: the press stops at it.
+    form.click(5);
+    assert_eq!(form.cache.focused(), Some(field));
+
+    // Without the flag, the press focuses the container, as before.
+    form.cache
+        .get_mut(keyboard)
+        .unwrap()
+        .set_behavior(Behavior::empty());
+    form.click(5);
+    assert_eq!(form.cache.focused(), Some(container));
+}

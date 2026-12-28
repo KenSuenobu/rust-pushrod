@@ -2363,6 +2363,84 @@ def waveform():
             ("6. Zoomed in past the samples (Ctrl+wheel or +): lines between samples, a dot on each", g, None)]
 
 
+OSK_UNIT, OSK_ROW, OSK_MARGIN, OSK_SPACING = 48, 46, 4, 4        # a key width, a row, the margin, the space between keys
+OSK_TRAY = (200, 200, 200)
+OSK_PAGES = {   # the US English layout and the numeric keypad: rows of (key, width); "{...}" keys are special
+    "letters": [[(k, 1) for k in "qwertyuiop"] + [("{backspace}", 1.5)],
+                [("{gap}", 0.5)] + [(k, 1) for k in "asdfghjkl"] + [("{return}", 2)],
+                [("{shift}", 1.25)] + [(k, 1) for k in "zxcvbnm,."] + [("{shift}", 1.25)],
+                [("{symbols}", 1.5), ("{tab}", 1.5), ("{space}", 7), ("{symbols}", 1.5)]],
+    "shift": [[(k, 1) for k in "QWERTYUIOP"] + [("{backspace}", 1.5)],
+              [("{gap}", 0.5)] + [(k, 1) for k in "ASDFGHJKL"] + [("{return}", 2)],
+              [("{shift}", 1.25)] + [(k, 1) for k in "ZXCVBNM!?"] + [("{shift}", 1.25)],
+              [("{symbols}", 1.5), ("{tab}", 1.5), ("{space}", 7), ("{symbols}", 1.5)]],
+    "symbols": [[(k, 1) for k in "1234567890"] + [("{backspace}", 1.5)],
+                [("{gap}", 0.5)] + [(k, 1) for k in "@#$%&-+()"] + [("{return}", 2)],
+                [("{gap}", 0.75)] + [(k, 1) for k in "!\"':;/?*=_"] + [("{gap}", 0.75)],
+                [("{symbols}", 1.5), ("{tab}", 1.5), ("{space}", 7), ("{symbols}", 1.5)]],
+    "digits": [[("7", 1), ("8", 1), ("9", 1), ("{backspace}", 1)],
+               [("4", 1), ("5", 1), ("6", 1), ("-", 1)],
+               [("1", 1), ("2", 1), ("3", 1), ("{tab}", 1)],
+               [("0", 2), (".", 1), ("{return}", 1)]],
+}
+
+
+def _osk(c, x, y, page="letters", shift="off", held=None):
+    """An on-screen keyboard at (x, y), of its default size: the tray, white keys with black borders and labels, the
+    key `held` (its label) inverted, and Shift inverted while on, with a bar under its label while locked.
+    Returns a function giving the center of a key by its label."""
+    rows = OSK_PAGES[page]
+    units = max(sum(w for _, w in r) for r in rows)
+    w = round(units * OSK_UNIT) + 2 * OSK_MARGIN - OSK_SPACING
+    h = len(rows) * OSK_ROW + 2 * OSK_MARGIN - OSK_SPACING
+    c.rect(x, y, w, h, fill=OSK_TRAY)
+    names = {"{shift}": "Shift", "{backspace}": "Back", "{return}": "Return", "{tab}": "Tab", "{space}": "",
+             "{symbols}": "ABC" if page == "symbols" else "?123"}
+    centers = {}
+    for r, row in enumerate(rows):
+        u = (units - sum(kw for _, kw in row)) / 2
+        for key, kw in row:
+            left = x + OSK_MARGIN + round(u * OSK_UNIT); right = x + OSK_MARGIN + round((u + kw) * OSK_UNIT) - OSK_SPACING
+            u += kw
+            if key == "{gap}":
+                continue
+            top = y + OSK_MARGIN + r * OSK_ROW; kh = OSK_ROW - OSK_SPACING
+            label = names.get(key, key)
+            on = (held is not None and held == label) or (key == "{shift}" and shift != "off")
+            fg = WHITE if on else BLACK
+            c.rect(left, top, right - left, kh, fill=BLACK if on else WHITE)
+            c.ctext(left, top, right - left, kh, label, fg, 16 if len(label) == 1 else 12)
+            if key == "{shift}" and shift == "locked":
+                bw = min(20, right - left); c.rect(left + (right - left - bw) // 2, top + kh - 7, bw, 2, fill=fg, outline=None)
+            centers.setdefault(label, ((left + right) // 2, top + kh // 2))
+    c.rect(x, y, w, h, fill=None)
+    return lambda label: centers[label]
+
+
+def _osk_form(c, name="", focus="name", follow=True):
+    """The Showcase page's Name field and its label at the top of a frame, focused or not."""
+    c.text(10, 12, "Name")
+    c.field(70, 10, 240, name, caret=len(name) if focus == "name" else None, placeholder="Jane Doe", focused=focus == "name")
+
+
+@xw("7.12")
+def onscreen_keyboard():
+    W, H = 576, 254
+    a = C(W, H); _osk_form(a); _osk(a, 10, 50)
+    b = C(W, H); _osk_form(b); key = _osk(b, 10, 50, "shift", "once"); b.pointer(*key("Shift"))
+    d = C(W, H); _osk_form(d, "J"); key = _osk(d, 10, 50, held="a"); d.pointer(*key("a"))
+    e = C(W, H); _osk_form(e, "Ja"); key = _osk(e, 10, 50, "symbols"); e.pointer(*key("ABC"))
+    f = C(W, H); f.text(10, 12, "Amount"); f.field(70, 10, 120, "70.5", caret=4, focused=True)
+    key = _osk(f, 10, 50, "digits", held="5"); f.pointer(*key("5"))
+    g = C(W, H); _osk_form(g, "Ja", focus=None); g.checkbox(10, 50, "Show the keyboard with the focus", "on", focused=True)
+    return [("1. A text field takes the focus: the keyboard (following the focus) shows itself", a, None),
+            ("2. Shift shows capitals for one key, inverted while on; tapped again, it locks", b, None),
+            ("3. Released over J, it typed J into the field as a key would, and Shift went off; a is held", d, "KeyTapped(J)"),
+            ("4. ?123 shows digits and punctuation; ABC comes back to the letters", e, None),
+            ("5. The numeric keypad types into the Amount field", f, "KeyTapped(5)"),
+            ("6. The focus moves to a check box: the keyboard hides itself", g, None)]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))

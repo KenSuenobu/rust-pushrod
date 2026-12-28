@@ -114,6 +114,10 @@ bitflags! {
         /// The `Widget` is an overlay (menu, tooltip, pop-up): it is not clipped to its ancestors'
         /// bounds, though its own children are still clipped to it.
         const OVERLAY = 1 << 8;
+        /// A press on the `Widget`, or on a child that cannot take focus, leaves the keyboard focus
+        /// where it is, instead of moving it to a focusable ancestor.  For a `Widget` that acts on
+        /// the focused one, such as an on-screen keyboard.
+        const NO_FOCUS_ON_PRESS = 1 << 9;
     }
 }
 

@@ -104,4 +104,5 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | ✅ [Scheduler (day, week, month)](scheduler.md) | Events on a day, week or month grid, created, moved and resized by dragging. (done) | [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | X4 |
 | ✅ [Timeline and Gantt chart](timeline.md) | Bars over time with dependencies, milestones and progress, on a zoomable time axis. (done) | [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | X4 |
 | ✅ [Waveform view and transport bar](waveform.md) | Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls. (done) | [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | X4 |
+| ✅ [On-screen keyboard and numeric keypad](onscreen-keyboard.md) | Touch keyboards for kiosks and embedded panels: a full keyboard and a numeric keypad. (done) | [#786](https://github.com/KenSuenobu/rust-pushrod/issues/786) | X4 |
 

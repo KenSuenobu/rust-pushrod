@@ -669,7 +669,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 347 | ✅ [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | 7.9 · `extra-widgets` | Y | L | Timeline and Gantt chart |
 | 348 | ⬜ [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784) | 7.10 · `extra-widgets` | Y | L | Node graph editor |
 | 349 | ✅ [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | 7.11 · `extra-widgets` | Y | L | Waveform view and transport bar |
-| 350 | ⬜ [#786](https://github.com/KenSuenobu/rust-pushrod/issues/786) | 7.12 · `extra-widgets` | Y | M | On-screen keyboard and numeric keypad |
+| 350 | ✅ [#786](https://github.com/KenSuenobu/rust-pushrod/issues/786) | 7.12 · `extra-widgets` | Y | M | On-screen keyboard and numeric keypad |
 | 351 | ⬜ [#787](https://github.com/KenSuenobu/rust-pushrod/issues/787) | 7.13 · `extra-widgets` | Y | S | Gauge: a read-only style of the dial |
 
 **300** · checkpoint · **Extra widgets 3 released**
@@ -6259,9 +6259,9 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] Typing on the keyboard enters text in the focused field
-- [ ] The keypad enters numbers
-- [ ] It shows and hides with focus when enabled
+- [x] Typing on the keyboard enters text in the focused field
+- [x] The keypad enters numbers
+- [x] It shows and hides with focus when enabled
 
 ### Step 351: Gauge: a read-only style of the dial
 

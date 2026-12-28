@@ -209,6 +209,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Log view (append-only output)](./extra-widgets/log-view.md) | Shipped | Output panels in VS Code and Qt Creator, Dear ImGui's console and log examples, plain-text log widgets in Qt. |
 | [Menu button and split button](./extra-widgets/menu-button.md) | Shipped | Qt QToolButton menu modes, GTK GtkMenuButton and libadwaita's split button, macOS pull-down buttons and NSComboButton, Win32 split buttons, the Mac OS 8 bevel button with a pop-up arrow. |
 | [New password (enter, confirm, strength)](./extra-widgets/new-password.md) | Shipped | KDE KNewPasswordWidget, the macOS password assistant, account setup screens in GTK and Windows. |
+| [On-screen keyboard and numeric keypad](./extra-widgets/onscreen-keyboard.md) | Shipped | the touch keyboards of iOS, Android, and Windows tablet mode, GNOME's Onboard and Caribou, the Qt Virtual Keyboard, and the numeric keypads of kiosks, ATMs, and point-of-sale terminals. |
 | [Pagination (page navigator)](./extra-widgets/pagination.md) | Shipped | Web and data-table pagination controls. |
 | [Path field (file or folder with Browse)](extra-widgets/path-field.md) | Shipped | KDE KUrlRequester, AmigaOS getfile.gadget and MUI Popasl, GTK file chooser buttons, Delphi TButtonedEdit. |
 | [Popover: a floating panel anchored to a control](./extra-widgets/popover.md) | Shipped | macOS NSPopover, GTK GtkPopover, MUI Popobject, and the pop-up panels of KDE's date and color buttons. |

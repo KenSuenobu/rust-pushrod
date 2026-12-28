@@ -87,6 +87,7 @@
 //! | [`LogView`] | `extra.log_view` | [`log_view`] |
 //! | [`MenuButton`] | `extra.menu_button` | [`menu_button`] |
 //! | [`NewPassword`] | `extra.new_password` | [`new_password`] |
+//! | [`OnscreenKeyboard`] | `extra.onscreen_keyboard` | [`onscreen_keyboard`] |
 //! | [`Pagination`] | `extra.pagination` | [`pagination`] |
 //! | [`PathField`] | `extra.path_field` | [`path_field`] |
 //! | [`Popover`] | `extra.popover` | [`popover`] |
@@ -168,6 +169,7 @@ pub mod level_indicator;
 pub mod log_view;
 pub mod menu_button;
 pub mod new_password;
+pub mod onscreen_keyboard;
 pub mod pagination;
 pub mod path_field;
 pub mod popover;
@@ -235,6 +237,7 @@ pub use level_indicator::LevelIndicator;
 pub use log_view::LogView;
 pub use menu_button::{MenuButton, SplitButton};
 pub use new_password::NewPassword;
+pub use onscreen_keyboard::OnscreenKeyboard;
 pub use pagination::Pagination;
 pub use path_field::PathField;
 pub use popover::Popover;
@@ -336,6 +339,7 @@ use tree_view::VecTree;
 /// | `extra.log_view` | [`LogView::new`] | `max_lines` (int, default 10000), `wrap` (bool, default `false`), `timestamps` (bool, default `false`) |
 /// | `extra.menu_button` | [`MenuButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.new_password` | [`NewPassword::new`]; the application adds its rules | `min_length` (int, at least 1, default 10) |
+/// | `extra.onscreen_keyboard` | [`OnscreenKeyboard::new`] with [`KeyboardLayout::us_english`](onscreen_keyboard::KeyboardLayout::us_english) | `layout` (text: `us_english`, `numeric_keypad`, or a layout in the [`KeyboardLayout`](onscreen_keyboard::KeyboardLayout) format; default `us_english`), `follow_focus` (bool, default `false`) |
 /// | `extra.pagination` | [`Pagination::new`] | `pages` (int, default 1), `page` (int, default 1), `rows_per_page` (int, default 0: no field) |
 /// | `extra.path_field` | [`PathField::new`] | `kind` (text: `open`, `save`, or `folder`; default `open`), `filters` (text, patterns separated by commas), `must_exist` (bool, default `false`), `completion` (bool, default `false`), `path` (text) |
 /// | `extra.popover` | [`Popover::new`] with an empty `Panel` as its content | `modal` (bool, default `false`) |
@@ -752,6 +756,23 @@ pub fn register(registry: &mut WidgetRegistry) {
             }
 
             Ok(fields)
+        },
+    );
+    registry.register_with_events(
+        "extra.onscreen_keyboard",
+        onscreen_keyboard::ONSCREEN_KEYBOARD_EVENTS,
+        |p| {
+            let mut keyboard: Box<dyn Widget> = Box::new(OnscreenKeyboard::new(
+                onscreen_keyboard::KeyboardLayout::us_english(),
+            ));
+
+            for name in onscreen_keyboard::PROPERTY_NAMES {
+                if let Some(value) = p.get(name) {
+                    keyboard.set_property(name, value)?;
+                }
+            }
+
+            Ok(keyboard)
         },
     );
     registry.register_with_events("extra.toasts", toasts::TOAST_EVENTS, |p| {
