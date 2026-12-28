@@ -2399,6 +2399,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#776). `pushrod-extra-widgets/src/hex_view.rs`, with `hex_view/source.rs` (`ByteSource`, implemented for `Vec<u8>` and `FileSource`, read through a cache of 32 pages of 64 KiB), `hex_view/buffer.rs` (the edits, as a piece table over the source, with undo and redo), and `hex_view/find.rs` (finding forward and back a megabyte at a time, and `parse_hex`). `HexView::new()` with `.data`, `.bytes_per_row` (1 to 64), `.editable`, and `.edit_mode` (`EditMode::Overwrite` or `Insert`). Offset, hex, and text columns under a header, the cursor and selection drawn in both (inverted in the column with the keyboard, gray in the other), changed bytes red. `find`, `find_previous`, `go_to`, `select`, `selected_hex`, `selected_text`; Ctrl+C copies as the active column shows the selection, Ctrl+Shift+C as the other. Typing overwrites or inserts (Insert switches), Backspace and Delete remove, Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, the two digits of a byte being one step; `read` gives the edited bytes. Emits `ValueChanged`, `SelectionChanged`, and `BytesCopied` (`HexViewCallbacks::on_bytes_copied`); registered as `extra.hex_view`. Mockup: `docs/mockups/xw-7.2-1.png`. Showcase: the Hex View page in `pushrod-extra-showcase`, with a made-up gigabyte. Tests: `pushrod-extra-widgets/tests/hex_view.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/hex-view.md`, `docs/extra-widgets/hex-view.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.3 ([#777](https://github.com/KenSuenobu/rust-pushrod/issues/777)): Activity list (jobs with progress)

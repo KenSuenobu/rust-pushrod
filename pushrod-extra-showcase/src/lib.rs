@@ -65,6 +65,7 @@ use pushrod_extra_widgets::dual_list::ChosenChanged;
 use pushrod_extra_widgets::filter_field::FilterChanged;
 use pushrod_extra_widgets::find_bar::{FindBarCallbacks, Replaced, SearchChanged};
 use pushrod_extra_widgets::font_chooser::FontChanged;
+use pushrod_extra_widgets::hex_view::BytesCopied;
 use pushrod_extra_widgets::icon_grid::{IconActivated, Renamed};
 use pushrod_extra_widgets::image_viewer::ZoomChanged;
 use pushrod_extra_widgets::image_well::ImageChanged;
@@ -554,6 +555,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("TextCopied", copied.id, None);
 
         entry.payload = format!("text: {}", copied.text.replace('\n', " / "));
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<BytesCopied, _>(|state, ui, _source, copied| {
+        let mut entry = logged("BytesCopied", copied.id, None);
+
+        entry.payload = format!("text: {}", copied.text);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<IconActivated, _>(|state, ui, _source, activated| {

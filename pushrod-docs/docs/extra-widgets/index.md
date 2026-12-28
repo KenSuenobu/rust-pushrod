@@ -129,3 +129,4 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | Widget | What it is | Release |
 |---|---|---|
 | [Terminal view (cell grid, cursor, selection, scrollback)](terminal-view.md) | The cell grid of a terminal: colors, attributes, cursor styles, selection, scrollback, and wide characters, fed by any emulator. Done. | later |
+| [Hex view and hex editor](hex-view.md) | Offset, hex, and text columns with selection, find, go to offset, and editing with undo, paged for files of any size. Done. | later |

@@ -659,7 +659,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 301 | ✅ [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474) | 4.16 · `extra-widgets` | ? | XL | Charts: line, bar, area, and donut |
 | 302 | ✅ [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | 5.5 · `extra-widgets` | ? | XL | Dock layout: tabbed panes that can be rearranged and pulled out |
 | 339 | ✅ [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) | 7.1 · `extra-widgets` | N | L | Terminal view (cell grid, cursor, selection, scrollback) |
-| 340 | ⬜ [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) | 7.2 · `extra-widgets` | Y | L | Hex view and hex editor |
+| 340 | ✅ [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) | 7.2 · `extra-widgets` | Y | L | Hex view and hex editor |
 | 341 | ⬜ [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | 7.3 · `extra-widgets` | Y | M | Activity list (jobs with progress) |
 | 342 | ⬜ [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) | 7.4 · `extra-widgets` | Y | L | Diff view (text and folders) |
 | 343 | ⬜ [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | 7.5 · `extra-widgets` | Y | S | Record navigator |
@@ -6101,9 +6101,9 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] A 1 GB file scrolls smoothly (paged)
-- [ ] Find and go to offset work
-- [ ] Edits undo and redo
+- [x] A 1 GB file scrolls smoothly (paged)
+- [x] Find and go to offset work
+- [x] Edits undo and redo
 
 ### Step 341: Activity list (jobs with progress)
 

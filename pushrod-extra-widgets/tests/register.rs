@@ -40,6 +40,7 @@ use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
+use pushrod_extra_widgets::hex_view::{EditMode, HexView};
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::input_dialog::InputDialog;
 use pushrod_extra_widgets::level_indicator::{LevelIndicator, LevelStyle, TextPlacement};
@@ -184,6 +185,7 @@ fn register_adds_every_extra_widget() {
             "extra.find_bar",
             "extra.font_button",
             "extra.font_chooser",
+            "extra.hex_view",
             "extra.icon_grid",
             "extra.image_viewer",
             "extra.image_well",
@@ -1957,6 +1959,68 @@ fn a_registered_terminal_view_takes_its_screen_scrollback_and_cursor() {
             .create(
                 "extra.terminal_view",
                 &Properties::new().with_text("cursor", "beam")
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn a_registered_hex_view_takes_its_row_width_and_editing() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.hex_view",
+            &Properties::new()
+                .with_int("bytes_per_row", 8)
+                .with_bool("editable", true)
+                .with_text("mode", "insert"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let view = widget.downcast_ref::<HexView>().unwrap();
+
+    assert_eq!(view.get_bytes_per_row(), 8);
+    assert!(view.is_editable());
+    assert_eq!(view.get_edit_mode(), EditMode::Insert);
+    // Sized to its narrower rows.
+    assert_eq!(view.get_size().w, view.fitting_width());
+    assert_eq!(
+        registry.default_event("extra.hex_view").map(|e| e.name),
+        Some("ValueChanged")
+    );
+
+    // Without properties: 16 bytes a row, read-only, overwriting.
+    let plain = registry
+        .create("extra.hex_view", &Properties::new())
+        .unwrap();
+    let plain: &dyn std::any::Any = plain.as_ref();
+    let plain = plain.downcast_ref::<HexView>().unwrap();
+
+    assert_eq!(plain.get_bytes_per_row(), 16);
+    assert!(!plain.is_editable());
+    assert_eq!(plain.get_edit_mode(), EditMode::Overwrite);
+
+    // Too many bytes a row is the most a row holds; an unknown mode is an error.
+    let wide = registry
+        .create(
+            "extra.hex_view",
+            &Properties::new().with_int("bytes_per_row", 500),
+        )
+        .unwrap();
+    let wide: &dyn std::any::Any = wide.as_ref();
+
+    assert_eq!(
+        wide.downcast_ref::<HexView>().unwrap().get_bytes_per_row(),
+        64
+    );
+    assert!(
+        registry
+            .create(
+                "extra.hex_view",
+                &Properties::new().with_text("mode", "replace")
             )
             .is_err()
     );
