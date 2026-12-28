@@ -53,6 +53,11 @@
 //! [`Dial::get_value`].  In the outline drawing mode the indicator still follows the pointer,
 //! but `ValueChanged` is emitted once, on release.  Changing the value from code emits nothing.
 //!
+//! # Gauge
+//!
+//! A [`Gauge`] is the dial's read-only style, for dashboards and instrument panels: a labelled
+//! scale with colored ranges, a needle, and the value as text.  It takes no input.
+//!
 //! # Examples
 //!
 //! ```rust
@@ -77,6 +82,10 @@
 //!
 //! assert_eq!(engine.widgets().get_as::<Dial>(volume).unwrap().get_value(), 30.0);
 //! ```
+
+mod gauge;
+
+pub use gauge::Gauge;
 
 use std::f64::consts::PI;
 
@@ -658,13 +667,10 @@ impl Dial {
     /// Returns the value as written below the circle: the prefix, then a whole number without
     /// decimals, or else at most two decimals with trailing zeros removed.
     fn value_text(&self) -> String {
-        // Adding zero turns -0 into 0.
-        let value = self.value + 0.0;
-        let text = format!("{value:.2}");
-        let number = text.trim_end_matches('0').trim_end_matches('.');
+        let number = number(self.value);
 
         if self.prefix.is_empty() {
-            number.to_string()
+            number
         } else {
             format!("{} {number}", self.prefix)
         }
@@ -844,6 +850,15 @@ impl Dial {
             ctx.emit(Event::EditingFinished { id: self.get_id() });
         }
     }
+}
+
+/// Returns a number as a dial or gauge writes it: a whole number without decimals, or else at
+/// most two decimals with trailing zeros removed.
+fn number(value: f64) -> String {
+    // Adding zero turns -0 into 0.
+    let text = format!("{:.2}", value + 0.0);
+
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 /// Returns the direction from `center` to `at`, in degrees clockwise from the top.

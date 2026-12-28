@@ -45,6 +45,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#784] `pushrod-extra-widgets` has a `NodeGraph`: nodes, typed ports, and wires [kenji]
 - [#785] `pushrod-extra-widgets` has a `Waveform`: zoom, selection, markers, and a transport bar [kenji]
 - [#786] `pushrod-extra-widgets` has an `OnscreenKeyboard` and numeric keypad; `pushrod` adds `EventCtx::send_input` [kenji]
+- [#787] `pushrod-extra-widgets` has a `Gauge`: a read-only dial with ranges [kenji]
 
 ## [1.1.3] - 2026-12-27
 

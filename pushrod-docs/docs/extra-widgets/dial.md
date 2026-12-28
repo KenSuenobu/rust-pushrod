@@ -95,6 +95,10 @@ With no step, the wheel and keys move a hundredth of the range. The dial takes k
 
 In the outline [drawing mode](../platforms/drawing-modes.md) the indicator still follows the pointer, but `ValueChanged` is emitted once, on release.
 
+## Showing a value
+
+To show a measurement the user can't change, use the dial's read-only style, the [Gauge](gauge.md).
+
 ## Try it
 
 Run `cargo run -p pushrod-extra-showcase` and pick **Dial**: see [The Extra Showcase](extra-showcase.md).

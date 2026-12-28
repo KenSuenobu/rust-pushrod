@@ -2667,6 +2667,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#787). `Gauge` in `pushrod-extra-widgets/src/dial/gauge.rs`, exposed as `dial::Gauge` and registered as `extra.gauge` (`min`, `max`, `value`, `warning`, `danger`, `ticks`, `label`, `unit`, `smoothing`). It is a type of its own beside `Dial`, takes no input or focus, and emits no events; a screen reader hears a read-only value named by the label, saying when it is past a threshold. With smoothing the needle glides on animation ticks the application requests, and jumps with reduced motion. Mockup: `docs/mockups/xw-7.13-1.png`. Showcase: the Gauge page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/gauge.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/gauge.md`, `docs/extra-widgets/gauge.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.14 ([#788](https://github.com/KenSuenobu/rust-pushrod/issues/788)): Print preview, page setup and print dialogs

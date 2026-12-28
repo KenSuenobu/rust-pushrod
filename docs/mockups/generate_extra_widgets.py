@@ -18,7 +18,7 @@ import math
 import os
 
 from generate import (C, storyboard, _picture, _icon, _choice, _tabs, _browser, _dial, _showcase, _fit,
-                      PANEL, BLACK, WHITE, GRAY, MID, DARK, HERE)
+                      PANEL, BLACK, WHITE, GRAY, MID, DARK, HERE, S)
 
 XW = {}
 
@@ -2532,6 +2532,63 @@ def onscreen_keyboard():
             ("4. ?123 shows digits and punctuation; ABC comes back to the letters", e, None),
             ("5. The numeric keypad types into the Amount field", f, "KeyTapped(5)"),
             ("6. The focus moves to a check box: the keyboard hides itself", g, None)]
+
+
+def _gauge(c, x, y, value, needle=None, lo=0, hi=100, warning=70, danger=90, label="", unit="", disabled=False):
+    """A gauge at (x, y), of its default size: a round face with range bands (normal thin and green, warning thicker
+    and amber, danger thickest and red), labelled ticks, a needle, the label and the value below the hub."""
+    size = 172
+    cx, cy = x + size // 2, y + size // 2
+    r = (size - 1) // 2 - 4
+    c.ellipse(cx - r, cy - r, 2 * r + 1, 2 * r + 1, fill=WHITE)
+
+    def at(v, d):
+        a = math.radians(-135 + 270 * (v - lo) / (hi - lo))
+        return cx + d * math.sin(a), cy - d * math.cos(a)
+
+    def band(a, b, width, color):
+        if b <= a:
+            return
+        outer = r - 3
+        start, end = (-225 + 270 * (v - lo) / (hi - lo) for v in (a, b))
+        c.d.arc([(cx - outer) * S, (cy - outer) * S, (cx + outer + 1) * S - 1, (cy + outer + 1) * S - 1],
+                start, end, fill=color, width=width * S)
+
+    if warning is not None or danger is not None:
+        first = warning if warning is not None else danger
+        band(lo, first, 4, (46, 140, 70))
+        if warning is not None:
+            band(warning, danger if danger is not None else hi, 7, (214, 150, 0))
+        if danger is not None:
+            band(danger, hi, 10, (200, 40, 40))
+    for n in range(26):
+        v = lo + (hi - lo) * n / 25
+        major = n % 5 == 0
+        c.line(*at(v, r - 3), *at(v, r - (13 if major else 8)), BLACK if major else DARK)
+        if major:
+            tx, ty = at(v, r - 23)
+            c.ctext(tx - 20, ty - 7, 40, 14, f"{v:g}", DARK, 10)
+    if label:
+        c.ctext(cx - 40, cy + 18, 80, 16, label, DARK, 11)
+    c.ctext(cx - 40, cy + r - 34, 80, 18, f"{value:g} {unit}".strip(), BLACK, 13)
+    c.line(cx, cy, *at(value if needle is None else needle, r - 32), BLACK, 3)
+    c.ellipse(cx - 5, cy - 5, 11, 11, fill=BLACK)
+    if disabled:
+        c.dither(x + 4, y + 4, size - 8, size - 8, PANEL)
+
+
+@xw("7.13")
+def gauge():
+    out = []
+    for lab, value, kw, note in [
+            ("1. Normal: a thin green range", 45, dict(label="Speed", unit="km/h"), None),
+            ("2. Past the warning: the amber range", 78, dict(label="Speed", unit="km/h"), None),
+            ("3. Past danger: the thick red range", 95, dict(label="Speed", unit="km/h"), None),
+            ("4. Smoothing: the needle glides to 80", 80, dict(label="Speed", unit="km/h", needle=52), None),
+            ("5. No ranges", 3.5, dict(lo=0, hi=10, warning=None, danger=None, label="Pressure", unit="bar"), None),
+            ("6. Disabled", 45, dict(label="Speed", unit="km/h", disabled=True), None)]:
+        c = C(200, 188); _gauge(c, 14, 8, value, **kw); out.append((lab, c, note))
+    return out
 
 
 def main():

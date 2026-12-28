@@ -37,7 +37,7 @@ use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::data_grid::{CellEditor, DataGrid};
 use pushrod_extra_widgets::date_picker::DatePicker;
-use pushrod_extra_widgets::dial::Dial;
+use pushrod_extra_widgets::dial::{Dial, Gauge};
 use pushrod_extra_widgets::diff_view::{Change, DiffMode, DiffView};
 use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
@@ -197,6 +197,7 @@ fn register_adds_every_extra_widget() {
             "extra.find_bar",
             "extra.font_button",
             "extra.font_chooser",
+            "extra.gauge",
             "extra.help_view",
             "extra.hex_view",
             "extra.icon_grid",
@@ -2401,4 +2402,38 @@ fn a_registered_onscreen_keyboard_takes_its_layout_and_follow_focus() {
             .map(|e| e.name),
         Some("KeyTapped")
     );
+}
+
+#[test]
+fn a_registered_gauge_takes_its_scale_ranges_and_look() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.gauge",
+            &Properties::new()
+                .with_float("min", 0.0)
+                .with_float("max", 10.0)
+                .with_float("value", 3.5)
+                .with_float("warning", 7.0)
+                .with_float("danger", 9.0)
+                .with_int("ticks", 2)
+                .with_text("label", "Pressure")
+                .with_text("unit", "bar")
+                .with_bool("smoothing", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let gauge = widget.downcast_ref::<Gauge>().unwrap();
+
+    assert_eq!(gauge.range(), (0.0, 10.0));
+    assert_eq!(gauge.get_value(), 3.5);
+    assert_eq!(gauge.get_warning(), Some(7.0));
+    assert_eq!(gauge.get_danger(), Some(9.0));
+    assert_eq!(gauge.get_ticks(), 2);
+    assert_eq!(gauge.get_label(), "Pressure");
+    assert_eq!(gauge.get_unit(), "bar");
+    assert!(gauge.is_smoothing());
 }

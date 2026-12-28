@@ -48,7 +48,7 @@ use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::data_grid::DataGrid;
 use pushrod_extra_widgets::date_picker::DatePicker;
-use pushrod_extra_widgets::dial::Dial;
+use pushrod_extra_widgets::dial::{Dial, Gauge};
 use pushrod_extra_widgets::diff_view::{DiffMode, DiffView};
 use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::document_tabs::DocumentTabs;
@@ -1526,6 +1526,48 @@ fn the_dial_page_turns_a_dial_and_reports_it() {
     );
     assert_eq!(text(&mut engine, status), "Turned to 31");
     assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
+}
+
+#[test]
+fn the_gauge_page_shows_the_dials_value_on_its_gauge() {
+    let (mut engine, mut state) = start_on("Gauge");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let gauges: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Gauge>(id).is_some())
+        .collect();
+    let dial = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Dial>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let at = center(&mut engine, dial);
+
+    // A click gives the dial the keyboard; an arrow key then turns it.
+    click_at(&mut engine, &mut state, at);
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Up,
+            modifiers: Modifiers::empty(),
+            repeat: false,
+        },
+        &mut state,
+    );
+    engine.advance(Instant::now(), &mut state);
+
+    assert_eq!(gauges.len(), 3);
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<Gauge>(gauges[0])
+            .unwrap()
+            .get_value(),
+        46.0
+    );
+    assert_eq!(text(&mut engine, status), "Speed: 46 km/h.");
 }
 
 #[test]

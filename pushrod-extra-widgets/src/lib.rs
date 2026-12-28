@@ -65,6 +65,7 @@
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
+//! | [`Gauge`] | `extra.gauge` | [`dial`] |
 //! | [`DiffView`] | `extra.diff_view` | [`diff_view`] |
 //! | [`DockLayout`] | `extra.dock_layout` | [`dock_layout`] |
 //! | [`DonutChart`] | `extra.donut_chart` | [`charts`] |
@@ -218,7 +219,7 @@ pub use column_browser::ColumnBrowser;
 pub use command_palette::CommandPalette;
 pub use data_grid::DataGrid;
 pub use date_picker::DatePicker;
-pub use dial::Dial;
+pub use dial::{Dial, Gauge};
 pub use diff_view::DiffView;
 pub use dock_layout::DockLayout;
 pub use document_tabs::DocumentTabs;
@@ -320,6 +321,7 @@ use tree_view::VecTree;
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
+/// | `extra.gauge` | [`Gauge::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `danger` (float, none by default), `ticks` (int 0 to 20, default 5), `label` (text), `unit` (text), `smoothing` (bool, default `false`) |
 /// | `extra.diff_view` | [`DiffView::new`]; the application compares folders with [`DiffView::set_folders`] or [`DiffView::set_folder_items`] | `old` and `new` (text, the two texts compared; empty by default), `old_title` and `new_title` (text; default `Old` and `New`), `mode` (text: `side_by_side` or `inline`; default `side_by_side`) |
 /// | `extra.dock_layout` | [`DockLayout::new`] with the panes listed; the application fills each pane's `pane:N` part | `panes` (text, one pane per line: an area (`left`, `right`, `top`, `bottom`, or `center`), a name, a colon, and the title, such as `left project: Project`), `closable` (text, the names of the panes with a close glyph, separated by commas; none by default) |
 /// | `extra.donut_chart` | [`DonutChart::new`] | `slices` (text, one slice per line: a label, a colon, and the value), `legend` (bool, default `true`), `table` (bool, shows the values as a table; default `false`) |
@@ -956,6 +958,28 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(Box::new(dial))
+    });
+    registry.register("extra.gauge", |p| {
+        let min = p.get_float("min").unwrap_or(0.0);
+        let mut gauge = Gauge::new(min, p.get_float("max").unwrap_or(100.0))
+            .value(p.get_float("value").unwrap_or(min))
+            .label(p.get_text("label").unwrap_or_default())
+            .unit(p.get_text("unit").unwrap_or_default())
+            .smoothing(p.get_bool("smoothing").unwrap_or(false));
+
+        if let Some(warning) = p.get_float("warning") {
+            gauge = gauge.warning(warning);
+        }
+
+        if let Some(danger) = p.get_float("danger") {
+            gauge = gauge.danger(danger);
+        }
+
+        if let Some(ticks) = p.get_int("ticks") {
+            gauge = gauge.ticks(ticks.clamp(0, i64::from(u32::MAX)) as u32);
+        }
+
+        Ok(Box::new(gauge))
     });
     registry.register_with_events(
         "extra.document_tabs",
