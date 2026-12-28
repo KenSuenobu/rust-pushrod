@@ -141,6 +141,30 @@ class PlanTest(unittest.TestCase):
             self.assertEqual(version, "1.0.2")
             self.assertIn(f"calls for a {needed} release", warning.getvalue())
 
+    def test_chassis_gets_the_version_asked_for(self):
+        self.changelog("\n### Added\n\n- [#2] Two [ada]\n")
+        before = prepare_release.read(self.root, "CHANGELOG.md")
+        version, versions, files = prepare_release.plan(self.root, None, DATE, "2.0.0")
+        self.assertEqual((version, versions["pushrod-chassis"]), ("1.0.2", "2.0.0"))
+        self.assertIn('name = "pushrod-chassis"\nversion = "2.0.0"', files["chassis/Cargo.toml"])
+        self.assertIn(
+            f"## [1.0.2] - {DATE}\n\nThis release includes Chassis 2.0.0.\n\n### Added",
+            files["CHANGELOG.md"],
+        )
+        self.assertEqual(
+            check_release.check_new_version("1.0.1", version, before, files["CHANGELOG.md"]), []
+        )
+        self.assertEqual(prepare_release.plan(self.root, None, DATE)[1]["pushrod-chassis"], "0.3.5")
+
+    def test_a_wrong_version_for_chassis_is_refused(self):
+        self.changelog("\n### Added\n\n- [#2] Two [ada]\n")
+        for asked in ("0.3.4", "0.3.3"):
+            with self.assertRaisesRegex(ValueError, "isn't a later version"):
+                prepare_release.plan(self.root, None, DATE, asked)
+        for asked in ("2", "v2.0.0", "2.0", "2.0.0-rc.1", "02.0.0"):
+            with self.assertRaisesRegex(ValueError, "write it as X.Y.Z"):
+                prepare_release.plan(self.root, None, DATE, asked)
+
     def test_nothing_to_release_is_refused(self):
         with self.assertRaisesRegex(ValueError, "nothing is waiting"):
             prepare_release.plan(self.root, None, DATE)

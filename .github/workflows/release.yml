@@ -9,9 +9,10 @@ name: Release
 # version is new (scripts/unpublished_crates.py). After publishing, the commit is tagged vX.Y.Z, a
 # GitHub release is made from the changelog section, and Chassis is built for Linux, macOS, and
 # Windows with the SDL libraries it needs packed beside it (scripts/package_chassis.py) and
-# attached to that release. The documentation site workflow is started again so its web Showcase
-# is built from the tag. See the documentation site's "Changelog, Cargo metadata, and crates.io
-# release" page.
+# attached to that release. When Chassis reaches a version X.0.0 (./release-chassis.sh), the commit
+# is also tagged chassis-vX.0.0, with a GitHub release of its own that holds the same builds. The
+# documentation site workflow is started again so its web Showcase is built from the tag. See the
+# documentation site's "Changelog, Cargo metadata, and crates.io release" page.
 on:
   push:
     branches: [main]
@@ -35,6 +36,8 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       publish: ${{ steps.version.outputs.publish }}
+      # Chassis's version when it is an X.0.0, which gets a release of its own; empty otherwise.
+      chassis: ${{ steps.chassis.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -51,6 +54,15 @@ jobs:
             200) echo "pushrod $version is published; nothing to do"; echo "publish=false" >> "$GITHUB_OUTPUT" ;;
             404) echo "pushrod $version is new; releasing"; echo "publish=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "crates.io answered $status"; exit 1 ;;
+          esac
+      - name: Does Chassis reach a new major version?
+        if: steps.version.outputs.publish == 'true'
+        id: chassis
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "pushrod-chassis"))')
+          case "$version" in
+            *.0.0) echo "version=$version" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Chassis $version goes out with Pushrod, with no release of its own" ;;
           esac
       - name: Install SDL2, and the headers the SDL3 build needs
         if: steps.version.outputs.publish == 'true'
@@ -86,6 +98,21 @@ jobs:
           gh release create "v$version" --title "Pushrod $version" --notes-file notes.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Tag Chassis's new major version, and make its GitHub release
+        if: steps.chassis.outputs.version != ''
+        run: |
+          git tag "chassis-v$CHASSIS_VERSION"
+          git push origin "chassis-v$CHASSIS_VERSION"
+          {
+            echo "Chassis $CHASSIS_VERSION, the visual form designer for Pushrod. Unpack the archive for your system and run \`chassis\`, or install it with \`cargo install pushrod-chassis\`."
+            echo
+            echo "Released with [Pushrod $VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION), which lists the latest changes."
+          } > chassis-notes.md
+          gh release create "chassis-v$CHASSIS_VERSION" --title "Chassis $CHASSIS_VERSION" --notes-file chassis-notes.md --verify-tag --latest=false
+        env:
+          CHASSIS_VERSION: ${{ steps.chassis.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
       - name: Rebuild the documentation site with the released web Showcase
         if: steps.version.outputs.publish == 'true'
         run: gh workflow run docs.yml --ref main
@@ -116,6 +143,7 @@ jobs:
       # Windows only: where the SDL2 development libraries are unpacked.
       SDL_DIR: ${{ github.workspace }}/sdl
       VERSION: ${{ needs.publish.outputs.version }}
+      CHASSIS_VERSION: ${{ needs.publish.outputs.chassis }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -158,9 +186,21 @@ jobs:
             binary="$binary.exe"
             for d in SDL2-2.30.9 SDL2_ttf-2.22.0 SDL2_image-2.8.2; do lib_dirs+=(--lib-dir "$SDL_DIR/$d/lib/x64"); done
           fi
-          archive=$(python3 scripts/package_chassis.py --binary "$binary" --version "$VERSION" --target "${{ matrix.target }}" --out dist "${lib_dirs[@]}")
+          package() {
+            python3 scripts/package_chassis.py --binary "$binary" --version "$1" --target "${{ matrix.target }}" --out dist "${lib_dirs[@]}"
+          }
+          archive=$(package "$VERSION")
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          if [ -n "$CHASSIS_VERSION" ]; then
+            archive=$(package "$CHASSIS_VERSION")
+            echo "chassis_archive=$archive" >> "$GITHUB_OUTPUT"
+          fi
       - name: Attach to the release
         run: gh release upload "v$VERSION" "${{ steps.package.outputs.archive }}" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Attach to Chassis's own release
+        if: needs.publish.outputs.chassis != ''
+        run: gh release upload "chassis-v$CHASSIS_VERSION" "${{ steps.package.outputs.chassis_archive }}" --clobber
         env:
           GH_TOKEN: ${{ github.token }}

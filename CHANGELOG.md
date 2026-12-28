@@ -46,6 +46,10 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#785] `pushrod-extra-widgets` has a `Waveform`: zoom, selection, markers, and a transport bar [kenji]
 - [#786] `pushrod-extra-widgets` has an `OnscreenKeyboard` and numeric keypad; `pushrod` adds `EventCtx::send_input` [kenji]
 
+### Documentation and project
+
+- [0] `./release-chassis.sh` releases a version of Chassis by name, such as 2.0.0 [kenji]
+
 ## [1.1.3] - 2026-12-27
 
 ### Added

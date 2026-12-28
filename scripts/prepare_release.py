@@ -12,7 +12,8 @@ script turns what is waiting there into a release:
    them and `PUSHROD_VERSION` in Chassis.
 3. Chassis, the documentation samples, and the documentation site get their own next version, and
    so does every crate of `OWN_VERSION` whose files changed since the last release (all of them
-   when the release is a major one).
+   when the release is a major one). `--chassis` names Chassis's version instead, for example 2.0.0
+   when the work for v2 is done (`./release-chassis.sh`), and the changelog section says so.
 4. The entries move under `## [X.Y.Z] - <today>`, below an empty `## [Unreleased]`.
 
 It changes files and nothing else: it doesn't commit, push, or publish. `./release.sh` runs it and
@@ -21,10 +22,11 @@ opens the pull request; merging that publishes the release (.github/workflows/re
 Usage:
     python3 scripts/prepare_release.py                  (a patch, unless the entries call for more)
     python3 scripts/prepare_release.py --level minor    (the level you say, whatever the entries)
+    python3 scripts/prepare_release.py --chassis 2.0.0  (the version of Chassis you say)
     python3 scripts/prepare_release.py --dry-run        (only says what it would do)
 
-Exit status: 0 when the files are ready, 1 when there is nothing to release or the last release's
-tag isn't here (`git fetch --tags`).
+Exit status: 0 when the files are ready, 1 when there is nothing to release, the last release's
+tag isn't here (`git fetch --tags`), or the version for Chassis isn't a later one.
 """
 
 import argparse
@@ -103,20 +105,42 @@ def set_dependency_version(text, name, version):
     return re.sub(pattern, rf'\g<1>"{version}"', text, flags=re.MULTILINE)
 
 
-def release_changelog(text, version, date):
+def chassis_version(current, asked):
+    """Checks the version asked for Chassis.
+
+    Args:
+        current: The version Chassis has now.
+        asked: The version to release.
+
+    Returns:
+        The version asked for.
+
+    Raises:
+        ValueError: It isn't written `X.Y.Z`, or it isn't later than the current one.
+    """
+    if not re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", asked):
+        raise ValueError(f"{asked} isn't a version for Chassis: write it as X.Y.Z, such as 2.0.0")
+    if check_release.version_key(asked) <= check_release.version_key(current):
+        raise ValueError(f"Chassis is at {current} already: {asked} isn't a later version")
+    return asked
+
+
+def release_changelog(text, version, date, chassis=None):
     """Moves the entries waiting under `## [Unreleased]` to a new version's section.
 
     Args:
         text: The contents of CHANGELOG.md.
         version: The version being released.
         date: The release date, as `YYYY-MM-DD`.
+        chassis: The version of Chassis to announce at the top of the section, or None.
 
     Returns:
         The new contents.
     """
+    note = f"\nThis release includes Chassis {chassis}.\n" if chassis else ""
     return re.sub(
         r"^## \[Unreleased\][^\n]*\n",
-        f"## [Unreleased]\n\n## [{version}] - {date}\n",
+        f"## [Unreleased]\n\n## [{version}] - {date}\n{note}",
         text,
         count=1,
         flags=re.MULTILINE,
@@ -143,7 +167,7 @@ def read(root, path):
         return file.read()
 
 
-def plan(root, level, date):
+def plan(root, level, date, chassis=None):
     """Works out every file a release changes.
 
     Args:
@@ -151,13 +175,15 @@ def plan(root, level, date):
         level: The level of the release, or None for the one the changelog calls for. A level
             smaller than that is used as asked, with a warning on standard error.
         date: The release date, as `YYYY-MM-DD`.
+        chassis: The version to give Chassis, or None for the one that follows its last.
 
     Returns:
         A tuple `(version, versions, files)`: the new version of the core, the new version of
         every crate that gets one, and the new contents of every changed file by path.
 
     Raises:
-        ValueError: There is nothing to release, or the tag is missing.
+        ValueError: There is nothing to release, the tag is missing, or `chassis` isn't a later
+            version.
     """
     changelog = read(root, "CHANGELOG.md")
     entries = check_release.changelog_entries(changelog, "Unreleased")
@@ -184,8 +210,10 @@ def plan(root, level, date):
         if level == "major" or name in EVERY_RELEASE or changed_since(root, tag, folder):
             own = check_release.manifest_version(read(root, f"{folder}/Cargo.toml"))
             versions[name] = check_release.next_version(own, own_level(own, level))
+            if name == "pushrod-chassis" and chassis:
+                versions[name] = chassis_version(own, chassis)
 
-    files = {"CHANGELOG.md": release_changelog(changelog, version, date)}
+    files = {"CHANGELOG.md": release_changelog(changelog, version, date, chassis)}
     for path in check_release.git(root, "ls-files", "*Cargo.toml").splitlines():
         before = text = read(root, path)
         package = re.search(r'\[package\].*?^name\s*=\s*"([^"]+)"', text, re.DOTALL | re.MULTILINE)
@@ -215,12 +243,13 @@ def main():
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--level", choices=check_release.LEVELS, help="the level to release, whatever the changelog calls for")
+    parser.add_argument("--chassis", metavar="X.Y.Z", help="the version to give Chassis, such as 2.0.0")
     parser.add_argument("--dry-run", action="store_true", help="change nothing")
     args = parser.parse_args()
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:
-        version, versions, files = plan(root, args.level, datetime.date.today().isoformat())
+        version, versions, files = plan(root, args.level, datetime.date.today().isoformat(), args.chassis)
     except (ValueError, subprocess.CalledProcessError) as error:
         print(f"prepare release: {error}")
         return 1

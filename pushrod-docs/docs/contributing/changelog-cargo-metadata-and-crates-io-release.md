@@ -97,10 +97,11 @@ published package alone.
 | `pushrod-icons` | The bundled icon set | Its own; moves when its files changed |
 | `pushrod-extra-widgets` | The extra widgets | Its own; moves when its files changed |
 | `chassis-code-editor` | Chassis's code editor | Its own; moves when its files changed |
-| `pushrod-chassis` | Chassis: the library `chassis` and the program `chassis` | Its own; moves with every release |
+| `pushrod-chassis` | Chassis: the library `chassis` and the program `chassis` | Its own; moves with every release, or to the version you name (see [Releasing a version of Chassis](#releasing-a-version-of-chassis)) |
 
-These are still at 0.x, where Cargo treats a new *minor* version as a breaking one. So a feature moves
-their patch number (0.6.11 to 0.6.12), and their minor number waits for a breaking change.
+While one of these is at 0.x, Cargo treats a new *minor* version as a breaking one. So a feature moves
+its patch number (0.6.11 to 0.6.12), and its minor number waits for a breaking change. From 1.0.0 on,
+it moves by the same level as the release.
 
 The name `chassis` on crates.io belongs to another crate, so the package is `pushrod-chassis`.
 Its `[lib]` and `[[bin]]` are still named `chassis`: `cargo install pushrod-chassis` installs
@@ -200,6 +201,35 @@ dev-dependencies, aren't published yet.
 The workflow authenticates with the repository secret `CARGO_REGISTRY_TOKEN`, a crates.io API token
 with the *publish-new* and *publish-update* scopes. Only the Release workflow reads it. Pull
 requests never do.
+
+### Releasing a version of Chassis
+
+An ordinary release only moves Chassis to its next version. When the work for a version of Chassis is
+done, such as v2, name that version:
+
+```bash
+./release-chassis.sh 2.0.0 --dry-run
+./release-chassis.sh 2.0.0
+```
+
+This is `./release.sh` with Chassis's version given (`--chassis 2.0.0`), so everything under
+[Publishing a release](#publishing-a-release) applies. Chassis is built on the crates beside it, so it
+goes out with a Pushrod release, a patch unless you add `--level`, and needs an entry waiting under
+`## [Unreleased]`. The version has to be later than the one Chassis has. The changelog section starts
+with *This release includes Chassis 2.0.0.*
+
+```mermaid
+flowchart LR
+  run[release-chassis.sh 2.0.0] --> pr[Pull request: Release X.Y.Z]
+  pr --> merge[Merge to main]
+  merge --> publish[Pushrod X.Y.Z and Chassis 2.0.0 on crates.io]
+  publish --> core[Tag vX.Y.Z and release Pushrod X.Y.Z]
+  publish --> own[Tag chassis-v2.0.0 and release Chassis 2.0.0]
+```
+
+When Chassis's version is an `X.0.0`, the Release workflow also tags the commit `chassis-vX.0.0` and
+makes a GitHub release named `Chassis X.0.0`, with the Chassis builds attached under that version. Any
+other version of Chassis is published to crates.io with no GitHub release of its own.
 
 ### Chassis builds
 
