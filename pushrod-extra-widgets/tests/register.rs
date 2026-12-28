@@ -42,6 +42,7 @@ use pushrod_extra_widgets::diff_view::{Change, DiffMode, DiffView};
 use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
+use pushrod_extra_widgets::help_view::HelpView;
 use pushrod_extra_widgets::hex_view::{EditMode, HexView};
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::input_dialog::InputDialog;
@@ -190,6 +191,7 @@ fn register_adds_every_extra_widget() {
             "extra.find_bar",
             "extra.font_button",
             "extra.font_chooser",
+            "extra.help_view",
             "extra.hex_view",
             "extra.icon_grid",
             "extra.image_viewer",
@@ -2121,5 +2123,31 @@ fn a_registered_record_navigator_starts_with_every_button_disabled() {
             .default_event("extra.record_navigator")
             .map(|e| e.name),
         Some("RecordCommanded")
+    );
+}
+
+#[test]
+fn a_registered_help_view_shows_its_markdown_as_the_index_page() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.help_view",
+            &Properties::new()
+                .with_text("markdown", "# Welcome\n\nRead the guide.")
+                .with_bool("open_links", false),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let view = widget.downcast_ref::<HelpView>().unwrap();
+
+    assert_eq!(view.current_page(), Some("index"));
+    assert_eq!(view.title(), "Welcome");
+    assert!(!view.get_open_links());
+    assert_eq!(
+        registry.default_event("extra.help_view").map(|e| e.name),
+        Some("HelpPageOpened")
     );
 }

@@ -2497,6 +2497,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#780). `pushrod-extra-widgets/src/help_view.rs`, with `help_view/document.rs` and `help_view/layout.rs`. `HelpView::new().page(name, markdown)` holds named Markdown pages, parsed with `pulldown-cmark` with tables: headings, lists, code, rules, tables (columns as wide as their widest cell, narrowed in proportion to fit), and images (a file or an `image_data` key, on a line of its own; a box of the alternative text when missing), drawn with the rich text view's fonts, colors, and wrapping. The contents column lists headings 1 to 3 and scrolls to one when clicked; the section in view is inverted. Internal links (`page`, `page#anchor`, `#anchor`, anchors in GitHub's style) open pages and post `HelpPageOpened`; external links post the rich text view's `LinkActivated`. ◀ and ▶ (Alt+Left, Alt+Right) step through the history; the find field marks every match, the current one inverted, with `2 of 3`, Return and F3 stepping. Registered as `extra.help_view` (`markdown` becomes the page `index`). Mockup: `docs/mockups/xw-7.6-1.png`. Showcase: the Help View page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/help_view.rs`, the module's unit tests, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/help-view.md`, `docs/extra-widgets/help-view.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.7 ([#781](https://github.com/KenSuenobu/rust-pushrod/issues/781)): Rich text editor

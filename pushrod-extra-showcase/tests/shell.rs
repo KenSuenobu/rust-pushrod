@@ -59,6 +59,7 @@ use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::filter_field::FilterField;
 use pushrod_extra_widgets::find_bar::FindBar;
 use pushrod_extra_widgets::font_chooser::FontButton;
+use pushrod_extra_widgets::help_view::HelpView;
 use pushrod_extra_widgets::hex_view::{EditMode, HexView};
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::image_viewer::{ImageViewer, ZoomMode};
@@ -4041,5 +4042,67 @@ fn the_record_navigator_page_moves_through_its_records_and_saves_an_edit() {
         log(&state)
             .iter()
             .any(|line| line.contains("RecordCommanded") && line.contains("Save"))
+    );
+}
+
+#[test]
+fn the_help_view_page_follows_a_link_and_goes_back() {
+    let (mut engine, mut state) = start_on("Help View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let help = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<HelpView>(id).is_some())
+        .unwrap();
+    let status = children
+        .iter()
+        .rev()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+    let origin = engine.widgets().absolute_origin(help);
+    // The first point on the link to the shortcuts.
+    let link = (0..342)
+        .step_by(3)
+        .flat_map(|y| (151..564).step_by(3).map(move |x| point(x, y)))
+        .find(|&at| {
+            engine
+                .widgets()
+                .get_as::<HelpView>(help)
+                .unwrap()
+                .link_at(at)
+                .as_deref()
+                == Some("shortcuts")
+        })
+        .unwrap();
+
+    assert_eq!(text(&mut engine, status), "No page opened yet.");
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + link.x + 1, origin.y + link.y + 1),
+    );
+    assert_eq!(text(&mut engine, status), "Opened: shortcuts");
+
+    let back = engine
+        .widgets()
+        .get_as::<HelpView>(help)
+        .unwrap()
+        .part_list()
+        .get("back")
+        .unwrap();
+
+    click(&mut engine, &mut state, back);
+    assert_eq!(text(&mut engine, status), "Opened: index");
+    assert_eq!(
+        engine.widgets().get_as::<HelpView>(help).unwrap().title(),
+        "Getting started"
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("HelpPageOpened") && line.contains("shortcuts"))
     );
 }

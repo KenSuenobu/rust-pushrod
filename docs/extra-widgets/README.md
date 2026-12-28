@@ -99,4 +99,5 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | ✅ [Activity list (jobs with progress)](activity-list.md) | Rows of running jobs, each with progress, speed, time left, and pause, cancel and retry, driven by a model any thread updates. (done) | [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | X4 |
 | ✅ [Diff view (text and folders)](diff-view.md) | Side-by-side and inline comparison of two texts, and of two folders, with change markers and navigation. (done) | [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) | X4 |
 | ✅ [Record navigator](record-navigator.md) | First, previous, next, last, add, delete, save and cancel buttons for any data source, enabled from its state. (done) | [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | X4 |
+| ✅ [Help and Markdown view](help-view.md) | Help pages from Markdown with contents, links between pages, Back and Forward, tables, images, and find. (done) | [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | X4 |
 
