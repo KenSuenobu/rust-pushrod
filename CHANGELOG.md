@@ -22,6 +22,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 ### Examples, tests, and CI
 
 - [0] The hex view's byte source passes the Clippy of Rust 1.100 [kenji]
+- [0] The data grid and find bar tests press the shortcuts of the platform they run on, so they pass on macOS [kenji]
 
 ### Documentation and project
 

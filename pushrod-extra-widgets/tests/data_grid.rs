@@ -228,7 +228,7 @@ impl Fixture {
 
     /// Replaces what the text editor holds, as selecting it all and typing does.
     fn retype(&mut self, text: &str) {
-        self.key_with(Key::Char('a'), Modifiers::CTRL);
+        self.key_with(Key::Char('a'), command());
         self.type_text(text);
     }
 
@@ -258,6 +258,19 @@ impl TableModel for Locked {
 impl GridSource for Locked {
     fn set_cell(&mut self, _row: usize, _column: usize, _text: &str) -> bool {
         false
+    }
+}
+
+/// Returns the modifier the platform's shortcuts use: Cmd on macOS, Ctrl elsewhere.
+///
+/// # Returns
+///
+/// The modifier to hold with a key.
+fn command() -> Modifiers {
+    if cfg!(target_os = "macos") {
+        Modifiers::GUI
+    } else {
+        Modifiers::CTRL
     }
 }
 
