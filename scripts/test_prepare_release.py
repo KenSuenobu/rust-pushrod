@@ -183,7 +183,7 @@ class PlanTest(unittest.TestCase):
     def test_a_missing_tag_is_refused(self):
         self.changelog("\n### Fixed\n\n- [#2] Two [ada]\n")
         self.git("tag", "-d", "v1.0.1")
-        with self.assertRaisesRegex(ValueError, "git fetch --tags"):
+        with self.assertRaisesRegex(ValueError, "1.0.1 hasn't finished releasing.*release.yml"):
             prepare_release.plan(self.root, None, DATE)
 
 

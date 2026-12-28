@@ -19,9 +19,14 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 - [0] Chassis's assistant knows `set_action_shortcut`, which its API summary left out [kenji]
 
+### Examples, tests, and CI
+
+- [0] The hex view's byte source passes the Clippy of Rust 1.100 [kenji]
+
 ### Documentation and project
 
 - [0] `./release.sh --level` makes the release you ask for, even with nothing waiting under Unreleased [kenji]
+- [0] `./release.sh` says when the last release hasn't finished, and where to look, instead of asking for its tag [kenji]
 
 ## [1.1.4] - 2026-12-28
 
