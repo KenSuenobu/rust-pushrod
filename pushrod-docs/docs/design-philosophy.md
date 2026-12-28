@@ -174,7 +174,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 
 | Widget | Status | Inspired by |
 |---|---|---|
-| [About dialog](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/about-dialog.md) | Planned | GTK GtkAboutDialog, KDE's About dialog, the macOS standard about panel, Qt's about box, the Atari and Amiga "About" requesters. |
+| [About dialog](./extra-widgets/about-dialog.md) | Shipped | GTK GtkAboutDialog, KDE's About dialog, the macOS standard about panel, Qt's about box, the Atari and Amiga "About" requesters. |
 | [Accordion (one section open at a time)](./extra-widgets/accordion.md) | Shipped | Qt QToolBox, Delphi TCategoryPanelGroup, MUI register-style groups, the side panels of many design tools. |
 | [Breadcrumb bar (path control)](./extra-widgets/breadcrumb-bar.md) | Shipped | macOS NSPathControl, KDE KUrlNavigator, the GTK file chooser's path bar, Windows Explorer's address bar. |
 | [Calendar (month view)](./extra-widgets/calendar.md) | Shipped | GTK GtkCalendar, Qt QCalendarWidget, KDE KDatePicker, AmigaOS datebrowser.gadget, macOS graphical NSDatePicker, Win32 month calendar control. |

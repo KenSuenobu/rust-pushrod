@@ -15,6 +15,7 @@
 
 //! The extra showcase's pages, one per extra widget, and the helpers they share.
 
+pub mod about_dialog;
 pub mod accordion;
 pub mod breadcrumb_bar;
 pub mod calendar;
@@ -129,6 +130,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(task_dialog::TaskDialogPage);
     registry.register(wizard::WizardPage);
     registry.register(settings_dialog::SettingsDialogPage::default());
+    registry.register(about_dialog::AboutDialogPage);
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }

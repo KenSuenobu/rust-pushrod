@@ -2676,6 +2676,37 @@ fn the_wizard_page_skips_map_fields_for_a_vcard() {
     assert_eq!(text(&mut engine, children[2]), "Cancelled the import.");
 }
 
+#[test]
+fn the_about_dialog_page_opens_the_about_box_and_reports_it_closed() {
+    let (mut engine, mut state) = start_on("About Dialog");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let status = children[2];
+
+    assert_eq!(text(&mut engine, status), "Not opened yet.");
+
+    click(&mut engine, &mut state, children[1]);
+    settle(&mut engine, &mut state);
+
+    let dialog = engine.widgets().top_modal().expect("the box is open");
+    let credits = engine.widgets().part(dialog, "credits").unwrap();
+
+    click(&mut engine, &mut state, credits);
+    settle(&mut engine, &mut state);
+
+    let heading = engine.widgets().part(dialog, "heading").unwrap();
+
+    assert_eq!(text(&mut engine, heading), "Credits");
+
+    let ok = engine.widgets().part(dialog, "ok").unwrap();
+
+    click(&mut engine, &mut state, ok);
+    settle(&mut engine, &mut state);
+
+    assert!(engine.widgets().top_modal().is_none());
+    assert_eq!(text(&mut engine, status), "Closed the About box.");
+}
+
 /// Returns a part of the settings dialog that is open.
 fn settings_part(engine: &mut Engine<ShowcaseState>, name: &str) -> WidgetId {
     let dialog = engine.widgets().top_modal().expect("the dialog is open");

@@ -2128,6 +2128,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/about-dialog.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#284). `pushrod-extra-widgets/src/about_dialog.rs`: `AboutDialog::new(name)` with `.icon`, `.version`, `.copyright`, `.website` (a `LinkLabel`), `.credits`, and `.license`, opened with `AboutDialog::open`; Credits and License switch to read-only `TextArea` pages with Back; OK, Return, and Escape close it. `from_cargo!()` and `AboutDialog::from_metadata` fill it from Cargo metadata. Emits no events; registered as `extra.about_dialog`. Showcase: the About Dialog page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/about_dialog.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/about-dialog.md`.
+
 ### 6.7: Find and replace bar
 
 *Issue [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285)* · *Extra widgets 3: specialized views and assistants*
