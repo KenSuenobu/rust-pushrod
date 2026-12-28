@@ -74,6 +74,7 @@ use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::record_navigator::RecordNavigator;
+use pushrod_extra_widgets::rich_text_editor::RichTextEditor;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::RuleEditor;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
@@ -4042,4 +4043,129 @@ fn the_record_navigator_page_moves_through_its_records_and_saves_an_edit() {
             .iter()
             .any(|line| line.contains("RecordCommanded") && line.contains("Save"))
     );
+}
+
+#[test]
+fn the_rich_text_editor_page_formats_undoes_and_pastes_with_formatting() {
+    let (mut engine, mut state) = start_on("Rich Text Editor");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let editors: Vec<WidgetId> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<RichTextEditor>(id).is_some())
+        .collect();
+    let (notes, reminder) = (editors[0], editors[1]);
+    let status = children
+        .iter()
+        .rev()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+    let button = |engine: &mut Engine<ShowcaseState>, name: &str| {
+        children
+            .iter()
+            .copied()
+            .find(|&id| {
+                engine
+                    .widgets()
+                    .get_as::<Button>(id)
+                    .is_some_and(|b| b.get_text() == name)
+            })
+            .unwrap()
+    };
+    let select = |engine: &mut Engine<ShowcaseState>, id: WidgetId, from: usize, to: usize| {
+        engine
+            .widgets()
+            .get_as_mut::<RichTextEditor>(id)
+            .unwrap()
+            .select(from, to);
+    };
+    let markdown = |engine: &mut Engine<ShowcaseState>, id: WidgetId| {
+        engine
+            .widgets()
+            .get_as::<RichTextEditor>(id)
+            .unwrap()
+            .to_markdown()
+    };
+
+    assert_eq!(text(&mut engine, status), "Heading 1");
+
+    // Bold on "signed forms", as the mockup's second frame shows.
+    select(&mut engine, notes, 24, 36);
+
+    let bold = button(&mut engine, "Bold");
+
+    click(&mut engine, &mut state, bold);
+    assert!(markdown(&mut engine, notes).contains("Bring the **signed forms** and the [slides]"));
+    assert_eq!(text(&mut engine, status), "Body text, bold");
+
+    // Bullets on the last two paragraphs, then Undo takes the list back and Redo returns it.
+    select(&mut engine, notes, 53, 66);
+
+    let bullets = button(&mut engine, "Bullets");
+
+    click(&mut engine, &mut state, bullets);
+    assert!(markdown(&mut engine, notes).ends_with("- Agenda\n- Budget"));
+    assert_eq!(text(&mut engine, status), "Bullet item");
+
+    let undo = button(&mut engine, "Undo");
+
+    click(&mut engine, &mut state, undo);
+    assert!(markdown(&mut engine, notes).ends_with("Agenda\n\nBudget"));
+    assert!(markdown(&mut engine, notes).contains("**signed forms**"));
+
+    let redo = button(&mut engine, "Redo");
+
+    click(&mut engine, &mut state, redo);
+    assert!(markdown(&mut engine, notes).ends_with("- Agenda\n- Budget"));
+
+    // A link on a selection, reported at the caret.
+    select(&mut engine, notes, 53, 59);
+
+    let link = button(&mut engine, "Link");
+
+    click(&mut engine, &mut state, link);
+    assert!(markdown(&mut engine, notes).contains("- [Agenda](https://example.com)"));
+    assert_eq!(
+        text(&mut engine, status),
+        "Bullet item, link https://example.com"
+    );
+
+    // The button gave the editor the keyboard back: Ctrl+C copies the bold words, and Ctrl+V
+    // in the second editor pastes them bold.
+    select(&mut engine, notes, 24, 36);
+    key(&mut engine, &mut state, Key::Char('c'), Modifiers::CTRL);
+
+    let copied = engine.widgets().take_clipboard_write().unwrap();
+
+    assert_eq!(copied, "signed forms");
+
+    engine.widgets().set_focus(reminder);
+    select(&mut engine, reminder, 18, 18);
+    engine.dispatch(
+        InputEvent::KeyDown {
+            key: Key::Char('v'),
+            modifiers: Modifiers::CTRL,
+            repeat: false,
+        },
+        &mut state,
+    );
+    assert_eq!(engine.widgets().take_paste_requests(), [reminder]);
+    engine.widgets().deliver_paste(reminder, copied);
+    settle(&mut engine, &mut state);
+
+    assert_eq!(
+        markdown(&mut engine, reminder),
+        "Do not forget the **signed forms**"
+    );
+
+    // An edit from the keyboard is reported, and the status line follows the second editor.
+    key(&mut engine, &mut state, Key::Backspace, Modifiers::empty());
+    assert_eq!(
+        markdown(&mut engine, reminder),
+        "Do not forget the **signed form**"
+    );
+    assert_eq!(text(&mut engine, status), "Body text, bold");
+    assert!(log(&state).iter().any(|line| line.contains("TextChanged")));
 }

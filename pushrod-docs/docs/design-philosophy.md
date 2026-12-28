@@ -217,6 +217,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Rating (stars)](./extra-widgets/rating.md) | Shipped | Media library and review ratings across platforms. |
 | [Recent files menu](./extra-widgets/recent-files-menu.md) | Shipped | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
 | [Record navigator](./extra-widgets/record-navigator.md) | Shipped | Delphi's TDBNavigator and Lazarus's DBNavigator, the record buttons of Microsoft Access forms, Visual Basic's Data control, the navigation bar of Qt's data-widget-mapper examples. |
+| [Rich text editor](./extra-widgets/rich-text-editor.md) | Shipped | Qt's QTextEdit, GTK's text view with tags, the Windows rich edit control and Delphi's TRichEdit, macOS's NSTextView, and the small editors built on them: WordPad and TextEdit. |
 | [Rich text view (formatted, read-only)](./extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
 | [Rule editor (query builder)](./extra-widgets/rule-editor.md) | Shipped | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |
 | [Ruler](./extra-widgets/ruler.md) | Shipped | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |

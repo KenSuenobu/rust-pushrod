@@ -58,6 +58,7 @@ pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
 pub mod record_navigator;
+pub mod rich_text_editor;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
@@ -151,6 +152,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(activity_list::ActivityListPage);
     registry.register(diff_view::DiffViewPage);
     registry.register(record_navigator::RecordNavigatorPage);
+    registry.register(rich_text_editor::RichTextEditorPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

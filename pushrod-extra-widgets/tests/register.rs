@@ -55,6 +55,7 @@ use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::record_navigator::{RecordCommand, RecordNavigator};
+use pushrod_extra_widgets::rich_text_editor::RichTextEditor;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::{Field, RuleEditor};
 use pushrod_extra_widgets::ruler::{Ruler, RulerUnit};
@@ -208,6 +209,7 @@ fn register_adds_every_extra_widget() {
             "extra.rating",
             "extra.recent_files_menu",
             "extra.record_navigator",
+            "extra.rich_text_editor",
             "extra.rich_text_view",
             "extra.rule_editor",
             "extra.ruler",
@@ -2121,5 +2123,40 @@ fn a_registered_record_navigator_starts_with_every_button_disabled() {
             .default_event("extra.record_navigator")
             .map(|e| e.name),
         Some("RecordCommanded")
+    );
+}
+
+#[test]
+fn a_registered_rich_text_editor_takes_its_document_and_can_be_read_only() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let properties = Properties::new()
+        .with_text("markdown", "# Notes\n\nSome **bold** text")
+        .with_bool("read_only", true);
+
+    let widget = registry
+        .create("extra.rich_text_editor", &properties)
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let editor = widget.downcast_ref::<RichTextEditor>().unwrap();
+
+    assert_eq!(editor.text(), "Notes\nSome bold text");
+    assert!(editor.is_read_only());
+
+    let plain = registry
+        .create("extra.rich_text_editor", &Properties::new())
+        .unwrap();
+    let plain: &dyn std::any::Any = plain.as_ref();
+    let plain = plain.downcast_ref::<RichTextEditor>().unwrap();
+
+    assert_eq!(plain.text(), "");
+    assert!(!plain.is_read_only());
+    assert_eq!(
+        registry
+            .default_event("extra.rich_text_editor")
+            .map(|e| e.name),
+        Some("TextChanged")
     );
 }
