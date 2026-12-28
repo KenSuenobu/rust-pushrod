@@ -58,6 +58,7 @@
 //! | [`ColorWell`] | `extra.color_well` | [`color_picker`] |
 //! | [`ColumnBrowser`] | `extra.column_browser` | [`column_browser`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
+//! | [`DataGrid`] | `extra.data_grid` | [`data_grid`] |
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
@@ -118,6 +119,7 @@ pub mod check_list;
 pub mod color_picker;
 pub mod column_browser;
 pub mod command_palette;
+pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
@@ -162,6 +164,7 @@ pub use check_list::CheckList;
 pub use color_picker::{ColorPicker, ColorWell};
 pub use column_browser::ColumnBrowser;
 pub use command_palette::CommandPalette;
+pub use data_grid::DataGrid;
 pub use date_picker::DatePicker;
 pub use dial::Dial;
 pub use drag_value::DragValue;
@@ -199,6 +202,7 @@ pub use tree_view::TreeView;
 
 use canvas_view::CanvasGrid;
 use color_picker::ColorModel;
+use data_grid::{CellEditor, GridColumn};
 use drawer::DrawerSide;
 use icon_grid::IconItem;
 use level_indicator::{LevelStyle, TextPlacement};
@@ -213,7 +217,7 @@ use pushrod_widgets::alert::AlertKind;
 use pushrod_widgets::list_view::VecModel;
 use pushrod_widgets::menu::Menu;
 use pushrod_widgets::panel::Panel;
-use pushrod_widgets::table_view::{DEFAULT_COLUMN_WIDTH, TableColumn, column_titles};
+use pushrod_widgets::table_view::{DEFAULT_COLUMN_WIDTH, TableColumn, VecTable, column_titles};
 use segmented_control::{Segment, SegmentMode};
 use tool_palette::{ToolLayout, ToolMode};
 use tree_view::VecTree;
@@ -236,6 +240,7 @@ use tree_view::VecTree;
 /// | `extra.color_well` | [`ColorWell::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
 /// | `extra.column_browser` | [`ColumnBrowser::new`] with a [`VecTree`] | `items` (text, one item per line, with a tab before it for each level), `column_width` (int, default 140) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
+/// | `extra.data_grid` | [`DataGrid::new`] with a [`VecTable`] | `columns` (text, the titles separated by commas, each optionally followed by a colon and its editor: `text`, `number`, `check`, or `date`; such as `Item, Qty:number, Paid:check`), `rows` (text, one row per line, its cells separated by tabs), `new_row` (bool, default `false`), `deletable` (bool, default `false`) |
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
@@ -360,6 +365,11 @@ pub fn register(registry: &mut WidgetRegistry) {
 
             Ok(Box::new(EditableList::new(items.lines()).unique(unique)))
         },
+    );
+    registry.register_with_events(
+        "extra.data_grid",
+        data_grid::DATA_GRID_EVENTS,
+        data_grid_from,
     );
     registry.register_with_events("extra.date_picker", date_picker::DATE_PICKER_EVENTS, |p| {
         let mut picker = DatePicker::new();
@@ -937,6 +947,42 @@ fn color_and_model(p: &Properties) -> Result<(Color, ColorModel), Error> {
     };
 
     Ok((p.get_color("value").unwrap_or(Color::BLACK), model))
+}
+
+/// Makes a data grid from the columns, rows, and options a form gives.
+fn data_grid_from(p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    let rows = p
+        .get_text("rows")
+        .unwrap_or_default()
+        .lines()
+        .map(|line| line.split('\t').map(str::to_string).collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    let mut grid = DataGrid::new(VecTable::new(rows))
+        .new_row(p.get_bool("new_row").unwrap_or(false))
+        .deletable(p.get_bool("deletable").unwrap_or(false));
+
+    for column in column_titles(p.get_text("columns").unwrap_or_default()) {
+        let (title, editor) = match column.split_once(':') {
+            Some((title, editor)) => (title.trim(), editor.trim()),
+            None => (column.as_str(), "text"),
+        };
+        let editor = match editor {
+            "text" => CellEditor::Text,
+            "number" => CellEditor::Number,
+            "check" => CellEditor::CheckBox,
+            "date" => CellEditor::Date,
+            _ => {
+                return Err(Error::property(
+                    "columns",
+                    format!("has no editor `{editor}`: use text, number, check, or date"),
+                ));
+            }
+        };
+
+        grid = grid.column(GridColumn::new(title, DEFAULT_COLUMN_WIDTH).editor(editor));
+    }
+
+    Ok(Box::new(grid))
 }
 
 /// Sets a new font button's or chooser's font from the properties a form gives.

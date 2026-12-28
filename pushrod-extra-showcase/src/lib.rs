@@ -51,6 +51,7 @@ use pushrod_extra_widgets::column_browser::{PathActivated, PathSelected};
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
 };
+use pushrod_extra_widgets::data_grid::{CellEdited, CellRefused, RowAdded, RowsDeleted};
 use pushrod_extra_widgets::date_picker::DateChanged;
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::font_chooser::FontChanged;
@@ -408,6 +409,30 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("Renamed", renamed.id, None);
 
         entry.payload = format!("index: {}, text: {}", renamed.index, renamed.text);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<CellEdited, _>(|state, ui, _source, edited| {
+        let mut entry = logged("CellEdited", edited.id, None);
+
+        entry.payload = format!("row: {}, column: {}", edited.row, edited.column);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<RowAdded, _>(|state, ui, _source, added| {
+        let mut entry = logged("RowAdded", added.id, None);
+
+        entry.payload = format!("row: {}", added.row);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<RowsDeleted, _>(|state, ui, _source, deleted| {
+        event_log::record(state, ui, logged("RowsDeleted", deleted.id, None), false);
+    });
+    engine.on_custom::<CellRefused, _>(|state, ui, _source, refused| {
+        let mut entry = logged("CellRefused", refused.id, None);
+
+        entry.payload = format!(
+            "row: {}, column: {}, message: {}",
+            refused.row, refused.column, refused.message
+        );
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {

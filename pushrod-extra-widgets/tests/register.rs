@@ -33,6 +33,7 @@ use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::character_picker::CharacterPicker;
 use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::column_browser::ColumnBrowser;
+use pushrod_extra_widgets::data_grid::{CellEditor, DataGrid};
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
@@ -162,6 +163,7 @@ fn register_adds_every_extra_widget() {
             "extra.color_well",
             "extra.column_browser",
             "extra.command_palette",
+            "extra.data_grid",
             "extra.date_picker",
             "extra.date_time_field",
             "extra.dial",
@@ -1391,6 +1393,58 @@ fn a_registered_icon_grid_takes_its_items_and_cell_size() {
             .create(
                 "extra.icon_grid",
                 &Properties::new().with_int("cell_height", 3)
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn a_registered_data_grid_takes_its_columns_rows_and_options() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.data_grid",
+            &Properties::new()
+                .with_text("columns", "Item, Qty:number, Paid: check, Due:date")
+                .with_text("rows", "Paper\t4\ttrue\t2026-11-24\nPens\t10\tfalse")
+                .with_bool("new_row", true)
+                .with_bool("deletable", true),
+        )
+        .unwrap();
+    let made: &dyn std::any::Any = made.as_ref();
+    let grid = made.downcast_ref::<DataGrid>().unwrap();
+    let editors: Vec<&CellEditor> = grid.columns().iter().map(|c| &c.editor).collect();
+
+    assert_eq!(
+        editors,
+        [
+            &CellEditor::Text,
+            &CellEditor::Number,
+            &CellEditor::CheckBox,
+            &CellEditor::Date
+        ]
+    );
+    assert_eq!(grid.columns()[2].title, "Paid");
+    assert_eq!(grid.row_count(), 2);
+    assert_eq!(grid.cell(0, 3), "2026-11-24");
+    assert_eq!(grid.cell(1, 1), "10");
+    assert!(
+        grid.properties()
+            .iter()
+            .any(|p| p.name == "new_row" && p.value == PropertyValue::Bool(true))
+    );
+    assert_eq!(
+        registry.default_event("extra.data_grid").map(|e| e.name),
+        Some("CellEdited")
+    );
+    assert!(
+        registry
+            .create(
+                "extra.data_grid",
+                &Properties::new().with_text("columns", "Item:slider")
             )
             .is_err()
     );
