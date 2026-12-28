@@ -34,6 +34,7 @@ pub mod drawer;
 pub mod dual_list;
 pub mod editable_list;
 pub mod filter_field;
+pub mod find_bar;
 pub mod font_chooser;
 pub mod icon_grid;
 pub mod image_viewer;
@@ -131,6 +132,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(wizard::WizardPage);
     registry.register(settings_dialog::SettingsDialogPage::default());
     registry.register(about_dialog::AboutDialogPage);
+    registry.register(find_bar::FindBarPage);
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }

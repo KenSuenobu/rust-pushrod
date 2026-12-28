@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Find, next, previous, and match count
-- [ ] Case, whole word, and regular expression options
-- [ ] Replace and Replace All through the Searchable trait
-- [ ] Registered as `extra.find_bar` with a page in the Pushrod Showcase (1.2)
+- [x] Find, next, previous, and match count
+- [x] Case, whole word, and regular expression options
+- [x] Replace and Replace All through the Searchable trait
+- [x] Registered as `extra.find_bar` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

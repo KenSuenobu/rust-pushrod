@@ -211,7 +211,7 @@ widget adds its row here when it is added.
 | [Dual list (list builder)](docs/extra-widgets/dual-list.md) | Shipped | KDE KActionSelector, Windows column choosers, toolbar customizers in many toolkits. |
 | [Editable list (add, remove, reorder)](docs/extra-widgets/editable-list.md) | Shipped | KDE KEditListWidget, the macOS add/remove button bar under tables, Qt Designer's string list editor, GTK preferences lists. |
 | [Filter field (live filter for lists, tables, and trees)](docs/extra-widgets/filter-field.md) | Shipped | KDE KTreeWidgetSearchLine, GTK GtkSearchEntry with filter models, macOS search fields in source lists. |
-| [Find and replace bar](docs/extra-widgets/find-bar.md) | Planned | KDE's search bars in Kate and Okular, GTK GtkSearchBar, macOS NSTextFinder's find bar, browser find bars. |
+| [Find and replace bar](docs/extra-widgets/find-bar.md) | Shipped | KDE's search bars in Kate and Okular, GTK GtkSearchBar, macOS NSTextFinder's find bar, browser find bars. |
 | [Font chooser](docs/extra-widgets/font-chooser.md) | Shipped | GTK GtkFontButton and GtkFontChooser, Qt QFontDialog and QFontComboBox, KDE KFontRequester and KFontChooser, AmigaOS getfont.gadget, GEM's font selector (fnts), Motif XmFontSelector. |
 | [Icon grid view](docs/extra-widgets/icon-grid.md) | Shipped | macOS NSCollectionView, GTK GtkIconView and GtkGridView, Qt QListView in icon mode, KDE file views, Motif XmContainer (spatial mode), Win32 list view in icon mode, the Atari and Amiga desktops. |
 | [Image viewer (zoom and pan)](docs/extra-widgets/image-viewer.md) | Shipped | Qt QGraphicsView image viewers, GTK GtkPicture in a scrolled window, macOS image views in Preview, KDE Gwenview. |

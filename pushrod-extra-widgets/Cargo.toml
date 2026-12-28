@@ -29,6 +29,8 @@ chrono = { version = "0.4.41", default-features = false, features = ["clock"] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
 # The rule editor's rules are plain data an application can save and load.
 serde = { version = "1.0.228", features = ["derive"] }
+# The find bar's regular-expression option.
+regex = "1.12.3"
 
 [dev-dependencies]
 # Shows that the rule editor's rules serialize and read back.

@@ -59,6 +59,7 @@ use pushrod_extra_widgets::document_tabs::{
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::dual_list::ChosenChanged;
 use pushrod_extra_widgets::filter_field::FilterChanged;
+use pushrod_extra_widgets::find_bar::{FindBarCallbacks, Replaced, SearchChanged};
 use pushrod_extra_widgets::font_chooser::FontChanged;
 use pushrod_extra_widgets::icon_grid::{IconActivated, Renamed};
 use pushrod_extra_widgets::image_viewer::ZoomChanged;
@@ -463,6 +464,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         entry.payload = format!("text: {:?}, matches: {}", changed.text, changed.matches);
         event_log::record(state, ui, entry, false);
     });
+    engine.on_custom::<SearchChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("SearchChanged", changed.id, None);
+
+        entry.payload = format!("matches: {}", changed.matches);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<Replaced, _>(|state, ui, _source, replaced| {
+        let mut entry = logged("Replaced", replaced.id, None);
+
+        entry.payload = format!("count: {}", replaced.count);
+        event_log::record(state, ui, entry, false);
+    });
     engine.on_custom::<IconActivated, _>(|state, ui, _source, activated| {
         let mut entry = logged("IconActivated", activated.id, None);
 
@@ -526,6 +539,8 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
 
     // The Ruler page's rulers follow its canvas.
     engine.install_rulers();
+    // Ctrl+F and Ctrl+H open the Find Bar page's bar.
+    engine.install_find_bars();
     add_command_palette(engine);
     add_toasts(engine);
 
