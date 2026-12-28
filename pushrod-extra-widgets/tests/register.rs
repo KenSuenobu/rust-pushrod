@@ -169,6 +169,7 @@ fn register_adds_every_extra_widget() {
             "extra.dial",
             "extra.drag_value",
             "extra.drawer",
+            "extra.dual_list",
             "extra.editable_list",
             "extra.filter_field",
             "extra.font_button",

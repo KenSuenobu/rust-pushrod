@@ -54,6 +54,7 @@ use pushrod_extra_widgets::command_palette::{
 use pushrod_extra_widgets::data_grid::{CellEdited, CellRefused, RowAdded, RowsDeleted};
 use pushrod_extra_widgets::date_picker::DateChanged;
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
+use pushrod_extra_widgets::dual_list::ChosenChanged;
 use pushrod_extra_widgets::filter_field::FilterChanged;
 use pushrod_extra_widgets::font_chooser::FontChanged;
 use pushrod_extra_widgets::icon_grid::{IconActivated, Renamed};
@@ -398,6 +399,11 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("PathActivated", activated.id, None);
 
         entry.payload = format!("path: {:?}", activated.path);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ChosenChanged, _>(|state, ui, _source, changed| {
+        let entry = logged("ChosenChanged", changed.id, None);
+
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<FilterChanged, _>(|state, ui, _source, changed| {

@@ -64,6 +64,7 @@
 //! | [`Dial`] | `extra.dial` | [`dial`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
+//! | [`DualList`] | `extra.dual_list` | [`dual_list`] |
 //! | [`EditableList`] | `extra.editable_list` | [`editable_list`] |
 //! | [`FilterField`] | `extra.filter_field` | [`filter_field`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
@@ -125,6 +126,7 @@ pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod dual_list;
 pub mod editable_list;
 pub mod filter_field;
 pub mod font_chooser;
@@ -171,6 +173,7 @@ pub use date_picker::DatePicker;
 pub use dial::Dial;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
+pub use dual_list::DualList;
 pub use editable_list::EditableList;
 pub use filter_field::FilterField;
 pub use font_chooser::{FontButton, FontChooser};
@@ -249,6 +252,7 @@ use tree_view::VecTree;
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
+/// | `extra.dual_list` | [`DualList::new`] | `available` (text, one item per line), `chosen` (text, one item per line), `available_label` (text, default `Available`), `chosen_label` (text, default `Chosen`), `filters` (bool, default `false`) |
 /// | `extra.editable_list` | [`EditableList::new`] | `items` (text, one item per line), `unique` (bool, default `false`) |
 /// | `extra.filter_field` | [`FilterField::new`]; the application binds it with `view`, and wraps the view's data in [`FilteredList`](filter_field::FilteredList), [`FilteredTable`](filter_field::FilteredTable), or [`FilteredTree`](filter_field::FilteredTree) | `view` (int, the view's widget ID; negative for none, the default), `no_match_text` (text, default `No matches`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
@@ -360,6 +364,20 @@ pub fn register(registry: &mut WidgetRegistry) {
             Ok(Box::new(browser))
         },
     );
+    registry.register_with_events("extra.dual_list", dual_list::DUAL_LIST_EVENTS, |p| {
+        let available = p.get_text("available").unwrap_or_default();
+        let chosen = p.get_text("chosen").unwrap_or_default();
+        let mut list = DualList::new(available.lines(), chosen.lines())
+            .filters(p.get_bool("filters").unwrap_or(false));
+
+        for name in ["available_label", "chosen_label"] {
+            if let Some(text) = p.get_text(name) {
+                list.set_property(name, &PropertyValue::Text(text.to_string()))?;
+            }
+        }
+
+        Ok(Box::new(list))
+    });
     registry.register_with_events(
         "extra.editable_list",
         editable_list::EDITABLE_LIST_EVENTS,

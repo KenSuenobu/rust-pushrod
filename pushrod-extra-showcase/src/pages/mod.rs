@@ -29,6 +29,7 @@ pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
 pub mod drawer;
+pub mod dual_list;
 pub mod editable_list;
 pub mod filter_field;
 pub mod font_chooser;
@@ -111,6 +112,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(icon_grid::IconGridPage);
     registry.register(data_grid::DataGridPage);
     registry.register(filter_field::FilterFieldPage);
+    registry.register(dual_list::DualListPage);
     registry.register(editable_list::EditableListPage);
     registry.register(accordion::AccordionPage);
     registry.register(sidebar::SidebarPage);
