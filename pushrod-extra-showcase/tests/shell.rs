@@ -88,6 +88,7 @@ use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::terminal_view::{CursorStyle, TerminalView};
 use pushrod_extra_widgets::time_field::TimeField;
+use pushrod_extra_widgets::timeline::Timeline;
 use pushrod_extra_widgets::toasts::ToastHost;
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
@@ -4296,5 +4297,49 @@ fn the_scheduler_page_moves_an_event_by_dragging_and_opens_the_month() {
         log(&state)
             .iter()
             .any(|line| line.contains("ScheduleViewChanged"))
+    );
+}
+
+#[test]
+fn the_timeline_page_moves_a_bar_by_dragging() {
+    let (mut engine, mut state) = start_on("Timeline");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let timeline = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Timeline>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let origin = engine.widgets().absolute_origin(timeline);
+    let bounds = |engine: &mut Engine<ShowcaseState>, item| {
+        engine
+            .widgets()
+            .get_as::<Timeline>(timeline)
+            .unwrap()
+            .item_bounds(item)
+            .unwrap()
+    };
+    // Design, item 2, from November 9 to 18, at 10 pixels a day.
+    let design = bounds(&mut engine, 2);
+    let from = point(
+        origin.x + design.x + design.w as i32 / 2,
+        origin.y + design.y + 7,
+    );
+
+    assert_eq!(text(&mut engine, status), "Nothing changed yet.");
+
+    // Two days to the right.
+    drag(&mut engine, &mut state, from, point(from.x + 20, from.y));
+
+    assert_eq!(
+        text(&mut engine, status),
+        "Moved: Design, 2026-11-11 00:00 to 2026-11-20 00:00"
+    );
+    assert_eq!(bounds(&mut engine, 2).x, design.x + 20);
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("TimelineChanged") && line.contains("Moved"))
     );
 }
