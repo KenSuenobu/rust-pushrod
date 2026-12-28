@@ -751,7 +751,17 @@ fn inside(body: Rect) -> Option<Rect> {
 }
 
 /// Returns whether a `Widget` is `ancestor` or is below it.
-fn is_inside(cache: &WidgetCache, widget: WidgetId, ancestor: WidgetId) -> bool {
+///
+/// # Arguments
+///
+/// * `cache` - The window's widgets.
+/// * `widget` - The `Widget` to look for.
+/// * `ancestor` - The `Widget` it may be inside.
+///
+/// # Returns
+///
+/// `true` if `widget` is `ancestor` or one of its descendants.
+pub(crate) fn is_inside(cache: &WidgetCache, widget: WidgetId, ancestor: WidgetId) -> bool {
     let mut at = widget;
 
     while at != ancestor {

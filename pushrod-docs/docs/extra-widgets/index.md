@@ -106,6 +106,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Accordion (one section open at a time)](accordion.md) | A stack of titled sections where opening one closes the others. Done. | first release |
 | [Sidebar (navigation list)](sidebar.md) | A list of sections with icons and headings that switches the page beside it. Done. | first release |
 | [Document tabs (closable and reorderable)](document-tabs.md) | A tab bar for open documents: close buttons, a modified mark, drag to reorder, and overflow. Done. | later |
+| [Dock layout: tabbed panes that can be rearranged and pulled out](dock-layout.md) | Tabbed panes around a central area that users can move to any side, group, or float. Done. | later |
 
 ### Dialogs and assistants
 

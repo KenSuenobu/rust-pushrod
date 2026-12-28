@@ -35,6 +35,11 @@ Drawn flat, in the standard Pushrod style: fills, one-pixel borders, and text; i
 | `PaneFloated { id, pane }` | A pane is pulled out | `on_pane_float(id, ..)` |
 | `PaneClosed { id, pane }` | A pane is closed | `on_pane_close(id, ..)` |
 | `DockPreview { id, target }` | While dragging over a drop guide | (none) |
+| `PaneActivated { id, pane }` | A pane is chosen: its tab is clicked, or the keyboard reaches it | (none) |
+| `PaneHidden { id, pane }` | A pane is hidden from the menu | (none) |
+| `PaneRestored { id, pane }` | A hidden pane is shown again from the menu | (none) |
+
+A floated pane is shown in a frame the layout draws itself, above the window's other widgets, so floating works on every backend. A widget cannot open an operating-system window: only an application callback can (`ui.app().open_window`), and a window has its own engine and widgets. An application that wants the pane in a window of its own opens it in `on_pane_float`.
 
 Like every Pushrod widget, it can also receive application-defined custom events in `handle_event` and emit its own (Pushrod 1.13), and every internal action emits an engine event (Pushrod 9.10).
 
@@ -52,11 +57,11 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Tab, move, and float panes
-- [ ] Drop guides and dithered preview as in the mockup
-- [ ] Layout restored on the next launch
-- [ ] Keyboard access to every pane
-- [ ] Registered as `extra.dock_layout` with a page in the Pushrod Showcase (1.2)
+- [x] Tab, move, and float panes
+- [x] Drop guides and dithered preview as in the mockup
+- [x] Layout restored on the next launch
+- [x] Keyboard access to every pane
+- [x] Registered as `extra.dock_layout` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

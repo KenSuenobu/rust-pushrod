@@ -1463,10 +1463,18 @@ fn paint_triangle(p: &mut dyn Painter, button: Rect, spot: Spot, color: Color) {
 /// * `menu` - The menu.
 /// * `rows` - Each row's label and whether it can be chosen.
 ///
+/// # Returns
+///
+/// `Ok(())` once the menu lists the rows.
+///
 /// # Errors
 ///
 /// The cache's error if `menu` is not a menu.
-fn fill_menu(cache: &mut WidgetCache, menu: WidgetId, rows: &[(String, bool)]) -> Result<()> {
+pub(crate) fn fill_menu(
+    cache: &mut WidgetCache,
+    menu: WidgetId,
+    rows: &[(String, bool)],
+) -> Result<()> {
     let mut items = cache
         .get_as::<Menu>(menu)
         .map_or_else(Vec::new, Menu::items);
@@ -1505,7 +1513,7 @@ fn fill_menu(cache: &mut WidgetCache, menu: WidgetId, rows: &[(String, bool)]) -
 /// # Returns
 ///
 /// The checked item's position, or `None` if nothing was chosen.
-fn chosen_item(cache: &WidgetCache, menu: WidgetId) -> Option<usize> {
+pub(crate) fn chosen_item(cache: &WidgetCache, menu: WidgetId) -> Option<usize> {
     cache
         .get_as::<Menu>(menu)?
         .items()

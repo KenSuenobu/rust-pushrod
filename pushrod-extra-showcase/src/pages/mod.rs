@@ -29,6 +29,7 @@ pub mod command_palette;
 pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
+pub mod dock_layout;
 pub mod document_tabs;
 pub mod drag_value;
 pub mod drawer;
@@ -137,6 +138,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(find_bar::FindBarPage);
     registry.register(shortcuts_editor::ShortcutsEditorPage::default());
     registry.register(charts::ChartsPage);
+    registry.register(dock_layout::DockLayoutPage::default());
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }

@@ -64,6 +64,7 @@
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
 //! | [`Dial`] | `extra.dial` | [`dial`] |
+//! | [`DockLayout`] | `extra.dock_layout` | [`dock_layout`] |
 //! | [`DonutChart`] | `extra.donut_chart` | [`charts`] |
 //! | [`DocumentTabs`] | `extra.document_tabs` | [`document_tabs`] |
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
@@ -136,6 +137,7 @@ pub mod command_palette;
 pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
+pub mod dock_layout;
 pub mod document_tabs;
 pub mod drag_value;
 pub mod drawer;
@@ -192,6 +194,7 @@ pub use command_palette::CommandPalette;
 pub use data_grid::DataGrid;
 pub use date_picker::DatePicker;
 pub use dial::Dial;
+pub use dock_layout::DockLayout;
 pub use document_tabs::DocumentTabs;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
@@ -280,6 +283,7 @@ use tree_view::VecTree;
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
 /// | `extra.dial` | [`Dial::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wrapping` (bool, default `false`), `notches` (int, default 11), `show_value` (bool, default `false`), `prefix` (text) |
+/// | `extra.dock_layout` | [`DockLayout::new`] with the panes listed; the application fills each pane's `pane:N` part | `panes` (text, one pane per line: an area (`left`, `right`, `top`, `bottom`, or `center`), a name, a colon, and the title, such as `left project: Project`), `closable` (text, the names of the panes with a close glyph, separated by commas; none by default) |
 /// | `extra.donut_chart` | [`DonutChart::new`] | `slices` (text, one slice per line: a label, a colon, and the value), `legend` (bool, default `true`), `table` (bool, shows the values as a table; default `false`) |
 /// | `extra.document_tabs` | [`DocumentTabs::new`]; the application puts its editor in the `page` part | `tabs` (text, one title per line), `active` (int, the active tab, default 0), `modified` (text, the positions of the modified tabs separated by commas, such as `1, 3`; none by default) |
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
@@ -388,6 +392,12 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(chart)
+    });
+    registry.register_with_events("extra.dock_layout", dock_layout::DOCK_LAYOUT_EVENTS, |p| {
+        let panes = p.get_text("panes").unwrap_or_default();
+        let closable = p.get_text("closable").unwrap_or_default();
+
+        Ok(Box::new(DockLayout::from_lines(panes, closable)?))
     });
     registry.register_with_events("extra.donut_chart", charts::DONUT_CHART_EVENTS, |p| {
         let mut chart: Box<dyn Widget> = Box::new(DonutChart::new());
