@@ -97,5 +97,6 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | ✅ [Terminal view (cell grid, cursor, selection, scrollback)](terminal-view.md) | The cell grid of a terminal: colors, attributes, cursor styles, selection, scrollback, and wide characters, fed by any emulator. (done) | [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) | X4 |
 | ✅ [Hex view and hex editor](hex-view.md) | Offset, hex, and text columns with selection, find, go to offset, and editing with undo, paged for files of any size. (done) | [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) | X4 |
 | ✅ [Activity list (jobs with progress)](activity-list.md) | Rows of running jobs, each with progress, speed, time left, and pause, cancel and retry, driven by a model any thread updates. (done) | [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | X4 |
+| ✅ [Diff view (text and folders)](diff-view.md) | Side-by-side and inline comparison of two texts, and of two folders, with change markers and navigation. (done) | [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) | X4 |
 | ✅ [Record navigator](record-navigator.md) | First, previous, next, last, add, delete, save and cancel buttons for any data source, enabled from its state. (done) | [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | X4 |
 

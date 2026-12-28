@@ -131,4 +131,5 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Terminal view (cell grid, cursor, selection, scrollback)](terminal-view.md) | The cell grid of a terminal: colors, attributes, cursor styles, selection, scrollback, and wide characters, fed by any emulator. Done. | later |
 | [Hex view and hex editor](hex-view.md) | Offset, hex, and text columns with selection, find, go to offset, and editing with undo, paged for files of any size. Done. | later |
 | [Activity list (jobs with progress)](activity-list.md) | Rows of running jobs, each with progress, speed, time left, and pause, cancel and retry, driven by a model any thread updates. Done. | later |
+| [Diff view (text and folders)](diff-view.md) | Side-by-side and inline comparison of two texts, and of two folders, with change markers and navigation. Done. | later |
 | [Record navigator](record-navigator.md) | First, previous, next, last, add, delete, save and cancel buttons for any data source, enabled from its state. Done. | later |

@@ -30,6 +30,7 @@ pub mod command_palette;
 pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
+pub mod diff_view;
 pub mod dock_layout;
 pub mod document_tabs;
 pub mod drag_value;
@@ -148,6 +149,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(terminal_view::TerminalViewPage);
     registry.register(hex_view::HexViewPage);
     registry.register(activity_list::ActivityListPage);
+    registry.register(diff_view::DiffViewPage);
     registry.register(record_navigator::RecordNavigatorPage);
 }
 
