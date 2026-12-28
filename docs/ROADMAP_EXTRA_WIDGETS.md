@@ -1489,6 +1489,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/filter-field.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#277). `pushrod-extra-widgets/src/filter_field.rs`: `FilterField::bind(view)` (or `new` and `set_view`), with `.at`, `.size`, `.placeholder`, `.columns`, `.matcher`, and `.no_match_text`, and `filter` to hand its `Filter` to `FilteredList`, `FilteredTable`, or `FilteredTree`, which wrap a view's model or source and show only the rows that match (a tree keeps the parents of a match, and the field opens them); the `"field"` part is `TextField::search`; Down moves the focus into the view; when nothing matches the view shows one row with the message. Emits `FilterChanged { id, text, matches }` (`on_filter_change`, `FilterFieldCallbacks`); registered as `extra.filter_field` (`view`, `no_match_text`). Not done: highlighting the matched text. Showcase: the Filter Field page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/filter_field.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/filter-field.md`.
+
 ### 4.11: Rule editor (query builder)
 
 *Issue [#279](https://github.com/KenSuenobu/rust-pushrod/issues/279)* · *Extra widgets 3: specialized views and assistants*

@@ -210,7 +210,7 @@ widget adds its row here when it is added.
 | [Drawer (collapsible side panel)](docs/extra-widgets/drawer.md) | Shipped | macOS NSDrawer and collapsible split-view sidebars, Delphi TSplitView, Qt QDockWidget, libadwaita's overlay split view. |
 | [Dual list (list builder)](docs/extra-widgets/dual-list.md) | Planned | KDE KActionSelector, Windows column choosers, toolbar customizers in many toolkits. |
 | [Editable list (add, remove, reorder)](docs/extra-widgets/editable-list.md) | Shipped | KDE KEditListWidget, the macOS add/remove button bar under tables, Qt Designer's string list editor, GTK preferences lists. |
-| [Filter field (live filter for lists, tables, and trees)](docs/extra-widgets/filter-field.md) | Planned | KDE KTreeWidgetSearchLine, GTK GtkSearchEntry with filter models, macOS search fields in source lists. |
+| [Filter field (live filter for lists, tables, and trees)](docs/extra-widgets/filter-field.md) | Shipped | KDE KTreeWidgetSearchLine, GTK GtkSearchEntry with filter models, macOS search fields in source lists. |
 | [Find and replace bar](docs/extra-widgets/find-bar.md) | Planned | KDE's search bars in Kate and Okular, GTK GtkSearchBar, macOS NSTextFinder's find bar, browser find bars. |
 | [Font chooser](docs/extra-widgets/font-chooser.md) | Shipped | GTK GtkFontButton and GtkFontChooser, Qt QFontDialog and QFontComboBox, KDE KFontRequester and KFontChooser, AmigaOS getfont.gadget, GEM's font selector (fnts), Motif XmFontSelector. |
 | [Icon grid view](docs/extra-widgets/icon-grid.md) | Shipped | macOS NSCollectionView, GTK GtkIconView and GtkGridView, Qt QListView in icon mode, KDE file views, Motif XmContainer (spatial mode), Win32 list view in icon mode, the Atari and Amiga desktops. |

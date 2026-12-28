@@ -30,6 +30,7 @@ pub mod dial;
 pub mod drag_value;
 pub mod drawer;
 pub mod editable_list;
+pub mod filter_field;
 pub mod font_chooser;
 pub mod icon_grid;
 pub mod image_well;
@@ -109,6 +110,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(column_browser::ColumnBrowserPage);
     registry.register(icon_grid::IconGridPage);
     registry.register(data_grid::DataGridPage);
+    registry.register(filter_field::FilterFieldPage);
     registry.register(editable_list::EditableListPage);
     registry.register(accordion::AccordionPage);
     registry.register(sidebar::SidebarPage);
