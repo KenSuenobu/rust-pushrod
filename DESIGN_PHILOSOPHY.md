@@ -192,6 +192,7 @@ widget adds its row here when it is added.
 |---|---|---|
 | [About dialog](docs/extra-widgets/about-dialog.md) | Shipped | GTK GtkAboutDialog, KDE's About dialog, the macOS standard about panel, Qt's about box, the Atari and Amiga "About" requesters. |
 | [Accordion (one section open at a time)](docs/extra-widgets/accordion.md) | Shipped | Qt QToolBox, Delphi TCategoryPanelGroup, MUI register-style groups, the side panels of many design tools. |
+| [Activity list (jobs with progress)](docs/extra-widgets/activity-list.md) | Shipped | the Firefox and Chrome download managers, the macOS Finder copy window, the Windows file-copy dialog's details, FileZilla's transfer queue, KDE's notification job tracker. |
 | [Breadcrumb bar (path control)](docs/extra-widgets/breadcrumb-bar.md) | Shipped | macOS NSPathControl, KDE KUrlNavigator, the GTK file chooser's path bar, Windows Explorer's address bar. |
 | [Calendar (month view)](docs/extra-widgets/calendar.md) | Shipped | GTK GtkCalendar, Qt QCalendarWidget, KDE KDatePicker, AmigaOS datebrowser.gadget, macOS graphical NSDatePicker, Win32 month calendar control. |
 | [Canvas view (zoomable surface of items)](docs/extra-widgets/canvas-view.md) | Shipped | Tk's Canvas, Qt's Graphics View, JavaFX's scene graph, the node canvases of egui and Dear ImGui add-ons. |

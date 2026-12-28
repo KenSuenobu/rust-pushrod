@@ -25,3 +25,5 @@ pushrod-widgets = { path = "../pushrod-widgets", version = "1.1.3" }
 pushrod-extra-widgets = { path = "../pushrod-extra-widgets", version = "0.6.15" }
 pushrod-sdl2 = { path = "../pushrod-sdl2", version = "1.1.3" }
 pushrod-showcase = { path = "../pushrod-showcase", version = "0.5.16" }
+# The Activity List page's job icons.
+pushrod-icons = { path = "../pushrod-icons", version = "0.1.0" }

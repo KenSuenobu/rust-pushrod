@@ -34,6 +34,9 @@ use pushrod::input::{InputEvent, Key, Modifiers, MouseButton};
 use pushrod::registry::WidgetRegistry;
 use pushrod::widget::{ROOT_WIDGET_ID, Widget, WidgetId};
 use pushrod_extra_widgets::accordion::Accordion;
+use pushrod_extra_widgets::activity_list::{
+    ActivityList, BUTTON_WIDTH, HEADER_HEIGHT, JobState, ROW_HEIGHT,
+};
 use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
@@ -3800,4 +3803,96 @@ fn the_hex_view_page_finds_goes_to_edits_and_opens_a_gigabyte() {
     // Sample puts the PNG file back.
     press(&mut engine, &mut state, "Sample");
     assert_eq!(first(&mut engine), 0x89);
+}
+
+#[test]
+fn the_activity_list_page_runs_its_jobs_and_reaches_the_feed_through_the_buttons() {
+    let (mut engine, mut state) = start_on("Activity List");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let list = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<ActivityList>(id).is_some())
+        .unwrap();
+    let status = children
+        .iter()
+        .copied()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+    let model = engine
+        .widgets()
+        .get_as::<ActivityList>(list)
+        .unwrap()
+        .model()
+        .clone();
+    let find = |title: &str| {
+        model
+            .ids()
+            .into_iter()
+            .find(|&id| model.get(id).is_some_and(|job| job.title == title))
+            .unwrap()
+    };
+    let (report, backup) = (find("report.pdf"), find("backup.tar"));
+    let mut backend = HeadlessBackend::new(size(WINDOW.0, WINDOW.1));
+    let mut now = Instant::now();
+    let mut pass = |engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, ms| {
+        for _ in 0..2 {
+            now += Duration::from_millis(ms);
+            engine.widgets().draw_loop(&mut backend);
+            engine.advance(now, state);
+        }
+
+        engine.widgets().draw_loop(&mut backend);
+    };
+
+    // The feed starts two jobs; the others wait.
+    pass(&mut engine, &mut state, 100);
+    assert_eq!(model.get(report).unwrap().state, JobState::Running);
+    assert_eq!(model.get(backup).unwrap().state, JobState::Waiting);
+
+    // Pause is the first of the first row's two buttons; the feed pauses the job.
+    let origin = engine.widgets().absolute_origin(list);
+    let width = engine.widgets().get(list).unwrap().get_size().w as i32;
+    let pause = point(
+        origin.x + width - 16 - 8 - BUTTON_WIDTH as i32 * 3 / 2 - 6,
+        origin.y + 1 + (HEADER_HEIGHT + ROW_HEIGHT / 2) as i32,
+    );
+
+    click_at(&mut engine, &mut state, pause);
+    pass(&mut engine, &mut state, 16);
+
+    assert_eq!(model.get(report).unwrap().state, JobState::Paused);
+    assert_eq!(text(&mut engine, status), "Pause: report.pdf");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("JobRequested") && line.contains("Pause"))
+    );
+
+    // With report.pdf paused, the build finishes and backup.tar runs until it fails.
+    for _ in 0..20 {
+        pass(&mut engine, &mut state, 500);
+    }
+
+    let failed = model.get(backup).unwrap();
+
+    assert_eq!(failed.state, JobState::Failed);
+    assert_eq!(failed.reason, "Connection reset by peer");
+
+    // "1,000 Jobs" adds a thousand running jobs at once.
+    let bulk = children
+        .iter()
+        .copied()
+        .find(|&id| {
+            engine
+                .widgets()
+                .get_as::<Button>(id)
+                .is_some_and(|b| b.get_text() == "1,000 Jobs")
+        })
+        .unwrap();
+
+    click(&mut engine, &mut state, bulk);
+    assert_eq!(model.len(), 1004);
 }

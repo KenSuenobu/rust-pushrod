@@ -50,6 +50,7 @@
 //! |---|---|---|
 //! | [`AboutDialog`] | `extra.about_dialog` | [`about_dialog`] |
 //! | [`Accordion`] | `extra.accordion` | [`accordion`] |
+//! | [`ActivityList`] | `extra.activity_list` | [`activity_list`] |
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`Calendar`] | `extra.calendar` | [`calendar`] |
 //! | [`CanvasView`] | `extra.canvas_view` | [`canvas_view`] |
@@ -127,6 +128,7 @@
 
 pub mod about_dialog;
 pub mod accordion;
+pub mod activity_list;
 pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
@@ -186,6 +188,7 @@ pub mod wizard;
 
 pub use about_dialog::AboutDialog;
 pub use accordion::Accordion;
+pub use activity_list::ActivityList;
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
 pub use canvas_view::CanvasView;
@@ -275,6 +278,7 @@ use tree_view::VecTree;
 /// |---|---|---|
 /// | `extra.about_dialog` | [`AboutDialog::new`]; the application opens it with `Ui::open_modal` | `name` (text, default `Application`), `version` (text), `copyright` (text), `website` (text), `credits` (text), `license` (text), `icon` (text, an image path; none by default) |
 /// | `extra.accordion` | [`Accordion::new`]; the application adds each section's controls | `sections` (text, one title per line), `multiple` (bool, default `false`), `open` (int, the open section, -1 for none, default 0) |
+/// | `extra.activity_list` | [`ActivityList::new`] with an empty [`ActivityModel`](activity_list::ActivityModel); the application takes a clone with `model()` and adds its jobs | none |
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
 /// | `extra.canvas_view` | [`CanvasView::new`] with no items; the application adds them | `content_width` (int, default 800), `content_height` (int, default 600), `zoom` (float, default 1), `grid` (text: `none`, `dots`, or `lines`; default `none`), `grid_spacing` (int, default 20), `snap` (bool, default `false`) |
@@ -342,6 +346,15 @@ use tree_view::VecTree;
 /// * `registry` - The registry to add the extra widgets to, usually
 ///   `engine.widget_registry()`.
 pub fn register(registry: &mut WidgetRegistry) {
+    registry.register_with_events(
+        "extra.activity_list",
+        activity_list::ACTIVITY_LIST_EVENTS,
+        |_| {
+            Ok(Box::new(ActivityList::new(
+                activity_list::ActivityModel::new(),
+            )))
+        },
+    );
     registry.register_with_events("extra.accordion", accordion::ACCORDION_EVENTS, |p| {
         let sections = p.get_text("sections").unwrap_or_default();
         let multiple = p.get_bool("multiple").unwrap_or(false);

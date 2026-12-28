@@ -1474,6 +1474,96 @@ def hex_view():
             ("6. Insert: CA FE pushes the rest along; Ctrl+Z, Ctrl+Y", g, "ValueChanged")]
 
 
+AL_W, AL_HEAD, AL_ROW = 440, 22, 52     # the activity list: width, a group header, a job row
+AL_BTN_W, AL_BTN_H, AL_RULE = 56, 20, (200, 200, 200)
+
+def _bold(c, x, y, s, color=BLACK, size=13):
+    """Bold text, drawn as the widget's bold face: the text twice, half a pixel apart."""
+    c.text(x, y, s, color, size); c.text(x + 0.5, y, s, color, size)
+
+def _al_icon(c, x, y, kind, ink):
+    """A 16-pixel line icon: an arrow up (upload), down (download), or a gear-like square (build)."""
+    if kind == "up": c.tri(x + 2, y + 1, 12, "up", ink); c.rect(x + 6, y + 13, 4, 3, fill=ink, outline=None)
+    elif kind == "down": c.rect(x + 6, y, 4, 4, fill=ink, outline=None); c.tri(x + 2, y + 4, 12, "down", ink)
+    else: c.rect(x + 2, y + 2, 12, 12, fill=None, outline=ink); c.rect(x + 6, y + 6, 4, 4, fill=ink, outline=None)
+
+def _al_header(c, x, y, title, clear=None):
+    """A group header: a gray band, the bold title and count, and Clear on finished groups (clear: None, "up", "pressed")."""
+    w = AL_W - 17
+    c.rect(x, y, w, AL_HEAD, fill=PANEL, outline=None); c.line(x, y + AL_HEAD - 1, x + w, y + AL_HEAD - 1, BLACK)
+    _bold(c, x + 8, y + 3, title, BLACK, 12)
+    if clear is not None:
+        p = clear == "pressed"; bx = x + w - 8 - 50
+        c.rect(bx, y + 3, 50, 16, fill=BLACK if p else WHITE); c.ctext(bx, y + 3, 50, 16, "Clear", WHITE if p else BLACK, 11)
+    return y + AL_HEAD
+
+def _al_row(c, x, y, icon, title, detail, status="", frac=0.0, busy=None, buttons=(), pressed=None, reason=None, selected=False, focused=False):
+    """A job row: icon, bold title, detail and status, then the bar (or the reason), and its buttons on the right."""
+    w = AL_W - 17
+    paper, ink = (BLACK, WHITE) if selected else (WHITE, BLACK)
+    soft = (200, 200, 200) if selected else DARK
+    c.rect(x, y, w, AL_ROW, fill=paper, outline=None); c.line(x, y + AL_ROW - 1, x + w, y + AL_ROW - 1, AL_RULE)
+    _al_icon(c, x + 8, y + 6, icon, ink)
+    right = x + w - 8 - len(buttons) * AL_BTN_W - max(0, len(buttons) - 1) * 6 - 10
+    _bold(c, x + 32, y + 3, title, ink, 13)
+    c.text(x + 32, y + 21, detail, soft, 11)
+    if status: c.text(right - c.tw(status, 11), y + 21, status, soft, 11)
+    if reason is not None:
+        c.rect(x + 33, y + 38, 8, 8, fill=ink, outline=None); _bold(c, x + 46, y + 34, reason, ink, 11)
+    elif frac is not None:
+        bw = right - (x + 32); c.rect(x + 32, y + 37, bw, 10, fill=paper, outline=ink)
+        if busy is not None: c.rect(x + 34 + int((bw - 4 - 40) * busy), y + 39, 40, 6, fill=ink, outline=None)
+        elif frac: c.rect(x + 34, y + 39, int((bw - 4) * frac), 6, fill=ink, outline=None)
+    bx = x + w - 8 - len(buttons) * AL_BTN_W - max(0, len(buttons) - 1) * 6
+    for label in buttons:
+        p = label == pressed
+        c.rect(bx, y + 16, AL_BTN_W, AL_BTN_H, fill=BLACK if p else WHITE, outline=BLACK if not selected or p else WHITE)
+        c.ctext(bx, y + 16, AL_BTN_W, AL_BTN_H, label, WHITE if p else BLACK, 11); bx += AL_BTN_W + 6
+    if focused: c.dotted(x + 2, y + 2, w - 4, AL_ROW - 5, WHITE if selected else BLACK)
+    return y + AL_ROW
+
+def _al_frame(c, x, y, h, pos=0.0, size=1.0):
+    """The list's one-pixel frame and its scroll bar along the right edge."""
+    c.rect(x, y, AL_W, h, fill=None, outline=BLACK); c.scrollbar(x + AL_W - 16, y, h, True, pos, size)
+
+UPLOAD = ("up", "report.pdf", "34 MB of 85 MB", "4.2 MB/s · 2 min left")
+BUILD = ("box", "Build contact-dialog", "Compiling 12 of 40 crates", "")
+PHOTOS = ("down", "photos.zip", "Waiting for a free slot", "Waiting")
+BACKUP = ("up", "backup.tar", "1.2 GB of 4.0 GB", "")
+NOTES = ("down", "notes.txt", "12 KB", "Done")
+
+@xw("7.3")
+def activity_list():
+    h = 4 * AL_HEAD + 5 * AL_ROW + 2
+    a = C(AL_W + 24, h + 24); x, y = 13, 13
+    y = _al_header(a, x, y, "Running (2)")
+    y = _al_row(a, x, y, *UPLOAD, frac=0.4, buttons=("Pause", "Cancel"))
+    y = _al_row(a, x, y, *BUILD, busy=0.3, buttons=("Cancel",))
+    y = _al_header(a, x, y, "Waiting (1)")
+    y = _al_row(a, x, y, *PHOTOS, frac=0.0, buttons=("Cancel",))
+    y = _al_header(a, x, y, "Done (1)", clear="up")
+    y = _al_row(a, x, y, *NOTES, frac=None)
+    y = _al_header(a, x, y, "Failed (1)", clear="up")
+    y = _al_row(a, x, y, *BACKUP, frac=None, reason="Failed: Connection reset by peer", buttons=("Retry",))
+    _al_frame(a, 12, 12, h)
+
+    def one(row, **kw):
+        c = C(AL_W + 24, AL_ROW + 26); _al_row(c, 13, 13, *row, **kw); _al_frame(c, 12, 12, AL_ROW + 2, 0.0, 1.0); return c
+
+    b = one(UPLOAD, frac=0.4, buttons=("Pause", "Cancel"), pressed="Pause"); b.pointer(13 + AL_W - 17 - 8 - 2 * AL_BTN_W - 6 + 24, 13 + 28)
+    d = one(UPLOAD[:3] + ("Paused",), frac=0.4, buttons=("Resume", "Cancel"))
+    e = one(BACKUP, frac=None, reason="Failed: Connection reset by peer", buttons=("Retry",), pressed="Retry"); e.pointer(13 + AL_W - 17 - 8 - AL_BTN_W + 24, 13 + 28)
+    f = C(AL_W + 24, AL_HEAD + AL_ROW + 26); fy = _al_header(f, 13, 13, "Done (1)", clear="pressed"); _al_row(f, 13, fy, *NOTES, frac=None)
+    f.pointer(13 + AL_W - 17 - 8 - 25, 13 + 10); _al_frame(f, 12, 12, AL_HEAD + AL_ROW + 2)
+    g = one(UPLOAD, frac=0.4, buttons=("Pause", "Cancel"), selected=True, focused=True)
+    return [("1. Jobs grouped by state; each row offers the buttons its job allows", a, None),
+            ("2. Pause clicked: the request reaches the app's model", b, "JobRequested(Pause)"),
+            ("3. The app paused the job: Resume and Cancel", d, None),
+            ("4. A failed job shows its reason and offers Retry", e, "JobRequested(Retry)"),
+            ("5. Clear removes the finished rows of a group", f, "RowsCleared(Done)"),
+            ("6. Selected with the keyboard: Space pauses, Delete cancels", g, None)]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))

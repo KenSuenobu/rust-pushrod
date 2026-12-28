@@ -28,6 +28,7 @@ use pushrod::properties::Property as LiveProperty;
 use pushrod::registry::{Properties, PropertyValue, WidgetRegistry};
 use pushrod::widget::Widget;
 use pushrod_extra_widgets::accordion::Accordion;
+use pushrod_extra_widgets::activity_list::ActivityList;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::character_picker::CharacterPicker;
@@ -160,6 +161,7 @@ fn register_adds_every_extra_widget() {
         vec![
             "extra.about_dialog",
             "extra.accordion",
+            "extra.activity_list",
             "extra.breadcrumb_bar",
             "extra.calendar",
             "extra.canvas_view",
@@ -2023,5 +2025,27 @@ fn a_registered_hex_view_takes_its_row_width_and_editing() {
                 &Properties::new().with_text("mode", "replace")
             )
             .is_err()
+    );
+}
+
+#[test]
+fn a_registered_activity_list_starts_with_an_empty_model() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create("extra.activity_list", &Properties::new())
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let list = widget.downcast_ref::<ActivityList>().unwrap();
+
+    assert!(list.model().is_empty());
+    assert_eq!(list.selected(), None);
+    assert_eq!(
+        registry
+            .default_event("extra.activity_list")
+            .map(|e| e.name),
+        Some("JobRequested")
     );
 }

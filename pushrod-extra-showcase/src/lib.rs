@@ -42,6 +42,7 @@ use pushrod::engine::Engine;
 use pushrod::input::{Key, Modifiers};
 use pushrod::layout::LayoutParams;
 use pushrod::widget::{Widget, WidgetId};
+use pushrod_extra_widgets::activity_list::{JobRequested, RowsCleared};
 use pushrod_extra_widgets::breadcrumb_bar::{SegmentActivated, SiblingChosen};
 use pushrod_extra_widgets::calendar::{DateSelected, MonthChanged};
 use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
@@ -549,6 +550,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("SliceClicked", clicked.id, None);
 
         entry.payload = format!("index: {}", clicked.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<JobRequested, _>(|state, ui, _source, requested| {
+        let mut entry = logged("JobRequested", requested.id, None);
+
+        entry.payload = format!("job: {:?}, request: {:?}", requested.job, requested.request);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<RowsCleared, _>(|state, ui, _source, cleared| {
+        let mut entry = logged("RowsCleared", cleared.id, None);
+
+        entry.payload = format!("group: {:?}, rows: {}", cleared.group, cleared.jobs.len());
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<TextCopied, _>(|state, ui, _source, copied| {
