@@ -28,6 +28,7 @@ A handler is `pub fn on_<widget>_<event>(state: &mut AppState, ui: &mut Ui<'_, A
 - `fn set_action_enabled(&mut self, id: ActionId, enabled: bool) -> bool`: Enables or disables an action and every control bound to it.
 - `fn set_action_checked(&mut self, id: ActionId, checked: bool) -> bool`: Checks or unchecks a checkable action and every control bound to it.
 - `fn set_action_label(&mut self, id: ActionId, label: &str) -> bool`: Changes an action's label on every control bound to it.
+- `fn set_action_shortcut(&mut self, id: ActionId, shortcut: Option<Shortcut>) -> bool`: Changes an action's keyboard shortcut from a callback, such as when the user picks a new one in a shortcuts editor.
 - `fn trigger_action(&mut self, id: ActionId) -> bool`: Triggers an action as if a control or its shortcut had.
 - `fn resources(&self) -> &Resources`: Returns the resources the application loaded into the `Engine`.
 - `fn design_mode(&self) -> Option<&DesignMode>`: Returns the design mode settings.

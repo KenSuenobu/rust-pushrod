@@ -13,7 +13,7 @@ Every ticket was a release of its own, with a new patch number even for a featur
 - **Patch** for everything ordinary: fixes, features, changes, and deprecations.
 - **Minor** when the owner says so (`./release.sh --level minor`). A release that removes something deprecated, or takes up a breaking version of an outside crate, is also at least a minor one (decisions [3](0003-outside-types-follow-their-own-versions.md) and [4](0004-deprecate-wait-six-months-remove.md)).
 - **Major** when something of Pushrod's own breaks.
-- **The owner's `--level` always wins.** The scripts and CI only warn when the changelog calls for more.
+- **The owner's `--level` always wins.** The scripts and CI only warn when the changelog calls for more, and a release goes ahead with nothing in the changelog.
 - **The changelog says what a correct program could notice.** The number doesn't, so the section of each entry has to be right.
 - **After a release, the person whose program broke is right about what broke.** They report it, and the maintainer judges how serious it is and releases a fix.
 - **A major release is for a change in fundamentals,** such as replacing events with callbacks. Theming and other additions are not. What counts is how much a user has to change, not how much of Pushrod did.

@@ -8,6 +8,7 @@ script turns what is waiting there into a release:
    release is a patch, one that removes something or takes up a breaking version of an outside
    crate is a minor, and a breaking change makes a major. `--level` overrides that, for example to
    make a minor release as a milestone. A level smaller than the entries call for gets a warning.
+   With no entries there is nothing to release, unless `--level` asks for one all the same.
 2. The core crates (`check_release.PUBLISHED`) get that version, and so does every dependency on
    them and `PUSHROD_VERSION` in Chassis.
 3. Chassis, the documentation samples, and the documentation site get their own next version, and
@@ -25,7 +26,7 @@ Usage:
     python3 scripts/prepare_release.py --chassis 2.0.0  (the version of Chassis you say)
     python3 scripts/prepare_release.py --dry-run        (only says what it would do)
 
-Exit status: 0 when the files are ready, 1 when there is nothing to release, the last release's
+Exit status: 0 when the files are ready, 1 when there is nothing to release and no `--level`, the last release's
 tag isn't here (`git fetch --tags`), or the version for Chassis isn't a later one.
 """
 
@@ -125,7 +126,7 @@ def chassis_version(current, asked):
     return asked
 
 
-def release_changelog(text, version, date, chassis=None):
+def release_changelog(text, version, date, chassis=None, unchanged_since=None):
     """Moves the entries waiting under `## [Unreleased]` to a new version's section.
 
     Args:
@@ -133,11 +134,15 @@ def release_changelog(text, version, date, chassis=None):
         version: The version being released.
         date: The release date, as `YYYY-MM-DD`.
         chassis: The version of Chassis to announce at the top of the section, or None.
+        unchanged_since: The last version, when no entries are waiting, so the section says that
+            instead of being empty. None when there are entries.
 
     Returns:
         The new contents.
     """
     note = f"\nThis release includes Chassis {chassis}.\n" if chassis else ""
+    if unchanged_since:
+        note += f"\nNo changes are recorded since {unchanged_since}.\n"
     return re.sub(
         r"^## \[Unreleased\][^\n]*\n",
         f"## [Unreleased]\n\n## [{version}] - {date}\n{note}",
@@ -182,13 +187,16 @@ def plan(root, level, date, chassis=None):
         every crate that gets one, and the new contents of every changed file by path.
 
     Raises:
-        ValueError: There is nothing to release, the tag is missing, or `chassis` isn't a later
-            version.
+        ValueError: There is nothing to release and no `level`, the tag is missing, or `chassis`
+            isn't a later version.
     """
     changelog = read(root, "CHANGELOG.md")
     entries = check_release.changelog_entries(changelog, "Unreleased")
-    if not entries:
-        raise ValueError("nothing is waiting under `## [Unreleased]` in CHANGELOG.md")
+    if not entries and level is None:
+        raise ValueError(
+            "nothing is waiting under `## [Unreleased]` in CHANGELOG.md: "
+            "to release anyway, say the level, such as `--level minor`"
+        )
     needed = check_release.needed_level(entries)
     level = level or needed
     if check_release.LEVELS.index(level) < check_release.LEVELS.index(needed):
@@ -213,7 +221,7 @@ def plan(root, level, date, chassis=None):
             if name == "pushrod-chassis" and chassis:
                 versions[name] = chassis_version(own, chassis)
 
-    files = {"CHANGELOG.md": release_changelog(changelog, version, date, chassis)}
+    files = {"CHANGELOG.md": release_changelog(changelog, version, date, chassis, None if entries else current)}
     for path in check_release.git(root, "ls-files", "*Cargo.toml").splitlines():
         before = text = read(root, path)
         package = re.search(r'\[package\].*?^name\s*=\s*"([^"]+)"', text, re.DOTALL | re.MULTILINE)

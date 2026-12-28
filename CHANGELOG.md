@@ -15,6 +15,14 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Fixed
+
+- [0] Chassis's assistant knows `set_action_shortcut`, which its API summary left out [kenji]
+
+### Documentation and project
+
+- [0] `./release.sh --level` makes the release you ask for, even with nothing waiting under Unreleased [kenji]
+
 ## [1.1.4] - 2026-12-28
 
 This release includes Chassis 1.0.0.
