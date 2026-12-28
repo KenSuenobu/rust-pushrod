@@ -135,3 +135,4 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Record navigator](record-navigator.md) | First, previous, next, last, add, delete, save and cancel buttons for any data source, enabled from its state. Done. | later |
 | [Help and Markdown view](help-view.md) | Help pages from Markdown with contents, links between pages, Back and Forward, tables, images, and find. Done. | later |
 | [Scheduler (day, week, month)](scheduler.md) | Events on a day, week or month grid, created, moved and resized by dragging. Done. | later |
+| [Timeline and Gantt chart](timeline.md) | Bars over time with dependencies, milestones and progress, on a zoomable time axis. Done. | later |

@@ -73,6 +73,7 @@ pub mod stepper;
 pub mod task_dialog;
 pub mod terminal_view;
 pub mod time_field;
+pub mod timeline;
 pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
@@ -155,6 +156,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(record_navigator::RecordNavigatorPage);
     registry.register(help_view::HelpViewPage);
     registry.register(scheduler::SchedulerPage);
+    registry.register(timeline::TimelinePage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

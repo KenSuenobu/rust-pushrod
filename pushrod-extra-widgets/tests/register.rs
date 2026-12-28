@@ -67,6 +67,7 @@ use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::terminal_view::{CursorStyle, TerminalView};
 use pushrod_extra_widgets::time_field::{DateTimeField, Time, TimeField};
+use pushrod_extra_widgets::timeline::{Timeline, TimelineZoom};
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_extra_widgets::tree_view::TreeView;
@@ -226,6 +227,7 @@ fn register_adds_every_extra_widget() {
             "extra.task_dialog",
             "extra.terminal_view",
             "extra.time_field",
+            "extra.timeline",
             "extra.toasts",
             "extra.token_field",
             "extra.tool_palette",
@@ -2192,5 +2194,41 @@ fn a_registered_scheduler_takes_its_view_date_and_snap_and_has_no_events() {
     assert_eq!(
         registry.default_event("extra.scheduler").map(|e| e.name),
         Some("ScheduleChanged")
+    );
+}
+
+#[test]
+fn a_registered_timeline_takes_its_zoom_editing_and_list_and_has_no_rows() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.timeline",
+            &Properties::new()
+                .with_text("zoom", "weeks")
+                .with_bool("editable", true)
+                .with_int("list_width", 180),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let timeline = widget.downcast_ref::<Timeline>().unwrap();
+
+    assert_eq!(timeline.get_zoom(), TimelineZoom::Weeks);
+    assert!(timeline.is_editable());
+    assert_eq!(timeline.get_list_width(), 180);
+    assert!(timeline.get_items().is_empty());
+    assert!(
+        registry
+            .create(
+                "extra.timeline",
+                &Properties::new().with_text("zoom", "centuries")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry.default_event("extra.timeline").map(|e| e.name),
+        Some("TimelineChanged")
     );
 }

@@ -101,4 +101,5 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | ✅ [Record navigator](record-navigator.md) | First, previous, next, last, add, delete, save and cancel buttons for any data source, enabled from its state. (done) | [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | X4 |
 | ✅ [Help and Markdown view](help-view.md) | Help pages from Markdown with contents, links between pages, Back and Forward, tables, images, and find. (done) | [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | X4 |
 | ✅ [Scheduler (day, week, month)](scheduler.md) | Events on a day, week or month grid, created, moved and resized by dragging. (done) | [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | X4 |
+| ✅ [Timeline and Gantt chart](timeline.md) | Bars over time with dependencies, milestones and progress, on a zoomable time axis. (done) | [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | X4 |
 

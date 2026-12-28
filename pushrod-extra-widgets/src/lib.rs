@@ -111,6 +111,7 @@
 //! | [`TaskDialog`] | `extra.task_dialog` | [`task_dialog`] |
 //! | [`TerminalView`] | `extra.terminal_view` | [`terminal_view`] |
 //! | [`TimeField`] | `extra.time_field` | [`time_field`] |
+//! | [`Timeline`] | `extra.timeline` | [`timeline`] |
 //! | [`ToastHost`] | `extra.toasts` | [`toasts`] |
 //! | [`TokenField`] | `extra.token_field` | [`token_field`] |
 //! | [`ToolPalette`] |`extra.tool_palette` | [`tool_palette`] |
@@ -188,6 +189,7 @@ pub mod stepper;
 pub mod task_dialog;
 pub mod terminal_view;
 pub mod time_field;
+pub mod timeline;
 pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
@@ -252,6 +254,7 @@ pub use stepper::Stepper;
 pub use task_dialog::{TaskChoice, TaskDialog};
 pub use terminal_view::TerminalView;
 pub use time_field::{DateTimeField, TimeField};
+pub use timeline::Timeline;
 pub use toasts::ToastHost;
 pub use token_field::TokenField;
 pub use tool_palette::ToolPalette;
@@ -351,6 +354,7 @@ use tree_view::VecTree;
 /// | `extra.task_dialog` | [`TaskDialog::new`]; the application opens it with `Ui::open_modal` | `title` (text), `instruction` (text), `icon` (text: `info`, `warning`, `error`, or `question`; none by default), `message` (text), `details` (text), `check` (text, the check box's label), `commands` (text, one per line: the title, a tab, and the description), `buttons` (text, one label per line) |
 /// | `extra.terminal_view` | [`TerminalView::new`] with an empty screen; the application writes its cells | `columns` (int, default 80), `rows` (int, default 24), `scrollback` (int, lines kept above the screen, default 1000), `cursor` (text: `block`, `bar`, or `underline`; default `block`), `blinking` (bool, default `false`) |
 /// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
+/// | `extra.timeline` | [`Timeline::new`] with no rows; the application gives it its tasks and milestones with `set_items` | `zoom` (text: `hours`, `days`, `weeks`, `months`, or `years`; default `days`), `editable` (bool, default `false`), `list_width` (int, pixels from 40 to 400, default 150) |
 /// | `extra.toasts` | [`ToastHost::new`] | `corner` (text: `top_left`, `top_right`, `bottom_left`, or `bottom_right`; default `bottom_right`), `max` (int, at least 1, default 3) |
 /// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
 /// | `extra.tool_palette` |[`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
@@ -807,6 +811,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         time_field::TIME_FIELD_EVENTS,
         |p| configured(Box::new(DateTimeField::new()), p),
     );
+    registry.register_with_events("extra.timeline", timeline::TIMELINE_EVENTS, |p| {
+        let mut chart: Box<dyn Widget> = Box::new(Timeline::new());
+
+        for name in timeline::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                chart.set_property(name, value)?;
+            }
+        }
+
+        Ok(chart)
+    });
     registry.register_with_events("extra.canvas_view", canvas_view::CANVAS_VIEW_EVENTS, |p| {
         let pixels = |name: &str, default: u32| {
             p.get_int(name)

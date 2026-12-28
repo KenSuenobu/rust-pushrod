@@ -247,6 +247,7 @@ widget adds its row here when it is added.
 | [Stepper (up and down arrows)](docs/extra-widgets/stepper.md) | Shipped | macOS NSStepper, the Mac OS 8 little arrows control, Win32 up-down control, Delphi TUpDown. |
 | [Task dialog (alert with details and options)](docs/extra-widgets/task-dialog.md) | Shipped | Windows task dialogs and command links, Qt QMessageBox detailed text and check box, macOS NSAlert suppression and accessory views, GEM form_alert. |
 | [Terminal view (cell grid, cursor, selection, scrollback)](docs/extra-widgets/terminal-view.md) | Shipped | xterm, the DEC VT100 and VT220 terminals, Alacritty, GNOME Terminal (VTE), Windows Terminal, macOS Terminal. |
+| [Timeline and Gantt chart](docs/extra-widgets/timeline.md) | Shipped | the Gantt Chart view of Microsoft Project, GanttProject, KDE's Calligra Plan (KPlato), OmniPlan, and Frappe Gantt. |
 | [Time field and date-time field](docs/extra-widgets/time-field.md) | Shipped | Qt QTimeEdit and QDateTimeEdit, KDE KTimeComboBox and KDateTimeEdit, macOS textual NSDatePicker, the Mac OS 8 clock control, Delphi TTimePicker. |
 | [Toast notifications](docs/extra-widgets/toasts.md) | Shipped | Android snackbars, Windows and macOS in-app notifications, web toast libraries. |
 | [Token field (tags in a field)](docs/extra-widgets/token-field.md) | Shipped | macOS NSTokenField, tag modes of Ant Design's Select and Material's Autocomplete, Fluent's tag picker, Flutter's input chips. |

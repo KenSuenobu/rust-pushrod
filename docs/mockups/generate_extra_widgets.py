@@ -2015,6 +2015,152 @@ def scheduler():
             ("5. The month shows the same events as chips, and what doesn't fit as a count", f, None),
             ("6. The day shows them at full width; the selected event is inverted", g, None)]
 
+TL_W, TL_H = 600, 300                 # the timeline: its size,
+TL_LIST, TL_BAND, TL_ROW, TL_BAR = 150, 18, 26, 14   # the list of names, a band of the axis, a row, a bar's height
+TL_MPP = {"Hours": 60 / 48, "Days": 1440 / 28, "Weeks": 144, "Months": 480, "Years": 365 * 1440 / 120}  # minutes a pixel
+TL_UNITS = {"Days": ("month", "day"), "Weeks": ("month", "week"), "Months": ("year", "month")}
+# The plan: (number, name, first day, day after the last, progress, waits for), November 2026 unless a tuple; a
+# milestone has no end.  It is 10:00 on Friday, November 13.
+TL_ITEMS = [(1, "Research", 2, 7, 1.0, ()), (2, "Design", 9, 18, 0.6, (1,)), (3, "Build", 16, 28, 0.25, (2,)),
+            (4, "Docs", 23, (12, 2), 0.0, (2,)), (5, "Review", 30, None, 0, (3,)), (6, "Release", (12, 4), None, 0, (4, 5))]
+TL_NOW = (13, 600)
+
+
+def _tl_minute(day, minute=0):
+    """Minutes from November 1, 2026 to a day of November, or a (month, day) of December."""
+    import datetime
+    month, d = (day if isinstance(day, tuple) else (11, day))
+    return (datetime.date(2026, month, d) - datetime.date(2026, 11, 1)).days * 1440 + minute
+
+
+def _tl_units(kind, start, end):
+    """The starts of the units of a kind (`day`, `week` from Sunday, `month`, `year`) from the one holding `start`
+    to `end`, with their short and long labels, as minutes from November 1, 2026."""
+    import datetime
+    origin = datetime.date(2026, 11, 1)
+    day = origin + datetime.timedelta(days=start // 1440)
+    if kind == "week": day -= datetime.timedelta(days=(day.weekday() + 1) % 7)
+    if kind == "month": day = day.replace(day=1)
+    if kind == "year": day = day.replace(month=1, day=1)
+    out = []
+    while (day - origin).days * 1440 < end:
+        nxt = (day + datetime.timedelta(days=1 if kind == "day" else 7) if kind in ("day", "week") else
+               (day.replace(year=day.year + 1, month=1) if kind == "year" or day.month == 12 else day.replace(month=day.month + 1)))
+        if kind == "month" and day.month == 12: nxt = day.replace(year=day.year + 1, month=1)
+        short = {"day": str(day.day), "week": str(day.day), "month": day.strftime("%b"), "year": str(day.year)}[kind]
+        long = day.strftime("%B %Y") if kind == "month" else str(day.year)
+        out.append(((day - origin).days * 1440, (nxt - origin).days * 1440, short, long))
+        day = nxt
+    return out
+
+
+def _tl_diamond(c, cx, cy, half, color):
+    """A milestone's diamond: a square on its point."""
+    for dy in range(-half, half + 1):
+        across = half - abs(dy); c.rect(cx - across, cy + dy, 2 * across + 1, 1, fill=color, outline=None)
+
+
+def _tl(c, zoom="Weeks", left=None, sel=None, ghost=None, held=None, items=None):
+    """The timeline at (10, 10): the names at the left, the axis's two bands, and the plan, with arrows from each item
+    to those that wait for it.  `ghost` is an item drawn dithered where a drag would leave it; `held` the one dragged."""
+    x0, y0 = 10, 10
+    items = items or TL_ITEMS
+    mpp = TL_MPP[zoom]
+    cx, cy, cw, ch = x0 + TL_LIST + 1, y0 + 2 * TL_BAND + 1, TL_W - 16 - TL_LIST - 1, TL_H - 16 - 2 * TL_BAND - 1
+    if left is None: left = _tl_minute(2) - round(40 * mpp)
+    X = lambda m: cx + round((m - left) / mpp)
+    c.rect(x0, y0, TL_W, TL_H, fill=WHITE)
+    upper, lower = TL_UNITS[zoom]
+    for a, b, short, _ in _tl_units(lower, left, left + cw * mpp):
+        xa, xb = X(a), X(b)
+        if xa >= cx: c.line(xa, y0 + TL_BAND, xa, cy + ch - 1, GRAY)
+        lo, hi = max(xa + 1, cx), min(xb, cx + cw)
+        if hi - lo > c.tw(short, 10): c.ctext(xa + 1, y0 + TL_BAND, xb - xa - 1, TL_BAND, short, DARK, 10)
+    for a, b, _, long in _tl_units(upper, left, left + cw * mpp):
+        xa, xb = X(a), min(X(b), cx + cw)
+        if xa >= cx: c.line(xa, y0, xa, y0 + TL_BAND - 1, DARK); c.line(xa, y0 + 2 * TL_BAND, xa, cy + ch - 1, DARK)
+        sx = max(xa, cx)
+        if xb - sx > 20: _hv_bold(c, sx + 4, y0 + 2, _fit(c, long, xb - sx - 6, 11), 11)
+    c.line(cx, y0 + TL_BAND, cx + cw - 1, y0 + TL_BAND, GRAY)
+    def area(n, it):
+        top = cy + n * TL_ROW
+        if it[3] is None: m = X(_tl_minute(it[2])); return (m - 6, top + 7, 13, 13)
+        a = X(_tl_minute(it[2])); b = max(X(_tl_minute(it[3])), a + 3); return (a, top + 6, b - a, TL_BAR)
+    def item(n, it, tone):
+        x, y, w, h = area(n, it); top = cy + n * TL_ROW
+        if it[3] is None:
+            _tl_diamond(c, x + 6, y + 6, 6, DARK if tone == "ghost" else BLACK)
+            if tone != "plain": _tl_diamond(c, x + 6, y + 6, 3, PANEL if tone == "ghost" else WHITE)
+            month, d = it[2] if isinstance(it[2], tuple) else (11, it[2])
+            c.text(x + 19, top + 6, f"{month}/{d}/2026", DARK, 10)
+            return
+        done = round((w - 2) * it[4])
+        if tone == "ghost": c.rect(x, y, w, h, fill=WHITE); c.dither(x + 1, y + 1, w - 2, h - 2, GRAY)
+        else:
+            c.rect(x, y, w, h, fill=BLACK if tone == "selected" else PANEL)
+            if done: c.rect(x + 1, y + 1, done, h - 2, fill=GRAY if tone == "selected" else BLACK, outline=None)
+        c.rect(x, y, w, h, fill=None)
+        if tone != "ghost": c.text(x + w + 6, top + 6, f"{round(it[4] * 100)}%", DARK, 10)
+    for n, it in enumerate(items):
+        top = cy + n * TL_ROW
+        c.line(cx, top + TL_ROW - 1, cx + cw - 1, top + TL_ROW - 1, GRAY)
+    now = X(_tl_minute(*TL_NOW))
+    if cx <= now < cx + cw: c.rect(now - 1, cy, 2, ch, fill=BLACK, outline=None); c.rect(now - 3, y0 + 2 * TL_BAND - 6, 6, 6, fill=BLACK, outline=None)
+    for n, it in enumerate(items):
+        item(n, it, "selected" if it[0] == sel else "plain")
+        if held == it[0]: x, y, w, h = area(n, it); c.dither(x, y, w, h, WHITE)
+    index = {it[0]: n for n, it in enumerate(items)}
+    for n, it in enumerate(items):
+        for before in it[5]:
+            m = index[before]; sa, ta = area(m, items[m]), area(n, it)
+            sx, sy = sa[0] + sa[2], cy + m * TL_ROW + 13; ex, ey = ta[0], cy + n * TL_ROW + 13
+            out = sx + 6
+            if out <= ex - 6: pts = [(sx, sy), (out, sy), (out, ey), (ex, ey)]
+            else:
+                between = cy + m * TL_ROW + (TL_ROW - 1 if ey > sy else 0)
+                pts = [(sx, sy), (out, sy), (out, between), (ex - 6, between), (ex - 6, ey), (ex, ey)]
+            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                c.rect(min(ax, bx), min(ay, by), abs(bx - ax) + 1, abs(by - ay) + 1, fill=BLACK, outline=None)
+            for k in range(4): c.rect(ex - 1 - k, ey - k, 1, 2 * k + 1, fill=BLACK, outline=None)
+    if ghost:
+        n = index[ghost[0]]; item(n, ghost, "ghost")
+    # The chart is clipped: what runs past it is covered by the list, the scroll bars, and the page.
+    c.rect(0, 0, x0, c.h, fill=PANEL, outline=None); c.rect(x0 + TL_W, 0, c.w - x0 - TL_W, c.h, fill=PANEL, outline=None)
+    c.rect(x0 + 1, y0 + 1, TL_LIST - 1, TL_H - 2, fill=WHITE, outline=None)
+    _hv_bold(c, x0 + 6, y0 + TL_BAND + 2, "Task", 11)
+    for n, it in enumerate(items):
+        top = cy + n * TL_ROW
+        on = it[0] == sel
+        if on: c.rect(x0 + 1, top, TL_LIST - 1, TL_ROW - 1, fill=BLACK, outline=None)
+        c.line(x0 + 1, top + TL_ROW - 1, x0 + TL_LIST - 1, top + TL_ROW - 1, GRAY)
+        c.text(x0 + 6, top + 4, it[1], WHITE if on else BLACK, 13)
+    c.rect(cx + cw, cy + ch, 16, 16, fill=WHITE, outline=None)
+    c.line(x0, y0 + 2 * TL_BAND, x0 + TL_W - 1, y0 + 2 * TL_BAND)
+    c.line(x0 + TL_LIST, y0, x0 + TL_LIST, y0 + TL_H - 1)
+    c.scrollbar(cx + cw, y0 + 2 * TL_BAND, ch + 1, True, 0.0, 1.0)
+    c.scrollbar(x0 + TL_LIST, cy + ch, cw + 1, False, 0.0, 0.85)
+    c.rect(x0, y0, TL_W, TL_H, fill=None)
+    return X, area
+
+
+@xw("7.9")
+def timeline():
+    W, H = TL_W + 20, TL_H + 20
+    a = C(W, H); _tl(a)
+    design = TL_ITEMS[1]
+    b = C(W, H); X, area = _tl(b, held=2, ghost=(2, "Design", 11, 20, 0.6, (1,)), sel=2)
+    x, y, w, h = area(1, design); b.pointer(x + w // 2 + 20, y + 7)
+    docs = TL_ITEMS[3]
+    d = C(W, H); X, area = _tl(d, held=4, ghost=(4, "Docs", 23, (12, 4), 0.0, (2,)), sel=4)
+    x, y, w, h = area(3, docs); d.pointer(x + w + 18, y + 4)
+    e = C(W, H); _tl(e, zoom="Days", left=_tl_minute(8), sel=3)
+    f = C(W, H); _tl(f, zoom="Months", left=_tl_minute(2) - round(40 * TL_MPP["Months"]) - 30 * 1440)
+    return [("1. A plan: bars fill as work is done, milestones are diamonds, arrows run to what waits", a, None),
+            ("2. Dragging a bar moves it by whole days, where the dithered bar shows", b, "TimelineChanged(Moved)"),
+            ("3. Dragging a bar's right or left edge changes when it ends or starts", d, "TimelineChanged(Resized)"),
+            ("4. Zoomed in to days (Ctrl+wheel or +): the selected row is inverted", e, None),
+            ("5. Zoomed out to months (Ctrl+wheel or -): the same bars, arrows, and diamonds", f, None)]
+
 
 def main():
     for key, fn in XW.items():

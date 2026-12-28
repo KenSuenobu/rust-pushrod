@@ -92,6 +92,7 @@ use pushrod_extra_widgets::shortcut_field::ShortcutChanged;
 use pushrod_extra_widgets::shortcuts_editor::ShortcutsChanged;
 use pushrod_extra_widgets::sidebar::SelectionChanged;
 use pushrod_extra_widgets::terminal_view::TextCopied;
+use pushrod_extra_widgets::timeline::TimelineChanged;
 use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
 use pushrod_extra_widgets::token_field::TokensChanged;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
@@ -591,6 +592,17 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         entry.payload = format!(
             "view: {:?}, first: {}, last: {}",
             shown.view, shown.first, shown.last
+        );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TimelineChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("TimelineChanged", changed.id, None);
+
+        entry.payload = format!(
+            "change: {:?}, item: {} {:?}",
+            changed.change,
+            changed.item.id(),
+            changed.item.name()
         );
         event_log::record(state, ui, entry, false);
     });
