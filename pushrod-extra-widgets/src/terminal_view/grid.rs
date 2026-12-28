@@ -668,10 +668,14 @@ impl Grid {
             }
         }
 
+        // A taller screen keeps its rows where they are: the new ones are empty and go below,
+        // and the scrollback stays above the screen.
+        let added = rows.saturating_sub(self.rows);
+
         self.columns = columns;
         self.rows = rows;
 
-        while self.lines.len() < rows {
+        for _ in 0..added {
             let line = self.blank_line();
 
             self.lines.push_back(line);
@@ -1117,11 +1121,32 @@ mod tests {
         assert_eq!(grid.scrollback_len(), 1);
         assert_eq!(grid.row_text(1), "thir");
         assert_eq!(grid.numbered(0).unwrap().cell(3).character(), 's');
+    }
 
-        grid.resize(4, 5);
+    #[test]
+    fn a_taller_screen_gets_empty_rows_at_the_bottom_and_leaves_the_scrollback() {
+        let mut grid = Grid::new(6, 3, 10);
+
+        grid.put_text(0, 0, "first", CellStyle::new());
+        grid.put_text(1, 0, "second", CellStyle::new());
+        grid.put_text(2, 0, "third", CellStyle::new());
+        grid.resize(6, 2);
+        assert_eq!(grid.scrollback_len(), 1);
+
+        let top = grid.screen_number();
+
+        grid.resize(6, 5);
+
+        // The screen's rows stay where they were, so a cursor on one is still on its text.
         assert_eq!(grid.rows(), 5);
-        assert_eq!(grid.len(), 5);
-        assert_eq!(grid.row_text(0), "firs");
+        assert_eq!(grid.scrollback_len(), 1);
+        assert_eq!(grid.screen_number(), top);
+        assert_eq!(grid.numbered(0).unwrap().cell(0).character(), 'f');
+        assert_eq!(grid.row_text(0), "second");
+        assert_eq!(grid.row_text(1), "third");
+        assert_eq!(grid.row_text(2), "");
+        assert_eq!(grid.row_text(3), "");
+        assert_eq!(grid.row_text(4), "");
     }
 
     #[test]
