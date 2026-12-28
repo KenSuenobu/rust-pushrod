@@ -38,6 +38,7 @@ use pushrod_extra_widgets::breadcrumb_bar::{BreadcrumbBar, Crumb};
 use pushrod_extra_widgets::calendar::Calendar;
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::character_picker::CharacterPicker;
+use pushrod_extra_widgets::charts::{Chart, DonutChart};
 use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::color_picker::{ColorPicker, ColorWell};
 use pushrod_extra_widgets::column_browser::ColumnBrowser;
@@ -3034,6 +3035,74 @@ fn the_recent_files_page_reports_the_file_chosen_and_moves_it_up() {
         .files()[0];
 
     assert!(top.ends_with("projects/demo/settings.prsc"));
+}
+
+#[test]
+fn the_charts_page_reports_points_and_slices_and_shows_tables() {
+    let (mut engine, mut state) = start_on("Charts");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let charts: Vec<WidgetId> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Chart>(id).is_some())
+        .collect();
+    let donut = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<DonutChart>(id).is_some())
+        .unwrap();
+    let tables = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<CheckBox>(id).is_some())
+        .unwrap();
+    let status = children
+        .iter()
+        .copied()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+
+    assert_eq!(charts.len(), 3);
+
+    // The line chart is 290 by 200, so its plot is 230 by 140 at (40, 20): October's 30
+    // orders are at the top of the fifth of six slots.
+    let origin = engine.widgets().absolute_origin(charts[0]);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 212, origin.y + 20),
+    );
+    assert_eq!(text(&mut engine, status), "PointClicked: Oct: 30 orders");
+    assert_eq!(
+        engine.widgets().get(charts[0]).unwrap().tooltip(),
+        "Oct: 30 orders"
+    );
+    assert!(log(&state).iter().any(|line| line.contains("PointHovered")));
+    assert!(log(&state).iter().any(|line| line.contains("PointClicked")));
+
+    // The donut's ring is 130 across at (20, 35): right of its top is the first slice.
+    let origin = engine.widgets().absolute_origin(donut);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 115, origin.y + 60),
+    );
+    assert_eq!(text(&mut engine, status), "SliceClicked: Hardware");
+
+    click(&mut engine, &mut state, tables);
+
+    let cache = engine.widgets();
+
+    assert!(
+        charts
+            .iter()
+            .all(|&id| cache.get_as::<Chart>(id).unwrap().is_table())
+    );
+    assert!(cache.get_as::<DonutChart>(donut).unwrap().is_table());
 }
 
 #[test]

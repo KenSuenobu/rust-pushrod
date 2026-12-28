@@ -51,13 +51,13 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Line, bar, area, and donut charts as in the mockup
-- [ ] Series distinguishable in pure black and white
-- [ ] Hover tooltips and click events
-- [ ] 100,000 points draw in under 16 ms
-- [ ] Export to PNG
-- [ ] Values readable by screen readers
-- [ ] Registered as `extra.charts` with a page in the Pushrod Showcase (1.2)
+- [x] Line, bar, area, and donut charts as in the mockup
+- [x] Series distinguishable in pure black and white
+- [x] Hover tooltips and click events
+- [x] 100,000 points draw in under 16 ms
+- [x] Export to PNG
+- [x] Values readable by screen readers
+- [x] Registered as `extra.charts` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

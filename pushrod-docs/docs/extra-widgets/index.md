@@ -96,6 +96,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Log view](log-view.md) | A read-only, scrolling view of lines that follows the newest line, for build output and logs. Done. | first release |
 | [Canvas view (zoomable surface of items)](canvas-view.md) | A scrollable, zoomable surface holding positioned items, with selection, rubber band, and moving. Done. | first release |
 | [Rich text view](rich-text-view.md) | Read-only formatted text: headings, bold and italic, lists, code, and links, from Markdown or styled spans. Done. | first release |
+| [Charts: line, bar, area, and donut](charts.md) | Line, bar, area, and donut charts with axes, legends, hover values, and monochrome-safe series. Done. | later |
 
 ### Panels and navigation
 

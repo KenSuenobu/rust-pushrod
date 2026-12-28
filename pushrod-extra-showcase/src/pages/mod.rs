@@ -21,6 +21,7 @@ pub mod breadcrumb_bar;
 pub mod calendar;
 pub mod canvas_view;
 pub mod character_picker;
+pub mod charts;
 pub mod check_list;
 pub mod color_picker;
 pub mod column_browser;
@@ -135,6 +136,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(about_dialog::AboutDialogPage);
     registry.register(find_bar::FindBarPage);
     registry.register(shortcuts_editor::ShortcutsEditorPage::default());
+    registry.register(charts::ChartsPage);
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }

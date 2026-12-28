@@ -31,6 +31,7 @@ use pushrod_extra_widgets::accordion::Accordion;
 use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::character_picker::CharacterPicker;
+use pushrod_extra_widgets::charts::{Chart, DonutChart, Series};
 use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::data_grid::{CellEditor, DataGrid};
@@ -160,6 +161,7 @@ fn register_adds_every_extra_widget() {
             "extra.calendar",
             "extra.canvas_view",
             "extra.character_picker",
+            "extra.charts",
             "extra.check_list",
             "extra.color_picker",
             "extra.color_well",
@@ -170,6 +172,7 @@ fn register_adds_every_extra_widget() {
             "extra.date_time_field",
             "extra.dial",
             "extra.document_tabs",
+            "extra.donut_chart",
             "extra.drag_value",
             "extra.drawer",
             "extra.dual_list",
@@ -824,6 +827,71 @@ fn a_registered_sparkline_takes_its_values_and_look() {
                 .create("extra.sparkline", &Properties::new().with_text(name, text))
                 .is_err(),
             "{name}"
+        );
+    }
+}
+
+#[test]
+fn registered_charts_take_their_series_slices_and_look() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.charts",
+            &Properties::new()
+                .with_text("categories", "Jun\nJul")
+                .with_text("lines", "orders: 12, 18")
+                .with_text("bars", "returns: 8, 10")
+                .with_bool("stacked", true)
+                .with_bool("legend", true)
+                .with_text("range", "0, 40"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let chart = widget.downcast_ref::<Chart>().unwrap();
+
+    assert_eq!(chart.get_categories(), ["Jun", "Jul"]);
+    assert!(matches!(chart.get_series()[0], Series::Line(_)));
+    assert!(matches!(chart.get_series()[1], Series::Bar(_)));
+    assert_eq!(chart.get_series()[1].values(), [8.0, 10.0]);
+    assert!(chart.is_stacked() && chart.has_legend() && !chart.is_table());
+    assert_eq!(chart.get_range(), Some((0.0, 40.0)));
+    assert_eq!(
+        registry.default_event("extra.charts").map(|e| e.name),
+        Some("PointClicked")
+    );
+
+    let widget = registry
+        .create(
+            "extra.donut_chart",
+            &Properties::new()
+                .with_text("slices", "Hardware: 45\nSoftware: 30")
+                .with_bool("legend", false)
+                .with_bool("table", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let donut = widget.downcast_ref::<DonutChart>().unwrap();
+
+    assert_eq!(donut.get_slices().len(), 2);
+    assert!(!donut.has_legend() && donut.is_table());
+    assert_eq!(
+        registry.default_event("extra.donut_chart").map(|e| e.name),
+        Some("SliceClicked")
+    );
+
+    for (kind, name, text) in [
+        ("extra.charts", "lines", "orders: many"),
+        ("extra.charts", "range", "1"),
+        ("extra.donut_chart", "slices", "Hardware"),
+    ] {
+        assert!(
+            registry
+                .create(kind, &Properties::new().with_text(name, text))
+                .is_err(),
+            "{kind} {name}"
         );
     }
 }
