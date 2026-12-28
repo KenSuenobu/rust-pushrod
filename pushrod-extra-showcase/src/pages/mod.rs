@@ -62,6 +62,7 @@ pub mod record_navigator;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
+pub mod scheduler;
 pub mod segmented_control;
 pub mod settings_dialog;
 pub mod shortcut_field;
@@ -153,6 +154,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(diff_view::DiffViewPage);
     registry.register(record_navigator::RecordNavigatorPage);
     registry.register(help_view::HelpViewPage);
+    registry.register(scheduler::SchedulerPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

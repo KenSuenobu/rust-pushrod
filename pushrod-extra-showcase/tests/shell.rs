@@ -77,6 +77,7 @@ use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::record_navigator::RecordNavigator;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::RuleEditor;
+use pushrod_extra_widgets::scheduler::{ScheduleView, Scheduler};
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::settings_dialog::SettingsDialog;
 use pushrod_extra_widgets::shortcut_field::ShortcutField;
@@ -4104,5 +4105,70 @@ fn the_help_view_page_follows_a_link_and_goes_back() {
         log(&state)
             .iter()
             .any(|line| line.contains("HelpPageOpened") && line.contains("shortcuts"))
+    );
+}
+
+#[test]
+fn the_scheduler_page_moves_an_event_by_dragging_and_opens_the_month() {
+    let (mut engine, mut state) = start_on("Scheduler");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let scheduler = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Scheduler>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let origin = engine.widgets().absolute_origin(scheduler);
+    let bounds = |engine: &mut Engine<ShowcaseState>, event| {
+        engine
+            .widgets()
+            .get_as::<Scheduler>(scheduler)
+            .unwrap()
+            .event_bounds(event)
+            .unwrap()
+    };
+    // The demo, event 9, is on Friday the 27th from 11:00 to 12:00.
+    let demo = bounds(&mut engine, 9);
+    let from = point(origin.x + demo.x + 30, origin.y + demo.y + 20);
+
+    assert_eq!(text(&mut engine, status), "Nothing changed yet.");
+
+    // A day to the left, which is 68 pixels, and an hour up, which is 40.
+    drag(
+        &mut engine,
+        &mut state,
+        from,
+        point(from.x - 68, from.y - 40),
+    );
+
+    assert_eq!(
+        text(&mut engine, status),
+        "Moved: Demo, 2026-11-26 10:00 for 60 minutes"
+    );
+    assert_eq!(bounds(&mut engine, 9).x, demo.x - 68);
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ScheduleChanged") && line.contains("Moved"))
+    );
+
+    let month = engine.widgets().part(scheduler, "month").unwrap();
+
+    click(&mut engine, &mut state, month);
+
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<Scheduler>(scheduler)
+            .unwrap()
+            .get_view(),
+        ScheduleView::Month
+    );
+    assert_eq!(text(&mut engine, status), "Month: 2026-11-01 to 2026-12-12");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ScheduleViewChanged"))
     );
 }
