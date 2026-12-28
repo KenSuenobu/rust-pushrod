@@ -199,7 +199,7 @@ widget adds its row here when it is added.
 | [Charts: line, bar, area, and donut](docs/extra-widgets/charts.md) | Planned | Qt Charts, Swift Charts, Excel's chart types, Edward Tufte's data-ink guidance. |
 | [Check list](docs/extra-widgets/check-list.md) | Shipped | Delphi TCheckListBox, Qt checkable list items, Win32 list views with check boxes, macOS tables with a check column, KDE settings lists. |
 | [Color well and color picker](docs/extra-widgets/color-picker.md) | Shipped | macOS NSColorWell and the color panel, GTK GtkColorButton and GtkColorChooser, Qt QColorDialog, KDE KColorButton, AmigaOS colorwheel.gadget and getcolor.gadget, Motif XmColorSelector. |
-| [Column browser](docs/extra-widgets/column-browser.md) | Planned | NeXTSTEP NSBrowser, the macOS Finder's column view, Motif-era file managers. |
+| [Column browser](docs/extra-widgets/column-browser.md) | Shipped | NeXTSTEP NSBrowser, the macOS Finder's column view, Motif-era file managers. |
 | [Command palette](docs/extra-widgets/command-palette.md) | Shipped | The command palettes of VS Code and Sublime Text, Search Everywhere in JetBrains tools, Blender's operator search, the locator in Qt Creator. |
 | [Data grid (editable table)](docs/extra-widgets/data-grid.md) | Planned | Delphi TStringGrid and TDBGrid, Qt QTableView with item delegates, Win32 grid controls, GTK editable cell renderers. |
 | [Date picker](docs/extra-widgets/date-picker.md) | Shipped | Qt QDateEdit, KDE KDateComboBox, Win32 date and time picker, GTK date entries, the Mac OS 8 clock control. |

@@ -1211,6 +1211,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/column-browser.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#45). `pushrod-extra-widgets/src/column_browser.rs`: `ColumnBrowser::new(source)` over a `TreeSource`, with `.column_width`, `.preview`, `.at`, and `.size`, plus `selected_path`, `selected_item`, `selected_texts`, `select_path`, `column_count`, `column_lists`, `resize_column`, `update_source`, and `refresh`; one `ListView` per level inside the `container` part (a `Container`); posts `PathSelected { id, path }` (`on_path_change`) and `PathActivated { id, path }` (`on_path_activate`, `ColumnBrowserCallbacks`) and emits `SelectionChanged { id }` and `Activated { id }`; registered as `extra.column_browser` (`items`, `column_width`). Core: `RowStyle::with_arrow` in `pushrod-widgets/src/list_view.rs` draws the right-arrow glyph. Showcase: the Column Browser page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/column_browser.rs`, `tests/register.rs`, `pushrod-widgets/tests/list_view.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/column-browser.md`.
+
 ### 4.3: Icon grid view
 
 *Issue [#275](https://github.com/KenSuenobu/rust-pushrod/issues/275)* · *Extra widgets 3: specialized views and assistants*

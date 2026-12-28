@@ -39,6 +39,7 @@ use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::character_picker::CharacterPicker;
 use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::color_picker::{ColorPicker, ColorWell};
+use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
@@ -1948,6 +1949,55 @@ fn the_check_list_page_checks_all_and_reports_it() {
 
     assert_eq!(folders.checked_rows(), [0, 1, 2, 3, 4]);
     assert_eq!(text(&mut engine, status), "Row 5 checked; 5 checked.");
+}
+
+#[test]
+fn the_column_browser_page_opens_columns_and_reports_the_path() {
+    let (mut engine, mut state) = start_on("Column Browser");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let browsers: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<ColumnBrowser>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(browsers.len(), 2);
+
+    // Users, the fourth row of the first column, then user, the first row of the second.
+    let origin = engine.widgets().absolute_origin(browsers[0]);
+
+    click_at(&mut engine, &mut state, point(origin.x + 60, origin.y + 71));
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 200, origin.y + 11),
+    );
+
+    let folders = engine
+        .widgets()
+        .get_as::<ColumnBrowser>(browsers[0])
+        .unwrap();
+
+    assert_eq!(folders.selected_texts(), ["Users", "user"]);
+    assert_eq!(folders.column_count(), 3);
+    assert_eq!(text(&mut engine, status), "Selected: Users / user");
+    assert!(log(&state).iter().any(|line| line.contains("PathSelected")));
+
+    // Cargo.toml, the third row of the second browser, has nothing inside: no column opens.
+    let origin = engine.widgets().absolute_origin(browsers[1]);
+
+    click_at(&mut engine, &mut state, point(origin.x + 60, origin.y + 51));
+
+    let files = engine
+        .widgets()
+        .get_as::<ColumnBrowser>(browsers[1])
+        .unwrap();
+
+    assert_eq!(files.selected_texts(), ["Cargo.toml"]);
+    assert_eq!(files.column_count(), 1);
+    assert_eq!(text(&mut engine, status), "Selected: Cargo.toml");
 }
 
 #[test]

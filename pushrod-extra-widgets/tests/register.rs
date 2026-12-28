@@ -32,6 +32,7 @@ use pushrod_extra_widgets::calendar::{Calendar, CalendarMode, Date};
 use pushrod_extra_widgets::canvas_view::{CanvasGrid, CanvasView};
 use pushrod_extra_widgets::character_picker::CharacterPicker;
 use pushrod_extra_widgets::check_list::CheckList;
+use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
@@ -158,6 +159,7 @@ fn register_adds_every_extra_widget() {
             "extra.check_list",
             "extra.color_picker",
             "extra.color_well",
+            "extra.column_browser",
             "extra.command_palette",
             "extra.date_picker",
             "extra.date_time_field",
@@ -1113,6 +1115,42 @@ fn a_registered_path_field_takes_its_kind_and_path() {
             .create(
                 "extra.path_field",
                 &Properties::new().with_text("kind", "socket")
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn a_registered_column_browser_takes_its_items_and_column_width() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let made = registry
+        .create(
+            "extra.column_browser",
+            &Properties::new()
+                .with_text("items", "Documents\n\tq3.txt\nPictures")
+                .with_int("column_width", 180),
+        )
+        .unwrap();
+    let mut made: Box<dyn std::any::Any> = made;
+    let browser = made.downcast_mut::<ColumnBrowser>().unwrap();
+
+    assert_eq!(browser.get_column_width(), 180);
+    assert!(browser.select_path(&[0, 1]));
+    assert_eq!(browser.selected_texts(), ["Documents", "q3.txt"]);
+    assert_eq!(
+        registry
+            .default_event("extra.column_browser")
+            .map(|e| e.name),
+        Some("SelectionChanged")
+    );
+    assert!(
+        registry
+            .create(
+                "extra.column_browser",
+                &Properties::new().with_int("column_width", 2)
             )
             .is_err()
     );

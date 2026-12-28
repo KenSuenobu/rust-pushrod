@@ -52,6 +52,8 @@
 //!   a tree's rows.  The icon may be an image list icon by name
 //!   (`RowStyle::default().with_icon(icon("open"))`, see [`pushrod::resource::image_list`]);
 //!   a monochrome one is drawn in the row's text color.
+//! * **Arrows:** the same callback can mark a row that opens something, such as the next column
+//!   of a browser, with a right-pointing triangle at its right edge ([`RowStyle::arrow`]).
 //!
 //! It emits `SelectionChanged { id }` when the selection changes (read it with
 //! [`ListView::selected_rows`]), `Activated { id }` for a double-click or Return, and
@@ -110,6 +112,12 @@ pub const ICON_SIZE: u32 = 16;
 
 /// The space between a row's icon and its text, in pixels.
 const ICON_GAP: i32 = 6;
+
+/// The width and height of a row's arrow, in pixels.
+const ARROW_SIZE: i32 = 8;
+
+/// The space between a row's arrow and the row's right edge, in pixels.
+const ARROW_MARGIN: i32 = 5;
 
 /// A change to a [`ListModel`], reported as a range of rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -361,6 +369,10 @@ pub struct RowStyle {
     /// The space before the icon (or the text, without an icon), in pixels; `None` for the
     /// default four pixels.  Indents rows, for example under an expander's title.
     pub indent: Option<u32>,
+    /// `true` to draw a right-pointing triangle at the row's right edge, in the text color:
+    /// the mark of a row that opens something, such as a folder in a column browser.  The text
+    /// is cut short before it.
+    pub arrow: bool,
 }
 
 impl RowStyle {
@@ -434,6 +446,17 @@ impl RowStyle {
         self.indent = Some(pixels);
         self
     }
+
+    /// Draws a right-pointing triangle at the row's right edge, to show that the row opens
+    /// something: a folder in a column browser, an item with more inside.
+    ///
+    /// # Returns
+    ///
+    /// The style, with the field set.
+    pub fn with_arrow(mut self) -> Self {
+        self.arrow = true;
+        self
+    }
 }
 
 /// A list view's parts.  Get it with [`TypedParts::typed_parts`].
@@ -460,6 +483,7 @@ pub struct ListRow {
     row_background: Option<Color>,
     icon: Option<String>,
     indent: Option<u32>,
+    arrow: bool,
 }
 
 impl ListRow {
@@ -484,6 +508,7 @@ impl ListRow {
             row_background: None,
             icon: None,
             indent: None,
+            arrow: false,
         }
     }
 
@@ -523,6 +548,16 @@ impl ListRow {
         self.selected
     }
 
+    /// Returns whether the row shows the arrow of a row that opens something
+    /// ([`RowStyle::arrow`]).
+    ///
+    /// # Returns
+    ///
+    /// `true` if the triangle is drawn at its right edge.
+    pub fn has_arrow(&self) -> bool {
+        self.arrow
+    }
+
     /// Points the row at a model row, repainting only if something visible changed.
     ///
     /// # Arguments
@@ -549,6 +584,7 @@ impl ListRow {
             || self.row_background != style.background
             || self.icon != style.icon
             || self.indent != style.indent
+            || self.arrow != style.arrow
             || self.font.font != font.font;
 
         self.index = Some(index);
@@ -559,6 +595,7 @@ impl ListRow {
         self.row_background = style.background;
         self.icon.clone_from(&style.icon);
         self.indent = style.indent;
+        self.arrow = style.arrow;
         self.font = font;
 
         if changed {
@@ -599,7 +636,8 @@ impl Widget for ListRow {
     /// Draws the row: white with black text, inverted when selected, with a gray inner border
     /// on the keyboard cursor.  Colors set with `set_style`, or by a `row_style` callback,
     /// replace the defaults for an unselected row.  A `row_style` icon is drawn before the text
-    /// (inverted on a selected row), after the row's indent.
+    /// (inverted on a selected row), after the row's indent, and a `row_style` arrow at the
+    /// right edge, in the text color.
     ///
     /// # Arguments
     ///
@@ -638,12 +676,29 @@ impl Widget for ListRow {
             left += side as i32 + ICON_GAP;
         }
 
+        let mut right = ROW_PADDING;
+
+        if self.arrow {
+            let x = bounds.w as i32 - ARROW_MARGIN - ARROW_SIZE;
+            let y = (bounds.h as i32 - ARROW_SIZE) / 2;
+
+            // One column of pixels at a time, each shorter than the last: a triangle.
+            for step in 0..ARROW_SIZE {
+                let inset = step / 2;
+                let length = (ARROW_SIZE - 2 * inset) as u32;
+
+                p.fill_rect(Rect::new(x + step, y + inset, 1, length), foreground);
+            }
+
+            right += ARROW_MARGIN + ARROW_SIZE;
+        }
+
         paint::text(
             p,
             Rect::new(
                 left,
                 0,
-                bounds.w.saturating_sub(left as u32 + ROW_PADDING as u32),
+                bounds.w.saturating_sub((left + right) as u32),
                 bounds.h,
             ),
             font,
