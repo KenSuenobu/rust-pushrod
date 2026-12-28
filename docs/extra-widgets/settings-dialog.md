@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Sidebar or tabs layout
-- [ ] Apply enabled only on changes; OK applies and closes
-- [ ] Restore Defaults per page and optional search
-- [ ] Registered as `extra.settings_dialog` with a page in the Pushrod Showcase (1.2)
+- [x] Sidebar or tabs layout
+- [x] Apply enabled only on changes; OK applies and closes
+- [x] Restore Defaults per page and optional search
+- [x] Registered as `extra.settings_dialog` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

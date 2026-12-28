@@ -2094,6 +2094,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/settings-dialog.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#283). `pushrod-extra-widgets/src/settings_dialog.rs`: `SettingsDialog::new(pages)` with `.title`, `.layout` (`SettingsLayout::Sidebar`, a `Sidebar` beside a `Stack` of pages, or `SettingsLayout::Tabs`, a `TabView`), `.search`, and `.size`, opened with `SettingsDialog::open` (completion gets `SettingsOutcome::Accepted` or `Cancelled`) or `Ui::open_modal` with `SettingsDialog::outcome` and `SettingsDialog::apply_changes`; `SettingsPage::new(name)` with `.controls`, `.load`, `.apply`, `.defaults`, and `.keywords`. Apply is enabled only while a control's value on a page differs from what `load` or the last Apply left; OK applies and closes; Restore Defaults calls the shown page's `defaults`; the search shows the first page whose name, keywords, or control text matches. Emits `Applied { id }` (`on_apply`) and `DefaultsRestored { id, page }` (`on_restore_defaults`), `SettingsDialogCallbacks`; registered as `extra.settings_dialog` (`title`, `pages`, `layout`, `search`). Showcase: the Settings Dialog page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/settings_dialog.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/settings-dialog.md`.
+
 ### 6.6: About dialog
 
 *Issue [#284](https://github.com/KenSuenobu/rust-pushrod/issues/284)* · *Extra widgets 3: specialized views and assistants*

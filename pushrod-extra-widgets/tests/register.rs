@@ -196,6 +196,7 @@ fn register_adds_every_extra_widget() {
             "extra.rule_editor",
             "extra.ruler",
             "extra.segmented_control",
+            "extra.settings_dialog",
             "extra.shortcut_field",
             "extra.sidebar",
             "extra.sparkline",
