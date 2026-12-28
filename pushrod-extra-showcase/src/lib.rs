@@ -58,6 +58,7 @@ use pushrod_extra_widgets::dual_list::ChosenChanged;
 use pushrod_extra_widgets::filter_field::FilterChanged;
 use pushrod_extra_widgets::font_chooser::FontChanged;
 use pushrod_extra_widgets::icon_grid::{IconActivated, Renamed};
+use pushrod_extra_widgets::image_viewer::ZoomChanged;
 use pushrod_extra_widgets::image_well::ImageChanged;
 use pushrod_extra_widgets::log_view::LineActivated;
 use pushrod_extra_widgets::menu_button::MenuOpened;
@@ -317,6 +318,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
     engine.on_custom::<ImageChanged, _>(|state, ui, _source, changed| {
         let entry = logged("ImageChanged", changed.id, None);
 
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ZoomChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("ZoomChanged", changed.id, None);
+
+        entry.payload = format!("factor: {:.2}", changed.factor);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<PathChanged, _>(|state, ui, _source, changed| {

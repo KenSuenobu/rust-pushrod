@@ -70,6 +70,7 @@
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
 //! | [`IconGrid`] | `extra.icon_grid` | [`icon_grid`] |
+//! | [`ImageViewer`] | `extra.image_viewer` | [`image_viewer`] |
 //! | [`ImageWell`] | `extra.image_well` | [`image_well`] |
 //! | [`InputDialog`] | `extra.input_dialog` | [`input_dialog`] |
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
@@ -132,6 +133,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod font_chooser;
 pub mod icon_grid;
+pub mod image_viewer;
 pub mod image_well;
 pub mod input_dialog;
 pub mod level_indicator;
@@ -180,6 +182,7 @@ pub use editable_list::EditableList;
 pub use filter_field::FilterField;
 pub use font_chooser::{FontButton, FontChooser};
 pub use icon_grid::IconGrid;
+pub use image_viewer::ImageViewer;
 pub use image_well::ImageWell;
 pub use input_dialog::InputDialog;
 pub use level_indicator::LevelIndicator;
@@ -261,6 +264,7 @@ use tree_view::VecTree;
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
 /// | `extra.icon_grid` | [`IconGrid::new`] with a `Vec` of [`IconItem`]s | `items` (text, one icon per line: the caption, optionally followed by a tab and the picture's path), `cell_width` (int, at least 16, default 80), `cell_height` (int, at least 16, default 64) |
+/// | `extra.image_viewer` | [`ImageViewer::new`] | `image` (text, an image file's path; empty by default), `zoom_mode` (text: `fit`, `fill`, `actual`, or `factor`; default `fit`), `zoom` (float, a factor from 0.05 to 16; when given, it wins over `zoom_mode`), `zoom_bar` (bool, default `false`) |
 /// | `extra.image_well` | [`ImageWell::new`] | `image` (text, an image file's path; none by default), `square_crop` (bool, default `false`) |
 /// | `extra.input_dialog` | [`InputDialog::text`], [`InputDialog::number`], or [`InputDialog::choice`]; the application opens it with `Ui::open_modal` | `kind` (text: `text`, `number`, or `choice`; default `text`), `title` (text), `label` (text), `value` (text, what a `text` dialog starts with), `number` (float, default `min`), `min` (float, default 0), `max` (float, default 100), `items` (text, one item per line), `editable` (bool, default `false`) |
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
@@ -484,6 +488,21 @@ pub fn register(registry: &mut WidgetRegistry) {
         Ok(Box::new(grid))
     });
     registry.register("extra.input_dialog", input_dialog_from);
+    registry.register_with_events(
+        "extra.image_viewer",
+        image_viewer::IMAGE_VIEWER_EVENTS,
+        |p| {
+            let mut viewer: Box<dyn Widget> = Box::new(ImageViewer::new(""));
+
+            for name in image_viewer::PROPERTY_NAMES {
+                if let Some(value) = p.get(name) {
+                    viewer.set_property(name, value)?;
+                }
+            }
+
+            Ok(viewer)
+        },
+    );
     registry.register_with_events("extra.image_well", image_well::IMAGE_WELL_EVENTS, |p| {
         let mut well: Box<dyn Widget> = Box::new(ImageWell::new());
 

@@ -176,6 +176,7 @@ fn register_adds_every_extra_widget() {
             "extra.font_button",
             "extra.font_chooser",
             "extra.icon_grid",
+            "extra.image_viewer",
             "extra.image_well",
             "extra.input_dialog",
             "extra.level_indicator",
@@ -1477,6 +1478,61 @@ fn a_registered_image_well_takes_its_image_and_crop() {
     assert_eq!(
         registry.default_event("extra.image_well").map(|e| e.name),
         Some("ImageChanged")
+    );
+}
+
+#[test]
+fn a_registered_image_viewer_takes_its_image_zoom_and_bar() {
+    use pushrod_extra_widgets::image_viewer::ZoomMode;
+
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let make = |properties: &Properties| {
+        let widget = registry.create("extra.image_viewer", properties).unwrap();
+        let widget: &dyn std::any::Any = widget.as_ref();
+
+        widget
+            .downcast_ref::<pushrod_extra_widgets::ImageViewer>()
+            .map(|viewer| {
+                (
+                    viewer.image().to_string(),
+                    viewer.get_zoom_mode(),
+                    viewer.has_zoom_bar(),
+                )
+            })
+            .unwrap()
+    };
+
+    assert_eq!(
+        make(&Properties::new()),
+        (String::new(), ZoomMode::Fit, false)
+    );
+    assert_eq!(
+        make(
+            &Properties::new()
+                .with_text("image", "photo.png")
+                .with_text("zoom_mode", "fill")
+                .with_bool("zoom_bar", true)
+        ),
+        ("photo.png".to_string(), ZoomMode::Fill, true)
+    );
+    assert_eq!(
+        make(&Properties::new().with_float("zoom", 2.0)).1,
+        ZoomMode::Factor(2.0)
+    );
+    assert!(
+        registry
+            .create(
+                "extra.image_viewer",
+                &Properties::new().with_text("zoom_mode", "huge")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry.default_event("extra.image_viewer").map(|e| e.name),
+        Some("ZoomChanged")
     );
 }
 

@@ -34,6 +34,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod font_chooser;
 pub mod icon_grid;
+pub mod image_viewer;
 pub mod image_well;
 pub mod input_dialog;
 pub mod level_indicator;
@@ -106,6 +107,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(font_chooser::FontChooserPage::default());
     registry.register(path_field::PathFieldPage);
     registry.register(image_well::ImageWellPage);
+    registry.register(image_viewer::ImageViewerPage);
     registry.register(token_field::TokenFieldPage);
     registry.register(tree_view::TreeViewPage);
     registry.register(check_list::CheckListPage);
