@@ -65,6 +65,7 @@
 //! | [`DragValue`] | `extra.drag_value` | [`drag_value`] |
 //! | [`Drawer`] | `extra.drawer` | [`drawer`] |
 //! | [`EditableList`] | `extra.editable_list` | [`editable_list`] |
+//! | [`FilterField`] | `extra.filter_field` | [`filter_field`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
 //! | [`IconGrid`] | `extra.icon_grid` | [`icon_grid`] |
@@ -125,6 +126,7 @@ pub mod dial;
 pub mod drag_value;
 pub mod drawer;
 pub mod editable_list;
+pub mod filter_field;
 pub mod font_chooser;
 pub mod icon_grid;
 pub mod image_well;
@@ -170,6 +172,7 @@ pub use dial::Dial;
 pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use editable_list::EditableList;
+pub use filter_field::FilterField;
 pub use font_chooser::{FontButton, FontChooser};
 pub use icon_grid::IconGrid;
 pub use image_well::ImageWell;
@@ -247,6 +250,7 @@ use tree_view::VecTree;
 /// | `extra.drag_value` | [`DragValue::new`] | `value` (float, default 0), `min` (float, default -1000000000), `max` (float, default 1000000000), `speed` (float, default 1), `decimals` (int 0 to 10, default 0), `prefix` (text), `suffix` (text) |
 /// | `extra.drawer` | [`Drawer::new`] with an empty `Panel` as its content | `side` (text: `left`, `right`, or `bottom`; default `left`), `title` (text), `collapsed` (bool, default `false`), `width` (int, default 160) |
 /// | `extra.editable_list` | [`EditableList::new`] | `items` (text, one item per line), `unique` (bool, default `false`) |
+/// | `extra.filter_field` | [`FilterField::new`]; the application binds it with `view`, and wraps the view's data in [`FilteredList`](filter_field::FilteredList), [`FilteredTable`](filter_field::FilteredTable), or [`FilteredTree`](filter_field::FilteredTree) | `view` (int, the view's widget ID; negative for none, the default), `no_match_text` (text, default `No matches`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
 /// | `extra.icon_grid` | [`IconGrid::new`] with a `Vec` of [`IconItem`]s | `items` (text, one icon per line: the caption, optionally followed by a tab and the picture's path), `cell_width` (int, at least 16, default 80), `cell_height` (int, at least 16, default 64) |
@@ -420,6 +424,21 @@ pub fn register(registry: &mut WidgetRegistry) {
         "extra.font_chooser",
         font_chooser::FONT_CHOOSER_EVENTS,
         |p| with_font(Box::new(FontChooser::new(Font::default())), p),
+    );
+    registry.register_with_events(
+        "extra.filter_field",
+        filter_field::FILTER_FIELD_EVENTS,
+        |p| {
+            let mut field = FilterField::new();
+
+            for name in filter_field::PROPERTY_NAMES {
+                if let Some(value) = p.get(name) {
+                    field.set_property(name, value)?;
+                }
+            }
+
+            Ok(Box::new(field))
+        },
     );
     registry.register_with_events("extra.icon_grid", icon_grid::ICON_GRID_EVENTS, |p| {
         let items: Vec<IconItem> = p

@@ -170,6 +170,7 @@ fn register_adds_every_extra_widget() {
             "extra.drag_value",
             "extra.drawer",
             "extra.editable_list",
+            "extra.filter_field",
             "extra.font_button",
             "extra.font_chooser",
             "extra.icon_grid",

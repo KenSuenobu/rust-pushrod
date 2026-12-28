@@ -47,6 +47,7 @@ use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
+use pushrod_extra_widgets::filter_field::FilterField;
 use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
@@ -85,7 +86,7 @@ use pushrod_widgets::text::Text;
 use pushrod_widgets::text_field::TextField;
 
 /// The test window's size: tall enough that both popovers open below their buttons.
-const WINDOW: (u32, u32) = (1180, 1400);
+const WINDOW: (u32, u32) = (1180, 1440);
 
 /// Builds the extra showcase and lets it open its first page.
 fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
@@ -2111,6 +2112,49 @@ fn the_data_grid_page_edits_a_cell_refuses_a_quantity_and_adds_a_row() {
 
     assert_eq!(text(&mut engine, status), "Deleted: 3 rows left");
     assert!(log(&state).iter().any(|line| line.contains("RowsDeleted")));
+}
+
+#[test]
+fn the_filter_field_page_filters_the_tree_and_reports_the_matches() {
+    let (mut engine, mut state) = start_on("Filter Field");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let fields: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<FilterField>(id).is_some())
+        .collect();
+    let trees: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<TreeView>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(fields.len(), 2);
+    assert_eq!(trees.len(), 1);
+
+    let part = engine
+        .widgets()
+        .get_as::<FilterField>(fields[0])
+        .unwrap()
+        .field()
+        .unwrap();
+
+    engine.widgets().set_focus(part);
+    engine.dispatch(InputEvent::Text("q4".into()), &mut state);
+    settle(&mut engine, &mut state);
+
+    let tree = engine.widgets().get_as::<TreeView>(trees[0]).unwrap();
+
+    // Documents, Reports, and q4.txt.
+    assert_eq!(tree.shown_items(), [0, 3, 5]);
+    assert_eq!(text(&mut engine, status), "\"q4\": 1 match");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("FilterChanged"))
+    );
 }
 
 #[test]
