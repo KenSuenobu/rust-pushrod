@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Icon, name, version, copyright, and website
-- [ ] Credits and license pages
-- [ ] Values from Cargo metadata
-- [ ] Registered as `extra.about_dialog` with a page in the Pushrod Showcase (1.2)
+- [x] Icon, name, version, copyright, and website
+- [x] Credits and license pages
+- [x] Values from Cargo metadata
+- [x] Registered as `extra.about_dialog` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

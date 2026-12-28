@@ -154,6 +154,7 @@ fn register_adds_every_extra_widget() {
     assert_eq!(
         names(&registry),
         vec![
+            "extra.about_dialog",
             "extra.accordion",
             "extra.breadcrumb_bar",
             "extra.calendar",

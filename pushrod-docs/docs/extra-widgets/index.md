@@ -115,7 +115,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Task dialog (alert with details and options)](task-dialog.md) | An alert with a main instruction, expandable details, a "don't ask again" box, and command choices. Done. | first release |
 | [Wizard (step-by-step assistant)](wizard.md) | Pages shown one at a time with Back, Next, and Finish, and a list of steps. Done. | later |
 | [Settings dialog](settings-dialog.md) | A sidebar of categories, a page per category, and OK, Cancel, and Apply. Done. | later |
-| [About dialog](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/about-dialog.md) | The application's icon, name, version, copyright, website, and credits and license pages. | later |
+| [About dialog](about-dialog.md) | The application's icon, name, version, copyright, website, and credits and license pages. Done. | later |
 | [Find and replace bar](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/find-bar.md) | A bar with find and replace fields, match options, a match count, and next and previous. | later |
 | [Keyboard shortcuts editor](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcuts-editor.md) | A filterable table of actions and their shortcuts, edited with the shortcut field. | later |
 | [Command palette](command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. Done. | first release |

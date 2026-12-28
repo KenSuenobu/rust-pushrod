@@ -48,6 +48,7 @@
 //!
 //! | Widget | Type name | Module |
 //! |---|---|---|
+//! | [`AboutDialog`] | `extra.about_dialog` | [`about_dialog`] |
 //! | [`Accordion`] | `extra.accordion` | [`accordion`] |
 //! | [`BreadcrumbBar`] | `extra.breadcrumb_bar` | [`breadcrumb_bar`] |
 //! | [`Calendar`] | `extra.calendar` | [`calendar`] |
@@ -117,6 +118,7 @@
 // can never be allowed here.
 #![forbid(unsafe_code)]
 
+pub mod about_dialog;
 pub mod accordion;
 pub mod breadcrumb_bar;
 pub mod calendar;
@@ -169,6 +171,7 @@ pub mod tool_palette;
 pub mod tree_view;
 pub mod wizard;
 
+pub use about_dialog::AboutDialog;
 pub use accordion::Accordion;
 pub use breadcrumb_bar::BreadcrumbBar;
 pub use calendar::Calendar;
@@ -251,6 +254,7 @@ use tree_view::VecTree;
 ///
 /// | Type name | Built from | Properties |
 /// |---|---|---|
+/// | `extra.about_dialog` | [`AboutDialog::new`]; the application opens it with `Ui::open_modal` | `name` (text, default `Application`), `version` (text), `copyright` (text), `website` (text), `credits` (text), `license` (text), `icon` (text, an image path; none by default) |
 /// | `extra.accordion` | [`Accordion::new`]; the application adds each section's controls | `sections` (text, one title per line), `multiple` (bool, default `false`), `open` (int, the open section, -1 for none, default 0) |
 /// | `extra.breadcrumb_bar` | [`BreadcrumbBar::new`] | `segments` (text, one segment per line, outermost first) |
 /// | `extra.calendar` | [`Calendar::new`] | `mode` (text: `single` or `range`; default `single`), `first_weekday` (text such as `monday`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `start` and `end` (text, the first and last selected date; none by default), `month` (text, any date in the month shown; the current month by default), `marks` (text, one date per line) |
@@ -984,6 +988,7 @@ pub fn register(registry: &mut WidgetRegistry) {
         settings_dialog::SETTINGS_DIALOG_EVENTS,
         settings_dialog_from,
     );
+    registry.register("extra.about_dialog", about_dialog_from);
     registry.register_with_events("extra.wizard", wizard::WIZARD_EVENTS, wizard_from);
 }
 
@@ -1004,6 +1009,23 @@ fn settings_dialog_from(p: &Properties) -> Result<Box<dyn Widget>, Error> {
         .title(p.get_text("title").unwrap_or("Settings"))
         .layout(layout)
         .search(p.get_bool("search").unwrap_or(true));
+
+    Ok(Box::new(dialog))
+}
+
+/// Builds the About dialog a form describes.
+fn about_dialog_from(p: &Properties) -> Result<Box<dyn Widget>, Error> {
+    let text = |key| p.get_text(key).unwrap_or_default();
+    let mut dialog = AboutDialog::new(p.get_text("name").unwrap_or("Application"))
+        .version(text("version"))
+        .copyright(text("copyright"))
+        .website(text("website"))
+        .credits(text("credits"))
+        .license(text("license"));
+
+    if let Some(icon) = p.get_text("icon").filter(|icon| !icon.is_empty()) {
+        dialog = dialog.icon(icon);
+    }
 
     Ok(Box::new(dialog))
 }
