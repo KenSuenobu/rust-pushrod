@@ -141,7 +141,7 @@
 //! assert_eq!((first.day(), last.day()), (22, 28));
 //! ```
 
-mod layout;
+pub(crate) mod layout;
 
 use std::cell::RefCell;
 use std::rc::Rc;

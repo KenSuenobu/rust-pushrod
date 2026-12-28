@@ -75,10 +75,12 @@ pub mod stepper;
 pub mod task_dialog;
 pub mod terminal_view;
 pub mod time_field;
+pub mod timeline;
 pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
 pub mod tree_view;
+pub mod waveform;
 pub mod wizard;
 
 use pushrod::geometry::Size;
@@ -158,7 +160,9 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(help_view::HelpViewPage);
     registry.register(rich_text_editor::RichTextEditorPage);
     registry.register(scheduler::SchedulerPage);
+    registry.register(timeline::TimelinePage);
     registry.register(node_graph::NodeGraphPage);
+    registry.register(waveform::WaveformPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

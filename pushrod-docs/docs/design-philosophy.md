@@ -233,11 +233,13 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Stepper (up and down arrows)](./extra-widgets/stepper.md) | Shipped | macOS NSStepper, the Mac OS 8 little arrows control, Win32 up-down control, Delphi TUpDown. |
 | [Task dialog (alert with details and options)](./extra-widgets/task-dialog.md) | Shipped | Windows task dialogs and command links, Qt QMessageBox detailed text and check box, macOS NSAlert suppression and accessory views, GEM form_alert. |
 | [Terminal view (cell grid, cursor, selection, scrollback)](./extra-widgets/terminal-view.md) | Shipped | xterm, the DEC VT100 and VT220 terminals, Alacritty, GNOME Terminal (VTE), Windows Terminal, macOS Terminal. |
+| [Timeline and Gantt chart](./extra-widgets/timeline.md) | Shipped | the Gantt Chart view of Microsoft Project, GanttProject, KDE's Calligra Plan (KPlato), OmniPlan, and Frappe Gantt. |
 | [Time field and date-time field](./extra-widgets/time-field.md) | Shipped | Qt QTimeEdit and QDateTimeEdit, KDE KTimeComboBox and KDateTimeEdit, macOS textual NSDatePicker, the Mac OS 8 clock control, Delphi TTimePicker. |
 | [Toast notifications](./extra-widgets/toasts.md) | Shipped | Android snackbars, Windows and macOS in-app notifications, web toast libraries. |
 | [Token field (tags in a field)](extra-widgets/token-field.md) | Shipped | macOS NSTokenField, tag modes of Ant Design's Select and Material's Autocomplete, Fluent's tag picker, Flutter's input chips. |
 | [Tool palette (grid of tool buttons)](./extra-widgets/tool-palette.md) | Shipped | Delphi's component palette, AmigaOS palette.gadget and ReAction speedbar, NeXTSTEP NSMatrix, paint-program tool boxes (GEM paint programs, MacPaint), Win32 toolbars in check-group mode. |
 | [Tree view (outline)](./extra-widgets/tree-view.md) | Shipped | Qt QTreeView, GTK tree views, macOS NSOutlineView, KDE, Motif XmContainer (outline mode), AmigaOS hierarchical listbrowser, Win32 tree view. |
+| [Waveform view and transport bar](./extra-widgets/waveform.md) | Shipped | the waveform views of Audacity, Ardour, Adobe Audition, and Apple's Logic Pro and GarageBand, and the transport controls of media players and tape decks. |
 | [Wizard (step-by-step assistant)](./extra-widgets/wizard.md) | Shipped | GTK GtkAssistant, Qt QWizard, KDE KAssistantDialog, Windows wizards, Mac OS X setup assistants. |
 
 ## Checking a proposal

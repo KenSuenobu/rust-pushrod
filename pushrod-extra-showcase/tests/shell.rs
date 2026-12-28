@@ -89,10 +89,12 @@ use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
 use pushrod_extra_widgets::terminal_view::{CursorStyle, TerminalView};
 use pushrod_extra_widgets::time_field::TimeField;
+use pushrod_extra_widgets::timeline::Timeline;
 use pushrod_extra_widgets::toasts::ToastHost;
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_extra_widgets::tree_view::TreeView;
+use pushrod_extra_widgets::waveform::Waveform;
 use pushrod_extra_widgets::wizard::Wizard;
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
@@ -4404,4 +4406,125 @@ fn the_node_graph_page_wires_only_compatible_ports_undoes_and_loads_500_nodes() 
 
     assert_eq!(wires(&mut engine).len(), 4);
     assert_eq!(text(&mut engine, status), "Nothing changed yet.");
+}
+
+#[test]
+fn the_timeline_page_moves_a_bar_by_dragging() {
+    let (mut engine, mut state) = start_on("Timeline");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let timeline = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Timeline>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let origin = engine.widgets().absolute_origin(timeline);
+    let bounds = |engine: &mut Engine<ShowcaseState>, item| {
+        engine
+            .widgets()
+            .get_as::<Timeline>(timeline)
+            .unwrap()
+            .item_bounds(item)
+            .unwrap()
+    };
+    // Design, item 2, from November 9 to 18, at 10 pixels a day.
+    let design = bounds(&mut engine, 2);
+    let from = point(
+        origin.x + design.x + design.w as i32 / 2,
+        origin.y + design.y + 7,
+    );
+
+    assert_eq!(text(&mut engine, status), "Nothing changed yet.");
+
+    // Two days to the right.
+    drag(&mut engine, &mut state, from, point(from.x + 20, from.y));
+
+    assert_eq!(
+        text(&mut engine, status),
+        "Moved: Design, 2026-11-11 00:00 to 2026-11-20 00:00"
+    );
+    assert_eq!(bounds(&mut engine, 2).x, design.x + 20);
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("TimelineChanged") && line.contains("Moved"))
+    );
+}
+
+#[test]
+fn the_waveform_page_selects_by_dragging_and_plays() {
+    let (mut engine, mut state) = start_on("Waveform");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let waveform = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<Waveform>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+    let origin = engine.widgets().absolute_origin(waveform);
+    let selection = |engine: &mut Engine<ShowcaseState>| {
+        engine
+            .widgets()
+            .get_as::<Waveform>(waveform)
+            .unwrap()
+            .get_selection()
+    };
+
+    // As in the mockup: twenty seconds, two markers, and 6 to 9 seconds selected.
+    {
+        let shown = engine.widgets().get_as::<Waveform>(waveform).unwrap();
+
+        assert_eq!(shown.duration(), 20.0);
+        assert_eq!(shown.channel_count(), 2);
+        assert_eq!(shown.get_markers(), [4.0, 12.0]);
+    }
+    assert_eq!(selection(&mut engine), Some((6.0, 9.0)));
+    assert_eq!(text(&mut engine, status), "Selected 6.000 s to 9.000 s.");
+
+    // Drag across the first lane, from about 2 seconds to about 4.
+    drag(
+        &mut engine,
+        &mut state,
+        point(origin.x + 61, origin.y + 60),
+        point(origin.x + 121, origin.y + 60),
+    );
+
+    let (start, end) = selection(&mut engine).unwrap();
+
+    assert!((1.9..2.1).contains(&start) && (3.9..4.1).contains(&end));
+    assert_eq!(
+        text(&mut engine, status),
+        format!("Selected {start:.3} s to {end:.3} s.")
+    );
+
+    // The Play button, at the left of the transport bar.
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 21, origin.y + 225),
+    );
+
+    assert!(
+        engine
+            .widgets()
+            .get_as::<Waveform>(waveform)
+            .unwrap()
+            .is_playing()
+    );
+    assert_eq!(
+        text(&mut engine, status),
+        format!("Playing at {start:.3} s.")
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("TransportChanged") && line.contains("Play"))
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("WaveformChanged") && line.contains("Selected"))
+    );
 }

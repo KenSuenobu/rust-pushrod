@@ -93,12 +93,14 @@ use pushrod_extra_widgets::shortcut_field::ShortcutChanged;
 use pushrod_extra_widgets::shortcuts_editor::ShortcutsChanged;
 use pushrod_extra_widgets::sidebar::SelectionChanged;
 use pushrod_extra_widgets::terminal_view::TextCopied;
+use pushrod_extra_widgets::timeline::TimelineChanged;
 use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
 use pushrod_extra_widgets::token_field::TokensChanged;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
 use pushrod_extra_widgets::tree_view::{
     ItemActivated, ItemCollapsed, ItemExpanded, ItemMoved, TreeColumnResized, TreeSorted,
 };
+use pushrod_extra_widgets::waveform::{TransportChanged, WaveformChanged};
 use pushrod_extra_widgets::wizard::PageChanged as WizardPageChanged;
 use pushrod_showcase::event_log::{self, Described};
 use pushrod_showcase::registry::Registry;
@@ -599,6 +601,29 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
             "view: {:?}, first: {}, last: {}",
             shown.view, shown.first, shown.last
         );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TimelineChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("TimelineChanged", changed.id, None);
+
+        entry.payload = format!(
+            "change: {:?}, item: {} {:?}",
+            changed.change,
+            changed.item.id(),
+            changed.item.name()
+        );
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<WaveformChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("WaveformChanged", changed.id, None);
+
+        entry.payload = format!("change: {:?}", changed.change);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TransportChanged, _>(|state, ui, _source, changed| {
+        let mut entry = logged("TransportChanged", changed.id, None);
+
+        entry.payload = format!("action: {:?}, at: {}", changed.action, changed.at);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<RowsCleared, _>(|state, ui, _source, cleared| {

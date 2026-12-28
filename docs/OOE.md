@@ -666,9 +666,9 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 344 | ✅ [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | 7.6 · `extra-widgets` | Y | L | Help and Markdown view |
 | 345 | ✅ [#781](https://github.com/KenSuenobu/rust-pushrod/issues/781) | 7.7 · `extra-widgets` | Y | XL | Rich text editor |
 | 346 | ✅ [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | 7.8 · `extra-widgets` | Y | XL | Scheduler (day, week, month) |
-| 347 | ⬜ [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | 7.9 · `extra-widgets` | Y | L | Timeline and Gantt chart |
+| 347 | ✅ [#783](https://github.com/KenSuenobu/rust-pushrod/issues/783) | 7.9 · `extra-widgets` | Y | L | Timeline and Gantt chart |
 | 348 | ✅ [#784](https://github.com/KenSuenobu/rust-pushrod/issues/784) | 7.10 · `extra-widgets` | Y | L | Node graph editor |
-| 349 | ⬜ [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | 7.11 · `extra-widgets` | Y | L | Waveform view and transport bar |
+| 349 | ✅ [#785](https://github.com/KenSuenobu/rust-pushrod/issues/785) | 7.11 · `extra-widgets` | Y | L | Waveform view and transport bar |
 | 350 | ⬜ [#786](https://github.com/KenSuenobu/rust-pushrod/issues/786) | 7.12 · `extra-widgets` | Y | M | On-screen keyboard and numeric keypad |
 | 351 | ⬜ [#787](https://github.com/KenSuenobu/rust-pushrod/issues/787) | 7.13 · `extra-widgets` | Y | S | Gauge: a read-only style of the dial |
 
@@ -6212,8 +6212,8 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] Bars, milestones and arrows draw correctly at every zoom level
-- [ ] Dragging moves and resizes when enabled
+- [x] Bars, milestones and arrows draw correctly at every zoom level
+- [x] Dragging moves and resizes when enabled
 
 ### Step 348: Node graph editor
 
@@ -6243,9 +6243,9 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] A one-hour file zooms from overview to samples smoothly
-- [ ] Selection and markers report times
-- [ ] The example plays the selection
+- [x] A one-hour file zooms from overview to samples smoothly
+- [x] Selection and markers report times
+- [x] The example plays the selection
 
 ### Step 350: On-screen keyboard and numeric keypad
 

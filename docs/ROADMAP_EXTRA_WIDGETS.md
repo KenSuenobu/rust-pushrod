@@ -2571,6 +2571,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#783). `pushrod-extra-widgets/src/timeline.rs`, with the time arithmetic and the axis's units in `timeline/axis.rs`. `Timeline::new().items(..)` shows rows of `TimelineItem`s it holds: tasks (`TimelineItem::task(id, name, start, end)`, a bar that fills from its start with `progress`) and milestones (`TimelineItem::milestone(id, name, at)`, a diamond), with an arrow from the end of each item named by `after(id)` to the start of the one that waits for it, going around between the rows when the start is before the end. The list of names at the left and the chart share the `"rows"` scroll bar; the `"time"` scroll bar, Shift+wheel, Left, and Right scroll the time. The axis has two bands, from days over hours to decades over years, at `TimelineZoom::Hours`, `Days` (the default), `Weeks`, `Months`, or `Years`; Ctrl+wheel, `+`, and `-` zoom around the time under the pointer. A line marks the time now (`now(date, time)` fixes it). When `editable` (off by default), dragging a bar or a milestone moves it and dragging a bar's edge resizes it, by 15 minutes at hours and by days otherwise, and posts `TimelineChanged` (`Moved`, `Resized`); selecting a row emits `SelectionChanged`. Registered as `extra.timeline` (`zoom`, `editable`, `list_width`; no rows until `set_items`). Mockup: `docs/mockups/xw-7.9-1.png`. Showcase: the Timeline page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/timeline.rs`, the modules' unit tests, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/timeline.md`, `docs/extra-widgets/timeline.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.10 ([#784](https://github.com/KenSuenobu/rust-pushrod/issues/784)): Node graph editor
@@ -2618,6 +2620,8 @@ flowchart LR
 **Parallelism / Dependencies.** Parallelizable. None.
 
 **Technical Stack.** Rust, Pushrod
+
+**Status:** done (#785). `pushrod-extra-widgets/src/waveform.rs`, with the peak cache in `waveform/peaks.rs`. `Waveform::new().audio(rate, channels)` draws a lane for each channel (mono or stereo) from a cache of the smallest and largest sample of every block of 64, 128, ... frames, so an hour draws as quickly as a second; it zooms from the whole recording to 32 pixels a sample (Ctrl+wheel, `+`, `-`, `0`, `set_frames_per_pixel`) and scrolls with the `"time"` scroll bar. Dragging selects (`get_selection`, `selected_frames`), `M` adds a numbered marker at the playhead and its flag drags it, and clicking moves the playhead; each posts `WaveformChanged` with times in seconds. The transport bar has Play and Pause, Stop, Loop, and the time; `play()` moves the playhead in real time through the selection, around again when looping, and the buttons, Space, `L`, and reaching the end post `TransportChanged`. Registered as `extra.waveform` (`looping`; no audio until `set_audio`). The example `pushrod-extra-showcase/examples/waveform_player.rs` plays the selection through SDL audio. Mockup: `docs/mockups/xw-7.11-1.png`. Showcase: the Waveform page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/waveform.rs`, the modules' unit tests, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/waveform.md`, `docs/extra-widgets/waveform.md`.
 
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
