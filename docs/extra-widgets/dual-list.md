@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Move items by buttons, double-click, and drag
-- [ ] Order the chosen list
-- [ ] Buttons disabled when not applicable
-- [ ] Registered as `extra.dual_list` with a page in the Pushrod Showcase (1.2)
+- [x] Move items by buttons, double-click, and drag
+- [x] Order the chosen list
+- [x] Buttons disabled when not applicable
+- [x] Registered as `extra.dual_list` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

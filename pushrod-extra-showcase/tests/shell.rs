@@ -46,6 +46,7 @@ use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
+use pushrod_extra_widgets::dual_list::DualList;
 use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::filter_field::FilterField;
 use pushrod_extra_widgets::font_chooser::FontButton;
@@ -2154,6 +2155,41 @@ fn the_filter_field_page_filters_the_tree_and_reports_the_matches() {
         log(&state)
             .iter()
             .any(|line| line.contains("FilterChanged"))
+    );
+}
+
+#[test]
+fn the_dual_list_page_moves_an_item_across_and_reports_the_chosen_items() {
+    let (mut engine, mut state) = start_on("Dual List");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let lists: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<DualList>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(lists.len(), 2);
+
+    // The mockup's second row, Type, then the `>` button.
+    let origin = engine.widgets().absolute_origin(lists[0]);
+
+    click_at(&mut engine, &mut state, point(origin.x + 90, origin.y + 47));
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 196, origin.y + 41),
+    );
+
+    let columns = engine.widgets().get_as::<DualList>(lists[0]).unwrap();
+
+    assert_eq!(columns.chosen(), ["Name", "Modified", "Type"]);
+    assert_eq!(text(&mut engine, status), "Chosen: Name, Modified, Type");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ChosenChanged"))
     );
 }
 

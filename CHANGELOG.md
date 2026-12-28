@@ -22,6 +22,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#275] `pushrod-extra-widgets` has an `IconGrid`: a scrolling grid of icons [kenji]
 - [#276] `pushrod-extra-widgets` has a `DataGrid`: a table edited in place [kenji]
 - [#277] `pushrod-extra-widgets` has a `FilterField`: a search box that filters a list, table, or tree [kenji]
+- [#278] `pushrod-extra-widgets` has a `DualList`: available and chosen lists with buttons to move and order items [kenji]
 
 ## [1.1.3] - 2026-12-27
 

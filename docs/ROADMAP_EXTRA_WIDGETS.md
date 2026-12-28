@@ -1420,6 +1420,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/dual-list.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#278). `pushrod-extra-widgets/src/dual_list.rs`: `DualList::new(available, chosen)` with `.at`, `.size`, `.filters`, `.available_label`, and `.chosen_label`, `available` and `chosen` to read the items and `set_items` to replace them; two `ListView`s (the available list's selection, and the chosen list's), `>`, `>>`, `<`, and `<<` buttons between them, and up and down beside the chosen list, each disabled when it has nothing to do; double-click or Return moves the row with the cursor across; a drag (the core's drag and drop) moves the selected rows to the other list, or orders them where they land in the chosen list; with `.filters(true)` each list has a `FilterField`, and `>>` and `<<` move only the rows that show. Emits `ChosenChanged { id }` (`on_chosen_change`, `DualListCallbacks`); registered as `extra.dual_list` (`available`, `chosen`, `available_label`, `chosen_label`, `filters`). Not done: a line showing where a dragged row will land. Showcase: the Dual List page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/dual_list.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/dual-list.md`.
+
 ### 4.9: Breadcrumb bar (path control)
 
 *Issue [#256](https://github.com/KenSuenobu/rust-pushrod/issues/256)* · *Extra widgets 1: crate and Chassis widgets*
