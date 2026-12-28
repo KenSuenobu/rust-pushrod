@@ -59,6 +59,7 @@ pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
 pub mod record_navigator;
+pub mod rich_text_editor;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
@@ -154,6 +155,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(diff_view::DiffViewPage);
     registry.register(record_navigator::RecordNavigatorPage);
     registry.register(help_view::HelpViewPage);
+    registry.register(rich_text_editor::RichTextEditorPage);
     registry.register(scheduler::SchedulerPage);
 }
 

@@ -125,19 +125,19 @@ pub const CODE_BORDER: Color = Color::RGB(200, 200, 200);
 pub const RULE_COLOR: Color = Color::RGB(160, 160, 160);
 
 /// The width of the frame around the view, in pixels.
-const FRAME: u32 = 1;
+pub(crate) const FRAME: u32 = 1;
 
 /// The space between two blocks, in pixels.
-const BLOCK_GAP: u32 = 8;
+pub(crate) const BLOCK_GAP: u32 = 8;
 
 /// The space between two list items, in pixels.
-const ITEM_GAP: u32 = 2;
+pub(crate) const ITEM_GAP: u32 = 2;
 
 /// The height a horizontal rule takes, in pixels; the line is drawn in its middle.
-const RULE_HEIGHT: u32 = 12;
+pub(crate) const RULE_HEIGHT: u32 = 12;
 
 /// How many body lines one wheel step scrolls.
-const WHEEL_LINES: f32 = 3.0;
+pub(crate) const WHEEL_LINES: f32 = 3.0;
 
 /// The size of a view made by a constructor, before the application sizes it.
 const DEFAULT_SIZE: Size = Size { w: 400, h: 240 };

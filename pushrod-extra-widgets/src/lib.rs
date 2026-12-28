@@ -96,6 +96,7 @@
 //! | [`Rating`] | `extra.rating` | [`rating`] |
 //! | [`RecentFiles`] | `extra.recent_files_menu` | [`recent_files_menu`] |
 //! | [`RecordNavigator`] | `extra.record_navigator` | [`record_navigator`] |
+//! | [`RichTextEditor`] | `extra.rich_text_editor` | [`rich_text_editor`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`RuleEditor`] | `extra.rule_editor` | [`rule_editor`] |
 //! | [`Ruler`] | `extra.ruler` | [`ruler`] |
@@ -174,6 +175,7 @@ pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
 pub mod record_navigator;
+pub mod rich_text_editor;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
@@ -238,6 +240,7 @@ pub use range_slider::RangeSlider;
 pub use rating::Rating;
 pub use recent_files_menu::RecentFiles;
 pub use record_navigator::RecordNavigator;
+pub use rich_text_editor::RichTextEditor;
 pub use rich_text_view::RichTextView;
 pub use rule_editor::RuleEditor;
 pub use ruler::{Ruler, RulerOrientation, RulerUnit};
@@ -336,6 +339,7 @@ use tree_view::VecTree;
 /// | `extra.rating` | [`Rating::new`] | `max` (int 1 to 100, default 5), `half_steps` (bool, default `false`), `value` (float, default 0), `read_only` (bool, default `false`) |
 /// | `extra.recent_files_menu` | [`RecentFiles::new`]; the application attaches it to a submenu | `max` (int, default 10), `application` (text, the name the list is saved under; none by default, so it is not saved) |
 /// | `extra.record_navigator` | [`RecordNavigator::new`] over a source that allows nothing, so every button is disabled; the application builds the bar with its own source instead | none besides the core properties |
+/// | `extra.rich_text_editor` | [`RichTextEditor::markdown`] | `markdown` (text, the document), `read_only` (bool, default `false`) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.rule_editor` | [`RuleEditor::new`] | `fields` (text, one field per line: `Name: kind`, the kind `text`, `number`, `date`, or `choice` followed by its options separated by commas; none by default), `groups` (bool, default `false`) |
 /// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
@@ -1117,6 +1121,18 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(Box::new(view))
     });
+    registry.register_with_events(
+        "extra.rich_text_editor",
+        rich_text_editor::RICH_TEXT_EDITOR_EVENTS,
+        |p| {
+            let markdown = p.get_text("markdown").unwrap_or_default();
+
+            Ok(Box::new(
+                RichTextEditor::markdown(markdown)
+                    .read_only(p.get_bool("read_only").unwrap_or(false)),
+            ))
+        },
+    );
     registry.register_with_events(
         "extra.rich_text_view",
         rich_text_view::RICH_TEXT_VIEW_EVENTS,

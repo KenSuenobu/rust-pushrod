@@ -1858,6 +1858,64 @@ def help_view():
             ("4. Find: every match marked, the current one inverted, Return goes to the next", found, None)]
 
 
+RTE_LINK = (50, 80, 160)
+RTE_BAR = ("Bold", "Italic", "Underline", "Heading", "Bullets", "Numbers", "Link", "Undo", "Redo")
+
+def _rte_bar(c, x, y, pressed=None):
+    """The application's own buttons above the editor: the editor has no toolbar of its own."""
+    for n, name in enumerate(RTE_BAR):
+        w = 64; bx = x + (n % 5) * (w + 4); by = y + (n // 5) * 28; p = name == pressed
+        c.rect(bx, by, w, 24, fill=BLACK if p else WHITE); c.ctext(bx, by, w, 24, name, WHITE if p else BLACK, 12)
+        if p: c.pointer(bx + 40, by + 14)
+
+def _rte(c, x, y, w, h, paragraphs, caret=None):
+    """The editor: a white frame of paragraphs. A paragraph is (kind, pieces), kind one of "h", "p",
+    "*", or a number; a piece is (text, marks), marks a string of b (bold), u (underline), l (link),
+    and s (selected). `caret` is (paragraph, characters before it)."""
+    c.rect(x, y, w, h, fill=WHITE); ty = y + 8
+    for n, (kind, pieces) in enumerate(paragraphs):
+        size = 19 if kind == "h" else 13; row = 30 if kind == "h" else 22; tx = x + 10
+        if kind == "*": c.ellipse(tx + 6, ty + 8, 5, 5, fill=BLACK, outline=None); tx += 20
+        elif isinstance(kind, int): c.text(tx + 2, ty, f"{kind}.", BLACK, 13); tx += 20
+        left = tx; plain = "".join(t for t, _ in pieces)
+        for text, marks in pieces:
+            tw = c.tw(text, size); ink = RTE_LINK if "l" in marks else BLACK
+            if "s" in marks: c.rect(int(tx), ty, int(tw) + 1, row - 4, fill=BLACK, outline=None); ink = WHITE
+            c.text(tx, ty, text, ink, size)
+            if "b" in marks or kind == "h": c.text(tx + 0.6, ty, text, ink, size)
+            if "u" in marks or "l" in marks: c.line(tx, ty + size + 5, tx + tw, ty + size + 5, ink)
+            tx += tw
+        if caret and caret[0] == n: cx = left + c.tw(plain[:caret[1]], size); c.line(cx, ty + 1, cx, ty + row - 5)
+        ty += row
+    c.scrollbar(x + w - 16, y, h, True, 0.0, 1.0)
+
+RTE_NOTES = [("h", [("Meeting notes", "")]),
+             ("p", [("Bring the ", ""), ("signed forms", ""), (" and the ", ""), ("slides", "l"), (".", "")]),
+             ("p", [("Agenda", "")]), ("p", [("Budget", "")])]
+
+def _rte_with(changes):
+    """The notes, with some paragraphs replaced."""
+    return [changes.get(n, paragraph) for n, paragraph in enumerate(RTE_NOTES)]
+
+@xw("7.7")
+def rich_text_editor():
+    def frame(paragraphs, pressed=None, caret=None):
+        c = C(356, 196); _rte_bar(c, 10, 10, pressed); _rte(c, 10, 68, 336, 118, paragraphs, caret); return c
+    def forms(marks):
+        return ("p", [("Bring the ", ""), ("signed forms", marks), (" and the ", ""), ("slides", "l"), (".", "")])
+    items = {2: ("*", [("Agenda", "s")]), 3: ("*", [("Budget", "s")])}
+    plain = {2: ("p", [("Agenda", "s")]), 3: ("p", [("Budget", "s")])}
+    two = C(356, 196)
+    _rte(two, 10, 10, 336, 62, [forms("sb")]); two.text(12, 76, "Ctrl+C above, Ctrl+V below", DARK, 12)
+    _rte(two, 10, 98, 336, 88, [("p", [("Do not forget the ", ""), ("signed forms", "b")])], caret=(0, 30))
+    return [("1. Formatted text with a caret; the buttons above are the application's own", frame(RTE_NOTES, caret=(3, 6)), None),
+            ("2. Drag selects; Bold (or Ctrl+B) formats the selection", frame(_rte_with({1: forms("sb")}), "Bold"), "TextChanged"),
+            ("3. Bullets makes list items of the paragraphs selected", frame(_rte_with({1: forms("b"), **items}), "Bullets"), "TextChanged"),
+            ("4. Undo (or Ctrl+Z) takes the last change back", frame(_rte_with({1: forms("b"), **plain}), "Undo"), "TextChanged"),
+            ("5. Typing replaces the selection, in the style at the caret", frame(_rte_with({1: forms("b"), 2: ("p", [("Agenda and bud", "")]), 3: ("p", [("", "")])})[:3], caret=(2, 14)), "TextChanged"),
+            ("6. Copy and paste between two editors keeps the formatting", two, "TextChanged")]
+
+
 SC_W, SC_H = 540, 420                 # the scheduler: its size,
 SC_BAR, SC_GUT, SC_HEAD, SC_SB = 30, 48, 22, 16   # the toolbar, the hours' gutter, the day headings, the scroll bar,
 SC_HOUR, SC_CHIP, SC_MONTH_HEAD = 40, 15, 20      # an hour's height, a chip's pitch, the month's weekday headings
