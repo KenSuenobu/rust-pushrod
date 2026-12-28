@@ -117,7 +117,7 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Settings dialog](settings-dialog.md) | A sidebar of categories, a page per category, and OK, Cancel, and Apply. Done. | later |
 | [About dialog](about-dialog.md) | The application's icon, name, version, copyright, website, and credits and license pages. Done. | later |
 | [Find and replace bar](find-bar.md) | A bar with find and replace fields, match options, a match count, and next and previous. Done. | later |
-| [Keyboard shortcuts editor](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcuts-editor.md) | A filterable table of actions and their shortcuts, edited with the shortcut field. | later |
+| [Keyboard shortcuts editor](shortcuts-editor.md) | A filterable table of actions and their shortcuts, edited with the shortcut field. Done. | later |
 | [Command palette](command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. Done. | first release |
 | [Recent files menu](recent-files-menu.md) | An Open Recent submenu that remembers the last files, with Clear and missing-file handling. Done. | first release |
 | [Toast notifications](toasts.md) | Short-lived messages in a corner of the window, with an optional action such as Undo, that stack and clear themselves. Done. | first release |

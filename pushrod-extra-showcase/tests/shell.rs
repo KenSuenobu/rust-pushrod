@@ -24,6 +24,7 @@
 
 use std::time::{Duration, Instant};
 
+use pushrod::action::Shortcut;
 use pushrod::backend::headless::HeadlessBackend;
 use pushrod::composite::Composite;
 use pushrod::composite::TypedParts;
@@ -70,6 +71,7 @@ use pushrod_extra_widgets::rule_editor::RuleEditor;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::settings_dialog::SettingsDialog;
 use pushrod_extra_widgets::shortcut_field::ShortcutField;
+use pushrod_extra_widgets::shortcuts_editor::ShortcutsEditor;
 use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
@@ -2761,6 +2763,82 @@ fn the_find_bar_page_finds_steps_and_replaces_and_ctrl_f_reopens_it() {
     key(&mut engine, &mut state, Key::Char('f'), Modifiers::CTRL);
     assert!(!engine.widgets().get(bar).unwrap().is_hidden());
     assert_eq!(engine.widgets().focused(), Some(find));
+}
+
+#[test]
+fn the_shortcuts_editor_page_reassigns_a_used_shortcut_to_the_showcase_s_action() {
+    let (mut engine, mut state) = start_on("Shortcuts Editor");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let editor = children[1];
+    let status = children[2];
+
+    assert!(engine.widgets().get_as::<ShortcutsEditor>(editor).is_some());
+
+    let save_as = engine
+        .actions()
+        .iter()
+        .find(|a| a.label == "Save As…")
+        .unwrap()
+        .id;
+    let save_all = engine
+        .actions()
+        .iter()
+        .find(|a| a.label == "Save All")
+        .unwrap()
+        .id;
+    let combo = Shortcut::new(Key::Char('s'), Modifiers::CTRL | Modifiers::SHIFT);
+    let filter = engine.widgets().part(editor, "filter").unwrap();
+    let field = engine.widgets().part(filter, "field").unwrap();
+
+    engine.widgets().set_focus(field);
+    engine.dispatch(InputEvent::Text("save".into()), &mut state);
+    settle(&mut engine, &mut state);
+
+    // Save All, then Save As…: the Showcase's actions in the order they were added.
+    let table = engine.widgets().part(editor, "table").unwrap();
+    let origin = engine.widgets().absolute_origin(table);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 40, origin.y + 1 + 22 + 11 + 22),
+    );
+
+    let label = engine.widgets().part(editor, "shortcut_label").unwrap();
+
+    assert_eq!(text(&mut engine, label), "Shortcut for Save As…:");
+
+    let shortcut = engine.widgets().part(editor, "shortcut").unwrap();
+
+    click(&mut engine, &mut state, shortcut);
+    key(&mut engine, &mut state, Key::Char('s'), combo.modifiers);
+    engine.dispatch(
+        InputEvent::KeyUp {
+            key: Key::Char('s'),
+            modifiers: combo.modifiers,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    let reassign = engine.widgets().part(editor, "reassign").unwrap();
+
+    assert!(engine.widgets().get(reassign).unwrap().is_enabled());
+
+    click(&mut engine, &mut state, reassign);
+
+    assert_eq!(engine.action(save_as).unwrap().shortcut, Some(combo));
+    assert_eq!(engine.action(save_all).unwrap().shortcut, None);
+    assert_eq!(
+        text(&mut engine, status),
+        "ShortcutsChanged: 2 actions have new shortcuts"
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("ShortcutsChanged"))
+    );
 }
 
 /// Returns a part of the settings dialog that is open.

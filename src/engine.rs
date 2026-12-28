@@ -55,7 +55,7 @@
 //! ```
 
 use crate::accessibility::{AccessAction, AccessTree, AccessUpdate, Role};
-use crate::action::{Action, ActionGroupId, ActionId, Actions};
+use crate::action::{Action, ActionGroupId, ActionId, Actions, Shortcut};
 use crate::animation::{AnimationId, Easing};
 use crate::backend::{Backend, Waker};
 use crate::binding::{BindingBuilder, BindingId, Bindings};
@@ -657,6 +657,21 @@ impl<'a, S> Ui<'a, S> {
     /// `true` if the label changed.
     pub fn set_action_label(&mut self, id: ActionId, label: &str) -> bool {
         self.actions.set_label(self.widgets, id, label)
+    }
+
+    /// Changes an action's keyboard shortcut from a callback, such as when the user picks a new
+    /// one in a shortcuts editor.  See [`Engine::set_action_shortcut`].
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `shortcut` - The new shortcut, or `None` for none.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the shortcut changed.
+    pub fn set_action_shortcut(&mut self, id: ActionId, shortcut: Option<Shortcut>) -> bool {
+        self.actions.set_shortcut(self.widgets, id, shortcut)
     }
 
     /// Triggers an action as if a control or its shortcut had.  Queues
@@ -4129,6 +4144,39 @@ impl<S> Engine<S> {
     pub fn set_action_checked(&mut self, id: ActionId, checked: bool) -> bool {
         self.actions
             .set_checked(&mut self.widget_cache, id, checked)
+    }
+
+    /// Changes an action's keyboard shortcut: pressing the new one triggers the action, and the
+    /// old one no longer does.  Queues [`EngineEvent::ActionChanged`] when it changed.
+    ///
+    /// # Arguments
+    ///
+    /// * `id` - The action.
+    /// * `shortcut` - The new shortcut, or `None` for none.
+    ///
+    /// # Returns
+    ///
+    /// `true` if the shortcut changed; `false` if it was already that, or the action is unknown.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use pushrod::action::{Action, Shortcut};
+    /// use pushrod::engine::Engine;
+    /// use pushrod::geometry::size;
+    /// use pushrod::input::{Key, Modifiers};
+    ///
+    /// let mut engine: Engine<()> = Engine::new(size(320, 200), 30);
+    /// let save = engine.add_action(Action::new("Save"));
+    /// let f2 = Shortcut::new(Key::F(2), Modifiers::empty());
+    ///
+    /// assert!(engine.set_action_shortcut(save, Some(f2)));
+    /// assert_eq!(engine.action(save).unwrap().shortcut, Some(f2));
+    /// assert!(!engine.set_action_shortcut(save, Some(f2)));
+    /// ```
+    pub fn set_action_shortcut(&mut self, id: ActionId, shortcut: Option<Shortcut>) -> bool {
+        self.actions
+            .set_shortcut(&mut self.widget_cache, id, shortcut)
     }
 
     /// Triggers an action, as a bound control or its shortcut does.  Queues

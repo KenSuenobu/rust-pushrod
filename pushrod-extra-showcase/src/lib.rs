@@ -79,6 +79,7 @@ use pushrod_extra_widgets::ruler::{MarkerMoved, RulerCallbacks};
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
 use pushrod_extra_widgets::settings_dialog::{Applied, DefaultsRestored};
 use pushrod_extra_widgets::shortcut_field::ShortcutChanged;
+use pushrod_extra_widgets::shortcuts_editor::ShortcutsChanged;
 use pushrod_extra_widgets::sidebar::SelectionChanged;
 use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
 use pushrod_extra_widgets::token_field::TokensChanged;
@@ -475,6 +476,14 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
 
         entry.payload = format!("count: {}", replaced.count);
         event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<ShortcutsChanged, _>(|state, ui, _source, changed| {
+        event_log::record(
+            state,
+            ui,
+            logged("ShortcutsChanged", changed.id, None),
+            false,
+        );
     });
     engine.on_custom::<IconActivated, _>(|state, ui, _source, activated| {
         let mut entry = logged("IconActivated", activated.id, None);

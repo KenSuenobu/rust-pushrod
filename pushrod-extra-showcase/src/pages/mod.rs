@@ -58,6 +58,7 @@ pub mod ruler;
 pub mod segmented_control;
 pub mod settings_dialog;
 pub mod shortcut_field;
+pub mod shortcuts_editor;
 pub mod sidebar;
 pub mod sparkline;
 pub mod stepper;
@@ -133,6 +134,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(settings_dialog::SettingsDialogPage::default());
     registry.register(about_dialog::AboutDialogPage);
     registry.register(find_bar::FindBarPage);
+    registry.register(shortcuts_editor::ShortcutsEditorPage::default());
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }

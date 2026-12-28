@@ -2197,6 +2197,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/shortcuts-editor.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#286). `pushrod-extra-widgets/src/shortcuts_editor.rs`: `ShortcutsEditor::new(&actions)` with a filter field over a table of Category, Action, and Shortcut (the filter matches the action or the shortcut), a shortcut field for the selected action, and Reassign, Reset, and Reset All. A combination another action uses shows `Used by` and that action, and Reassign takes it; Reset takes the default back from an action that has it since. `category` and `default_shortcut` set the categories and what Reset puts back. Emits `ShortcutsChanged`; `on_shortcuts_change` applies the shortcuts to the actions first, through the new `Engine::set_action_shortcut` and `Ui::set_action_shortcut`. Registered as `extra.shortcuts_editor`. Showcase: the Shortcuts Editor page in `pushrod-extra-showcase`, which edits the Showcase's own actions. Tests: `pushrod-extra-widgets/tests/shortcuts_editor.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/shortcuts-editor.md`.
+
 ### 6.9: Command palette
 
 *Issue [#305](https://github.com/KenSuenobu/rust-pushrod/issues/305)* · *Extra widgets 1: crate and Chassis widgets*

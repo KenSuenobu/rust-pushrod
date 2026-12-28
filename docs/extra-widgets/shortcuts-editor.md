@@ -49,10 +49,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Filter by name or key combination
-- [ ] Conflict detection with reassign
-- [ ] Reset one or all
-- [ ] Registered as `extra.shortcuts_editor` with a page in the Pushrod Showcase (1.2)
+- [x] Filter by name or key combination
+- [x] Conflict detection with reassign
+- [x] Reset one or all
+- [x] Registered as `extra.shortcuts_editor` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

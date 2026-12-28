@@ -408,6 +408,16 @@ impl ShortcutField {
         self.conflicts = Some(Box::new(conflicts));
     }
 
+    /// Returns the combination the conflicts closure just rejected, while the field shows it with
+    /// "Used by" under it.  The shortcuts editor reads it to offer Reassign.
+    ///
+    /// # Returns
+    ///
+    /// The rejected combination, or `None` if there is none.
+    pub(crate) fn rejected(&self) -> Option<Shortcut> {
+        self.rejected.as_ref().map(|(combo, _)| *combo)
+    }
+
     /// Starts or stops recording, forgetting the modifiers held and any rejected combination.
     fn set_recording(&mut self, recording: bool) {
         self.recording = recording;
