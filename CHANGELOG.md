@@ -34,6 +34,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#474] `pushrod-extra-widgets` has a `Chart` and a `DonutChart`: line, bar, area, and donut charts [kenji]
 - [#476] `pushrod-extra-widgets` has a `DockLayout`: tabbed panes to move, group, float, and restore [kenji]
 - [#775] `pushrod-extra-widgets` has a `TerminalView`: a terminal grid [kenji]
+- [#777] `pushrod-extra-widgets` has an `ActivityList`: jobs with progress [kenji]
 
 ## [1.1.3] - 2026-12-27
 

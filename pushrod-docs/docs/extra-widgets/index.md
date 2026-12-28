@@ -129,3 +129,4 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | Widget | What it is | Release |
 |---|---|---|
 | [Terminal view (cell grid, cursor, selection, scrollback)](terminal-view.md) | The cell grid of a terminal: colors, attributes, cursor styles, selection, scrollback, and wide characters, fed by any emulator. Done. | later |
+| [Activity list (jobs with progress)](activity-list.md) | Rows of running jobs, each with progress, speed, time left, and pause, cancel and retry, driven by a model any thread updates. Done. | later |
