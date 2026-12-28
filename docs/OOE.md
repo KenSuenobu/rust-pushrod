@@ -655,7 +655,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 297 | ✅ [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283) | 6.5 · `extra-widgets` | ? | M | Settings dialog |
 | 298 | ✅ [#284](https://github.com/KenSuenobu/rust-pushrod/issues/284) | 6.6 · `extra-widgets` | ? | S | About dialog |
 | 299 | ✅ [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285) | 6.7 · `extra-widgets` | ? | M | Find and replace bar |
-| 300 | ⬜ [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | 6.8 · `extra-widgets` | ? | M | Keyboard shortcuts editor |
+| 300 | ✅ [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | 6.8 · `extra-widgets` | ? | M | Keyboard shortcuts editor |
 | 301 | ⬜ [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474) | 4.16 · `extra-widgets` | ? | XL | Charts: line, bar, area, and donut |
 | 302 | ⬜ [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | 5.5 · `extra-widgets` | ? | XL | Dock layout: tabbed panes that can be rearranged and pulled out |
 | 339 | ⬜ [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) | 7.1 · `extra-widgets` | N | L | Terminal view (cell grid, cursor, selection, scrollback) |
@@ -6024,9 +6024,9 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 
 **Show on video:**
 
-- [ ] Filter by name or key combination
-- [ ] Conflict detection with reassign
-- [ ] Reset one or all
+- [x] Filter by name or key combination
+- [x] Conflict detection with reassign
+- [x] Reset one or all
 
 ### Step 301: Charts
 

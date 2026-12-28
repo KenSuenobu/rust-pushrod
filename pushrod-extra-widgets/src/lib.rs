@@ -94,6 +94,7 @@
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`SettingsDialog`] | `extra.settings_dialog` | [`settings_dialog`] |
 //! | [`ShortcutField`] | `extra.shortcut_field` | [`shortcut_field`] |
+//! | [`ShortcutsEditor`] | `extra.shortcuts_editor` | [`shortcuts_editor`] |
 //! | [`Sidebar`] | `extra.sidebar` | [`sidebar`] |
 //! | [`Sparkline`] | `extra.sparkline` | [`sparkline`] |
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
@@ -162,6 +163,7 @@ pub mod ruler;
 pub mod segmented_control;
 pub mod settings_dialog;
 pub mod shortcut_field;
+pub mod shortcuts_editor;
 pub mod sidebar;
 pub mod sparkline;
 pub mod stepper;
@@ -216,6 +218,7 @@ pub use ruler::{Ruler, RulerOrientation, RulerUnit};
 pub use segmented_control::SegmentedControl;
 pub use settings_dialog::{SettingsDialog, SettingsLayout, SettingsOutcome, SettingsPage};
 pub use shortcut_field::ShortcutField;
+pub use shortcuts_editor::ShortcutsEditor;
 pub use sidebar::Sidebar;
 pub use sparkline::Sparkline;
 pub use stepper::Stepper;
@@ -303,6 +306,7 @@ use tree_view::VecTree;
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.settings_dialog` | [`SettingsDialog::new`] with an empty page for each category, to add controls to; the application opens it with `Ui::open_modal` and, for OK, calls [`SettingsDialog::apply_changes`] | `title` (text, default `Settings`), `pages` (text, one category per line), `layout` (text: `sidebar` or `tabs`; default `sidebar`), `search` (bool, default `true`) |
 /// | `extra.shortcut_field` | [`ShortcutField::new`]; the application sets what conflicts with [`ShortcutField::set_conflicts`] | `value` (text such as `Ctrl+Shift+S`; none by default) |
+/// | `extra.shortcuts_editor` | [`ShortcutsEditor::new`] with no actions; the application gives it them with [`ShortcutsEditor::set_actions`] | none besides the core properties |
 /// | `extra.sidebar` | [`Sidebar::new`]; bind its pages with [`Sidebar::stack`] | `items` (text, one row per line: `# Title` for a heading, otherwise the label, optionally followed by a tab and a count, then a tab and an icon), `selected` (int, default 0), `filter` (bool, default `false`) |
 /// | `extra.sparkline` | [`Sparkline::new`] | `values` (text, numbers separated by commas or spaces), `bars` (bool, default `false`), `min_max` (bool, default `false`), `reference` (float, none by default), `range` (text, the bottom and top of the scale; empty by default, to fit the values) |
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
@@ -612,6 +616,11 @@ pub fn register(registry: &mut WidgetRegistry) {
 
             Ok(field)
         },
+    );
+    registry.register_with_events(
+        "extra.shortcuts_editor",
+        shortcuts_editor::SHORTCUTS_EDITOR_EVENTS,
+        |_| Ok(Box::new(ShortcutsEditor::new(&Actions::default()))),
     );
     registry.register_with_events(
         "extra.new_password",

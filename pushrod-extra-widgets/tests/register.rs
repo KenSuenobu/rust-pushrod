@@ -200,6 +200,7 @@ fn register_adds_every_extra_widget() {
             "extra.segmented_control",
             "extra.settings_dialog",
             "extra.shortcut_field",
+            "extra.shortcuts_editor",
             "extra.sidebar",
             "extra.sparkline",
             "extra.split_button",

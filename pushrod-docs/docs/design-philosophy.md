@@ -219,7 +219,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Segmented control](./extra-widgets/segmented-control.md) | Shipped | macOS NSSegmentedControl, GTK linked button boxes and GtkStackSwitcher, Qt exclusive QButtonGroup of tool buttons, Delphi TButtonGroup. |
 | [Settings dialog](./extra-widgets/settings-dialog.md) | Shipped | KDE KPageDialog and KConfigDialog, libadwaita's preferences dialog, Windows property sheets, macOS Settings windows. |
 | [Shortcut field (key combination recorder)](./extra-widgets/shortcut-field.md) | Shipped | Qt QKeySequenceEdit, KDE KKeySequenceWidget, Win32 hotkey control, Delphi THotKey. |
-| [Keyboard shortcuts editor](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/shortcuts-editor.md) | Planned | KDE KShortcutsEditor, the Qt Creator and GTK keyboard shortcut settings, macOS keyboard shortcut preferences. |
+| [Keyboard shortcuts editor](./extra-widgets/shortcuts-editor.md) | Shipped | KDE KShortcutsEditor, the Qt Creator and GTK keyboard shortcut settings, macOS keyboard shortcut preferences. |
 | [Sidebar (navigation list)](./extra-widgets/sidebar.md) | Shipped | macOS source lists, GTK GtkStackSidebar, KDE KPageWidget's list mode, libadwaita's sidebar, Windows navigation panes. |
 | [Sparkline (word-sized trend line)](./extra-widgets/sparkline.md) | Shipped | Edward Tufte's sparklines, Excel sparklines. |
 | [Stepper (up and down arrows)](./extra-widgets/stepper.md) | Shipped | macOS NSStepper, the Mac OS 8 little arrows control, Win32 up-down control, Delphi TUpDown. |
