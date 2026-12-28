@@ -47,6 +47,7 @@ use pushrod_extra_widgets::calendar::{DateSelected, MonthChanged};
 use pushrod_extra_widgets::canvas_view::{ItemsMoved, ViewChanged};
 use pushrod_extra_widgets::character_picker::CharacterChosen;
 use pushrod_extra_widgets::color_picker::ColorChanged;
+use pushrod_extra_widgets::column_browser::{PathActivated, PathSelected};
 use pushrod_extra_widgets::command_palette::{
     CommandPalette, CommandPaletteCallbacks, CommandRun, PaletteClosed, SourceItem,
 };
@@ -382,6 +383,18 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("TreeColumnResized", resized.id, None);
 
         entry.payload = format!("column: {}, width: {}", resized.column, resized.width);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PathSelected, _>(|state, ui, _source, selected| {
+        let mut entry = logged("PathSelected", selected.id, None);
+
+        entry.payload = format!("path: {:?}", selected.path);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PathActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("PathActivated", activated.id, None);
+
+        entry.payload = format!("path: {:?}", activated.path);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<SiblingChosen, _>(|state, ui, _source, chosen| {

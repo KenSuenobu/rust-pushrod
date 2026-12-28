@@ -244,6 +244,7 @@ pub fn styled() -> Engine<()> {
 | `background` | `Option<Color>` | white | The background of an unselected row. |
 | `icon` | `Option<String>` | none | The path of an image drawn before the text, `ICON_SIZE` (16) pixels square. It is drawn inverted on a selected row, so black line art stays visible on the black selection. |
 | `indent` | `Option<u32>` | 4 px | The space before the icon (or the text, without one), for example to line rows up under a heading. |
+| `arrow` | `bool` | `false` | Draws a right-pointing triangle at the row's right edge, in the text color: the mark of a row that opens something, such as a folder in a [column browser](../extra-widgets/column-browser.md). Set it with `with_arrow()`. |
 
 A row with an icon starts its text six pixels after the icon. An image that cannot be loaded draws nothing, and the row still shows its text.
 

@@ -552,6 +552,67 @@ fn row_style_icon_is_drawn_before_the_text_and_inverted_when_selected() {
 }
 
 #[test]
+fn row_style_arrow_is_drawn_at_the_right_edge_in_the_text_color() {
+    let model = VecModel::new(["Users", "notes.txt"]);
+    let mut f = Fixture::new(
+        ListView::new(model)
+            .at(10, 10)
+            .size(200, 102)
+            .row_style(|row| {
+                if row == 0 {
+                    RowStyle::default().with_arrow()
+                } else {
+                    RowStyle::default()
+                }
+            }),
+    );
+    // The row is 198 pixels wide inside the frame: the arrow's 8 columns end 5 pixels short.
+    let is_arrow = |c: &PaintCall, color: Color| {
+        matches!(
+            c,
+            PaintCall::FillRect(r, ink) if r.w == 1 && (185..193).contains(&r.x) && *ink == color
+        )
+    };
+
+    let folder = paint_row(&mut f, 0);
+
+    assert_eq!(
+        folder.iter().filter(|c| is_arrow(c, Color::BLACK)).count(),
+        8
+    );
+    assert!(folder.iter().any(|c| matches!(
+        c,
+        PaintCall::Text(r, t, _) if t == "Users" && r.x + r.w as i32 <= 185
+    )));
+
+    let row = f.list().typed_parts().rows[0];
+
+    assert!(
+        f.engine
+            .widgets()
+            .get_as::<ListRow>(row)
+            .unwrap()
+            .has_arrow()
+    );
+
+    f.list().select(0);
+    f.frame();
+
+    assert_eq!(
+        paint_row(&mut f, 0)
+            .iter()
+            .filter(|c| is_arrow(c, Color::WHITE))
+            .count(),
+        8
+    );
+    assert!(
+        !paint_row(&mut f, 1)
+            .iter()
+            .any(|c| is_arrow(c, Color::BLACK))
+    );
+}
+
+#[test]
 fn rows_without_a_style_start_their_text_at_the_padding() {
     let mut f = Fixture::numbered(3, SelectionMode::Single);
 

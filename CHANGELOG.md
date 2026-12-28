@@ -15,6 +15,11 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 
 ## [Unreleased]
 
+### Added
+
+- [#45] `pushrod-extra-widgets` has a `ColumnBrowser`: columns of lists [kenji]
+- [#45] `RowStyle::with_arrow` marks a list row that opens something [kenji]
+
 ## [1.1.3] - 2026-12-27
 
 ### Added

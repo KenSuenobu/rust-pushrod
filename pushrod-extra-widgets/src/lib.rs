@@ -56,6 +56,7 @@
 //! | [`CheckList`] | `extra.check_list` | [`check_list`] |
 //! | [`ColorPicker`] | `extra.color_picker` | [`color_picker`] |
 //! | [`ColorWell`] | `extra.color_well` | [`color_picker`] |
+//! | [`ColumnBrowser`] | `extra.column_browser` | [`column_browser`] |
 //! | [`CommandPalette`] | `extra.command_palette` | [`command_palette`] |
 //! | [`DatePicker`] | `extra.date_picker` | [`date_picker`] |
 //! | [`DateTimeField`] | `extra.date_time_field` | [`time_field`] |
@@ -114,6 +115,7 @@ pub mod canvas_view;
 pub mod character_picker;
 pub mod check_list;
 pub mod color_picker;
+pub mod column_browser;
 pub mod command_palette;
 pub mod date_picker;
 pub mod dial;
@@ -156,6 +158,7 @@ pub use canvas_view::CanvasView;
 pub use character_picker::CharacterPicker;
 pub use check_list::CheckList;
 pub use color_picker::{ColorPicker, ColorWell};
+pub use column_browser::ColumnBrowser;
 pub use command_palette::CommandPalette;
 pub use date_picker::DatePicker;
 pub use dial::Dial;
@@ -227,6 +230,7 @@ use tree_view::VecTree;
 /// | `extra.check_list` | [`CheckList::new`] with a [`VecModel`] | `items` (text, one row per line), `header` (text; none by default) |
 /// | `extra.color_picker` | [`ColorPicker::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
 /// | `extra.color_well` | [`ColorWell::new`] | `model` (text: `rgb` or `hsv`; default `rgb`), `value` (color, default black) |
+/// | `extra.column_browser` | [`ColumnBrowser::new`] with a [`VecTree`] | `items` (text, one item per line, with a tab before it for each level), `column_width` (int, default 140) |
 /// | `extra.command_palette` | [`CommandPalette::new`] with no actions; it reads the application's actions each time it opens | `top` (int, default 0) |
 /// | `extra.date_picker` | [`DatePicker::new`] | `format` (text such as `dd.mm.yyyy`; the locale's by default), `min` and `max` (text, a date such as `2026-11-24`; none by default), `value` (text, a date; none by default) |
 /// | `extra.date_time_field` | [`DateTimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `2026-11-24 09:45`; default today at midnight) |
@@ -326,6 +330,22 @@ pub fn register(registry: &mut WidgetRegistry) {
             CheckList::new(VecModel::new(items.lines())).header(header),
         ))
     });
+    registry.register_with_events(
+        "extra.column_browser",
+        column_browser::COLUMN_BROWSER_EVENTS,
+        |p| {
+            let items = VecTree::outline(p.get_text("items").unwrap_or_default());
+            let mut browser = ColumnBrowser::new(items);
+
+            for name in column_browser::PROPERTY_NAMES {
+                if let Some(value) = p.get(name) {
+                    browser.set_property(name, value)?;
+                }
+            }
+
+            Ok(Box::new(browser))
+        },
+    );
     registry.register_with_events(
         "extra.editable_list",
         editable_list::EDITABLE_LIST_EVENTS,
