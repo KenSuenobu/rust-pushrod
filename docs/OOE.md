@@ -657,7 +657,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 299 | ✅ [#285](https://github.com/KenSuenobu/rust-pushrod/issues/285) | 6.7 · `extra-widgets` | ? | M | Find and replace bar |
 | 300 | ✅ [#286](https://github.com/KenSuenobu/rust-pushrod/issues/286) | 6.8 · `extra-widgets` | ? | M | Keyboard shortcuts editor |
 | 301 | ✅ [#474](https://github.com/KenSuenobu/rust-pushrod/issues/474) | 4.16 · `extra-widgets` | ? | XL | Charts: line, bar, area, and donut |
-| 302 | ⬜ [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | 5.5 · `extra-widgets` | ? | XL | Dock layout: tabbed panes that can be rearranged and pulled out |
+| 302 | ✅ [#476](https://github.com/KenSuenobu/rust-pushrod/issues/476) | 5.5 · `extra-widgets` | ? | XL | Dock layout: tabbed panes that can be rearranged and pulled out |
 | 339 | ⬜ [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) | 7.1 · `extra-widgets` | N | L | Terminal view (cell grid, cursor, selection, scrollback) |
 | 340 | ⬜ [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) | 7.2 · `extra-widgets` | Y | L | Hex view and hex editor |
 | 341 | ⬜ [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | 7.3 · `extra-widgets` | Y | M | Activity list (jobs with progress) |
@@ -6063,10 +6063,10 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 
 **Show on video:**
 
-- [ ] Panes can be tabbed together, moved to any side, and floated
-- [ ] Drop guides and the dithered preview match the mockup
-- [ ] The layout is restored on the next launch
-- [ ] Every pane can be reached and moved with the keyboard
+- [x] Panes can be tabbed together, moved to any side, and floated
+- [x] Drop guides and the dithered preview match the mockup
+- [x] The layout is restored on the next launch
+- [x] Every pane can be reached and moved with the keyboard
 
 #### Application widgets (Epic 7, added 2026-12-20)
 

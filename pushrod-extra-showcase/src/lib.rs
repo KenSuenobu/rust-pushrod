@@ -54,6 +54,9 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::data_grid::{CellEdited, CellRefused, RowAdded, RowsDeleted};
 use pushrod_extra_widgets::date_picker::DateChanged;
+use pushrod_extra_widgets::dock_layout::{
+    DockPreview, PaneActivated, PaneClosed, PaneFloated, PaneHidden, PaneMoved, PaneRestored,
+};
 use pushrod_extra_widgets::document_tabs::{
     CloseRequested as TabCloseRequested, TabActivated, TabMoved,
 };
@@ -344,6 +347,48 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("TabMoved", moved.id, None);
 
         entry.payload = format!("from: {}, to: {}", moved.from, moved.to);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PaneMoved, _>(|state, ui, _source, moved| {
+        let mut entry = logged("PaneMoved", moved.id, None);
+
+        entry.payload = format!("pane: {}, to: {:?}", moved.pane, moved.to);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<DockPreview, _>(|state, ui, _source, preview| {
+        let mut entry = logged("DockPreview", preview.id, None);
+
+        entry.payload = format!("target: {:?}", preview.target);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PaneFloated, _>(|state, ui, _source, event| {
+        let mut entry = logged("PaneFloated", event.id, None);
+
+        entry.payload = format!("pane: {}", event.pane);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PaneClosed, _>(|state, ui, _source, event| {
+        let mut entry = logged("PaneClosed", event.id, None);
+
+        entry.payload = format!("pane: {}", event.pane);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PaneActivated, _>(|state, ui, _source, event| {
+        let mut entry = logged("PaneActivated", event.id, None);
+
+        entry.payload = format!("pane: {}", event.pane);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PaneHidden, _>(|state, ui, _source, event| {
+        let mut entry = logged("PaneHidden", event.id, None);
+
+        entry.payload = format!("pane: {}", event.pane);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<PaneRestored, _>(|state, ui, _source, event| {
+        let mut entry = logged("PaneRestored", event.id, None);
+
+        entry.payload = format!("pane: {}", event.pane);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<ZoomChanged, _>(|state, ui, _source, changed| {

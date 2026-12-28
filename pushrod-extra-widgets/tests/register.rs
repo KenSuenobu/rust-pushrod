@@ -37,6 +37,7 @@ use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::data_grid::{CellEditor, DataGrid};
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
+use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::icon_grid::IconGrid;
@@ -171,6 +172,7 @@ fn register_adds_every_extra_widget() {
             "extra.date_picker",
             "extra.date_time_field",
             "extra.dial",
+            "extra.dock_layout",
             "extra.document_tabs",
             "extra.donut_chart",
             "extra.drag_value",
@@ -892,6 +894,61 @@ fn registered_charts_take_their_series_slices_and_look() {
                 .create(kind, &Properties::new().with_text(name, text))
                 .is_err(),
             "{kind} {name}"
+        );
+    }
+}
+
+#[test]
+fn a_registered_dock_layout_takes_its_panes() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.dock_layout",
+            &Properties::new()
+                .with_text(
+                    "panes",
+                    "left project: Project\ncenter editor: main.rs\nbottom output: Output",
+                )
+                .with_text("closable", "editor"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let dock = widget.downcast_ref::<DockLayout>().unwrap();
+
+    assert_eq!(dock.pane_count(), 3);
+    assert_eq!(dock.pane_index("output"), Some(2));
+    assert_eq!(dock.pane_title(1), Some("main.rs"));
+    assert_eq!(dock.place(0), Some(PanePlace::Docked(DockArea::Left)));
+    assert_eq!(dock.active(DockArea::Bottom), Some(2));
+    assert_eq!(
+        registry.default_event("extra.dock_layout").map(|e| e.name),
+        Some("PaneMoved")
+    );
+
+    // Without properties, it is an empty layout for the application to fill.
+    let empty = registry
+        .create("extra.dock_layout", &Properties::new())
+        .unwrap();
+    let empty: &dyn std::any::Any = empty.as_ref();
+
+    assert_eq!(empty.downcast_ref::<DockLayout>().unwrap().pane_count(), 0);
+
+    for (name, text) in [
+        ("panes", "project: Project"),
+        ("panes", "middle project: Project"),
+        ("closable", "missing"),
+    ] {
+        assert!(
+            registry
+                .create(
+                    "extra.dock_layout",
+                    &Properties::new().with_text(name, text)
+                )
+                .is_err(),
+            "{name}"
         );
     }
 }

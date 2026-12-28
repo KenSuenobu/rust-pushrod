@@ -46,6 +46,7 @@ use pushrod_extra_widgets::command_palette::CommandPalette;
 use pushrod_extra_widgets::data_grid::DataGrid;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
+use pushrod_extra_widgets::dock_layout::{DockArea, DockLayout, PanePlace};
 use pushrod_extra_widgets::document_tabs::DocumentTabs;
 use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
@@ -3103,6 +3104,129 @@ fn the_charts_page_reports_points_and_slices_and_shows_tables() {
             .all(|&id| cache.get_as::<Chart>(id).unwrap().is_table())
     );
     assert!(cache.get_as::<DonutChart>(donut).unwrap().is_table());
+}
+
+/// Drags the left button from one window position to another, settling on the way so the dock
+/// layout's guides are placed, and stops on the way at `over` if it is given.
+fn drag_pane(
+    engine: &mut Engine<ShowcaseState>,
+    state: &mut ShowcaseState,
+    from: Point,
+    to: impl Fn(&mut Engine<ShowcaseState>) -> Point,
+) {
+    engine.dispatch(InputEvent::MouseMove { position: from }, state);
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: from,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
+    settle(engine, state);
+    engine.dispatch(
+        InputEvent::MouseMove {
+            position: point(from.x + 6, from.y + 6),
+        },
+        state,
+    );
+    settle(engine, state);
+
+    let position = to(engine);
+
+    engine.dispatch(InputEvent::MouseMove { position }, state);
+    settle(engine, state);
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position,
+            button: MouseButton::Left,
+            clicks: 1,
+        },
+        state,
+    );
+    settle(engine, state);
+}
+
+#[test]
+fn the_dock_layout_page_docks_floats_saves_and_restores_panes() {
+    let (mut engine, mut state) = start_on("Dock Layout");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let dock = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<DockLayout>(id).is_some())
+        .unwrap();
+    let buttons: Vec<WidgetId> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<Button>(id).is_some())
+        .collect();
+    let (save, restore, reset) = (buttons[0], buttons[1], buttons[2]);
+    let status = *children.last().unwrap();
+    let output = 3;
+    let place = |engine: &mut Engine<ShowcaseState>| {
+        engine
+            .widgets()
+            .get_as::<DockLayout>(dock)
+            .unwrap()
+            .place(output)
+    };
+    let tab = |engine: &mut Engine<ShowcaseState>| {
+        let origin = engine.widgets().absolute_origin(dock);
+        let rect = engine
+            .widgets()
+            .get_as::<DockLayout>(dock)
+            .unwrap()
+            .tab_rect(output)
+            .unwrap();
+
+        point(origin.x + rect.x + 8, origin.y + rect.y + 10)
+    };
+
+    assert_eq!(
+        place(&mut engine),
+        Some(PanePlace::Docked(DockArea::Bottom))
+    );
+
+    // Output's tab is dropped on the right guide.
+    let from = tab(&mut engine);
+
+    drag_pane(&mut engine, &mut state, from, |engine| {
+        let dock = engine.widgets().get_as::<DockLayout>(dock).unwrap();
+        let guide = pushrod::composite::Composite::part(dock, "guide:1").unwrap();
+
+        center(engine, guide)
+    });
+
+    assert_eq!(place(&mut engine), Some(PanePlace::Docked(DockArea::Right)));
+    assert_eq!(text(&mut engine, status), "PaneMoved: Output to Right");
+    assert!(log(&state).iter().any(|line| line.contains("DockPreview")));
+    assert!(log(&state).iter().any(|line| line.contains("PaneMoved")));
+
+    click(&mut engine, &mut state, save);
+    assert_eq!(text(&mut engine, status), "Saved the layout.");
+
+    // Dropped outside the layout, it floats.
+    let from = tab(&mut engine);
+    let outside = engine.widgets().absolute_origin(dock);
+
+    drag_pane(&mut engine, &mut state, from, |_| {
+        point(outside.x + 500, outside.y + 120)
+    });
+
+    assert_eq!(place(&mut engine), Some(PanePlace::Floating));
+    assert_eq!(text(&mut engine, status), "PaneFloated: Output");
+
+    click(&mut engine, &mut state, reset);
+    assert_eq!(
+        place(&mut engine),
+        Some(PanePlace::Docked(DockArea::Bottom))
+    );
+
+    click(&mut engine, &mut state, restore);
+    assert_eq!(place(&mut engine), Some(PanePlace::Docked(DockArea::Right)));
+    assert_eq!(text(&mut engine, status), "Restored the saved layout.");
 }
 
 #[test]
