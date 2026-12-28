@@ -39,6 +39,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#778] `pushrod-extra-widgets` has a `DiffView`: texts and folders compared [kenji]
 - [#779] `pushrod-extra-widgets` has a `RecordNavigator`: buttons to move through records and save or cancel an edit [kenji]
 - [#780] `pushrod-extra-widgets` has a `HelpView`: Markdown help pages with contents, links, history, and find [kenji]
+- [#782] `pushrod-extra-widgets` has a `Scheduler`: day, week, and month views edited by dragging [kenji]
 
 ## [1.1.3] - 2026-12-27
 

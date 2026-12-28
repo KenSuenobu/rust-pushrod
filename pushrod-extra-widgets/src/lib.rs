@@ -99,6 +99,7 @@
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`RuleEditor`] | `extra.rule_editor` | [`rule_editor`] |
 //! | [`Ruler`] | `extra.ruler` | [`ruler`] |
+//! | [`Scheduler`] | `extra.scheduler` | [`scheduler`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`SettingsDialog`] | `extra.settings_dialog` | [`settings_dialog`] |
 //! | [`ShortcutField`] | `extra.shortcut_field` | [`shortcut_field`] |
@@ -176,6 +177,7 @@ pub mod record_navigator;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
+pub mod scheduler;
 pub mod segmented_control;
 pub mod settings_dialog;
 pub mod shortcut_field;
@@ -239,6 +241,7 @@ pub use record_navigator::RecordNavigator;
 pub use rich_text_view::RichTextView;
 pub use rule_editor::RuleEditor;
 pub use ruler::{Ruler, RulerOrientation, RulerUnit};
+pub use scheduler::Scheduler;
 pub use segmented_control::SegmentedControl;
 pub use settings_dialog::{SettingsDialog, SettingsLayout, SettingsOutcome, SettingsPage};
 pub use shortcut_field::ShortcutField;
@@ -336,6 +339,7 @@ use tree_view::VecTree;
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.rule_editor` | [`RuleEditor::new`] | `fields` (text, one field per line: `Name: kind`, the kind `text`, `number`, `date`, or `choice` followed by its options separated by commas; none by default), `groups` (bool, default `false`) |
 /// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
+/// | `extra.scheduler` | [`Scheduler::new`] over a source with no events that refuses every change; the application gives it its events with `set_source` | `view` (text: `day`, `week`, or `month`; default `week`), `date` (text, a day such as `2026-11-24`; today by default), `snap` (int, minutes from 1 to 720, default 30), `time_format` (text: `12` or `24`; default `12`), `first_weekday` (text: `monday` to `sunday`, or empty for the locale's) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.settings_dialog` | [`SettingsDialog::new`] with an empty page for each category, to add controls to; the application opens it with `Ui::open_modal` and, for OK, calls [`SettingsDialog::apply_changes`] | `title` (text, default `Settings`), `pages` (text, one category per line), `layout` (text: `sidebar` or `tabs`; default `sidebar`), `search` (bool, default `true`) |
 /// | `extra.shortcut_field` | [`ShortcutField::new`]; the application sets what conflicts with [`ShortcutField::set_conflicts`] | `value` (text such as `Ctrl+Shift+S`; none by default) |
@@ -695,6 +699,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(scale)
+    });
+    registry.register_with_events("extra.scheduler", scheduler::SCHEDULER_EVENTS, |p| {
+        let mut planner: Box<dyn Widget> = Box::new(Scheduler::detached());
+
+        for name in scheduler::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                planner.set_property(name, value)?;
+            }
+        }
+
+        Ok(planner)
     });
     registry.register_with_events(
         "extra.shortcut_field",

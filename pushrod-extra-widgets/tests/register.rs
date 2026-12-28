@@ -59,6 +59,7 @@ use pushrod_extra_widgets::record_navigator::{RecordCommand, RecordNavigator};
 use pushrod_extra_widgets::rich_text_view::RichTextView;
 use pushrod_extra_widgets::rule_editor::{Field, RuleEditor};
 use pushrod_extra_widgets::ruler::{Ruler, RulerUnit};
+use pushrod_extra_widgets::scheduler::{ScheduleView, Scheduler};
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::shortcut_field::ShortcutField;
 use pushrod_extra_widgets::sidebar::Sidebar;
@@ -213,6 +214,7 @@ fn register_adds_every_extra_widget() {
             "extra.rich_text_view",
             "extra.rule_editor",
             "extra.ruler",
+            "extra.scheduler",
             "extra.segmented_control",
             "extra.settings_dialog",
             "extra.shortcut_field",
@@ -2149,5 +2151,46 @@ fn a_registered_help_view_shows_its_markdown_as_the_index_page() {
     assert_eq!(
         registry.default_event("extra.help_view").map(|e| e.name),
         Some("HelpPageOpened")
+    );
+}
+
+#[test]
+fn a_registered_scheduler_takes_its_view_date_and_snap_and_has_no_events() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.scheduler",
+            &Properties::new()
+                .with_text("view", "month")
+                .with_text("date", "2026-11-24")
+                .with_int("snap", 15)
+                .with_text("first_weekday", "sunday"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let scheduler = widget.downcast_ref::<Scheduler>().unwrap();
+    let (first, last) = scheduler.visible_range();
+
+    assert_eq!(scheduler.get_view(), ScheduleView::Month);
+    assert_eq!(scheduler.get_snap(), 15);
+    assert_eq!(
+        (first.to_string(), last.to_string()),
+        ("2026-11-01".to_string(), "2026-12-12".to_string())
+    );
+    assert_eq!(scheduler.selected(), None);
+    assert!(
+        registry
+            .create(
+                "extra.scheduler",
+                &Properties::new().with_text("view", "year")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry.default_event("extra.scheduler").map(|e| e.name),
+        Some("ScheduleChanged")
     );
 }
