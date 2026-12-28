@@ -51,6 +51,7 @@ use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::filter_field::FilterField;
 use pushrod_extra_widgets::font_chooser::FontButton;
 use pushrod_extra_widgets::icon_grid::IconGrid;
+use pushrod_extra_widgets::image_viewer::{ImageViewer, ZoomMode};
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
@@ -2203,6 +2204,67 @@ fn the_dual_list_page_moves_an_item_across_and_reports_the_chosen_items() {
             .iter()
             .any(|line| line.contains("ChosenChanged"))
     );
+}
+
+#[test]
+fn the_image_viewer_page_fits_the_picture_and_reports_a_double_click_zoom() {
+    let (mut engine, mut state) = start_on("Image Viewer");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let viewer = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<ImageViewer>(id).is_some())
+        .unwrap();
+    let status = *children.last().unwrap();
+
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<ImageViewer>(viewer)
+            .unwrap()
+            .get_zoom_mode(),
+        ZoomMode::Fit
+    );
+    assert!(
+        engine
+            .widgets()
+            .get_as::<ImageViewer>(viewer)
+            .unwrap()
+            .has_zoom_bar()
+    );
+
+    let origin = engine.widgets().absolute_origin(viewer);
+
+    engine.dispatch(
+        InputEvent::MouseDown {
+            position: point(origin.x + 100, origin.y + 100),
+            button: MouseButton::Left,
+            clicks: 2,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+    engine.dispatch(
+        InputEvent::MouseUp {
+            position: point(origin.x + 100, origin.y + 100),
+            button: MouseButton::Left,
+            clicks: 2,
+        },
+        &mut state,
+    );
+    settle(&mut engine, &mut state);
+
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<ImageViewer>(viewer)
+            .unwrap()
+            .get_zoom_mode(),
+        ZoomMode::Actual
+    );
+    assert_eq!(text(&mut engine, status), "Zoom: 100%");
+    assert!(log(&state).iter().any(|line| line.contains("ZoomChanged")));
 }
 
 #[test]

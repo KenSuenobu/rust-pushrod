@@ -1559,6 +1559,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/image-viewer.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#280). `pushrod-extra-widgets/src/image_viewer.rs`: `ImageViewer::new(image)` with `.at`, `.size`, `.zoom_mode`, and `.zoom_bar`; `ZoomMode` (`Fit`, `Fill`, `Actual`, `Factor`); a `Container` part for the scroll bars, and a `ChoiceButton` part and a percentage in the optional bar; Ctrl+wheel, `+`, and `-` zoom around the pointer (or the middle), a drag pans with the hand pointer, and a double-click toggles fit and 100%; only the visible part of the picture is drawn, in tiles of at most 2048 pixels. Emits `ZoomChanged { id, factor }` (`on_zoom_change`, `ImageViewerCallbacks`); registered as `extra.image_viewer` (`image`, `zoom_mode`, `zoom`, `zoom_bar`). Showcase: the Image Viewer page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/image_viewer.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/image-viewer.md`.
+
 ### 4.13: Log view (append-only output)
 
 *Issue [#303](https://github.com/KenSuenobu/rust-pushrod/issues/303)* · *Extra widgets 1: crate and Chassis widgets*

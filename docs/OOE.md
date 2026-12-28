@@ -649,7 +649,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 291 | ✅ [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277) | 4.10 · `extra-widgets` | ? | M | Filter field (live filter for lists, tables, and trees) |
 | 292 | ✅ [#278](https://github.com/KenSuenobu/rust-pushrod/issues/278) | 4.8 · `extra-widgets` | ? | M | Dual list (list builder) |
 | 293 | ✅ [#279](https://github.com/KenSuenobu/rust-pushrod/issues/279) | 4.11 · `extra-widgets` | ? | L | Rule editor (query builder) |
-| 294 | ⬜ [#280](https://github.com/KenSuenobu/rust-pushrod/issues/280) | 4.12 · `extra-widgets` | ? | M | Image viewer (zoom and pan) |
+| 294 | ✅ [#280](https://github.com/KenSuenobu/rust-pushrod/issues/280) | 4.12 · `extra-widgets` | ? | M | Image viewer (zoom and pan) |
 | 295 | ⬜ [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) | 5.4 · `extra-widgets` | ? | L | Document tabs (closable and reorderable) |
 | 296 | ⬜ [#282](https://github.com/KenSuenobu/rust-pushrod/issues/282) | 6.4 · `extra-widgets` | ? | M | Wizard (step-by-step assistant) |
 | 297 | ⬜ [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283) | 6.5 · `extra-widgets` | ? | M | Settings dialog |
@@ -5916,9 +5916,9 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 
 **Show on video:**
 
-- [ ] Fit, fill, 100%, and zoom around the pointer
-- [ ] Drag to pan
-- [ ] Tiled drawing for large images
+- [x] Fit, fill, 100%, and zoom around the pointer
+- [x] Drag to pan
+- [x] Tiled drawing for large images
 
 ### Step 295: Document tabs (closable and reorderable)
 
