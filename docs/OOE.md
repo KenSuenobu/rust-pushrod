@@ -662,7 +662,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 340 | ✅ [#776](https://github.com/KenSuenobu/rust-pushrod/issues/776) | 7.2 · `extra-widgets` | Y | L | Hex view and hex editor |
 | 341 | ✅ [#777](https://github.com/KenSuenobu/rust-pushrod/issues/777) | 7.3 · `extra-widgets` | Y | M | Activity list (jobs with progress) |
 | 342 | ⬜ [#778](https://github.com/KenSuenobu/rust-pushrod/issues/778) | 7.4 · `extra-widgets` | Y | L | Diff view (text and folders) |
-| 343 | ⬜ [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | 7.5 · `extra-widgets` | Y | S | Record navigator |
+| 343 | ✅ [#779](https://github.com/KenSuenobu/rust-pushrod/issues/779) | 7.5 · `extra-widgets` | Y | S | Record navigator |
 | 344 | ⬜ [#780](https://github.com/KenSuenobu/rust-pushrod/issues/780) | 7.6 · `extra-widgets` | Y | L | Help and Markdown view |
 | 345 | ⬜ [#781](https://github.com/KenSuenobu/rust-pushrod/issues/781) | 7.7 · `extra-widgets` | Y | XL | Rich text editor |
 | 346 | ⬜ [#782](https://github.com/KenSuenobu/rust-pushrod/issues/782) | 7.8 · `extra-widgets` | Y | XL | Scheduler (day, week, month) |
@@ -6149,8 +6149,8 @@ Widgets the suite apps and Chassis's data, help and report features need. Steps 
 
 **Show on video:**
 
-- [ ] Buttons enable and disable from the model's state
-- [ ] Each button calls the model
+- [x] Buttons enable and disable from the model's state
+- [x] Each button calls the model
 
 ### Step 344: Help and Markdown view
 

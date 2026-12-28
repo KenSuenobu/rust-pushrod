@@ -231,6 +231,7 @@ widget adds its row here when it is added.
 | [Range slider (two thumbs)](docs/extra-widgets/range-slider.md) | Shipped | Qt Quick's RangeSlider, Flutter's RangeSlider, Material and Ant Design sliders in range mode. |
 | [Rating (stars)](docs/extra-widgets/rating.md) | Shipped | Media library and review ratings across platforms. |
 | [Recent files menu](docs/extra-widgets/recent-files-menu.md) | Shipped | KDE's recent-files action, Open Recent on macOS, most-recently-used lists in Win32 and Delphi, GTK's recent manager. |
+| [Record navigator](docs/extra-widgets/record-navigator.md) | Shipped | Delphi's TDBNavigator and Lazarus's DBNavigator, the record buttons of Microsoft Access forms, Visual Basic's Data control, the navigation bar of Qt's data-widget-mapper examples. |
 | [Rich text view (formatted, read-only)](docs/extra-widgets/rich-text-view.md) | Shipped | Qt's text browser, GTK's text view with tags, Tk's text widget, Markdown viewers for egui, WinUI, and Flutter. |
 | [Rule editor (query builder)](docs/extra-widgets/rule-editor.md) | Shipped | macOS NSPredicateEditor and NSRuleEditor (smart folders), mail-filter editors in KDE and GTK applications, Windows advanced search. |
 | [Ruler](docs/extra-widgets/ruler.md) | Shipped | macOS NSRulerView, KDE KRuler, MUI Scale, word-processor and layout-program rulers. |

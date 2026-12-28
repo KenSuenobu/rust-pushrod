@@ -2470,6 +2470,8 @@ flowchart LR
 
 **Technical Stack.** Rust, Pushrod
 
+**Status:** done (#779). `pushrod-extra-widgets/src/record_navigator.rs`. `RecordNavigator::new(source)` shows a bar of eight glyph buttons in two joined groups: First, Previous, Next, Last, then Add, Delete, Save, Cancel, each with a tooltip that names it. The `source` is an `Rc<RefCell<..>>` of any `RecordSource`, a two-method trait: `allows(command)` says whether a `RecordCommand` can run now, which enables or disables its button, and `run(command)` does it. A click, or Space or Return on the outlined button, runs the command on the source and posts `RecordCommanded` (`RecordNavigatorCallbacks::on_record_command`); the bar reads the source on every event and after each command, and `refresh()` follows changes made elsewhere. Left, Right, Home, and End move the outline over the enabled buttons. Registered as `extra.record_navigator` (over a source that allows nothing). Mockup: `docs/mockups/xw-7.5-1.png`. Showcase: the Record Navigator page in `pushrod-extra-showcase`, over four sample customers. Tests: `pushrod-extra-widgets/tests/record_navigator.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/record-navigator.md`, `docs/extra-widgets/record-navigator.md`.
+
 **Documentation.** A widget page in `pushrod-docs/docs/extra-widgets/`.
 
 ### 7.6 ([#780](https://github.com/KenSuenobu/rust-pushrod/issues/780)): Help and Markdown view

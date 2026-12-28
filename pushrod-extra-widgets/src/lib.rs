@@ -93,6 +93,7 @@
 //! | [`RangeSlider`] | `extra.range_slider` | [`range_slider`] |
 //! | [`Rating`] | `extra.rating` | [`rating`] |
 //! | [`RecentFiles`] | `extra.recent_files_menu` | [`recent_files_menu`] |
+//! | [`RecordNavigator`] | `extra.record_navigator` | [`record_navigator`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
 //! | [`RuleEditor`] | `extra.rule_editor` | [`rule_editor`] |
 //! | [`Ruler`] | `extra.ruler` | [`ruler`] |
@@ -167,6 +168,7 @@ pub mod property_grid;
 pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
+pub mod record_navigator;
 pub mod rich_text_view;
 pub mod rule_editor;
 pub mod ruler;
@@ -227,6 +229,7 @@ pub use property_grid::PropertyGrid;
 pub use range_slider::RangeSlider;
 pub use rating::Rating;
 pub use recent_files_menu::RecentFiles;
+pub use record_navigator::RecordNavigator;
 pub use rich_text_view::RichTextView;
 pub use rule_editor::RuleEditor;
 pub use ruler::{Ruler, RulerOrientation, RulerUnit};
@@ -321,6 +324,7 @@ use tree_view::VecTree;
 /// | `extra.range_slider` | [`RangeSlider::new`] | `min` (float, default 0), `max` (float, default 100), `low` (float, default `min`), `high` (float, default `max`), `step` (float, default 0: no snapping), `min_gap` (float, default 0), `ticks` (float, default 0: none), `show_value` (bool, default `false`) |
 /// | `extra.rating` | [`Rating::new`] | `max` (int 1 to 100, default 5), `half_steps` (bool, default `false`), `value` (float, default 0), `read_only` (bool, default `false`) |
 /// | `extra.recent_files_menu` | [`RecentFiles::new`]; the application attaches it to a submenu | `max` (int, default 10), `application` (text, the name the list is saved under; none by default, so it is not saved) |
+/// | `extra.record_navigator` | [`RecordNavigator::new`] over a source that allows nothing, so every button is disabled; the application builds the bar with its own source instead | none besides the core properties |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
 /// | `extra.rule_editor` | [`RuleEditor::new`] | `fields` (text, one field per line: `Name: kind`, the kind `text`, `number`, `date`, or `choice` followed by its options separated by commas; none by default), `groups` (bool, default `false`) |
 /// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
@@ -737,6 +741,11 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(field)
     });
+    registry.register_with_events(
+        "extra.record_navigator",
+        record_navigator::RECORD_NAVIGATOR_EVENTS,
+        |_| Ok(Box::new(RecordNavigator::detached())),
+    );
     registry.register_with_events(
         "extra.terminal_view",
         terminal_view::TERMINAL_VIEW_EVENTS,

@@ -1564,6 +1564,51 @@ def activity_list():
             ("6. Selected with the keyboard: Space pauses, Delete cancels", g, None)]
 
 
+RN_W, RN_H, RN_GAP = 30, 26, 12     # the record navigator: a button's size, the gap between its two groups
+RN_NAMES = ("first", "previous", "next", "last", "add", "delete", "save", "cancel")
+
+def _rn_glyph(c, x, y, kind, ink):
+    """A 10-pixel pictogram: bars and triangles to move, a plus, a minus, a check, and a cross."""
+    if kind == "first": c.rect(x, y, 2, 10, fill=ink, outline=None); c.poly([(x + 9, y), (x + 9, y + 10), (x + 3, y + 5)], fill=ink)
+    elif kind == "previous": c.poly([(x + 8, y), (x + 8, y + 10), (x + 2, y + 5)], fill=ink)
+    elif kind == "next": c.poly([(x + 2, y), (x + 2, y + 10), (x + 8, y + 5)], fill=ink)
+    elif kind == "last": c.poly([(x, y), (x, y + 10), (x + 6, y + 5)], fill=ink); c.rect(x + 8, y, 2, 10, fill=ink, outline=None)
+    elif kind == "add": c.rect(x, y + 4, 10, 2, fill=ink, outline=None); c.rect(x + 4, y, 2, 10, fill=ink, outline=None)
+    elif kind == "delete": c.rect(x, y + 4, 10, 2, fill=ink, outline=None)
+    elif kind == "save": c.line(x, y + 5, x + 3, y + 9, ink, 2); c.line(x + 3, y + 9, x + 10, y + 1, ink, 2)
+    else: c.line(x + 1, y + 1, x + 9, y + 9, ink, 2); c.line(x + 9, y + 1, x + 1, y + 9, ink, 2)
+
+def _rn_x(kind):
+    """The left edge of a button, from the bar's left edge: the groups share borders and sit RN_GAP apart."""
+    n = RN_NAMES.index(kind)
+    return (n % 4) * (RN_W - 1) + (RN_GAP + 4 * (RN_W - 1) + 1 if n >= 4 else 0)
+
+def _rn_bar(c, x, y, off=(), pressed=None, focus=None):
+    """The bar: four moving buttons and four editing buttons in two joined groups; `off` are disabled."""
+    for kind in RN_NAMES:
+        bx = x + _rn_x(kind); p = kind == pressed
+        c.rect(bx, y, RN_W, RN_H, fill=BLACK if p else WHITE)
+        _rn_glyph(c, bx + 10, y + 8, kind, WHITE if p else BLACK)
+        if kind in off: c.dither(bx, y, RN_W, RN_H, PANEL)
+        if kind == focus: c.dotted(bx + 2, y + 2, RN_W - 4, RN_H - 4, BLACK)
+
+@xw("7.5")
+def record_navigator():
+    width = 2 * (4 * (RN_W - 1) + 1) + RN_GAP + 28
+    def frame(off=(), pressed=None, focus=None, tip=None, tip_at=None):
+        c = C(width, 66); _rn_bar(c, 14, 12, off, pressed, focus)
+        if tip: bx = 14 + _rn_x(tip_at); c.pointer(bx + 18, 12 + 16); c.tooltip(bx - 4, 12 + RN_H + 4, tip)
+        elif pressed: c.pointer(14 + _rn_x(pressed) + 18, 12 + 16)
+        return c
+    mid = ("save", "cancel")
+    return [("1. In the middle of the records: Save and Cancel have nothing to act on", frame(mid), None),
+            ("2. At the first record: First and Previous are disabled", frame(("first", "previous", "save", "cancel")), None),
+            ("3. Next pressed: the model moves", frame(mid, pressed="next"), "RecordCommanded(Next)"),
+            ("4. Resting on a button shows its name", frame(mid, tip="Add a record", tip_at="add"), None),
+            ("5. Edits pending: Save and Cancel are enabled", frame(("add", "delete"), pressed="save"), "RecordCommanded(Save)"),
+            ("6. With the keyboard: Left and Right move the outline, Space or Return presses", frame(mid, focus="next"), None)]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))
