@@ -66,6 +66,7 @@ use pushrod_extra_widgets::dual_list::ChosenChanged;
 use pushrod_extra_widgets::filter_field::FilterChanged;
 use pushrod_extra_widgets::find_bar::{FindBarCallbacks, Replaced, SearchChanged};
 use pushrod_extra_widgets::font_chooser::FontChanged;
+use pushrod_extra_widgets::help_view::HelpPageOpened;
 use pushrod_extra_widgets::hex_view::BytesCopied;
 use pushrod_extra_widgets::icon_grid::{IconActivated, Renamed};
 use pushrod_extra_widgets::image_viewer::ZoomChanged;
@@ -563,6 +564,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("RecordCommanded", commanded.id, None);
 
         entry.payload = format!("command: {:?}", commanded.command);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<HelpPageOpened, _>(|state, ui, _source, opened| {
+        let mut entry = logged("HelpPageOpened", opened.id, None);
+
+        entry.payload = format!("page: {}, anchor: {:?}", opened.page, opened.anchor);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<RowsCleared, _>(|state, ui, _source, cleared| {

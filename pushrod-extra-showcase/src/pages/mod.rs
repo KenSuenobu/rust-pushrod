@@ -39,6 +39,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod find_bar;
 pub mod font_chooser;
+pub mod help_view;
 pub mod hex_view;
 pub mod icon_grid;
 pub mod image_viewer;
@@ -149,6 +150,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(hex_view::HexViewPage);
     registry.register(activity_list::ActivityListPage);
     registry.register(record_navigator::RecordNavigatorPage);
+    registry.register(help_view::HelpViewPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

@@ -76,6 +76,7 @@
 //! | [`FindBar`] | `extra.find_bar` | [`find_bar`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
+//! | [`HelpView`] | `extra.help_view` | [`help_view`] |
 //! | [`HexView`] | `extra.hex_view` | [`hex_view`] |
 //! | [`IconGrid`] | `extra.icon_grid` | [`icon_grid`] |
 //! | [`ImageViewer`] | `extra.image_viewer` | [`image_viewer`] |
@@ -151,6 +152,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod find_bar;
 pub mod font_chooser;
+pub mod help_view;
 pub mod hex_view;
 pub mod icon_grid;
 pub mod image_viewer;
@@ -212,6 +214,7 @@ pub use editable_list::EditableList;
 pub use filter_field::FilterField;
 pub use find_bar::FindBar;
 pub use font_chooser::{FontButton, FontChooser};
+pub use help_view::HelpView;
 pub use hex_view::HexView;
 pub use icon_grid::IconGrid;
 pub use image_viewer::ImageViewer;
@@ -307,6 +310,7 @@ use tree_view::VecTree;
 /// | `extra.find_bar` | [`FindBar::new`]; the application binds it with `target`, a `TextArea` | `target` (int, the text area's widget ID; negative for none, the default), `replace` (bool, shows the replace row; default `false`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
+/// | `extra.help_view` | [`HelpView::new`]; the `markdown` property becomes its `index` page, and the application adds more with `add_page` | `markdown` (text, the `index` page's Markdown; none by default), `open_links` (bool, default `true`) |
 /// | `extra.hex_view` | [`HexView::new`] with no data; the application sets it with `set_data` or `set_source` | `bytes_per_row` (int, 1 to 64, default 16), `editable` (bool, default `false`), `mode` (text: `overwrite` or `insert`; default `overwrite`) |
 /// | `extra.icon_grid` | [`IconGrid::new`] with a `Vec` of [`IconItem`]s | `items` (text, one icon per line: the caption, optionally followed by a tab and the picture's path), `cell_width` (int, at least 16, default 80), `cell_height` (int, at least 16, default 64) |
 /// | `extra.image_viewer` | [`ImageViewer::new`] | `image` (text, an image file's path; empty by default), `zoom_mode` (text: `fit`, `fill`, `actual`, or `factor`; default `fit`), `zoom` (float, a factor from 0.05 to 16; when given, it wins over `zoom_mode`), `zoom_bar` (bool, default `false`) |
@@ -1065,6 +1069,15 @@ pub fn register(registry: &mut WidgetRegistry) {
             }))
         },
     );
+    registry.register_with_events("extra.help_view", help_view::HELP_VIEW_EVENTS, |p| {
+        let mut view = HelpView::new().open_links(p.get_bool("open_links").unwrap_or(true));
+
+        if let Some(markdown) = p.get_text("markdown") {
+            view.add_page("index", markdown);
+        }
+
+        Ok(Box::new(view))
+    });
     registry.register_with_events(
         "extra.rich_text_view",
         rich_text_view::RICH_TEXT_VIEW_EVENTS,

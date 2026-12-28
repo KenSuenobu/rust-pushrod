@@ -1609,6 +1609,129 @@ def record_navigator():
             ("6. With the keyboard: Left and Right move the outline, Space or Return presses", frame(mid, focus="next"), None)]
 
 
+HV_W, HV_H = 580, 342              # the help view: its size,
+HV_BAR, HV_TOC, HV_SB = 32, 150, 16  # the toolbar's height, the contents' width, the scroll bar's
+HV_LINK = (50, 80, 160)
+HV_TOC_ROWS = [(1, "Getting started"), (2, "Drawing a shape"), (2, "Saving your work"), (2, "Getting help")]
+
+
+def _hv_bold(c, x, y, s, size, color=BLACK):
+    c.text(x, y, s, color, size); c.text(x + 0.6, y, s, color, size)
+
+
+def _hv_frame(c, title, toc, current, back=False, forward=False, find="", count="", pressed=None):
+    """The help view at (10, 10): Back, Forward, the page's title, the match count, and the find
+    field above; the contents at the left, the current section inverted; the scroll bar at the right."""
+    x0, y0 = 10, 10
+    c.rect(x0, y0, HV_W, HV_H, fill=WHITE)
+    c.glyph(x0 + 6, y0 + 5, 22, "left", pressed == "back", not back)
+    c.glyph(x0 + 32, y0 + 5, 22, "right", pressed == "forward", not forward)
+    _hv_bold(c, x0 + 64, y0 + 7, title, 13)
+    fx = x0 + HV_W - 7 - 150
+    c.field(fx, y0 + 5, 150, find, caret=len(find) if find else None, placeholder="Find", focused=bool(find))
+    if count: c.text(fx - 8 - c.tw(count, 12), y0 + 8, count, MID, 12)
+    c.line(x0, y0 + HV_BAR - 1, x0 + HV_W - 1, y0 + HV_BAR - 1)
+    c.rect(x0 + 1, y0 + HV_BAR, HV_TOC - 1, HV_H - HV_BAR - 1, fill=PANEL, outline=None)
+    c.line(x0 + HV_TOC, y0 + HV_BAR, x0 + HV_TOC, y0 + HV_H - 1)
+    c.text(x0 + 10, y0 + HV_BAR + 6, "Contents", MID, 12)
+    for n, (level, name) in enumerate(toc):
+        ry = y0 + HV_BAR + 26 + n * 20
+        ink = BLACK
+        if n == current: c.rect(x0 + 1, ry, HV_TOC - 1, 20, fill=BLACK, outline=None); ink = WHITE
+        c.text(x0 + 10 + 12 * (level - 1), ry + 2, name, ink, 12)
+    c.scrollbar(x0 + HV_W - HV_SB, y0 + HV_BAR - 1, HV_H - HV_BAR + 1, True, 0.0, 0.6)
+    return x0 + HV_TOC + 13, y0 + HV_BAR + 12          # where the page's text starts
+
+
+def _hv_marked(c, x, y, s, size, marks, current=None, color=BLACK):
+    """Text with find matches marked: gray behind each match, the current one inverted."""
+    for n, (a, b) in enumerate(marks):
+        sx = x + c.tw(s[:a], size); sw = c.tw(s[a:b], size)
+        c.rect(int(sx), y, int(sw) + 1, 21, fill=BLACK if n == current else GRAY, outline=None)
+    c.text(x, y + 2, s, color, size)
+    for n, (a, b) in enumerate(marks):
+        if n == current: c.text(x + c.tw(s[:a], size), y + 2, s[a:b], WHITE, size)
+
+
+def _hv_link_line(c, x, y, before, link, after, size=13):
+    c.text(x, y, before, BLACK, size); lx = x + c.tw(before, size); lw = c.tw(link, size)
+    c.text(lx, y, link, HV_LINK, size); c.line(lx, y + 18, lx + lw, y + 18, HV_LINK); c.text(lx + lw, y, after, BLACK, size)
+    return lx, lw
+
+
+def _hv_table(c, x, y, widths, rows, marks=None):
+    """A table: the header row bold on the code fill, the grid in light gray."""
+    for r, row in enumerate(rows):
+        cx = x
+        for col, (w, cell) in enumerate(zip(widths, row)):
+            c.rect(cx, y, w + 1, 23, fill=PANEL if r == 0 else WHITE, outline=GRAY)
+            if r == 0: _hv_bold(c, cx + 6, y + 3, cell, 12)
+            elif marks and (r, col) in marks: _hv_marked(c, cx + 6, y + 1, cell, 12, [marks[(r, col)][0]], marks[(r, col)][1])
+            else: c.text(cx + 6, y + 3, cell, BLACK, 12)
+            cx += w
+        y += 22
+    return y
+
+
+def _hv_picture(c, x, y):
+    """The guide's picture: a small tool palette, framed."""
+    c.rect(x, y, 128, 40, fill=WHITE)
+    for n, kind in enumerate(["arrow", "pencil", "line", "rect"]):
+        tool_icon(c, x + 4 + n * 30, y + 5, 30, kind)
+
+
+@xw("7.6")
+def help_view():
+    W, H = HV_W + 20, HV_H + 20
+
+    def guide_top():
+        c = C(W, H); x, y = _hv_frame(c, "Getting started", HV_TOC_ROWS, 0)
+        _hv_bold(c, x, y, "Getting started", 19); y += 34
+        c.text(x, y, "Welcome to Sketchpad. This guide covers the basics;", BLACK, 13); y += 21
+        lx, lw = _hv_link_line(c, x, y, "see ", "Keyboard shortcuts", " for every key."); y += 30
+        _hv_bold(c, x, y, "Drawing a shape", 16); y += 28
+        for n, t in enumerate(["Choose a tool from the palette.", "Drag on the canvas.", "Press Escape to stop."]):
+            c.text(x + 4, y, f"{n + 1}.", BLACK, 13); c.text(x + 22, y, t, BLACK, 13); y += 23
+        y += 6; _hv_picture(c, x, y)
+        return c, (int(lx + lw / 2), 10 + HV_BAR + 12 + 34 + 21 + 8)
+
+    def guide_saving(find="", count="", marks=None, current=None, forward=False):
+        c = C(W, H); x, y = _hv_frame(c, "Getting started", HV_TOC_ROWS, 2, forward=forward, find=find, count=count)
+        _hv_bold(c, x, y, "Saving your work", 16); y += 28
+        if marks:
+            _hv_marked(c, x, y - 2, "Save often: Sketchpad keeps nothing on its own.", 13, [marks[0]], 0 if current == 0 else None); y += 29
+        else:
+            c.text(x, y, "Save often: Sketchpad keeps nothing on its own.", BLACK, 13); y += 29
+        cell_marks = {}
+        if marks:
+            cell_marks = {(1, 0): ((0, 4), 0 if current == 1 else None), (2, 0): ((0, 4), 0 if current == 2 else None)}
+        y = _hv_table(c, x, y, [96, 110, 170], [("Command", "Keys", "What it writes"), ("Save", "Ctrl+S", "The open drawing"),
+                                                 ("Save All", "Ctrl+Shift+S", "Every open drawing")], cell_marks) + 14
+        c.rect(x, y, HV_W - HV_TOC - HV_SB - 26, 36, fill=PANEL, outline=GRAY)
+        c.text(x + 8, y + 9, "sketchpad --open drawing.sketch", BLACK, 12); y += 50
+        _hv_bold(c, x, y, "Getting help", 16)
+        return c
+
+    def shortcuts(pressed=None):
+        c = C(W, H); x, y = _hv_frame(c, "Keyboard shortcuts", [(1, "Keyboard shortcuts"), (2, "Drawing"), (2, "Files")], 0,
+                                      back=True, pressed=pressed)
+        _hv_bold(c, x, y, "Keyboard shortcuts", 19); y += 34
+        _hv_bold(c, x, y, "Drawing", 16); y += 28
+        y = _hv_table(c, x, y, [120, 220], [("Keys", "What it does"), ("Escape", "Stops drawing"), ("Shift+drag", "Keeps the shape square")]) + 14
+        _hv_bold(c, x, y, "Files", 16); y += 28
+        _hv_link_line(c, x, y, "Back to ", "Getting started", ".")
+        return c
+
+    first, link_at = guide_top(); first.pointer(*link_at)
+    back = shortcuts(pressed="back"); back.pointer(10 + 6 + 11, 10 + 5 + 11)
+    toc = guide_saving(forward=True); toc.pointer(10 + 60, 10 + HV_BAR + 26 + 2 * 20 + 8)
+    found = guide_saving("save", "2 of 3", marks=[(0, 4)], current=1, forward=True)
+    return [("1. A guide: contents at the left; headings, a list, and a picture", first, None),
+            ("2. The link opened its page; Back goes back", back, "HelpPageOpened(shortcuts)"),
+            ("3. Back again: a contents entry scrolls to its heading, and is inverted", toc, "HelpPageOpened(index)"),
+            ("4. Find: every match marked, the current one inverted, Return goes to the next", found, None)]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))
