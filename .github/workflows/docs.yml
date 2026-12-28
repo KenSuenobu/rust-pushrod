@@ -35,7 +35,7 @@ jobs:
           git checkout --detach "$tag"
       - name: Install SDL2
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: mymindstorm/setup-emsdk@v16
         with:
           version: latest
       - uses: dtolnay/rust-toolchain@stable
@@ -75,7 +75,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/try-chassis"
             cp "$RUNNER_TEMP/coming.html" "$RUNNER_TEMP/try-chassis/index.html"
           fi
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: mymindstorm/setup-emsdk@v16
         if: steps.release.outputs.page == 'true'
         with:
           version: latest

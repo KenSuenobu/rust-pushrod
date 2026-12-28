@@ -498,7 +498,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install SDL2 (the browser notes are tested on the desktop first)
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: mymindstorm/setup-emsdk@v16
         with:
           version: latest
       - uses: dtolnay/rust-toolchain@stable
@@ -528,7 +528,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install SDL2 (the window is tested on the desktop first)
         run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: mymindstorm/setup-emsdk@v16
         with:
           version: latest
       - uses: dtolnay/rust-toolchain@stable
