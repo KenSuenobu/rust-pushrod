@@ -644,7 +644,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 286 | ✅ [#273](https://github.com/KenSuenobu/rust-pushrod/issues/273) | 3.8 · `extra-widgets` | ? | M | New password (enter, confirm, strength) |
 | 287 | ✅ [#274](https://github.com/KenSuenobu/rust-pushrod/issues/274) | 3.9 · `extra-widgets` | ? | M | Character picker |
 | 288 | ✅ [#45](https://github.com/KenSuenobu/rust-pushrod/issues/45) | 4.2 · `extra-widgets` | ? | M | Column browser |
-| 289 | ⬜ [#275](https://github.com/KenSuenobu/rust-pushrod/issues/275) | 4.3 · `extra-widgets` | ? | L | Icon grid view |
+| 289 | ✅ [#275](https://github.com/KenSuenobu/rust-pushrod/issues/275) | 4.3 · `extra-widgets` | ? | L | Icon grid view |
 | 290 | ⬜ [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276) | 4.4 · `extra-widgets` | ? | XL | Data grid (editable table) |
 | 291 | ⬜ [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277) | 4.10 · `extra-widgets` | ? | M | Filter field (live filter for lists, tables, and trees) |
 | 292 | ⬜ [#278](https://github.com/KenSuenobu/rust-pushrod/issues/278) | 4.8 · `extra-widgets` | ? | M | Dual list (list builder) |
@@ -5826,9 +5826,9 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 
 **Show on video:**
 
-- [ ] Reflowing, virtualized grid
-- [ ] Rubber-band and keyboard selection, type-to-find
-- [ ] Drag and drop and in-place rename
+- [x] Reflowing, virtualized grid
+- [x] Rubber-band and keyboard selection, type-to-find
+- [x] Drag and drop and in-place rename
 
 ### Step 290: Data grid (editable table)
 

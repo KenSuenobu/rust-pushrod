@@ -51,10 +51,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Reflowing, virtualized grid
-- [ ] Rubber-band and keyboard selection, type-to-find
-- [ ] Drag and drop and in-place rename
-- [ ] Registered as `extra.icon_grid` with a page in the Pushrod Showcase (1.2)
+- [x] Reflowing, virtualized grid
+- [x] Rubber-band and keyboard selection, type-to-find
+- [x] Drag and drop and in-place rename
+- [x] Registered as `extra.icon_grid` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

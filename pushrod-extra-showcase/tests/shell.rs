@@ -47,6 +47,7 @@ use pushrod_extra_widgets::drag_value::DragValue;
 use pushrod_extra_widgets::drawer::{Drawer, DrawerSide};
 use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::font_chooser::FontButton;
+use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
 use pushrod_extra_widgets::log_view::{LogLevel, LogView};
 use pushrod_extra_widgets::menu_button::SplitButton;
@@ -1998,6 +1999,54 @@ fn the_column_browser_page_opens_columns_and_reports_the_path() {
     assert_eq!(files.selected_texts(), ["Cargo.toml"]);
     assert_eq!(files.column_count(), 1);
     assert_eq!(text(&mut engine, status), "Selected: Cargo.toml");
+}
+
+#[test]
+fn the_icon_grid_page_selects_opens_and_makes_only_the_cells_in_view() {
+    let (mut engine, mut state) = start_on("Icon Grid");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let grids: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<IconGrid>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(grids.len(), 2);
+
+    // Notes, the second icon of the first row: each cell is 82 pixels wide and 64 high.
+    let origin = engine.widgets().absolute_origin(grids[0]);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 124, origin.y + 33),
+    );
+
+    let documents = engine.widgets().get_as::<IconGrid>(grids[0]).unwrap();
+
+    assert_eq!(documents.selection(), [1]);
+    assert_eq!(text(&mut engine, status), "Selected: Notes");
+
+    key(&mut engine, &mut state, Key::Return, Modifiers::empty());
+
+    assert_eq!(text(&mut engine, status), "Opened: Notes");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("IconActivated"))
+    );
+
+    // Four hundred files, but only the cells in view are made.
+    let container = engine.widgets().part(grids[1], "container").unwrap();
+    let content = engine
+        .widgets()
+        .get_as::<pushrod_widgets::container::Container>(container)
+        .unwrap()
+        .content();
+
+    assert!(engine.widgets().children_of(content).len() < 40);
 }
 
 #[test]

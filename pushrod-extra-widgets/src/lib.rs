@@ -66,6 +66,7 @@
 //! | [`EditableList`] | `extra.editable_list` | [`editable_list`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
+//! | [`IconGrid`] | `extra.icon_grid` | [`icon_grid`] |
 //! | [`ImageWell`] | `extra.image_well` | [`image_well`] |
 //! | [`InputDialog`] | `extra.input_dialog` | [`input_dialog`] |
 //! | [`LevelIndicator`] | `extra.level_indicator` | [`level_indicator`] |
@@ -123,6 +124,7 @@ pub mod drag_value;
 pub mod drawer;
 pub mod editable_list;
 pub mod font_chooser;
+pub mod icon_grid;
 pub mod image_well;
 pub mod input_dialog;
 pub mod level_indicator;
@@ -166,6 +168,7 @@ pub use drag_value::DragValue;
 pub use drawer::Drawer;
 pub use editable_list::EditableList;
 pub use font_chooser::{FontButton, FontChooser};
+pub use icon_grid::IconGrid;
 pub use image_well::ImageWell;
 pub use input_dialog::InputDialog;
 pub use level_indicator::LevelIndicator;
@@ -197,6 +200,7 @@ pub use tree_view::TreeView;
 use canvas_view::CanvasGrid;
 use color_picker::ColorModel;
 use drawer::DrawerSide;
+use icon_grid::IconItem;
 use level_indicator::{LevelStyle, TextPlacement};
 use pushrod::action::Actions;
 use pushrod::color::Color;
@@ -240,6 +244,7 @@ use tree_view::VecTree;
 /// | `extra.editable_list` | [`EditableList::new`] | `items` (text, one item per line), `unique` (bool, default `false`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
+/// | `extra.icon_grid` | [`IconGrid::new`] with a `Vec` of [`IconItem`]s | `items` (text, one icon per line: the caption, optionally followed by a tab and the picture's path), `cell_width` (int, at least 16, default 80), `cell_height` (int, at least 16, default 64) |
 /// | `extra.image_well` | [`ImageWell::new`] | `image` (text, an image file's path; none by default), `square_crop` (bool, default `false`) |
 /// | `extra.input_dialog` | [`InputDialog::text`], [`InputDialog::number`], or [`InputDialog::choice`]; the application opens it with `Ui::open_modal` | `kind` (text: `text`, `number`, or `choice`; default `text`), `title` (text), `label` (text), `value` (text, what a `text` dialog starts with), `number` (float, default `min`), `min` (float, default 0), `max` (float, default 100), `items` (text, one item per line), `editable` (bool, default `false`) |
 /// | `extra.level_indicator` | [`LevelIndicator::new`] | `min` (float, default 0), `max` (float, default 100), `value` (float, default `min`), `warning` (float, none by default), `critical` (float, none by default), `segments` (int 0 to 100, default 0: one continuous bar), `text` (text), `text_placement` (text: `below`, `inside`, or `beside`; default `below`), `editable` (bool, default `false`) |
@@ -406,6 +411,27 @@ pub fn register(registry: &mut WidgetRegistry) {
         font_chooser::FONT_CHOOSER_EVENTS,
         |p| with_font(Box::new(FontChooser::new(Font::default())), p),
     );
+    registry.register_with_events("extra.icon_grid", icon_grid::ICON_GRID_EVENTS, |p| {
+        let items: Vec<IconItem> = p
+            .get_text("items")
+            .unwrap_or_default()
+            .lines()
+            .map(|line| {
+                let (caption, image) = line.split_once('\t').unwrap_or((line, ""));
+
+                IconItem::new(image, caption)
+            })
+            .collect();
+        let mut grid = IconGrid::new(items);
+
+        for name in icon_grid::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                grid.set_property(name, value)?;
+            }
+        }
+
+        Ok(Box::new(grid))
+    });
     registry.register("extra.input_dialog", input_dialog_from);
     registry.register_with_events("extra.image_well", image_well::IMAGE_WELL_EVENTS, |p| {
         let mut well: Box<dyn Widget> = Box::new(ImageWell::new());
