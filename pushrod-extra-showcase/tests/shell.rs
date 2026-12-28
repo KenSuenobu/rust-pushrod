@@ -41,6 +41,7 @@ use pushrod_extra_widgets::check_list::CheckList;
 use pushrod_extra_widgets::color_picker::{ColorPicker, ColorWell};
 use pushrod_extra_widgets::column_browser::ColumnBrowser;
 use pushrod_extra_widgets::command_palette::CommandPalette;
+use pushrod_extra_widgets::data_grid::DataGrid;
 use pushrod_extra_widgets::date_picker::DatePicker;
 use pushrod_extra_widgets::dial::Dial;
 use pushrod_extra_widgets::drag_value::DragValue;
@@ -2047,6 +2048,69 @@ fn the_icon_grid_page_selects_opens_and_makes_only_the_cells_in_view() {
         .content();
 
     assert!(engine.widgets().children_of(content).len() < 40);
+}
+
+#[test]
+fn the_data_grid_page_edits_a_cell_refuses_a_quantity_and_adds_a_row() {
+    let (mut engine, mut state) = start_on("Data Grid");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let grids: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<DataGrid>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(grids.len(), 2);
+
+    // Qty of Pens: the second row, under the 24-pixel header, in the column after Item's 140.
+    let origin = engine.widgets().absolute_origin(grids[0]);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 171, origin.y + 55),
+    );
+    key(&mut engine, &mut state, Key::F(2), Modifiers::empty());
+
+    let order = engine.widgets().get_as::<DataGrid>(grids[0]).unwrap();
+
+    assert_eq!(order.cursor(), Some((1, 1)));
+    assert_eq!(order.editing(), Some((1, 1)));
+
+    engine.dispatch(InputEvent::Text("-3".to_string()), &mut state);
+    key(&mut engine, &mut state, Key::Return, Modifiers::empty());
+
+    assert_eq!(text(&mut engine, status), "Qty must be positive");
+    assert!(log(&state).iter().any(|line| line.contains("CellRefused")));
+
+    key(&mut engine, &mut state, Key::Char('a'), Modifiers::CTRL);
+    engine.dispatch(InputEvent::Text("12".to_string()), &mut state);
+    key(&mut engine, &mut state, Key::Return, Modifiers::empty());
+
+    let order = engine.widgets().get_as::<DataGrid>(grids[0]).unwrap();
+
+    assert_eq!(order.cell(1, 1), "12");
+    assert_eq!(order.editing(), None);
+    assert_eq!(text(&mut engine, status), "Qty of row 2: 12");
+    assert!(log(&state).iter().any(|line| line.contains("CellEdited")));
+
+    // Return moved down to Stapler; once more is the new-row line, which F2 makes a row of.
+    key(&mut engine, &mut state, Key::Down, Modifiers::empty());
+    key(&mut engine, &mut state, Key::F(2), Modifiers::empty());
+
+    let order = engine.widgets().get_as::<DataGrid>(grids[0]).unwrap();
+
+    assert_eq!(order.row_count(), 4);
+    assert_eq!(text(&mut engine, status), "Added row 4");
+    assert!(log(&state).iter().any(|line| line.contains("RowAdded")));
+
+    key(&mut engine, &mut state, Key::Escape, Modifiers::empty());
+    key(&mut engine, &mut state, Key::Delete, Modifiers::empty());
+
+    assert_eq!(text(&mut engine, status), "Deleted: 3 rows left");
+    assert!(log(&state).iter().any(|line| line.contains("RowsDeleted")));
 }
 
 #[test]

@@ -50,10 +50,10 @@ Like every Pushrod widget, it gets these from the core rather than implementing 
 
 ## Acceptance criteria
 
-- [ ] Typed cell editors with validation
-- [ ] Spreadsheet-style keyboard editing
-- [ ] Add and delete rows through the data source
-- [ ] Registered as `extra.data_grid` with a page in the Pushrod Showcase (1.2)
+- [x] Typed cell editors with validation
+- [x] Spreadsheet-style keyboard editing
+- [x] Add and delete rows through the data source
+- [x] Registered as `extra.data_grid` with a page in the Pushrod Showcase (1.2)
 
 ## Depends on
 

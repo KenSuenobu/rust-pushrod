@@ -24,6 +24,7 @@ pub mod check_list;
 pub mod color_picker;
 pub mod column_browser;
 pub mod command_palette;
+pub mod data_grid;
 pub mod date_picker;
 pub mod dial;
 pub mod drag_value;
@@ -107,6 +108,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(check_list::CheckListPage);
     registry.register(column_browser::ColumnBrowserPage);
     registry.register(icon_grid::IconGridPage);
+    registry.register(data_grid::DataGridPage);
     registry.register(editable_list::EditableListPage);
     registry.register(accordion::AccordionPage);
     registry.register(sidebar::SidebarPage);

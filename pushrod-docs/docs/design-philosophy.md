@@ -185,7 +185,7 @@ of each widget's documentation page. Every new widget adds its row here when it 
 | [Color well and color picker](./extra-widgets/color-picker.md) | Shipped | macOS NSColorWell and the color panel, GTK GtkColorButton and GtkColorChooser, Qt QColorDialog, KDE KColorButton, AmigaOS colorwheel.gadget and getcolor.gadget, Motif XmColorSelector. |
 | [Column browser](./extra-widgets/column-browser.md) | Shipped | NeXTSTEP NSBrowser, the macOS Finder's column view, Motif-era file managers. |
 | [Command palette](./extra-widgets/command-palette.md) | Shipped | The command palettes of VS Code and Sublime Text, Search Everywhere in JetBrains tools, Blender's operator search, the locator in Qt Creator. |
-| [Data grid (editable table)](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/data-grid.md) | Planned | Delphi TStringGrid and TDBGrid, Qt QTableView with item delegates, Win32 grid controls, GTK editable cell renderers. |
+| [Data grid (editable table)](./extra-widgets/data-grid.md) | Shipped | Delphi TStringGrid and TDBGrid, Qt QTableView with item delegates, Win32 grid controls, GTK editable cell renderers. |
 | [Date picker](./extra-widgets/date-picker.md) | Shipped | Qt QDateEdit, KDE KDateComboBox, Win32 date and time picker, GTK date entries, the Mac OS 8 clock control. |
 | [Dial (rotary knob)](./extra-widgets/dial.md) | Shipped | Qt QDial, MUI Knob, macOS circular NSSlider, and audio software. |
 | [Dock layout: tabbed panes that can be rearranged and pulled out](https://github.com/KenSuenobu/rust-pushrod/blob/main/docs/extra-widgets/dock-layout.md) | Planned | Qt dock widgets, Visual Studio and JetBrains tool windows, Delphi docking. |
