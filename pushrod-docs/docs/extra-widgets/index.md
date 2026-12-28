@@ -137,3 +137,4 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Rich text editor](rich-text-editor.md) | An editable rich text area: bold, italic, underline, fonts and sizes, colors, headings, lists, links, and images, with undo, a formatted clipboard, and Markdown and HTML. Done. | later |
 | [Scheduler (day, week, month)](scheduler.md) | Events on a day, week or month grid, created, moved and resized by dragging. Done. | later |
 | [Timeline and Gantt chart](timeline.md) | Bars over time with dependencies, milestones and progress, on a zoomable time axis. Done. | later |
+| [Waveform view and transport bar](waveform.md) | Audio drawn as a waveform with zoom, selection, markers and a playhead, plus play, stop and loop controls. Done. | later |

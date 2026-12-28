@@ -79,6 +79,7 @@ pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
 pub mod tree_view;
+pub mod waveform;
 pub mod wizard;
 
 use pushrod::geometry::Size;
@@ -159,6 +160,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(rich_text_editor::RichTextEditorPage);
     registry.register(scheduler::SchedulerPage);
     registry.register(timeline::TimelinePage);
+    registry.register(waveform::WaveformPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

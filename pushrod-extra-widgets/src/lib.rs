@@ -117,6 +117,7 @@
 //! | [`TokenField`] | `extra.token_field` | [`token_field`] |
 //! | [`ToolPalette`] |`extra.tool_palette` | [`tool_palette`] |
 //! | [`TreeView`] | `extra.tree_view` | [`tree_view`] |
+//! | [`Waveform`] | `extra.waveform` | [`waveform`] |
 //! | [`Wizard`] | `extra.wizard` | [`wizard`] |
 
 #![warn(
@@ -196,6 +197,7 @@ pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
 pub mod tree_view;
+pub mod waveform;
 pub mod wizard;
 
 pub use about_dialog::AboutDialog;
@@ -262,6 +264,7 @@ pub use toasts::ToastHost;
 pub use token_field::TokenField;
 pub use tool_palette::ToolPalette;
 pub use tree_view::TreeView;
+pub use waveform::Waveform;
 pub use wizard::{Wizard, WizardOutcome, WizardPage};
 
 use canvas_view::CanvasGrid;
@@ -363,6 +366,7 @@ use tree_view::VecTree;
 /// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
 /// | `extra.tool_palette` |[`ToolPalette::new`] with no items; the application adds them | `layout` (text: `grid` or `list`; default `grid`), `columns` (int, default 2), `cell_size` (int, default 30), `mode` (text: `select`, `click`, or `drag`; default `select`) |
 /// | `extra.tree_view` | [`TreeView::new`] with a [`VecTree`] | `items` (text, one item per line, with a tab before it for each level and between its columns), `columns` (text, titles separated by commas; none by default), `selection_mode` (text: `single`, `range`, or `multiple`; default `single`), `row_height` (int, default 20), `draggable` (bool, default `false`) |
+/// | `extra.waveform` | [`Waveform::new`] with no audio; the application gives it its samples with `set_audio` | `looping` (bool, default `false`) |
 /// | `extra.wizard` | [`Wizard::new`] with an empty `Panel` for each page, to add controls to; the application opens it with `Ui::open_modal` | `title` (text), `pages` (text, one page per line: the step's name, optionally followed by a tab and the page's title; the step's name is the title when there is none), `step_list` (bool, default `true`) |
 ///
 /// # Arguments
@@ -1215,6 +1219,17 @@ pub fn register(registry: &mut WidgetRegistry) {
         settings_dialog_from,
     );
     registry.register("extra.about_dialog", about_dialog_from);
+    registry.register_with_events("extra.waveform", waveform::WAVEFORM_EVENTS, |p| {
+        let mut waveform: Box<dyn Widget> = Box::new(Waveform::new());
+
+        for name in waveform::PROPERTY_NAMES {
+            if let Some(value) = p.get(name) {
+                waveform.set_property(name, value)?;
+            }
+        }
+
+        Ok(waveform)
+    });
     registry.register_with_events("extra.wizard", wizard::WIZARD_EVENTS, wizard_from);
 }
 
