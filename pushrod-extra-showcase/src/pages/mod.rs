@@ -49,6 +49,7 @@ pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
 pub mod rich_text_view;
+pub mod rule_editor;
 pub mod ruler;
 pub mod segmented_control;
 pub mod shortcut_field;
@@ -113,6 +114,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(data_grid::DataGridPage);
     registry.register(filter_field::FilterFieldPage);
     registry.register(dual_list::DualListPage);
+    registry.register(rule_editor::RuleEditorPage);
     registry.register(editable_list::EditableListPage);
     registry.register(accordion::AccordionPage);
     registry.register(sidebar::SidebarPage);

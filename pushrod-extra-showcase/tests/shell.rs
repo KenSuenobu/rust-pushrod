@@ -63,6 +63,7 @@ use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::recent_files_menu::RecentFiles;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
+use pushrod_extra_widgets::rule_editor::RuleEditor;
 use pushrod_extra_widgets::segmented_control::SegmentedControl;
 use pushrod_extra_widgets::shortcut_field::ShortcutField;
 use pushrod_extra_widgets::sidebar::Sidebar;
@@ -75,7 +76,7 @@ use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_extra_widgets::tree_view::TreeView;
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
-use pushrod_showcase::shell::ShowcaseState;
+use pushrod_showcase::shell::{ShowcaseState, rebuild_list};
 use pushrod_widgets::button::Button;
 use pushrod_widgets::check_box::CheckBox;
 use pushrod_widgets::container::ScrollBars;
@@ -103,12 +104,23 @@ fn start() -> (Engine<ShowcaseState>, ShowcaseState) {
 fn start_on(name: &str) -> (Engine<ShowcaseState>, ShowcaseState) {
     let (mut engine, mut state) = start();
     let index = state.registry.find(name).unwrap();
-    let (button, _) = state
-        .buttons
-        .iter()
-        .copied()
-        .find(|(_, i)| *i == index)
-        .unwrap();
+    let button = |state: &ShowcaseState| {
+        state
+            .buttons
+            .iter()
+            .copied()
+            .find(|(_, i)| *i == index)
+            .map(|(button, _)| button)
+            .unwrap()
+    };
+
+    // A page far down the list is below the window: search for it, as the user would.
+    if center(&mut engine, button(&state)).y >= WINDOW.1 as i32 {
+        rebuild_list(engine.widgets(), &mut state, name);
+        settle(&mut engine, &mut state);
+    }
+
+    let button = button(&state);
 
     click(&mut engine, &mut state, button);
     (engine, state)
@@ -2191,6 +2203,39 @@ fn the_dual_list_page_moves_an_item_across_and_reports_the_chosen_items() {
             .iter()
             .any(|line| line.contains("ChosenChanged"))
     );
+}
+
+#[test]
+fn the_rule_editor_page_adds_a_rule_and_reads_the_rules_back() {
+    let (mut engine, mut state) = start_on("Rule Editor");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let editors: Vec<_> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<RuleEditor>(id).is_some())
+        .collect();
+    let status = *children.last().unwrap();
+
+    assert_eq!(editors.len(), 2);
+
+    // The first rule's `+` button, 43 pixels from the right edge of the mockup's rule editor.
+    let origin = engine.widgets().absolute_origin(editors[0]);
+
+    click_at(
+        &mut engine,
+        &mut state,
+        point(origin.x + 450 - 43 + 13, origin.y + 46 + 12),
+    );
+
+    let filter = engine.widgets().get_as::<RuleEditor>(editors[0]).unwrap();
+
+    assert_eq!(filter.rules().items.len(), 2);
+    assert_eq!(
+        text(&mut engine, status),
+        "Rules: Subject contains \"invoice\" and Subject contains \"\""
+    );
+    assert!(log(&state).iter().any(|line| line.contains("RulesChanged")));
 }
 
 #[test]
