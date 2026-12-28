@@ -69,6 +69,7 @@ use pushrod_extra_widgets::property_grid::{
 };
 use pushrod_extra_widgets::range_slider::RangeChanged;
 use pushrod_extra_widgets::rich_text_view::LinkActivated;
+use pushrod_extra_widgets::rule_editor::RulesChanged;
 use pushrod_extra_widgets::ruler::{MarkerMoved, RulerCallbacks};
 use pushrod_extra_widgets::segmented_control::{SegmentSelected, SegmentToggled};
 use pushrod_extra_widgets::shortcut_field::ShortcutChanged;
@@ -403,6 +404,11 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
     });
     engine.on_custom::<ChosenChanged, _>(|state, ui, _source, changed| {
         let entry = logged("ChosenChanged", changed.id, None);
+
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<RulesChanged, _>(|state, ui, _source, changed| {
+        let entry = logged("RulesChanged", changed.id, None);
 
         event_log::record(state, ui, entry, false);
     });

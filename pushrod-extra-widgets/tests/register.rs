@@ -50,6 +50,7 @@ use pushrod_extra_widgets::property_grid::PropertyGrid;
 use pushrod_extra_widgets::range_slider::RangeSlider;
 use pushrod_extra_widgets::rating::Rating;
 use pushrod_extra_widgets::rich_text_view::RichTextView;
+use pushrod_extra_widgets::rule_editor::{Field, RuleEditor};
 use pushrod_extra_widgets::ruler::{Ruler, RulerUnit};
 use pushrod_extra_widgets::segmented_control::{SegmentMode, SegmentedControl};
 use pushrod_extra_widgets::shortcut_field::ShortcutField;
@@ -190,6 +191,7 @@ fn register_adds_every_extra_widget() {
             "extra.rating",
             "extra.recent_files_menu",
             "extra.rich_text_view",
+            "extra.rule_editor",
             "extra.ruler",
             "extra.segmented_control",
             "extra.shortcut_field",
@@ -1476,6 +1478,52 @@ fn a_registered_image_well_takes_its_image_and_crop() {
         registry.default_event("extra.image_well").map(|e| e.name),
         Some("ImageChanged")
     );
+}
+
+#[test]
+fn a_registered_rule_editor_takes_its_fields_and_groups() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.rule_editor",
+            &Properties::new()
+                .with_text("fields", "Subject: text\nPriority: choice High, Low")
+                .with_bool("groups", true),
+        )
+        .unwrap();
+    let listed = widget.properties();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let editor = widget.downcast_ref::<RuleEditor>().unwrap();
+
+    assert_eq!(
+        editor.fields(),
+        [
+            Field::text("Subject"),
+            Field::choice("Priority", ["High", "Low"])
+        ]
+    );
+    assert_eq!(editor.rules().items.len(), 1);
+    assert!(
+        listed
+            .iter()
+            .any(|p| p.name == "groups" && p.value == PropertyValue::Bool(true))
+    );
+    assert_eq!(
+        registry.default_event("extra.rule_editor").map(|e| e.name),
+        Some("RulesChanged")
+    );
+
+    let empty = registry
+        .create("extra.rule_editor", &Properties::new())
+        .unwrap();
+    let empty: &dyn std::any::Any = empty.as_ref();
+    let empty = empty.downcast_ref::<RuleEditor>().unwrap();
+
+    assert!(empty.fields().is_empty());
+    assert!(empty.rules().items.is_empty());
 }
 
 #[test]

@@ -85,6 +85,7 @@
 //! | [`Rating`] | `extra.rating` | [`rating`] |
 //! | [`RecentFiles`] | `extra.recent_files_menu` | [`recent_files_menu`] |
 //! | [`RichTextView`] | `extra.rich_text_view` | [`rich_text_view`] |
+//! | [`RuleEditor`] | `extra.rule_editor` | [`rule_editor`] |
 //! | [`Ruler`] | `extra.ruler` | [`ruler`] |
 //! | [`SegmentedControl`] | `extra.segmented_control` | [`segmented_control`] |
 //! | [`ShortcutField`] | `extra.shortcut_field` | [`shortcut_field`] |
@@ -146,6 +147,7 @@ pub mod range_slider;
 pub mod rating;
 pub mod recent_files_menu;
 pub mod rich_text_view;
+pub mod rule_editor;
 pub mod ruler;
 pub mod segmented_control;
 pub mod shortcut_field;
@@ -193,6 +195,7 @@ pub use range_slider::RangeSlider;
 pub use rating::Rating;
 pub use recent_files_menu::RecentFiles;
 pub use rich_text_view::RichTextView;
+pub use rule_editor::RuleEditor;
 pub use ruler::{Ruler, RulerOrientation, RulerUnit};
 pub use segmented_control::SegmentedControl;
 pub use shortcut_field::ShortcutField;
@@ -273,6 +276,7 @@ use tree_view::VecTree;
 /// | `extra.rating` | [`Rating::new`] | `max` (int 1 to 100, default 5), `half_steps` (bool, default `false`), `value` (float, default 0), `read_only` (bool, default `false`) |
 /// | `extra.recent_files_menu` | [`RecentFiles::new`]; the application attaches it to a submenu | `max` (int, default 10), `application` (text, the name the list is saved under; none by default, so it is not saved) |
 /// | `extra.rich_text_view` | [`RichTextView::markdown`] | `markdown` (text, the document), `open_links` (bool, default `true`) |
+/// | `extra.rule_editor` | [`RuleEditor::new`] | `fields` (text, one field per line: `Name: kind`, the kind `text`, `number`, `date`, or `choice` followed by its options separated by commas; none by default), `groups` (bool, default `false`) |
 /// | `extra.ruler` | [`Ruler::new`] | `orientation` (text: `horizontal` or `vertical`; default `horizontal`), `unit` (text: `pixels`, `points`, `millimeters`, or `inches`; default `pixels`), `zero` (float, default 0), `scale` (float, default 1), `markers` (text, numbers separated by commas) |
 /// | `extra.segmented_control` | [`SegmentedControl::new`] | `segments` (text, one label per line), `mode` (text: `one` or `many`; default `one`), `fit_labels` (bool, default `false`) |
 /// | `extra.shortcut_field` | [`ShortcutField::new`]; the application sets what conflicts with [`ShortcutField::set_conflicts`] | `value` (text such as `Ctrl+Shift+S`; none by default) |
@@ -524,6 +528,16 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(field)
+    });
+    registry.register_with_events("extra.rule_editor", rule_editor::RULE_EDITOR_EVENTS, |p| {
+        let mut editor: Box<dyn Widget> =
+            Box::new(RuleEditor::new([]).groups(p.get_bool("groups").unwrap_or(false)));
+
+        if let Some(fields) = p.get("fields") {
+            editor.set_property("fields", fields)?;
+        }
+
+        Ok(editor)
     });
     registry.register_with_events("extra.ruler", ruler::RULER_EVENTS, |p| {
         let mut scale: Box<dyn Widget> = Box::new(Ruler::new(RulerOrientation::Horizontal));

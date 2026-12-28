@@ -648,7 +648,7 @@ The rest of Parts 13 to 16 (Chassis v2, extra widgets 2 and 3, the remaining bac
 | 290 | ✅ [#276](https://github.com/KenSuenobu/rust-pushrod/issues/276) | 4.4 · `extra-widgets` | ? | XL | Data grid (editable table) |
 | 291 | ✅ [#277](https://github.com/KenSuenobu/rust-pushrod/issues/277) | 4.10 · `extra-widgets` | ? | M | Filter field (live filter for lists, tables, and trees) |
 | 292 | ✅ [#278](https://github.com/KenSuenobu/rust-pushrod/issues/278) | 4.8 · `extra-widgets` | ? | M | Dual list (list builder) |
-| 293 | ⬜ [#279](https://github.com/KenSuenobu/rust-pushrod/issues/279) | 4.11 · `extra-widgets` | ? | L | Rule editor (query builder) |
+| 293 | ✅ [#279](https://github.com/KenSuenobu/rust-pushrod/issues/279) | 4.11 · `extra-widgets` | ? | L | Rule editor (query builder) |
 | 294 | ⬜ [#280](https://github.com/KenSuenobu/rust-pushrod/issues/280) | 4.12 · `extra-widgets` | ? | M | Image viewer (zoom and pan) |
 | 295 | ⬜ [#281](https://github.com/KenSuenobu/rust-pushrod/issues/281) | 5.4 · `extra-widgets` | ? | L | Document tabs (closable and reorderable) |
 | 296 | ⬜ [#282](https://github.com/KenSuenobu/rust-pushrod/issues/282) | 6.4 · `extra-widgets` | ? | M | Wizard (step-by-step assistant) |
@@ -5898,9 +5898,9 @@ Specialized views and assistants in `pushrod-extra-widgets`. Pushrod work these 
 
 **Show on video:**
 
-- [ ] Operators follow the field's type
-- [ ] Add, remove, and optional nested groups
-- [ ] Rules returned as plain, serializable data
+- [x] Operators follow the field's type
+- [x] Add, remove, and optional nested groups
+- [x] Rules returned as plain, serializable data
 
 ### Step 294: Image viewer (zoom and pan)
 

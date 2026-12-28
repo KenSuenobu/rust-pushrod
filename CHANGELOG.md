@@ -23,6 +23,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#276] `pushrod-extra-widgets` has a `DataGrid`: a table edited in place [kenji]
 - [#277] `pushrod-extra-widgets` has a `FilterField`: a search box that filters a list, table, or tree [kenji]
 - [#278] `pushrod-extra-widgets` has a `DualList`: available and chosen lists with buttons to move and order items [kenji]
+- [#279] `pushrod-extra-widgets` has a `RuleEditor`: field, operator, and value rows joined by All or Any [kenji]
 
 ## [1.1.3] - 2026-12-27
 
