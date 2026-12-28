@@ -76,6 +76,7 @@
 //! | [`FindBar`] | `extra.find_bar` | [`find_bar`] |
 //! | [`FontButton`] | `extra.font_button` | [`font_chooser`] |
 //! | [`FontChooser`] | `extra.font_chooser` | [`font_chooser`] |
+//! | [`HexView`] | `extra.hex_view` | [`hex_view`] |
 //! | [`IconGrid`] | `extra.icon_grid` | [`icon_grid`] |
 //! | [`ImageViewer`] | `extra.image_viewer` | [`image_viewer`] |
 //! | [`ImageWell`] | `extra.image_well` | [`image_well`] |
@@ -149,6 +150,7 @@ pub mod editable_list;
 pub mod filter_field;
 pub mod find_bar;
 pub mod font_chooser;
+pub mod hex_view;
 pub mod icon_grid;
 pub mod image_viewer;
 pub mod image_well;
@@ -208,6 +210,7 @@ pub use editable_list::EditableList;
 pub use filter_field::FilterField;
 pub use find_bar::FindBar;
 pub use font_chooser::{FontButton, FontChooser};
+pub use hex_view::HexView;
 pub use icon_grid::IconGrid;
 pub use image_viewer::ImageViewer;
 pub use image_well::ImageWell;
@@ -301,6 +304,7 @@ use tree_view::VecTree;
 /// | `extra.find_bar` | [`FindBar::new`]; the application binds it with `target`, a `TextArea` | `target` (int, the text area's widget ID; negative for none, the default), `replace` (bool, shows the replace row; default `false`) |
 /// | `extra.font_button` | [`FontButton::new`]; the application gives it its fonts with `set_fonts` | `font_family` (text; empty by default, for the default family), `font_size` (int 1 to 288, default 14), `font_style` (text: `regular`, `italic`, `bold`, or `bold italic`; default `regular`) |
 /// | `extra.font_chooser` | [`FontChooser::new`]; the application gives it its fonts with `set_fonts` | `font_family`, `font_size`, and `font_style`, as for `extra.font_button` |
+/// | `extra.hex_view` | [`HexView::new`] with no data; the application sets it with `set_data` or `set_source` | `bytes_per_row` (int, 1 to 64, default 16), `editable` (bool, default `false`), `mode` (text: `overwrite` or `insert`; default `overwrite`) |
 /// | `extra.icon_grid` | [`IconGrid::new`] with a `Vec` of [`IconItem`]s | `items` (text, one icon per line: the caption, optionally followed by a tab and the picture's path), `cell_width` (int, at least 16, default 80), `cell_height` (int, at least 16, default 64) |
 /// | `extra.image_viewer` | [`ImageViewer::new`] | `image` (text, an image file's path; empty by default), `zoom_mode` (text: `fit`, `fill`, `actual`, or `factor`; default `fit`), `zoom` (float, a factor from 0.05 to 16; when given, it wins over `zoom_mode`), `zoom_bar` (bool, default `false`) |
 /// | `extra.image_well` | [`ImageWell::new`] | `image` (text, an image file's path; none by default), `square_crop` (bool, default `false`) |
@@ -555,6 +559,27 @@ pub fn register(registry: &mut WidgetRegistry) {
         }
 
         Ok(Box::new(bar))
+    });
+    registry.register_with_events("extra.hex_view", hex_view::HEX_VIEW_EVENTS, |p| {
+        let mode = match p.get_text("mode") {
+            Some(name) => hex_view::EditMode::from_name(name)
+                .ok_or_else(|| Error::property("mode", "must be overwrite or insert"))?,
+            None => hex_view::EditMode::Overwrite,
+        };
+        let bytes_per_row = p
+            .get_int("bytes_per_row")
+            .map_or(hex_view::DEFAULT_BYTES_PER_ROW, |n| {
+                n.clamp(1, hex_view::MAX_BYTES_PER_ROW as i64) as usize
+            });
+
+        let mut view = HexView::new()
+            .bytes_per_row(bytes_per_row)
+            .editable(p.get_bool("editable").unwrap_or(false))
+            .edit_mode(mode);
+        let height = view.get_size().h;
+
+        view.set_size(size(view.fitting_width(), height));
+        Ok(Box::new(view))
     });
     registry.register_with_events("extra.icon_grid", icon_grid::ICON_GRID_EVENTS, |p| {
         let items: Vec<IconItem> = p

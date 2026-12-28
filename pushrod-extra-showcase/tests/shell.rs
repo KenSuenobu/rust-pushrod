@@ -58,6 +58,7 @@ use pushrod_extra_widgets::editable_list::EditableList;
 use pushrod_extra_widgets::filter_field::FilterField;
 use pushrod_extra_widgets::find_bar::FindBar;
 use pushrod_extra_widgets::font_chooser::FontButton;
+use pushrod_extra_widgets::hex_view::{EditMode, HexView};
 use pushrod_extra_widgets::icon_grid::IconGrid;
 use pushrod_extra_widgets::image_viewer::{ImageViewer, ZoomMode};
 use pushrod_extra_widgets::level_indicator::LevelIndicator;
@@ -3643,6 +3644,165 @@ fn the_terminal_view_page_feeds_the_terminal_and_reports_copied_text() {
         terminal(&mut engine),
         ("$".to_string(), String::new(), 0, (0, 2))
     );
+}
+
+#[test]
+fn the_hex_view_page_finds_goes_to_edits_and_opens_a_gigabyte() {
+    let (mut engine, mut state) = start_on("Hex View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let view = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<HexView>(id).is_some())
+        .unwrap();
+    let button = |engine: &mut Engine<ShowcaseState>, name: &str| {
+        children
+            .iter()
+            .copied()
+            .find(|&id| {
+                engine
+                    .widgets()
+                    .get_as::<Button>(id)
+                    .is_some_and(|b| b.get_text() == name)
+            })
+            .unwrap()
+    };
+    let fields: Vec<WidgetId> = children
+        .iter()
+        .copied()
+        .filter(|&id| engine.widgets().get_as::<TextField>(id).is_some())
+        .collect();
+    let status = children
+        .iter()
+        .copied()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+    let press = |engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, name: &str| {
+        let id = button(engine, name);
+
+        click(engine, state, id);
+    };
+
+    // The page starts on the mockup's PNG file, editable.
+    assert!(text(&mut engine, status).starts_with("Offset 00000000 · Overwrite"));
+
+    // Find Text selects IHDR; Find Hex finds the same bytes typed as hex.
+    press(&mut engine, &mut state, "Find Text");
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<HexView>(view)
+            .unwrap()
+            .selection(),
+        Some(12..16)
+    );
+    assert!(text(&mut engine, status).contains("4 bytes selected"));
+
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(fields[0])
+        .unwrap()
+        .set_text("74 45 58 74");
+    press(&mut engine, &mut state, "Find Hex");
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<HexView>(view)
+            .unwrap()
+            .selected_text()
+            .as_deref(),
+        Some("tEXt")
+    );
+
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(fields[0])
+        .unwrap()
+        .set_text("zz");
+    press(&mut engine, &mut state, "Find Hex");
+    assert!(text(&mut engine, status).contains("is not hex"));
+
+    // Edits, then Undo and Redo.
+    {
+        let hex = engine.widgets().get_as_mut::<HexView>(view).unwrap();
+
+        hex.go_to(0);
+    }
+
+    engine.widgets().set_focus(view);
+    engine.dispatch(InputEvent::Text("ff".into()), &mut state);
+    settle(&mut engine, &mut state);
+
+    let first = |engine: &mut Engine<ShowcaseState>| {
+        let mut byte = [0];
+
+        engine
+            .widgets()
+            .get_as::<HexView>(view)
+            .unwrap()
+            .read(0, &mut byte);
+        byte[0]
+    };
+
+    assert_eq!(first(&mut engine), 0xFF);
+    assert!(text(&mut engine, status).contains("modified"));
+    assert!(log(&state).iter().any(|line| line.contains("ValueChanged")));
+
+    press(&mut engine, &mut state, "Undo");
+    assert_eq!(first(&mut engine), 0x89);
+    press(&mut engine, &mut state, "Redo");
+    assert_eq!(first(&mut engine), 0xFF);
+
+    // Eight bytes a row, then back to sixteen.
+    press(&mut engine, &mut state, "8 / Row");
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<HexView>(view)
+            .unwrap()
+            .get_bytes_per_row(),
+        8
+    );
+    press(&mut engine, &mut state, "16 / Row");
+
+    // A gigabyte opens at once, and Go To reaches its end.
+    press(&mut engine, &mut state, "Open 1 GB");
+    press(&mut engine, &mut state, "Go To");
+
+    {
+        let hex = engine.widgets().get_as::<HexView>(view).unwrap();
+        let mut row = [0; 16];
+
+        assert_eq!(hex.len(), 1 << 30);
+        assert_eq!(hex.cursor(), 0x3FFF_FFC0);
+        hex.read(0x3FFF_FFC0, &mut row);
+        assert_eq!(&row, b"@3FFFFFC0 bytes\n");
+        assert_eq!(hex.get_edit_mode(), EditMode::Overwrite);
+    }
+
+    assert!(text(&mut engine, status).starts_with("Offset 3FFFFFC0"));
+
+    // A selection copied with Ctrl+C reaches the status line and the event log.
+    engine
+        .widgets()
+        .get_as_mut::<HexView>(view)
+        .unwrap()
+        .select(0x3FFF_FFC1..0x3FFF_FFC9);
+    engine.widgets().set_focus(view);
+    key(&mut engine, &mut state, Key::Char('c'), Modifiers::CTRL);
+
+    assert_eq!(text(&mut engine, status), "Copied: 33 46 46 46 46 46 43 30");
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("BytesCopied") && line.contains("33 46"))
+    );
+
+    // Sample puts the PNG file back.
+    press(&mut engine, &mut state, "Sample");
+    assert_eq!(first(&mut engine), 0x89);
 }
 
 #[test]
