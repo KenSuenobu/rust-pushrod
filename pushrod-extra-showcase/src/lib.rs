@@ -85,6 +85,7 @@ use pushrod_extra_widgets::settings_dialog::{Applied, DefaultsRestored};
 use pushrod_extra_widgets::shortcut_field::ShortcutChanged;
 use pushrod_extra_widgets::shortcuts_editor::ShortcutsChanged;
 use pushrod_extra_widgets::sidebar::SelectionChanged;
+use pushrod_extra_widgets::terminal_view::TextCopied;
 use pushrod_extra_widgets::toasts::{ToastAction, ToastCallbacks, ToastHost};
 use pushrod_extra_widgets::token_field::TokensChanged;
 use pushrod_extra_widgets::tool_palette::{ToolActivated, ToolDragStarted, ToolSelectionChanged};
@@ -547,6 +548,12 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
         let mut entry = logged("SliceClicked", clicked.id, None);
 
         entry.payload = format!("index: {}", clicked.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TextCopied, _>(|state, ui, _source, copied| {
+        let mut entry = logged("TextCopied", copied.id, None);
+
+        entry.payload = format!("text: {}", copied.text.replace('\n', " / "));
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<IconActivated, _>(|state, ui, _source, activated| {

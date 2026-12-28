@@ -77,6 +77,7 @@ use pushrod_extra_widgets::shortcuts_editor::ShortcutsEditor;
 use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
+use pushrod_extra_widgets::terminal_view::{CursorStyle, TerminalView};
 use pushrod_extra_widgets::time_field::TimeField;
 use pushrod_extra_widgets::toasts::ToastHost;
 use pushrod_extra_widgets::token_field::TokenField;
@@ -3466,5 +3467,177 @@ fn the_character_picker_page_inserts_the_mockups_arrow() {
         log(&state)
             .iter()
             .any(|line| line.contains("CharacterChosen") && line.contains("U+2192"))
+    );
+}
+
+#[test]
+fn the_terminal_view_page_feeds_the_terminal_and_reports_copied_text() {
+    let (mut engine, mut state) = start_on("Terminal View");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let view = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<TerminalView>(id).is_some())
+        .unwrap();
+    let button = |engine: &mut Engine<ShowcaseState>, name: &str| {
+        children
+            .iter()
+            .copied()
+            .find(|&id| {
+                engine
+                    .widgets()
+                    .get_as::<Button>(id)
+                    .is_some_and(|b| b.get_text() == name)
+            })
+            .unwrap()
+    };
+    let blink = children
+        .iter()
+        .copied()
+        .find(|&id| engine.widgets().get_as::<CheckBox>(id).is_some())
+        .unwrap();
+    let status = children
+        .iter()
+        .copied()
+        .rev()
+        .find(|&id| engine.widgets().get_as::<Text>(id).is_some())
+        .unwrap();
+    let terminal = |engine: &mut Engine<ShowcaseState>| -> (String, String, usize, (usize, usize)) {
+        let view = engine.widgets().get_as::<TerminalView>(view).unwrap();
+
+        (
+            view.row_text(0),
+            view.row_text(view.rows() - 1),
+            view.scrollback_len(),
+            view.get_cursor(),
+        )
+    };
+
+    // The page starts with the mockup's build output and the cursor after the prompt.
+    assert_eq!(
+        terminal(&mut engine),
+        ("$ cargo build".to_string(), String::new(), 0, (6, 2))
+    );
+
+    // The cursor's controls.
+    let bar = button(&mut engine, "Bar");
+
+    click(&mut engine, &mut state, bar);
+    click(&mut engine, &mut state, blink);
+
+    {
+        let view = engine.widgets().get_as::<TerminalView>(view).unwrap();
+
+        assert_eq!(view.get_cursor_style(), CursorStyle::Bar);
+        assert!(view.is_cursor_blinking());
+    }
+
+    // The build arrives a line at a time, and pushes the top of the screen into the scrollback.
+    let run = button(&mut engine, "Run Build");
+    let mut backend = HeadlessBackend::new(size(WINDOW.0, WINDOW.1));
+    let mut now = Instant::now();
+    let mut pass = |engine: &mut Engine<ShowcaseState>, state: &mut ShowcaseState, ms| {
+        for _ in 0..2 {
+            now += Duration::from_millis(ms);
+            engine.widgets().draw_loop(&mut backend);
+            engine.advance(now, state);
+        }
+
+        engine.widgets().draw_loop(&mut backend);
+    };
+
+    click(&mut engine, &mut state, run);
+    pass(&mut engine, &mut state, 150);
+
+    let (_, _, _, (row, _)) = terminal(&mut engine);
+
+    assert!(
+        (7..11).contains(&row),
+        "the build is under way, at row {row}"
+    );
+
+    pass(&mut engine, &mut state, 2_000);
+
+    let (_, last, scrollback, cursor) = terminal(&mut engine);
+
+    assert_eq!((last.as_str(), scrollback, cursor), ("$", 5, (11, 2)));
+
+    {
+        let view = engine.widgets().get_as::<TerminalView>(view).unwrap();
+
+        // A wide character takes two cells, and a mark stays on its letter.
+        assert!(view.row_text(8).starts_with("日本語"));
+        assert!(view.get_cell(8, 0).unwrap().is_wide());
+        assert_eq!(view.get_cell(10, 3).unwrap().text(), "e\u{301}");
+    }
+
+    // Heavy output fills the scrollback to its limit at once.
+    let heavy = button(&mut engine, "Heavy Output");
+
+    click(&mut engine, &mut state, heavy);
+
+    let (first, last, scrollback, _) = terminal(&mut engine);
+
+    assert!(first.ends_with("the quick brown fox jumps over the lazy dog"));
+    assert_eq!((last.as_str(), scrollback), ("$", 1_000));
+
+    // A double-click selects a word, and Ctrl+Shift+C copies it.
+    let origin = engine.widgets().absolute_origin(view);
+    let cell = engine
+        .widgets()
+        .get_as::<TerminalView>(view)
+        .unwrap()
+        .cell_rect(0, 12)
+        .unwrap();
+    let position = point(
+        origin.x + cell.x + cell.w as i32 / 2,
+        origin.y + cell.y + cell.h as i32 / 2,
+    );
+
+    engine.dispatch(InputEvent::MouseMove { position }, &mut state);
+
+    for event in [
+        InputEvent::MouseDown {
+            position,
+            button: MouseButton::Left,
+            clicks: 2,
+        },
+        InputEvent::MouseUp {
+            position,
+            button: MouseButton::Left,
+            clicks: 2,
+        },
+        InputEvent::KeyDown {
+            key: Key::Char('c'),
+            modifiers: Modifiers::CTRL | Modifiers::SHIFT,
+            repeat: false,
+        },
+        InputEvent::ModifiersChanged(Modifiers::empty()),
+    ] {
+        engine.dispatch(event, &mut state);
+    }
+
+    settle(&mut engine, &mut state);
+
+    assert_eq!(text(&mut engine, status), "Copied: quick");
+    assert_eq!(
+        engine.widgets().take_clipboard_write().as_deref(),
+        Some("quick")
+    );
+    assert!(
+        log(&state)
+            .iter()
+            .any(|line| line.contains("TextCopied") && line.contains("quick"))
+    );
+
+    // Clear empties the screen and the scrollback.
+    let clear = button(&mut engine, "Clear");
+
+    click(&mut engine, &mut state, clear);
+
+    assert_eq!(
+        terminal(&mut engine),
+        ("$".to_string(), String::new(), 0, (0, 2))
     );
 }

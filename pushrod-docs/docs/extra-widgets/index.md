@@ -123,3 +123,9 @@ Every widget has a live page in [the Extra Showcase](extra-showcase.md) (`cargo 
 | [Command palette](command-palette.md) | A pop-up search box listing every command; type a few letters, press Return, and it runs. Done. | first release |
 | [Recent files menu](recent-files-menu.md) | An Open Recent submenu that remembers the last files, with Clear and missing-file handling. Done. | first release |
 | [Toast notifications](toasts.md) | Short-lived messages in a corner of the window, with an optional action such as Undo, that stack and clear themselves. Done. | first release |
+
+### Application widgets
+
+| Widget | What it is | Release |
+|---|---|---|
+| [Terminal view (cell grid, cursor, selection, scrollback)](terminal-view.md) | The cell grid of a terminal: colors, attributes, cursor styles, selection, scrollback, and wide characters, fed by any emulator. Done. | later |

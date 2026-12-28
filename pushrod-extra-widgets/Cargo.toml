@@ -31,6 +31,8 @@ pulldown-cmark = { version = "0.13.6", default-features = false }
 serde = { version = "1.0.228", features = ["derive"] }
 # The find bar's regular-expression option.
 regex = "1.12.3"
+# The terminal view's wide (two-column) characters and combining marks.
+unicode-width = "0.2.3"
 
 [dev-dependencies]
 # Shows that the rule editor's rules serialize and read back.

@@ -103,6 +103,7 @@
 //! | [`SplitButton`] | `extra.split_button` | [`menu_button`] |
 //! | [`Stepper`] | `extra.stepper` | [`stepper`] |
 //! | [`TaskDialog`] | `extra.task_dialog` | [`task_dialog`] |
+//! | [`TerminalView`] | `extra.terminal_view` | [`terminal_view`] |
 //! | [`TimeField`] | `extra.time_field` | [`time_field`] |
 //! | [`ToastHost`] | `extra.toasts` | [`toasts`] |
 //! | [`TokenField`] | `extra.token_field` | [`token_field`] |
@@ -173,6 +174,7 @@ pub mod sidebar;
 pub mod sparkline;
 pub mod stepper;
 pub mod task_dialog;
+pub mod terminal_view;
 pub mod time_field;
 pub mod toasts;
 pub mod token_field;
@@ -230,6 +232,7 @@ pub use sidebar::Sidebar;
 pub use sparkline::Sparkline;
 pub use stepper::Stepper;
 pub use task_dialog::{TaskChoice, TaskDialog};
+pub use terminal_view::TerminalView;
 pub use time_field::{DateTimeField, TimeField};
 pub use toasts::ToastHost;
 pub use token_field::TokenField;
@@ -322,6 +325,7 @@ use tree_view::VecTree;
 /// | `extra.split_button` | [`SplitButton::new`] with an empty menu; the application adds its items | `text` (text) |
 /// | `extra.stepper` | [`Stepper::new`] | `min` (float, default 0), `max` (float, default 100), `step` (float, default 1), `value` (float, default `min`), `wraps` (bool, default `false`) |
 /// | `extra.task_dialog` | [`TaskDialog::new`]; the application opens it with `Ui::open_modal` | `title` (text), `instruction` (text), `icon` (text: `info`, `warning`, `error`, or `question`; none by default), `message` (text), `details` (text), `check` (text, the check box's label), `commands` (text, one per line: the title, a tab, and the description), `buttons` (text, one label per line) |
+/// | `extra.terminal_view` | [`TerminalView::new`] with an empty screen; the application writes its cells | `columns` (int, default 80), `rows` (int, default 24), `scrollback` (int, lines kept above the screen, default 1000), `cursor` (text: `block`, `bar`, or `underline`; default `block`), `blinking` (bool, default `false`) |
 /// | `extra.time_field` | [`TimeField::new`] | `format` (text: `12` or `24`; default `12`), `seconds` (bool, default `false`), `step` (int, minutes, default 1), `value` (text such as `21:05`; default `00:00`) |
 /// | `extra.toasts` | [`ToastHost::new`] | `corner` (text: `top_left`, `top_right`, `bottom_left`, or `bottom_right`; default `bottom_right`), `max` (int, at least 1, default 3) |
 /// | `extra.token_field` | [`TokenField::new`] | `separators` (text, the characters that end a token; default `,`), `unique` (bool, default `false`), `suggestions` and `tokens` (text, entries separated by a separator) |
@@ -695,6 +699,36 @@ pub fn register(registry: &mut WidgetRegistry) {
 
         Ok(field)
     });
+    registry.register_with_events(
+        "extra.terminal_view",
+        terminal_view::TERMINAL_VIEW_EVENTS,
+        |p| {
+            let cells = |name: &str, default: usize| {
+                p.get_int(name)
+                    .map_or(default, |n| n.clamp(1, 1000) as usize)
+            };
+            let cursor = match p.get_text("cursor") {
+                Some(name) => terminal_view::CursorStyle::from_name(name)
+                    .ok_or_else(|| Error::property("cursor", "must be block, bar, or underline"))?,
+                None => terminal_view::CursorStyle::Block,
+            };
+            let scrollback = p
+                .get_int("scrollback")
+                .map_or(terminal_view::DEFAULT_SCROLLBACK, |n| {
+                    n.clamp(0, 1_000_000) as usize
+                });
+
+            Ok(Box::new(
+                TerminalView::new(
+                    cells("columns", terminal_view::DEFAULT_COLUMNS),
+                    cells("rows", terminal_view::DEFAULT_ROWS),
+                )
+                .scrollback(scrollback)
+                .cursor_style(cursor)
+                .blinking(p.get_bool("blinking").unwrap_or(false)),
+            ))
+        },
+    );
     registry.register_with_events("extra.time_field", time_field::TIME_FIELD_EVENTS, |p| {
         configured(Box::new(TimeField::new()), p)
     });

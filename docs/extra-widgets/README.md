@@ -90,3 +90,9 @@ One roadmap per widget in the `pushrod-extra-widgets` crate: what it is, what it
 | [Recent files menu](recent-files-menu.md) | An Open Recent submenu that remembers the last files, with Clear and missing-file handling. | [#309](https://github.com/KenSuenobu/rust-pushrod/issues/309) | X2 (MVP) |
 | [Toast notifications](toasts.md) | Short-lived messages in a corner of the window, with an optional action such as Undo, that stack and clear themselves. | [#477](https://github.com/KenSuenobu/rust-pushrod/issues/477) | X2 (MVP) |
 
+## Application widgets
+
+| Widget | What it is | Issue | Milestone |
+|---|---|---|---|
+| ✅ [Terminal view (cell grid, cursor, selection, scrollback)](terminal-view.md) | The cell grid of a terminal: colors, attributes, cursor styles, selection, scrollback, and wide characters, fed by any emulator. (done) | [#775](https://github.com/KenSuenobu/rust-pushrod/issues/775) | X4 |
+
