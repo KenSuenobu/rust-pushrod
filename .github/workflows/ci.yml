@@ -639,6 +639,26 @@ jobs:
           path: flatpak-check.png
           if-no-files-found: ignore
 
+  package-linux:
+    # The Linux download of Chassis, packaged as the Release workflow does, so that a problem shows
+    # here and not after the crates are published.
+    name: Package Chassis (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install SDL2 and patchelf
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev patchelf
+      - name: Build
+        run: cargo build --release -p pushrod-chassis --bin chassis
+      - name: Package with the SDL libraries, and check that it starts
+        run: |
+          python3 scripts/package_chassis.py --binary target/release/chassis --version 0.0.0 --target x86_64-linux --out dist
+          ls dist/*/lib
+
   sample-data:
     name: Sample data (no real e-mail addresses or home paths)
     runs-on: ubuntu-24.04

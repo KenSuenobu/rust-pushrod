@@ -246,11 +246,11 @@ runners, and attach the archive to the release:
 
 `scripts/package_chassis.py` does the packaging. It copies every library `chassis` loads into the
 archive, other than the ones each operating system always has: the C runtime, the display, audio,
-and GPU libraries on Linux, and `/usr/lib` and `/System` on macOS. It then points `chassis` at the
+and GPU libraries on Linux, with whatever only they need, and `/usr/lib` and `/System` on macOS. It then points `chassis` at the
 copies (`patchelf` on Linux, `install_name_tool` and an ad hoc signature on macOS). Homebrew's SDL2
 is sdl2-compat, which opens SDL3 at run time, so on macOS SDL3 is packed too. Finally the script
-runs the packaged `chassis --help` and fails the job if it doesn't start, or if a library still
-comes from outside the archive. Try it on your own machine after a release build:
+runs the packaged `chassis --help` and fails the job if it doesn't start, or if a library it needs is
+neither in the archive nor the system's. CI packages the Linux build on every pull request too. Try it on your own machine after a release build:
 
 ```bash
 cargo build --release -p pushrod-chassis --bin chassis
