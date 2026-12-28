@@ -53,6 +53,9 @@ use pushrod_extra_widgets::command_palette::{
 };
 use pushrod_extra_widgets::data_grid::{CellEdited, CellRefused, RowAdded, RowsDeleted};
 use pushrod_extra_widgets::date_picker::DateChanged;
+use pushrod_extra_widgets::document_tabs::{
+    CloseRequested as TabCloseRequested, TabActivated, TabMoved,
+};
 use pushrod_extra_widgets::drawer::{self, Drawer, DrawerCollapsed, DrawerExpanded, DrawerResized};
 use pushrod_extra_widgets::dual_list::ChosenChanged;
 use pushrod_extra_widgets::filter_field::FilterChanged;
@@ -318,6 +321,24 @@ pub fn build(engine: &mut Engine<ShowcaseState>, settings_path: Option<PathBuf>)
     engine.on_custom::<ImageChanged, _>(|state, ui, _source, changed| {
         let entry = logged("ImageChanged", changed.id, None);
 
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TabActivated, _>(|state, ui, _source, activated| {
+        let mut entry = logged("TabActivated", activated.id, None);
+
+        entry.payload = format!("index: {}", activated.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TabCloseRequested, _>(|state, ui, _source, request| {
+        let mut entry = logged("CloseRequested", request.id, None);
+
+        entry.payload = format!("index: {}", request.index);
+        event_log::record(state, ui, entry, false);
+    });
+    engine.on_custom::<TabMoved, _>(|state, ui, _source, moved| {
+        let mut entry = logged("TabMoved", moved.id, None);
+
+        entry.payload = format!("from: {}, to: {}", moved.from, moved.to);
         event_log::record(state, ui, entry, false);
     });
     engine.on_custom::<ZoomChanged, _>(|state, ui, _source, changed| {

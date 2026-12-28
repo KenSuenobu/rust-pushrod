@@ -168,6 +168,7 @@ fn register_adds_every_extra_widget() {
             "extra.date_picker",
             "extra.date_time_field",
             "extra.dial",
+            "extra.document_tabs",
             "extra.drag_value",
             "extra.drawer",
             "extra.dual_list",
@@ -1533,6 +1534,56 @@ fn a_registered_image_viewer_takes_its_image_zoom_and_bar() {
     assert_eq!(
         registry.default_event("extra.image_viewer").map(|e| e.name),
         Some("ZoomChanged")
+    );
+}
+
+#[test]
+fn a_registered_document_tabs_takes_its_tabs_active_and_modified() {
+    use pushrod_extra_widgets::DocumentTabs;
+
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.document_tabs",
+            &Properties::new()
+                .with_text("tabs", "main.rs\nlib.rs\nnotes.md")
+                .with_int("active", 2)
+                .with_text("modified", "1"),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let tabs = widget.downcast_ref::<DocumentTabs>().unwrap();
+
+    assert_eq!(tabs.tab_count(), 3);
+    assert_eq!(tabs.title(1), Some("lib.rs"));
+    assert_eq!(tabs.active(), Some(2));
+    assert!(tabs.is_modified(1));
+    assert!(!tabs.is_modified(0));
+
+    let empty = registry
+        .create("extra.document_tabs", &Properties::new())
+        .unwrap();
+    let empty: &dyn std::any::Any = empty.as_ref();
+
+    assert_eq!(empty.downcast_ref::<DocumentTabs>().unwrap().active(), None);
+    assert!(
+        registry
+            .create(
+                "extra.document_tabs",
+                &Properties::new()
+                    .with_text("tabs", "a")
+                    .with_text("modified", "4")
+            )
+            .is_err()
+    );
+    assert_eq!(
+        registry
+            .default_event("extra.document_tabs")
+            .map(|e| e.name),
+        Some("TabActivated")
     );
 }
 

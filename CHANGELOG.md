@@ -25,6 +25,7 @@ This changelog starts with the modernized core (pull request #10). Releases befo
 - [#278] `pushrod-extra-widgets` has a `DualList`: available and chosen lists with buttons to move and order items [kenji]
 - [#279] `pushrod-extra-widgets` has a `RuleEditor`: field, operator, and value rows joined by All or Any [kenji]
 - [#280] `pushrod-extra-widgets` has an `ImageViewer`: a picture with zoom to fit, fill, or a factor, and drag to pan [kenji]
+- [#281] `pushrod-extra-widgets` has `DocumentTabs`: closable, reorderable tabs with a modified mark [kenji]
 
 ## [1.1.3] - 2026-12-27
 
