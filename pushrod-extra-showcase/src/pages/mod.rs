@@ -65,6 +65,7 @@ pub mod sidebar;
 pub mod sparkline;
 pub mod stepper;
 pub mod task_dialog;
+pub mod terminal_view;
 pub mod time_field;
 pub mod toasts;
 pub mod token_field;
@@ -141,6 +142,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(dock_layout::DockLayoutPage::default());
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
+    registry.register(terminal_view::TerminalViewPage);
 }
 
 /// Adds a page's root: a transparent panel that lets the property panel pick the widget under

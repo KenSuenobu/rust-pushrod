@@ -1303,6 +1303,90 @@ def rating():
     return [("3 of 5", a, None), ("Hover previews 4", b, None), ("Clicked, or Right arrow with focus", d, "RatingChanged(4)")]
 
 
+# ---- Application widgets (Epic 7) ---------------------------------------------------------
+import unicodedata
+
+from generate import _cjk, mono
+
+TERM_CW, TERM_CH = 8, 17     # a cell of the terminal view, in pixels (13 px monospace)
+T_GREEN, T_AMBER, T_RED = (40, 110, 50), (150, 100, 0), (176, 0, 0)
+
+def _clusters(text):
+    """Splits text into (cluster, cells): a character with its combining marks, and how many cells it takes."""
+    out = []
+    for ch in text:
+        if unicodedata.combining(ch) and out: out[-1] = (out[-1][0] + ch, out[-1][1])
+        else: out.append((ch, 2 if unicodedata.east_asian_width(ch) in "WF" else 1))
+    return out
+
+def _term(c, x, y, cols, rows, lines, cursor=None, sel=None, pos=1.0, size=1.0, bar=True):
+    """Draws a terminal view: its cells, cursor, selection and scroll bar (bar=False: a detail, cells only).
+
+    lines: a row is a list of (text, fg, bg, attrs); attrs holds b (bold), u (underline), v (inverse), d (dim).
+    cursor: (row, column, "block" | "bar" | "underline" | "hollow"); sel: ((row, column), (row, column)), both included."""
+    w = cols * TERM_CW + (21 if bar else 6); h = rows * TERM_CH + 6
+    c.rect(x, y, w, h, fill=WHITE, outline=BLACK if bar else None)
+    for r, segs in enumerate(lines[:rows]):
+        col = 0; cy = y + 3 + r * TERM_CH
+        for text, fg, bg, at in segs:
+            for cluster, n in _clusters(text):
+                f, b = fg, bg or WHITE
+                if "v" in at: f, b = b, f
+                if "d" in at: f = tuple((p + q) // 2 for p, q in zip(f, b))
+                picked = sel is not None and sel[0] <= (r, col) <= sel[1]
+                if picked != (cursor is not None and cursor[:2] == (r, col) and cursor[2] == "block"): f, b = b, f
+                cx = x + 3 + col * TERM_CW
+                if b != WHITE: c.rect(cx, cy, n * TERM_CW, TERM_CH, fill=b, outline=None)
+                face = _cjk(13) if n == 2 else mono(13)
+                top = cy - 2 if n == 2 else cy + 1
+                c.d.text((cx * _S, top * _S), cluster, fill=f, font=face)
+                if "b" in at: c.d.text(((cx + 0.5) * _S, top * _S), cluster, fill=f, font=face)
+                if "u" in at: c.rect(cx, cy + TERM_CH - 2, n * TERM_CW, 1, fill=f, outline=None)
+                col += n
+    if cursor is not None and cursor[2] != "block":
+        cx = x + 3 + cursor[1] * TERM_CW; cy = y + 3 + cursor[0] * TERM_CH
+        if cursor[2] == "bar": c.rect(cx, cy, 2, TERM_CH, fill=BLACK, outline=None)
+        if cursor[2] == "underline": c.rect(cx, cy + TERM_CH - 2, TERM_CW, 2, fill=BLACK, outline=None)
+        if cursor[2] == "hollow": c.rect(cx, cy, TERM_CW, TERM_CH, fill=None, outline=BLACK)
+    if bar: c.scrollbar(x + w - 16, y, h, True, pos, size)
+
+def _t(text, fg=BLACK, bg=None, at=""):
+    return (text, fg, bg, at)
+
+TERM = [[_t("$ cargo build")],
+        [_t("   "), _t("Compiling", T_GREEN, at="b"), _t(" contact-dialog v0.1.0")],
+        [_t("warning", T_AMBER, at="b"), _t(": unused variable `count`")],
+        [_t("  --> src/forms/main.rs:14:9", at="d")],
+        [_t(" error ", T_RED, at="bv"), _t(" mismatched types")],
+        [_t("    "), _t("Finished", T_GREEN, at="b"), _t(" dev in "), _t("2.41s", at="u")],
+        [_t("$  ")]]
+TERM_WIDE = [[_t("$ cat notes.txt")],
+             [_t("日本語のテキスト"), _t("  two cells each", at="d")],
+             [_t("한국어 中文")],
+             [_t("cafe\u0301 nai\u0308ve"), _t("  combining marks", at="d")],
+             [_t("$ wc -l notes.txt")],
+             [_t("3 notes.txt")],
+             [_t("$  ")]]
+
+@xw("7.1")
+def terminal_view():
+    cols, rows = 46, 7; w = cols * TERM_CW + 21 + 24; h = rows * TERM_CH + 6 + 24
+    a = C(w, h); _term(a, 12, 12, cols, rows, TERM, cursor=(6, 2, "block"))
+    b = C(250, 4 * 31 + 16)
+    for n, (name, kind) in enumerate((("Block", "block"), ("Bar", "bar"), ("Underline", "underline"), ("No focus", "hollow"))):
+        b.text(12, 14 + n * 31, name, BLACK, 12); _term(b, 90, 12 + n * 31, 14, 1, [[_t("$ ls  ")]], cursor=(0, 5, kind), bar=False)
+    d = C(w, h); _term(d, 12, 12, cols, rows, TERM, cursor=(6, 2, "hollow"), sel=((1, 22), (2, 6))); d.pointer(12 + 3 + 7 * TERM_CW, 12 + 3 + 2 * TERM_CH + 6)
+    e = C(w, h); _term(e, 12, 12, cols, rows, TERM, cursor=(6, 2, "block"), sel=((1, 13), (1, 26))); e.pointer(12 + 3 + 20 * TERM_CW, 12 + 3 + TERM_CH + 8)
+    f = C(w, h); _term(f, 12, 12, cols, rows, TERM, cursor=(6, 2, "block"), sel=((4, 0), (4, cols - 1))); f.pointer(12 + 3 + 12 * TERM_CW, 12 + 3 + 4 * TERM_CH + 8)
+    g = C(w, h); _term(g, 12, 12, cols, rows, TERM_WIDE, pos=0.4, size=0.3)
+    return [("1. Cells with colors, bold, dim, inverse and underline; a block cursor", a, None),
+            ("2. Cursor styles, in detail; each can blink", b, None),
+            ("3. Dragging selects by character, across rows", d, "SelectionChanged"),
+            ("4. A double-click selects a word; Ctrl+Shift+C copies", e, "TextCopied(\"contact-dialog\")"),
+            ("5. A triple-click selects a line", f, "SelectionChanged"),
+            ("6. Scrolled back: wide characters take two cells; marks sit on their letter", g, None)]
+
+
 def main():
     for key, fn in XW.items():
         storyboard(fn(), os.path.join(HERE, f"xw-{key}-1.png"))

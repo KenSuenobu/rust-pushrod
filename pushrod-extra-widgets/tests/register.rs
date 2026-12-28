@@ -59,6 +59,7 @@ use pushrod_extra_widgets::shortcut_field::ShortcutField;
 use pushrod_extra_widgets::sidebar::Sidebar;
 use pushrod_extra_widgets::sparkline::Sparkline;
 use pushrod_extra_widgets::stepper::Stepper;
+use pushrod_extra_widgets::terminal_view::{CursorStyle, TerminalView};
 use pushrod_extra_widgets::time_field::{DateTimeField, Time, TimeField};
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
@@ -211,6 +212,7 @@ fn register_adds_every_extra_widget() {
             "extra.split_button",
             "extra.stepper",
             "extra.task_dialog",
+            "extra.terminal_view",
             "extra.time_field",
             "extra.toasts",
             "extra.token_field",
@@ -1903,5 +1905,59 @@ fn a_registered_character_picker_takes_its_properties() {
             .default_event("extra.character_picker")
             .map(|e| e.name),
         Some("CharacterChosen")
+    );
+}
+
+#[test]
+fn a_registered_terminal_view_takes_its_screen_scrollback_and_cursor() {
+    let mut registry = WidgetRegistry::new();
+
+    pushrod_extra_widgets::register(&mut registry);
+
+    let widget = registry
+        .create(
+            "extra.terminal_view",
+            &Properties::new()
+                .with_int("columns", 132)
+                .with_int("rows", 43)
+                .with_int("scrollback", 250)
+                .with_text("cursor", "underline")
+                .with_bool("blinking", true),
+        )
+        .unwrap();
+    let widget: &dyn std::any::Any = widget.as_ref();
+    let view = widget.downcast_ref::<TerminalView>().unwrap();
+
+    assert_eq!((view.columns(), view.rows()), (132, 43));
+    assert_eq!(view.get_scrollback(), 250);
+    assert_eq!(view.get_cursor_style(), CursorStyle::Underline);
+    assert!(view.is_cursor_blinking());
+    assert_eq!(view.get_size(), view.grid_size());
+    assert_eq!(
+        registry
+            .default_event("extra.terminal_view")
+            .map(|e| e.name),
+        Some("TextCopied")
+    );
+
+    // Without properties: the usual 80 by 24 screen, with a steady block cursor.
+    let plain = registry
+        .create("extra.terminal_view", &Properties::new())
+        .unwrap();
+    let plain: &dyn std::any::Any = plain.as_ref();
+    let plain = plain.downcast_ref::<TerminalView>().unwrap();
+
+    assert_eq!((plain.columns(), plain.rows()), (80, 24));
+    assert_eq!(plain.get_scrollback(), 1000);
+    assert_eq!(plain.get_cursor_style(), CursorStyle::Block);
+    assert!(!plain.is_cursor_blinking());
+
+    assert!(
+        registry
+            .create(
+                "extra.terminal_view",
+                &Properties::new().with_text("cursor", "beam")
+            )
+            .is_err()
     );
 }
