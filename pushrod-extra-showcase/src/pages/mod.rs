@@ -64,6 +64,7 @@ pub mod toasts;
 pub mod token_field;
 pub mod tool_palette;
 pub mod tree_view;
+pub mod wizard;
 
 use pushrod::geometry::Size;
 use pushrod::widget::WidgetId;
@@ -125,6 +126,7 @@ pub fn register_all(registry: &mut Registry) {
     registry.register(input_dialog::InputDialogPage);
     registry.register(progress_dialog::ProgressDialogPage);
     registry.register(task_dialog::TaskDialogPage);
+    registry.register(wizard::WizardPage);
     registry.register(toasts::ToastsPage);
     registry.register(recent_files_menu::RecentFilesMenuPage);
 }

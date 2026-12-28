@@ -206,7 +206,8 @@ fn register_adds_every_extra_widget() {
             "extra.toasts",
             "extra.token_field",
             "extra.tool_palette",
-            "extra.tree_view"
+            "extra.tree_view",
+            "extra.wizard"
         ]
     );
     assert_eq!(

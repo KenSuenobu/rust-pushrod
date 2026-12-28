@@ -2059,6 +2059,8 @@ Like every Pushrod widget, it can also receive application-defined custom events
 
 **Documentation.** `pushrod-docs/docs/extra-widgets/wizard.md` (new page in the **Extra widgets** section: what it is, a screenshot from the Showcase, a short example, events and callbacks); rustdoc on every non-private item; a page in the Pushrod Showcase (1.2).
 
+**Status:** done (#282). `pushrod-extra-widgets/src/wizard.rs`: `Wizard::new(pages)` with `.title`, `.step_list`, and `.size`, opened with `Wizard::open` (completion gets `WizardOutcome::Finished` or `Cancelled`) or `Ui::open_modal` and `Wizard::outcome`; `WizardPage::new(step, title, content)` with `.is_complete` (keeps Next or Finish disabled, checked again whenever the page changes) and `.next_page` (skips ahead; Back retraces the way taken). The pages sit in a `Panel` with a `Stack` layout; the step list shows the current step bold, completed steps checked, and the rest gray; Finish takes Next's place on the last page, which may be a summary or the last question; Return presses Next or Finish, Escape cancels. Emits `PageChanged { id, index }` (`on_page_change`, `WizardCallbacks`); registered as `extra.wizard` (`title`, `pages`, `step_list`). Showcase: the Wizard page in `pushrod-extra-showcase`. Tests: `pushrod-extra-widgets/tests/wizard.rs`, `tests/register.rs`, `pushrod-extra-showcase/tests/shell.rs`. Docs: `pushrod-docs/docs/extra-widgets/wizard.md`.
+
 ### 6.5: Settings dialog
 
 *Issue [#283](https://github.com/KenSuenobu/rust-pushrod/issues/283)* · *Extra widgets 3: specialized views and assistants*

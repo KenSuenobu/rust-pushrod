@@ -76,6 +76,7 @@ use pushrod_extra_widgets::toasts::ToastHost;
 use pushrod_extra_widgets::token_field::TokenField;
 use pushrod_extra_widgets::tool_palette::{ToolLayout, ToolMode, ToolPalette};
 use pushrod_extra_widgets::tree_view::TreeView;
+use pushrod_extra_widgets::wizard::Wizard;
 use pushrod_showcase::page::Group;
 use pushrod_showcase::registry::Registry;
 use pushrod_showcase::shell::{ShowcaseState, rebuild_list};
@@ -2549,6 +2550,129 @@ fn the_task_dialog_page_reports_the_choice() {
         assert_eq!(engine.widgets().top_modal(), None);
         assert_eq!(text(&mut engine, status), answer);
     }
+}
+
+#[test]
+fn the_wizard_page_imports_after_a_file_is_chosen() {
+    let (mut engine, mut state) = start_on("Wizard");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+    let status = children[2];
+    let part = |engine: &mut Engine<ShowcaseState>, name: &str| {
+        let wizard = engine.widgets().top_modal().expect("the wizard is open");
+
+        engine.widgets().part(wizard, name).unwrap()
+    };
+    let current = |engine: &mut Engine<ShowcaseState>| {
+        let wizard = engine.widgets().top_modal().unwrap();
+
+        engine
+            .widgets()
+            .get_as::<Wizard>(wizard)
+            .unwrap()
+            .current_page()
+    };
+
+    click(&mut engine, &mut state, children[1]);
+    settle(&mut engine, &mut state);
+
+    let next = part(&mut engine, "next");
+
+    assert!(!engine.widgets().get(next).unwrap().is_enabled());
+
+    // The browse button on the first page chooses the sample file.
+    let wizard = engine.widgets().top_modal().unwrap();
+    let first = engine
+        .widgets()
+        .get_as::<Wizard>(wizard)
+        .unwrap()
+        .page(0)
+        .unwrap();
+    let widgets = engine.widgets();
+    let browse = widgets
+        .children_of(first)
+        .iter()
+        .copied()
+        .find(|&id| widgets.get_as::<Button>(id).is_some())
+        .unwrap();
+
+    click(&mut engine, &mut state, browse);
+    settle(&mut engine, &mut state);
+    assert!(engine.widgets().get(next).unwrap().is_enabled());
+
+    for page in 1..=3 {
+        click(&mut engine, &mut state, next);
+        settle(&mut engine, &mut state);
+        assert_eq!(current(&mut engine), page);
+    }
+
+    let summary = engine
+        .widgets()
+        .get_as::<Wizard>(wizard)
+        .unwrap()
+        .page(3)
+        .unwrap();
+    let summary = engine.widgets().children_of(summary)[0];
+
+    assert_eq!(text(&mut engine, summary), "12 contacts from contacts.csv");
+
+    let finish = part(&mut engine, "finish");
+
+    click(&mut engine, &mut state, finish);
+    assert_eq!(engine.widgets().top_modal(), None);
+    assert_eq!(text(&mut engine, status), "Imported the contacts.");
+    assert!(log(&state).iter().any(|line| line.contains("PageChanged")));
+}
+
+#[test]
+fn the_wizard_page_skips_map_fields_for_a_vcard() {
+    let (mut engine, mut state) = start_on("Wizard");
+    let root = state.page_root.unwrap();
+    let children = engine.widgets().children_of(root).to_vec();
+
+    click(&mut engine, &mut state, children[1]);
+    settle(&mut engine, &mut state);
+
+    let wizard = engine.widgets().top_modal().unwrap();
+    let first = engine
+        .widgets()
+        .get_as::<Wizard>(wizard)
+        .unwrap()
+        .page(0)
+        .unwrap();
+    let widgets = engine.widgets();
+    let field = widgets
+        .children_of(first)
+        .iter()
+        .copied()
+        .find(|&id| widgets.get_as::<TextField>(id).is_some())
+        .unwrap();
+
+    engine
+        .widgets()
+        .get_as_mut::<TextField>(field)
+        .unwrap()
+        .set_text("friends.vcf");
+    settle(&mut engine, &mut state);
+
+    let next = engine.widgets().part(wizard, "next").unwrap();
+
+    click(&mut engine, &mut state, next);
+    settle(&mut engine, &mut state);
+    assert_eq!(
+        engine
+            .widgets()
+            .get_as::<Wizard>(wizard)
+            .unwrap()
+            .current_page(),
+        2
+    );
+
+    let cancel = engine.widgets().part(wizard, "cancel").unwrap();
+
+    click(&mut engine, &mut state, cancel);
+    assert_eq!(engine.widgets().top_modal(), None);
+    assert_eq!(text(&mut engine, children[2]), "Cancelled the import.");
 }
 
 #[test]
